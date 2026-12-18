@@ -1,0 +1,23 @@
+Source: mfruitos-plymouth-theme
+Section: misc
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13), librsvg2-bin
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-plymouth-theme
+Architecture: all
+Multi-Arch: foreign
+Depends: fonts-inter, plymouth, plymouth-themes, ${misc:Depends}
+Recommends: mfruitos-boot-config
+Description: mFruit OS boot and shutdown splash
+ A Plymouth theme that shows the mFruit OS logo and a spinner on a black
+ screen while the system starts, shuts down and reboots.
+ .
+ Installing the package makes it the default Plymouth theme, unless the
+ package was installed before and the theme was changed since. Removing the
+ package puts back the theme that was set before. The splash shows only when
+ the kernel command line has "splash", which mfruitos-boot-config adds on a
+ Raspberry Pi.

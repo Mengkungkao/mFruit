@@ -10,6 +10,7 @@ One Debian source package per folder: `packages/<name>/` holds the source and
 | `mfruitos-archive` | `/etc/apt/sources.list.d/mfruitos.sources`, and `/etc/apt/preferences.d/mfruitos.pref`, which pins only `mfruitos-*` packages to priority 1001 |
 | `mfruitos-branding` | `/etc/os-release` and `/etc/issue` for mFruit OS, through `dpkg-divert`; a line in the login message; the logo |
 | [`mfruitos-boot-config`](mfruitos-boot-config/README.md) | The mFruit OS block at the top of `/boot/firmware/config.txt`, the `mfruitos-config.txt` it includes, and the splash options in `cmdline.txt`. It never changes a line the user wrote. Not in `mfruitos-minimal` yet. |
+| [`mfruitos-plymouth-theme`](mfruitos-plymouth-theme/README.md) | The boot, shutdown and reboot splash: the logo and a spinner on black, as the Plymouth theme `mfruitos`, with text in Inter. Its initramfs hook keeps the logo and the font in the initramfs. Recommends `mfruitos-boot-config`, which puts `splash` on the kernel command line. Not in `mfruitos-minimal` yet. |
 | `mfruitos-hello` | A sample program that shows the build works. It is not released. |
 
 ## Build
@@ -25,7 +26,8 @@ The chroot is made once with mmdebstrap and kept in `build/cache/sbuild/`.
 Delete that folder to make a new one. CI keeps it for a week.
 
 `make pkgtest` then installs and removes the built packages with dpkg, as
-root in a throwaway container. CI runs it after `make packages`.
+root in a throwaway container, and renders the boot splash. CI runs it after
+`make packages`.
 
 ## Release
 

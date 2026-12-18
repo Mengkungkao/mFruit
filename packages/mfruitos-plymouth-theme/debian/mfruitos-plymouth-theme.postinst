@@ -1,0 +1,46 @@
+#!/bin/sh
+# Make mFruit OS the Plymouth theme the first time the package is configured,
+# the way Raspberry Pi's own splash package (rpd-plym-splash) does it: with
+# plymouth-set-default-theme. The initramfs carries the theme, so it is
+# rebuilt; update-initramfs -u run from here only queues that for the end of
+# the dpkg run, where Raspberry Pi's initramfs-tools builds every kernel flavour.
+set -e
+
+state=/var/lib/mfruitos-plymouth-theme
+conf=/etc/plymouth/plymouthd.conf
+
+rebuild_initramfs() {
+	if command -v update-initramfs > /dev/null; then
+		update-initramfs -u
+	fi
+}
+
+case "$1" in
+	configure | abort-remove)
+		if [ ! -e "$state/applied" ]; then
+			# First time, or the first time since the package was removed.
+			mkdir -p "$state"
+			if [ "$(plymouth-set-default-theme)" != mfruitos ]; then
+				# Keep the configuration as it is now, to put it back on
+				# removal, and a checksum of the one written here.
+				if [ -e "$conf" ]; then
+					cp -p "$conf" "$state/plymouthd.conf.before"
+				else
+					touch "$state/plymouthd.conf.absent"
+				fi
+				plymouth-set-default-theme mfruitos
+				sha256sum < "$conf" > "$state/plymouthd.conf.sum"
+			fi
+			touch "$state/applied"
+			rebuild_initramfs
+		elif [ "$(plymouth-set-default-theme)" = mfruitos ]; then
+			# An upgrade while the theme is in use: new images.
+			rebuild_initramfs
+		fi
+		# Otherwise the theme was changed after installation: leave it.
+		;;
+esac
+
+#DEBHELPER#
+
+exit 0

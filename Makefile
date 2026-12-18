@@ -9,7 +9,9 @@
 #   make lint                  shellcheck and the hardware guard
 #   make test                  the Python tests
 #   make pkgtest               install the built packages with dpkg, as root
-#                              in a throwaway container (after make packages)
+#                              in a throwaway container (after make packages);
+#                              screenshots of the boot splash go to
+#                              build/out/pkgtest/. Needs the network for apt.
 #   make check                 lint, test, packages and pkgtest, as CI runs them
 #   make archive ARGS=...      run build/archive/publish.sh, as CI does
 #
@@ -64,11 +66,17 @@ lint: image
 test: image
 	$(RUN) $(IMAGE) python3 -m pytest -q -rs -p no:cacheprovider tests
 
-# Runs as root, so the source is mounted read-only.
+# Runs as root, so the source is mounted read-only; only build/out/pkgtest/ is
+# writable, and its files are handed back to the calling user.
+PKGTESTS = tests/test_boot_config_dpkg.py tests/test_plymouth_theme_dpkg.py
+
 pkgtest: image
+	mkdir -p build/out/pkgtest
 	$(DOCKER) run --rm --platform $(PLATFORM) -e PYTHONDONTWRITEBYTECODE=1 \
-		-e MFRUITOS_DPKG_TEST=1 -v "$(CURDIR)":/src:ro -w /src $(IMAGE) \
-		python3 -m pytest -q -rs -p no:cacheprovider tests/test_boot_config_dpkg.py
+		-e MFRUITOS_DPKG_TEST=1 -e MFRUITOS_TEST_OUT=/out \
+		-v "$(CURDIR)":/src:ro -v "$(CURDIR)/build/out/pkgtest":/out -w /src $(IMAGE) \
+		sh -c 'status=0; python3 -m pytest -q -rs -p no:cacheprovider $(PKGTESTS) || status=$$?; \
+			chown -R $(UID):$(GID) /out; exit $$status'
 
 check: lint test packages pkgtest
 

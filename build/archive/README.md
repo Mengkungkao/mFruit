@@ -37,7 +37,9 @@ CI publishes. Nobody runs `publish.sh` by hand with the real key.
   The tag `<source package>/<version>` starts the **Publish package**
   workflow, which builds the package with sbuild, runs lintian, adds the
   source and binary packages to `trixie-testing`, and waits until GitHub
-  Pages serves them.
+  Pages serves them. Several tags can be pushed at once: each run adds its
+  package to what the others published, and waits for the newest push that
+  GitHub Pages serves, checking that its own package is in it.
 - **Release to systems:** in the Actions tab, run **Promote to stable** on
   `main` with the source package names, for example
   `mfruitos-keyring mfruitos-archive mfruitos-branding mfruitos-minimal`.
@@ -93,5 +95,5 @@ ARCHIVE_REMOTE=/tmp/archive.git ARCHIVE_KEYS=/path/to/keys GNUPGHOME=/path/to/ke
 ```
 
 `tests/test_archive.py` does this for every case: a new archive, include,
-promote, a newer version, refused changes, a damaged archive and two runs at
-once.
+promote, a newer version, refused changes, a damaged archive, two runs at
+once, and `wait-for-pages.sh` when another run pushes while it waits.

@@ -16,7 +16,8 @@ signatures, is in the build container; without it, that one check is skipped.
 [build/archive/publish.sh](../build/archive/publish.sh) to a local git
 repository with a throwaway key, then reads the result with APT as an ordinary
 user: a new archive, release to testing, promotion, a newer version, refused
-changes, a damaged archive and two runs at once. It also checks the package
+changes, a damaged archive, two runs at once, and waiting for GitHub Pages
+while another run pushes. It also checks the package
 files against the pages that repeat them. It needs reprepro and debhelper,
 which the build container has.
 

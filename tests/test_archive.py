@@ -17,6 +17,7 @@ import re
 import shutil
 import subprocess
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -24,6 +25,7 @@ import pytest
 TOP = Path(__file__).resolve().parent.parent
 PUBLISH = TOP / "build/archive/publish.sh"
 CHECK = TOP / "build/archive/check-archive.py"
+WAIT = TOP / "build/archive/wait-for-pages.sh"
 DEARMOR = TOP / "packages/mfruitos-keyring/debian/dearmor.sh"
 KEYS = TOP / "packages/mfruitos-keyring/keys"
 SOURCES = TOP / "packages/mfruitos-archive/apt/mfruitos.sources"
@@ -453,3 +455,43 @@ def test_check_finds_a_binary_without_its_source(tmp_path, archive, packages):
     sources.write_bytes(gzip.compress(b""))
     result = run("python3", CHECK, site, check=False)
     assert "has no source package mfruitos-one 1.0" in result.stderr
+
+
+@needs_reprepro
+@needs_debhelper
+def test_wait_for_pages_follows_a_newer_push(tmp_path, archive, key, packages):
+    """A publish run waits for GitHub Pages to serve its push. If another run
+    pushes meanwhile, the newer push is the one to wait for, and the run's own
+    package must be in it."""
+    archive.publish("export")
+    shutil.copytree(archive.tree(), tmp_path / "site-1")
+    served = tmp_path / "served"
+    served.symlink_to(tmp_path / "site-1")
+    handler = functools.partial(QuietHandler, directory=str(served))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    env = dict(os.environ, ARCHIVE_URL=f"http://127.0.0.1:{server.server_port}",
+               ARCHIVE_REMOTE=str(archive.remote), ARCHIVE_KEYS=str(key.keys), ARCHIVE_WAIT="1")
+    process = None
+    try:
+        archive.publish("include", packages["mfruitos-one", "1.0"])
+        process = subprocess.Popen([str(WAIT), "--expect", "trixie-testing/mfruitos-one/1.0"], env=env,
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        time.sleep(3)
+        assert process.poll() is None, process.communicate()[0]
+
+        archive.publish("include", packages["mfruitos-two", "2.0"])
+        shutil.copytree(archive.tree(), tmp_path / "site-2")
+        (tmp_path / "next").symlink_to(tmp_path / "site-2")
+        os.replace(tmp_path / "next", served)
+        output = process.communicate(timeout=120)[0]
+        assert process.returncode == 0, output
+        assert "does not serve the new archive yet" in output
+
+        result = run(WAIT, "--expect", "trixie-testing/mfruitos-one/1.1", env=env, check=False)
+        assert result.returncode != 0
+        assert "expected mfruitos-one 1.1" in result.stdout + result.stderr
+    finally:
+        if process and process.poll() is None:
+            process.kill()
+        server.shutdown()

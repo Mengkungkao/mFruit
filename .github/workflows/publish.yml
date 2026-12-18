@@ -80,4 +80,7 @@ jobs:
         run: make archive ARGS="include build/out/$PACKAGE/*.changes"
 
       - name: Check the archive that GitHub Pages serves
-        run: build/archive/wait-for-pages.sh
+        env:
+          PACKAGE: ${{ needs.build.outputs.package }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: build/archive/wait-for-pages.sh --expect "trixie-testing/$PACKAGE/$VERSION"

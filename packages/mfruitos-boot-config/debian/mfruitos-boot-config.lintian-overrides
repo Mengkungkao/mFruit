@@ -1,0 +1,4 @@
+# Not documentation: the firmware settings that postinst copies to
+# /boot/firmware, kept here so the package can tell its own copy from an
+# edited one.
+mfruitos-boot-config: package-contains-documentation-outside-usr-share-doc [usr/share/mfruitos-boot-config/mfruitos-config.txt]

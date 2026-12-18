@@ -37,7 +37,7 @@ set -- "$work"/mfruitos-keyring_*.changes
 sources=mfruitos-keyring
 for changes in "$top"/build/out/*/*.changes; do
 	case $changes in
-		*/mfruitos-keyring/*) ;;
+		"$work"/* | */mfruitos-keyring/*) ;;
 		*)
 			set -- "$@" "$changes"
 			sources="$sources $(sed -n 's/^Source: //p' "$changes")"

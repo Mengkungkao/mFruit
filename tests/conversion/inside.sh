@@ -18,11 +18,12 @@ cp /test/tls/cert.pem /usr/local/share/ca-certificates/mfruitos-test.crt
 update-ca-certificates >/dev/null 2>&1
 python3 /t/serve.py /test/www /test/tls &
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-	if curl -fsS -o /dev/null https://mengkungkao.github.io/mFruit/index.html; then
+	if curl -fs -o /dev/null https://mengkungkao.github.io/mFruit/index.html; then
 		break
 	fi
 	sleep 1
 done
+curl -fsS -o /dev/null https://mengkungkao.github.io/mFruit/index.html
 
 echo "== Raspberry Pi OS as it is"
 sed -n 's/^PRETTY_NAME=//p' /etc/os-release

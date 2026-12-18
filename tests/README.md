@@ -11,3 +11,11 @@ an SPI device node. `make lint` runs it.
 scripted passphrase dialog and a stand-in for `gh`, then checks the key, the
 backup and the CI copy of the subkey. `sqv`, which APT on Trixie uses to check
 signatures, is in the build container; without it, that one check is skipped.
+
+`test_boot_config.py` runs the `mfruitos-boot-config` helper on copies of the
+boot files of a new Raspberry Pi OS image (`fixtures/`), and checks the text
+the package ships against the firmware's rules. `test_boot_config_dpkg.py`
+installs, reinstalls, removes and purges the built package with dpkg and
+checks that the user's own lines come through unchanged. It writes
+`/boot/firmware`, so it runs only through `make pkgtest`, as root in a
+throwaway container, and refuses to run where a boot partition exists.

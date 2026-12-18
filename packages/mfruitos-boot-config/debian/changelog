@@ -1,0 +1,6 @@
+mfruitos-boot-config (0.1) trixie; urgency=medium
+
+  * Initial release: the mFruit OS block in config.txt, its include file,
+    and the splash options in cmdline.txt.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 18 Dec 2026 21:00:00 +1100

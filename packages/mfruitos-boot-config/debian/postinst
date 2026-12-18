@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+	configure | abort-remove)
+		/usr/lib/mfruitos-boot-config/boot-config apply
+		;;
+esac
+
+#DEBHELPER#
+
+exit 0

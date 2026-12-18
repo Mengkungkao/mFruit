@@ -32,6 +32,9 @@ jobs:
       - name: Build packages
         run: make packages
 
+      - name: Install the packages with dpkg
+        run: make pkgtest
+
       - name: Upload packages
         if: always()
         uses: actions/upload-artifact@v6

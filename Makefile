@@ -8,7 +8,9 @@
 #   make packages              build every package under packages/
 #   make lint                  shellcheck and the hardware guard
 #   make test                  the Python tests
-#   make check                 lint, test and packages, as CI runs them
+#   make pkgtest               install the built packages with dpkg, as root
+#                              in a throwaway container (after make packages)
+#   make check                 lint, test, packages and pkgtest, as CI runs them
 
 IMAGE    ?= mfruitos-build
 DOCKER   ?= docker
@@ -19,7 +21,7 @@ RUN = $(DOCKER) run --rm --platform $(PLATFORM) \
 	-e PYTHONDONTWRITEBYTECODE=1 \
 	-v "$(CURDIR)":/src -w /src
 
-.PHONY: image shell package pkg-given packages lint test check
+.PHONY: image shell package pkg-given packages lint test pkgtest check
 
 image:
 	$(DOCKER) build --platform $(PLATFORM) -t $(IMAGE) - < build/Dockerfile
@@ -42,9 +44,18 @@ packages: image
 
 lint: image
 	$(RUN) $(IMAGE) sh -c 'git ls-files -z "*.sh" | xargs -0 -r shellcheck'
+	$(RUN) $(IMAGE) sh -c 'git ls-files -z "packages/*/debian/preinst" \
+		"packages/*/debian/postinst" "packages/*/debian/prerm" \
+		"packages/*/debian/postrm" | xargs -0 -r shellcheck -s sh'
 	$(RUN) $(IMAGE) sh tests/hardware-guard.sh
 
 test: image
 	$(RUN) $(IMAGE) python3 -m pytest -q -rs -p no:cacheprovider tests
 
-check: lint test packages
+# Runs as root, so the source is mounted read-only.
+pkgtest: image
+	$(DOCKER) run --rm --platform $(PLATFORM) -e PYTHONDONTWRITEBYTECODE=1 \
+		-e MFRUITOS_DPKG_TEST=1 -v "$(CURDIR)":/src:ro -w /src $(IMAGE) \
+		python3 -m pytest -q -rs -p no:cacheprovider tests/test_boot_config_dpkg.py
+
+check: lint test packages pkgtest

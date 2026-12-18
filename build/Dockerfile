@@ -18,6 +18,7 @@ RUN apt-get update \
       fakeroot \
       git \
       git-buildpackage \
+      gnupg \
       liblayershellqtinterface-dev \
       lintian \
       ninja-build \
@@ -31,6 +32,7 @@ RUN apt-get update \
       reprepro \
       sbuild \
       shellcheck \
+      sqv \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src

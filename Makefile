@@ -45,6 +45,6 @@ lint: image
 	$(RUN) $(IMAGE) sh tests/hardware-guard.sh
 
 test: image
-	$(RUN) $(IMAGE) python3 -m pytest -q -p no:cacheprovider tests
+	$(RUN) $(IMAGE) python3 -m pytest -q -rs -p no:cacheprovider tests
 
 check: lint test packages

@@ -42,6 +42,9 @@ jobs:
       - name: Build packages with sbuild and run lintian
         run: make packages
 
+      - name: Install the packages with dpkg
+        run: make pkgtest
+
       - name: Upload packages
         if: always()
         uses: actions/upload-artifact@v6

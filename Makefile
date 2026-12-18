@@ -8,7 +8,9 @@
 #   make packages              build every package under packages/
 #   make lint                  shellcheck and the hardware guard
 #   make test                  the Python tests
-#   make check                 lint, test and packages, as CI runs them
+#   make pkgtest               install the built packages with dpkg, as root
+#                              in a throwaway container (after make packages)
+#   make check                 lint, test, packages and pkgtest, as CI runs them
 #   make archive ARGS=...      run build/archive/publish.sh, as CI does
 #
 # sbuild builds in a user namespace, which Docker allows only in a privileged
@@ -32,7 +34,7 @@ SCRIPTS = "*.sh" "packages/*/debian/*.preinst" "packages/*/debian/*.postinst" \
 	"packages/*/debian/*.prerm" "packages/*/debian/*.postrm" \
 	"packages/mfruitos-branding/update-motd.d/*"
 
-.PHONY: image shell package pkg-given packages lint test check archive
+.PHONY: image shell package pkg-given packages lint test pkgtest check archive
 
 image:
 	$(DOCKER) build --platform $(PLATFORM) \
@@ -62,7 +64,13 @@ lint: image
 test: image
 	$(RUN) $(IMAGE) python3 -m pytest -q -rs -p no:cacheprovider tests
 
-check: lint test packages
+# Runs as root, so the source is mounted read-only.
+pkgtest: image
+	$(DOCKER) run --rm --platform $(PLATFORM) -e PYTHONDONTWRITEBYTECODE=1 \
+		-e MFRUITOS_DPKG_TEST=1 -v "$(CURDIR)":/src:ro -w /src $(IMAGE) \
+		python3 -m pytest -q -rs -p no:cacheprovider tests/test_boot_config_dpkg.py
+
+check: lint test packages pkgtest
 
 archive: image
 	$(RUN) -e MFRUITOS_ARCHIVE_SIGNING_KEY -e GITHUB_TOKEN $(IMAGE) build/archive/publish.sh $(ARGS)

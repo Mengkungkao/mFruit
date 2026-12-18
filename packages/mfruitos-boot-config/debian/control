@@ -1,0 +1,21 @@
+Source: mfruitos-boot-config
+Section: admin
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-boot-config
+Architecture: all
+Depends: ${misc:Depends}
+Description: mFruit OS settings for the Raspberry Pi boot files
+ Adds the mFruit OS firmware settings to /boot/firmware/config.txt, as a
+ marked block at the top that includes mfruitos-config.txt, and adds the
+ boot splash options (quiet splash plymouth.ignore-serial-consoles) to
+ /boot/firmware/cmdline.txt.
+ .
+ Lines the user wrote are never changed. Removing the package takes out only
+ what it added, and an upgrade does not bring back anything the user took
+ out. Changes take effect at the next reboot.

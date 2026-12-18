@@ -11,7 +11,7 @@ Nothing here is DEVICE VERIFIED yet.
 | Item | Status | Evidence |
 |---|---|---|
 | Repository layout | IMPLEMENTED | The folders in [AGENTS.md](AGENTS.md) exist. |
-| Build container (`build/Dockerfile`, `make package`) | IMPLEMENTED | Not run yet. Its package names were checked against the Debian Trixie arm64 index on 2026-12-18. |
-| `mfruitos-hello` sample package | IMPLEMENTED | Not built as a package yet. The program compiles and runs. |
-| Hardware guard (`tests/hardware-guard.sh`) | IMPLEMENTED | Its 9 tests pass on an arm64 Ubuntu 24.04 machine, outside the container. |
-| CI (`.github/workflows/ci.yml`) | IMPLEMENTED | No run yet. |
+| Build container (`build/Dockerfile`, `make package`) | AUTOMATED | [CI run 50253034153](https://github.com/Mengkungkao/mFruit/actions/runs/50253034153), 2026-12-18: the image builds on `ubuntu-24.04-arm`. |
+| `mfruitos-hello` sample package | AUTOMATED | Same run: source and arm64 packages built, no lintian errors or warnings. The built program ran on an arm64 Ubuntu machine. Not installed on a Pi yet. |
+| Hardware guard (`tests/hardware-guard.sh`) | AUTOMATED | Same run: the guard passes and its 9 tests pass. |
+| CI (`.github/workflows/ci.yml`) | AUTOMATED | Same run, on pull request #1. |

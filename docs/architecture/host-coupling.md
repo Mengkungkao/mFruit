@@ -1,6 +1,8 @@
 # Host coupling audit
 
 Date: 2026-12-18. Commit audited: `4a3a6b0` (`main`), on branch `distro`.
+Rechecked the same day at `924fd95`, after the build container and CI were
+added: see [Recheck at 924fd95](#recheck-at-924fd95).
 
 This audit lists every place in the code that assumes Whisplay hardware, runs as
 root, or hardcodes a path, chip, board model or screen size. It records findings
@@ -29,6 +31,24 @@ not do. None of them assumes any hardware.
 | `docs/AGENTS.md:28` | gpiochip | The rule against hardcoding hardware |
 | `docs/AGENTS.md:30` | root | The rule that nothing in the UI runs as root |
 | `docs/AGENTS.md:33` | Whisplay | The rule to keep `mfruitos/` working. That folder is not in this repository. |
+
+## Recheck at 924fd95
+
+**No findings.** The searches were run again over the code added since,
+excluding `docs/`. Every hit is listed below. None of them assumes any hardware.
+The only steps that run as root are the package installs while the container
+image is built. Nothing that ships to a device runs as root.
+
+| file:line | Matched | Why it is not a finding |
+|---|---|---|
+| `build/Dockerfile:2` | root | "repository root", a folder |
+| `build/Dockerfile:34` | /var/ | Clears the APT cache while building the container image |
+| `Makefile:18` | id -u | Runs the container as the calling user, not as root |
+| `packages/mfruitos-hello/debian/control:7` | Root | `Rules-Requires-Root: no`: the package builds without root |
+| `hardware/profiles/raspberry-pi-4/README.md:1`, `:3` | Raspberry Pi 4, GPIO | Inside `hardware/profiles/`, where board facts belong |
+| `tests/hardware-guard.sh:2`, `:10` | gpiochip, /dev/ | The guard that rejects these values |
+| `tests/test_hardware_guard.py:12`, `:13`, `:55` | gpiochip, /dev/spidev | Test inputs for the guard |
+| `tests/README.md:6` | gpiochip | Describes the guard |
 
 ## Searches
 

@@ -65,4 +65,4 @@ test: image
 check: lint test packages
 
 archive: image
-	$(RUN) -e MFRUITOS_ARCHIVE_SIGNING_KEY $(IMAGE) build/archive/publish.sh $(ARGS)
+	$(RUN) -e MFRUITOS_ARCHIVE_SIGNING_KEY -e GITHUB_TOKEN $(IMAGE) build/archive/publish.sh $(ARGS)

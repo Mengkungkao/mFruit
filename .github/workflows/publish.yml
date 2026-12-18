@@ -76,6 +76,7 @@ jobs:
       - name: Sign and push the archive
         env:
           MFRUITOS_ARCHIVE_SIGNING_KEY: ${{ secrets.MFRUITOS_ARCHIVE_SIGNING_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
           PACKAGE: ${{ needs.build.outputs.package }}
         run: make archive ARGS="include build/out/$PACKAGE/*.changes"
 

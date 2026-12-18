@@ -30,6 +30,9 @@
 #   ARCHIVE_KEYS     directory of armored public keys that systems trust
 #                    (default: packages/mfruitos-keyring/keys). Each run checks
 #                    that they accept the new signatures. Tests change it.
+#   GITHUB_TOKEN     a token that can push to the repository. The workflows
+#                    pass the job's own: the build container does not see the
+#                    credentials that actions/checkout stored.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -112,6 +115,14 @@ if [ -n "${MFRUITOS_ARCHIVE_SIGNING_KEY:-}" ]; then
 	printf '%s\n' "$MFRUITOS_ARCHIVE_SIGNING_KEY" | gpg --batch --quiet --import 2>/dev/null ||
 		die "MFRUITOS_ARCHIVE_SIGNING_KEY is not an OpenPGP key"
 	unset MFRUITOS_ARCHIVE_SIGNING_KEY
+fi
+if [ -n "${GITHUB_TOKEN:-}" ]; then
+	# Sent to github.com only, in the environment rather than on a command line.
+	GIT_CONFIG_COUNT=1
+	GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+	GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w 0)"
+	export GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+	unset GITHUB_TOKEN
 fi
 echo "mFruit OS signing test" |
 	gpg --batch --quiet --pinentry-mode error --clearsign >/dev/null 2>&1 ||

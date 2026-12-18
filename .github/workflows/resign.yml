@@ -27,6 +27,7 @@ jobs:
       - name: Sign and push
         env:
           MFRUITOS_ARCHIVE_SIGNING_KEY: ${{ secrets.MFRUITOS_ARCHIVE_SIGNING_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: make archive ARGS=export
 
       - name: Check the archive that GitHub Pages serves

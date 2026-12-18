@@ -34,6 +34,7 @@ jobs:
       - name: Copy from trixie-testing to trixie, sign and push
         env:
           MFRUITOS_ARCHIVE_SIGNING_KEY: ${{ secrets.MFRUITOS_ARCHIVE_SIGNING_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
           PACKAGES: ${{ inputs.packages }}
         run: |
           # Only package names and versions reach the shell that make starts.

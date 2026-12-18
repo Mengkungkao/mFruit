@@ -39,6 +39,11 @@ Delete that folder to make a new one. CI keeps it for a week.
    Git does not allow some characters in tag names, so write the version as
    DEP-14 does: `~` becomes `_` and `:` becomes `%`. Version `1.0~rc1` is tag
    `mfruitos-foo/1.0_rc1`.
+
+   Push release tags one per `git push`, or at most three together: GitHub
+   starts no workflow at all for a push that creates more than three tags.
+   A tag pushed that way has to be deleted on GitHub
+   (`git push origin :refs/tags/<tag>`) and pushed again.
 3. The **Publish package** workflow builds the package, runs lintian and adds
    it to `trixie-testing`. Test it on a device that has the testing source
    ([docs/convert.md](../docs/convert.md#test-new-versions-before-they-are-released)).

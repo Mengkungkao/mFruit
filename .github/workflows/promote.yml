@@ -1,0 +1,46 @@
+name: Promote to stable
+
+# The manual button that copies packages from trixie-testing to trixie, the
+# suite that mFruit OS systems install from. Run it from the Actions tab:
+# "Promote to stable" > "Run workflow", on the main branch.
+
+on:
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: >-
+          Source packages to promote, separated by spaces. Write
+          name/version to promote one version; a name alone promotes the
+          version in trixie-testing.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    name: Promote ${{ inputs.packages }}
+    runs-on: ubuntu-24.04-arm
+    environment: archive
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build container
+        run: make image
+
+      - name: Copy from trixie-testing to trixie, sign and push
+        env:
+          MFRUITOS_ARCHIVE_SIGNING_KEY: ${{ secrets.MFRUITOS_ARCHIVE_SIGNING_KEY }}
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          # Only package names and versions reach the shell that make starts.
+          case "$PACKAGES" in
+            *[!a-z0-9.+~:/\ -]*) echo "Not package names: $PACKAGES" >&2; exit 1 ;;
+          esac
+          make archive ARGS="promote $PACKAGES"
+
+      - name: Check the archive that GitHub Pages serves
+        run: build/archive/wait-for-pages.sh

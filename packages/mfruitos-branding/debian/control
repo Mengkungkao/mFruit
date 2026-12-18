@@ -1,0 +1,23 @@
+Source: mfruitos-branding
+Section: misc
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-branding
+Architecture: all
+Multi-Arch: foreign
+Depends: ${misc:Depends}
+Description: mFruit OS name, login banner and logo
+ This package names the system mFruit OS:
+  - /etc/os-release identifies mFruit OS, with ID_LIKE=debian and the Debian
+    codename, so software written for Debian still recognises the system;
+  - the console login prompt (/etc/issue) and the login message name mFruit
+    OS;
+  - the mFruit OS logo is installed in the hicolor icon theme.
+ Debian's own /etc/os-release and /etc/issue are kept beside them, as
+ /etc/os-release.debian and /etc/issue.debian, and come back when this
+ package is removed.

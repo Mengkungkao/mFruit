@@ -42,6 +42,7 @@ VERSION="0.1 (Acerola)"
 VERSION_CODENAME=trixie
 ID=mfruitos
 ID_LIKE=debian
+LOGO=mfruitos-logo
 MFRUITOS_CODENAME=acerola
 HOME_URL="https://github.com/Mengkungkao/mFruit"
 BUG_REPORT_URL="https://github.com/Mengkungkao/mFruit/issues"
@@ -59,8 +60,16 @@ Known risk: a script that requires `ID=debian` exactly will see `mfruitos` and
 may refuse to run. Scripts that also check `ID_LIKE` work. The compatibility
 tests should include such scripts.
 
-Debian's `base-files` package owns `/etc/os-release`. A `mfruitos-*` package
-will replace it in a later task.
+`LOGO` names the logo in the icon theme, as os-release(5) describes.
+
+Debian's `base-files` package owns `/etc/os-release`, a link to
+`/usr/lib/os-release`, and `/etc/issue`. `mfruitos-branding` does not replace
+`base-files`: it moves those two files aside with `dpkg-divert`, to
+`/etc/os-release.debian` and `/etc/issue.debian`, and puts links to its own
+files in `/usr/lib/mfruitos/` in their place. `base-files` upgrades still
+update the moved files, and removing `mfruitos-branding` moves them back.
+`/usr/lib/os-release` stays Debian's; programs that follow os-release(5) read
+`/etc/os-release` first.
 
 ## Package names
 

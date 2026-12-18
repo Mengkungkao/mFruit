@@ -1,0 +1,83 @@
+name: Publish package
+
+# Pushing a release tag publishes that package to trixie-testing:
+#
+#   git tag mfruitos-branding/0.2 && git push origin mfruitos-branding/0.2
+#
+# The tag is <source package>/<version> (see build/archive/check-tag.sh). It
+# must name the version at the top of the package's debian/changelog, on a
+# commit that is on main. Promote to stable with the "Promote to stable"
+# workflow.
+
+on:
+  push:
+    tags: ['mfruitos-*/*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ github.ref_name }}
+    runs-on: ubuntu-24.04-arm
+    outputs:
+      package: ${{ steps.tag.outputs.package }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Check the tag
+        id: tag
+        run: build/archive/check-tag.sh "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Week number, for the sbuild chroot cache
+        id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: sbuild chroot
+        uses: actions/cache@v6
+        with:
+          path: build/cache/sbuild
+          key: sbuild-trixie-arm64-${{ steps.week.outputs.week }}
+
+      - name: Build container
+        run: make image
+
+      - name: Build with sbuild and run lintian
+        run: make package PKG="${{ steps.tag.outputs.package }}"
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v6
+        with:
+          name: package
+          path: build/out/${{ steps.tag.outputs.package }}/
+
+  publish:
+    name: Publish to trixie-testing
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    environment: archive
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Download the package
+        uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: build/out/${{ needs.build.outputs.package }}
+
+      - name: Build container
+        run: make image
+
+      - name: Sign and push the archive
+        env:
+          MFRUITOS_ARCHIVE_SIGNING_KEY: ${{ secrets.MFRUITOS_ARCHIVE_SIGNING_KEY }}
+          PACKAGE: ${{ needs.build.outputs.package }}
+        run: make archive ARGS="include build/out/$PACKAGE/*.changes"
+
+      - name: Check the archive that GitHub Pages serves
+        run: build/archive/wait-for-pages.sh

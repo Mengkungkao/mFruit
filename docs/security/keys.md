@@ -17,7 +17,7 @@ every CI run. If you change a command here, run `make test`, or
 | Primary key | ed25519 | Certify only: creates, extends and revokes subkeys | 10 years | Offline, in an encrypted backup file on two USB sticks |
 | Signing subkey | ed25519 | Sign only: signs the archive | 2 years | In GitHub, as a secret that only the publishing workflows can read |
 | Revocation certificate | | Revokes the whole key | Never | In the backup and in your password manager |
-| Public key | | Lets APT check signatures | | `build/archive/keys/mfruitos-archive.asc`, the `mfruitos-keyring` package and the archive |
+| Public key | | Lets APT check signatures | | `packages/mfruitos-keyring/keys/mfruitos-archive.asc`, from which the `mfruitos-keyring` package and the copy on the archive's web site are built |
 
 The primary key is never on a computer while that computer is online. If the
 CI copy of the subkey leaks, the primary key revokes it and creates a new one.
@@ -29,16 +29,17 @@ Other parts of mFruit OS rely on these names:
 | User ID | `mFruit OS Archive Signing Key` |
 | GitHub environment | `archive`. Only the branch `main` and tags that match `mfruitos-*/*` can use it. Package release tags are named `<source package>/<version>`. |
 | GitHub secret in that environment | `MFRUITOS_ARCHIVE_SIGNING_KEY`: the signing subkey, ASCII-armored, without a passphrase |
-| Public key file | `build/archive/keys/mfruitos-archive.asc` |
+| Public key file | `packages/mfruitos-keyring/keys/mfruitos-archive.asc`. Every `.asc` file in that folder goes into the keyring, and `build/archive/publish.sh` refuses to publish an archive that those keys do not accept. |
 
 ## Current key
 
 | | |
 |---|---|
-| State | No real key yet. CI uses a throwaway test key (see [The test key](#the-test-key)). |
-| Primary key fingerprint | |
-| Signing subkey fingerprint | |
-| Signing subkey expires | |
+| State | No real key yet. CI signs with the throwaway test key below (see [The test key](#the-test-key)), created 2026-12-18. Only test devices should trust it. |
+| User ID | `mFruit OS TEST archive key - not for users` |
+| Primary key fingerprint | `50595585BCA2B9A9FCB99374B8D3DCEB61E48F9D` |
+| Signing subkey fingerprint | `AA5F75F8B5EC92792046716B0112152440FF5CAF` |
+| Signing subkey expires | 2027-12-18 |
 
 ## Create the key
 
@@ -291,14 +292,17 @@ Go to your clone of this repository and run:
 
 <!-- test: create 10 -->
 ```sh
-mkdir -p build/archive/keys
-cp "$online/mfruitos-archive.asc" build/archive/keys/mfruitos-archive.asc
-gpg --show-keys --with-subkey-fingerprint build/archive/keys/mfruitos-archive.asc
+cp "$online/mfruitos-archive.asc" packages/mfruitos-keyring/keys/mfruitos-archive.asc
+gpg --show-keys --with-subkey-fingerprint packages/mfruitos-keyring/keys/mfruitos-archive.asc
 ```
 
 Fill in the [Current key](#current-key) table at the top of this page with the
-two fingerprints and the subkey's expiry date. Commit both files and open a
-pull request.
+two fingerprints and the subkey's expiry date. Add a new version at the top of
+`packages/mfruitos-keyring/debian/changelog`. Commit the three files and open a
+pull request. Once it is merged, release the new `mfruitos-keyring` as
+[packages/README.md](../../packages/README.md) describes. CI signs that release
+with the subkey from step 9, and checks first that the public key in the
+repository accepts the signature.
 
 Save `$online/mfruitos-archive-revocation.asc` as a secure note in your
 password manager. If both sticks fail or the passphrase is lost, that copy is
@@ -330,8 +334,7 @@ gpg --batch --passphrase '' --quick-generate-key "mFruit OS TEST archive key - n
 fpr=$(gpg --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')
 gpg --batch --passphrase '' --quick-add-key "$fpr" ed25519 sign 1y
 sub=$(gpg --with-colons --list-keys "$fpr" | awk -F: '$1 == "sub" { s = 1 } s && $1 == "fpr" { print $10; s = 0 }' | tail -n 1)
-mkdir -p build/archive/keys
-gpg --armor --export "$fpr" > build/archive/keys/mfruitos-archive.asc
+gpg --armor --export "$fpr" > packages/mfruitos-keyring/keys/mfruitos-archive.asc
 gpg --armor --export-secret-subkeys "$sub!" |
   gh secret set MFRUITOS_ARCHIVE_SIGNING_KEY --env archive --repo Mengkungkao/mFruit
 gpgconf --kill gpg-agent
@@ -339,7 +342,10 @@ rm -rf "$GNUPGHOME"
 unset GNUPGHOME
 ```
 
-Then commit `build/archive/keys/mfruitos-archive.asc`.
+Then fill in the [Current key](#current-key) table, add a new version to
+`packages/mfruitos-keyring/debian/changelog`, and commit both with the new
+`packages/mfruitos-keyring/keys/mfruitos-archive.asc`. Release that version of
+`mfruitos-keyring` as [packages/README.md](../../packages/README.md) describes.
 
 When you create the real key, step 9 replaces the secret and step 10 replaces
 the public key file. Test devices that trusted the test key then need the new
@@ -426,11 +432,11 @@ sub=$(gpg --with-colons --list-keys "$fpr" | awk -F: '$1 == "sub" { s = 1 } s &&
 The subkey in CI keeps signing until it expires, but nobody can extend it.
 Before it expires:
 
-1. Copy `build/archive/keys/mfruitos-archive.asc`, the old public key, to
-   `build/archive/keys/mfruitos-archive-old.asc`.
+1. Copy `packages/mfruitos-keyring/keys/mfruitos-archive.asc`, the old public
+   key, to `packages/mfruitos-keyring/keys/mfruitos-archive-old.asc`.
 2. Create a new key with this page, but skip step 9, so that CI keeps signing
    with the old subkey. Step 10 puts the new public key in
-   `build/archive/keys/mfruitos-archive.asc`.
+   `packages/mfruitos-keyring/keys/mfruitos-archive.asc`.
 3. Release `mfruitos-keyring` with both public keys. Systems accept it, because
    the old subkey signed it.
 4. Some weeks later, restore the new key's backup and do steps 6, 8 and 9.
@@ -449,10 +455,11 @@ The thief may also hold the subkey, so act at once:
    ```sh
    revocation=YOUR-REVOCATION-FILE
    export GNUPGHOME="$(mktemp -d /dev/shm/mfruitos-revoke.XXXXXX)"
-   gpg --import build/archive/keys/mfruitos-archive.asc
+   gpg --import packages/mfruitos-keyring/keys/mfruitos-archive.asc
    sed 's/^:-----BEGIN/-----BEGIN/' "$revocation" | gpg --import
-   gpg --armor --export > build/archive/keys/mfruitos-archive-revoked.asc
-   gpg --show-keys build/archive/keys/mfruitos-archive-revoked.asc
+   mkdir -p packages/mfruitos-keyring/revoked
+   gpg --armor --export > packages/mfruitos-keyring/revoked/mfruitos-archive-revoked.asc
+   gpg --show-keys packages/mfruitos-keyring/revoked/mfruitos-archive-revoked.asc
    gpgconf --kill gpg-agent
    rm -rf "$GNUPGHOME"
    unset GNUPGHOME
@@ -464,7 +471,8 @@ The thief may also hold the subkey, so act at once:
    the new subkey.
 3. Release `mfruitos-keyring` with only the new public key. A system that
    installs it stops trusting the old key. Commit
-   `build/archive/keys/mfruitos-archive-revoked.asc` too.
+   `packages/mfruitos-keyring/revoked/mfruitos-archive-revoked.asc` too, which
+   stays out of the keyring.
 
 Systems that miss that keyring update reject the archive from then on. Their
 owners must install the new `mfruitos-keyring` by hand, after checking its

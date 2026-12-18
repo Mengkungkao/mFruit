@@ -1,0 +1,18 @@
+Source: mfruitos-keyring
+Section: misc
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-keyring
+Architecture: all
+Multi-Arch: foreign
+Depends: ${misc:Depends}
+Description: OpenPGP key of the mFruit OS archive
+ The mFruit OS APT archive is signed with this key. The keyring goes in
+ /usr/share/keyrings/, where APT reads it for sources that name it with
+ Signed-By, such as the source that mfruitos-archive installs. It is not
+ trusted for any other source.

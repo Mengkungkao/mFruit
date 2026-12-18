@@ -65,7 +65,11 @@ from_raspberry_pi() {
 		echo "apt has no version of $1 to install"
 		return 1
 	fi
-	if ! apt-cache madison "$1" | grep -F " | $candidate | " | grep -q 'archive\.raspberrypi\.com'; then
+	# "<package> | <version> | <source>", with the fields padded to line up.
+	if ! apt-cache madison "$1" | awk -F'|' -v version="$candidate" '
+		{ gsub(/ /, "", $2) }
+		$2 == version && $3 ~ /archive\.raspberrypi\.com/ { found = 1 }
+		END { exit !found }'; then
 		echo "$1 $candidate does not come from archive.raspberrypi.com:"
 		apt-cache madison "$1"
 		return 1

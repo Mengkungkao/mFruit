@@ -27,6 +27,10 @@ BackgroundEndColor=0x000000
 Transition=none
 TransitionDuration=0.0
 MessageBelowAnimation=true
+# Text, such as fsck's messages or a disk password prompt, is in Inter. The
+# package's initramfs hook puts the font in the initramfs.
+Font=Inter 12
+TitleFont=Inter 16
 
 # Every mode needs UseEndAnimation=false. Without it, two-step plays the
 # throbber-*.png frames once, as an end animation, instead of spinning them.

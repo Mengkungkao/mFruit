@@ -1,5 +1,5 @@
 """Tests for packages/mfruitos-plymouth-theme that need no root: the theme
-file, the logo, and the images the package build draws.
+file, the initramfs hook, the logo, and the images the package build draws.
 
 test_plymouth_theme_dpkg.py installs the built package and renders the splash
 with plymouthd.
@@ -16,6 +16,7 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 PKG = REPO / "packages" / "mfruitos-plymouth-theme"
 THEME = PKG / "mfruitos.plymouth"
+HOOK = PKG / "initramfs-hook.sh"
 MODES = ["boot-up", "shutdown", "reboot", "updates", "system-upgrade",
          "firmware-upgrade", "system-reset"]
 
@@ -51,6 +52,28 @@ def test_every_mode_turns_off_the_end_animation(mode):
 def test_only_known_modes():
     groups = set(theme().sections())
     assert groups == {"Plymouth Theme", "two-step", *MODES}
+
+
+def test_text_is_in_inter():
+    # docs/AGENTS.md: use Inter. The initramfs hook copies the font in.
+    fonts = theme()["two-step"]
+    assert fonts["Font"].split()[0] == "Inter"
+    assert fonts["TitleFont"].split()[0] == "Inter"
+    assert "inter=/usr/share/fonts/opentype/inter/Inter-Regular.otf" in HOOK.read_text().splitlines()
+
+
+def test_initramfs_hook_runs_after_plymouths():
+    # initramfs-tools orders hooks by what "<hook> prereqs" prints.
+    out = subprocess.run(["sh", str(HOOK), "prereqs"], capture_output=True, text=True, check=True)
+    assert out.stdout.split() == ["plymouth"]
+
+
+def test_initramfs_hook_does_nothing_for_another_theme(tmp_path):
+    # plymouth's hook copies only the theme that is set; without ours there,
+    # the hook must leave the initramfs alone.
+    subprocess.run(["sh", str(HOOK)], env={"DESTDIR": str(tmp_path), "PATH": "/usr/bin:/bin"},
+                   check=True)
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_logo_is_the_branding_logo():

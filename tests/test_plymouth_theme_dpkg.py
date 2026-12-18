@@ -1,10 +1,12 @@
 """Install the built mfruitos-plymouth-theme package and render its splash.
 
 The package is installed with apt, which brings in plymouth from Debian. The
-tests check how the package sets and gives back the Plymouth theme, then run
-the real plymouthd with its X11 renderer on a virtual 1920x1080 screen (Xvfb)
-and check the picture: the logo, the spinner turning, a black background. The
-screenshots are saved to $MFRUITOS_TEST_OUT when it is set.
+tests check how the package sets and gives back the Plymouth theme, and build
+an initramfs with mkinitramfs to check what of the theme goes into it. Then
+they run the real plymouthd with its X11 renderer on a virtual 1920x1080
+screen (Xvfb) and check the picture: the logo, the spinner turning, a message
+below it, a black background. The screenshots are saved to $MFRUITOS_TEST_OUT
+when it is set.
 
 Like test_boot_config_dpkg.py these change the system, so they run only in a
 throwaway container: `make pkgtest` runs them as root, after `make packages`.
@@ -25,6 +27,13 @@ REPO = Path(__file__).resolve().parent.parent
 DEBS = sorted((REPO / "build" / "out" / "mfruitos-plymouth-theme").glob("mfruitos-plymouth-theme_*_all.deb"))
 CONF = Path("/etc/plymouth/plymouthd.conf")
 STATE = Path("/var/lib/mfruitos-plymouth-theme")
+THEME_DIR = Path("/usr/share/plymouth/themes/mfruitos")
+HOOK = Path("/usr/share/initramfs-tools/hooks/mfruitos-plymouth-theme")
+INTER = Path("/usr/share/fonts/opentype/inter/Inter-Regular.otf")
+# Where desktop-base keeps the logo that plymouth's initramfs hook copies over
+# every two-step theme's watermark.png.
+DEBIAN_LOGO = Path("/usr/share/desktop-base/debian-logos/logo-text-version-64.png")
+KERNEL = "0.0.0-mfruitos-test"
 OUT = os.environ.get("MFRUITOS_TEST_OUT")
 
 pytestmark = [
@@ -128,6 +137,70 @@ def test_purge_leaves_no_state(deb):
     assert theme_name() != "mfruitos"
 
 
+# The initramfs -------------------------------------------------------------
+
+
+def build_initramfs(tmp_path, name):
+    """Build an initramfs for the fake kernel and unpack it; return the tree."""
+    image = tmp_path / f"{name}.img"
+    made = run("mkinitramfs", "-o", str(image), KERNEL, check=False)
+    assert made.returncode == 0, made.stdout + made.stderr
+    tree = tmp_path / name
+    unpacked = run("unmkinitramfs", str(image), str(tree), check=False)
+    assert unpacked.returncode == 0, unpacked.stdout + unpacked.stderr
+    return tree
+
+
+def find_one(tree, path):
+    # unmkinitramfs puts the files straight in the tree, or in main/ when the
+    # image also has an early part.
+    found = list(tree.glob(f"**/{path}"))
+    assert len(found) == 1, (path, found)
+    return found[0]
+
+
+def test_the_initramfs_has_the_theme_the_logo_and_inter(deb, tmp_path):
+    """The splash at boot comes from the initramfs. With desktop-base
+    installed, plymouth's hook would put the Debian logo in place of ours."""
+    install(deb)
+    modules = Path("/lib/modules") / KERNEL
+    made_logo = not DEBIAN_LOGO.exists()
+    try:
+        # A kernel with no modules is enough for mkinitramfs.
+        modules.mkdir(parents=True)
+        if made_logo:
+            DEBIAN_LOGO.parent.mkdir(parents=True, exist_ok=True)
+            write_png([[(0xD7, 0x07, 0x51)] * 64] * 64, DEBIAN_LOGO)
+        watermark = f"{THEME_DIR.relative_to('/')}/watermark.png"
+
+        # Without the package's hook, the Debian logo goes in. If this stops
+        # being true, plymouth has changed and the hook may not be needed.
+        HOOK.chmod(0o644)
+        try:
+            tree = build_initramfs(tmp_path, "without-hook")
+        finally:
+            HOOK.chmod(0o755)
+        assert find_one(tree, watermark).read_bytes() == DEBIAN_LOGO.read_bytes()
+
+        tree = build_initramfs(tmp_path, "with-hook")
+        theme = find_one(tree, f"{THEME_DIR.relative_to('/')}/mfruitos.plymouth").parent
+        images = sorted(THEME_DIR.glob("*.png"))
+        assert sorted(png.name for png in theme.glob("*.png")) == [png.name for png in images]
+        for png in images:
+            assert (theme / png.name).read_bytes() == png.read_bytes(), png.name
+        assert "Theme=mfruitos" in find_one(tree, "etc/plymouth/plymouthd.conf").read_text().splitlines()
+        find_one(tree, "usr/lib/*/plymouth/two-step.so")
+        find_one(tree, "usr/lib/*/plymouth/label-pango.so")
+        assert find_one(tree, str(INTER.relative_to("/"))).read_bytes() == INTER.read_bytes()
+        caches = [f for f in tree.glob("**/var/cache/fontconfig/*") if f.is_file()]
+        assert any(INTER.name.encode() in f.read_bytes() for f in caches), "Inter is not in the font cache"
+    finally:
+        shutil.rmtree(modules, ignore_errors=True)
+        if made_logo:
+            DEBIAN_LOGO.unlink(missing_ok=True)
+        remove(purge=True)
+
+
 # Rendering -------------------------------------------------------------------
 
 
@@ -198,9 +271,12 @@ def screen(deb, tmp_path_factory):
     remove(purge=True)
 
 
+MESSAGE = "Checking file systems"
+
+
 def splash(screen, mode, logdir):
-    """Start plymouthd in this mode, show the splash, return two screenshots
-    taken a moment apart, then stop it."""
+    """Start plymouthd in this mode, show the splash and a message, return two
+    screenshots taken a moment apart, then stop it."""
     env = dict(os.environ, DISPLAY=":99", NO_AT_BRIDGE="1")
     log = logdir / f"plymouthd-{mode}.log"
     # The same options mfruitos-boot-config puts on cmdline.txt. Without
@@ -212,6 +288,7 @@ def splash(screen, mode, logdir):
         "--debug", f"--debug-file={log}", "--pid-file=/run/plymouthd-test.pid", env=env)
     try:
         run("plymouth", "show-splash", env=env)
+        run("plymouth", "display-message", f"--text={MESSAGE}", env=env)
         time.sleep(3)
         first = read_xwd(screen)
         time.sleep(0.35)
@@ -228,7 +305,7 @@ def splash(screen, mode, logdir):
 
 
 @pytest.mark.parametrize("mode", ["boot", "shutdown", "reboot"])
-def test_splash_shows_the_logo_and_a_turning_spinner(screen, mode, tmp_path):
+def test_splash_shows_the_logo_a_turning_spinner_and_text(screen, mode, tmp_path):
     first, second = splash(screen, mode, tmp_path)
 
     # The logo: a 160-pixel image, centred, just above the middle; its orange
@@ -247,6 +324,12 @@ def test_splash_shows_the_logo_and_a_turning_spinner(screen, mode, tmp_path):
     changed = {(x, y) for y in range(HEIGHT) for x in range(WIDTH) if first[y][x] != second[y][x]}
     assert changed, "the spinner does not turn"
     assert all(spinner[0] <= x < spinner[2] and spinner[1] <= y < spinner[3] for x, y in changed)
+
+    # The message, in white, centred below the spinner.
+    text = bounding_box(first, (255, 255, 255), (0, spinner[3], WIDTH, HEIGHT))
+    assert text is not None, "no message below the spinner"
+    assert abs((text[0] + text[2]) / 2 - cx) <= 12, text
+    assert text[1] < HEIGHT * 0.85, text
 
     # Black everywhere else: the corners and the rows between logo and spinner.
     for x, y in [(0, 0), (WIDTH - 1, 0), (0, HEIGHT - 1), (WIDTH - 1, HEIGHT - 1),

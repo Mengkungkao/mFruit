@@ -1,8 +1,9 @@
 # Draws the theme's PNG images from the SVG sources with rsvg-convert, into
-# png/, and installs them with the theme file.
+# png/, and installs them with the theme file and the initramfs-tools hook.
 
 PREFIX    ?= /usr
 THEME_DIR  = $(DESTDIR)$(PREFIX)/share/plymouth/themes/mfruitos
+HOOK_DIR   = $(DESTDIR)$(PREFIX)/share/initramfs-tools/hooks
 LOGO_SIZE  = 160
 FRAMES     = 36
 
@@ -25,6 +26,8 @@ png/stamp: logo/mfruitos-logo.svg images/lock.svg images/entry.svg \
 install: png/stamp
 	install -d $(THEME_DIR)
 	install -m 0644 mfruitos.plymouth png/*.png $(THEME_DIR)/
+	install -d $(HOOK_DIR)
+	install -m 0755 initramfs-hook.sh $(HOOK_DIR)/mfruitos-plymouth-theme
 
 clean:
 	rm -f png/*.png png/stamp

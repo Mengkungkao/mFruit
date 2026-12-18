@@ -10,7 +10,7 @@ Homepage: https://github.com/Mengkungkao/mFruit
 Package: mfruitos-plymouth-theme
 Architecture: all
 Multi-Arch: foreign
-Depends: plymouth, plymouth-themes, ${misc:Depends}
+Depends: fonts-inter, plymouth, plymouth-themes, ${misc:Depends}
 Recommends: mfruitos-boot-config
 Description: mFruit OS boot and shutdown splash
  A Plymouth theme that shows the mFruit OS logo and a spinner on a black

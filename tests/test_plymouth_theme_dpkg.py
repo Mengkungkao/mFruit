@@ -35,7 +35,8 @@ pytestmark = [
 ]
 
 WIDTH, HEIGHT = 1920, 1080
-LOGO = 160
+LOGO = 160                      # the watermark image, LOGO_SIZE in the package
+DISC = LOGO * 120 // 128        # its orange disc: r=60 in the logo's 128-unit viewBox
 LOGO_ORANGE = (0xF0, 0x8A, 0x24)
 
 
@@ -230,13 +231,14 @@ def splash(screen, mode, logdir):
 def test_splash_shows_the_logo_and_a_turning_spinner(screen, mode, tmp_path):
     first, second = splash(screen, mode, tmp_path)
 
-    # The logo: 160 pixels across, centred, just above the middle.
+    # The logo: a 160-pixel image, centred, just above the middle; its orange
+    # disc fills all but a 5-pixel margin of it.
     box = bounding_box(first, LOGO_ORANGE, (0, 0, WIDTH, int(HEIGHT * 0.62)))
     assert box is not None, "no logo on the screen"
-    left = round(WIDTH * 0.5 - LOGO * 0.5)
-    top = round(HEIGHT * 0.45 - LOGO * 0.45)
-    assert abs(box[0] - left) <= 3 and abs(box[2] - (left + LOGO)) <= 3, box
-    assert abs(box[1] - top) <= 3 and abs(box[3] - (top + LOGO)) <= 3, box
+    left = round(WIDTH * 0.5 - LOGO * 0.5) + (LOGO - DISC) // 2
+    top = round(HEIGHT * 0.45 - LOGO * 0.45) + (LOGO - DISC) // 2
+    assert abs(box[0] - left) <= 2 and abs(box[2] - (left + DISC)) <= 2, box
+    assert abs(box[1] - top) <= 2 and abs(box[3] - (top + DISC)) <= 2, box
 
     # The spinner, centred at 70% of the height, turns between the two shots.
     cx, cy = WIDTH // 2, int(HEIGHT * 0.7)

@@ -1,0 +1,5 @@
+mfruitos-hello (0.1) trixie; urgency=medium
+
+  * Initial release: the sample package for the build container.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 18 Dec 2026 17:04:53 +1100

@@ -33,7 +33,7 @@ fi
 mkdir -p "$work" "$cache"
 
 echo "== Raspberry Pi OS Lite image"
-if ! echo "$sha256  $cache/$image" | sha256sum --check --quiet 2>/dev/null; then
+if ! echo "$sha256  $cache/$image" | sha256sum --check --quiet >/dev/null 2>&1; then
 	curl -fsSL -o "$cache/$image.partial" "$url"
 	mv "$cache/$image.partial" "$cache/$image"
 	echo "$sha256  $cache/$image" | sha256sum --check --quiet

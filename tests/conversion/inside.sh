@@ -5,6 +5,10 @@
 #   /t      tests/conversion/
 #   /test   the test archive (site/), its TLS certificate (tls/) and the
 #           commands of docs/convert.md (bootstrap.sh)
+#   /pi     platform/pi/, the raspi-config wrapper
+#   /boot-files  tests/fixtures/pi-gen-trixie/: Raspberry Pi OS's stock
+#           config.txt and cmdline.txt, which the image's root file system,
+#           the container's, does not have
 #
 # The archive is served at its real address, https://mengkungkao.github.io/,
 # which the container resolves to itself, so that the page's commands run
@@ -68,3 +72,11 @@ echo "PASS: removal restores Debian's /etc/os-release and /etc/issue"
 echo "== And installing it again"
 apt-get install -y -q mfruitos-minimal >/dev/null
 sh /t/check.sh --before /tmp/before
+
+echo "== raspi.py drives raspi-config"
+mkdir -p /boot/firmware
+cp /boot-files/config.txt /boot-files/cmdline.txt /boot/firmware/
+# The image makes its user at first boot. raspi-config logs in automatically
+# as the user with ID 1000.
+id -u 1000 >/dev/null 2>&1 || useradd -m -u 1000 mfruit
+sh /t/raspi-tools.sh /pi/raspi.py

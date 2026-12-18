@@ -24,12 +24,25 @@ which the build container has.
 `conversion/` is the conversion test. `conversion/run.sh` follows
 [docs/convert.md](../docs/convert.md) in a container made from the Raspberry
 Pi OS Lite image, against an archive built from the packages in `build/out/`
-and served at the archive's real address, then runs `conversion/check.sh`. CI
-runs it after `make packages`; it needs Docker and sudo.
+and served at the archive's real address, then runs `conversion/check.sh`.
+That also checks the Raspberry Pi tools are there and update from the Raspberry
+Pi archive. Then `conversion/raspi-tools.sh` drives
+[platform/pi/raspi.py](../platform/pi/README.md) against the real raspi-config
+there, on Raspberry Pi OS's stock boot files. CI runs it after
+`make packages`; it needs Docker and sudo.
 
-`device/convert-pi.sh <user>@<address>` does the same on a real Raspberry Pi
-over SSH, against the published archive, and adds the checks that need the
-hardware (`vcgencmd`, `pinout`). It saves the session in `build/out/device/`.
+`device/convert-pi.sh <user>@<address>` does the same conversion on a real
+Raspberry Pi over SSH, against the published archive, and adds the checks that
+need the hardware (`vcgencmd`, `rpi-eeprom-update`, `rpicam-hello`, `pinout`).
+`device/pi-tools.sh <user>@<address> <profile>` runs the tool checks and
+`raspi-tools.sh` on a converted Pi, then turns on I2C, SPI, the serial port and
+camera detection, restarts it, and checks the device nodes that
+`hardware/profiles/<profile>/interfaces.env` lists and that Bluetooth stays;
+`device/pi-interfaces.sh` is its part that runs on the Pi. Both save the
+session in `build/out/device/`.
+
+`test_raspi.py` tests `platform/pi/raspi.py` against a stand-in for
+raspi-config.
 
 `test_boot_config.py` runs the `mfruitos-boot-config` helper on copies of the
 boot files of a new Raspberry Pi OS image (`fixtures/`), and checks the text

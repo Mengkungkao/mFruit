@@ -54,9 +54,21 @@ status=0
 
 rm -rf "$out"
 mkdir -p "$out"
-find "$work/out" -maxdepth 1 -type f -exec cp {} "$out"/ \;
+# sbuild names its log <package>_<version>_<arch>-<time>.build. The time has
+# colons, which artifact uploads refuse, so the copy drops it.
+for file in "$work/out"/*; do
+	if [ ! -f "$file" ] || [ -L "$file" ]; then
+		continue
+	fi
+	name=$(basename "$file")
+	case $name in
+		*.build) name=$(echo "$name" | sed 's/-[0-9T:-]*Z\.build$/.build/') ;;
+	esac
+	cp "$file" "$out/$name"
+done
 if [ "$status" -ne 0 ]; then
-	echo "build/package.sh: sbuild failed for $pkg; the log is in $out/" >&2
+	echo "build/package.sh: sbuild failed for $pkg. The end of the log:" >&2
+	tail -n 120 "$out"/*.build >&2 || true
 	exit "$status"
 fi
 

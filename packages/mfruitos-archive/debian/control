@@ -1,0 +1,18 @@
+Source: mfruitos-archive
+Section: misc
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-archive
+Architecture: all
+Multi-Arch: foreign
+Depends: mfruitos-keyring, ${misc:Depends}
+Description: APT source and pin for the mFruit OS archive
+ This package adds the mFruit OS archive to APT's sources, signed by the key
+ in mfruitos-keyring, and pins packages named mfruitos-* to that archive.
+ The pin covers only mfruitos-* packages: Raspberry Pi OS and Debian packages
+ keep their normal priority and are never replaced by this archive.

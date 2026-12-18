@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mFruit OS archive</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  pre { background: #f4f4f4; padding: 0.75rem; overflow-x: auto; }
+  code, pre { font-family: ui-monospace, monospace; font-size: 0.9em; }
+</style>
+</head>
+<body>
+<h1>mFruit OS archive</h1>
+<p>This is the APT archive of mFruit OS, a distribution for the Raspberry Pi
+built on Raspberry Pi OS Trixie (64-bit). Its packages are signed with the
+key in <a href="mfruitos-archive-keyring.pgp">mfruitos-archive-keyring.pgp</a>
+(<a href="mfruitos-archive.asc">armored</a>).</p>
+<p>To turn Raspberry Pi OS Lite (Trixie, 64-bit) into mFruit OS:</p>
+<pre>sudo curl -fsSL -o /usr/share/keyrings/mfruitos-archive-keyring.pgp \
+  https://mengkungkao.github.io/mFruit/mfruitos-archive-keyring.pgp
+sudo tee /etc/apt/sources.list.d/mfruitos.sources &gt; /dev/null &lt;&lt;'EOF'
+# The mFruit OS archive. The mfruitos-archive package installs this file.
+Types: deb
+URIs: https://mengkungkao.github.io/mFruit/
+Suites: trixie
+Components: main
+Signed-By: /usr/share/keyrings/mfruitos-archive-keyring.pgp
+EOF
+sudo apt update
+sudo apt install mfruitos-minimal
+sudo reboot</pre>
+<p>Suites: <code>trixie</code> (stable) and <code>trixie-testing</code>
+(new versions, before they reach stable). Component: <code>main</code>.
+Every binary package has its source package beside it.</p>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# The mFruit OS archive. The mfruitos-archive package installs this file.
+Types: deb
+URIs: https://mengkungkao.github.io/mFruit/
+Suites: trixie
+Components: main
+Signed-By: /usr/share/keyrings/mfruitos-archive-keyring.pgp

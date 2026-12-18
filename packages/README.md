@@ -3,14 +3,55 @@
 One Debian source package per folder: `packages/<name>/` holds the source and
 `packages/<name>/debian/`. Every name starts with `mfruitos-`.
 
-Build one in the build container with `make package PKG=<name>`. The source
-package, the .deb files and the lintian result land in `build/out/<name>/`.
-Lintian errors fail the build. `make packages` builds them all, as CI does.
-
-| Package | What it does |
+| Package | Installs |
 |---|---|
-| `mfruitos-hello` | A sample that shows the build works. |
-| [`mfruitos-boot-config`](mfruitos-boot-config/README.md) | The mFruit OS settings in `config.txt` and `cmdline.txt`, without changing the user's lines. |
+| `mfruitos-minimal` | Nothing itself: it depends on the three below. Installing it turns Raspberry Pi OS Lite into mFruit OS ([docs/convert.md](../docs/convert.md)). |
+| `mfruitos-keyring` | The archive's public key, `/usr/share/keyrings/mfruitos-archive-keyring.pgp`, built from every `.asc` file in `keys/` |
+| `mfruitos-archive` | `/etc/apt/sources.list.d/mfruitos.sources`, and `/etc/apt/preferences.d/mfruitos.pref`, which pins only `mfruitos-*` packages to priority 1001 |
+| `mfruitos-branding` | `/etc/os-release` and `/etc/issue` for mFruit OS, through `dpkg-divert`; a line in the login message; the logo |
+| [`mfruitos-boot-config`](mfruitos-boot-config/README.md) | The mFruit OS block at the top of `/boot/firmware/config.txt`, the `mfruitos-config.txt` it includes, and the splash options in `cmdline.txt`. It never changes a line the user wrote. Not in `mfruitos-minimal` yet. |
+| `mfruitos-hello` | A sample program that shows the build works. It is not released. |
 
-`make pkgtest` installs and removes the built packages with dpkg, as root in a
-throwaway container.
+## Build
+
+`make package PKG=<name>` builds one package in the build container with
+sbuild, in a clean Debian Trixie arm64 chroot: the source package, the binary
+packages and a `.changes` file that lists them all. Then lintian runs and
+fails the build on any error or warning. The results land in
+`build/out/<name>/`. `make packages` builds them all, as CI does on every pull
+request.
+
+The chroot is made once with mmdebstrap and kept in `build/cache/sbuild/`.
+Delete that folder to make a new one. CI keeps it for a week.
+
+`make pkgtest` then installs and removes the built packages with dpkg, as
+root in a throwaway container. CI runs it after `make packages`.
+
+## Release
+
+1. Add a new entry at the top of `debian/changelog`, with a higher version
+   and the suite `trixie`, for example with `dch -v 0.2 -D trixie`. Merge it
+   into `main` through a pull request.
+2. Tag the merged commit with `<source package>/<version>` and push the tag:
+
+   ```sh
+   git switch main && git pull
+   git tag mfruitos-branding/0.2
+   git push origin mfruitos-branding/0.2
+   ```
+
+   Git does not allow some characters in tag names, so write the version as
+   DEP-14 does: `~` becomes `_` and `:` becomes `%`. Version `1.0~rc1` is tag
+   `mfruitos-foo/1.0_rc1`.
+
+   Push release tags one per `git push`, or at most three together: GitHub
+   starts no workflow at all for a push that creates more than three tags.
+   A tag pushed that way has to be deleted on GitHub
+   (`git push origin :refs/tags/<tag>`) and pushed again.
+3. The **Publish package** workflow builds the package, runs lintian and adds
+   it to `trixie-testing`. Test it on a device that has the testing source
+   ([docs/convert.md](../docs/convert.md#test-new-versions-before-they-are-released)).
+4. Run **Promote to stable** (Actions tab, on `main`) with the package name.
+
+The workflow stops before it builds anything unless the tag names the version
+at the top of that package's `debian/changelog`, on a commit that is on `main`.

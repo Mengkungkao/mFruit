@@ -1,0 +1,17 @@
+#!/bin/sh
+# Put Debian's /etc/os-release and /etc/issue back. dpkg has already removed
+# this package's symbolic links at those paths.
+set -e
+
+case "$1" in
+	remove | abort-install | disappear)
+		dpkg-divert --package mfruitos-branding --remove --rename \
+			--divert /etc/os-release.debian /etc/os-release
+		dpkg-divert --package mfruitos-branding --remove --rename \
+			--divert /etc/issue.debian /etc/issue
+		;;
+esac
+
+#DEBHELPER#
+
+exit 0

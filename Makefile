@@ -4,33 +4,48 @@
 #
 #   make image                 build the container image
 #   make shell                 open a shell in the container
-#   make package PKG=<name>    build packages/<name> into build/out/<name>/
+#   make package PKG=<name>    build packages/<name> with sbuild into build/out/<name>/
 #   make packages              build every package under packages/
 #   make lint                  shellcheck and the hardware guard
 #   make test                  the Python tests
 #   make pkgtest               install the built packages with dpkg, as root
 #                              in a throwaway container (after make packages)
 #   make check                 lint, test, packages and pkgtest, as CI runs them
+#   make archive ARGS=...      run build/archive/publish.sh, as CI does
+#
+# sbuild builds in a user namespace, which Docker allows only in a privileged
+# container, so package builds run with --privileged.
 
 IMAGE    ?= mfruitos-build
 DOCKER   ?= docker
 PLATFORM := linux/arm64
+UID      := $(shell id -u)
+GID      := $(shell id -g)
 
 RUN = $(DOCKER) run --rm --platform $(PLATFORM) \
-	--user $(shell id -u):$(shell id -g) -e HOME=/tmp \
+	--user $(UID):$(GID) -e HOME=/tmp \
 	-e PYTHONDONTWRITEBYTECODE=1 \
 	-v "$(CURDIR)":/src -w /src
+SBUILD = $(RUN) --privileged
 
-.PHONY: image shell package pkg-given packages lint test pkgtest check
+# Shell scripts that shellcheck checks: *.sh, and package scripts that have no
+# extension.
+SCRIPTS = "*.sh" "packages/*/debian/*.preinst" "packages/*/debian/*.postinst" \
+	"packages/*/debian/*.prerm" "packages/*/debian/*.postrm" \
+	"packages/mfruitos-branding/update-motd.d/*"
+
+.PHONY: image shell package pkg-given packages lint test pkgtest check archive
 
 image:
-	$(DOCKER) build --platform $(PLATFORM) -t $(IMAGE) - < build/Dockerfile
+	$(DOCKER) build --platform $(PLATFORM) \
+		--build-arg BUILD_UID=$(UID) --build-arg BUILD_GID=$(GID) \
+		-t $(IMAGE) - < build/Dockerfile
 
 shell: image
-	$(RUN) -it $(IMAGE) bash
+	$(SBUILD) -it $(IMAGE) bash
 
 package: pkg-given image
-	$(RUN) $(IMAGE) build/package.sh "$(PKG)"
+	$(SBUILD) $(IMAGE) build/package.sh "$(PKG)"
 
 pkg-given:
 	@test -n "$(PKG)" || { echo "usage: make package PKG=<name>" >&2; exit 2; }
@@ -39,14 +54,11 @@ packages: image
 	@set -e; for control in packages/*/debian/control; do \
 		pkg=$${control#packages/}; pkg=$${pkg%%/*}; \
 		echo "== $$pkg"; \
-		$(RUN) $(IMAGE) build/package.sh "$$pkg"; \
+		$(SBUILD) $(IMAGE) build/package.sh "$$pkg"; \
 	done
 
 lint: image
-	$(RUN) $(IMAGE) sh -c 'git ls-files -z "*.sh" | xargs -0 -r shellcheck'
-	$(RUN) $(IMAGE) sh -c 'git ls-files -z "packages/*/debian/preinst" \
-		"packages/*/debian/postinst" "packages/*/debian/prerm" \
-		"packages/*/debian/postrm" | xargs -0 -r shellcheck -s sh'
+	$(RUN) $(IMAGE) sh -c 'git ls-files -z $(SCRIPTS) | xargs -0 -r shellcheck -x'
 	$(RUN) $(IMAGE) sh tests/hardware-guard.sh
 
 test: image
@@ -59,3 +71,6 @@ pkgtest: image
 		python3 -m pytest -q -rs -p no:cacheprovider tests/test_boot_config_dpkg.py
 
 check: lint test packages pkgtest
+
+archive: image
+	$(RUN) -e MFRUITOS_ARCHIVE_SIGNING_KEY -e GITHUB_TOKEN $(IMAGE) build/archive/publish.sh $(ARGS)

@@ -1,0 +1,17 @@
+Source: mfruitos-minimal
+Section: metapackages
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-minimal
+Architecture: all
+Multi-Arch: foreign
+Depends: mfruitos-archive, mfruitos-branding, mfruitos-keyring, ${misc:Depends}
+Description: smallest set of packages that makes a system mFruit OS
+ Installing this package on Raspberry Pi OS Lite (Trixie, 64-bit) turns the
+ system into mFruit OS. It brings in the mFruit OS archive and its key, and
+ the mFruit OS name and logo. Raspberry Pi OS packages stay as they are.

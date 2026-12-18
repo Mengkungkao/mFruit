@@ -1,0 +1,34 @@
+name: Sign the archive again
+
+# Signs the archive again with the current key, without changing any package.
+# Run it after the signing subkey in the archive environment changes (see
+# docs/security/keys.md), so that systems see the new signature at once
+# rather than at the next package release.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  resign:
+    name: Sign again
+    runs-on: ubuntu-24.04-arm
+    environment: archive
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build container
+        run: make image
+
+      - name: Sign and push
+        env:
+          MFRUITOS_ARCHIVE_SIGNING_KEY: ${{ secrets.MFRUITOS_ARCHIVE_SIGNING_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: make archive ARGS=export
+
+      - name: Check the archive that GitHub Pages serves
+        run: build/archive/wait-for-pages.sh

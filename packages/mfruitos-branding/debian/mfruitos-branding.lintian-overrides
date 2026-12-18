@@ -1,0 +1,2 @@
+# Relative on purpose, as in base-files: see debian/rules.
+mfruitos-branding: relative-symlink ../usr/lib/mfruitos/os-release [etc/os-release]

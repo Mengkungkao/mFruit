@@ -202,9 +202,15 @@ class World:
         self.keyrings = 0
 
     def place(self, name):
-        """A new empty folder: a stick, a clone or a GitHub log."""
+        """A new empty folder: a stick or a GitHub log."""
         path = self.base / name
         path.mkdir()
+        return path
+
+    def clone(self, name):
+        """A clone of the repository, as far as the page's commands use it."""
+        path = self.place(name)
+        (path / "packages/mfruitos-keyring/keys").mkdir(parents=True)
         return path
 
     def run(self, script, stick, clone, gh_log, **extra):
@@ -325,7 +331,7 @@ def world():
 @pytest.fixture(scope="module")
 def created(world):
     """The owner follows "Create the key", steps 1 to 10."""
-    stick, clone, gh_log = world.place("stick"), world.place("clone"), world.place("gh")
+    stick, clone, gh_log = world.place("stick"), world.clone("clone"), world.place("gh")
     left = world.run(blocks("create"), stick, clone, gh_log)
     backups = sorted(stick.glob("mfruitos-archive-key-*.tar.gpg"))
     calls = [json.loads(p.read_text()) for p in sorted(gh_log.glob("*.json"))]
@@ -337,7 +343,7 @@ def created(world):
     return {
         "stick": stick, "clone": clone, "gh_log": gh_log, "left": left,
         "backups": backups, "calls": calls, "restored": restored,
-        "public": clone / "build/archive/keys/mfruitos-archive.asc",
+        "public": clone / "packages/mfruitos-keyring/keys/mfruitos-archive.asc",
     }
 
 
@@ -446,7 +452,7 @@ def test_revocation_certificate_revokes_the_key(world, created):
     shutil.copytree(created["clone"], clone, dirs_exist_ok=True)
     revocation = created["restored"] / "mfruitos-archive-revocation.asc"
     world.run(blocks("revoke"), created["stick"], clone, world.place("gh-revoke"), TEST_REVOCATION=revocation)
-    revoked = clone / "build/archive/keys/mfruitos-archive-revoked.asc"
+    revoked = clone / "packages/mfruitos-keyring/revoked/mfruitos-archive-revoked.asc"
     colons = world.keyring().colons("--show-keys", str(revoked))
     assert [r[1] for r in records(colons, "pub")] == ["r"]
     (upload,) = secret_uploads(created["calls"], created["gh_log"])
@@ -475,7 +481,7 @@ def test_extend_the_subkey(world, created):
         blocks("create", [1]), blocks("restore"), blocks("extend"), blocks("create", range(4, 11)),
     ])
     world.run(script, stick, clone, gh_log, TEST_BACKUP_FILE=latest_backup(stick))
-    public = clone / "build/archive/keys/mfruitos-archive.asc"
+    public = clone / "packages/mfruitos-keyring/keys/mfruitos-archive.asc"
     keyring = world.keyring()
     old = keyring.colons("--show-keys", str(created["public"]))
     new = keyring.colons("--show-keys", str(public))
@@ -492,7 +498,7 @@ def test_extend_the_subkey(world, created):
 
 def test_planned_subkey_replacement(world, created):
     stick, clone = follow_on(world, created, "replace")
-    public = clone / "build/archive/keys/mfruitos-archive.asc"
+    public = clone / "packages/mfruitos-keyring/keys/mfruitos-archive.asc"
 
     # First session: add the subkey and publish it, but CI keeps the old one.
     gh_log = world.place("gh-replace-1")
@@ -520,10 +526,10 @@ def test_planned_subkey_replacement(world, created):
 
 
 def test_test_key(world):
-    clone, gh_log = world.place("clone-test-key"), world.place("gh-test-key")
+    clone, gh_log = world.clone("clone-test-key"), world.place("gh-test-key")
     left = world.run(blocks("test-key"), world.place("stick-test-key"), clone, gh_log)
     assert left == []
-    public = clone / "build/archive/keys/mfruitos-archive.asc"
+    public = clone / "packages/mfruitos-keyring/keys/mfruitos-archive.asc"
     colons = world.keyring().colons("--show-keys", str(public))
     (pub,) = records(colons, "pub")
     (sub,) = records(colons, "sub")

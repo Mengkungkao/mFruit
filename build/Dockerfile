@@ -23,6 +23,7 @@ RUN apt-get update \
       git \
       git-buildpackage \
       gnupg \
+      iproute2 \
       liblayershellqtinterface-dev \
       lintian \
       mmdebstrap \

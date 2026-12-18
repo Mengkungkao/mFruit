@@ -1,0 +1,15 @@
+Source: mfruitos-hello
+Section: misc
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-hello
+Architecture: any
+Depends: ${misc:Depends}, ${shlibs:Depends}
+Description: sample program for the mFruit OS build container
+ mfruitos-hello prints a greeting and exits. It shows that the mFruit OS
+ build container can build an arm64 Debian package that passes lintian.

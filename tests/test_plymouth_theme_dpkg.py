@@ -202,7 +202,12 @@ def splash(screen, mode, logdir):
     taken a moment apart, then stop it."""
     env = dict(os.environ, DISPLAY=":99", NO_AT_BRIDGE="1")
     log = logdir / f"plymouthd-{mode}.log"
-    run("plymouthd", f"--mode={mode}", "--kernel-command-line=quiet splash",
+    # The same options mfruitos-boot-config puts on cmdline.txt. Without
+    # plymouth.ignore-serial-consoles plymouthd reads the host's consoles from
+    # /sys/class/tty/console/active, finds a serial one, and tries only those
+    # terminals (which the container does not have) instead of the X11 screen.
+    run("plymouthd", f"--mode={mode}",
+        "--kernel-command-line=quiet splash plymouth.ignore-serial-consoles",
         "--debug", f"--debug-file={log}", "--pid-file=/run/plymouthd-test.pid", env=env)
     try:
         run("plymouth", "show-splash", env=env)

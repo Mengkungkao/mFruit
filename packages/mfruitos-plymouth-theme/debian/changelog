@@ -1,0 +1,6 @@
+mfruitos-plymouth-theme (0.1) trixie; urgency=medium
+
+  * Initial release: the mFruit OS logo and a spinner, for boot, shutdown
+    and reboot.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 18 Dec 2026 23:40:00 +1100

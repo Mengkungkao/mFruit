@@ -38,3 +38,10 @@ installs, reinstalls, removes and purges the built package with dpkg and
 checks that the user's own lines come through unchanged. It writes
 `/boot/firmware`, so it runs only through `make pkgtest`, as root in a
 throwaway container, and refuses to run where a boot partition exists.
+
+`test_plymouth_theme.py` checks the `mfruitos-plymouth-theme` theme file and
+the images its build draws. `test_plymouth_theme_dpkg.py`, run by `make
+pkgtest`, installs the package with apt, checks how it sets and gives back the
+Plymouth theme, and runs `plymouthd` with its X11 renderer on a virtual screen
+(Xvfb) in boot, shutdown and reboot mode. It checks the picture and saves
+screenshots to `build/out/pkgtest/`.

@@ -26,6 +26,7 @@ RUN apt-get update \
       gnupg \
       iproute2 \
       liblayershellqtinterface-dev \
+      librsvg2-bin \
       lintian \
       mmdebstrap \
       ninja-build \

@@ -1,0 +1,38 @@
+#!/bin/sh
+# On removal, if the mFruit OS theme is still the Plymouth theme, put back the
+# configuration from before installation when nobody has changed it since, or
+# else go back to the distribution's default theme.
+set -e
+
+state=/var/lib/mfruitos-plymouth-theme
+conf=/etc/plymouth/plymouthd.conf
+
+case "$1" in
+	remove)
+		if command -v plymouth-set-default-theme > /dev/null &&
+			[ "$(plymouth-set-default-theme)" = mfruitos ]; then
+			unchanged=false
+			if [ -e "$conf" ] &&
+				[ "$(sha256sum < "$conf")" = "$(cat "$state/plymouthd.conf.sum" 2> /dev/null)" ]; then
+				unchanged=true
+			fi
+			if $unchanged && [ -e "$state/plymouthd.conf.before" ]; then
+				cp -p "$state/plymouthd.conf.before" "$conf"
+			elif $unchanged && [ -e "$state/plymouthd.conf.absent" ]; then
+				rm -f "$conf"
+			else
+				plymouth-set-default-theme --reset
+			fi
+			if command -v update-initramfs > /dev/null; then
+				update-initramfs -u
+			fi
+		fi
+		rm -f "$state/applied" "$state/plymouthd.conf.before" \
+			"$state/plymouthd.conf.absent" "$state/plymouthd.conf.sum"
+		rmdir "$state" 2> /dev/null || :
+		;;
+esac
+
+#DEBHELPER#
+
+exit 0

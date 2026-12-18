@@ -2,3 +2,4 @@
 /build/cache/
 __pycache__/
 .pytest_cache/
+/packages/mfruitos-plymouth-theme/png/

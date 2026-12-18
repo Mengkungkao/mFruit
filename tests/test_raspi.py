@@ -332,9 +332,14 @@ def test_boot_back_to_console(fake, pi):
 
 
 def test_boot_to_desktop_needs_lightdm(fake, pi):
-    fake.failures["do_boot_behaviour"] = (1, "")
-    with pytest.raises(raspi.RaspiConfigError, match="LightDM"):
+    # What raspi-config's whiptail says when it has no terminal to show its
+    # "install lightdm" message on.
+    fake.failures["do_boot_behaviour"] = (1, "TERM environment variable needs set.")
+    with pytest.raises(raspi.RaspiConfigError) as error:
         pi.set_boot("desktop")
+    assert str(error.value) == (
+        "raspi-config nonint do_boot_behaviour B3 failed with exit status 1: TERM environment "
+        "variable needs set. raspi-config boots to a desktop only when LightDM is installed")
 
 
 def test_boot_mode_must_be_known(fake, pi):

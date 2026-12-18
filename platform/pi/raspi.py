@@ -298,8 +298,8 @@ class RaspiConfig:
                 self._do("do_boot_behaviour", BOOT_MODES[mode])
             except RaspiConfigError as error:
                 if mode.startswith("desktop"):
-                    raise RaspiConfigError(f"{error}. raspi-config boots to a desktop only "
-                                           f"when LightDM is installed") from error
+                    raise RaspiConfigError(f"{str(error).rstrip('.')}. raspi-config boots to a "
+                                           f"desktop only when LightDM is installed") from error
                 raise
         after = self.boot()
         if after != mode:

@@ -6,6 +6,9 @@
 #   make shell                 open a shell in the container
 #   make package PKG=<name>    build packages/<name> into build/out/<name>/
 #   make packages              build every package under packages/
+#   make lint                  shellcheck and the hardware guard
+#   make test                  the Python tests
+#   make check                 lint, test and packages, as CI runs them
 
 IMAGE    ?= mfruitos-build
 DOCKER   ?= docker
@@ -16,7 +19,7 @@ RUN = $(DOCKER) run --rm --platform $(PLATFORM) \
 	-e PYTHONDONTWRITEBYTECODE=1 \
 	-v "$(CURDIR)":/src -w /src
 
-.PHONY: image shell package pkg-given packages
+.PHONY: image shell package pkg-given packages lint test check
 
 image:
 	$(DOCKER) build --platform $(PLATFORM) -t $(IMAGE) - < build/Dockerfile
@@ -37,3 +40,11 @@ packages: image
 		$(RUN) $(IMAGE) build/package.sh "$$pkg"; \
 	done
 
+lint: image
+	$(RUN) $(IMAGE) sh -c 'git ls-files -z "*.sh" | xargs -0 -r shellcheck'
+	$(RUN) $(IMAGE) sh tests/hardware-guard.sh
+
+test: image
+	$(RUN) $(IMAGE) python3 -m pytest -q -p no:cacheprovider tests
+
+check: lint test packages

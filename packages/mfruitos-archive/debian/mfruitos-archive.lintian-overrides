@@ -1,0 +1,5 @@
+# Adding the mFruit OS archive and its pin to APT is what this package is for,
+# as for other vendors' archive packages. Lintian's rule is for packages that
+# change APT's configuration on the side.
+mfruitos-archive: package-installs-apt-sources [etc/apt/sources.list.d/mfruitos.sources]
+mfruitos-archive: package-installs-apt-preferences [etc/apt/preferences.d/mfruitos.pref]

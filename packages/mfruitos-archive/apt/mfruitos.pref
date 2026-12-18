@@ -1,0 +1,6 @@
+Explanation: Packages named mfruitos-* come from the mFruit OS archive, even
+Explanation: when that means a downgrade. Do not add other packages here: a
+Explanation: priority above 1000 can downgrade Raspberry Pi OS and Debian.
+Package: mfruitos-*
+Pin: release o=mFruit OS
+Pin-Priority: 1001

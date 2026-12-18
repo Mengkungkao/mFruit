@@ -1,0 +1,10 @@
+#!/bin/sh
+# Name the system in the login message. pam_motd runs the scripts in
+# /etc/update-motd.d/ in order, so this line comes before Debian's 10-uname.
+
+# After "apt remove", this file stays until "apt purge": say nothing then.
+[ -e /usr/lib/mfruitos/os-release ] || exit 0
+
+# shellcheck source=/dev/null
+. /etc/os-release
+echo "${PRETTY_NAME:-mFruit OS}"

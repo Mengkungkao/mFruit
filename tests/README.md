@@ -5,3 +5,28 @@ machine with Python 3 and pytest with `python3 -m pytest tests`.
 
 `hardware-guard.sh` fails if code outside `hardware/` names a gpiochip number or
 an SPI device node. `make lint` runs it.
+
+`test_keys_doc.py` runs the commands in
+[docs/security/keys.md](../docs/security/keys.md) with a throwaway key, a
+scripted passphrase dialog and a stand-in for `gh`, then checks the key, the
+backup and the CI copy of the subkey. `sqv`, which APT on Trixie uses to check
+signatures, is in the build container; without it, that one check is skipped.
+
+`test_archive.py` publishes small packages with
+[build/archive/publish.sh](../build/archive/publish.sh) to a local git
+repository with a throwaway key, then reads the result with APT as an ordinary
+user: a new archive, release to testing, promotion, a newer version, refused
+changes, a damaged archive, two runs at once, and waiting for GitHub Pages
+while another run pushes. It also checks the package
+files against the pages that repeat them. It needs reprepro and debhelper,
+which the build container has.
+
+`conversion/` is the conversion test. `conversion/run.sh` follows
+[docs/convert.md](../docs/convert.md) in a container made from the Raspberry
+Pi OS Lite image, against an archive built from the packages in `build/out/`
+and served at the archive's real address, then runs `conversion/check.sh`. CI
+runs it after `make packages`; it needs Docker and sudo.
+
+`device/convert-pi.sh <user>@<address>` does the same on a real Raspberry Pi
+over SSH, against the published archive, and adds the checks that need the
+hardware (`vcgencmd`, `pinout`). It saves the session in `build/out/device/`.

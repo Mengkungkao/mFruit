@@ -1,0 +1,26 @@
+# The suites of the mFruit OS archive. build/archive/publish.sh copies this
+# file into a new reprepro directory on every run.
+#
+# trixie          stable: what mFruit OS systems install. Packages get here
+#                 only through the "Promote to stable" workflow.
+# trixie-testing  every tagged package version lands here first.
+#
+# The suites are named after the Debian release that the packages are built
+# for, like the Raspberry Pi archive. Origin is what the pin in
+# mfruitos-archive matches: keep it in step with packages/mfruitos-archive/.
+
+Origin: mFruit OS
+Label: mFruit OS
+Codename: trixie
+Architectures: arm64 source
+Components: main
+Description: mFruit OS packages for Raspberry Pi OS Trixie, 64-bit
+SignWith: yes
+
+Origin: mFruit OS
+Label: mFruit OS
+Codename: trixie-testing
+Architectures: arm64 source
+Components: main
+Description: mFruit OS packages for Raspberry Pi OS Trixie, 64-bit, before release
+SignWith: yes

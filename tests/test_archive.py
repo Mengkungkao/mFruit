@@ -1,0 +1,497 @@
+"""Tests for the mFruit OS archive (build/archive/) and the base packages.
+
+The archive tests publish small packages with build/archive/publish.sh to a
+local git repository that stands in for the gh-pages branch, sign them with a
+throwaway key, serve the result over HTTP and point APT at it, without root.
+They need reprepro, debhelper, gpg and apt, which the build container has;
+without them they are skipped. sqv, the verifier APT uses on Trixie, is
+checked when it is installed.
+"""
+
+import functools
+import gzip
+import html
+import http.server
+import os
+import re
+import shutil
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+TOP = Path(__file__).resolve().parent.parent
+PUBLISH = TOP / "build/archive/publish.sh"
+CHECK = TOP / "build/archive/check-archive.py"
+WAIT = TOP / "build/archive/wait-for-pages.sh"
+DEARMOR = TOP / "packages/mfruitos-keyring/debian/dearmor.sh"
+KEYS = TOP / "packages/mfruitos-keyring/keys"
+SOURCES = TOP / "packages/mfruitos-archive/apt/mfruitos.sources"
+PREFERENCES = TOP / "packages/mfruitos-archive/apt/mfruitos.pref"
+OS_RELEASE = TOP / "packages/mfruitos-branding/os-release"
+URL = "https://mengkungkao.github.io/mFruit/"
+
+needs_reprepro = pytest.mark.skipif(not shutil.which("reprepro"), reason="reprepro is not installed")
+needs_debhelper = pytest.mark.skipif(not shutil.which("dh"), reason="debhelper is not installed")
+needs_sqv = pytest.mark.skipif(not shutil.which("sqv"), reason="sqv is not installed")
+
+
+def run(*args, check=True, **kwargs):
+    kwargs.setdefault("capture_output", True)
+    kwargs.setdefault("text", True)
+    result = subprocess.run([str(a) for a in args], **kwargs)
+    if check and result.returncode != 0:
+        raise AssertionError(f"{' '.join(map(str, args))} failed:\n{result.stdout}\n{result.stderr}")
+    return result
+
+
+def stanzas(text):
+    result, fields = [], {}
+    for line in text.splitlines():
+        if not line.strip():
+            if fields:
+                result.append(fields)
+            fields = {}
+        elif line.startswith("#"):
+            continue
+        elif line[0] in " \t":
+            fields[key] += "\n" + line.strip()
+        else:
+            key, _, value = line.partition(":")
+            fields[key] = value.strip() if key not in fields else fields[key] + "\n" + value.strip()
+    if fields:
+        result.append(fields)
+    return result
+
+
+def doc_block(path, name):
+    return run("python3", TOP / "tests/conversion/doc-block.py", path, name).stdout
+
+
+def heredoc(script, path):
+    match = re.search(rf"tee {re.escape(path)} > /dev/null <<'EOF'\n(.*?\n)EOF\n", script, re.S)
+    assert match, f"no heredoc for {path}"
+    return match.group(1)
+
+
+# The package files and the pages that repeat them
+
+
+def test_bootstrap_writes_the_same_sources_file_as_the_package():
+    # If they differ, dpkg asks the user which one to keep.
+    script = doc_block(TOP / "docs/convert.md", "bootstrap")
+    assert heredoc(script, "/etc/apt/sources.list.d/mfruitos.sources") == SOURCES.read_text()
+    page = html.unescape((TOP / "build/archive/site/index.html").read_text())
+    assert heredoc(page, "/etc/apt/sources.list.d/mfruitos.sources") == SOURCES.read_text()
+
+
+def test_sources_file():
+    (source,) = stanzas(SOURCES.read_text())
+    assert source == {
+        "Types": "deb",
+        "URIs": URL,
+        "Suites": "trixie",
+        "Components": "main",
+        "Signed-By": "/usr/share/keyrings/mfruitos-archive-keyring.pgp",
+    }
+
+
+def test_pin_covers_only_mfruitos_packages():
+    (pin,) = stanzas(PREFERENCES.read_text())
+    assert pin["Package"] == "mfruitos-*"
+    assert pin["Pin-Priority"] == "1001"
+    origins = set(re.findall(r"^Origin: (.*)$", (TOP / "build/archive/conf/distributions").read_text(), re.M))
+    assert pin["Pin"] == f"release o={origins.pop()}" and not origins
+
+
+def test_os_release_matches_identity_page():
+    page = (TOP / "docs/identity.md").read_text()
+    block = re.search(r"`/etc/os-release` for the first alpha:\n\n```sh\n(.*?)```", page, re.S).group(1)
+    assert OS_RELEASE.read_text() == block
+    fields = dict(line.split("=", 1) for line in OS_RELEASE.read_text().splitlines())
+    assert fields["ID"] == "mfruitos"
+    assert fields["ID_LIKE"] == "debian"  # installers and pip wheels read it
+    assert fields["VERSION_CODENAME"] == "trixie"
+
+
+def test_every_package_changelog_targets_trixie():
+    for changelog in TOP.glob("packages/*/debian/changelog"):
+        first = changelog.read_text().splitlines()[0]
+        assert re.fullmatch(r"(mfruitos-[a-z0-9-]+) \([^)]+\) trixie; urgency=\w+", first), first
+        assert first.split()[0] == changelog.parent.parent.name
+
+
+# The archive key
+
+
+def gpg_dearmor(path):
+    return run("gpg", "--dearmor", stdin=open(path), text=False).stdout
+
+
+def test_dearmor_matches_gpg(tmp_path):
+    keys = sorted(KEYS.glob("*.asc"))
+    assert keys, "packages/mfruitos-keyring/keys/ holds no key"
+    expected = b"".join(gpg_dearmor(key) for key in keys)
+    assert run("sh", DEARMOR, *keys, text=False).stdout == expected
+
+
+def test_archive_key_has_a_signing_subkey():
+    keyring = run("sh", DEARMOR, *sorted(KEYS.glob("*.asc")), text=False).stdout
+    listing = run("gpg", "--with-colons", "--show-keys", input=keyring, text=False).stdout.decode()
+    records = [line.split(":") for line in listing.splitlines()]
+    assert any(r[0] == "uid" and "mFruit OS" in r[9] for r in records)
+    # Field 12 holds the key's own capabilities in lower case.
+    own = [(r[0], "".join(c for c in r[11] if c.islower())) for r in records if r[0] in ("pub", "sub")]
+    assert own[0] == ("pub", "c"), "the primary key must only certify"
+    assert ("sub", "s") in own, "a subkey must sign"
+
+
+@needs_debhelper
+def test_keyring_package_installs_the_key(tmp_path):
+    work = tmp_path / "mfruitos-keyring-0"
+    shutil.copytree(TOP / "packages/mfruitos-keyring", work)
+    run("dpkg-buildpackage", "--no-sign", "--build=all", "-d", cwd=work)
+    (deb,) = tmp_path.glob("mfruitos-keyring_*_all.deb")
+    run("dpkg-deb", "-x", deb, tmp_path / "root")
+    installed = (tmp_path / "root/usr/share/keyrings/mfruitos-archive-keyring.pgp").read_bytes()
+    assert installed == b"".join(gpg_dearmor(key) for key in sorted(KEYS.glob("*.asc")))
+
+
+# Publishing
+
+
+class Key:
+    """A throwaway signing key, made like the real one: certify-only primary
+    key, sign-only subkey, no passphrase."""
+
+    def __init__(self, base, name="mFruit OS archive test key"):
+        self.home = base / f"gnupg-{name.split()[-1]}"
+        self.home.mkdir(mode=0o700)
+        self.gpg("--quick-generate-key", name, "ed25519", "cert", "1d")
+        self.fpr = re.search(r"^fpr:+([0-9A-F]+):", self.gpg("--with-colons", "--list-secret-keys"), re.M).group(1)
+        self.gpg("--quick-add-key", self.fpr, "ed25519", "sign", "1d")
+        self.keys = base / f"keys-{name.split()[-1]}"
+        self.keys.mkdir()
+        (self.keys / "mfruitos-archive.asc").write_text(self.gpg("--armor", "--export", self.fpr))
+
+    def gpg(self, *args):
+        return run("gpg", "--homedir", self.home, "--batch", "--passphrase", "", *args).stdout
+
+    def close(self):
+        run("gpgconf", "--homedir", self.home, "--kill", "gpg-agent", check=False)
+
+
+def build_package(base, name, version, arch="all"):
+    """Build a tiny source and binary package with dpkg-buildpackage."""
+    source = base / "src" / f"{name}-{version}"
+    debian = source / "debian"
+    (debian / "source").mkdir(parents=True)
+    (debian / "source/format").write_text("3.0 (native)\n")
+    (debian / "changelog").write_text(
+        f"{name} ({version}) trixie; urgency=medium\n\n  * Test.\n\n"
+        " -- Test <test@example.org>  Fri, 18 Dec 2026 12:00:00 +0000\n"
+    )
+    (debian / "control").write_text(
+        f"Source: {name}\nSection: misc\nPriority: optional\nMaintainer: Test <test@example.org>\n"
+        "Build-Depends: debhelper-compat (= 13)\nRules-Requires-Root: no\n\n"
+        f"Package: {name}\nArchitecture: {arch}\nDescription: test package\n test package\n"
+    )
+    (debian / "rules").write_text("#!/usr/bin/make -f\n%:\n\tdh $@\n")
+    (debian / "rules").chmod(0o755)
+    (debian / "copyright").write_text("Test.\n")
+    run("dpkg-buildpackage", "--no-sign", "-d", cwd=source)
+    (changes,) = source.parent.glob(f"{name}_{version}_*.changes")
+    return changes
+
+
+class Archive:
+    def __init__(self, base, key):
+        self.base, self.key = base, key
+        self.remote = base / "remote.git"
+        run("git", "init", "--quiet", "--bare", self.remote)
+
+    def publish(self, *args, check=True, key=None, **env):
+        key = key or self.key
+        environ = dict(os.environ, GNUPGHOME=str(key.home), ARCHIVE_REMOTE=str(self.remote),
+                       ARCHIVE_KEYS=str(self.key.keys), **env)
+        return run(PUBLISH, *args, env=environ, check=check)
+
+    def commits(self):
+        return run("git", "--git-dir", self.remote, "rev-list", "gh-pages").stdout.split()
+
+    def tree(self):
+        site = self.base / "site"
+        if site.exists():
+            shutil.rmtree(site)
+        site.mkdir()
+        archive = run("git", "--git-dir", self.remote, "archive", "gh-pages", text=False).stdout
+        run("tar", "-x", "-C", site, input=archive, text=False)
+        return site
+
+    def pool(self):
+        return sorted(p.name for p in (self.tree() / "pool").rglob("*") if p.is_file())
+
+
+class Apt:
+    """APT as an ordinary user, in a directory of its own, reading the archive
+    over HTTP."""
+
+    def __init__(self, base, site, keyring, suites="trixie trixie-testing"):
+        self.root = base / "apt"
+        for d in ("etc/sources.list.d", "etc/preferences.d", "etc/trusted.gpg.d", "etc/apt.conf.d",
+                  "state/lists/partial", "cache/archives/partial"):
+            (self.root / d).mkdir(parents=True, exist_ok=True)
+        (self.root / "status").touch()
+        handler = functools.partial(QuietHandler, directory=str(site))
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{self.server.server_port}/"
+        text = SOURCES.read_text().replace(URL, url)
+        text = text.replace("Types: deb\n", "Types: deb deb-src\n").replace("Suites: trixie\n", f"Suites: {suites}\n")
+        text = text.replace("/usr/share/keyrings/mfruitos-archive-keyring.pgp", str(keyring))
+        (self.root / "etc/sources.list.d/mfruitos.sources").write_text(text)
+        shutil.copy(PREFERENCES, self.root / "etc/preferences.d/")
+
+    def __call__(self, command, *args, check=True):
+        options = []
+        for name, value in {
+            "Dir::Etc": self.root / "etc", "Dir::Etc::sourcelist": "/dev/null",
+            "Dir::State": self.root / "state", "Dir::Cache": self.root / "cache",
+            "Dir::State::status": self.root / "status", "Debug::NoLocking": "1",
+            "APT::Architecture": "arm64", "APT::Architectures::": "arm64",
+        }.items():
+            options += ["-o", f"{name}={value}"]
+        return run(command, *options, *args, check=check)
+
+    def close(self):
+        self.server.shutdown()
+
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+
+def candidates(apt, package):
+    """{suite: (version, priority)} for a package, from apt-cache policy."""
+    result, version = {}, None
+    for line in apt("apt-cache", "policy", package).stdout.splitlines():
+        match = re.fullmatch(r" +(?:\*\*\* )?(\S+) (\d+)", line)
+        if match:
+            version = (match.group(1), int(match.group(2)))
+            continue
+        match = re.match(r" +\d+ \S+ (\S+)/main ", line)
+        if match and version:
+            result[match.group(1)] = version
+    return result
+
+
+@pytest.fixture
+def key(tmp_path):
+    key = Key(tmp_path)
+    yield key
+    key.close()
+
+
+@pytest.fixture
+def archive(tmp_path, key):
+    return Archive(tmp_path, key)
+
+
+@pytest.fixture
+def packages(tmp_path):
+    return {
+        ("mfruitos-one", "1.0"): build_package(tmp_path, "mfruitos-one", "1.0"),
+        ("mfruitos-one", "1.1"): build_package(tmp_path, "mfruitos-one", "1.1"),
+        ("mfruitos-two", "2.0"): build_package(tmp_path, "mfruitos-two", "2.0", arch="any"),
+    }
+
+
+def keyring_file(base, key):
+    path = base / "keyring.pgp"
+    path.write_bytes(run("sh", DEARMOR, key.keys / "mfruitos-archive.asc", text=False).stdout)
+    return path
+
+
+@needs_reprepro
+def test_empty_archive_is_signed_and_apt_reads_it(tmp_path, archive, key):
+    archive.publish("export")
+    site = archive.tree()
+    assert sorted(p.name for p in (site / "dists").iterdir()) == ["trixie", "trixie-testing"]
+    keyring = keyring_file(tmp_path, key)
+    assert (site / "mfruitos-archive-keyring.pgp").read_bytes() == keyring.read_bytes()
+    run("python3", CHECK, "--keyring", keyring, site)
+    apt = Apt(tmp_path, site, keyring)
+    try:
+        apt("apt-get", "update", "--error-on=any")
+    finally:
+        apt.close()
+
+
+@needs_reprepro
+@needs_sqv
+def test_apt_verifier_accepts_the_signature(tmp_path, archive, key):
+    archive.publish("export")
+    site = archive.tree()
+    keyring = keyring_file(tmp_path, key)
+    policy = "/usr/share/apt/default-sequoia.config"
+    env = dict(os.environ, SEQUOIA_CRYPTO_POLICY=policy) if os.path.exists(policy) else None
+    for suite in ("trixie", "trixie-testing"):
+        release = site / "dists" / suite
+        run("sqv", "--keyring", keyring, release / "Release.gpg", release / "Release", env=env)
+
+
+@needs_reprepro
+@needs_debhelper
+def test_release_flow(tmp_path, archive, key, packages):
+    archive.publish("include", packages["mfruitos-one", "1.0"], packages["mfruitos-two", "2.0"])
+    archive.publish("promote", "mfruitos-one", "mfruitos-two/2.0")
+    archive.publish("include", packages["mfruitos-one", "1.1"])
+    assert len(archive.commits()) == 1, "gh-pages must hold one commit, without history"
+
+    site = archive.tree()
+    keyring = keyring_file(tmp_path, key)
+    run("python3", CHECK, "--keyring", keyring,
+        "--expect", "trixie/mfruitos-one/1.0", "--expect", "trixie-testing/mfruitos-one/1.1",
+        "--expect", "trixie/mfruitos-two/2.0", "--expect", "trixie-testing/mfruitos-two/2.0", site)
+
+    apt = Apt(tmp_path, site, keyring)
+    try:
+        apt("apt-get", "update", "--error-on=any")
+        assert candidates(apt, "mfruitos-one") == {"trixie-testing": ("1.1", 1001), "trixie": ("1.0", 1001)}
+        assert candidates(apt, "mfruitos-two")["trixie"] == ("2.0", 1001)
+        uris = apt("apt-get", "--print-uris", "source", "mfruitos-two").stdout
+        assert "mfruitos-two_2.0.dsc" in uris and "mfruitos-two_2.0.tar.xz" in uris
+    finally:
+        apt.close()
+
+    # Promoting 1.1 removes 1.0 from the pool.
+    assert "mfruitos-one_1.0_all.deb" in archive.pool()
+    archive.publish("promote", "mfruitos-one")
+    pool = archive.pool()
+    assert "mfruitos-one_1.0_all.deb" not in pool and "mfruitos-one_1.0.dsc" not in pool
+    assert "mfruitos-one_1.1_all.deb" in pool and "mfruitos-one_1.1.dsc" in pool
+    assert len(archive.commits()) == 1
+
+
+@needs_reprepro
+@needs_debhelper
+def test_refusals(tmp_path, archive, key, packages):
+    archive.publish("include", packages["mfruitos-one", "1.1"])
+    before = archive.commits()
+
+    older = archive.publish("include", packages["mfruitos-one", "1.0"], check=False)
+    assert older.returncode != 0 and "did not reach trixie-testing" in older.stderr
+
+    binary_only = tmp_path / "binary-only.changes"
+    text = packages["mfruitos-one", "1.0"].read_text()
+    binary_only.write_text("\n".join(line for line in text.splitlines() if not line.endswith(".dsc")) + "\n")
+    refused = archive.publish("include", binary_only, check=False)
+    assert refused.returncode != 0 and "no source package" in refused.stderr
+
+    for name in ("bash", "mfruitos-one;true", "mfruitos-one/1/2"):
+        refused = archive.publish("promote", name, check=False)
+        assert refused.returncode != 0, name
+
+    missing = archive.publish("promote", "mfruitos-two", check=False)
+    assert missing.returncode != 0 and "not in trixie-testing" in missing.stderr
+
+    other = Key(tmp_path, "someone else")
+    try:
+        wrong_key = archive.publish("export", key=other, check=False)
+    finally:
+        other.close()
+    assert wrong_key.returncode != 0 and "devices would reject it" in wrong_key.stderr
+
+    assert archive.commits() == before, "a refused run must not push"
+
+
+@needs_reprepro
+@needs_debhelper
+def test_damaged_archive_is_not_published_again(tmp_path, archive, key, packages):
+    archive.publish("include", packages["mfruitos-one", "1.0"])
+    clone = tmp_path / "clone"
+    run("git", "clone", "--quiet", "--branch", "gh-pages", archive.remote, clone)
+    (deb,) = clone.glob("pool/main/m/mfruitos-one/*.deb")
+    deb.write_bytes(deb.read_bytes() + b"tampered")
+    run("git", "-C", clone, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "-am", "damage")
+    run("git", "-C", clone, "push", "--quiet", "origin", "gh-pages")
+    damaged = archive.publish("export", check=False)
+    assert damaged.returncode != 0
+
+
+@needs_reprepro
+@needs_debhelper
+def test_concurrent_runs_both_land(tmp_path, archive, key, packages):
+    archive.publish("export")
+    runs = [
+        subprocess.Popen([str(PUBLISH), "include", str(changes)], cwd=TOP, stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, text=True,
+                         env=dict(os.environ, GNUPGHOME=str(key.home), ARCHIVE_REMOTE=str(archive.remote),
+                                  ARCHIVE_KEYS=str(key.keys)))
+        for changes in (packages["mfruitos-one", "1.0"], packages["mfruitos-two", "2.0"])
+    ]
+    for process in runs:
+        output = process.communicate(timeout=300)[0]
+        assert process.returncode == 0, output
+    site = archive.tree()
+    run("python3", CHECK, "--expect", "trixie-testing/mfruitos-one/1.0",
+        "--expect", "trixie-testing/mfruitos-two/2.0", site)
+
+
+@needs_reprepro
+@needs_debhelper
+def test_check_finds_a_binary_without_its_source(tmp_path, archive, packages):
+    archive.publish("include", packages["mfruitos-one", "1.0"])
+    site = archive.tree()
+    (dsc,) = site.glob("pool/main/m/mfruitos-one/*.dsc")
+    dsc.unlink()
+    result = run("python3", CHECK, site, check=False)
+    assert result.returncode != 0 and "mfruitos-one_1.0.dsc is missing" in result.stderr
+
+    sources = site / "dists/trixie-testing/main/source/Sources.gz"
+    sources.write_bytes(gzip.compress(b""))
+    result = run("python3", CHECK, site, check=False)
+    assert "has no source package mfruitos-one 1.0" in result.stderr
+
+
+@needs_reprepro
+@needs_debhelper
+def test_wait_for_pages_follows_a_newer_push(tmp_path, archive, key, packages):
+    """A publish run waits for GitHub Pages to serve its push. If another run
+    pushes meanwhile, the newer push is the one to wait for, and the run's own
+    package must be in it."""
+    archive.publish("export")
+    shutil.copytree(archive.tree(), tmp_path / "site-1")
+    served = tmp_path / "served"
+    served.symlink_to(tmp_path / "site-1")
+    handler = functools.partial(QuietHandler, directory=str(served))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    env = dict(os.environ, ARCHIVE_URL=f"http://127.0.0.1:{server.server_port}",
+               ARCHIVE_REMOTE=str(archive.remote), ARCHIVE_KEYS=str(key.keys), ARCHIVE_WAIT="1")
+    process = None
+    try:
+        archive.publish("include", packages["mfruitos-one", "1.0"])
+        process = subprocess.Popen([str(WAIT), "--expect", "trixie-testing/mfruitos-one/1.0"], env=env,
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        time.sleep(3)
+        assert process.poll() is None, process.communicate()[0]
+
+        archive.publish("include", packages["mfruitos-two", "2.0"])
+        shutil.copytree(archive.tree(), tmp_path / "site-2")
+        (tmp_path / "next").symlink_to(tmp_path / "site-2")
+        os.replace(tmp_path / "next", served)
+        output = process.communicate(timeout=120)[0]
+        assert process.returncode == 0, output
+        assert "does not serve the new archive yet" in output
+
+        result = run(WAIT, "--expect", "trixie-testing/mfruitos-one/1.1", env=env, check=False)
+        assert result.returncode != 0
+        assert "expected mfruitos-one 1.1" in result.stdout + result.stderr
+    finally:
+        if process and process.poll() is None:
+            process.kill()
+        server.shutdown()

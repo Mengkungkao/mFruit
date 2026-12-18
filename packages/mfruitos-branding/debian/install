@@ -1,0 +1,5 @@
+os-release usr/lib/mfruitos/
+issue usr/lib/mfruitos/
+update-motd.d/05-mfruitos etc/update-motd.d/
+logo/mfruitos-logo.svg usr/share/icons/hicolor/scalable/apps/
+logo/mfruitos-logo-symbolic.svg usr/share/icons/hicolor/symbolic/apps/

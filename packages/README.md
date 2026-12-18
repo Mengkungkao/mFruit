@@ -3,8 +3,46 @@
 One Debian source package per folder: `packages/<name>/` holds the source and
 `packages/<name>/debian/`. Every name starts with `mfruitos-`.
 
-Build one in the build container with `make package PKG=<name>`. The source
-package, the .deb files and the lintian result land in `build/out/<name>/`.
-Lintian errors fail the build. `make packages` builds them all, as CI does.
+| Package | Installs |
+|---|---|
+| `mfruitos-minimal` | Nothing itself: it depends on the three below. Installing it turns Raspberry Pi OS Lite into mFruit OS ([docs/convert.md](../docs/convert.md)). |
+| `mfruitos-keyring` | The archive's public key, `/usr/share/keyrings/mfruitos-archive-keyring.pgp`, built from every `.asc` file in `keys/` |
+| `mfruitos-archive` | `/etc/apt/sources.list.d/mfruitos.sources`, and `/etc/apt/preferences.d/mfruitos.pref`, which pins only `mfruitos-*` packages to priority 1001 |
+| `mfruitos-branding` | `/etc/os-release` and `/etc/issue` for mFruit OS, through `dpkg-divert`; a line in the login message; the logo |
+| `mfruitos-hello` | A sample program that shows the build works. It is not released. |
 
-`mfruitos-hello` is a sample that shows the build works.
+## Build
+
+`make package PKG=<name>` builds one package in the build container with
+sbuild, in a clean Debian Trixie arm64 chroot: the source package, the binary
+packages and a `.changes` file that lists them all. Then lintian runs and
+fails the build on any error or warning. The results land in
+`build/out/<name>/`. `make packages` builds them all, as CI does on every pull
+request.
+
+The chroot is made once with mmdebstrap and kept in `build/cache/sbuild/`.
+Delete that folder to make a new one. CI keeps it for a week.
+
+## Release
+
+1. Add a new entry at the top of `debian/changelog`, with a higher version
+   and the suite `trixie`, for example with `dch -v 0.2 -D trixie`. Merge it
+   into `main` through a pull request.
+2. Tag the merged commit with `<source package>/<version>` and push the tag:
+
+   ```sh
+   git switch main && git pull
+   git tag mfruitos-branding/0.2
+   git push origin mfruitos-branding/0.2
+   ```
+
+   Git does not allow some characters in tag names, so write the version as
+   DEP-14 does: `~` becomes `_` and `:` becomes `%`. Version `1.0~rc1` is tag
+   `mfruitos-foo/1.0_rc1`.
+3. The **Publish package** workflow builds the package, runs lintian and adds
+   it to `trixie-testing`. Test it on a device that has the testing source
+   ([docs/convert.md](../docs/convert.md#test-new-versions-before-they-are-released)).
+4. Run **Promote to stable** (Actions tab, on `main`) with the package name.
+
+The workflow stops before it builds anything unless the tag names the version
+at the top of that package's `debian/changelog`, on a commit that is on `main`.

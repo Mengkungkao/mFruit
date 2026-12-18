@@ -1,0 +1,11 @@
+PRETTY_NAME="mFruit OS 0.1 (Acerola)"
+NAME="mFruit OS"
+VERSION_ID="0.1"
+VERSION="0.1 (Acerola)"
+VERSION_CODENAME=trixie
+ID=mfruitos
+ID_LIKE=debian
+LOGO=mfruitos-logo
+MFRUITOS_CODENAME=acerola
+HOME_URL="https://github.com/Mengkungkao/mFruit"
+BUG_REPORT_URL="https://github.com/Mengkungkao/mFruit/issues"

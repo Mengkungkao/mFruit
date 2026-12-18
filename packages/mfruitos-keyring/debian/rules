@@ -1,0 +1,9 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+# APT reads the binary form of the key. The source keeps the armored form, so
+# that a change to the key can be read in review.
+override_dh_auto_build:
+	sh debian/dearmor.sh keys/*.asc > mfruitos-archive-keyring.pgp

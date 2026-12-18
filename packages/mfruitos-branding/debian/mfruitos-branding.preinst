@@ -1,0 +1,18 @@
+#!/bin/sh
+# Move Debian's /etc/os-release and /etc/issue aside before this package puts
+# its own in their place. base-files keeps owning them under the new names, so
+# its upgrades still land there.
+set -e
+
+case "$1" in
+	install | upgrade)
+		dpkg-divert --package mfruitos-branding --add --rename \
+			--divert /etc/os-release.debian /etc/os-release
+		dpkg-divert --package mfruitos-branding --add --rename \
+			--divert /etc/issue.debian /etc/issue
+		;;
+esac
+
+#DEBHELPER#
+
+exit 0

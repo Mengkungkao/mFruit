@@ -1,0 +1,9 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+# os-release(5) asks for a relative link, so that tools can read an image of the
+# system from outside it. dh_link would make it absolute.
+execute_after_dh_link:
+	ln -s ../usr/lib/mfruitos/os-release debian/mfruitos-branding/etc/os-release

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>mFruit OS</title>
+  <circle cx="64" cy="64" r="60" fill="#f08a24"/>
+  <circle cx="64" cy="64" r="52" fill="#fff4dc"/>
+  <g fill="#ffb02e" stroke="#ffb02e" stroke-width="5" stroke-linejoin="round">
+    <path d="M68.60 20.24A44 44 0 0 1 91.69 29.81L67.44 55.69Z"/>
+    <path d="M98.19 36.31A44 44 0 0 1 107.76 59.40L72.31 60.56Z"/>
+    <path d="M107.76 68.60A44 44 0 0 1 98.19 91.69L72.31 67.44Z"/>
+    <path d="M91.69 98.19A44 44 0 0 1 68.60 107.76L67.44 72.31Z"/>
+    <path d="M59.40 107.76A44 44 0 0 1 36.31 98.19L60.56 72.31Z"/>
+    <path d="M29.81 91.69A44 44 0 0 1 20.24 68.60L55.69 67.44Z"/>
+    <path d="M20.24 59.40A44 44 0 0 1 29.81 36.31L55.69 60.56Z"/>
+    <path d="M36.31 29.81A44 44 0 0 1 59.40 20.24L60.56 55.69Z"/>
+  </g>
+</svg>

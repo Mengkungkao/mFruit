@@ -29,7 +29,17 @@ jobs:
       - name: Python tests
         run: make test
 
-      - name: Build packages
+      - name: Week number, for the sbuild chroot cache
+        id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: sbuild chroot
+        uses: actions/cache@v6
+        with:
+          path: build/cache/sbuild
+          key: sbuild-trixie-arm64-${{ steps.week.outputs.week }}
+
+      - name: Build packages with sbuild and run lintian
         run: make packages
 
       - name: Upload packages
@@ -37,5 +47,16 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: packages
-          path: build/out/
+          path: |
+            build/out/
+            !build/out/conversion/
           if-no-files-found: ignore
+
+      - name: Raspberry Pi OS Lite image
+        uses: actions/cache@v6
+        with:
+          path: build/cache/raspios
+          key: raspios-lite-arm64-${{ hashFiles('tests/conversion/raspios.env') }}
+
+      - name: Conversion test on Raspberry Pi OS Lite
+        run: tests/conversion/run.sh

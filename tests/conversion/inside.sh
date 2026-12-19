@@ -80,3 +80,6 @@ cp /boot-files/config.txt /boot-files/cmdline.txt /boot/firmware/
 # as the user with ID 1000.
 id -u 1000 >/dev/null 2>&1 || useradd -m -u 1000 mfruit
 sh /t/raspi-tools.sh /pi/raspi.py
+
+echo "== mfruitos-pi-dev, the programming tools and examples"
+sh /t/pi-dev.sh /t

@@ -44,6 +44,24 @@ session in `build/out/device/`.
 `test_raspi.py` tests `platform/pi/raspi.py` against a stand-in for
 raspi-config.
 
+`test_pi_dev.py` checks what `mfruitos-pi-dev` depends on, and that each of
+its examples is Raspberry Pi's tutorial code, unchanged below the comments it
+adds. Where GPIO Zero, smbus2 and the BME280 library are installed, it also
+runs the examples with `conversion/run-examples.py` and checks that the script
+catches a changed example; the build container does not have them, so there
+those tests skip. The conversion test runs `conversion/pi-dev.sh` last: it
+installs `mfruitos-pi-dev` from the test archive with apt, checks that every
+package it brings is installed, that Picamera2, libcamera, GPIO Zero, lgpio and
+rpicam-apps come from the Raspberry Pi archive and that Python imports them
+from those packages and not from pip, runs the tools, then runs each installed
+example, unchanged, as the user with ID 1000 with `run-examples.py`: GPIO
+Zero's mock pins for the LED and the button, a simulated BME280 with the
+datasheet's worked example for the sensor, and for the camera a stand-in made
+from the installed Picamera2 class, which fails on any method or argument that
+Picamera2 does not have. Then it removes the package.
+`device/pi-dev.sh <user>@<address> <profile>` runs the four examples on a Pi
+with the real parts: you watch the LED and press the button.
+
 `test_boot_config.py` runs the `mfruitos-boot-config` helper on copies of the
 boot files of a new Raspberry Pi OS image (`fixtures/`), and checks the text
 the package ships against the firmware's rules. `test_boot_config_dpkg.py`

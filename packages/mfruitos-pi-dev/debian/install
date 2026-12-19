@@ -1,0 +1,2 @@
+examples/README.md usr/share/doc/mfruitos/examples/
+examples/*.py usr/share/doc/mfruitos/examples/

@@ -62,5 +62,6 @@ python3 "$top/tests/conversion/doc-block.py" "$top/docs/convert.md" bootstrap >"
 
 echo "== Conversion"
 docker run --rm --add-host mengkungkao.github.io:127.0.0.1 \
-	-v "$work":/test:ro -v "$top/tests/conversion":/t:ro \
+	-v "$work":/test:ro -v "$top/tests/conversion":/t:ro -v "$top/platform/pi":/pi:ro \
+	-v "$top/tests/fixtures/pi-gen-trixie":/boot-files:ro \
 	"$tag" sh /t/inside.sh

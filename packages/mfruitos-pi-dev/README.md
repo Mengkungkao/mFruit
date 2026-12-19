@@ -11,7 +11,7 @@ other packages.
 | `python3`, `python3-venv` | Python, and virtual environments | Debian | yes |
 | `python3-gpiozero`, `python3-lgpio` | GPIO Zero and the library it drives the pins with | Raspberry Pi | yes |
 | `python3-picamera2` | Picamera2, the camera library | Raspberry Pi | no |
-| `libcamera-tools` | `cam`, libcamera's own camera tool | Raspberry Pi | no |
+| `libcamera-tools` | `qcam`, libcamera's camera viewer, which needs a desktop; `libcamerify`, which runs a V4L2 program through libcamera; `libcamera-bug-report` | Raspberry Pi | no |
 | `rpicam-apps-core` | `rpicam-still`, `rpicam-hello` and the other camera commands | Raspberry Pi | yes |
 | `i2c-tools` | `i2cdetect`, `i2cget` and the other I2C commands | Debian | no |
 | `python3-smbus2` | I2C from Python | Debian | yes |

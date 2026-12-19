@@ -73,19 +73,24 @@ for module in picamera2 libcamera gpiozero lgpio smbus2 bme280; do
 done
 
 echo "== The tools run"
-for command in 'i2cdetect -V' 'cam --list' 'rpicam-still --version' 'git --version' \
+# Raspberry Pi's libcamera-tools has qcam, libcamerify and
+# libcamera-bug-report, not libcamera's cam. qcam and Thonny need a desktop,
+# so for them only the command is checked.
+for command in 'i2cdetect -V' 'libcamerify -h' 'rpicam-still --version' 'git --version' \
 	'python3 -c "import thonny"' 'python3 -m venv /tmp/pi-dev-venv'; do
 	if out=$(sh -c "$command" 2>&1); then
-		pass "$command: $(echo "$out" | head -n 1)"
+		pass "$command: $(echo "$out" | tail -n 1)"
 	else
 		fail "$command: $out"
 	fi
 done
-if command -v thonny >/dev/null; then
-	pass "thonny is $(command -v thonny)"
-else
-	fail "no thonny command"
-fi
+for command in qcam libcamera-bug-report thonny; do
+	if command -v "$command" >/dev/null; then
+		pass "$command is $(command -v "$command")"
+	else
+		fail "no $command command"
+	fi
+done
 
 echo "== The examples"
 for file in README.md blink_led.py button.py i2c_sensor_bme280.py camera_snapshot.py; do

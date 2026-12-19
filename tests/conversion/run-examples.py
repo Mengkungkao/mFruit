@@ -29,6 +29,7 @@ installed.
 
 import contextlib
 import io
+import logging
 import os
 import runpy
 import subprocess
@@ -229,7 +230,13 @@ def camera_snapshot(example):
     except Exception as error:  # libcamera's own error, whatever its type
         check(results, False, f"camera_snapshot.py: libcamera starts ({error!r})")
 
-    camera = mock.create_autospec(picamera2.Picamera2)
+    # Reading every attribute of the class logs an error for each of its
+    # deprecated logging levels: keep those out of the output.
+    logging.disable(logging.CRITICAL)
+    try:
+        camera = mock.create_autospec(picamera2.Picamera2)
+    finally:
+        logging.disable(logging.NOTSET)
     instance = camera.return_value
     instance.capture_array.return_value = numpy.zeros((2, 3, 4), dtype=numpy.uint8)
 

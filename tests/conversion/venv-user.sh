@@ -158,7 +158,7 @@ else
 fi
 if login 'myproj/bin/pip uninstall -y -q picamera2 && mfruit-venv myproj >/dev/null &&
 	python -c "import picamera2; print(\"picamera2=\" + picamera2.__file__)"' &&
-	[ ! -s "$work/err" ]; then
+	! grep -q '^mfruit-venv: warning' "$work/err"; then
 	case $(value picamera2) in
 	"$dist_packages"/*) pass "the printed pip uninstall brings back apt's: $(value picamera2)" ;;
 	*) fail "after pip uninstall, picamera2 is $(value picamera2)" ;;

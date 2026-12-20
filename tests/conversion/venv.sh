@@ -46,8 +46,10 @@ done
 
 echo "== As an ordinary user"
 user=$(id -nu 1000)
-# A login shell for the user: their own HOME, PATH and profile.
-if runuser -l "$user" -c "sh $here/venv-user.sh $here"; then
+# A login session for the user: their own HOME, PATH and profile. In the
+# image, the user's shell is nologin until the first boot sets it up, so
+# name bash here.
+if runuser -l "$user" -s /bin/bash -c "sh $here/venv-user.sh $here"; then
 	pass "the checks as $user passed"
 else
 	fail "a check as $user failed: see the FAIL lines above"
@@ -55,7 +57,7 @@ fi
 
 # What a new login shell of the user prints and whether it has the function.
 login_shell() {
-	runuser -l "$user" -c 'bash -lic "type -t mfruit-venv || echo none"' 2>&1 |
+	runuser -l "$user" -s /bin/bash -c 'bash -lic "type -t mfruit-venv || echo none"' 2>&1 |
 		grep -v -e 'cannot set terminal process group' -e 'no job control in this shell'
 }
 

@@ -1,0 +1,16 @@
+#!/bin/sh
+# Part of the login message: how many upgrades the last daily check found.
+# mfruitos-update-check.timer writes the count; when apt changes packages,
+# /etc/apt/apt.conf.d/50mfruitos-update removes it, and this says nothing.
+count_file=${MFRUITOS_STATE:-/var/lib/mfruitos}/updates
+
+[ -r "$count_file" ] || exit 0
+count=$(head -n 1 "$count_file")
+case $count in
+	'' | *[!0-9]*) exit 0 ;;
+esac
+if [ "$count" -eq 1 ]; then
+	echo "1 update is available. Install it with: sudo apt full-upgrade"
+elif [ "$count" -gt 1 ]; then
+	echo "$count updates are available. Install them with: sudo apt full-upgrade"
+fi

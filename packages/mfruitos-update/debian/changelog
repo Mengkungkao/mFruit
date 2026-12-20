@@ -1,0 +1,7 @@
+mfruitos-update (0.1) trixie; urgency=medium
+
+  * Initial release: a daily timer that refreshes APT's package lists and
+    counts the upgrades available, and a line in the login message that
+    says how many there are.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 20 Dec 2026 17:48:56 +1100

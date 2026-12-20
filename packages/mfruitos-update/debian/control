@@ -1,0 +1,22 @@
+Source: mfruitos-update
+Section: admin
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-update
+Architecture: all
+Depends: apt,
+         ${misc:Depends}
+Description: daily check for mFruit OS updates
+ A systemd timer that refreshes APT's package lists once a day and counts
+ the upgrades available from mFruit OS, Raspberry Pi OS and Debian. The
+ login message then says how many there are. Nothing is installed without
+ the user: updates are installed with "sudo apt full-upgrade".
+ .
+ The timer is not turned on when the package is installed. On a new mFruit
+ OS image, mfruitos-firstboot turns it on at the first boot; elsewhere run
+ "sudo systemctl enable --now mfruitos-update-check.timer".

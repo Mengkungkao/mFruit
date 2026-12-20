@@ -1,0 +1,20 @@
+#!/bin/sh
+# Refreshes APT's package lists and counts the upgrades available, for the
+# login message (/etc/update-motd.d/20-mfruitos-updates). It installs
+# nothing: updates stay the user's to make with "sudo apt full-upgrade".
+# mfruitos-update-check.timer runs it once a day.
+set -eu
+
+state=${MFRUITOS_STATE:-/var/lib/mfruitos}
+
+apt-get update -qq
+# Inst lines of a simulated full-upgrade: one per package it would install
+# or upgrade.
+count=$(apt-get -s -o Debug::NoLocking=true full-upgrade | grep -c '^Inst ' || true)
+
+# Write the count to a new file and rename it, so that a power cut leaves the
+# old count or the new one, never half a file.
+mkdir -p "$state"
+printf '%s\n' "$count" >"$state/updates.new"
+mv -f "$state/updates.new" "$state/updates"
+echo "mfruitos-update-check: $count upgrades available"

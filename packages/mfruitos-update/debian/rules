@@ -1,0 +1,9 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+# The timer is turned on by mfruitos-firstboot on the first boot of a new
+# image, not by installing the package.
+override_dh_installsystemd:
+	dh_installsystemd --no-enable --no-start

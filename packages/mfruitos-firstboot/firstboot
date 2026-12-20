@@ -1,0 +1,32 @@
+#!/bin/sh
+# The mFruit OS extras on the first boot of a new image. Raspberry Pi OS's own
+# first-boot setup runs as it always does: cloud-init with the settings from
+# Raspberry Pi Imager (user, Wi-Fi, SSH, locale), or the user setup dialog
+# when there are none. This adds only what mFruit OS needs.
+#
+# Every step can run again, and the mark that it is done is written last and
+# flushed to the card. A power cut part way through therefore does no harm:
+# mfruitos-firstboot.service runs it again at the next boot.
+set -eu
+
+state=${MFRUITOS_STATE:-/var/lib/mfruitos}
+
+mkdir -p "$state"
+
+# A welcome in the login message, shown once
+# (/etc/update-motd.d/15-mfruitos-welcome).
+touch "$state/welcome"
+
+# The daily update check (mfruitos-update).
+systemctl --no-reload enable mfruitos-update-check.timer
+if [ -d /run/systemd/system ]; then
+	systemctl --no-block start mfruitos-update-check.timer
+fi
+
+# Done: the mark goes in only after everything above is on the card.
+sync
+: >"$state/firstboot-done.new"
+sync "$state/firstboot-done.new" 2>/dev/null || sync
+mv -f "$state/firstboot-done.new" "$state/firstboot-done"
+sync
+echo "mfruitos-firstboot: done"

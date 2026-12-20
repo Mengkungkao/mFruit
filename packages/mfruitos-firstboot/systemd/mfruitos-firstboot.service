@@ -1,0 +1,16 @@
+[Unit]
+Description=mFruit OS first boot
+Documentation=file:/usr/share/doc/mfruitos-firstboot/README.md
+# Runs at each boot until it has finished once.
+ConditionPathExists=!/var/lib/mfruitos/firstboot-done
+# Done before anyone can log in, so the first login shows the welcome.
+Before=systemd-user-sessions.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/mfruitos/firstboot
+RemainAfterExit=yes
+TimeoutStartSec=2min
+
+[Install]
+WantedBy=multi-user.target

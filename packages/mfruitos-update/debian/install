@@ -1,0 +1,5 @@
+update-check usr/lib/mfruitos/
+update-motd.d/20-mfruitos-updates etc/update-motd.d/
+systemd/mfruitos-update-check.service usr/lib/systemd/system/
+systemd/mfruitos-update-check.timer usr/lib/systemd/system/
+apt.conf.d/50mfruitos-update etc/apt/apt.conf.d/

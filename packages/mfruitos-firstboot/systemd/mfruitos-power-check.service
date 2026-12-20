@@ -1,0 +1,12 @@
+[Unit]
+Description=Log the Raspberry Pi's power supply and throttling state
+Documentation=file:/usr/share/doc/mfruitos-firstboot/README.md
+# vcgencmd talks to the firmware through /dev/vcio.
+ConditionPathExists=/dev/vcio
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/mfruitos/power-check
+
+[Install]
+WantedBy=multi-user.target

@@ -83,7 +83,9 @@ Rectangle {
             width: parent.width
             textStyle: Theme.type.footnote
             emphasized: true
-            elide: Text.ElideRight
+            // The longest names shrink a little rather than lose their end.
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: 10
             text: swatch.name
         }
         Label {

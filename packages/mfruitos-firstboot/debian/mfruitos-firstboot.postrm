@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+
+#DEBHELPER#
+
+if [ "$1" = purge ]; then
+	rm -f /var/lib/mfruitos/firstboot-done /var/lib/mfruitos/firstboot-done.new \
+		/var/lib/mfruitos/welcome
+	rmdir /var/lib/mfruitos 2>/dev/null || true
+fi

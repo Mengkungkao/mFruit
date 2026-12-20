@@ -1,0 +1,7 @@
+mfruitos-firstboot (0.1) trixie; urgency=medium
+
+  * Initial release: on the first boot of a new image, turn on the daily
+    update check and leave a welcome for the first login; at every boot,
+    log the power supply state from vcgencmd get_throttled.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 20 Dec 2026 17:49:23 +1100

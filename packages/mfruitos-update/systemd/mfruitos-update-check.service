@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for mFruit OS and Raspberry Pi OS updates
+Documentation=file:/usr/share/doc/mfruitos-update/README.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/mfruitos/update-check
+Nice=10
+IOSchedulingClass=idle

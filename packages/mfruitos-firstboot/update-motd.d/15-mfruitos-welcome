@@ -1,0 +1,17 @@
+#!/bin/sh
+# Part of the login message: a welcome, on the first login after the first
+# boot only. mfruitos-firstboot leaves the mark that asks for it.
+mark=${MFRUITOS_STATE:-/var/lib/mfruitos}/welcome
+
+[ -e "$mark" ] || exit 0
+cat <<'WELCOME'
+
+Welcome to mFruit OS. Some places to start:
+  sudo apt update && sudo apt full-upgrade   install updates
+  sudo raspi-config                          Raspberry Pi settings
+  /usr/share/doc/mfruitos/examples/          Python examples: LED, button, sensor, camera
+  mfruit-venv myproject                      a Python environment for pip
+
+WELCOME
+# pam_motd runs this as root; without root the welcome shows again next time.
+rm -f "$mark" 2>/dev/null || true

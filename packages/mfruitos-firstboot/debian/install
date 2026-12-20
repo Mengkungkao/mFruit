@@ -1,0 +1,5 @@
+firstboot usr/lib/mfruitos/
+power-check usr/lib/mfruitos/
+update-motd.d/15-mfruitos-welcome etc/update-motd.d/
+systemd/mfruitos-firstboot.service usr/lib/systemd/system/
+systemd/mfruitos-power-check.service usr/lib/systemd/system/

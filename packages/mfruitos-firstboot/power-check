@@ -1,0 +1,35 @@
+#!/bin/sh
+# Logs the Raspberry Pi's power and temperature state at boot, from
+# "vcgencmd get_throttled". A weak power supply causes faults that look like
+# software bugs; this puts the evidence in the journal:
+#   journalctl -u mfruitos-power-check
+set -eu
+
+out=$(vcgencmd get_throttled)
+value=${out#throttled=}
+case $value in
+	0x*) ;;
+	*) echo "<3>mfruitos-power-check: unexpected output from vcgencmd: $out"; exit 1 ;;
+esac
+bits=$((value))
+
+describe() {
+	list=
+	[ $(((bits >> $1) & 1)) -eq 0 ] || list="$list, under-voltage"
+	[ $(((bits >> $(($1 + 1))) & 1)) -eq 0 ] || list="$list, CPU frequency capped"
+	[ $(((bits >> $(($1 + 2))) & 1)) -eq 0 ] || list="$list, throttled"
+	[ $(((bits >> $(($1 + 3))) & 1)) -eq 0 ] || list="$list, soft temperature limit"
+	echo "${list#, }"
+}
+
+now=$(describe 0)
+since=$(describe 16)
+if [ "$bits" -eq 0 ]; then
+	echo "mfruitos-power-check: $out: no under-voltage or throttling since power-on"
+else
+	# <4> is a warning in the journal.
+	echo "<4>mfruitos-power-check: $out: now: ${now:-none}; since power-on: ${since:-none}"
+	if [ $((bits & 0x10001)) -ne 0 ]; then
+		echo "<4>mfruitos-power-check: the power supply is too weak: use a 5.1 V supply made for this Raspberry Pi"
+	fi
+fi

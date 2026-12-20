@@ -37,8 +37,10 @@ SBUILD = $(RUN) --privileged
 # programs that have no extension.
 SCRIPTS = "*.sh" "packages/*/debian/*.preinst" "packages/*/debian/*.postinst" \
 	"packages/*/debian/*.prerm" "packages/*/debian/*.postrm" \
-	"packages/mfruitos-branding/update-motd.d/*" \
-	"packages/mfruitos-venv/mfruit-venv" "packages/*/*.bash"
+	"packages/*/update-motd.d/*" \
+	"packages/mfruitos-venv/mfruit-venv" "packages/*/*.bash" \
+	"packages/mfruitos-firstboot/firstboot" "packages/mfruitos-firstboot/power-check" \
+	"packages/mfruitos-update/update-check"
 
 .PHONY: image shell package pkg-given packages lint test pkgtest check archive os-image
 
@@ -72,7 +74,8 @@ test: image
 
 # Runs as root, so the source is mounted read-only; only build/out/pkgtest/ is
 # writable, and its files are handed back to the calling user.
-PKGTESTS = tests/test_boot_config_dpkg.py tests/test_plymouth_theme_dpkg.py
+PKGTESTS = tests/test_boot_config_dpkg.py tests/test_plymouth_theme_dpkg.py \
+	tests/test_firstboot_dpkg.py
 
 pkgtest: image
 	mkdir -p build/out/pkgtest

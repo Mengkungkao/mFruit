@@ -1,0 +1,24 @@
+Source: mfruitos-firstboot
+Section: admin
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-firstboot
+Architecture: all
+Depends: mfruitos-update,
+         systemd,
+         ${misc:Depends}
+Recommends: raspi-utils
+Description: mFruit OS extras on the first boot of a new image
+ A systemd service that runs once, on the first boot of a new mFruit OS
+ image: it turns on the daily update check of mfruitos-update and leaves a
+ welcome for the first login. Raspberry Pi OS's own first-boot setup, with
+ the settings from Raspberry Pi Imager or without them, is left as it is.
+ Each step can run again, so a power cut during the first boot does no harm.
+ .
+ It also logs the power supply and throttling state at every boot, from
+ "vcgencmd get_throttled".

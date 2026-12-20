@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+
+#DEBHELPER#
+
+# mfruitos-firstboot turns the timer on with systemctl, so dpkg does not know
+# about that link; purge takes it away with the package's state.
+if [ "$1" = purge ]; then
+	rm -f /etc/systemd/system/timers.target.wants/mfruitos-update-check.timer
+	rm -f /var/lib/mfruitos/updates /var/lib/mfruitos/updates.new
+	rmdir /var/lib/mfruitos 2>/dev/null || true
+fi

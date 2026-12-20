@@ -23,6 +23,7 @@ release the packages are built for, like the Raspberry Pi archive; see
 | `check-tag.sh` | Checks a release tag before CI builds it |
 | `wait-for-pages.sh` | Waits until GitHub Pages serves the new archive, then checks it |
 | `site/index.html` | The page at the archive's address |
+| `site/imager/mfruitos.png` | The icon of the Raspberry Pi Imager list; see [build/imager/](../imager/README.md) |
 
 The public key that systems trust is in
 [packages/mfruitos-keyring/keys/](../../packages/mfruitos-keyring/keys/). How
@@ -71,6 +72,11 @@ The `gh-pages` branch is the archive's only state. Each run:
 5. replaces `gh-pages` with one commit that has no parent, using
    `git push --force-with-lease`. If another run pushed in the meantime, the
    push fails and the run starts again from step 1, up to five times.
+
+Every run carries the Raspberry Pi Imager list, `imager/os-list.json`, over
+from the published branch. `publish.sh imager <os-list.json>` replaces it: it
+copies the published archive as it is, without reprepro or a key, adds the
+list, checks the signatures as in step 4 and pushes as in step 5.
 
 ## Size limits
 

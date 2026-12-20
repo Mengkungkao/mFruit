@@ -7,6 +7,9 @@ are the only places such values may be written down.
 - `interfaces.env`: the device nodes that appear when raspi-config turns on
   I2C, SPI and the serial port, as shell variables. `tests/device/pi-tools.sh`
   reads it.
+- `imager.json`: the board as Raspberry Pi Imager lists it, with its Imager
+  tag `pi4-64bit`. `build/imager/os-list.py` puts it in the Imager list, so
+  the list offers mFruit OS for this board.
 
 On this board the full UART (PL011) serves Bluetooth, and the serial port on
 the header is the mini UART. raspi-config's serial setting leaves it so.

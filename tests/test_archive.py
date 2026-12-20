@@ -12,12 +12,14 @@ import functools
 import gzip
 import html
 import http.server
+import json
 import os
 import re
 import shutil
 import subprocess
 import threading
 import time
+import types
 from pathlib import Path
 
 import pytest
@@ -495,3 +497,46 @@ def test_wait_for_pages_follows_a_newer_push(tmp_path, archive, key, packages):
         if process and process.poll() is None:
             process.kill()
         server.shutdown()
+
+
+@needs_reprepro
+def test_imager_list_is_published_and_kept(tmp_path, archive, key):
+    listing = {
+        "imager": {"devices": [{"name": "Board", "tags": ["board-64bit"], "icon": "https://example.org/b.png",
+                                "description": "A board", "matching_type": "inclusive", "capabilities": []}]},
+        "os_list": [{"name": "mFruit OS", "description": "Test", "icon": "https://example.org/i.png",
+                     "url": "https://example.org/i.img.xz", "extract_size": 2, "extract_sha256": "a" * 64,
+                     "image_download_size": 1, "image_download_sha256": "b" * 64, "release_date": "2026-12-20",
+                     "init_format": "cloudinit-rpi", "devices": ["board-64bit"]}],
+    }
+    path = tmp_path / "os-list.json"
+    path.write_text(json.dumps(listing))
+    result = archive.publish("imager", path, check=False)
+    assert result.returncode != 0 and "publish the archive first" in result.stderr
+
+    archive.publish("export")
+    assert not (archive.tree() / "imager/os-list.json").exists()
+    assert (archive.tree() / "imager/mfruitos.png").read_bytes() == \
+        (TOP / "build/archive/site/imager/mfruitos.png").read_bytes()
+    signed = (archive.tree() / "dists/trixie/InRelease").read_bytes()
+
+    # It needs no signing key, and leaves the signed archive as it is.
+    no_key = tmp_path / "no-key"
+    no_key.mkdir(mode=0o700)
+    archive.publish("imager", path, key=types.SimpleNamespace(home=no_key))
+    site = archive.tree()
+    assert json.loads((site / "imager/os-list.json").read_text()) == listing
+    assert (site / "dists/trixie/InRelease").read_bytes() == signed
+    run("python3", CHECK, "--keyring", keyring_file(tmp_path, key), site)
+    # Signing the archive again, or publishing a package, keeps the list.
+    archive.publish("export")
+    assert json.loads((archive.tree() / "imager/os-list.json").read_text()) == listing
+    assert len(archive.commits()) == 1
+
+    # A list Imager could not use is refused, and the published one stays.
+    listing["os_list"][0]["init_format"] = "systemd"
+    path.write_text(json.dumps(listing))
+    result = archive.publish("imager", path, check=False)
+    assert result.returncode != 0 and "not a list Imager can use" in result.stderr
+    assert json.loads((archive.tree() / "imager/os-list.json").read_text())["os_list"][0]["init_format"] == \
+        "cloudinit-rpi"

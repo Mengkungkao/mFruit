@@ -1,0 +1,8 @@
+{
+  "name": "Raspberry Pi 4",
+  "tags": ["pi4-64bit"],
+  "icon": "https://downloads.raspberrypi.com/imager/icons/RPi_4.png",
+  "description": "Raspberry Pi 4 Model B, 400, and Compute Module 4 / 4S",
+  "matching_type": "inclusive",
+  "capabilities": []
+}

@@ -24,6 +24,7 @@ STAGE_PACKAGES = [
     "mfruitos-boot-config",
     "mfruitos-plymouth-theme",
     "mfruitos-pi-dev",
+    "mfruitos-firstboot",
 ]
 
 # The stage's links to the files the archive packages install.

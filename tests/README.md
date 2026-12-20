@@ -136,4 +136,10 @@ packages are installed with their files as packaged, `apt-get update` reads
 the mFruit OS archive with no errors or warnings, each `mfruitos-*` package is
 the archive's newest version at priority 1001, the Plymouth theme is
 `mfruitos`, and the examples and `mfruit-venv` are there. It needs sudo,
-Docker and the network. The **Image** workflow runs it after each build.
+Docker and the network. Last, `image/first-boot.sh` boots the root file
+system twice with systemd in a privileged container: at the first boot
+`mfruitos-firstboot` runs and finishes before logins are allowed, turns on
+the update timer and leaves the welcome, and the power check is skipped for
+want of `/dev/vcio`; at the second it does not run again. Raspberry Pi's own
+first boot needs the hardware and the boot partition, so it only partly runs
+there. The **Image** workflow runs all of this after each build.

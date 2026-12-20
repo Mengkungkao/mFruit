@@ -17,7 +17,8 @@ ok "os-release: $PRETTY_NAME (ID=$ID, ID_LIKE=$ID_LIKE, VERSION_CODENAME=$VERSIO
 
 # The packages the stage installs, and the ones they bring.
 packages="mfruitos-keyring mfruitos-archive mfruitos-branding mfruitos-minimal
-	mfruitos-boot-config mfruitos-plymouth-theme mfruitos-pi-dev mfruitos-venv"
+	mfruitos-boot-config mfruitos-plymouth-theme mfruitos-pi-dev mfruitos-venv
+	mfruitos-firstboot mfruitos-update"
 for p in $packages; do
 	status=$(dpkg-query -W -f '${Status}' "$p" 2>/dev/null || true)
 	[ "$status" = "install ok installed" ] || fail "$p: ${status:-not installed}"
@@ -53,3 +54,22 @@ n=$(find /usr/share/doc/mfruitos/examples -name '*.py' | wc -l)
 [ "$n" -eq 4 ] || fail "want 4 examples in /usr/share/doc/mfruitos/examples, found $n"
 command -v mfruit-venv >/dev/null || fail "no mfruit-venv"
 ok "Plymouth theme mfruitos, 4 examples, mfruit-venv"
+
+# The first boot is still to come: its service is on, the timer it turns on
+# is not yet, and none of its marks are in the image.
+[ "$(systemctl is-enabled mfruitos-firstboot.service)" = enabled ] || fail "mfruitos-firstboot.service is not enabled"
+[ "$(systemctl is-enabled mfruitos-power-check.service)" = enabled ] || fail "mfruitos-power-check.service is not enabled"
+[ "$(systemctl is-enabled mfruitos-update-check.timer || true)" = disabled ] ||
+	fail "the update timer is on before the first boot"
+for f in firstboot-done firstboot-done.new welcome updates; do
+	[ ! -e "/var/lib/mfruitos/$f" ] || fail "the image has /var/lib/mfruitos/$f"
+done
+# Raspberry Pi's first boot is there as Raspberry Pi OS Lite has it: the user
+# setup dialog, which pi-gen's rename-user turned on, and cloud-init.
+[ "$(systemctl is-enabled userconfig.service 2>/dev/null || true)" = enabled ] || fail "userconfig.service is not enabled"
+state=$(systemctl is-enabled cloud-init-main.service 2>/dev/null || true)
+case $state in
+	enabled | static | indirect | generated) ;;
+	*) fail "cloud-init-main.service is $state" ;;
+esac
+ok "first boot to come: mfruitos-firstboot and power check enabled, update timer off, no marks; cloud-init and userconfig enabled"

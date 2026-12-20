@@ -16,10 +16,19 @@ signatures, is in the build container; without it, that one check is skipped.
 [build/archive/publish.sh](../build/archive/publish.sh) to a local git
 repository with a throwaway key, then reads the result with APT as an ordinary
 user: a new archive, release to testing, promotion, a newer version, refused
-changes, a damaged archive, two runs at once, and waiting for GitHub Pages
-while another run pushes. It also checks the package
+changes, a damaged archive, two runs at once, waiting for GitHub Pages
+while another run pushes, and publishing the Imager list without a key while
+every other run keeps it. It also checks the package
 files against the pages that repeat them. It needs reprepro and debhelper,
 which the build container has.
+
+`test_imager_list.py` makes the Raspberry Pi Imager list with
+[build/imager/os-list.py](../build/imager/README.md) for a small image: every
+field, the boards from the hardware profiles, every board showing the image
+when filtered as Imager filters, cloud-init for Imager's settings, the sums
+matching the image, and a list with a field Imager would get wrong refused.
+It checks the icon and the list's address on the archive site and in
+[docs/install.md](../docs/install.md).
 
 `conversion/` is the conversion test. `conversion/run.sh` follows
 [docs/convert.md](../docs/convert.md) in a container made from the Raspberry

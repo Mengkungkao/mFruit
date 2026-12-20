@@ -10,6 +10,10 @@
 #   build/archive/publish.sh promote <source>[/<version>]...
 #       Copy source packages, with their binary packages, from trixie-testing
 #       to trixie. Without a version, the version in trixie-testing is copied.
+#   build/archive/publish.sh imager <os-list.json>
+#       Publish the Raspberry Pi Imager list at imager/os-list.json, beside
+#       the archive as it is published. It signs nothing, so it needs no key.
+#       Every other run keeps the list that is published.
 #
 # The gh-pages branch is the archive's only state. Each run loads the branch
 # into a new reprepro database (reprepro checks each file against the indexes
@@ -89,6 +93,13 @@ case $command in
 		done
 		names="$*"
 		;;
+	imager)
+		[ $# -eq 1 ] || usage
+		[ -f "$1" ] || die "$1 not found"
+		os_list=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+		python3 "$top/build/imager/os-list.py" check "$os_list" >/dev/null ||
+			die "$1 is not a list Imager can use"
+		;;
 	*)
 		usage
 		;;
@@ -124,9 +135,11 @@ if [ -n "${GITHUB_TOKEN:-}" ]; then
 	export GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
 	unset GITHUB_TOKEN
 fi
-echo "mFruit OS signing test" |
-	gpg --batch --quiet --pinentry-mode error --clearsign >/dev/null 2>&1 ||
-	die "no key in the keyring can sign without a passphrase"
+if [ "$command" != imager ]; then
+	echo "mFruit OS signing test" |
+		gpg --batch --quiet --pinentry-mode error --clearsign >/dev/null 2>&1 ||
+		die "no key in the keyring can sign without a passphrase"
+fi
 
 # The keyring that systems trust: the one in mfruitos-keyring.
 trusted=$work/trusted.pgp
@@ -177,11 +190,10 @@ version_in() {
 
 # Load $old into a new reprepro database, apply the change, and write the
 # signed archive to $site.
-build() {
+build_archive() {
 	repo=$work/reprepro
-	site=$work/site
-	rm -rf "$repo" "$site"
-	mkdir -p "$repo/conf" "$site"
+	rm -rf "$repo"
+	mkdir -p "$repo/conf"
 
 	# Each suite that is already published is updated from the copy in $old.
 	awk -v old="$old" '
@@ -233,8 +245,30 @@ build() {
 	sh "$top/packages/mfruitos-keyring/debian/dearmor.sh" "$keys"/*.asc \
 		>"$site/mfruitos-archive-keyring.pgp"
 	cat "$keys"/*.asc >"$site/mfruitos-archive.asc"
-	cp "$here/site/index.html" "$site/"
+}
+
+# Write the new site to $site: the archive, the pages, and the Imager list.
+build() {
+	site=$work/site
+	rm -rf "$site"
+	mkdir -p "$site"
+	if [ "$command" = imager ]; then
+		# The archive is copied as it is, signatures and all: no key is needed.
+		[ -n "$old_commit" ] || die "$remote has no $branch branch yet: publish the archive first"
+		cp -a "$old/." "$site/"
+	else
+		build_archive
+	fi
+	cp -R "$here/site/." "$site/"
 	: >"$site/.nojekyll"
+	# The Imager list is not part of the signed archive: it is carried over
+	# from the published branch, or replaced by the imager command.
+	if [ "$command" = imager ]; then
+		cp "$os_list" "$site/imager/os-list.json"
+		message="$message publish the Imager list;"
+	elif [ -f "$old/imager/os-list.json" ]; then
+		cp "$old/imager/os-list.json" "$site/imager/os-list.json"
+	fi
 
 	for codename in $(codenames); do
 		gpgv --keyring "$trusted" "$site/dists/$codename/InRelease" 2>/dev/null ||

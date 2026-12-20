@@ -1,0 +1,7 @@
+# From the mFruit OS archive (the trixie suite), with their dependencies from
+# Debian and the Raspberry Pi archive.
+mfruitos-minimal
+mfruitos-archive
+mfruitos-boot-config
+mfruitos-plymouth-theme
+mfruitos-pi-dev

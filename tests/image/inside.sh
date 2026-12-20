@@ -1,0 +1,53 @@
+#!/bin/sh
+# Runs as root in a container made from the image's root file system;
+# check-image.sh starts it. It checks what mFruit OS adds to Raspberry Pi OS
+# Lite: os-release, the mfruitos-* packages, and the archive in APT.
+set -eu
+
+fail() { echo "inside: FAIL: $*" >&2; exit 1; }
+ok() { echo "check-image: ok: $*"; }
+
+# shellcheck disable=SC1091
+. /etc/os-release
+[ "$NAME" = "mFruit OS" ] || fail "os-release NAME=$NAME"
+[ "$ID" = mfruitos ] || fail "os-release ID=$ID"
+[ "$ID_LIKE" = debian ] || fail "os-release ID_LIKE=$ID_LIKE"
+[ "$VERSION_CODENAME" = trixie ] || fail "os-release VERSION_CODENAME=$VERSION_CODENAME"
+ok "os-release: $PRETTY_NAME (ID=$ID, ID_LIKE=$ID_LIKE, VERSION_CODENAME=$VERSION_CODENAME)"
+
+# The packages the stage installs, and the ones they bring.
+packages="mfruitos-keyring mfruitos-archive mfruitos-branding mfruitos-minimal
+	mfruitos-boot-config mfruitos-plymouth-theme mfruitos-pi-dev mfruitos-venv"
+for p in $packages; do
+	status=$(dpkg-query -W -f '${Status}' "$p" 2>/dev/null || true)
+	[ "$status" = "install ok installed" ] || fail "$p: ${status:-not installed}"
+done
+# shellcheck disable=SC2086 # one word per package
+changed=$(dpkg --verify $packages 2>&1 || true)
+[ -z "$changed" ] || fail "files of mfruitos-* packages differ from the packages: $changed"
+# shellcheck disable=SC2086
+versions=$(dpkg-query -W -f '${Package} ${Version}, ' $packages | sed 's/, $//')
+ok "installed, files as packaged: $versions"
+
+# APT reads the archive, and each mfruitos-* package comes from it.
+apt-get update --error-on=any >/tmp/apt-update.log 2>&1 || { cat /tmp/apt-update.log; fail "apt-get update"; }
+grep -q 'https://mengkungkao.github.io/mFruit trixie InRelease' /tmp/apt-update.log ||
+	{ cat /tmp/apt-update.log; fail "apt-get update did not read the mFruit OS archive"; }
+for p in $packages; do
+	policy=$(apt-cache policy "$p")
+	installed=$(echo "$policy" | sed -n 's/^  Installed: //p')
+	candidate=$(echo "$policy" | sed -n 's/^  Candidate: //p')
+	[ "$installed" = "$candidate" ] || fail "$p: installed $installed, candidate $candidate"
+	echo "$policy" | grep -Eq '^ +1001 https://mengkungkao\.github\.io/mFruit trixie/main ' ||
+		fail "$p does not come from the mFruit OS archive: $policy"
+done
+ok "apt-get update reads https://mengkungkao.github.io/mFruit trixie with no errors or warnings; every mfruitos-* package is its newest version there, at priority 1001"
+echo "check-image: apt-get full-upgrade would: $(apt-get -s full-upgrade | grep -E '^[0-9]+ upgraded')"
+
+# What the packages set up.
+theme=$(plymouth-set-default-theme)
+[ "$theme" = mfruitos ] || fail "Plymouth theme is $theme"
+n=$(find /usr/share/doc/mfruitos/examples -name '*.py' | wc -l)
+[ "$n" -eq 4 ] || fail "want 4 examples in /usr/share/doc/mfruitos/examples, found $n"
+command -v mfruit-venv >/dev/null || fail "no mfruit-venv"
+ok "Plymouth theme mfruitos, 4 examples, mfruit-venv"

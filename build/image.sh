@@ -11,8 +11,9 @@
 #
 # build/pi-gen/ stays untouched. This script copies its pinned commit to
 # build/out/pi-gen/, adds build/pi-gen-stage/ to the copy as stage-mfruitos
-# and build/pi-gen-config as its config, and runs pi-gen's ./build-docker.sh
-# there. The settings build-docker.sh reads from the environment pass through:
+# (with the files its links point to) and build/pi-gen-config as its config,
+# stops stage2 exporting an image of its own, and runs pi-gen's
+# ./build-docker.sh there. The settings build-docker.sh reads from the environment pass through:
 # CONTINUE=1 after a failed build, PRESERVE_CONTAINER, CONTAINER_NAME,
 # PIGEN_DOCKER_OPTS and DOCKER. MFRUITOS_OUT moves build/out/ elsewhere.
 set -eu
@@ -36,8 +37,11 @@ fi
 rm -rf "$tree"
 mkdir -p "$tree"
 git -C "$pigen" archive --format=tar "$commit" | tar -x -C "$tree"
-cp -R "$top/build/pi-gen-stage" "$tree/stage-mfruitos"
+# -L: the stage links to files in packages/, which the container cannot see.
+cp -RL "$top/build/pi-gen-stage" "$tree/stage-mfruitos"
 cp "$top/build/pi-gen-config" "$tree/config"
+# Only the last stage, stage-mfruitos, exports an image.
+touch "$tree/stage2/SKIP_IMAGES"
 
 echo "image.sh: pi-gen $commit"
 cd "$tree"

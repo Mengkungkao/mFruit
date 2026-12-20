@@ -1,8 +1,9 @@
 name: Image
 
 # Builds the mFruit OS image with pi-gen (build/image.sh) and checks it with
-# tests/image/check-image.sh, whenever the files that make it change. Run it
-# by hand with "keep the image" to download the image from the run.
+# tests/image/check-image.sh, whenever the files that make it change. The
+# image installs the mfruitos-* packages released to the archive, so run it by
+# hand after a release. Tick "keep the image" to download the image.
 
 on:
   push:
@@ -13,6 +14,9 @@ on:
       - build/pi-gen-config
       - build/pi-gen-stage/**
       - build/image.sh
+      - packages/mfruitos-archive/apt/**
+      - packages/mfruitos-keyring/debian/dearmor.sh
+      - packages/mfruitos-keyring/keys/**
       - tests/image/**
       - .github/workflows/image.yml
   workflow_dispatch:

@@ -5,8 +5,11 @@
 #
 # It reads the one .img.xz in the folder, its .os.json and pi-gen's build.log:
 # the checksums and sizes in .os.json, the partition table, the boot files
-# and the root file system's identity. It needs sudo to loop-mount the
-# partitions read-only (CI has it). Booting it is the device test.
+# and the root file system's identity. Then it runs tests/image/inside.sh in
+# a container made from the root file system, which checks os-release, the
+# mfruitos-* packages and the archive in APT (this needs the network). It
+# needs sudo to loop-mount the partitions read-only, and Docker (CI has both).
+# Booting it is the device test.
 set -eu
 
 top=$(cd "$(dirname "$0")/../.." && pwd)
@@ -24,11 +27,13 @@ pinned=$(git -C "$top" ls-files --stage build/pi-gen | cut -d' ' -f2)
 [ -n "$pinned" ] || fail "build/pi-gen is not a submodule"
 
 work=$(mktemp -d)
+tag=mfruitos-image-check:$$
 cleanup() {
 	for m in "$work/boot" "$work/root"; do
 		if mountpoint -q "$m" 2>/dev/null; then sudo umount "$m"; fi
 	done
 	rm -rf "$work"
+	docker image rm "$tag" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 img=$work/image.img
@@ -98,13 +103,25 @@ release=$(field release_date)
 sed -n 2p "$work/root/etc/rpi-issue" | grep -q "pi-gen, https://github.com/RPi-Distro/pi-gen, $pinned, " ||
 	fail "rpi-issue line 2 does not name pi-gen $pinned: $(sed -n 2p "$work/root/etc/rpi-issue")"
 cmp -s "$work/root/etc/rpi-issue" "$work/boot/issue.txt" || fail "issue.txt differs from /etc/rpi-issue"
-case $(basename "$base") in
-	image_"$release"-mfruitos*) ;;
-	*) fail "file name $(basename "$xz_file") does not start with image_$release-mfruitos" ;;
-esac
-ok "hostname mfruit, rpi-issue: $(sed -n 1p "$work/root/etc/rpi-issue"), pi-gen ${pinned%"${pinned#???????}"}, $(sed -n 2p "$work/root/etc/rpi-issue" | sed 's/.*, //')"
+[ "$(sed -n 2p "$work/root/etc/rpi-issue" | sed 's/.*, //')" = stage-mfruitos ] ||
+	fail "rpi-issue: the image was not exported from stage-mfruitos: $(sed -n 2p "$work/root/etc/rpi-issue")"
+[ "$(basename "$base")" = "image_$release-mfruitos" ] ||
+	fail "file name $(basename "$xz_file"), want image_$release-mfruitos.img.xz"
+ok "hostname mfruit, rpi-issue: $(sed -n 1p "$work/root/etc/rpi-issue"), pi-gen ${pinned%"${pinned#???????}"}, exported from stage-mfruitos"
 
-# For the record: what the image calls itself now.
-echo "check-image: os-release: $(grep '^PRETTY_NAME=' "$work/root/etc/os-release")"
+# mfruitos-boot-config's block at the top of config.txt, and the splash options.
+[ "$(sed -n 1p "$work/boot/config.txt")" = "# >>> mfruitos-boot-config >>>" ] ||
+	fail "config.txt does not start with the mfruitos-boot-config block"
+grep -qx 'include mfruitos-config.txt' "$work/boot/config.txt" || fail "config.txt does not include mfruitos-config.txt"
+[ -f "$work/boot/mfruitos-config.txt" ] || fail "boot partition has no mfruitos-config.txt"
+for o in quiet splash plymouth.ignore-serial-consoles; do
+	grep -Eq "(^| )$o( |\$)" "$work/boot/cmdline.txt" || fail "cmdline.txt has no $o: $(cat "$work/boot/cmdline.txt")"
+done
+ok "boot partition: the mfruitos-boot-config block and include file, quiet splash on cmdline.txt"
+
+# In the image: os-release, the packages and APT.
+sudo tar -C "$work/root" --numeric-owner -cf - . | docker import - "$tag" >/dev/null
+docker run --rm -v "$top/tests/image":/t:ro "$tag" sh /t/inside.sh
+
 echo "check-image: kernel $(field kernel_version), Debian $(field debian_version)"
 echo "check-image: all checks passed"

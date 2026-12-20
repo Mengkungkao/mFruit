@@ -1,0 +1,1 @@
+../../../../packages/mfruitos-keyring/debian/dearmor.sh

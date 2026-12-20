@@ -1,0 +1,6 @@
+# This stage makes the image; build/image.sh stops stage2 from exporting its
+# own. The name is image_<date>-mfruitos.img.xz.
+IMG_SUFFIX=""
+if [ "${USE_QEMU}" = "1" ]; then
+	export IMG_SUFFIX="${IMG_SUFFIX}-qemu"
+fi

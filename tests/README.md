@@ -98,9 +98,13 @@ shutdown and reboot mode. It checks the picture and saves screenshots to
 `test_image_build.py` checks the pi-gen setup of the image: the submodule is
 pi-gen's `arm64` branch at the commit `build/pi-gen-stage/README.md` names,
 `build/pi-gen-config` makes only the settings it should, and the stage's
-`prerun.sh` is executable. Then it runs `build/image.sh` with a stand-in for
+`prerun.sh` is executable. It checks the stage installs the five packages
+after adding the archive, that its archive files are links to the packages'
+own, that its `00-run.sh` writes the key and the source file byte for byte as
+the packages install them, and that it exports the image. Then it runs `build/image.sh` with a stand-in for
 Docker, so pi-gen's own `build-docker.sh` runs: the build gets pi-gen's files
-at the pinned commit, the config and the mFruit OS stage, the container is
+at the pinned commit, the config and the mFruit OS stage with its links
+replaced by the files, stage2 does not export an image, the container is
 privileged and told pi-gen's commit, and what pi-gen deploys ends up in the
 output folder. It skips the parts that need the submodule when it is not
 checked out.
@@ -108,5 +112,12 @@ checked out.
 `image/check-image.sh build/out/image` checks an image `build/image.sh` made,
 without booting it: every stage ran, the sizes and checksums in `.os.json`, a
 FAT boot and an ext4 root partition, `cmdline.txt` and `fstab` pointing at the
-image's own partitions, the host name `mfruit` and `/etc/rpi-issue`. It needs
-sudo to mount the partitions. The **Image** workflow runs it after each build.
+image's own partitions, the host name `mfruit`, `/etc/rpi-issue` naming
+stage-mfruitos, and `mfruitos-boot-config`'s block in `config.txt` and splash
+options in `cmdline.txt`. Then it makes a container from the root file system
+and runs `image/inside.sh` in it: os-release says mFruit OS, the `mfruitos-*`
+packages are installed with their files as packaged, `apt-get update` reads
+the mFruit OS archive with no errors or warnings, each `mfruitos-*` package is
+the archive's newest version at priority 1001, the Plymouth theme is
+`mfruitos`, and the examples and `mfruit-venv` are there. It needs sudo,
+Docker and the network. The **Image** workflow runs it after each build.

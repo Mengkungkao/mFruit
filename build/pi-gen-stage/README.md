@@ -1,4 +1,55 @@
 # pi-gen stage
 
-The mFruit OS stage for pi-gen, which builds the image. Empty until the image
-task.
+The mFruit OS image is built by Raspberry Pi's
+[pi-gen](https://github.com/RPi-Distro/pi-gen): Raspberry Pi OS Lite's stages
+(stage0 to stage2), then this folder as the last stage, `stage-mfruitos`.
+
+| File | Does |
+|---|---|
+| `prerun.sh` | Starts the stage from stage2's root file system |
+| [`../pi-gen-config`](../pi-gen-config) | pi-gen's config: `IMG_NAME=mfruitos`, `TARGET_HOSTNAME=mfruit`, the stage list, xz compression |
+| [`../image.sh`](../image.sh) | Runs the build |
+
+The stage adds nothing yet, and the image is still exported from stage2.
+
+## pi-gen version
+
+`build/pi-gen` is a git submodule on pi-gen's `arm64` branch, which builds the
+64-bit Trixie images. It is pinned to commit
+`ac7da68984dee90bee0e581a3dd2af067ec824bd` (2026-11-30). Raspberry Pi's tag
+`2026-12-16-raspios-trixie-arm64` is on that commit, so it is the pi-gen that
+built Raspberry Pi OS Lite 2026-12-16, the image the conversion test starts
+from ([tests/conversion/raspios.env](../../tests/conversion/raspios.env)).
+
+To move to a newer pi-gen, take the commit of a newer `raspios-trixie-arm64`
+tag, then update this paragraph and the image in `raspios.env` to match:
+
+```sh
+git -C build/pi-gen fetch origin
+git -C build/pi-gen checkout <commit>
+git add build/pi-gen
+```
+
+## Building
+
+```sh
+git submodule update --init build/pi-gen
+build/image.sh
+```
+
+The image lands in `build/out/image/` as `image_<date>-mfruitos-lite.img.xz`,
+with pi-gen's `.info` (the package list), `.os.json` (sizes and checksums for
+Raspberry Pi Imager) and the build logs. pi-gen runs in a privileged Docker
+container, because it needs loop devices; when the user cannot reach Docker,
+its `build-docker.sh` uses `sudo docker`. On an arm64 machine the build is
+native.
+
+`build/image.sh` leaves the submodule untouched: it copies the pinned commit to
+`build/out/pi-gen/`, adds this folder as `stage-mfruitos` and the config as
+`config`, and runs pi-gen's `./build-docker.sh` there. After a failed build,
+pi-gen keeps its container: `CONTINUE=1 build/image.sh` runs the build again
+on the work kept in it, and `docker rm -v pigen_work` throws it away.
+
+`tests/image/check-image.sh build/out/image` checks the result without booting
+it. The **Image** workflow builds and checks the image on GitHub's arm64
+runners whenever these files change.

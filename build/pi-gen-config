@@ -1,0 +1,17 @@
+# pi-gen settings for the mFruit OS image. build/image.sh hands this file to
+# pi-gen's build-docker.sh as its config; build/pi-gen/README.md describes
+# every setting. Settings not named here keep pi-gen's defaults, which are the
+# ones Raspberry Pi OS Lite is built with.
+
+IMG_NAME=mfruitos
+# pi-gen asks that builds other than Raspberry Pi's own change this. It is the
+# first line of /etc/rpi-issue and of issue.txt on the boot partition.
+PI_GEN_RELEASE="mFruit OS"
+RELEASE=trixie
+TARGET_HOSTNAME=mfruit
+
+# Raspberry Pi OS Lite's stages, then the mFruit OS stage, which build/image.sh
+# copies from build/pi-gen-stage/.
+STAGE_LIST="stage0 stage1 stage2 stage-mfruitos"
+
+DEPLOY_COMPRESSION=xz

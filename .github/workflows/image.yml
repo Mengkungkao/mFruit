@@ -1,0 +1,79 @@
+name: Image
+
+# Builds the mFruit OS image with pi-gen (build/image.sh) and checks it with
+# tests/image/check-image.sh, whenever the files that make it change. Run it
+# by hand with "keep the image" to download the image from the run.
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - .gitmodules
+      - build/pi-gen
+      - build/pi-gen-config
+      - build/pi-gen-stage/**
+      - build/image.sh
+      - tests/image/**
+      - .github/workflows/image.yml
+  workflow_dispatch:
+    inputs:
+      keep-image:
+        description: Keep the image as a download for 3 days
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: Build the image with pi-gen (arm64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - name: Free space before the build
+        run: df -h / /var/lib/docker
+
+      - name: Build the image
+        run: build/image.sh
+
+      - name: Check the image
+        run: tests/image/check-image.sh build/out/image
+
+      - name: Free space after the build
+        if: always()
+        run: df -h / /var/lib/docker
+
+      - name: pi-gen's log after a failed build
+        if: failure()
+        run: |
+          mkdir -p build/out/image
+          docker logs --timestamps pigen_work >build/out/image/build-docker.log 2>&1 || true
+
+      - name: Upload the logs and the package list
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: image-logs
+          path: |
+            build/out/image/*.log
+            build/out/image/*.info
+            build/out/image/*.os.json
+          if-no-files-found: ignore
+
+      - name: Upload the image
+        if: github.event_name == 'workflow_dispatch' && inputs.keep-image
+        uses: actions/upload-artifact@v6
+        with:
+          name: image
+          path: build/out/image/*.img.xz
+          compression-level: 0
+          retention-days: 3

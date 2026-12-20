@@ -1,0 +1,4 @@
+[submodule "build/pi-gen"]
+	path = build/pi-gen
+	url = https://github.com/RPi-Distro/pi-gen.git
+	branch = arm64

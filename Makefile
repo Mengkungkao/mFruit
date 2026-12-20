@@ -14,6 +14,9 @@
 #                              build/out/pkgtest/. Needs the network for apt.
 #   make check                 lint, test, packages and pkgtest, as CI runs them
 #   make archive ARGS=...      run build/archive/publish.sh, as CI does
+#   make os-image              build the mFruit OS SD card image with pi-gen
+#                              (build/image.sh) into build/out/image/ and check
+#                              it. Needs privileged Docker and sudo.
 #
 # sbuild builds in a user namespace, which Docker allows only in a privileged
 # container, so package builds run with --privileged.
@@ -37,7 +40,7 @@ SCRIPTS = "*.sh" "packages/*/debian/*.preinst" "packages/*/debian/*.postinst" \
 	"packages/mfruitos-branding/update-motd.d/*" \
 	"packages/mfruitos-venv/mfruit-venv" "packages/*/*.bash"
 
-.PHONY: image shell package pkg-given packages lint test pkgtest check archive
+.PHONY: image shell package pkg-given packages lint test pkgtest check archive os-image
 
 image:
 	$(DOCKER) build --platform $(PLATFORM) \
@@ -83,3 +86,8 @@ check: lint test packages pkgtest
 
 archive: image
 	$(RUN) -e MFRUITOS_ARCHIVE_SIGNING_KEY -e GITHUB_TOKEN $(IMAGE) build/archive/publish.sh $(ARGS)
+
+os-image:
+	git submodule update --init build/pi-gen
+	build/image.sh
+	tests/image/check-image.sh build/out/image

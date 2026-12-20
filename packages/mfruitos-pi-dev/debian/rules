@@ -1,0 +1,8 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+# The examples are run and copied as they are: keep them uncompressed.
+override_dh_compress:
+	dh_compress -Xexamples/

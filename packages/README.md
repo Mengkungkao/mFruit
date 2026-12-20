@@ -11,6 +11,7 @@ One Debian source package per folder: `packages/<name>/` holds the source and
 | `mfruitos-branding` | `/etc/os-release` and `/etc/issue` for mFruit OS, through `dpkg-divert`; a line in the login message; the logo |
 | [`mfruitos-boot-config`](mfruitos-boot-config/README.md) | The mFruit OS block at the top of `/boot/firmware/config.txt`, the `mfruitos-config.txt` it includes, and the splash options in `cmdline.txt`. It never changes a line the user wrote. Not in `mfruitos-minimal` yet. |
 | [`mfruitos-plymouth-theme`](mfruitos-plymouth-theme/README.md) | The boot, shutdown and reboot splash: the logo and a spinner on black, as the Plymouth theme `mfruitos`, with text in Inter. Its initramfs hook keeps the logo and the font in the initramfs. Recommends `mfruitos-boot-config`, which puts `splash` on the kernel command line. Not in `mfruitos-minimal` yet. |
+| [`mfruitos-pi-dev`](mfruitos-pi-dev/README.md) | The tools Raspberry Pi's Python tutorials use: it depends on GPIO Zero and lgpio, Picamera2, the libcamera tools and rpicam-apps, smbus2, the BME280 library, i2c-tools, venv, git and Thonny, which APT takes from the Raspberry Pi archive where it has them. Itself it installs only four examples from those tutorials, unchanged, in `/usr/share/doc/mfruitos/examples/`: an LED, a button, a BME280 sensor on I2C and a camera picture. Not in `mfruitos-minimal`. |
 | `mfruitos-hello` | A sample program that shows the build works. It is not released. |
 
 ## Build

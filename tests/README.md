@@ -94,3 +94,19 @@ stand-in kernel and checks the theme, the logo and Inter are in it. Then it
 runs `plymouthd` with its X11 renderer on a virtual screen (Xvfb) in boot,
 shutdown and reboot mode. It checks the picture and saves screenshots to
 `build/out/pkgtest/`.
+
+`test_image_build.py` checks the pi-gen setup of the image: the submodule is
+pi-gen's `arm64` branch at the commit `build/pi-gen-stage/README.md` names,
+`build/pi-gen-config` makes only the settings it should, and the stage's
+`prerun.sh` is executable. Then it runs `build/image.sh` with a stand-in for
+Docker, so pi-gen's own `build-docker.sh` runs: the build gets pi-gen's files
+at the pinned commit, the config and the mFruit OS stage, the container is
+privileged and told pi-gen's commit, and what pi-gen deploys ends up in the
+output folder. It skips the parts that need the submodule when it is not
+checked out.
+
+`image/check-image.sh build/out/image` checks an image `build/image.sh` made,
+without booting it: every stage ran, the sizes and checksums in `.os.json`, a
+FAT boot and an ext4 root partition, `cmdline.txt` and `fstab` pointing at the
+image's own partitions, the host name `mfruit` and `/etc/rpi-issue`. It needs
+sudo to mount the partitions. The **Image** workflow runs it after each build.

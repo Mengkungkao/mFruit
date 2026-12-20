@@ -10,6 +10,7 @@
 # mfruitos-* packages and the archive in APT (this needs the network), and
 # tests/image/first-boot.sh, which boots it twice with systemd. It
 # needs sudo to loop-mount the partitions read-only, and Docker (CI has both).
+# It leaves a copy of the image's os-release in the folder, for the release.
 # Booting it on a Raspberry Pi is the device test.
 set -eu
 
@@ -109,6 +110,15 @@ cmp -s "$work/root/etc/rpi-issue" "$work/boot/issue.txt" || fail "issue.txt diff
 [ "$(basename "$base")" = "image_$release-mfruitos" ] ||
 	fail "file name $(basename "$xz_file"), want image_$release-mfruitos.img.xz"
 ok "hostname mfruit, rpi-issue: $(sed -n 1p "$work/root/etc/rpi-issue"), pi-gen ${pinned%"${pinned#???????}"}, exported from stage-mfruitos"
+
+# A copy of the image's os-release beside it, for the release's name and notes.
+link=$(readlink "$work/root/etc/os-release" || true)
+case $link in
+	'') os_release=$work/root/etc/os-release ;;
+	/*) os_release=$work/root$link ;;
+	*) os_release=$work/root/etc/$link ;;
+esac
+cp "$os_release" "$dir/os-release" || fail "cannot copy the image's os-release"
 
 # mfruitos-boot-config's block at the top of config.txt, and the splash options.
 [ "$(sed -n 1p "$work/boot/config.txt")" = "# >>> mfruitos-boot-config >>>" ] ||

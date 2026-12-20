@@ -30,6 +30,15 @@ matching the image, and a list with a field Imager would get wrong refused.
 It checks the icon and the list's address on the archive site and in
 [docs/install.md](../docs/install.md).
 
+`test_release_assets.py` runs
+[build/release/assets.py](../build/release/assets.py) on a small stand-in for
+a checked image: the release files and their names, a checksum file that
+`sha256sum -c` accepts, the package list from pi-gen's `.info`, an Imager list
+pointing at the release, the draft notes, and the tags it refuses. It runs
+`build/release/check-download.sh` with a stand-in for `curl`: it accepts the
+list and image a user gets, waits for GitHub Pages to serve the new list, and
+fails when the image does not download or is another one.
+
 `conversion/` is the conversion test. `conversion/run.sh` follows
 [docs/convert.md](../docs/convert.md) in a container made from the Raspberry
 Pi OS Lite image, against an archive built from the packages in `build/out/`
@@ -144,8 +153,8 @@ and runs `image/inside.sh` in it: os-release says mFruit OS, the `mfruitos-*`
 packages are installed with their files as packaged, `apt-get update` reads
 the mFruit OS archive with no errors or warnings, each `mfruitos-*` package is
 the archive's newest version at priority 1001, the Plymouth theme is
-`mfruitos`, and the examples and `mfruit-venv` are there. It needs sudo,
-Docker and the network. Last, `image/first-boot.sh` boots the root file
+`mfruitos`, and the examples and `mfruit-venv` are there. It leaves a copy of the image's os-release beside the image, for the
+release. It needs sudo, Docker and the network. Last, `image/first-boot.sh` boots the root file
 system twice with systemd in a privileged container: at the first boot
 `mfruitos-firstboot` runs and finishes before logins are allowed, turns on
 the update timer and leaves the welcome, and the power check is skipped for

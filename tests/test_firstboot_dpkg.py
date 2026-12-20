@@ -112,3 +112,16 @@ def test_remove_keeps_the_users_timer_choice(debs):
     assert link.exists()
     purge()
     assert not link.is_symlink()
+
+
+def test_apt_removes_the_count_when_it_changes_packages(debs):
+    install(debs)
+    try:
+        run("/usr/lib/mfruitos/firstboot")
+        (STATE / "updates").write_text("3\n")
+        assert "3 updates are available" in run("/etc/update-motd.d/20-mfruitos-updates").stdout
+        run("apt-get", "install", "-y", "-q", "--reinstall", debs[0])
+        assert not (STATE / "updates").exists()
+        assert run("/etc/update-motd.d/20-mfruitos-updates").stdout == ""
+    finally:
+        purge()

@@ -1,12 +1,10 @@
 #!/bin/sh
 # Part of the login message: how many upgrades the last daily check found.
-# mfruitos-update-check.timer writes the count; apt changing packages since
-# then makes it out of date, and then this says nothing.
+# mfruitos-update-check.timer writes the count; when apt changes packages,
+# /etc/apt/apt.conf.d/50mfruitos-update removes it, and this says nothing.
 count_file=${MFRUITOS_STATE:-/var/lib/mfruitos}/updates
-dpkg_status=${MFRUITOS_DPKG_STATUS:-/var/lib/dpkg/status}
 
 [ -r "$count_file" ] || exit 0
-[ -n "$(find "$count_file" -newer "$dpkg_status" 2>/dev/null)" ] || exit 0
 count=$(head -n 1 "$count_file")
 case $count in
 	'' | *[!0-9]*) exit 0 ;;

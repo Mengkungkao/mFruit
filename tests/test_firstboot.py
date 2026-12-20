@@ -5,6 +5,7 @@ the image."""
 
 import configparser
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -202,19 +203,11 @@ def test_update_check_keeps_the_old_count_when_apt_fails(box):
     assert (box["state"] / "updates").read_text() == "7\n"
 
 
-def motd(box, count, dpkg_newer=False):
+def motd(box, count):
     box["state"].mkdir(exist_ok=True)
-    status = box["tmp"] / "status"
-    count_file = box["state"] / "updates"
     if count is not None:
-        count_file.write_text(count)
-    status.write_text("")
-    if count is not None:
-        old, new = 1_000_000_000, 1_000_000_100
-        os.utime(count_file, (old, old) if dpkg_newer else (new, new))
-        os.utime(status, (new, new) if dpkg_newer else (old, old))
-    env = dict(box["env"], MFRUITOS_DPKG_STATUS=str(status))
-    r = run([str(UPDATE / "update-motd.d" / "20-mfruitos-updates")], env)
+        (box["state"] / "updates").write_text(count)
+    r = run([str(UPDATE / "update-motd.d" / "20-mfruitos-updates")], box["env"])
     assert r.returncode == 0, r.stderr
     return r.stdout
 
@@ -232,8 +225,15 @@ def test_motd_quiet_without_updates_or_a_count(box, count):
     assert motd(box, count) == ""
 
 
-def test_motd_quiet_when_apt_ran_since_the_count(box):
-    assert motd(box, "3\n", dpkg_newer=True) == ""
+def test_apt_hook_removes_the_count_when_packages_change():
+    # The hook removes the file that update-check writes and the motd reads.
+    hook = (UPDATE / "apt.conf.d" / "50mfruitos-update").read_text()
+    commands = re.findall(r'^DPkg::Post-Invoke \{ "([^"]*)"; \};$', hook, re.M)
+    assert commands == ["rm -f /var/lib/mfruitos/updates"]
+    for script in ("update-check", "update-motd.d/20-mfruitos-updates"):
+        assert "${MFRUITOS_STATE:-/var/lib/mfruitos}" in (UPDATE / script).read_text(), script
+    assert "count_file=${MFRUITOS_STATE:-/var/lib/mfruitos}/updates" in \
+        (UPDATE / "update-motd.d/20-mfruitos-updates").read_text()
 
 
 # --- the systemd units ------------------------------------------------------------
@@ -287,6 +287,7 @@ def test_install_lists_every_file():
         UPDATE: {
             "update-check": "usr/lib/mfruitos/",
             "update-motd.d/20-mfruitos-updates": "etc/update-motd.d/",
+            "apt.conf.d/50mfruitos-update": "etc/apt/apt.conf.d/",
             "systemd/mfruitos-update-check.service": "usr/lib/systemd/system/",
             "systemd/mfruitos-update-check.timer": "usr/lib/systemd/system/",
         },
@@ -294,7 +295,7 @@ def test_install_lists_every_file():
         lines = dict(line.split() for line in (pkg / "debian" / "install").read_text().splitlines())
         assert lines == files
         for name in files:
-            if not name.startswith("systemd/"):
+            if not name.startswith(("systemd/", "apt.conf.d/")):
                 assert os.access(pkg / name, os.X_OK), f"{pkg.name}/{name} is not executable"
 
 

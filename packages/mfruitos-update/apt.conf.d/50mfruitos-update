@@ -1,0 +1,4 @@
+// mfruitos-update: once apt has installed, upgraded or removed packages, the
+// number of updates the daily check counted is out of date. Remove it, so the
+// login message says nothing until the next check counts again.
+DPkg::Post-Invoke { "rm -f /var/lib/mfruitos/updates"; };

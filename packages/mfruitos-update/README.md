@@ -16,9 +16,10 @@ making up a day the Pi was off at the next start. The service runs
    is renamed into place, so a power cut leaves the old count or the new one.
 
 The login message then says how many updates there are
-(`/etc/update-motd.d/20-mfruitos-updates`). Once apt has installed or
-removed anything after the check, the count is out of date, and the line
-stays away until the next check.
+(`/etc/update-motd.d/20-mfruitos-updates`). Once apt has installed, upgraded
+or removed anything, the count is out of date: an APT hook,
+`/etc/apt/apt.conf.d/50mfruitos-update`, removes it, and the line stays away
+until the next check.
 
 ## Turning it on
 

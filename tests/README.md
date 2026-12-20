@@ -102,12 +102,13 @@ writes its done mark last; it runs again to the same result, and after a
 cut-off part way through it leaves no mark, so it runs again and finishes.
 The welcome shows once. The power check reads `get_throttled` values. The
 update check counts a simulated full upgrade, keeps the old count when apt
-fails, and the login line says how many updates there are, or nothing when
-apt has run since. It checks the units, which units each package turns on,
+fails, and the login line says how many updates there are; the APT hook
+removes the count that both use. It checks the units, which units each package turns on,
 and runs `systemd-analyze verify` where it is installed.
 `test_firstboot_dpkg.py`, run by `make pkgtest`, installs both packages with
 apt: the first-boot and power services are turned on and the timer is not,
-the first-boot script turns the timer on, remove keeps that choice and purge
+the first-boot script turns the timer on, an apt run removes the update
+count, remove keeps the timer choice and purge
 takes everything away.
 
 `test_image_build.py` checks the pi-gen setup of the image: the submodule is

@@ -33,6 +33,7 @@ RUN apt-get update \
       pkgconf \
       python3 \
       python3-pytest \
+      python3-venv \
       qt6-base-dev \
       qt6-declarative-dev \
       qt6-tools-dev \

@@ -89,12 +89,12 @@ picam2.stop()
 """,
 }
 
-# Prompt 03, task 4, plus what the I2C example imports and the camera
-# commands the tutorials use.
+# Prompt 03, task 4, plus what the I2C example imports, the camera commands
+# the tutorials use, and mfruit-venv (task 5).
 DEPENDS = {
     "python3", "python3-venv", "python3-gpiozero", "python3-lgpio",
     "python3-picamera2", "libcamera-tools", "i2c-tools", "git", "thonny",
-    "python3-smbus2", "python3-bme280", "rpicam-apps-core",
+    "python3-smbus2", "python3-bme280", "rpicam-apps-core", "mfruitos-venv",
 }
 
 

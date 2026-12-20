@@ -1,0 +1,25 @@
+Source: mfruitos-venv
+Section: python
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-venv
+Architecture: all
+Multi-Arch: foreign
+Depends: python3,
+         python3-venv,
+         ${misc:Depends}
+Description: Python virtual environments that keep apt's packages
+ mfruit-venv DIR makes a Python virtual environment in DIR, where pip can
+ install packages, that can also import the Python packages installed with
+ apt, such as gpiozero and picamera2. It is the same as
+ "python3 -m venv --system-site-packages DIR", with checks. In bash login
+ shells it also activates the environment, so
+ "mfruit-venv myproj && pip install requests" works.
+ .
+ It warns when a copy of Picamera2 or libcamera from pip hides the one
+ installed with apt: only the apt packages work with the Raspberry Pi camera.

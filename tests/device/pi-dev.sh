@@ -3,12 +3,13 @@
 # with real parts, over SSH. Run it from a computer next to the Pi: it asks
 # you to watch the LED and to press the button.
 #
-#   tests/device/pi-dev.sh <user>@<address> <profile> [<mfruitos-pi-dev .deb>]
+#   tests/device/pi-dev.sh <user>@<address> <profile> [<.deb>...]
 #
 # <profile> is a folder under hardware/profiles/, such as raspberry-pi-4.
-# With a .deb, it is installed first; otherwise mfruitos-pi-dev must be
-# installed already. sudo on the Pi asks for the password of that user: type
-# it when asked.
+# The .deb files, if given, are installed first: mfruitos-pi-dev, and
+# mfruitos-venv, which it depends on, until the archive has it. Otherwise
+# mfruitos-pi-dev must be installed already. sudo on the Pi asks for the
+# password of that user: type it when asked.
 #
 # Wire the parts with the Pi switched off, as the examples' README says:
 #   - an LED and a 330 ohm resistor from GPIO17 (pin 11) to ground (pin 9)
@@ -35,10 +36,10 @@
 # shellcheck disable=SC2016
 set -eu
 
-usage='usage: tests/device/pi-dev.sh <user>@<address> <profile> [<mfruitos-pi-dev .deb>]'
+usage='usage: tests/device/pi-dev.sh <user>@<address> <profile> [<.deb>...]'
 host=${1:?$usage}
 profile=${2:?$usage}
-deb=${3:-}
+shift 2
 top=$(cd "$(dirname "$0")/../.." && pwd)
 interfaces=$top/hardware/profiles/$profile/interfaces.env
 if [ ! -f "$interfaces" ]; then
@@ -111,9 +112,13 @@ say "== The Pi"
 run 'cat /proc/device-tree/model; echo; . /etc/os-release; echo "$PRETTY_NAME"; uname -r'
 
 say "== 1. The package, the groups and I2C"
-if [ -n "$deb" ]; then
-	scp -q "$deb" "$host:mfruitos-pi-dev.deb"
-	run 'sudo apt-get install -y ./mfruitos-pi-dev.deb'
+if [ "$#" -gt 0 ]; then
+	names=
+	for deb in "$@"; do
+		scp -q "$deb" "$host:$(basename "$deb")"
+		names="$names ./$(basename "$deb")"
+	done
+	run "sudo apt-get install -y$names"
 fi
 if out 'dpkg-query -W -f "\${Version}\n" mfruitos-pi-dev'; then
 	pass "mfruitos-pi-dev is installed"

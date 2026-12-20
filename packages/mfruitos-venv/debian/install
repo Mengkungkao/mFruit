@@ -1,0 +1,3 @@
+mfruit-venv usr/bin/
+mfruit-venv.bash usr/share/mfruitos-venv/
+profile.d/mfruit-venv.sh etc/profile.d/

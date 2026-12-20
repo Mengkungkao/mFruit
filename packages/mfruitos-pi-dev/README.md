@@ -9,6 +9,7 @@ other packages.
 | Package | For | Archive | On Raspberry Pi OS Lite already |
 |---|---|---|---|
 | `python3`, `python3-venv` | Python, and virtual environments | Debian | yes |
+| `mfruitos-venv` | `mfruit-venv`, which makes a virtual environment for pip that keeps these packages importable ([README](../mfruitos-venv/README.md)) | mFruit OS | no |
 | `python3-gpiozero`, `python3-lgpio` | GPIO Zero and the library it drives the pins with | Raspberry Pi | yes |
 | `python3-picamera2` | Picamera2, the camera library | Raspberry Pi | no |
 | `libcamera-tools` | `qcam`, libcamera's camera viewer, which needs a desktop; `libcamerify`, which runs a V4L2 program through libcamera; `libcamera-bug-report` | Raspberry Pi | no |
@@ -55,6 +56,8 @@ comes from and its licence are in the README and in `debian/copyright`.
   ends: I2C stops working until a restart
   (`drivers/pinctrl/bcm/pinctrl-bcm2835.c`, which has no strict mode). The
   examples' README and `button.py` say so.
+- **`pip install` works only in a virtual environment.** `mfruit-venv`
+  makes one in which GPIO Zero, Picamera2 and the rest stay importable.
 - **Raspberry Pi's weather-station tutorial installs `RPi.bme280` with
   `sudo pip3 install`.** Trixie refuses that. Debian's `python3-bme280` is
   the same library, version 0.2.4, so the tutorial's code runs unchanged.

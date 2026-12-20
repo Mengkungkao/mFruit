@@ -55,6 +55,26 @@ Stop it with Ctrl+C, or Stop in Thonny.
   command. You don't need it: mFruit OS installs the same library from
   Debian, as `python3-bme280`.
 
+## Python packages from pip
+
+Outside a virtual environment, `pip install` stops with
+`externally-managed-environment`. `mfruit-venv` makes a virtual environment
+that also keeps the libraries installed with apt, so these examples still
+run in it:
+
+```sh
+mfruit-venv ~/myproj
+pip install requests
+python3 ~/examples/blink_led.py
+```
+
+In an SSH session or on the console, `mfruit-venv` also activates the
+environment, so `pip` and `python3` use it until you type `deactivate`.
+Elsewhere it prints the `source` command that activates it. Run
+`mfruit-venv ~/myproj` again to go back to it. In Thonny, click the
+interpreter menu at the bottom right, choose Configure interpreter, and
+choose `~/myproj/bin/python3`. `man mfruit-venv` has the rest.
+
 ## Where the code comes from
 
 - `blink_led.py` and `button.py`: "LED control" and "Read button state" in

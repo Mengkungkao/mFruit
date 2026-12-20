@@ -20,7 +20,7 @@ cache=$top/build/cache/raspios
 work=$top/build/out/conversion
 
 for package in mfruitos-keyring mfruitos-archive mfruitos-branding mfruitos-minimal \
-	mfruitos-pi-dev; do
+	mfruitos-pi-dev mfruitos-venv; do
 	if ! ls "$top/build/out/$package"/*.changes >/dev/null 2>&1; then
 		echo "run.sh: build/out/$package/ has no .changes file: run make packages first" >&2
 		exit 1

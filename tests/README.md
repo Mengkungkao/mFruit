@@ -62,6 +62,22 @@ Picamera2 does not have. Then it removes the package.
 `device/pi-dev.sh <user>@<address> <profile>` runs the four examples on a Pi
 with the real parts: you watch the LED and press the button.
 
+`test_venv.py` runs `mfruit-venv` and its bash function from
+`packages/mfruitos-venv/` with apt's Python: a new environment that sees apt's
+packages, activation by the function and an offline `pip install` into it,
+going back to an environment, each refusal, the warning about a pip copy of
+Picamera2 or libcamera, and the profile script in bash, bash in POSIX mode and
+dash. pip installs wheels that `conversion/make-wheel.py` writes, so nothing
+uses the network. The build container has `python3-venv` for it. The
+conversion test then runs `conversion/venv.sh`: it installs `mfruitos-venv`,
+runs `conversion/venv-user.sh` as the user with ID 1000 in login shells
+(`mfruit-venv myproj && pip install requests` from PyPI, GPIO Zero and
+Picamera2 imported from apt's files in the environment, an LED on GPIO Zero's
+mock pins, `pip install picamera2` keeping apt's copy, and the warning and the
+fix for a pip copy), then removes and purges the package and checks that login
+shells still start cleanly. `device/venv.sh <user>@<address>` runs
+`venv-user.sh` on a Pi over SSH.
+
 `test_boot_config.py` runs the `mfruitos-boot-config` helper on copies of the
 boot files of a new Raspberry Pi OS image (`fixtures/`), and checks the text
 the package ships against the firmware's rules. `test_boot_config_dpkg.py`

@@ -7,16 +7,27 @@
 # First boot: the service runs and succeeds before logins are allowed, the
 # update check timer is on and waiting, the welcome mark is there. Second
 # boot: the service does not run again and nothing changes. check-image.sh
-# runs it. A container has no Raspberry Pi hardware and no boot partition,
-# so Raspberry Pi's own first-boot setup only partly runs here: that the
+# runs it. A container has no Raspberry Pi hardware and no boot partition
+# (its line in fstab is left out), so Raspberry Pi's own first-boot setup
+# only partly runs here: that the
 # image reaches a login with and without Imager's settings is the device test.
 set -eu
 
 tag=${1:?usage: first-boot.sh <docker image>}
 name=mfruitos-first-boot-$$
-fail() { echo "first-boot: FAIL: $*" >&2; docker exec "$name" journalctl -b --no-pager -n 80 >&2 || true; exit 1; }
+fail() {
+	echo "first-boot: FAIL: $*" >&2
+	docker exec "$name" systemctl --failed --no-pager >&2 || true
+	docker exec "$name" systemctl list-jobs --no-pager >&2 || true
+	docker exec "$name" journalctl -b --no-pager -n 80 >&2 || true
+	exit 1
+}
 ok() { echo "check-image: ok: $*"; }
-cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; }
+work=$(mktemp -d)
+cleanup() {
+	docker rm -f "$name" >/dev/null 2>&1 || true
+	rm -rf "$work"
+}
 trap cleanup EXIT
 
 in_box() { docker exec "$name" "$@"; }
@@ -43,6 +54,14 @@ wait_for() {
 docker create --name "$name" --privileged --cgroupns=host --stop-signal=SIGRTMIN+3 \
 	-v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock --tmpfs /tmp \
 	"$tag" /usr/lib/systemd/systemd >/dev/null
+
+# The container has the root file system only, so the boot partition's line
+# in fstab is left out: otherwise systemd waits for that disk, times out and
+# stops in emergency mode. The rest of fstab stays as the image has it.
+docker cp "$name:/etc/fstab" "$work/fstab"
+awk '$2 != "/boot/firmware"' "$work/fstab" >"$work/fstab.container"
+grep -q '/boot/firmware' "$work/fstab" || fail "the image's fstab has no /boot/firmware line"
+docker cp "$work/fstab.container" "$name:/etc/fstab"
 
 # First boot.
 docker start "$name" >/dev/null

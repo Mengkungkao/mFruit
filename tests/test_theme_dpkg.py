@@ -85,9 +85,11 @@ def test_installed_gallery_runs_with_installed_qt(installed):
     output = run_qml(["mfruit-gallery", "--tokens"])
     assert warnings(output) == [], output
     [tokens] = tagged(output, "TOKENS")
-    assert tokens["fontFamily"] == "Inter"
-    fonts = run("fc-list", "Inter", "family").stdout + run("fc-list", "Inter Display", "family").stdout
-    assert "Inter Display" in fonts and "Inter\n" in fonts + "\n"
+    assert tokens["fontFamily"] == "Inter" and tokens["displayFontFamily"] == "Inter Display"
+    # fonts-inter has both cuts, in every weight the type scale uses.
+    for cut in ("Inter", "InterDisplay"):
+        for weight in ("Regular", "Medium", "SemiBold", "Bold", "ExtraBold"):
+            assert Path(f"/usr/share/fonts/opentype/inter/{cut}-{weight}.otf").is_file(), (cut, weight)
 
 
 @pytest.fixture(scope="module")

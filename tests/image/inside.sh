@@ -38,8 +38,10 @@ for p in $packages; do
 	installed=$(echo "$policy" | sed -n 's/^  Installed: //p')
 	candidate=$(echo "$policy" | sed -n 's/^  Candidate: //p')
 	[ "$installed" = "$candidate" ] || fail "$p: installed $installed, candidate $candidate"
-	echo "$policy" | grep -Eq '^ +1001 https://mengkungkao\.github\.io/mFruit trixie/main ' ||
-		fail "$p does not come from the mFruit OS archive: $policy"
+	# The installed version, at the pin's priority, and the archive below it.
+	echo "$policy" | grep -Fqx " *** $installed 1001" || fail "$p $installed is not at priority 1001: $policy"
+	echo "$policy" | sed -n '/^ \*\*\* /{n;p;}' | grep -q ' https://mengkungkao\.github\.io/mFruit trixie/main ' ||
+		fail "$p $installed does not come from the mFruit OS archive: $policy"
 done
 ok "apt-get update reads https://mengkungkao.github.io/mFruit trixie with no errors or warnings; every mfruitos-* package is its newest version there, at priority 1001"
 echo "check-image: apt-get full-upgrade would: $(apt-get -s full-upgrade | grep -E '^[0-9]+ upgraded')"

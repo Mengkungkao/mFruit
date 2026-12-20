@@ -8,7 +8,7 @@ The mFruit OS image is built by Raspberry Pi's
 |---|---|
 | `prerun.sh` | Starts the stage from stage2's root file system |
 | `00-mfruitos-archive/` | Adds the mFruit OS archive to APT as [docs/convert.md](../../docs/convert.md) does, then runs `apt-get update` |
-| `01-mfruitos-packages/00-packages` | Installs `mfruitos-minimal`, `-archive`, `-boot-config`, `-plymouth-theme` and `-pi-dev` from the archive |
+| `01-mfruitos-packages/00-packages` | Installs `mfruitos-minimal`, `-archive`, `-boot-config`, `-plymouth-theme`, `-pi-dev` and `-firstboot` from the archive |
 | `EXPORT_IMAGE` | Makes this stage the one that exports the image |
 | [`../pi-gen-config`](../pi-gen-config) | pi-gen's config: `IMG_NAME=mfruitos`, `TARGET_HOSTNAME=mfruit`, the stage list, xz compression |
 | [`../image.sh`](../image.sh) | Runs the build |
@@ -66,5 +66,15 @@ on the work kept in it, and `docker rm -v pigen_work` throws it away.
 
 `tests/image/check-image.sh build/out/image` checks the result without booting
 it, and runs `tests/image/inside.sh` in a container made from the image's root
-file system to check os-release, the packages and APT. The **Image** workflow builds and checks the image on GitHub's arm64
+file system to check os-release, the packages and APT. Then
+`tests/image/first-boot.sh` boots that root file system twice with systemd,
+to check the mFruit OS first boot.
+
+## First boot
+
+Raspberry Pi OS Lite's first boot is in the image unchanged: cloud-init reads
+the settings Raspberry Pi Imager writes to the boot partition (user, Wi-Fi
+and its country, SSH, locale), and without them Raspberry Pi's user setup
+dialog asks for a user. `mfruitos-firstboot` only adds the mFruit OS extras;
+see [its README](../../packages/mfruitos-firstboot/README.md). The **Image** workflow builds and checks the image on GitHub's arm64
 runners whenever these files change.

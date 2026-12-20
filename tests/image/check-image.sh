@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks an image that build/image.sh made, without booting it:
+# Checks an image that build/image.sh made, without a Raspberry Pi:
 #
 #   tests/image/check-image.sh build/out/image
 #
@@ -7,9 +7,10 @@
 # the checksums and sizes in .os.json, the partition table, the boot files
 # and the root file system's identity. Then it runs tests/image/inside.sh in
 # a container made from the root file system, which checks os-release, the
-# mfruitos-* packages and the archive in APT (this needs the network). It
+# mfruitos-* packages and the archive in APT (this needs the network), and
+# tests/image/first-boot.sh, which boots it twice with systemd. It
 # needs sudo to loop-mount the partitions read-only, and Docker (CI has both).
-# Booting it is the device test.
+# Booting it on a Raspberry Pi is the device test.
 set -eu
 
 top=$(cd "$(dirname "$0")/../.." && pwd)
@@ -122,6 +123,7 @@ ok "boot partition: the mfruitos-boot-config block and include file, quiet splas
 # In the image: os-release, the packages and APT.
 sudo tar -C "$work/root" --numeric-owner -cf - . | docker import - "$tag" >/dev/null
 docker run --rm -v "$top/tests/image":/t:ro "$tag" sh /t/inside.sh
+"$top/tests/image/first-boot.sh" "$tag"
 
 echo "check-image: kernel $(field kernel_version), Debian $(field debian_version)"
 echo "check-image: all checks passed"

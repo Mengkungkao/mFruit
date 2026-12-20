@@ -1,0 +1,143 @@
+#!/bin/sh
+# mfruit-venv DIR: make a Python virtual environment in DIR that can also
+# import the Python packages installed with apt, such as gpiozero and
+# picamera2, or check one that is already there. See mfruit-venv(1).
+#
+# This is the same as Raspberry Pi's
+#   python3 -m venv --system-site-packages DIR
+# plus checks. A program cannot change the shell that runs it, so in bash the
+# function in /usr/share/mfruitos-venv/mfruit-venv.bash runs this and then
+# activates the environment; it sets MFRUIT_VENV_ACTIVATE=1 to say so.
+set -eu
+
+# The Python that apt's packages are built for. A python3 found first in PATH
+# can be another environment's or one built by hand.
+python=/usr/bin/python3
+dist_packages=/usr/lib/python3/dist-packages
+
+usage() {
+	cat <<'EOF'
+Usage: mfruit-venv DIR
+
+Makes a Python virtual environment in DIR, or checks the one already there.
+pip installs packages into the environment, and the Python packages
+installed with apt, such as gpiozero and picamera2, stay importable.
+
+In a bash login shell, such as an SSH session or the console, mfruit-venv
+also activates the environment, so
+  mfruit-venv myproj && pip install requests
+works. Type deactivate to leave it. See man mfruit-venv.
+
+Install Picamera2 and libcamera with apt, never with pip: the pip versions
+do not work with the Raspberry Pi camera.
+EOF
+}
+
+mistake() {
+	printf 'Usage: mfruit-venv DIR\nRun mfruit-venv --help for more.\n' >&2
+	exit 2
+}
+say() { printf '%s\n' "$*"; }
+die() {
+	printf 'mfruit-venv: %s\n' "$*" >&2
+	exit 1
+}
+
+# $1 quoted for a shell command line, when it needs to be.
+quote() {
+	case $1 in
+	'' | *[!A-Za-z0-9_./+:@%,=-]*)
+		printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
+		;;
+	*) printf '%s' "$1" ;;
+	esac
+}
+
+case ${1-} in
+-h | --help)
+	usage
+	exit 0
+	;;
+-*)
+	printf 'mfruit-venv: unknown option %s\n' "$1" >&2
+	mistake
+	;;
+esac
+if [ "$#" -ne 1 ] || [ -z "$1" ]; then
+	mistake
+fi
+dir=$1
+
+if [ -f "$dir/pyvenv.cfg" ]; then
+	made=using
+elif [ -e "$dir" ] && [ ! -d "$dir" ]; then
+	die "$dir is already there and is not a folder. Choose another name."
+elif [ -d "$dir" ] && [ -n "$(ls -A "$dir")" ]; then
+	die "$dir is already there and is not a Python virtual environment.
+Choose another name, or make the environment inside it: mfruit-venv $(quote "$dir/env")"
+else
+	"$python" -m venv --system-site-packages "$dir" || die "could not make $dir"
+	made=made
+fi
+
+# The environment must run apt's Python, at the version it was made with
+# (its packages are in lib/python3.X), and see apt's packages.
+status=0
+if [ -x "$dir/bin/python3" ]; then
+	"$dir/bin/python3" -c "
+import os, sys, sysconfig
+if not os.path.isdir(sysconfig.get_path('purelib')):
+    sys.exit(3)
+sys.exit(4 if '$dist_packages' not in sys.path else 0)" || status=$?
+else
+	status=3
+fi
+case $status in
+0) ;;
+3) die "$dir was made for a Python version that is no longer installed. Make a new one in another folder." ;;
+4) die "$dir is a Python virtual environment that cannot use the packages installed with apt.
+To let it use them, run: $python -m venv --system-site-packages $(quote "$dir")" ;;
+*) die "$dir/bin/python3 did not run" ;;
+esac
+
+if [ "$made" = made ]; then
+	say "mfruit-venv: made a Python virtual environment in $dir"
+else
+	say "mfruit-venv: using the Python virtual environment in $dir"
+fi
+say "It can also use the Python packages installed with apt, such as gpiozero and picamera2."
+if [ "${MFRUIT_VENV_ACTIVATE-}" = 1 ]; then
+	say "It is active in this shell: pip install puts packages in it. Type deactivate to leave it."
+else
+	say "To use it in this shell, run:"
+	say "  source $(quote "$dir/bin/activate")"
+fi
+
+# A copy of Picamera2 or libcamera from pip, in the environment, hides apt's
+# and does not work with the Raspberry Pi camera.
+"$dir/bin/python3" - "$dist_packages" <<'EOF' | while IFS='	' read -r module origin dist; do
+import importlib.metadata
+import importlib.util
+import sys
+
+dist_packages = sys.argv[1] + "/"
+for module in ("picamera2", "libcamera"):
+    try:
+        spec = importlib.util.find_spec(module)
+    except (ImportError, ValueError):
+        continue
+    if spec is None:
+        continue
+    origin = spec.origin or next(iter(spec.submodule_search_locations or []), "")
+    if not origin or origin.startswith(dist_packages):
+        continue
+    dists = importlib.metadata.packages_distributions().get(module, [module])
+    print(module, origin, dists[0], sep="\t")
+EOF
+	{
+		say "mfruit-venv: warning: $dir has its own $module, installed with pip:"
+		say "  $origin"
+		say "The Raspberry Pi camera only works with the $module installed with apt. Remove this one with:"
+		say "  $(quote "$dir/bin/pip") uninstall $dist"
+	} >&2
+done

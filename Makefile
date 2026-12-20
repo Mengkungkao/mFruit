@@ -30,11 +30,12 @@ RUN = $(DOCKER) run --rm --platform $(PLATFORM) \
 	-v "$(CURDIR)":/src -w /src
 SBUILD = $(RUN) --privileged
 
-# Shell scripts that shellcheck checks: *.sh, and package scripts that have no
-# extension.
+# Shell scripts that shellcheck checks: *.sh, *.bash, and package scripts and
+# programs that have no extension.
 SCRIPTS = "*.sh" "packages/*/debian/*.preinst" "packages/*/debian/*.postinst" \
 	"packages/*/debian/*.prerm" "packages/*/debian/*.postrm" \
-	"packages/mfruitos-branding/update-motd.d/*"
+	"packages/mfruitos-branding/update-motd.d/*" \
+	"packages/mfruitos-venv/mfruit-venv" "packages/*/*.bash"
 
 .PHONY: image shell package pkg-given packages lint test pkgtest check archive
 

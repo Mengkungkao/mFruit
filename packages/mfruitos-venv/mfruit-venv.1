@@ -1,0 +1,99 @@
+.TH MFRUIT-VENV 1 2026-12-20 "mFruit OS" "User Commands"
+.SH NAME
+mfruit-venv \- make a Python virtual environment that keeps apt's packages
+.SH SYNOPSIS
+.B mfruit-venv
+.I dir
+.br
+.B mfruit-venv \-\-help
+.SH DESCRIPTION
+On mFruit OS, as on Raspberry Pi OS and Debian,
+.B pip install
+outside a virtual environment stops with
+.BR "externally-managed-environment" .
+.B mfruit-venv
+makes a virtual environment in
+.I dir
+where pip works.
+The environment can also import the Python packages installed with apt,
+such as gpiozero, lgpio and picamera2.
+It is the same as
+.PP
+.RS
+python3 \-m venv \-\-system\-site\-packages
+.I dir
+.RE
+.PP
+with apt's
+.BR python3 .
+If
+.I dir
+is already a virtual environment,
+.B mfruit-venv
+checks it and uses it.
+It stops, changes nothing and says what to do if
+.I dir
+is a file, a folder with other files in it, a virtual environment that
+cannot see apt's packages, or one made for a Python version that is no
+longer installed.
+.PP
+In bash login shells, such as an SSH session or the console,
+.B mfruit-venv
+also activates the environment, so the next
+.B pip
+and
+.B python
+commands use it:
+.PP
+.RS
+.nf
+mfruit-venv myproj && pip install requests
+python \-c "import gpiozero, requests"
+.fi
+.RE
+.PP
+Type
+.B deactivate
+to leave the environment.
+Run
+.B mfruit-venv
+.I dir
+again to go back to it.
+In other shells,
+.B mfruit-venv
+prints the command that activates the environment:
+.BI "source " dir /bin/activate\fR.
+.PP
+To use the environment in Thonny, click the interpreter menu at the bottom
+right of the Thonny window, choose Configure interpreter, and choose
+.IB dir /bin/python3
+as the Python executable.
+.SH CAMERA
+Install Picamera2 and libcamera with apt, never with pip:
+the pip versions do not work with the Raspberry Pi camera.
+In an environment made by
+.BR mfruit-venv ,
+.B pip install picamera2
+finds the copy apt installed and adds nothing.
+If a copy of picamera2 or libcamera from pip gets into the environment,
+for example with
+.BR "pip install \-\-upgrade" ,
+.B mfruit-venv
+warns about it each time it uses the environment and prints the
+.B pip uninstall
+command that removes it.
+.SH EXIT STATUS
+0 when the environment is ready, 1 when it is not, 2 for a mistake in the
+command line.
+.SH FILES
+.TP
+.I /etc/profile.d/mfruit-venv.sh
+loads the bash function that activates the environment.
+.TP
+.I /usr/share/mfruitos-venv/mfruit-venv.bash
+the bash function.
+.SH SEE ALSO
+.BR python3 (1),
+.UR https://www.raspberrypi.com/documentation/computers/os.html#use-pip-with-virtual-environments
+Raspberry Pi documentation, "Use pip with virtual environments"
+.UE

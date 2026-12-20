@@ -83,3 +83,6 @@ sh /t/raspi-tools.sh /pi/raspi.py
 
 echo "== mfruitos-pi-dev, the programming tools and examples"
 sh /t/pi-dev.sh /t
+
+echo "== mfruitos-venv, mfruit-venv"
+sh /t/venv.sh /t

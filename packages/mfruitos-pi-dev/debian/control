@@ -13,6 +13,7 @@ Multi-Arch: foreign
 Depends: git,
          i2c-tools,
          libcamera-tools,
+         mfruitos-venv,
          python3,
          python3-bme280,
          python3-gpiozero,
@@ -27,7 +28,8 @@ Description: Raspberry Pi programming tools and examples for mFruit OS
  Installs what Raspberry Pi's Python tutorials use: GPIO Zero with lgpio for
  the GPIO pins, Picamera2, the libcamera tools and rpicam-apps for the
  camera, smbus2, the BME280 library and i2c-tools for I2C, venv, git and the
- Thonny editor.
+ Thonny editor. mfruit-venv, from mfruitos-venv, makes a Python virtual
+ environment for pip that keeps those packages importable.
  .
  Picamera2 is only in the Raspberry Pi archive, so this package installs
  only on a system that uses it, such as mFruit OS and Raspberry Pi OS. GPIO

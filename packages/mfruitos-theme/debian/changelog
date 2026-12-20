@@ -1,0 +1,7 @@
+mfruitos-theme (0.1) trixie; urgency=medium
+
+  * Initial release: the MFruit QML module with the design tokens (colours,
+    type, spacing, radii, materials, motion, Reduce Motion) and
+    mfruit-gallery.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 20 Dec 2026 22:00:00 +1100

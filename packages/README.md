@@ -15,9 +15,14 @@ One Debian source package per folder: `packages/<name>/` holds the source and
 | [`mfruitos-venv`](mfruitos-venv/README.md) | `mfruit-venv DIR`, which makes a Python virtual environment for pip that keeps the Python packages installed with apt, such as GPIO Zero and Picamera2, and in a bash login shell activates it. `mfruitos-pi-dev` depends on it. Not in `mfruitos-minimal`. |
 | [`mfruitos-firstboot`](mfruitos-firstboot/README.md) | A service that runs once, on the first boot of a new image, after Raspberry Pi OS's own first-boot setup is left to do its work: it turns on the daily update check and leaves a welcome for the first login. It can run again after a power cut. Another service logs `vcgencmd get_throttled` at every boot. The image installs it; `mfruitos-minimal` does not depend on it. |
 | [`mfruitos-update`](mfruitos-update/README.md) | A daily timer that refreshes APT's package lists and counts the upgrades available, and a line in the login message that says how many there are. It installs nothing. Installing the package does not turn the timer on; `mfruitos-firstboot` does. |
+| [`mfruitos-theme`](mfruitos-theme/README.md) | The mFruit OS design tokens as the QML module `MFruit` (colours for light and dark, the type scale in Inter, spacing, radii, three materials, spring presets and Reduce Motion), and `mfruit-gallery`, which shows them. Its code is in `desktop/themes/MFruit/` and `desktop/gallery/`; the package folder links to it. Not in `mfruitos-minimal` or the image yet. |
 | `mfruitos-hello` | A sample program that shows the build works. It is not released. |
 
 ## Build
+
+A package's folder can hold links to product code elsewhere in the
+repository, such as `packages/mfruitos-theme/MFruit`, a link to
+`desktop/themes/MFruit`: the build copies the files they point to.
 
 `make package PKG=<name>` builds one package in the build container with
 sbuild, in a clean Debian Trixie arm64 chroot: the source package, the binary

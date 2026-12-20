@@ -41,7 +41,10 @@ upstream=${upstream%-*}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-cp -a "$src" "$work/$pkg-$upstream"
+# -L: a package can hold links to its product code elsewhere in the
+# repository, such as packages/mfruitos-theme/MFruit -> desktop/themes/MFruit.
+# The source package gets the files they point to.
+cp -RL --preserve=mode,timestamps "$src" "$work/$pkg-$upstream"
 mkdir "$work/out"
 status=0
 (

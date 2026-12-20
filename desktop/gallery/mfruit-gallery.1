@@ -1,0 +1,62 @@
+.TH MFRUIT-GALLERY 1 2026-12-20 "mFruit OS" "mFruit OS"
+.SH NAME
+mfruit-gallery \- show the mFruit OS design tokens
+.SH SYNOPSIS
+.B mfruit-gallery
+.RI [ options ]
+.SH DESCRIPTION
+.B mfruit-gallery
+shows every design token of the MFruit QML module on one scrolling page:
+colours, the type scale, spacing, corner radii, the three materials and the
+spring presets. The sidebar switches between light and dark, turns Reduce
+Motion on and off, and shows the frame rate.
+.SH OPTIONS
+.TP
+.BI \-\-scheme " light" | dark
+Start in this colour scheme instead of the system's.
+.TP
+.B \-\-reduce\-motion
+Start with Reduce Motion on.
+.TP
+.BI \-\-section " name"
+Start at a section: colours, type, spacing, radii, materials or motion.
+.TP
+.B \-\-fps
+Show the frame rate.
+.TP
+.BI \-\-bench " seconds"
+Scroll the whole page up and down without stopping, for two seconds that are
+not counted and then for
+.I seconds
+more, first in light and then in dark. For each, print a line that starts
+with
+.B BENCH
+and holds the frame rate and frame times as JSON, then quit.
+.TP
+.BI \-\-shots " directory"
+Save a picture of every section in light and in dark to
+.IR directory /\fIscheme\fP\-\fIsection\fP.png,
+print a line that starts with
+.B SHOT
+for each, then quit. The directory has to exist.
+.TP
+.B \-\-tokens
+Print every token value as JSON on a line that starts with
+.BR TOKENS ,
+then quit.
+.SH ENVIRONMENT
+.TP
+.B MFRUIT_GALLERY_DIR
+Run the Gallery from this directory instead of
+.IR /usr/share/mfruitos\-theme/gallery .
+.TP
+.B MFRUIT_QML_IMPORT
+A directory that holds an
+.I MFruit
+module to use instead of the installed one.
+.TP
+.B MFRUIT_QML
+The QML runtime to use instead of
+.IR /usr/lib/qt6/bin/qml .
+.SH SEE ALSO
+.BR qml (1)

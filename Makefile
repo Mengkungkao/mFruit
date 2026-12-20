@@ -10,8 +10,10 @@
 #   make test                  the Python tests
 #   make pkgtest               install the built packages with dpkg, as root
 #                              in a throwaway container (after make packages);
-#                              screenshots of the boot splash go to
-#                              build/out/pkgtest/. Needs the network for apt.
+#                              screenshots of the boot splash and the Gallery
+#                              go to build/out/pkgtest/. Then the QML tests of
+#                              test_theme.py, with the Qt that apt installed.
+#                              Needs the network for apt.
 #   make check                 lint, test, packages and pkgtest, as CI runs them
 #   make archive ARGS=...      run build/archive/publish.sh, as CI does
 #   make os-image              build the mFruit OS SD card image with pi-gen
@@ -40,7 +42,7 @@ SCRIPTS = "*.sh" "packages/*/debian/*.preinst" "packages/*/debian/*.postinst" \
 	"packages/*/update-motd.d/*" \
 	"packages/mfruitos-venv/mfruit-venv" "packages/*/*.bash" \
 	"packages/mfruitos-firstboot/firstboot" "packages/mfruitos-firstboot/power-check" \
-	"packages/mfruitos-update/update-check"
+	"packages/mfruitos-update/update-check" "desktop/gallery/mfruit-gallery"
 
 .PHONY: image shell package pkg-given packages lint test pkgtest check archive os-image
 
@@ -75,7 +77,7 @@ test: image
 # Runs as root, so the source is mounted read-only; only build/out/pkgtest/ is
 # writable, and its files are handed back to the calling user.
 PKGTESTS = tests/test_boot_config_dpkg.py tests/test_plymouth_theme_dpkg.py \
-	tests/test_firstboot_dpkg.py
+	tests/test_firstboot_dpkg.py tests/test_theme_dpkg.py tests/test_theme.py
 
 pkgtest: image
 	mkdir -p build/out/pkgtest

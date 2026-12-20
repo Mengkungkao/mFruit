@@ -18,6 +18,9 @@ on:
       - packages/mfruitos-keyring/debian/dearmor.sh
       - packages/mfruitos-keyring/keys/**
       - tests/image/**
+      - build/release/**
+      - build/imager/**
+      - hardware/profiles/*/imager.json
       - .github/workflows/image.yml
   workflow_dispatch:
     inputs:
@@ -51,6 +54,16 @@ jobs:
 
       - name: Check the image
         run: tests/image/check-image.sh build/out/image
+
+      # What the Release workflow does after the same two steps, without
+      # publishing anything: it fails here before it fails at a release.
+      - name: Make the release files, as a release would
+        run: |
+          version=$(sed -n 's/^VERSION_ID="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' build/out/image/os-release)
+          build/release/assets.py --tag "v$version.0" --previous "" build/out/image build/out/release
+          set -- build/out/release/*.img.xz
+          build/imager/os-list.py check build/out/release/os-list.json --image "$1"
+          cat build/out/release/release-notes.md
 
       - name: Free space after the build
         if: always()

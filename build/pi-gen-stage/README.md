@@ -7,10 +7,22 @@ The mFruit OS image is built by Raspberry Pi's
 | File | Does |
 |---|---|
 | `prerun.sh` | Starts the stage from stage2's root file system |
+| `00-mfruitos-archive/` | Adds the mFruit OS archive to APT as [docs/convert.md](../../docs/convert.md) does, then runs `apt-get update` |
+| `01-mfruitos-packages/00-packages` | Installs `mfruitos-minimal`, `-archive`, `-boot-config`, `-plymouth-theme` and `-pi-dev` from the archive |
+| `EXPORT_IMAGE` | Makes this stage the one that exports the image |
 | [`../pi-gen-config`](../pi-gen-config) | pi-gen's config: `IMG_NAME=mfruitos`, `TARGET_HOSTNAME=mfruit`, the stage list, xz compression |
 | [`../image.sh`](../image.sh) | Runs the build |
 
-The stage adds nothing yet, and the image is still exported from stage2.
+The packages come from the published archive's `trixie` suite, so the image
+gets the released versions, not the ones in this checkout. A package has to be
+released and promoted ([packages/README.md](../../packages/README.md#release))
+before a new image has it.
+
+`00-mfruitos-archive/files/` links to the source file in `mfruitos-archive`
+and to the key and `dearmor.sh` in `mfruitos-keyring`. `00-run.sh` writes the
+key and the source file byte for byte as those packages install them, so dpkg
+takes both over when the packages are installed, without a question about a
+changed configuration file.
 
 ## pi-gen version
 
@@ -37,7 +49,7 @@ git submodule update --init build/pi-gen
 build/image.sh
 ```
 
-The image lands in `build/out/image/` as `image_<date>-mfruitos-lite.img.xz`,
+The image lands in `build/out/image/` as `image_<date>-mfruitos.img.xz`,
 with pi-gen's `.info` (the package list), `.os.json` (sizes and checksums for
 Raspberry Pi Imager) and the build logs. pi-gen runs in a privileged Docker
 container, because it needs loop devices; when the user cannot reach Docker,
@@ -45,11 +57,14 @@ its `build-docker.sh` uses `sudo docker`. On an arm64 machine the build is
 native.
 
 `build/image.sh` leaves the submodule untouched: it copies the pinned commit to
-`build/out/pi-gen/`, adds this folder as `stage-mfruitos` and the config as
-`config`, and runs pi-gen's `./build-docker.sh` there. After a failed build,
+`build/out/pi-gen/`, adds this folder as `stage-mfruitos` (the files its links
+point to included, since the container cannot see `packages/`) and the config
+as `config`, puts `SKIP_IMAGES` in stage2 so that only this stage exports an
+image, and runs pi-gen's `./build-docker.sh` there. After a failed build,
 pi-gen keeps its container: `CONTINUE=1 build/image.sh` runs the build again
 on the work kept in it, and `docker rm -v pigen_work` throws it away.
 
 `tests/image/check-image.sh build/out/image` checks the result without booting
-it. The **Image** workflow builds and checks the image on GitHub's arm64
+it, and runs `tests/image/inside.sh` in a container made from the image's root
+file system to check os-release, the packages and APT. The **Image** workflow builds and checks the image on GitHub's arm64
 runners whenever these files change.

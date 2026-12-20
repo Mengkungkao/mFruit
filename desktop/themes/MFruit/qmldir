@@ -1,0 +1,16 @@
+module MFruit
+singleton Theme 1.0 Theme.qml
+Colors 1.0 Colors.qml
+TypeScale 1.0 TypeScale.qml
+TextStyle 1.0 TextStyle.qml
+Spacing 1.0 Spacing.qml
+Radii 1.0 Radii.qml
+Materials 1.0 Materials.qml
+MaterialStyle 1.0 MaterialStyle.qml
+Motion 1.0 Motion.qml
+SpringPreset 1.0 SpringPreset.qml
+Spring 1.0 Spring.qml
+Label 1.0 Label.qml
+BlurredBackdrop 1.0 BlurredBackdrop.qml
+MaterialRect 1.0 MaterialRect.qml
+depends QtQuick

@@ -39,6 +39,22 @@ pointing at the release, the draft notes, and the tags it refuses. It runs
 list and image a user gets, waits for GitHub Pages to serve the new list, and
 fails when the image does not download or is another one.
 
+`test_theme.py` checks the MFruit QML module and the Gallery: the qmldir and
+the token lists, so the Gallery shows every token; then, with Qt's `qml` tool,
+the values (text contrast in light and dark, the type scale and spacing on the
+4-pixel grid, radii, materials) and Qt's SpringAnimation driven by each spring
+preset, which has to overshoot as a real spring does and, with Reduce Motion,
+land at once. The build container has no Qt, so those skip there; `make
+pkgtest` runs them after `test_theme_dpkg.py` has installed `mfruitos-theme`
+and so Qt. Set `MFRUITOS_QML` to use another `qml` tool. `qmltools.py` holds
+what both share, and `qml/spring-probe.qml` drives the springs.
+
+`test_theme_dpkg.py` installs `mfruitos-theme` with apt, runs the installed
+Gallery, and has it take a picture of every section in light and dark on a
+virtual screen with OpenGL (Mesa's llvmpipe): no QML warnings, the palette's
+backgrounds, and the materials over the blurred wallpaper. `make pkgtest`
+saves the pictures in `build/out/pkgtest/gallery/`.
+
 `conversion/` is the conversion test. `conversion/run.sh` follows
 [docs/convert.md](../docs/convert.md) in a container made from the Raspberry
 Pi OS Lite image, against an archive built from the packages in `build/out/`
@@ -161,3 +177,9 @@ the update timer and leaves the welcome, and the power check is skipped for
 want of `/dev/vcio`; at the second it does not run again. Raspberry Pi's own
 first boot needs the hardware and the boot partition, so it only partly runs
 there. The **Image** workflow runs all of this after each build.
+
+`device/gallery.sh <user>@<address> [<.deb>]` runs the Gallery on a Raspberry
+Pi's screen, on the user's Wayland desktop or, with none, full screen: it
+scrolls through every token in light and dark and passes at 58 frames a
+second or more, drawn with OpenGL, and brings back its pictures.
+`device/gallery-pi.sh` is its part that runs on the Pi.

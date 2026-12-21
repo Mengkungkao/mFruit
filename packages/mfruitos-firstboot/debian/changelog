@@ -1,3 +1,15 @@
+mfruitos-firstboot (0.2) trixie; urgency=medium
+
+  * Turn cloud-init off once it has set up the first boot: a new service,
+    mfruitos-cloud-init-done, runs after cloud-init's last stage and, when
+    "cloud-init status" says it is done, writes /etc/cloud/cloud-init.disabled.
+    Imager's settings are applied on the first boot only, yet cloud-init
+    started at every boot: on a Raspberry Pi 4 the login prompt now comes
+    1.6 s sooner and startup ends 7.8 s sooner. After an error cloud-init
+    stays on. Purging the package removes the file again.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 22 Dec 2026 01:41:02 +1100
+
 mfruitos-firstboot (0.1) trixie; urgency=medium
 
   * Initial release: on the first boot of a new image, turn on the daily

@@ -36,7 +36,44 @@ supply causes faults that look like software bugs. To read it:
 journalctl -u mfruitos-power-check
 ```
 
+## cloud-init after the first boot
+
+cloud-init applies Imager's settings on the first boot only; from then on
+they live in the system's own files, such as NetworkManager's for Wi-Fi. Yet
+cloud-init starts at every boot, early, and what comes after it waits. So
+`mfruitos-cloud-init-done.service` turns it off once it has done its work:
+
+- It runs after cloud-init's last stage, on a boot where cloud-init is on.
+- If `cloud-init status` says `done`, with or without warnings, it writes
+  `/etc/cloud/cloud-init.disabled`, cloud-init's own switch, flushed to the
+  card. From the next boot cloud-init does not start.
+- After an error, or if the power is cut before it runs, cloud-init stays on
+  and runs again at the next boot, as it does on Raspberry Pi OS.
+
+Measured on a Raspberry Pi 4 (mFruit OS 0.1, Wi-Fi), from the kernel's start:
+
+| | With cloud-init | Without |
+|---|---|---|
+| Login prompt | 11.9 s | 10.3 s |
+| Startup finished | 18.1 s | 10.3 s |
+
+Most of the second line was the wait for Wi-Fi, which cloud-init's last
+stages ask for. Nothing else at boot asks for it.
+
+What changes while the switch is there: cloud-init steps that run at every
+boot, such as `bootcmd` in your own `user-data`, do not run, and
+`sudo cloud-init clean --reboot` does not run the first-boot setup again.
+Editing Imager's files on the boot partition after the first boot never did
+much: cloud-init applies them once for each instance ID in `meta-data`. To
+turn cloud-init back on:
+
+```sh
+sudo rm /etc/cloud/cloud-init.disabled
+```
+
 ## On a system that is not a new image
 
-Installing the package turns both services on but starts neither, so the
-first-boot steps run at the next boot. Purging it removes its marks.
+Installing the package turns its services on but starts none, so the
+first-boot steps run at the next boot, and cloud-init is turned off after the
+next boot on which it runs. Purging the package removes its marks, and the
+cloud-init switch if this package wrote it, so cloud-init runs again.

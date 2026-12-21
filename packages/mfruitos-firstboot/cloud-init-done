@@ -1,0 +1,44 @@
+#!/bin/sh
+# Turns cloud-init off for later boots once it has set up the first boot.
+#
+# Raspberry Pi Imager's settings (user, password, Wi-Fi, SSH, locale) reach a
+# new image through cloud-init, which applies them on the first boot only:
+# from then on they live in the system's own files. Yet cloud-init still
+# starts at every boot, early, and what comes after it waits. On a Raspberry
+# Pi 4 the login prompt came 1.6 s later with it, and the end of startup
+# waited 7.8 s more, mostly for Wi-Fi, which cloud-init's last stages ask for.
+#
+# mfruitos-cloud-init-done.service runs this after cloud-init's last stage.
+# Only when cloud-init says it is done, with or without warnings, does this
+# write /etc/cloud/cloud-init.disabled, cloud-init's own switch. After an
+# error, or a power cut before this runs, cloud-init runs again at the next
+# boot, as it does on Raspberry Pi OS. Delete the file to run cloud-init at
+# every boot again.
+set -eu
+
+off=${MFRUITOS_CLOUD_ETC:-/etc/cloud}/cloud-init.disabled
+
+# "cloud-init status" exits 0 when it is done, 2 when it is done with
+# warnings and 1 after an error.
+code=0
+status=$(cloud-init status 2>/dev/null) || code=$?
+case "$code $status" in
+"0 status: done" | "2 status: done") ;;
+*)
+	echo "mfruitos-cloud-init-done: cloud-init is not done (${status:-no status}, exit $code): it stays on and runs again at the next boot"
+	exit 0
+	;;
+esac
+
+# The first line marks the file as this package's: purging the package
+# removes it, and only it.
+mkdir -p "${off%/*}"
+cat >"$off.new" <<'EOF'
+# mfruitos-firstboot turned cloud-init off once it had set up the first boot.
+# While this file exists cloud-init does not start. Delete it to run
+# cloud-init at every boot again.
+EOF
+sync "$off.new" 2>/dev/null || sync
+mv -f "$off.new" "$off"
+sync
+echo "mfruitos-cloud-init-done: cloud-init has set up this system; it is off from the next boot ($off)"

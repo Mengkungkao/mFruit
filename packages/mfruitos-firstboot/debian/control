@@ -20,5 +20,9 @@ Description: mFruit OS extras on the first boot of a new image
  the settings from Raspberry Pi Imager or without them, is left as it is.
  Each step can run again, so a power cut during the first boot does no harm.
  .
+ Once cloud-init has applied Raspberry Pi Imager's settings on the first
+ boot, another service turns cloud-init off for later boots, so they reach
+ the login prompt sooner. After an error cloud-init stays on.
+ .
  It also logs the power supply and throttling state at every boot, from
  "vcgencmd get_throttled".

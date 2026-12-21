@@ -1,0 +1,16 @@
+[Unit]
+Description=Turn cloud-init off once it has set up the first boot
+Documentation=file:/usr/share/doc/mfruitos-firstboot/README.md
+# cloud-init.target, which wants this, is only started while cloud-init is
+# on. This runs after cloud-init's last stage, and does nothing unless
+# cloud-init says it is done.
+After=cloud-final.service
+ConditionPathExists=!/etc/cloud/cloud-init.disabled
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/mfruitos/cloud-init-done
+TimeoutStartSec=2min
+
+[Install]
+WantedBy=cloud-init.target

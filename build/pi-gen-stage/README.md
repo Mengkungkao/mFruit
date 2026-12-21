@@ -91,6 +91,8 @@ to check the mFruit OS first boot.
 Raspberry Pi OS Lite's first boot is in the image unchanged: cloud-init reads
 the settings Raspberry Pi Imager writes to the boot partition (user, Wi-Fi
 and its country, SSH, locale), and without them Raspberry Pi's user setup
-dialog asks for a user. `mfruitos-firstboot` only adds the mFruit OS extras;
-see [its README](../../packages/mfruitos-firstboot/README.md). The **Image** workflow builds and checks the image on GitHub's arm64
+dialog asks for a user. `mfruitos-firstboot` only adds the mFruit OS extras,
+and turns cloud-init off once it has set up the first boot, so that later
+boots do not wait for it; see
+[its README](../../packages/mfruitos-firstboot/README.md). The **Image** workflow builds and checks the image on GitHub's arm64
 runners whenever these files change.

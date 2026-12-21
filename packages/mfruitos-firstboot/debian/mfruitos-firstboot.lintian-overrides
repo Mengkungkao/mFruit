@@ -1,0 +1,5 @@
+# cloud-init.target is where cloud-init's own units are wanted (cloud-init
+# overrides this tag for each of them), and it is started only while
+# cloud-init is on. The service must run after cloud-final.service, which runs
+# after multi-user.target, so multi-user.target cannot want it.
+mfruitos-firstboot: systemd-service-file-refers-to-unusual-wantedby-target cloud-init.target [usr/lib/systemd/system/mfruitos-cloud-init-done.service]

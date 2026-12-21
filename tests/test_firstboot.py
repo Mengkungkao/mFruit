@@ -352,6 +352,12 @@ def test_cloud_init_done_unit():
     assert unit["Unit"]["ConditionPathExists"] == "!/etc/cloud/cloud-init.disabled"
     assert unit["Install"]["WantedBy"] == "cloud-init.target"
     assert "TimeoutStartSec" in unit["Service"]
+    # Lintian calls cloud-init.target unusual, as it does for cloud-init's own
+    # units; the override names this unit only.
+    overrides = (FIRSTBOOT / "debian" / "mfruitos-firstboot.lintian-overrides").read_text()
+    tags = [line for line in overrides.splitlines() if line and not line.startswith("#")]
+    assert tags == ["mfruitos-firstboot: systemd-service-file-refers-to-unusual-wantedby-target cloud-init.target "
+                    "[usr/lib/systemd/system/mfruitos-cloud-init-done.service]"]
 
 
 def test_power_check_unit():

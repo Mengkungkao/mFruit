@@ -21,9 +21,14 @@ chmod -R a+rX /tmp/debs
 apt-get update -q
 apt-get install -y -q --no-install-recommends /tmp/debs/*.deb
 # What the tests use: pytest, grim for pictures, fontconfig's fc-match,
-# gsettings, GTK 3 for Python.
+# gsettings, GTK 3 for Python; for the status bar, python-dbusmock and a
+# D-Bus daemon for the stand-in NetworkManager, UPower and BlueZ, and
+# PulseAudio with pactl for the sound.
 apt-get install -y -q --no-install-recommends python3-pytest grim fontconfig \
-	libglib2.0-bin python3-gi gir1.2-gtk-3.0
+	libglib2.0-bin python3-gi gir1.2-gtk-3.0 python3-dbusmock python3-dbus dbus-daemon \
+	pulseaudio pulseaudio-utils
+# D-Bus wants a machine ID, which the image leaves to the first boot.
+dbus-uuidgen --ensure
 dpkg-query -W -f '${Package} ${Version}\n' labwc cage greetd qml-qt6 \
 	qml6-module-org-kde-layershell mfruitos-greeter mfruitos-session mfruitos-shell \
 	mfruitos-desktop-theme mfruitos-theme

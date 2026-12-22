@@ -1,14 +1,25 @@
-.TH MFRUIT-SHELL 1 2026-12-22 "mFruit OS" "mFruit OS"
+.TH MFRUIT-SHELL 1 2026-12-23 "mFruit OS" "mFruit OS"
 .SH NAME
 mfruit-shell \- the mFruit OS shell
 .SH SYNOPSIS
 .B mfruit-shell
 .SH DESCRIPTION
 .B mfruit-shell
-draws the parts of the mFruit OS desktop that are not apps. For now that is
-the desktop background on every screen, with the time and date. It draws
-them as layer-shell surfaces, which the compositor keeps in their own layers,
-never under or among app windows and never in the window switcher.
+draws the parts of the mFruit OS desktop that are not apps. On every screen
+that is the background; a status bar along the top, with the time, the
+network, Bluetooth, the volume, the battery and a low-voltage warning; and a
+dock along the bottom, with the pinned apps and the apps that have windows
+open. A tap on an app in the dock starts it, or brings its window forward.
+.PP
+It draws them as layer-shell surfaces, which the compositor keeps in their
+own layers, never among app windows and never in the window switcher. The
+status bar and the dock are over app windows, and maximised apps keep clear
+of them.
+.PP
+The status bar follows NetworkManager, BlueZ and UPower on the system bus,
+the sound server (PipeWire or PulseAudio), and the kernel's low-voltage
+alarms; it polls nothing. The dock starts each app in a systemd scope of its
+own, so apps keep running when the shell stops.
 .PP
 In the desktop session the systemd user service
 .I mfruit\-shell.service
@@ -16,6 +27,16 @@ runs it, started by
 .IR mfruitos\-session.target .
 If it crashes or is killed, systemd starts it again within a second; apps
 keep running.
+.SH FILES
+.TP
+.I /etc/xdg/mfruitos/shell.conf
+The dock's pinned apps, as desktop file names:
+.B pinned=
+in the
+.B [Dock]
+section, separated by commas. A copy in
+.I ~/.config/mfruitos/shell.conf
+takes its place.
 .SH ENVIRONMENT
 .TP
 .B MFRUIT_SHELL_DIR
@@ -28,6 +49,19 @@ A directory of QML modules to use before the installed ones.
 .B MFRUIT_QML
 The QML runtime to use instead of
 .IR /usr/lib/qt6/bin/qml .
+.TP
+.B MFRUIT_ICON_THEME
+The icon theme for the dock's apps, instead of
+.BR mFruit .
+.TP
+.B MFRUIT_SHELL_HWMON
+Look for low-voltage alarms here instead of
+.IR /sys/class/hwmon ,
+for tests.
+.TP
+.B QT_LOGGING_RULES
+.B mfruit.shell.*.debug=true
+logs what the shell reads: the status values, the windows and the dock.
 .SH SEE ALSO
 .BR mfruitos\-session (1),
 .BR labwc (1)

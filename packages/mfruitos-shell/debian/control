@@ -3,36 +3,60 @@ Section: x11
 Priority: optional
 Maintainer: Mengkungkao <mengkungkao@gmail.com>
 Build-Depends: debhelper-compat (= 13),
+               cmake,
+               libpulse-dev,
+               libwayland-dev,
+               pkgconf,
                qml6-module-org-kde-layershell,
+               qml6-module-qtqml-models,
                qml6-module-qtquick,
                qml6-module-qtquick-effects,
                qml6-module-qtquick-shapes,
                qml6-module-qtquick-templates,
                qml6-module-qtquick-window,
-               qt6-declarative-dev-tools
+               qt6-base-dev,
+               qt6-declarative-dev,
+               qt6-declarative-dev-tools,
+               qt6-wayland-dev,
+               qt6-wayland-dev-tools
 Standards-Version: 4.7.2
 Rules-Requires-Root: no
 Homepage: https://github.com/Mengkungkao/mFruit
 
 Package: mfruitos-shell
-Architecture: all
-Depends: mfruitos-theme (>= 0.2),
+Architecture: any
+Depends: mfruitos-theme (>= 0.3),
          qml-qt6,
          qml6-module-org-kde-layershell,
+         qml6-module-qtqml-models,
          qml6-module-qtquick,
          qml6-module-qtquick-window,
          qt6-wayland,
-         ${misc:Depends}
+         ${misc:Depends},
+         ${shlibs:Depends}
+Recommends: mfruitos-desktop-theme,
+            pipewire-pulse,
+            upower,
+            wireplumber
 Description: mFruit OS shell
  The parts of the mFruit OS desktop that are not apps, drawn in QML with the
- MFruit design tokens. For now that is the desktop background on every
- screen, with the time and date: the status bar, dock, home screen, search,
- app switcher, Control Centre and notifications come next.
+ MFruit design tokens: on every screen the desktop background, a status bar
+ along the top and a dock along the bottom. The home screen, search, app
+ switcher, Control Centre and notifications come next.
+ .
+ The status bar shows the time, Wi-Fi or a wired network (NetworkManager),
+ Bluetooth (BlueZ), the volume (PipeWire or PulseAudio) and the battery and
+ low-voltage warnings (UPower and the kernel). It follows their D-Bus
+ signals and events and polls nothing. The dock shows the pinned apps and
+ the apps that have windows open, from the compositor's
+ wlr-foreign-toplevel-management list, and starts and switches to them.
  .
  It draws them as layer-shell surfaces (wlr-layer-shell, through
  LayerShellQt), so the compositor keeps them in their own layers, never
- among app windows and never in the window switcher.
+ among app windows and never in the window switcher; the status bar and the
+ dock keep maximised apps clear of them.
  .
  It runs as the systemd user service mfruit-shell.service in the mFruit OS
  session (mfruitos-session), which starts it again if it crashes or is
- killed. Apps keep running meanwhile.
+ killed. Apps keep running meanwhile: the dock starts each in a systemd
+ scope of its own.

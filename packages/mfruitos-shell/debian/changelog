@@ -1,3 +1,19 @@
+mfruitos-shell (0.2) trixie; urgency=medium
+
+  * A status bar along the top of every screen: the time, Wi-Fi or a wired
+    network, Bluetooth, the volume, the battery and a low-voltage warning,
+    from NetworkManager, BlueZ, the sound server, UPower and the kernel,
+    following their signals; nothing is polled.
+  * A dock along the bottom: the pinned apps (Dock/pinned in
+    /etc/xdg/mfruitos/shell.conf) and the apps with windows open, with a dot
+    for each that runs, from wlr-foreign-toplevel-management. A tap starts
+    the app in a systemd scope of its own, or brings its window forward.
+  * Both are layer-shell surfaces on the top layer with exclusive zones, so
+    maximised apps stay clear of them. The new MFruit.Shell QML module is
+    C++, so the package is now Architecture: any.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 23 Dec 2026 01:05:10 +1100
+
 mfruitos-shell (0.1) trixie; urgency=medium
 
   * Initial release: a placeholder shell that draws the desktop background,

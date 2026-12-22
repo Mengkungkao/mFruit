@@ -1,0 +1,111 @@
+// The installed apps, from their .desktop files (the freedesktop.org Desktop
+// Entry Specification), and starting them.
+//
+// Apps reads every .desktop file under applications/ in $XDG_DATA_HOME and
+// $XDG_DATA_DIRS once, and again when one of those folders changes (the
+// kernel tells it: nothing is polled). It finds the app a window belongs to
+// from the window's app ID, and starts an app in a systemd scope of its own,
+// outside the shell's service, so that the app keeps running when the shell
+// stops or restarts.
+#pragma once
+
+#include <QFileSystemWatcher>
+#include <QHash>
+#include <QObject>
+#include <QProcessEnvironment>
+#include <QStringList>
+#include <QTimer>
+#include <QVariantMap>
+#include <QtQml/qqmlregistration.h>
+
+class QQmlEngine;
+class QJSEngine;
+
+struct DesktopEntry
+{
+    QString id;       // the desktop file ID, such as org.thonny.Thonny.desktop
+    QString path;
+    QString name;
+    QString genericName;
+    QString comment;
+    QString icon;
+    QString exec;
+    QString tryExec;
+    QString workingDirectory;
+    QString startupWMClass;
+    QStringList keywords;
+    QStringList categories;
+    QStringList onlyShowIn;
+    QStringList notShowIn;
+    bool terminal = false;
+    bool noDisplay = false;
+    bool hidden = false;
+    bool application = false;
+};
+
+class Apps : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    // Goes up by one each time the list of apps is read again.
+    Q_PROPERTY(int revision READ revision NOTIFY changed)
+
+public:
+    // The one list, shared by QML and the shell's models.
+    static Apps *instance();
+    static Apps *create(QQmlEngine *, QJSEngine *);
+
+    int revision() const { return m_revision; }
+
+    // The app with this desktop file ID, if it is installed and meant for
+    // this desktop; null otherwise.
+    const DesktopEntry *find(const QString &id) const;
+    // The desktop file ID of the app a window with this app ID belongs to,
+    // or an empty string.
+    Q_INVOKABLE QString idForAppId(const QString &appId) const;
+    // name, icon, comment and the rest, for QML; empty if not installed.
+    Q_INVOKABLE QVariantMap entry(const QString &id) const;
+    // Starts the app. Returns false if it is not installed or cannot start.
+    Q_INVOKABLE bool launch(const QString &id);
+
+    // The rules of the Desktop Entry Specification, public for the tests.
+    static DesktopEntry parse(const QString &path, const QString &id, const QByteArray &contents,
+                              const QStringList &locales);
+    static QString unescape(const QString &value);
+    static QStringList splitList(const QString &value);
+    // The program and its arguments from Exec, with the field codes
+    // expanded for an app started with no files.
+    static QStringList execArguments(const DesktopEntry &entry);
+    // Whether the app is meant for a desktop named in $XDG_CURRENT_DESKTOP.
+    static bool showsIn(const DesktopEntry &entry, const QStringList &desktops);
+    // The command that starts it: in a systemd scope when a systemd user
+    // manager runs, as the start of the command line.
+    static QStringList scopeCommand(const QString &id, const QString &random);
+    static QString escapeUnitName(const QString &text);
+    // The environment an app starts with: the shell's, with what its
+    // launcher changed for the shell alone (QT_QPA_PLATFORM,
+    // QT_QPA_PLATFORMTHEME) put back from MFRUIT_SESSION_*.
+    static QProcessEnvironment appEnvironment(const QProcessEnvironment &shell);
+    static QStringList systemLocales();
+
+Q_SIGNALS:
+    void changed();
+    void launched(const QString &id);
+
+private:
+    explicit Apps(QObject *parent = nullptr);
+    void scan();
+    void watch();
+    bool installed(const DesktopEntry &entry) const;
+
+    QHash<QString, DesktopEntry> m_entries;
+    // App IDs, StartupWMClass and program names, in lower case, to desktop
+    // file IDs.
+    QHash<QString, QString> m_byAppId;
+    QStringList m_dirs;
+    QStringList m_desktops;
+    QFileSystemWatcher m_watcher;
+    QTimer m_rescan;
+    int m_revision = 0;
+};

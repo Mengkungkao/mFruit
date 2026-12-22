@@ -13,7 +13,10 @@ qml=${MFRUIT_QML:-/usr/lib/qt6/bin/qml}
 
 # Layer-shell surfaces exist only on Wayland. The shell draws itself with
 # MFruit, so it needs no platform theme: the GTK one, which apps use, would
-# only make it start slower.
+# only make it start slower. The apps the shell starts get the session's
+# values back from MFRUIT_SESSION_* (empty for one that was not set).
+export MFRUIT_SESSION_QT_QPA_PLATFORM="${QT_QPA_PLATFORM-}"
+export MFRUIT_SESSION_QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME-}"
 export QT_QPA_PLATFORM=wayland
 unset QT_QPA_PLATFORMTHEME
 

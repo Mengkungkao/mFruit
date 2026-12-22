@@ -1,0 +1,11 @@
+// The shell's logging categories. Debug messages are off unless turned on,
+// for example with QT_LOGGING_RULES="mfruit.shell.*.debug=true"; the tests
+// read them.
+#pragma once
+
+#include <QLoggingCategory>
+
+Q_DECLARE_LOGGING_CATEGORY(lcApps)
+Q_DECLARE_LOGGING_CATEGORY(lcDock)
+Q_DECLARE_LOGGING_CATEGORY(lcWindows)
+Q_DECLARE_LOGGING_CATEGORY(lcStatus)

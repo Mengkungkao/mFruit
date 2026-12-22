@@ -6,6 +6,7 @@ tests/session/run.sh runs the real thing, on Raspberry Pi OS Lite in a
 container: tests/test_session_dpkg.py."""
 
 import os
+import re
 import socket
 import subprocess
 import xml.etree.ElementTree as ET
@@ -237,11 +238,13 @@ def test_the_greeter_starts_the_session_package_and_the_session_the_shell():
     def depends(package):
         control = (REPO / "packages" / package / "debian" / "control").read_text()
         binary = control.split("\nPackage: ", 1)[1]
-        field = binary.split("\nDepends:", 1)[1].split("\nDescription:", 1)[0]
+        # The field runs to the next line that does not start with a space.
+        field = re.split(r"\n(?=\S)", binary.split("\nDepends:", 1)[1], maxsplit=1)[0]
         return {d.strip().split(" ")[0] for d in field.replace("\n", " ").split(",") if d.strip()}
     assert {"greetd", "cage", "mfruitos-session"} <= depends("mfruitos-greeter")
     assert {"labwc", "mfruitos-shell", "mfruitos-desktop-theme", "xwayland"} <= depends("mfruitos-session")
-    assert {"mfruitos-theme", "qml6-module-org-kde-layershell"} <= depends("mfruitos-shell")
+    assert {"mfruitos-theme", "qml6-module-org-kde-layershell", "qt6-wayland"} <= depends("mfruitos-shell")
+    assert "mfruitos-desktop-theme" not in depends("mfruitos-shell")  # only Recommends
 
 
 def test_scripts_are_executable():

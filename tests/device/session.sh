@@ -1,7 +1,8 @@
 #!/bin/sh
 # Device test for the mFruit OS session: boot -> login screen -> labwc
-# session with the shell, and the shell comes back when it is killed. Over
-# SSH, with a screen and a keyboard on the Pi:
+# session with the shell (the background, the status bar and the dock), and
+# the shell comes back when it is killed. Over SSH, with a screen and a
+# keyboard on the Pi:
 #
 #   tests/device/session.sh <user>@<address>
 #
@@ -12,8 +13,8 @@
 # <user> and to say what you see, then checks the session: labwc, the
 # session's systemd target and the shell. It starts an app in the session,
 # kills the shell twice (SIGTERM, then SIGKILL) and checks that each time the
-# shell has drawn its background again within 3 seconds and that the app is
-# still running. <user> reads the shell's log in the system journal, as
+# shell has drawn its background, status bar and dock again within 3 seconds
+# and that the app is still running. <user> reads the shell's log in the system journal, as
 # Raspberry Pi OS's first user (in the adm group) can.
 #
 # Everything is saved in build/out/device/session-<time>/.
@@ -133,10 +134,20 @@ for unit in mfruitos-session.target graphical-session.target mfruit-shell.servic
 	fi
 done
 on_pi systemctl --user status mfruit-shell.service --no-pager >>"$log" 2>&1 || true
-if ask "Does the screen show the mFruit OS desktop background with the time and date, and no login screen?"; then
+if ask "Does the screen show the mFruit OS desktop background, and no login screen?"; then
 	pass "you see the desktop"
 else
 	fail "you do not see the desktop"
+fi
+if ask "Is there a status bar along the top, with the time on the left and the network, Bluetooth and volume on the right?"; then
+	pass "you see the status bar"
+else
+	fail "you do not see the status bar"
+fi
+if ask "Is there a dock along the bottom, in the middle (it may be empty if none of its apps is installed)?"; then
+	pass "you see the dock"
+else
+	fail "you do not see the dock"
 fi
 
 say "== An app, and the shell killed"
@@ -149,16 +160,22 @@ if [ "$(on_pi systemctl --user is-active mfruit-session-probe.service || true)" 
 else
 	fail "the Gallery did not start in the session"
 fi
-if ask "Did the Gallery open maximised, with the mFruit title bar?"; then
-	pass "the app opened maximised"
+if ask "Did the Gallery open maximised, with the mFruit title bar, between the status bar and the dock?"; then
+	pass "the app opened maximised, clear of the status bar and the dock"
 else
-	fail "the app did not open maximised"
+	fail "the app did not open maximised between the status bar and the dock"
+fi
+if ask "Does the dock show a grey icon for the Gallery, with a dot under it?"; then
+	pass "the dock shows the app running"
+else
+	fail "the dock does not show the app running"
 fi
 
 for signal in TERM KILL; do
 	# On the Pi in one go, so that SSH's delay is not counted: kill the shell,
 	# then wait for systemd to start a new one and for that one to draw its
-	# background again (it logs "background on <output>" when it has).
+	# background, status bar and dock again (it logs "background on
+	# <output>", "status bar on <output>" and "dock on <output>").
 	result=$(on_pi sh -s "$signal" <<'EOF'
 ms() { echo $(($(date +%s%N) / 1000000)); }
 before=$(systemctl --user show mfruit-shell.service -p MainPID --value)
@@ -172,8 +189,8 @@ while [ $(($(ms) - start)) -lt 10000 ]; do
 		[ "$(systemctl --user is-active mfruit-shell.service)" = active ]; then
 		active=$(($(ms) - start))
 	fi
-	if [ "$active" != - ] && journalctl _PID="$now" --since "@$since" -o cat --no-pager |
-		grep -q "background on"; then
+	if [ "$active" != - ] && [ "$(journalctl _PID="$now" --since "@$since" -o cat --no-pager |
+		grep -cE "(background|status bar|dock) on ")" -ge 3 ]; then
 		back=$(($(ms) - start))
 		break
 	fi
@@ -186,9 +203,9 @@ EOF
 $result
 EOF
 	if [ "${back:--}" != - ] && [ "$back" -lt 3000 ]; then
-		pass "after SIG$signal the shell drew its background again in $back ms (running again after $active ms, PID $before -> $now)"
+		pass "after SIG$signal the shell drew its background, status bar and dock again in $back ms (running again after $active ms, PID $before -> $now)"
 	else
-		fail "after SIG$signal the shell did not draw its background again within 3 s (running again after ${active:--} ms)"
+		fail "after SIG$signal the shell did not draw its background, status bar and dock again within 3 s (running again after ${active:--} ms)"
 	fi
 	if [ "$(on_pi systemctl --user is-active mfruit-session-probe.service || true)" = active ]; then
 		pass "the app survived"
@@ -197,6 +214,11 @@ EOF
 	fi
 	sleep 2
 done
+if ask "Are the status bar and the dock back, with the Gallery between them and its dot in the dock?"; then
+	pass "the status bar and the dock came back over the app"
+else
+	fail "the status bar and the dock did not come back as they were"
+fi
 on_pi systemctl --user stop mfruit-session-probe.service >/dev/null 2>&1 || true
 # Raspberry Pi OS keeps the journal in memory, where user services log into
 # the system journal: journalctl --user finds nothing there.

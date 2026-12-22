@@ -7,8 +7,10 @@ tests/session/run.sh runs this in a container made from the official image,
 as root, after tests/session/inside.sh has installed the packages. There is
 no screen and no systemd there, so labwc and cage run on wlroots' headless
 backend with the software renderer, Qt Quick draws in software, and the
-tests start the shell themselves, as mfruit-shell.service would. Pictures go
-to $MFRUITOS_TEST_OUT/session/.
+tests start the shell themselves, as mfruit-shell.service would. What the
+status bar shows comes from stand-ins (tests/statusmocks.py: NetworkManager,
+UPower and BlueZ on a bus of their own, and a hardware monitor) and a
+PulseAudio with a silent output. Pictures go to $MFRUITOS_TEST_OUT/session/.
 """
 
 import gzip
@@ -17,6 +19,7 @@ import os
 import pwd
 import re
 import shutil
+import signal
 import subprocess
 import time
 from pathlib import Path
@@ -26,6 +29,7 @@ import pytest
 from desktoptools import GTK_PROBE, PALETTE_PROBE, css_errors
 from fake_greetd import FakeGreetd
 from qmltools import close_to, read_png
+from statusmocks import StatusMocks
 
 REPO = Path(__file__).resolve().parent.parent
 OUT = Path(os.environ.get("MFRUITOS_TEST_OUT", "/tmp/session-test")) / "session"
@@ -33,9 +37,24 @@ WINDOW_PROBE = REPO / "tests" / "qml" / "window-probe.qml"
 PACKAGES = ["mfruitos-greeter", "mfruitos-session", "mfruitos-shell", "mfruitos-desktop-theme", "mfruitos-theme"]
 PERSON = "mfruit-test"
 # The colours of the MFruit tokens (light) that the pictures should show.
-TITLE_BAR = (0xf5, 0xf4, 0xf2)       # secondaryBackground
+TITLE_BAR = (0xf5, 0xf4, 0xf2)       # secondaryBackground; the thin material's plain colour too
 WINDOW_PROBE_COLOUR = (0x3c, 0x4f, 0xa2)
 DARK_ACCENT = (0xff, 0x9a, 0x3c)      # the greeter is dark
+ORANGE = (0xf0, 0x8a, 0x24)           # the low-voltage bolt
+RED = (0xe5, 0x37, 0x2c)              # a low battery
+GRAY = (0x8a, 0x87, 0x82)             # an app icon with no picture
+# The status bar's stand-in system bus and hardware monitor; the shell's user
+# reaches them here.
+STATUS_DIR = Path("/tmp/mfruit-status")
+# An app for the dock: the window probe, which Qt's qml tool shows with the
+# app ID org.qt-project.qml.
+PROBE_DESKTOP = f"""[Desktop Entry]
+Type=Application
+Name=Session Probe
+Exec=/usr/lib/qt6/bin/qml {WINDOW_PROBE}
+Icon=mfruit-session-probe
+StartupWMClass=org.qt-project.qml
+"""
 
 pytestmark = [
     pytest.mark.skipif(os.environ.get("MFRUITOS_SESSION_TEST") != "1",
@@ -86,9 +105,16 @@ def test_session_files():
 
 def test_shell_files():
     files = files_of("mfruitos-shell")
-    for path in ("/usr/bin/mfruit-shell", "/usr/share/mfruitos-shell/Main.qml",
-                 "/usr/share/mfruitos-shell/ShellWindow.qml", "/usr/lib/systemd/user/mfruit-shell.service"):
+    module = "/usr/lib/aarch64-linux-gnu/qt6/qml/MFruit/Shell"
+    for path in ("/usr/bin/mfruit-shell", "/usr/lib/systemd/user/mfruit-shell.service", "/etc/xdg/mfruitos/shell.conf",
+                 *(f"/usr/share/mfruitos-shell/{name}.qml"
+                   for name in ("Main", "ShellWindow", "Background", "Wallpaper", "StatusBar", "Dock")),
+                 f"{module}/qmldir", f"{module}/libmfruitshell.so", f"{module}/mfruitshell.qmltypes"):
         assert path in files, path
+    # The dock's settings are a conffile: a change to them survives an
+    # upgrade.
+    conffiles = Path("/var/lib/dpkg/info/mfruitos-shell.conffiles").read_text().split()
+    assert "/etc/xdg/mfruitos/shell.conf" in conffiles
 
 
 def test_greeter_files_and_greetd():
@@ -235,18 +261,80 @@ def session(person):
         log.close()
 
 
+def pactl(entry, runtime, *args):
+    return run("runuser", "-u", entry.pw_name, "--", "env", f"XDG_RUNTIME_DIR={runtime}", f"HOME={entry.pw_dir}",
+               "pactl", *args)
+
+
 @pytest.fixture(scope="module")
-def shell(session):
-    """mfruit-shell, as its service would run it, logging its Wayland
-    requests."""
-    entry, runtime, display = session
-    log_path = OUT / "shell.log"
+def status(person):
+    """What the status bar reads, made up: Wi-Fi at 72%, a battery at 15%
+    and low, Bluetooth on with a keyboard connected, the low-voltage alarm
+    on, and the sound at 40%."""
+    entry, runtime = person
+    OUT.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(STATUS_DIR, ignore_errors=True)
+    STATUS_DIR.mkdir(mode=0o755)
+    mocks = StatusMocks(STATUS_DIR)
+    log_path = OUT / "pulseaudio.log"
+    log = open(log_path, "w")
+    # PulseAudio as the person, with one output that plays nothing.
+    sound = as_user(entry, runtime, ["pulseaudio", "-n", "--daemonize=no", "--exit-idle-time=-1",
+                                     "--log-target=stderr", "--load=module-native-protocol-unix",
+                                     "--load=module-null-sink"], {}, log)
+    try:
+        mocks.start()
+        assert wait_for(lambda: (runtime / "pulse" / "native").is_socket()), log_path.read_text()
+        pactl(entry, runtime, "set-sink-volume", "@DEFAULT_SINK@", "40%")
+        mocks.wifi("mFruitNet", 72)
+        mocks.battery(15, 3)
+        mocks.bluetooth(True)
+        mocks.under_voltage(True)
+        yield mocks
+    finally:
+        stop(sound)
+        log.close()
+        mocks.stop()
+        for path in STATUS_DIR.glob("*.log"):
+            shutil.copy(path, OUT / f"status-{path.name}")
+
+
+def start_shell(entry, runtime, display, status, log_path):
+    """mfruit-shell, as its service would run it, with the stand-ins, its
+    debug messages, and its Wayland requests in the log."""
     log = open(log_path, "w")
     process = as_user(entry, runtime, ["mfruit-shell"],
-                      {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "1", "QT_QUICK_BACKEND": "software"}, log)
+                      {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "1", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.shell.*.debug=true", **status.environment()}, log)
+    text = lambda: log_path.read_text(errors="replace")  # noqa: E731
+    assert wait_for(lambda: all(f"{part} on" in text() for part in ("background", "status bar", "dock"))), text()
+    time.sleep(1)
+    return process, log
+
+
+def shell_pid(entry):
+    """The shell's own process: as_user's runuser is its parent."""
+    found = run("pgrep", "-u", entry.pw_name, "-f", "mfruitos-shell/Main.qml", check=False).stdout.split()
+    assert len(found) == 1, found
+    return int(found[0])
+
+
+@pytest.fixture(scope="module")
+def shell(session, status):
+    """mfruit-shell, with the session probe pinned in the dock."""
+    entry, runtime, display = session
+    home = Path(entry.pw_dir)
+    for path, text in ((home / ".local/share/applications/mfruit-session-probe.desktop", PROBE_DESKTOP),
+                       # An app that is not installed is left out.
+                       (home / ".config/mfruitos/shell.conf",
+                        "[Dock]\npinned=mfruit-session-probe.desktop, not-installed.desktop\n")):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        for part in (path, *path.relative_to(home).parents):
+            os.chown(home / part, entry.pw_uid, entry.pw_gid)
+    log_path = OUT / "shell.log"
+    process, log = start_shell(entry, runtime, display, status, log_path)
     try:
-        assert wait_for(lambda: "background on" in log_path.read_text(errors="replace")), log_path.read_text()
-        time.sleep(1)
         yield process, log_path
     finally:
         stop(process)
@@ -255,6 +343,32 @@ def shell(session):
 
 LAYER_SURFACE = re.compile(r'zwlr_layer_shell_v1[@#]\d+\.get_layer_surface\(new id zwlr_layer_surface_v1[@#]\d+, '
                            r'wl_surface[@#]\d+, (?:wl_output[@#]\d+|nil), (\d+), "([^"]*)"\)')
+NEW_LAYER_SURFACE = re.compile(r'get_layer_surface\(new id zwlr_layer_surface_v1[@#](\d+), [^"]*"([^"]*)"\)')
+
+
+def layer_requests(log, request):
+    """The last value of one request (set_anchor, set_exclusive_zone, ...)
+    that the shell sent for each of its layer surfaces, by scope."""
+    scopes = dict(NEW_LAYER_SURFACE.findall(log))
+    values = {}
+    for surface, value in re.findall(rf"zwlr_layer_surface_v1[@#](\d+)\.{request}\((-?\d+)\)", log):
+        values[scopes.get(surface, surface)] = int(value)
+    return values
+
+
+def zones(log_path):
+    return layer_requests(log_path.read_text(errors="replace"), "set_exclusive_zone")
+
+
+def check_surfaces(log):
+    # The background on layer 0 (background) and the status bar and the dock
+    # on layer 2 (top), over maximised apps; on the one headless screen.
+    assert sorted(LAYER_SURFACE.findall(log)) == [("0", "mfruit-shell-background"), ("2", "mfruit-shell-dock"),
+                                                  ("2", "mfruit-shell-status-bar")], log[-4000:]
+    # Never an app window: it would sit among apps and in Alt+Tab.
+    assert "get_toplevel" not in log
+    for part in ("background", "status bar", "dock"):
+        assert f"mfruit-shell: {part} on HEADLESS-1" in log, part
 
 
 def test_labwc_reads_the_mfruit_configuration(session):
@@ -265,24 +379,64 @@ def test_labwc_reads_the_mfruit_configuration(session):
     assert complaints == [], log
 
 
-def test_shell_is_a_layer_surface_on_the_background(shell):
+def test_shell_surfaces_are_layer_surfaces(shell):
     process, log_path = shell
     log = log_path.read_text(errors="replace")
-    surfaces = LAYER_SURFACE.findall(log)
-    # One background on the one headless screen, on layer 0, background.
-    assert surfaces == [("0", "mfruit-shell-background")], log[-4000:]
-    # Never an app window: it would sit among apps and in Alt+Tab.
-    assert "get_toplevel" not in log
-    assert "mfruit-shell: background on HEADLESS-1" in log
+    check_surfaces(log)
+    # The background fills the screen and reserves nothing; the status bar
+    # spans the top and the dock sits in the middle of the bottom, each
+    # keeping apps clear of it; none takes the keyboard.
+    assert layer_requests(log, "set_anchor") == {"mfruit-shell-background": 15, "mfruit-shell-status-bar": 13,
+                                                 "mfruit-shell-dock": 2}
+    reserved = layer_requests(log, "set_exclusive_zone")
+    assert reserved["mfruit-shell-background"] == -1, reserved
+    assert 24 <= reserved["mfruit-shell-status-bar"] <= 48, reserved
+    assert 40 <= reserved["mfruit-shell-dock"] <= 80, reserved
+    assert set(layer_requests(log, "set_keyboard_interactivity").values()) == {0}
     assert process.poll() is None, "the shell has quit"
+
+
+def test_dock_reads_the_compositors_windows_and_the_pinned_apps(shell):
+    _, log_path = shell
+    log = log_path.read_text(errors="replace")
+    assert "windows: foreign toplevel manager bound" in log, log[-4000:]
+    # The pinned app that is installed, and not the one that is not.
+    assert "dock: mfruit-session-probe.desktop [pinned]" in log, log[-4000:]
+    assert "not-installed" not in log.split("dock:", 1)[1]
+
+
+def test_status_bar_shows_what_the_services_say(shell):
+    _, log_path = shell
+    log = log_path.read_text(errors="replace")
+    for line in ("network: wifi strength 72 name mFruitNet", "bluetooth: on connected 1", "volume: 40% not muted",
+                 "power: battery 15 not charging warning level 3 under-voltage"):
+        assert line in log, (line, log[-4000:])
+
+
+def count(rows, colour, tolerance, x0, x1, y0, y1):
+    return sum(1 for row in rows[y0:y1] for px in row[x0:x1] if close_to(px, colour, tolerance))
 
 
 def test_shell_draws_the_desktop(session, shell):
     _, runtime, display = session
+    _, log_path = shell
     width, height, rows = grim(runtime, display, OUT / "shell.png")
-    # The background's top is the light secondary background.
+    reserved = zones(log_path)
+    bar, dock = reserved["mfruit-shell-status-bar"], reserved["mfruit-shell-dock"]
+    # The status bar: the thin material's plain colour (Qt Quick's software
+    # renderer does not blur) with the time on the left, and on the right the
+    # orange low-voltage bolt and the red of a low battery.
     assert close_to(rows[4][4], TITLE_BAR, 8), rows[4][4]
     assert close_to(rows[4][width - 5], TITLE_BAR, 8), rows[4][width - 5]
+    assert count(rows, (0x14, 0x13, 0x12), 60, 0, width // 4, 0, bar) > 20
+    assert count(rows, ORANGE, 24, width * 3 // 4, width, 0, bar) > 5
+    assert count(rows, RED, 24, width * 3 // 4, width, 0, bar) > 5
+    # The dock, in the middle of the bottom: the material, and the probe's
+    # icon, grey for want of a picture. Beside it, the wallpaper.
+    assert close_to(rows[height - dock + 3][width // 2], TITLE_BAR, 12), rows[height - dock + 3][width // 2]
+    assert count(rows, GRAY, 30, width // 2 - dock, width // 2 + dock, height - dock, height) > 100
+    beside = rows[height - dock // 2][width // 2 - 3 * dock]
+    assert not close_to(beside, TITLE_BAR, 12) and not close_to(beside, GRAY, 30), beside
 
 
 @pytest.fixture(scope="module")
@@ -303,27 +457,103 @@ def app(session, shell):
         log.close()
 
 
-def test_apps_open_maximised_with_a_title_bar(app):
+def app_sizes(log):
+    """The screen's size, and the sizes labwc gave the app's window."""
+    [screen] = {(int(w), int(h)) for w, h in re.findall(r"wl_output[@#]\d+\.mode\(\d+, (\d+), (\d+), \d+\)", log)}
+    sizes = [(int(w), int(h)) for w, h in re.findall(r"xdg_toplevel[@#]\d+\.configure\((\d+), (\d+),", log)]
+    return screen, [size for size in sizes if size != (0, 0)]
+
+
+def clear_of_the_shell(log, reserved):
+    """Whether the app's last size is the screen's less the status bar's,
+    the dock's and labwc's title bar's."""
+    (out_w, out_h), sizes = app_sizes(log)
+    width, height = sizes[-1]
+    free = out_h - reserved["mfruit-shell-status-bar"] - reserved["mfruit-shell-dock"]
+    return out_w - 4 <= width <= out_w and free - 80 < height < free
+
+
+def test_apps_open_maximised_with_a_title_bar(shell, app):
     _, log_path = app
     log = log_path.read_text(errors="replace")
-    [(out_w, out_h)] = {(int(w), int(h)) for w, h in re.findall(r"wl_output[@#]\d+\.mode\(\d+, (\d+), (\d+), \d+\)", log)}
-    sizes = [(int(w), int(h)) for w, h in re.findall(r"xdg_toplevel[@#]\d+\.configure\((\d+), (\d+),", log)]
-    width, height = [s for s in sizes if s != (0, 0)][-1]
-    # As wide as the screen, as tall as the screen less labwc's title bar,
-    # though the app asked for 480 by 320.
-    assert out_w - 4 <= width <= out_w, (sizes, out_w)
-    assert out_h - 80 < height < out_h, (sizes, out_h)
+    # As wide as the screen, and as tall as what the status bar and the dock
+    # leave less labwc's title bar, though the app asked for 480 by 320.
+    assert clear_of_the_shell(log, zones(shell[1])), (app_sizes(log), zones(shell[1]))
     # labwc draws the title bar (server-side decorations).
     assert re.search(r"zxdg_toplevel_decoration_v1[@#]\d+\.configure\(2\)", log), log[-4000:]
 
 
-def test_app_window_has_the_mfruit_title_bar(session, app):
+def test_app_window_has_the_mfruit_title_bar(session, shell, app):
     _, runtime, display = session
     width, height, rows = grim(runtime, display, OUT / "app.png")
-    # The title bar along the top, in the theme's colour, then the app.
-    assert close_to(rows[6][width // 5], TITLE_BAR, 8), rows[6][width // 5]
+    reserved = zones(shell[1])
+    bar, dock = reserved["mfruit-shell-status-bar"], reserved["mfruit-shell-dock"]
+    # The title bar under the status bar, in the theme's colour, then the app
+    # down to the dock's space, and the wallpaper beside the dock.
+    assert close_to(rows[bar + 6][width // 5], TITLE_BAR, 8), rows[bar + 6][width // 5]
     assert close_to(rows[height // 2][width // 2], WINDOW_PROBE_COLOUR, 8), rows[height // 2][width // 2]
-    assert close_to(rows[height - 3][3], WINDOW_PROBE_COLOUR, 8), rows[height - 3][3]
+    assert close_to(rows[height - dock - 3][3], WINDOW_PROBE_COLOUR, 8), rows[height - dock - 3][3]
+    assert not close_to(rows[height - 3][3], WINDOW_PROBE_COLOUR, 40), rows[height - 3][3]
+    # The status bar is still drawn over the top.
+    assert count(rows, ORANGE, 24, width * 3 // 4, width, 0, bar) > 5
+
+
+def test_dock_shows_the_app_running(shell, app):
+    # The window's app ID matches the probe's StartupWMClass: the pinned
+    # app has a window, and a dot.
+    _, log_path = shell
+    assert wait_for(lambda: "dock: mfruit-session-probe.desktop [pinned running 1 window(s)"
+                    in log_path.read_text(errors="replace"), 10), log_path.read_text(errors="replace")[-4000:]
+    assert "windows: org.qt-project.qml" in log_path.read_text(errors="replace")
+
+
+def test_status_bar_follows_the_signals(session, status, shell, app):
+    entry, runtime, display = session
+    _, log_path = shell
+    status.wifi_strength(20)
+    status.battery_change(50, 1)
+    status.bluetooth_connect(False)
+    status.under_voltage(False)
+    pactl(entry, runtime, "set-sink-mute", "@DEFAULT_SINK@", "1")
+    for line in ("network: wifi strength 20 name mFruitNet", "bluetooth: on connected 0", "volume: 40% muted",
+                 "power: battery 50 not charging warning level 1 voltage ok"):
+        assert wait_for(lambda line=line: line in log_path.read_text(errors="replace"), 10), \
+            (line, log_path.read_text(errors="replace")[-4000:])
+    time.sleep(0.5)
+    width, height, rows = grim(runtime, display, OUT / "status-changed.png")
+    bar = zones(log_path)["mfruit-shell-status-bar"]
+    # No bolt, and the battery is no longer red.
+    assert count(rows, ORANGE, 24, width * 3 // 4, width, 0, bar) == 0
+    assert count(rows, RED, 24, width * 3 // 4, width, 0, bar) == 0
+
+
+def test_shell_comes_back_and_apps_survive(session, status, shell, app):
+    """As if the shell crashed and mfruit-shell.service started it again."""
+    entry, runtime, display = session
+    app_process, app_log = app
+    os.kill(shell_pid(entry), signal.SIGKILL)
+    assert wait_for(lambda: shell[0].poll() is not None, 10)
+    # Without the shell, labwc gives the app the whole screen.
+    assert wait_for(lambda: not clear_of_the_shell(app_log.read_text(errors="replace"), zones(shell[1])), 10)
+    log_path = OUT / "shell-again.log"
+    process, log = start_shell(entry, runtime, display, status, log_path)
+    try:
+        text = log_path.read_text(errors="replace")
+        check_surfaces(text)
+        # It finds the app's window, and shows what the services say now.
+        assert wait_for(lambda: "dock: mfruit-session-probe.desktop [pinned running 1 window(s)"
+                        in log_path.read_text(errors="replace"), 10), log_path.read_text(errors="replace")[-4000:]
+        for line in ("network: wifi strength 20 name mFruitNet", "volume: 40% muted",
+                     "power: battery 50 not charging warning level 1 voltage ok"):
+            assert line in log_path.read_text(errors="replace"), line
+        # The app ran on, and is clear of the status bar and the dock again.
+        assert app_process.poll() is None, app_log.read_text()[-4000:]
+        assert wait_for(lambda: clear_of_the_shell(app_log.read_text(errors="replace"), zones(log_path)), 10), \
+            app_sizes(app_log.read_text(errors="replace"))
+        grim(runtime, display, OUT / "shell-again.png")
+    finally:
+        stop(process)
+        log.close()
 
 
 def test_gtk_apps_get_the_mfruit_theme_by_default(session):

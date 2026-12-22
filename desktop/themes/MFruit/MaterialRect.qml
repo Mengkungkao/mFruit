@@ -21,7 +21,9 @@ Item {
     property Item backdrop: null
     property point backdropOffset: Qt.point(0, 0)
     property real radius: Theme.radius.card
-    readonly property bool hasBackdrop: backdrop !== null
+    // Qt Quick's software renderer cannot fill a shape with an item (it would
+    // fill it white): there the material always uses its fallback colour.
+    readonly property bool hasBackdrop: backdrop !== null && GraphicsInfo.api !== GraphicsInfo.Software
 
     Shape {
         anchors.fill: parent

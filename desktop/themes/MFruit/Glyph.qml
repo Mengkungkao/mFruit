@@ -67,6 +67,41 @@ Item {
         bell: {
             stroke: "M6 16.5 L6 11 A6 6 0 0 1 18 11 L18 16.5 L19.5 18 L4.5 18 Z M10 20.5 L14 20.5",
             fill: ""
+        },
+        // Wi-Fi with one or two of its three arcs, for a weaker signal: the
+        // status bar draws them over a faint full wifi.
+        wifi1: {
+            stroke: "M9.17 16.17 A4 4 0 0 1 14.83 16.17",
+            fill: "M13.6 19 A1.6 1.6 0 1 1 10.4 19 A1.6 1.6 0 1 1 13.6 19 Z"
+        },
+        wifi2: {
+            stroke: "M9.17 16.17 A4 4 0 0 1 14.83 16.17 M6.34 13.34 A8 8 0 0 1 17.66 13.34",
+            fill: "M13.6 19 A1.6 1.6 0 1 1 10.4 19 A1.6 1.6 0 1 1 13.6 19 Z"
+        },
+        // A network socket, for a wired connection.
+        ethernet: {
+            stroke: "M4.5 8.5 L19.5 8.5 L19.5 18.5 L4.5 18.5 Z M9 8.5 L9 5.5 L15 5.5 L15 8.5 "
+                    + "M8.5 18.5 L8.5 15 M11 18.5 L11 15 M13 18.5 L13 15 M15.5 18.5 L15.5 15",
+            fill: ""
+        },
+        speakerLow: {
+            stroke: "M15.83 9.17 A4 4 0 0 1 15.83 14.83",
+            fill: "M3.5 9.5 L7.5 9.5 L12.5 5 L12.5 19 L7.5 14.5 L3.5 14.5 Z"
+        },
+        speakerSlash: {
+            stroke: "M16 9.5 L21 14.5 M21 9.5 L16 14.5",
+            fill: "M3.5 9.5 L7.5 9.5 L12.5 5 L12.5 19 L7.5 14.5 L3.5 14.5 Z"
+        },
+        // An empty battery: whoever uses it draws the charge inside, in the
+        // box from (4, 9) to (18, 15) on the 24-pixel grid.
+        battery: {
+            stroke: "M3.5 7 L18.5 7 A1.5 1.5 0 0 1 20 8.5 L20 15.5 A1.5 1.5 0 0 1 18.5 17 L3.5 17 "
+                    + "A1.5 1.5 0 0 1 2 15.5 L2 8.5 A1.5 1.5 0 0 1 3.5 7 Z",
+            fill: "M21.5 10 L23 10 L23 14 L21.5 14 Z"
+        },
+        bolt: {
+            stroke: "",
+            fill: "M13.5 2.5 L5 13.5 L11 13.5 L10 21.5 L19 10 L13 10 Z"
         }
     })
     readonly property var names: Object.keys(paths)

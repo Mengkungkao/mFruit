@@ -1,8 +1,8 @@
-# MFruit: the mFruit OS design tokens
+# MFruit: the mFruit OS design tokens and components
 
 A QML module for Qt 6.8, the Qt that Debian Trixie ships. Every mFruit OS
 surface (the shell, its panels, mFruit apps) takes its colours, type, spacing,
-corners, materials and motion from here, so they match.
+corners, materials and motion from here, and its controls, so they match.
 
 ```qml
 import QtQuick
@@ -23,7 +23,7 @@ Rectangle {
 
 The package `mfruitos-theme` installs it in Qt's QML directory, and
 `mfruit-gallery` ([desktop/gallery](../../gallery/README.md)) shows every
-token. To use the copy in this folder, add `desktop/themes` to the import path
+token and component. To use the copy in this folder, add `desktop/themes` to the import path
 (`qml -I desktop/themes ...`).
 
 | File | What |
@@ -34,6 +34,7 @@ token. To use the copy in this folder, add `desktop/themes` to the import path
 | `Spring.qml` | A `SpringAnimation` set from a spring preset |
 | `BlurredBackdrop.qml` | Blurs the wallpaper once and keeps it |
 | `MaterialRect.qml` | A rounded surface of one material |
+| The components below | One file each, as named |
 
 ## Light and dark
 
@@ -159,3 +160,46 @@ spring presets land on their target in one frame and `fast`, `medium` and
 `slow` become 0. `fade` keeps its time, so a change still shows. The Gallery
 has the switch; a system-wide setting for it comes with the session and
 Control Centre.
+
+## Components
+
+Built from the tokens, so they follow light and dark and Reduce Motion by
+themselves. Each file starts with an example, and the Gallery has a page for
+each. The controls are Qt Quick Templates (`QtQuick.Templates`), which give
+keyboard use, accessibility and touch without a style of their own; mFruit OS
+draws the rest.
+
+| Component | What | Main properties and signals |
+|---|---|---|
+| `Squircle` | A rounded rectangle with continuous corners (superellipse quarters) | `radius`, `color`, `gradient`, `fillItem`, `borderColor`, `borderWidth` |
+| `Glyph` | A line icon from mFruit OS's own set, on a 24-pixel grid | `name`, `size`, `color`, `weight`; `names` lists them |
+| `AppIcon` | A squircle with the app's picture, or a colour and a white glyph; its name; a badge | `size`, `source`, `color`, `gradientColor`, `glyph`, `label`, `badge`; `clicked` |
+| `Toggle` | An on/off switch (a `Switch`) | `checked`; `toggled` |
+| `Slider` | A slider, horizontal or vertical, with a glyph at each end (a `Slider`) | `from`, `to`, `value`, `stepSize`, `startGlyph`, `endGlyph`; `moved` |
+| `SegmentedControl` | Mutually exclusive choices on a sliding thumb | `model`, `currentIndex`; `activated(index)` |
+| `GroupedList` | Rows on a rounded card, with a header and a footer | `header`, `footer`; its children are the rows |
+| `ListRow` | A row: icon, title, subtitle, value, accessory | `text`, `subtitle`, `value`, `glyph`, `iconSource`, `accessory` (`ListRow.None`, `Chevron`, `Checkmark`, `Toggle`), `checked`; `clicked`, `toggled` |
+| `Sheet` | A card that slides up over a dimmed background; Cancel and Done | `title`, `cancelText`, `doneText`, `detent`, `opened`; `open()`, `close()`; `accepted`, `rejected` |
+| `Alert`, `AlertPanel` | A question in the middle of a dimmed window, and its box alone | `title`, `message`, `buttons` (roles `cancel`, `default`, `destructive`); `open()`; `clicked(index)` |
+| `SearchField` | A text field with a magnifier and a clear button (a `TextField`) | `text`, `placeholderText`; `accepted` |
+| `NotificationBanner` | A notification that slides down from the top | `appName`, `time`, `title`, `body`, `glyph`, `iconSource`, `timeout`, `backdrop`; `show()`, `dismiss()`; `clicked`, `dismissed` |
+| `ControlCentreTile` | A tile of Control Centre: a button, a wide button, or a level | `kind` (`ControlCentreTile.Button`, `Wide`, `Slider`), `glyph`, `title`, `subtitle`, `checked`, `value`, `backdrop`; `toggled`, `moved` |
+
+As with Qt's own controls, a tap on a `Toggle` or a checkable row sets
+`checked` itself, which ends a binding on it. To follow a value that can also
+change elsewhere, use a `Binding` element, as the Gallery's sidebar does.
+
+How they move, and what Reduce Motion changes:
+
+| Component | Moves with | Under Reduce Motion |
+|---|---|---|
+| `Toggle`, `SegmentedControl`, `AppIcon` (pressed) | `snappy` | Jumps |
+| `Sheet` | `gentle` | Fades in and out instead of sliding |
+| `Alert` | `snappy`, from a little larger | Fades only |
+| `NotificationBanner` | `bouncy` | Fades in and out instead of sliding |
+
+The squircle's corner starts 1.5287 times its radius from each corner, where a
+circular corner would start at its radius, and passes through the same point
+at 45°: the two look the same size, the squircle smoother. The glyphs and the
+squircles are `Shape`s, drawn by Qt's curve renderer on the GPU.
+

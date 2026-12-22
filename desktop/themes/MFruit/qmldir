@@ -13,4 +13,18 @@ Spring 1.0 Spring.qml
 Label 1.0 Label.qml
 BlurredBackdrop 1.0 BlurredBackdrop.qml
 MaterialRect 1.0 MaterialRect.qml
+Glyph 1.0 Glyph.qml
+Squircle 1.0 Squircle.qml
+AppIcon 1.0 AppIcon.qml
+Toggle 1.0 Toggle.qml
+Slider 1.0 Slider.qml
+SegmentedControl 1.0 SegmentedControl.qml
+GroupedList 1.0 GroupedList.qml
+ListRow 1.0 ListRow.qml
+SearchField 1.0 SearchField.qml
+AlertPanel 1.0 AlertPanel.qml
+Alert 1.0 Alert.qml
+Sheet 1.0 Sheet.qml
+NotificationBanner 1.0 NotificationBanner.qml
+ControlCentreTile 1.0 ControlCentreTile.qml
 depends QtQuick

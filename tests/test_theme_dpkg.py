@@ -28,7 +28,9 @@ DEBS = sorted((REPO / "build" / "out" / "mfruitos-theme").glob("mfruitos-theme_*
 QML_DIR = Path("/usr/lib/aarch64-linux-gnu/qt6/qml/MFruit")
 GALLERY_DIR = Path("/usr/share/mfruitos-theme/gallery")
 OUT = os.environ.get("MFRUITOS_TEST_OUT")
-SECTIONS = ["colours", "type", "spacing", "radii", "materials", "motion"]
+SECTIONS = ["colours", "type", "spacing", "radii", "materials", "motion",
+            "app-icons", "toggles", "sliders", "segmented-controls", "lists", "sheets",
+            "alerts", "search-fields", "banners", "control-centre"]
 
 pytestmark = [
     pytest.mark.skipif(os.environ.get("MFRUITOS_DPKG_TEST") != "1",
@@ -149,3 +151,37 @@ def test_materials_show_the_blurred_wallpaper(shots, scheme):
     assert r > b + 40, (r, g, b)
     r, g, b = rows[600][1075]       # thick, the fallback
     assert abs(r - b) < 12, (r, g, b)
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_squircles_are_drawn(shots, scheme):
+    """The app icons are Shapes, drawn by the GPU's curve renderer: the first
+    one, Alerts, is red inside, and its rounded corner leaves the page's
+    background showing."""
+    out, _ = shots
+    colours = tokens_for(scheme)
+    _, _, rows = read_png(out / f"{scheme}-app-icons.png")
+
+    def red(px):
+        r, g, b = px
+        return r > g + 100 and r > b + 80
+
+    # Find the icon's top left, left of its badge: where it lies depends on
+    # how the text above it wraps, so on the font.
+    inside = [(x, y) for y in range(80, 240) for x in range(270, 336) if red(rows[y][x])]
+    assert inside, "no red app icon in the picture"
+    left, top = min(x for x, _ in inside), min(y for _, y in inside)
+    assert red(rows[top + 30][left + 6]), rows[top + 30][left + 6]
+    corner = rows[top + 1][left + 1]
+    assert close_to(corner, rgb8(colours["groupedBackground"])), corner
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_sidebar_marks_the_last_section(shots, scheme):
+    """Control Centre is too short to scroll to the top of the page; the
+    sidebar still marks it, and not Banners above it."""
+    out, _ = shots
+    colours = tokens_for(scheme)
+    _, _, rows = read_png(out / f"{scheme}-control-centre.png")
+    assert close_to(rows[594][200], rgb8(colours["accent"])), rows[594][200]
+    assert close_to(rows[550][200], rgb8(colours["secondaryBackground"])), rows[550][200]

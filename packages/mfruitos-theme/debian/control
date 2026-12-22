@@ -6,6 +6,7 @@ Build-Depends: debhelper-compat (= 13),
                qml6-module-qtquick,
                qml6-module-qtquick-effects,
                qml6-module-qtquick-shapes,
+               qml6-module-qtquick-templates,
                qml6-module-qtquick-window,
                qt6-declarative-dev-tools
 Standards-Version: 4.7.2
@@ -19,20 +20,26 @@ Depends: fonts-inter,
          qml6-module-qtquick,
          qml6-module-qtquick-effects,
          qml6-module-qtquick-shapes,
+         qml6-module-qtquick-templates,
          qml6-module-qtquick-window,
          qt6-wayland,
          ${misc:Depends}
-Description: mFruit OS design tokens for Qt Quick, and their gallery
+Description: mFruit OS design tokens and components for Qt Quick
  The MFruit QML module holds the design tokens of the mFruit OS desktop:
  colours for light and dark, a type scale in Inter, spacing on a 4-pixel
  grid, corner radii, three translucent materials and spring motion presets,
  with a Reduce Motion switch. Import it with "import MFruit".
  .
+ It also holds the components built from them: app icons with continuous
+ (squircle) corners, toggles, sliders, segmented controls, grouped lists and
+ their rows, sheets, alerts, search fields, notification banners and Control
+ Centre tiles.
+ .
  Live blur is too slow on a Raspberry Pi, so the materials lay a tint over a
  picture of the wallpaper that was blurred once and kept.
  .
- mfruit-gallery shows every token, in light and dark, and can measure its
- own frame rate.
+ mfruit-gallery shows every token and component, in light and dark, and can
+ measure its own frame rate.
  .
  The module is installed in Qt's architecture-specific QML directory, which
  is why the package is not Architecture: all.

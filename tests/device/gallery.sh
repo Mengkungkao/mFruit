@@ -1,7 +1,7 @@
 #!/bin/sh
 # Device test for mfruitos-theme: the Gallery shows every design token and
-# runs at 60 frames a second on the Pi, scrolling without stopping, in light
-# and in dark. Over SSH, as the SSH user, whose screen it draws on:
+# component and runs at 60 frames a second on the Pi, scrolling without
+# stopping, in light and in dark. Over SSH, as the SSH user, whose screen it draws on:
 #
 #   tests/device/gallery.sh <user>@<address> [<.deb>]
 #
@@ -82,11 +82,16 @@ for r in runs:
     print(f"{'PASS' if ok else 'FAIL'}: {r['scheme']}: {detail}")
 EOF
 
+# The Gallery prints a SHOT line for each picture it took: one per section
+# in light and in dark (12 with mfruitos-theme 0.1, 32 with 0.2).
+expected=$(grep -c 'SHOT .*\.png$' "$log" || true)
 shots=$(find "$out" -name '*.png' | wc -l)
-if [ "$shots" -eq 12 ]; then
-	say "PASS: 12 pictures, in $out"
+if grep -q 'SHOT .* FAILED' "$log"; then
+	say "FAIL: the Gallery could not save every picture"
+elif [ "$expected" -gt 0 ] && [ "$shots" -eq "$expected" ]; then
+	say "PASS: $shots pictures, in $out"
 else
-	say "FAIL: $shots pictures instead of 12"
+	say "FAIL: $shots pictures came back, the Gallery took $expected"
 fi
 
 if grep -q '^FAIL: ' "$log"; then

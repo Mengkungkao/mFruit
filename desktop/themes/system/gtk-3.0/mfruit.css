@@ -1,0 +1,167 @@
+/* mFruit OS over GTK 3's Adwaita: the rules that put the mFruit accent where
+   Adwaita has its blue. gtk.css imports Adwaita, defines the @mfruit_*
+   colours from the MFruit design tokens (light or dark), then imports this
+   file, so the same rules serve both. Adwaita keeps its surfaces, borders
+   and type. */
+
+/* Selected rows, cells and text */
+label:selected,
+.view:selected, .view:selected:focus,
+.view text:selected, .view text:selected:focus,
+.view text selection, .view text selection:focus,
+textview text:selected, textview text:selected:focus,
+textview text selection, textview text selection:focus,
+iconview:selected, iconview:selected:focus,
+iconview text selection, iconview text selection:focus,
+flowbox flowboxchild:selected,
+entry selection,
+label selection,
+spinbutton:not(.vertical) selection,
+modelbutton.flat:selected, .menuitem.button.flat:selected,
+treeview.view:selected, treeview.view:selected:focus,
+row:selected, row.activatable:selected:backdrop,
+calendar:selected,
+.gtkstyle-fallback:selected,
+.entry-tag {
+  color: @mfruit_accent_label;
+  background-color: @mfruit_accent;
+}
+
+treeview.view acceleditor > label {
+  background-color: @mfruit_accent;
+}
+
+paned > separator:selected {
+  background-image: image(@mfruit_accent);
+}
+
+/* Text fields */
+spinbutton:focus:not(.vertical), entry:focus,
+treeview entry.flat:focus, treeview entry:focus {
+  border-color: @mfruit_accent;
+  box-shadow: inset 0 0 0 1px @mfruit_accent;
+}
+
+treeview entry.flat:focus, treeview entry:focus {
+  box-shadow: none;
+}
+
+spinbutton:not(.vertical) image:active, entry image:active {
+  color: @mfruit_accent;
+}
+
+/* The default button of a dialog */
+button.suggested-action {
+  color: @mfruit_accent_label;
+  border-color: @mfruit_accent_deep;
+  background-image: image(@mfruit_accent);
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+}
+
+button.suggested-action:hover {
+  border-color: @mfruit_accent_deep;
+  background-image: image(@mfruit_accent_bright);
+}
+
+button.suggested-action:active, button.suggested-action:checked {
+  border-color: @mfruit_accent_deep;
+  background-image: image(@mfruit_accent_deep);
+}
+
+button.suggested-action:backdrop, button.suggested-action.flat:backdrop,
+button.suggested-action:backdrop:active, button.suggested-action:backdrop:checked {
+  color: alpha(@mfruit_accent_label, 0.8);
+  border-color: @mfruit_accent;
+  background-image: image(@mfruit_accent);
+}
+
+button.suggested-action.flat {
+  color: @mfruit_accent;
+  border-color: transparent;
+  background-image: none;
+}
+
+/* Links */
+*:link, button:link, button:link > label {
+  color: @mfruit_link;
+}
+
+*:link:hover, button:hover:link, button:link > label:hover {
+  color: @mfruit_accent_bright;
+}
+
+*:link:visited, button:visited, button:link > label:visited {
+  color: @mfruit_accent_deep;
+}
+
+/* Switches, check boxes and radio buttons */
+switch:checked, switch:backdrop:checked {
+  color: @mfruit_accent_label;
+  border-color: @mfruit_accent_deep;
+  background-color: @mfruit_accent;
+  text-shadow: none;
+}
+
+switch:checked > slider, switch:backdrop:checked > slider {
+  border-color: @mfruit_accent_deep;
+}
+
+check:checked, radio:checked,
+check:indeterminate, radio:indeterminate,
+check:checked:backdrop, radio:checked:backdrop,
+check:indeterminate:backdrop, radio:indeterminate:backdrop {
+  color: @mfruit_accent_label;
+  border-color: @mfruit_accent;
+  background-image: image(@mfruit_accent);
+}
+
+check:checked:hover, radio:checked:hover,
+check:indeterminate:hover, radio:indeterminate:hover {
+  background-image: image(@mfruit_accent_bright);
+}
+
+row:selected check, row:selected radio, row:selected switch {
+  border-color: @mfruit_accent_deep;
+}
+
+/* Sliders, progress and level bars */
+progressbar progress, scale highlight {
+  border-color: @mfruit_accent_deep;
+  background-color: @mfruit_accent;
+}
+
+progressbar progress:backdrop, scale highlight:backdrop {
+  border-color: @mfruit_accent;
+}
+
+levelbar block.high, levelbar block:not(.empty) {
+  border-color: @mfruit_accent_deep;
+  background-color: @mfruit_accent;
+}
+
+treeview.view.progressbar {
+  color: @mfruit_accent_label;
+  background-color: @mfruit_accent;
+  background-image: image(@mfruit_accent);
+}
+
+/* Menus and tabs */
+menu menuitem:hover, .menu menuitem:hover, .context-menu menuitem:hover {
+  color: @mfruit_accent_label;
+  background-color: @mfruit_accent;
+}
+
+menubar > menuitem:hover, .menubar > menuitem:hover {
+  box-shadow: inset 0 -3px @mfruit_accent;
+  color: @mfruit_accent;
+}
+
+notebook > header.top > tabs > tab:checked { box-shadow: inset 0 -4px @mfruit_accent; }
+notebook > header.bottom > tabs > tab:checked { box-shadow: inset 0 4px @mfruit_accent; }
+notebook > header.left > tabs > tab:checked { box-shadow: inset -4px 0 @mfruit_accent; }
+notebook > header.right > tabs > tab:checked { box-shadow: inset 4px 0 @mfruit_accent; }
+
+placessidebar row.sidebar-new-bookmark-row {
+  color: @mfruit_accent;
+}

@@ -1,0 +1,15 @@
+#!/bin/sh
+# Run once by mfruitos-boot-to-desktop.service, after Raspberry Pi's
+# first-boot user setup: make the graphical target, and so the login screen,
+# the default, show it now, and leave a mark so it never runs again.
+# MFRUITOS_GREETER_STATE names another directory for the mark, for tests.
+set -eu
+
+state=${MFRUITOS_GREETER_STATE:-/var/lib/mfruitos-greeter}
+systemctl set-default graphical.target
+mkdir -p "$state"
+: >"$state/boot-to-desktop.new"
+mv "$state/boot-to-desktop.new" "$state/boot-to-desktop"
+sync
+# On this boot too: start the login screen without waiting for it.
+systemctl --no-block start graphical.target

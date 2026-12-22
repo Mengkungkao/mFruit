@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  mFruit OS: labwc's menus. The root menu (Super+Escape) has Log Out until
+  Control Centre does; the window menu is labwc's own.
+-->
+<openbox_menu>
+  <menu id="client-menu">
+    <item label="Minimise">
+      <action name="Iconify" />
+    </item>
+    <item label="Maximise">
+      <action name="ToggleMaximize" />
+    </item>
+    <item label="Full Screen">
+      <action name="ToggleFullscreen" />
+    </item>
+    <item label="Always on Top">
+      <action name="ToggleAlwaysOnTop" />
+    </item>
+    <item label="Close">
+      <action name="Close" />
+    </item>
+  </menu>
+  <menu id="root-menu">
+    <item label="Log Out">
+      <action name="Exit" />
+    </item>
+  </menu>
+</openbox_menu>

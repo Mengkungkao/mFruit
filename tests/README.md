@@ -55,6 +55,41 @@ virtual screen with OpenGL (Mesa's llvmpipe): no QML warnings, the palette's
 backgrounds, and the materials over the blurred wallpaper. `make pkgtest`
 saves the pictures in `build/out/pkgtest/gallery/`.
 
+`test_greeter.py` drives the login screen (`desktop/greeter`) with Qt's
+`qml` tool against a stand-in greetd, `fake_greetd.py`, which speaks greetd's
+protocol on a socket: the people listed, a wrong password and then the right
+one, the last person first, PAM's messages, no one to list, and greetd not
+there. It needs the module `MFruit.Greeter`, built (`$MFRUITOS_GREETER_IMPORT`
+names the build's `qml/` folder) or installed; otherwise it skips.
+
+`test_session.py` checks labwc's mFruit OS configuration, the systemd user
+units of the session and the shell, `mfruitos-session` with a stand-in labwc,
+and the greeter's `boot-to-desktop` with a stand-in `systemctl`.
+
+`test_desktop_theme.py` runs `desktop/themes/system/generate.py` and checks
+the labwc, GTK 3 and icon themes against the colour tokens, the GSettings
+defaults with `glib-compile-schemas --strict`, and the fontconfig file. Run
+inside a Wayland compositor (`WAYLAND_DISPLAY` set), it also draws GTK widgets
+with each theme (`gtk/gtk-probe.py`) and reads the palette that Qt's GTK
+platform theme gives a Qt app (`qml/palette-probe.qml`): both must have the
+mFruit accent. `desktoptools.py` holds what it shares with the next one.
+
+`session/run.sh` is the session test. It installs the desktop packages from
+`build/out/` with apt in a container made from the Raspberry Pi OS Lite image
+(`conversion/raspios-image.sh` makes it), so labwc, cage, greetd and Qt are
+the Raspberry Pi's, and runs `test_session_dpkg.py` and `test_greeter.py`
+there: the files, units and defaults the packages install; `mfruitos-session`
+in labwc on wlroots' headless backend, with the shell a layer-shell surface
+on the background layer and a new app's window maximised under the mFruit
+title bar; GTK and Qt apps with the mFruit accent; and the login screen in
+cage. Pictures go to `build/out/session-test/session/`. CI runs it after the
+conversion test; it needs Docker and sudo.
+
+`device/session.sh <user>@<address>` checks the same on a real Pi with a
+screen: it booted to the login screen, you log in on the Pi, the session and
+the shell run, and the shell comes back within 3 seconds when killed while
+an app keeps running.
+
 `conversion/` is the conversion test. `conversion/run.sh` follows
 [docs/convert.md](../docs/convert.md) in a container made from the Raspberry
 Pi OS Lite image, against an archive built from the packages in `build/out/`

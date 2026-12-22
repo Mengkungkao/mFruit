@@ -1,0 +1,7 @@
+mfruitos-shell (0.1) trixie; urgency=medium
+
+  * Initial release: a placeholder shell that draws the desktop background,
+    with the time and date, as a layer-shell surface on every screen; run by
+    the systemd user service mfruit-shell.service, which restarts it.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 22 Dec 2026 18:00:00 +1100

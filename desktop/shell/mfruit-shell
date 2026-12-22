@@ -1,0 +1,23 @@
+#!/bin/sh
+# mfruit-shell: the mFruit OS shell, a QML app run by Qt's qml tool on
+# Wayland. mfruit-shell.service runs it in the desktop session; see
+# mfruit-shell(1).
+#
+# MFRUIT_SHELL_DIR runs another copy of Main.qml, for example the one in a
+# source tree; MFRUIT_QML_IMPORT adds a directory of QML modules to use
+# before the installed ones; MFRUIT_QML names another qml tool.
+set -eu
+
+dir=${MFRUIT_SHELL_DIR:-/usr/share/mfruitos-shell}
+qml=${MFRUIT_QML:-/usr/lib/qt6/bin/qml}
+
+# Layer-shell surfaces exist only on Wayland. The shell draws itself with
+# MFruit, so it needs no platform theme: the GTK one, which apps use, would
+# only make it start slower.
+export QT_QPA_PLATFORM=wayland
+unset QT_QPA_PLATFORMTHEME
+
+if [ -n "${MFRUIT_QML_IMPORT:-}" ]; then
+	exec "$qml" -I "$MFRUIT_QML_IMPORT" "$dir/Main.qml" -- "$@"
+fi
+exec "$qml" "$dir/Main.qml" -- "$@"

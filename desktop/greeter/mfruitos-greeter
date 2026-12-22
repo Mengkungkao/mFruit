@@ -1,0 +1,16 @@
+#!/bin/sh
+# mfruitos-greeter: the mFruit OS login screen, a QML app run by Qt's qml
+# tool. greetd runs it inside cage, as its own user, through greeter-session.
+#
+# MFRUITOS_GREETER_DIR runs another copy of Main.qml, for example the one in
+# a source tree; MFRUIT_QML_IMPORT adds a directory of QML modules to use
+# before the installed ones; MFRUIT_QML names another qml tool.
+set -eu
+
+dir=${MFRUITOS_GREETER_DIR:-/usr/share/mfruitos-greeter}
+qml=${MFRUIT_QML:-/usr/lib/qt6/bin/qml}
+
+if [ -n "${MFRUIT_QML_IMPORT:-}" ]; then
+	exec "$qml" -I "$MFRUIT_QML_IMPORT" "$dir/Main.qml" -- "$@"
+fi
+exec "$qml" "$dir/Main.qml" -- "$@"

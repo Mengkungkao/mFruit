@@ -1,0 +1,59 @@
+.TH MFRUITOS-SESSION 1 2026-12-22 "mFruit OS" "mFruit OS"
+.SH NAME
+mfruitos-session \- the mFruit OS desktop session
+.SH SYNOPSIS
+.B mfruitos-session
+.SH DESCRIPTION
+.B mfruitos-session
+starts the mFruit OS desktop for the person who has logged in:
+.BR mfruitos\-greeter (1)
+asks greetd to run it. It sets the session's environment, takes the
+keyboard layout from
+.IR /etc/default/keyboard ,
+and runs the
+.BR labwc (1)
+Wayland compositor with the mFruit OS configuration in
+.IR /etc/xdg/labwc/ .
+The session ends when labwc does: Log Out in the menu that Super+Escape
+opens.
+.PP
+labwc runs
+.IR /etc/xdg/labwc/autostart ,
+which starts the systemd user target
+.IR mfruitos\-session.target .
+It binds the standard
+.IR graphical\-session.target ,
+and wants
+.IR mfruit\-shell.service ,
+the shell
+.RB ( mfruit\-shell (1)).
+A shell that crashes or is killed is back within a second; apps keep
+running, because labwc holds their windows.
+.PP
+Apps open maximised but stay normal windows that can be restored, moved and
+resized. Qt apps take their look from the GTK theme (mFruit), as GTK apps do.
+.SH FILES
+.TP
+.I /etc/xdg/labwc/rc.xml, menu.xml, environment, autostart, shutdown
+The mFruit OS configuration of labwc. labwc runs with
+.BR \-\-merge\-config ,
+so the same files in
+.I ~/.config/labwc/
+add to these, and win where they differ.
+.TP
+.I /usr/lib/systemd/user/mfruitos\-session.target
+The session, for the systemd user manager.
+.TP
+.I /usr/share/wayland\-sessions/mfruitos.desktop
+The session, for display managers that list sessions.
+.SH ENVIRONMENT
+.TP
+.B MFRUITOS_KEYBOARD_FILE
+Read the keyboard layout from this file instead of
+.IR /etc/default/keyboard .
+.SH SEE ALSO
+.BR labwc (1),
+.BR labwc\-config (5),
+.BR mfruit\-shell (1),
+.BR mfruitos\-greeter (1),
+.BR systemd.special (7)

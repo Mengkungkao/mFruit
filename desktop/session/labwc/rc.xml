@@ -1,0 +1,74 @@
+<?xml version="1.0"?>
+<!--
+  mFruit OS: labwc's configuration for the desktop session. mfruitos-session
+  starts labwc with merge-config, so ~/.config/labwc/rc.xml adds to this file
+  and wins where they differ. labwc-config(5) describes every setting.
+-->
+<labwc_config>
+
+  <theme>
+    <name>mFruit</name>
+    <icon>mFruit</icon>
+    <cornerRadius>10</cornerRadius>
+    <dropShadows>yes</dropShadows>
+    <titlebar>
+      <layout>icon:iconify,max,close</layout>
+      <showTitle>yes</showTitle>
+    </titlebar>
+    <font place="ActiveWindow">
+      <name>Inter</name>
+      <size>14</size>
+      <weight>semibold</weight>
+    </font>
+    <font place="InactiveWindow">
+      <name>Inter</name>
+      <size>14</size>
+      <weight>semibold</weight>
+    </font>
+    <font place="MenuHeader">
+      <name>Inter</name>
+      <size>14</size>
+      <weight>semibold</weight>
+    </font>
+    <font place="MenuItem">
+      <name>Inter</name>
+      <size>14</size>
+    </font>
+    <font place="OnScreenDisplay">
+      <name>Inter</name>
+      <size>14</size>
+    </font>
+  </theme>
+
+  <placement>
+    <policy>center</policy>
+  </placement>
+
+  <keyboard>
+    <!-- labwc's own keys (Alt+Tab, Alt+F4, Super+arrows ...), then ours. -->
+    <default />
+    <!-- Super+Escape: the menu with Log Out, until Control Centre has it. -->
+    <keybind key="W-Escape">
+      <action name="ShowMenu" menu="root-menu" atCursor="no" />
+    </keybind>
+  </keyboard>
+
+  <!--
+    Apps open maximised, for a phone-like feel, but stay normal windows that
+    can be restored, moved and resized. A window with a parent or a fixed
+    size (a dialog) keeps the size it asks for.
+  -->
+  <windowRules>
+    <windowRule identifier="*" type="normal">
+      <action name="Maximize" />
+    </windowRule>
+  </windowRules>
+
+  <libinput>
+    <device category="touchpad">
+      <tap>yes</tap>
+      <naturalScroll>yes</naturalScroll>
+    </device>
+  </libinput>
+
+</labwc_config>

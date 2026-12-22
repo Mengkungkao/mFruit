@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+
+# The mark that the default target was set once; purge forgets it, so a new
+# installation sets it again.
+if [ "$1" = purge ]; then
+	rm -rf /var/lib/mfruitos-greeter
+fi
+
+#DEBHELPER#

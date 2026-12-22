@@ -1,0 +1,18 @@
+# Boot to the mFruit OS login screen. Raspberry Pi's first-boot user setup
+# (userconf, run by cloud-init for Imager's settings, or by
+# userconfig.service on the console) makes the console the default unless
+# lightdm is enabled, which mFruit OS does not use. Once that setup is done,
+# this makes the graphical target the default, once: after that, a console
+# boot chosen with raspi-config stays.
+[Unit]
+Description=Boot to the mFruit OS login screen from now on
+Documentation=man:mfruitos-greeter(1)
+ConditionPathExists=!/var/lib/mfruitos-greeter/boot-to-desktop
+After=cloud-final.service cloud-init.target userconfig.service systemd-user-sessions.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/mfruitos-greeter/boot-to-desktop
+
+[Install]
+WantedBy=multi-user.target

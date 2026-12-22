@@ -1,0 +1,7 @@
+mfruitos-desktop-theme (0.1) trixie; urgency=medium
+
+  * Initial release: labwc themes mFruit and mFruit-Dark, GTK 3 themes of the
+    same names over Adwaita, the mFruit icon theme, GSettings defaults and
+    Inter as the sans-serif font.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 22 Dec 2026 18:00:00 +1100

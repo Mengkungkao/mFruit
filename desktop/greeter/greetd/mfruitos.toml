@@ -1,0 +1,14 @@
+# mFruit OS: greetd shows the mFruit OS login screen. greetd.service reads
+# this file instead of config.toml, through mfruitos-greeter's drop-in
+# /usr/lib/systemd/system/greetd.service.d/mfruitos-greeter.conf.
+#
+# The greeter runs as greetd's own user, without privileges; a logind
+# session gives it the screen and the keyboard.
+
+[terminal]
+# VT 7, as greetd's own configuration: greetd.service stops getty@tty7.
+vt = 7
+
+[default_session]
+command = "/usr/libexec/mfruitos-greeter/greeter-session"
+user = "_greetd"

@@ -1,0 +1,28 @@
+#!/bin/sh
+# The greeter's session: greetd runs this as its own user, _greetd (see
+# /etc/greetd/mfruitos.toml). It shows the login screen in cage, a Wayland
+# compositor that shows one app on the whole screen and nothing else: no
+# other windows, menus or key bindings that could start a program.
+#
+# The keyboard layout is the one Raspberry Pi's tools write to
+# /etc/default/keyboard (raspi-config, Imager), so a password is typed as on
+# the console. MFRUITOS_KEYBOARD_FILE reads another file, for tests.
+set -eu
+
+keyboard=${MFRUITOS_KEYBOARD_FILE:-/etc/default/keyboard}
+if [ -r "$keyboard" ]; then
+	# shellcheck source=/dev/null
+	. "$keyboard"
+fi
+if [ -n "${XKBMODEL:-}" ]; then export XKB_DEFAULT_MODEL="$XKBMODEL"; fi
+if [ -n "${XKBLAYOUT:-}" ]; then export XKB_DEFAULT_LAYOUT="$XKBLAYOUT"; fi
+if [ -n "${XKBVARIANT:-}" ]; then export XKB_DEFAULT_VARIANT="$XKBVARIANT"; fi
+if [ -n "${XKBOPTIONS:-}" ]; then export XKB_DEFAULT_OPTIONS="$XKBOPTIONS"; fi
+
+export QT_QPA_PLATFORM=wayland
+export XCURSOR_THEME="${XCURSOR_THEME:-Adwaita}"
+export XCURSOR_SIZE="${XCURSOR_SIZE:-24}"
+
+# -s lets Ctrl+Alt+F1..F6 reach the consoles; -d asks the greeter to draw no
+# title bar.
+exec cage -s -d -- mfruitos-greeter

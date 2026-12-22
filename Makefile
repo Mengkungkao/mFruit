@@ -43,7 +43,10 @@ SCRIPTS = "*.sh" "packages/*/debian/*.preinst" "packages/*/debian/*.postinst" \
 	"packages/mfruitos-venv/mfruit-venv" "packages/*/*.bash" \
 	"packages/mfruitos-firstboot/firstboot" "packages/mfruitos-firstboot/power-check" \
 	"packages/mfruitos-firstboot/cloud-init-done" \
-	"packages/mfruitos-update/update-check" "desktop/gallery/mfruit-gallery"
+	"packages/mfruitos-update/update-check" "desktop/gallery/mfruit-gallery" \
+	"desktop/greeter/mfruitos-greeter" "desktop/greeter/greeter-session" \
+	"desktop/greeter/boot-to-desktop" "desktop/session/mfruitos-session" \
+	"desktop/shell/mfruit-shell"
 
 .PHONY: image shell package pkg-given packages lint test pkgtest check archive os-image
 

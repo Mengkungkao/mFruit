@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=mFruit OS
+Comment=The mFruit OS desktop
+Exec=mfruitos-session
+TryExec=mfruitos-session
+Type=Application
+DesktopNames=mFruit;wlroots;

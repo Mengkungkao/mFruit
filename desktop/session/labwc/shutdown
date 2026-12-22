@@ -1,0 +1,3 @@
+# mFruit OS: run by labwc as the session ends, before the Wayland socket
+# goes: stop the shell and everything else bound to the session.
+systemctl --user stop graphical-session.target

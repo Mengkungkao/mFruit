@@ -27,12 +27,16 @@ settings, and the shell as a systemd user service.
    `mfruit-shell.service`. The shell draws as layer-shell surfaces, so it
    stays out of the window stack and the window switcher.
 5. Log Out (Super+Escape) ends labwc; `shutdown` first stops
-   `graphical-session.target`, and the shell with it.
+   `graphical-session.target`, and the shell with it, then takes
+   `QT_QPA_PLATFORMTHEME` back out of systemd (labwc takes back its own
+   variables).
 
 ## The shell comes back
 
 `mfruit-shell.service` has `Restart=on-failure` and counts a plain kill as a
-failure too, so a shell that crashes or is killed is back in half a second.
+failure too, so systemd starts a new shell half a second after one crashes or
+is killed. On a Raspberry Pi 4B the new shell has drawn its background about a
+second after the kill.
 Apps keep running: labwc, not the shell, holds their windows, and apps do not
 run inside the shell's service.
 

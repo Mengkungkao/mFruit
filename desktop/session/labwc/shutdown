@@ -1,3 +1,7 @@
 # mFruit OS: run by labwc as the session ends, before the Wayland socket
 # goes: stop the shell and everything else bound to the session.
 systemctl --user stop graphical-session.target
+# labwc takes its own variables back out of systemd; this one autostart put
+# there, so it goes too, and services started after the session ends do not
+# take the session's look.
+systemctl --user unset-environment QT_QPA_PLATFORMTHEME

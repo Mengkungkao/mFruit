@@ -1,0 +1,518 @@
+// The home screen: the apps and folders of HomeLayout on pages of a grid,
+// between the status bar and the dock, with a Search pill under the grid.
+//
+// Swipe, or turn the mouse wheel, for the other pages. A tap starts an app
+// or opens a folder. Press and hold an icon (or an empty spot) to arrange:
+// the icons jiggle and can be dragged to another place, to the edge of the
+// screen for the page beside, or onto another app to make a folder (or onto
+// a folder to put it in). Done, or a tap on an empty spot, ends it. The
+// layout is saved when each drag ends.
+pragma ComponentBehavior: Bound
+import QtQuick
+import MFruit
+import MFruit.Shell
+
+Item {
+    id: home
+
+    // Kept free at the top and the bottom: the status bar and the dock.
+    property int topInset: 0
+    property int bottomInset: 0
+    // Arranging: icons jiggle and can be dragged.
+    property bool editing: false
+    readonly property int currentPage: pager.page
+    // The folder that is open, by key, or "".
+    readonly property string openFolder: folderView.folderKey
+    // An open folder's name can be changed: the window takes the keyboard
+    // when clicked meanwhile.
+    readonly property bool wantsKeyboard: openFolder !== ""
+
+    // The icon being dragged, and where the pointer is, in home's
+    // coordinates.
+    property HomeCell dragItem: null
+    property point pointer: Qt.point(0, 0)
+    // The item the dragged app would make a folder with, when dropped.
+    property string folderTarget: ""
+    // Moves animate once the first layout is in place.
+    property bool animate: false
+
+    signal searchRequested
+    signal launched(string desktopId)
+
+    // The grid. Icons grow with the screen, from 48 to 88 pixels; the cells
+    // spread over the space between the status bar and the Search pill, up
+    // to 8 columns and 7 rows.
+    readonly property int iconSize: Math.max(48, Math.min(88, Math.round(Math.min(width, height) * 0.08)))
+    readonly property int cellWidth: Math.round(iconSize * 1.9)
+    readonly property int cellHeight: iconSize + Theme.space.xxs + Theme.type.footnote.lineHeight + Theme.space.lg
+    readonly property int pillHeight: 36
+    readonly property int gridTop: topInset + Theme.space.xl
+    readonly property int gridBottom: height - bottomInset - pillHeight - 2 * Theme.space.md
+    readonly property int columns: Math.max(3, Math.min(8, Math.floor((width - 2 * Theme.space.xxl) / cellWidth)))
+    readonly property int rows: Math.max(2, Math.min(7, Math.floor((gridBottom - gridTop) / cellHeight)))
+    readonly property real stepX: Math.min(cellWidth * 1.4, (width - 2 * Theme.space.xxl) / columns)
+    readonly property real stepY: Math.max(cellHeight, Math.min(cellHeight * 1.25, (gridBottom - gridTop) / rows))
+    readonly property real gridLeft: Math.round((width - columns * stepX) / 2)
+
+    function cellX(page: int, slot: int): real {
+        return page * width + gridLeft + (slot % columns) * stepX;
+    }
+    function cellY(slot: int): real {
+        return gridTop + Math.floor(slot / columns) * stepY;
+    }
+
+    // Shows a page, sliding to it unless told not to.
+    function goTo(page: int, slide: bool) {
+        page = Math.max(0, Math.min(pager.pages - 1, page));
+        pager.page = page;
+        sliding.stop();
+        if (slide && Theme.motion.medium > 0 && pager.width > 0) {
+            sliding.to = page * pager.width;
+            sliding.start();
+        } else {
+            pager.contentX = page * pager.width;
+        }
+    }
+
+    // A swipe ended: on to the page beside if it went far or fast enough.
+    function settle(velocity: real) {
+        if (pager.width <= 0)
+            return;
+        const moved = pager.contentX / pager.width - pager.page;
+        let page = pager.page;
+        if ((velocity > 300 && moved > 0) || moved > 0.3)
+            page += 1;
+        else if ((velocity < -300 && moved < 0) || moved < -0.3)
+            page -= 1;
+        goTo(page, true);
+    }
+
+    // The wheel or a touchpad: a page per notch, one turn at a time.
+    property real wheelTurned: 0
+    function turn(event) {
+        event.accepted = true;
+        if (wheelPause.running)
+            return;
+        const dx = event.angleDelta.x, dy = event.angleDelta.y;
+        wheelTurned += Math.abs(dx) > Math.abs(dy) ? dx : dy;
+        if (Math.abs(wheelTurned) < 120)
+            return;
+        goTo(pager.page + (wheelTurned < 0 ? 1 : -1), true);
+        wheelTurned = 0;
+        wheelPause.start();
+    }
+
+    function activate(cell: HomeCell) {
+        if (cell.folder) {
+            folderView.open(cell);
+        } else if (!editing) {
+            const started = Date.now();
+            if (Apps.launch(cell.desktopId)) {
+                console.debug(log, "home: started " + cell.desktopId + " in " + (Date.now() - started) + " ms");
+                launched(cell.desktopId);
+            }
+        }
+    }
+
+    function startDrag(cell: HomeCell, grab: point, at: point) {
+        editing = true;
+        dragItem = cell;
+        cell.grab = grab;
+        cell.dragging = true;
+        pointer = mapFromItem(null, at);
+        follow();
+        console.debug(log, "home: dragging " + cell.key);
+    }
+
+    function dragTo(at: point) {
+        if (!dragItem)
+            return;
+        pointer = mapFromItem(null, at);
+        follow();
+        aim();
+    }
+
+    // The dragged icon under the pointer, on whichever page shows.
+    function follow() {
+        const cell = dragItem;
+        if (!cell)
+            return;
+        cell.x = pager.contentX + pointer.x - cell.grab.x;
+        cell.y = pointer.y - cell.grab.y;
+    }
+
+    // Where the dragged icon would go: a slot, a folder, or the page beside.
+    property string hoverKey: ""
+    property int hoverSlot: -1
+    function hover(key: string, slot: int) {
+        if (key === hoverKey && slot === hoverSlot)
+            return;
+        hoverKey = key;
+        hoverSlot = slot;
+        folderTarget = "";
+        if (key === "" && slot < 0) {
+            hovering.stop();
+            return;
+        }
+        hovering.interval = key !== "" ? 450 : 180;
+        hovering.restart();
+    }
+
+    function aim() {
+        const cell = dragItem;
+        if (!cell)
+            return;
+        const edge = Math.max(24, Math.round(iconSize * 0.4));
+        if ((pointer.x < edge && pager.page > 0) || (pointer.x > width - edge && pager.page < pager.pages - 1)) {
+            const direction = pointer.x < edge ? -1 : 1;
+            if (!edgeWait.running || edgeWait.direction !== direction) {
+                edgeWait.direction = direction;
+                edgeWait.restart();
+            }
+            hover("", -1);
+            return;
+        }
+        edgeWait.stop();
+        const column = Math.max(0, Math.min(columns - 1, Math.floor((pointer.x - gridLeft) / stepX)));
+        const row = Math.max(0, Math.min(rows - 1, Math.floor((pointer.y - gridTop) / stepY)));
+        const slot = row * columns + column;
+        const other = HomeLayout.keyAt(pager.page, slot);
+        // Over the middle of another icon: a folder with it (apps only).
+        const middleX = gridLeft + column * stepX + stepX / 2;
+        const middleY = gridTop + row * stepY + Theme.space.xxs + iconSize / 2;
+        const middle = Math.abs(pointer.x - middleX) < iconSize * 0.35 && Math.abs(pointer.y - middleY) < iconSize * 0.35;
+        if (middle && other !== "" && other !== cell.key && !cell.folder) {
+            hover(other, -1);
+            return;
+        }
+        // Elsewhere: that slot, or the end of the page past its last icon.
+        const count = HomeLayout.itemCount(pager.page);
+        const last = cell.page === pager.page ? count - 1 : count;
+        hover("", Math.min(slot, last));
+    }
+
+    function drop() {
+        const cell = dragItem;
+        if (!cell)
+            return;
+        edgeWait.stop();
+        const key = cell.key;
+        const onto = folderTarget;
+        const slot = hovering.running && hoverKey === "" ? hoverSlot : -1;
+        hovering.stop();
+        hover("", -1);
+        folderTarget = "";
+        dragItem = null;
+        cell.dragging = false;
+        let gone = false;
+        if (onto !== "") {
+            // The dragged app's row goes, and its delegate with it.
+            gone = HomeLayout.isFolder(onto) ? HomeLayout.addToFolder(key, onto)
+                                             : HomeLayout.makeFolder(key, onto) !== "";
+        } else if (slot >= 0) {
+            HomeLayout.move(key, pager.page, slot);
+        }
+        // Pages left empty go; nothing jumps meanwhile.
+        animate = false;
+        HomeLayout.commit();
+        goTo(gone ? Math.min(pager.page, HomeLayout.pageCount - 1) : HomeLayout.pageOf(key), false);
+        animate = true;
+        if (!gone) {
+            dragItem = cell;
+            follow();
+            dragItem = null;
+            cell.rest();
+        }
+        console.debug(log, "home: dropped " + key + (onto !== "" ? " on " + onto : ""));
+    }
+
+    // Size the pages: the layout holds as many per page as the grid shows.
+    Binding {
+        target: HomeLayout
+        property: "capacity"
+        value: home.columns * home.rows
+        when: home.width > 0 && home.height > 0
+    }
+
+    LoggingCategory {
+        id: log
+
+        name: "mfruit.shell.home"
+        defaultLogLevel: LoggingCategory.Info
+    }
+
+    onEditingChanged: {
+        if (!editing && dragItem)
+            drop();
+        console.debug(log, "home: " + (editing ? "arranging" : "done arranging"));
+    }
+    onWidthChanged: goTo(pager.page, false)
+
+    Flickable {
+        id: pager
+
+        // The page shown; while an icon is dragged, one more to drop it on.
+        property int page: 0
+        readonly property int pages: Math.max(1, HomeLayout.pageCount + (home.dragItem ? 1 : 0))
+
+        anchors.fill: parent
+        contentWidth: width * pages
+        contentHeight: height
+        flickableDirection: Flickable.HorizontalFlick
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: !home.editing
+        pressDelay: 0
+
+        onDraggingChanged: dragging ? sliding.stop() : home.settle(horizontalVelocity)
+        // Pages snap: the swipe's own glide is not wanted.
+        onFlickStarted: cancelFlick()
+        onContentXChanged: home.follow()
+        onPagesChanged: if (page >= pages) home.goTo(pages - 1, true)
+
+        NumberAnimation {
+            id: sliding
+
+            target: pager
+            property: "contentX"
+            duration: Theme.motion.medium
+            easing.type: Easing.OutCubic
+        }
+
+        // An empty spot: a tap ends arranging, a long press starts it. A
+        // MouseArea under the icons, not a TapHandler: a handler would see
+        // the taps on the icons too.
+        MouseArea {
+            width: pager.contentWidth
+            height: pager.height
+            pressAndHoldInterval: 450
+            onClicked: home.editing = false
+            onPressAndHold: home.editing = true
+        }
+
+        WheelHandler {
+            target: null
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: event => home.turn(event)
+        }
+
+        Repeater {
+            model: HomeLayout
+
+            delegate: HomeCell {
+                id: cell
+
+                width: home.stepX
+                height: home.stepY
+                iconSize: home.iconSize
+                homeX: home.cellX(cell.page, cell.slot)
+                homeY: home.cellY(cell.slot)
+                editing: home.editing
+                animate: home.animate
+                folderTarget: home.folderTarget === cell.key
+
+                onActivated: home.activate(cell)
+                onDragStarted: (grab, at) => home.startDrag(cell, grab, at)
+                onDragMoved: at => home.dragTo(at)
+                onDropped: home.drop()
+            }
+        }
+    }
+
+    // While arranging: Done, beside the pill, at the grid's right edge.
+    Rectangle {
+        objectName: "done"
+
+        x: home.gridLeft + home.columns * home.stepX - width - (home.stepX - home.iconSize) / 2
+        y: pill.y
+        width: doneLabel.implicitWidth + 2 * Theme.space.md
+        height: home.pillHeight
+        radius: height / 2
+        color: Theme.color.accent
+        visible: home.editing
+
+        Accessible.role: Accessible.Button
+        Accessible.name: doneLabel.text
+        Accessible.onPressAction: home.editing = false
+
+        Label {
+            id: doneLabel
+
+            anchors.centerIn: parent
+            textStyle: Theme.type.subheadline
+            emphasized: true
+            color: Theme.color.accentLabel
+            text: qsTr("Done")
+        }
+
+        TapHandler {
+            onTapped: home.editing = false
+        }
+    }
+
+    // Under the grid: Search, which turns into the page dots while pages
+    // move or the icons are arranged.
+    Rectangle {
+        id: pill
+        objectName: "searchPill"
+
+        // Pages move, or the icons are arranged: the dots show, and stay a
+        // moment after.
+        readonly property bool paging: pager.dragging || sliding.running || home.editing
+        readonly property bool dots: HomeLayout.pageCount > 1 && (paging || dotsShown.running)
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: home.height - home.bottomInset - Theme.space.md - height
+        height: home.pillHeight
+        width: (dots ? pageDots.width : searchLabel.width) + 2 * Theme.space.md
+        radius: height / 2
+        color: Theme.color.secondaryFill
+
+        Accessible.role: Accessible.Button
+        Accessible.name: qsTr("Search")
+        Accessible.onPressAction: home.searchRequested()
+
+        Behavior on width {
+            Spring {
+                preset: Theme.motion.snappy
+            }
+        }
+
+        onPagingChanged: if (!paging) dotsShown.restart()
+
+        Row {
+            id: searchLabel
+
+            anchors.centerIn: parent
+            spacing: Theme.space.xxs
+            opacity: pill.dots ? 0 : 1
+            visible: opacity > 0
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Theme.motion.fade
+                }
+            }
+
+            Glyph {
+                anchors.verticalCenter: parent.verticalCenter
+                name: "search"
+                size: 16
+                color: Theme.color.secondaryLabel
+            }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                textStyle: Theme.type.subheadline
+                color: Theme.color.secondaryLabel
+                text: qsTr("Search")
+            }
+        }
+
+        TapHandler {
+            enabled: !pill.dots
+            onTapped: home.searchRequested()
+        }
+
+        Row {
+            id: pageDots
+
+            anchors.centerIn: parent
+            opacity: pill.dots ? 1 : 0
+            visible: opacity > 0
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Theme.motion.fade
+                }
+            }
+
+            Repeater {
+                model: pager.pages
+
+                delegate: Item {
+                    id: dot
+
+                    required property int index
+
+                    width: 16
+                    height: home.pillHeight
+
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 7
+                        height: 7
+                        radius: 3.5
+                        color: dot.index === pager.page ? Theme.color.label : Theme.color.tertiaryLabel
+                    }
+
+                    TapHandler {
+                        onTapped: home.goTo(dot.index, true)
+                    }
+                }
+            }
+        }
+    }
+
+    FolderView {
+        id: folderView
+
+        anchors.fill: parent
+        iconSize: home.iconSize
+        stepX: home.stepX
+        stepY: home.stepY
+        editing: home.editing
+        page: pager.page
+        onLaunched: desktopId => home.launched(desktopId)
+        onEditingRequested: home.editing = true
+    }
+
+    // A moment on the middle of another icon makes a folder target; a
+    // moment on a slot moves the icon there.
+    Timer {
+        id: hovering
+
+        onTriggered: {
+            const cell = home.dragItem;
+            if (!cell)
+                return;
+            if (home.hoverKey !== "") {
+                home.folderTarget = home.hoverKey;
+            } else if (home.hoverSlot >= 0 && (cell.page !== pager.page || cell.slot !== home.hoverSlot)) {
+                HomeLayout.move(cell.key, pager.page, home.hoverSlot);
+                home.hoverSlot = -1;
+            }
+        }
+    }
+
+    // Held at the edge: the page beside, and on while it is held there.
+    Timer {
+        id: edgeWait
+
+        property int direction: 0
+
+        interval: 600
+        repeat: true
+        onTriggered: {
+            home.goTo(pager.page + direction, true);
+            if (pager.page === 0 || pager.page === pager.pages - 1)
+                stop();
+        }
+    }
+
+    Timer {
+        id: wheelPause
+
+        interval: 250
+    }
+
+    Timer {
+        id: dotsShown
+
+        interval: 1200
+    }
+
+    Timer {
+        interval: 600
+        running: home.width > 0
+        onTriggered: home.animate = true
+    }
+}

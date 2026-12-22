@@ -14,6 +14,7 @@ Build-Depends: debhelper-compat (= 13),
                qml6-module-qtquick-shapes,
                qml6-module-qtquick-templates,
                qml6-module-qtquick-window,
+               qml6-module-qttest,
                qt6-base-dev,
                qt6-declarative-dev,
                qt6-declarative-dev-tools,
@@ -41,8 +42,8 @@ Recommends: mfruitos-desktop-theme,
 Description: mFruit OS shell
  The parts of the mFruit OS desktop that are not apps, drawn in QML with the
  MFruit design tokens: on every screen the desktop background, a status bar
- along the top and a dock along the bottom. The home screen, search, app
- switcher, Control Centre and notifications come next.
+ along the top and a dock along the bottom; the home screen; and search for
+ apps. The app switcher, Control Centre and notifications come next.
  .
  The status bar shows the time, Wi-Fi or a wired network (NetworkManager),
  Bluetooth (BlueZ), the volume (PipeWire or PulseAudio) and the battery and
@@ -50,6 +51,12 @@ Description: mFruit OS shell
  signals and events and polls nothing. The dock shows the pinned apps and
  the apps that have windows open, from the compositor's
  wlr-foreign-toplevel-management list, and starts and switches to them.
+ .
+ The home screen shows the installed apps (their desktop files) on pages
+ of icons, with folders; press and hold to drag them into another order or
+ into folders, and the layout is saved. Search opens when the Super key is
+ pressed on its own (org.mfruitos.Shell on the session bus) and finds apps
+ by name, generic name, keywords or category as you type.
  .
  It draws them as layer-shell surfaces (wlr-layer-shell, through
  LayerShellQt), so the compositor keeps them in their own layers, never

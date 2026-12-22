@@ -7,7 +7,8 @@ tests/session/run.sh runs this in a container made from the official image,
 as root, after tests/session/inside.sh has installed the packages. There is
 no screen and no systemd there, so labwc and cage run on wlroots' headless
 backend with the software renderer, Qt Quick draws in software, and the
-tests start the shell themselves, as mfruit-shell.service would. What the
+tests start the shell themselves, as mfruit-shell.service would, and a D-Bus
+session bus for the person, as dbus-user-session would. What the
 status bar shows comes from stand-ins (tests/statusmocks.py: NetworkManager,
 UPower and BlueZ on a bus of their own, and a hardware monitor) and a
 PulseAudio with a silent output. Pictures go to $MFRUITOS_TEST_OUT/session/.
@@ -55,6 +56,16 @@ Exec=/usr/lib/qt6/bin/qml {WINDOW_PROBE}
 Icon=mfruit-session-probe
 StartupWMClass=org.qt-project.qml
 """
+# An app for the home screen and search: it leaves a file, and no window.
+MARKER = Path("/tmp/mfruit-search-marker")
+MARKER_DESKTOP = f"""[Desktop Entry]
+Type=Application
+Name=Marker Pen
+GenericName=Drawing
+Comment=Leaves a mark, for the session test
+Exec=/usr/bin/touch {MARKER}
+"""
+SEARCH_LOG = re.compile(r'search: "([^"]*)" -> (\d+) apps in ([\d.]+) ms')
 
 pytestmark = [
     pytest.mark.skipif(os.environ.get("MFRUITOS_SESSION_TEST") != "1",
@@ -107,14 +118,17 @@ def test_shell_files():
     files = files_of("mfruitos-shell")
     module = "/usr/lib/aarch64-linux-gnu/qt6/qml/MFruit/Shell"
     for path in ("/usr/bin/mfruit-shell", "/usr/lib/systemd/user/mfruit-shell.service", "/etc/xdg/mfruitos/shell.conf",
+                 "/etc/xdg/mfruitos/home.json",
                  *(f"/usr/share/mfruitos-shell/{name}.qml"
-                   for name in ("Main", "ShellWindow", "Background", "Wallpaper", "StatusBar", "Dock")),
+                   for name in ("Main", "ShellWindow", "Background", "Wallpaper", "StatusBar", "Dock", "HomeScreen",
+                                "HomeCell", "FolderIcon", "FolderView", "Search", "SearchPanel")),
                  f"{module}/qmldir", f"{module}/libmfruitshell.so", f"{module}/mfruitshell.qmltypes"):
         assert path in files, path
     # The dock's settings are a conffile: a change to them survives an
     # upgrade.
     conffiles = Path("/var/lib/dpkg/info/mfruitos-shell.conffiles").read_text().split()
     assert "/etc/xdg/mfruitos/shell.conf" in conffiles
+    assert "/etc/xdg/mfruitos/home.json" in conffiles
 
 
 def test_greeter_files_and_greetd():
@@ -245,14 +259,46 @@ def grim(runtime, display, path):
     return read_png(path)
 
 
+def session_bus_environment(runtime):
+    return {"DBUS_SESSION_BUS_ADDRESS": f"unix:path={runtime}/bus"}
+
+
 @pytest.fixture(scope="module")
-def session(person):
+def session_bus(person):
+    """The person's D-Bus session bus at $XDG_RUNTIME_DIR/bus, where
+    dbus-user-session puts it: the shell's service goes on it, and labwc's
+    Super keybind calls it with busctl --user."""
+    entry, runtime = person
+    OUT.mkdir(parents=True, exist_ok=True)
+    log_path = OUT / "session-bus.log"
+    log = open(log_path, "w")
+    address = session_bus_environment(runtime)["DBUS_SESSION_BUS_ADDRESS"]
+    bus = as_user(entry, runtime, ["dbus-daemon", "--session", "--nofork", "--nopidfile", f"--address={address}"], {},
+                  log)
+    try:
+        assert wait_for(lambda: (runtime / "bus").is_socket()), log_path.read_text()
+        yield address
+    finally:
+        stop(bus)
+        log.close()
+
+
+def as_person(entry, runtime, display, *argv):
+    """A command as the person, in the session (Wayland and the session bus)."""
+    env = {"PATH": "/usr/bin:/bin", "HOME": entry.pw_dir, "XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": display,
+           **session_bus_environment(runtime)}
+    return run("runuser", "-u", entry.pw_name, "--", "env", "-i", *(f"{k}={v}" for k, v in env.items()), *argv,
+               check=False)
+
+
+@pytest.fixture(scope="module")
+def session(person, session_bus):
     """mfruitos-session, as greetd would start it, on a headless screen."""
     entry, runtime = person
     OUT.mkdir(parents=True, exist_ok=True)
     log_path = OUT / "labwc.log"
     log = open(log_path, "w")
-    labwc = as_user(entry, runtime, ["mfruitos-session"], HEADLESS, log)
+    labwc = as_user(entry, runtime, ["mfruitos-session"], {**HEADLESS, **session_bus_environment(runtime)}, log)
     try:
         display = wait_for_socket(runtime, labwc, log_path)
         yield entry, runtime, display
@@ -305,9 +351,11 @@ def start_shell(entry, runtime, display, status, log_path):
     log = open(log_path, "w")
     process = as_user(entry, runtime, ["mfruit-shell"],
                       {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "1", "QT_QUICK_BACKEND": "software",
-                       "QT_LOGGING_RULES": "mfruit.shell.*.debug=true", **status.environment()}, log)
+                       "QT_LOGGING_RULES": "mfruit.shell.*.debug=true", **status.environment(),
+                       **session_bus_environment(runtime)}, log)
     text = lambda: log_path.read_text(errors="replace")  # noqa: E731
-    assert wait_for(lambda: all(f"{part} on" in text() for part in ("background", "status bar", "dock"))), text()
+    assert wait_for(lambda: all(f"{part} on" in text() for part in ("background", "status bar", "dock",
+                                                                     "home screen"))), text()
     time.sleep(1)
     return process, log
 
@@ -325,6 +373,7 @@ def shell(session, status):
     entry, runtime, display = session
     home = Path(entry.pw_dir)
     for path, text in ((home / ".local/share/applications/mfruit-session-probe.desktop", PROBE_DESKTOP),
+                       (home / ".local/share/applications/mfruit-marker.desktop", MARKER_DESKTOP),
                        # An app that is not installed is left out.
                        (home / ".config/mfruitos/shell.conf",
                         "[Dock]\npinned=mfruit-session-probe.desktop, not-installed.desktop\n")):
@@ -367,8 +416,10 @@ def check_surfaces(log):
                                                   ("2", "mfruit-shell-status-bar")], log[-4000:]
     # Never an app window: it would sit among apps and in Alt+Tab.
     assert "get_toplevel" not in log
-    for part in ("background", "status bar", "dock"):
+    for part in ("background", "status bar", "dock", "home screen"):
         assert f"mfruit-shell: {part} on HEADLESS-1" in log, part
+    # It is on the session bus, for the Super key.
+    assert "search: on the session bus as \"org.mfruitos.Shell\"" in log, log[-4000:]
 
 
 def test_labwc_reads_the_mfruit_configuration(session):
@@ -437,6 +488,27 @@ def test_shell_draws_the_desktop(session, shell):
     assert count(rows, GRAY, 30, width // 2 - dock, width // 2 + dock, height - dock, height) > 100
     beside = rows[height - dock // 2][width // 2 - 3 * dock]
     assert not close_to(beside, TITLE_BAR, 12) and not close_to(beside, GRAY, 30), beside
+
+
+def home_layouts(log):
+    """The home screen's pages after each change: "[A, B, Folder{C, D}] [E]"."""
+    return re.findall(r"^.*\bhome: (\[.*\])$", log, re.M)
+
+
+def test_home_screen_shows_the_apps(session, shell):
+    _, runtime, display = session
+    _, log_path = shell
+    log = log_path.read_text(errors="replace")
+    layouts = home_layouts(log)
+    assert layouts, log[-4000:]
+    # The installed app is on it; the app pinned in the dock is not.
+    assert "Marker Pen" in layouts[-1] and "Session Probe" not in layouts[-1], layouts[-1]
+    # Marker Pen's icon, grey for want of a picture, among the wallpaper
+    # between the status bar and the dock.
+    width, height, rows = grim(runtime, display, OUT / "home.png")
+    reserved = zones(log_path)
+    bar, dock = reserved["mfruit-shell-status-bar"], reserved["mfruit-shell-dock"]
+    assert count(rows, GRAY, 30, 0, width, bar, height - dock) > 400
 
 
 @pytest.fixture(scope="module")
@@ -525,6 +597,77 @@ def test_status_bar_follows_the_signals(session, status, shell, app):
     # No bolt, and the battery is no longer red.
     assert count(rows, ORANGE, 24, width * 3 // 4, width, 0, bar) == 0
     assert count(rows, RED, 24, width * 3 // 4, width, 0, bar) == 0
+
+
+def search_events(log_path, after):
+    return log_path.read_text(errors="replace")[after:]
+
+
+def test_super_key_opens_and_closes_search(session, shell, app):
+    """The Super key, pressed and released on its own: labwc's keybind calls
+    the shell's ToggleSearch over the session bus."""
+    entry, runtime, display = session
+    _, log_path = shell
+    start = len(log_path.read_text(errors="replace"))
+    pressed = as_person(entry, runtime, display, "wtype", "-k", "Super_L")
+    assert pressed.returncode == 0, pressed.stderr
+    assert wait_for(lambda: "search: open" in search_events(log_path, start), 5), \
+        (OUT / "labwc.log").read_text(errors="replace")[-3000:] + search_events(log_path, start)[-3000:]
+    log = search_events(log_path, start)
+    assert "search: toggle asked for on the session bus" in log
+    # Its own surface, on the overlay layer, over everything, taking the
+    # keyboard.
+    assert LAYER_SURFACE.findall(log) == [("3", "mfruit-shell-search")], log[-4000:]
+    assert layer_requests(log, "set_keyboard_interactivity") == {"mfruit-shell-search": 1}
+    assert layer_requests(log, "set_anchor") == {"mfruit-shell-search": 15}
+    time.sleep(0.5)
+    grim(runtime, display, OUT / "search-open.png")
+    # Super again closes it.
+    again = as_person(entry, runtime, display, "wtype", "-k", "Super_L")
+    assert again.returncode == 0, again.stderr
+    assert wait_for(lambda: "search: closed" in search_events(log_path, start), 5), search_events(log_path, start)
+
+
+def test_search_finds_and_starts_an_app_quickly(session, shell, app):
+    """Open search (as the Super key does), type part of a name, Return: the
+    app starts. The shell's part, from the call to the app's start, is timed
+    against 300 ms."""
+    entry, runtime, display = session
+    _, log_path = shell
+    MARKER.unlink(missing_ok=True)
+    start = len(log_path.read_text(errors="replace"))
+    began = time.monotonic()
+    call = as_person(entry, runtime, display, "busctl", "--user", "call", "org.mfruitos.Shell", "/org/mfruitos/Shell",
+                     "org.mfruitos.Shell", "ToggleSearch")
+    called = (time.monotonic() - began) * 1000
+    assert call.returncode == 0, call.stderr
+    assert wait_for(lambda: "search: shown in" in search_events(log_path, start), 5), search_events(log_path, start)
+    typed = as_person(entry, runtime, display, "wtype", "mark")
+    assert typed.returncode == 0, typed.stderr
+    assert wait_for(lambda: 'search: "mark" -> ' in search_events(log_path, start), 5), \
+        search_events(log_path, start)[-4000:]
+    time.sleep(0.5)
+    width, height, rows = grim(runtime, display, OUT / "search.png")
+    # The result's icon, grey for want of a picture, in the card in the
+    # middle of the screen.
+    assert count(rows, GRAY, 30, width // 4, width * 3 // 4, height // 6, height * 2 // 3) > 100
+    entered = as_person(entry, runtime, display, "wtype", "-k", "Return")
+    assert entered.returncode == 0, entered.stderr
+    assert wait_for(MARKER.exists, 5), search_events(log_path, start)[-4000:]
+    assert wait_for(lambda: "search: closed" in search_events(log_path, start), 5)
+    log = search_events(log_path, start)
+    shown = int(re.search(r"search: shown in (\d+) ms", log).group(1))
+    queries = [(query, int(found), float(ms)) for query, found, ms in SEARCH_LOG.findall(log)]
+    # One search a key, as the letters came.
+    assert queries and queries[-1][0] == "mark" and all("mark".startswith(q) for q, _, _ in queries), queries
+    assert queries[-1][1] >= 1, queries
+    started = int(re.search(r"search: started mfruit-marker\.desktop in (\d+) ms", log).group(1))
+    slowest = max(ms for _, _, ms in queries)
+    total = called + shown + slowest + started
+    (OUT / "search-times.json").write_text(json.dumps(
+        {"busctl_call_ms": round(called, 1), "shown_ms": shown, "queries": queries, "started_ms": started,
+         "total_ms": round(total, 1)}, indent=1) + "\n")
+    assert total < 300, (called, shown, queries, started)
 
 
 def test_shell_comes_back_and_apps_survive(session, status, shell, app):

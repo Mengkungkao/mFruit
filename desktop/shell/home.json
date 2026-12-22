@@ -1,0 +1,7 @@
+{
+    "version": 1,
+    "folders": [
+        {"name": "Settings", "categories": ["Settings"]},
+        {"name": "Utilities", "categories": ["System", "Utility"]}
+    ]
+}

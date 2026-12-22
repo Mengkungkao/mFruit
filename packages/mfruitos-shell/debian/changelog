@@ -1,3 +1,20 @@
+mfruitos-shell (0.3) trixie; urgency=medium
+
+  * A home screen on the first screen's background: the installed apps on
+    pages of icons, as many as the screen holds, swiped or turned with the
+    wheel. Press and hold to arrange: drag an app to another place or page,
+    onto an app to make a folder, or into or out of a folder; folders can
+    be renamed. The layout is saved in ~/.config/mfruitos/home.json; the
+    first one comes from /etc/xdg/mfruitos/home.json (folders by category).
+  * Search for apps, on the overlay layer with the keyboard: by name,
+    generic name, keywords, program, category or comment, as you type;
+    arrows and Return, or a tap, start the app. ToggleSearch on
+    org.mfruitos.Shell (session bus) opens and closes it.
+  * Tests: tst_home (the layout and the matching) and Qt Quick tests of the
+    home screen and search.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 23 Dec 2026 12:00:00 +1100
+
 mfruitos-shell (0.2) trixie; urgency=medium
 
   * A status bar along the top of every screen: the time, Wi-Fi or a wired

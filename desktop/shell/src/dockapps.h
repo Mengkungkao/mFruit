@@ -3,9 +3,7 @@
 // says whether the app runs (has a window), how many windows it has and
 // whether one of them has focus.
 //
-// The pinned apps are desktop file IDs in the setting Dock/pinned of
-// ~/.config/mfruitos/shell.conf, or of /etc/xdg/mfruitos/shell.conf when the
-// person has not set them.
+// The pinned apps come from the settings (pinned.h).
 #pragma once
 
 #include <QAbstractListModel>
@@ -55,8 +53,6 @@ public:
     // focus.
     Q_INVOKABLE void activate(int row);
 
-    // The pinned apps when no setting gives them.
-    static QStringList defaultPinned();
 
 Q_SIGNALS:
     void pinnedChanged();

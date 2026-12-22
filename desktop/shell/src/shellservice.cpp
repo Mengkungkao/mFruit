@@ -1,0 +1,51 @@
+#include "shellservice.h"
+#include "logging.h"
+
+#include <QCoreApplication>
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QJSEngine>
+
+using namespace Qt::StringLiterals;
+
+namespace {
+const QString serviceName = u"org.mfruitos.Shell"_s;
+const QString objectPath = u"/org/mfruitos/Shell"_s;
+} // namespace
+
+ShellService::ShellService(QObject *parent)
+    : QObject(parent)
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
+        qCWarning(lcSearch) << "no session bus: Super will not open search -" << bus.lastError().message();
+        return;
+    }
+    if (!bus.registerObject(objectPath, this, QDBusConnection::ExportScriptableSlots)) {
+        qCWarning(lcSearch) << "cannot put the shell on the session bus at" << objectPath;
+        return;
+    }
+    const auto reply = bus.interface()->registerService(serviceName,
+                                                        QDBusConnectionInterface::ReplaceExistingService,
+                                                        QDBusConnectionInterface::AllowReplacement);
+    if (!reply.isValid() || reply.value() != QDBusConnectionInterface::ServiceRegistered) {
+        qCWarning(lcSearch) << "cannot take the name" << serviceName << "on the session bus -"
+                            << reply.error().message();
+        return;
+    }
+    m_registered = true;
+    qCDebug(lcSearch) << "search: on the session bus as" << serviceName;
+}
+
+ShellService *ShellService::create(QQmlEngine *, QJSEngine *)
+{
+    static ShellService *service = new ShellService(QCoreApplication::instance());
+    QJSEngine::setObjectOwnership(service, QJSEngine::CppOwnership);
+    return service;
+}
+
+void ShellService::ToggleSearch()
+{
+    qCDebug(lcSearch) << "search: toggle asked for on the session bus";
+    Q_EMIT toggleSearchRequested();
+}

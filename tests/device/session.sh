@@ -1,7 +1,7 @@
 #!/bin/sh
 # Device test for the mFruit OS session: boot -> login screen -> labwc
-# session with the shell (the background, the status bar and the dock), and
-# the shell comes back when it is killed. Over SSH, with a screen and a
+# session with the shell (the background, the status bar, the dock, the home
+# screen and search), and the shell comes back when it is killed. Over SSH, with a screen and a
 # keyboard on the Pi:
 #
 #   tests/device/session.sh <user>@<address>
@@ -11,7 +11,9 @@
 # the graphical target the default. Then run this. It checks that the Pi
 # booted to the login screen, asks you to log in on the Pi's own screen as
 # <user> and to say what you see, then checks the session: labwc, the
-# session's systemd target and the shell. It starts an app in the session,
+# session's systemd target and the shell. It asks you to arrange the home
+# screen and to find and start an app with search (the Super key), and times
+# search from the shell's messages against 300 ms. It starts an app in the session,
 # kills the shell twice (SIGTERM, then SIGKILL) and checks that each time the
 # shell has drawn its background, status bar and dock again within 3 seconds
 # and that the app is still running. <user> reads the shell's log in the system journal, as
@@ -149,6 +151,71 @@ if ask "Is there a dock along the bottom, in the middle (it may be empty if none
 else
 	fail "you do not see the dock"
 fi
+
+say "== The home screen and search"
+# The shell's home screen and search messages, with their times: on for
+# this part only.
+on_pi systemctl --user set-environment \
+	"QT_LOGGING_RULES=mfruit.shell.search.debug=true;mfruit.shell.home.debug=true" >>"$log" 2>&1 || true
+on_pi systemctl --user restart mfruit-shell.service >>"$log" 2>&1 || true
+sleep 3
+since=$(on_pi date +%s)
+if ask "Does the home screen show the installed apps as icons, with a Search pill under them?"; then
+	pass "you see the home screen"
+else
+	fail "you do not see the home screen"
+fi
+if ask "Press and hold an app until the icons jiggle, drag it onto another app, let go, then tap Done. Did the two go into a folder?"; then
+	pass "dragging an app onto another made a folder"
+else
+	fail "dragging an app onto another did not make a folder"
+fi
+if on_pi test -s .config/mfruitos/home.json; then
+	pass "the home screen's layout was saved in ~/.config/mfruitos/home.json"
+else
+	fail "the home screen's layout was not saved"
+fi
+if ask "Press and release the Super key on its own. Did search open, ready to type in?"; then
+	pass "the Super key opens search"
+else
+	fail "the Super key does not open search"
+fi
+if ask "Type the first letters of an app (thon for Thonny, say) and press Return. Did search close and the app open?"; then
+	pass "search found and started the app"
+else
+	fail "search did not find and start the app"
+fi
+# What the Super key adds before the shell: labwc runs busctl, which calls
+# the shell. Timed on the Pi (search opens and closes again).
+call=$(on_pi sh -s <<'EOF'
+ms() { echo $(($(date +%s%N) / 1000000)); }
+toggle() { busctl --user call org.mfruitos.Shell /org/mfruitos/Shell org.mfruitos.Shell ToggleSearch; }
+start=$(ms)
+toggle && echo $(($(ms) - start))
+sleep 1
+toggle
+EOF
+) || call=-
+times=$(on_pi journalctl -b --user-unit=mfruit-shell.service --since "@$since" -o cat --no-pager |
+	grep -E 'search: (shown in|"|started)' || true)
+echo "$times" >>"$log"
+shown=$(echo "$times" | sed -n 's/.*search: shown in \([0-9]*\) ms.*/\1/p' | head -1)
+slowest=$(echo "$times" | sed -n 's/.*apps in \([0-9.]*\) ms.*/\1/p' | sort -n | tail -1)
+started=$(echo "$times" | sed -n 's/.*search: started .* in \([0-9]*\) ms.*/\1/p' | tail -1)
+if [ -n "$shown" ] && [ -n "$slowest" ] && [ -n "$started" ] && [ "${call:--}" != - ]; then
+	total=$(echo "$call $shown $slowest $started" | awk '{ printf "%d", $1 + $2 + $3 + $4 + 0.5 }')
+	detail="busctl $call ms, shown in $shown ms, slowest search $slowest ms, app started in $started ms"
+	if [ "$total" -lt 300 ]; then
+		pass "search: from the Super key to the app started, the shell took $total ms ($detail)"
+	else
+		fail "search took $total ms, over 300 ms ($detail)"
+	fi
+else
+	fail "no search times in the shell's journal (busctl: ${call:--} ms)"
+fi
+on_pi systemctl --user unset-environment QT_LOGGING_RULES >>"$log" 2>&1 || true
+on_pi journalctl -b --user-unit=mfruit-shell.service --since "@$since" --no-pager >"$out/home-search-journal.txt" \
+	2>&1 || true
 
 say "== An app, and the shell killed"
 # An app in the session, outside the shell's service, as the shell will

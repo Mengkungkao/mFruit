@@ -1,10 +1,10 @@
 #include "dockapps.h"
 #include "apps.h"
 #include "logging.h"
+#include "pinned.h"
 #include "windows.h"
 
 #include <QJSEngine>
-#include <QSettings>
 #include <QTimer>
 
 using namespace Qt::StringLiterals;
@@ -29,28 +29,9 @@ DockApps *DockApps::create(QQmlEngine *, QJSEngine *)
     return dock;
 }
 
-QStringList DockApps::defaultPinned()
-{
-    // Raspberry Pi OS's own apps first; the dock leaves out the ones that are
-    // not installed.
-    return {
-        u"pcmanfm.desktop"_s, u"chromium.desktop"_s, u"chromium-browser.desktop"_s, u"firefox-esr.desktop"_s,
-        u"lxterminal.desktop"_s, u"org.thonny.Thonny.desktop"_s, u"thonny.desktop"_s, u"geany.desktop"_s,
-        u"mousepad.desktop"_s,
-    };
-}
-
 void DockApps::readSettings()
 {
-    // ~/.config/mfruitos/shell.conf, then /etc/xdg/mfruitos/shell.conf (the
-    // native format's names: IniFormat would read shell.ini).
-    QSettings settings(u"mfruitos"_s, u"shell"_s);
-    const QVariant value = settings.value(u"Dock/pinned"_s);
-    QStringList pinned = value.isValid() ? value.toStringList() : defaultPinned();
-    for (QString &id : pinned)
-        id = id.trimmed();
-    pinned.removeAll(QString());
-    pinned.removeDuplicates();
+    const QStringList pinned = Pinned::apps();
     if (pinned != m_pinned) {
         m_pinned = pinned;
         Q_EMIT pinnedChanged();

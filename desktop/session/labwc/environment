@@ -1,0 +1,9 @@
+# mFruit OS: the environment of the session and of every app in it. A line
+# in ~/.config/labwc/environment wins over one here.
+
+# Qt apps take their look from the GTK theme (mFruit), as GTK apps do.
+QT_QPA_PLATFORMTHEME=gtk3
+
+# The pointer, from the Adwaita icon theme.
+XCURSOR_THEME=Adwaita
+XCURSOR_SIZE=24

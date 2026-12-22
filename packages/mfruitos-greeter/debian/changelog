@@ -1,0 +1,7 @@
+mfruitos-greeter (0.1) trixie; urgency=medium
+
+  * Initial release: the MFruit.Greeter QML module (a greetd client, the
+    list of people, power through logind, the login screen), run by greetd
+    in cage.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 22 Dec 2026 18:00:00 +1100

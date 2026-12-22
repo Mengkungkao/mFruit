@@ -1,0 +1,8 @@
+# mFruit OS: run by labwc when the session starts, after it has handed
+# WAYLAND_DISPLAY to systemd. The shell and the session's other services are
+# systemd user units pulled in by mfruitos-session.target.
+
+# Apps that systemd starts for the session (the shell will launch apps that
+# way) take the session's look too; labwc hands over only its own variables.
+systemctl --user import-environment QT_QPA_PLATFORMTHEME
+systemctl --user --no-block start mfruitos-session.target

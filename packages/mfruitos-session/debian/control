@@ -1,0 +1,31 @@
+Source: mfruitos-session
+Section: x11
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-session
+Architecture: all
+Depends: dbus-user-session,
+         labwc,
+         mfruitos-desktop-theme,
+         mfruitos-shell,
+         qt5-gtk-platformtheme,
+         qt6-gtk-platformtheme,
+         xwayland,
+         ${misc:Depends}
+Description: mFruit OS desktop session
+ The mFruit OS desktop session: the labwc Wayland compositor with the mFruit
+ OS configuration in /etc/xdg/labwc/, and the shell (mfruitos-shell) as a
+ systemd user service that comes back if it crashes. mfruitos-greeter starts
+ it for the person who logs in.
+ .
+ Apps open maximised but stay normal windows that can be restored, moved and
+ resized. X11 apps run through Xwayland. Qt apps take their look from the GTK
+ theme, as GTK apps do (mfruitos-desktop-theme).
+ .
+ labwc runs with --merge-config, so a person's own files in ~/.config/labwc/
+ add to the mFruit OS ones and win where they differ.

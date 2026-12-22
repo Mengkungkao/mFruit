@@ -1,0 +1,49 @@
+Source: mfruitos-greeter
+Section: x11
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake,
+               qml6-module-qtcore,
+               qml6-module-qtqml-models,
+               qml6-module-qtquick,
+               qml6-module-qtquick-effects,
+               qml6-module-qtquick-shapes,
+               qml6-module-qtquick-templates,
+               qml6-module-qtquick-window,
+               qt6-base-dev,
+               qt6-declarative-dev,
+               qt6-declarative-dev-tools
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-greeter
+Architecture: any
+Depends: cage,
+         fonts-inter,
+         greetd,
+         mfruitos-session,
+         mfruitos-theme (>= 0.2),
+         qml-qt6,
+         qml6-module-qtcore,
+         qml6-module-qtqml-models,
+         qml6-module-qtquick,
+         qml6-module-qtquick-templates,
+         qml6-module-qtquick-window,
+         qt6-wayland,
+         ${misc:Depends},
+         ${shlibs:Depends}
+Description: mFruit OS login screen for greetd
+ The mFruit OS login screen: the time and date, the people who can log in,
+ a password field, and Restart and Shut Down. It logs in through greetd and
+ starts the mFruit OS session (mfruitos-session).
+ .
+ greetd runs it as its own unprivileged user, inside cage, a compositor that
+ shows one app on the whole screen and nothing else. The keyboard layout is
+ the one Raspberry Pi's tools set in /etc/default/keyboard. Restart and Shut
+ Down go through systemd-logind and polkit.
+ .
+ Installing it makes the system start to the graphical target, so it boots
+ to the login screen; raspi-config's console boot option turns that off
+ again.

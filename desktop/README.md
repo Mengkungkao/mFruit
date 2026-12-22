@@ -6,5 +6,18 @@ The mFruit OS desktop: shell, panels and session, in Qt 6 and QML.
 |---|---|
 | [themes/MFruit](themes/MFruit/README.md) | The design tokens and components, as the QML module `MFruit` |
 | [gallery](gallery/README.md) | `mfruit-gallery`, which shows every token and component |
+| [themes/system](themes/system/README.md) | The labwc, GTK 3 and icon themes made from the tokens, for apps not written with `MFruit` |
+| [greeter](greeter/README.md) | The login screen, for greetd |
+| [session](session/README.md) | `mfruitos-session`: labwc with the mFruit OS configuration, and the shell as a systemd user service |
+| [shell](shell/README.md) | `mfruit-shell`: the desktop's own surfaces, as layer-shell surfaces |
 
-Both are packaged as [`mfruitos-theme`](../packages/mfruitos-theme/README.md).
+| Package | Folders |
+|---|---|
+| [`mfruitos-theme`](../packages/mfruitos-theme/README.md) | `themes/MFruit`, `gallery` |
+| [`mfruitos-desktop-theme`](../packages/mfruitos-desktop-theme/README.md) | `themes/system` |
+| [`mfruitos-greeter`](../packages/mfruitos-greeter/README.md) | `greeter` |
+| [`mfruitos-session`](../packages/mfruitos-session/README.md) | `session` |
+| [`mfruitos-shell`](../packages/mfruitos-shell/README.md) | `shell` |
+
+At boot greetd shows the login screen; it starts `mfruitos-session` for the
+person who logs in, and the session starts the shell.

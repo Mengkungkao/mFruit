@@ -1,0 +1,37 @@
+#!/bin/sh
+# mfruitos-session: the mFruit OS desktop session. greetd starts it for the
+# person who logged in (mfruitos-greeter); it runs labwc with the mFruit OS
+# configuration in /etc/xdg/labwc/, whose autostart starts the shell and the
+# rest of the session through systemd (mfruitos-session.target). The session
+# ends when labwc does. See mfruitos-session(1).
+#
+# MFRUITOS_KEYBOARD_FILE reads another file than /etc/default/keyboard, for
+# tests.
+set -eu
+
+export XDG_CURRENT_DESKTOP=mFruit:wlroots
+export XDG_SESSION_DESKTOP=mfruitos
+export XDG_SESSION_TYPE=wayland
+
+# The keyboard layout that Raspberry Pi's tools set (raspi-config, Imager).
+# ~/.config/labwc/environment can still choose another.
+keyboard=${MFRUITOS_KEYBOARD_FILE:-/etc/default/keyboard}
+if [ -r "$keyboard" ]; then
+	# shellcheck source=/dev/null
+	. "$keyboard"
+fi
+if [ -n "${XKBMODEL:-}" ]; then export XKB_DEFAULT_MODEL="$XKBMODEL"; fi
+if [ -n "${XKBLAYOUT:-}" ]; then export XKB_DEFAULT_LAYOUT="$XKBLAYOUT"; fi
+if [ -n "${XKBVARIANT:-}" ]; then export XKB_DEFAULT_VARIANT="$XKBVARIANT"; fi
+if [ -n "${XKBOPTIONS:-}" ]; then export XKB_DEFAULT_OPTIONS="$XKBOPTIONS"; fi
+
+# labwc hands WAYLAND_DISPLAY and the rest to systemd and D-Bus only when it
+# knows the session bus, which the systemd user manager runs here.
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -S "${XDG_RUNTIME_DIR:-/nonexistent}/bus" ]; then
+	export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+fi
+
+# --merge-config: the mFruit OS files in /etc/xdg/labwc/ first, then the
+# person's own in ~/.config/labwc/, which add to them and win where they
+# differ.
+exec labwc --merge-config

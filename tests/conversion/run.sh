@@ -12,11 +12,7 @@
 set -eu
 
 top=$(cd "$(dirname "$0")/../.." && pwd)
-# shellcheck source=tests/conversion/raspios.env
-. "$top/tests/conversion/raspios.env"
-tag=mfruitos-raspios-lite:$date
 build_image=${IMAGE:-mfruitos-build}
-cache=$top/build/cache/raspios
 work=$top/build/out/conversion
 
 for package in mfruitos-keyring mfruitos-archive mfruitos-branding mfruitos-minimal \
@@ -31,25 +27,9 @@ if [ -e "$work" ]; then
 	chmod -R u+w "$work"
 	rm -r "$work"
 fi
-mkdir -p "$work" "$cache"
+mkdir -p "$work"
 
-echo "== Raspberry Pi OS Lite image"
-if ! echo "$sha256  $cache/$image" | sha256sum --check --quiet >/dev/null 2>&1; then
-	curl -fsSL -o "$cache/$image.partial" "$url"
-	mv "$cache/$image.partial" "$cache/$image"
-	echo "$sha256  $cache/$image" | sha256sum --check --quiet
-fi
-if ! docker image inspect "$tag" >/dev/null 2>&1; then
-	xz -dc "$cache/$image" >"$work/raspios.img"
-	start=$(sfdisk --json "$work/raspios.img" |
-		python3 -c 'import json, sys; print(json.load(sys.stdin)["partitiontable"]["partitions"][1]["start"])')
-	mkdir "$work/root"
-	sudo mount -o ro,loop,offset=$((start * 512)) "$work/raspios.img" "$work/root"
-	sudo tar -C "$work/root" --numeric-owner -cf - . | docker import - "$tag"
-	sudo umount "$work/root"
-	rmdir "$work/root"
-	rm "$work/raspios.img"
-fi
+tag=$("$top/tests/conversion/raspios-image.sh")
 
 echo "== Test archive"
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$top":/src -w /src \

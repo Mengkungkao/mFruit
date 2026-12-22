@@ -1,0 +1,58 @@
+# mFruit OS login screen
+
+`mfruitos-greeter`: the time and date, the people who can log in, a password
+field, and Restart and Shut Down, in the MFruit design (dark). It is a
+[greetd](https://git.sr.ht/~kennylevinsen/greetd) greeter.
+
+| File | What |
+|---|---|
+| `src/` | The QML module `MFruit.Greeter`, in C++: `GreetdClient` (greetd's JSON protocol on its socket), `UserModel` (the people who can log in, from the password database and `/etc/login.defs`) and `Power` (Restart and Shut Down through systemd-logind) |
+| `qml/LoginScreen.qml`, `qml/PasswordField.qml` | The login screen, also in `MFruit.Greeter` |
+| `Main.qml` | The window, run by Qt's `qml` tool; `mfruitos-greeter` starts it |
+| `greeter-session` | What greetd runs as `_greetd`: the keyboard layout from `/etc/default/keyboard`, then `cage -s -d -- mfruitos-greeter` |
+| `greetd/` | `/etc/greetd/mfruitos.toml` and the drop-in that makes `greetd.service` read it |
+| `systemd/mfruitos-boot-to-desktop.service`, `boot-to-desktop` | Make the graphical target the default once, after Raspberry Pi's first-boot setup |
+
+## How a login goes
+
+1. At boot, greetd (`display-manager.service`) runs `greeter-session` as
+   `_greetd` on virtual terminal 7. It starts cage, a Wayland compositor that
+   shows one app on the whole screen and nothing else, with the greeter in it.
+2. The greeter asks greetd to log the chosen person in
+   (`create_session`). PAM's questions come back: the password typed is the
+   answer to the first secret one, and PAM's other messages are shown.
+3. When PAM accepts, the greeter asks greetd to start `mfruitos-session`
+   (`start_session`) with `XDG_SESSION_TYPE=wayland`,
+   `XDG_SESSION_DESKTOP=mfruitos` and `XDG_CURRENT_DESKTOP=mFruit:wlroots`,
+   and quits. greetd starts the session once cage has gone.
+4. A wrong password shakes the field (not with Reduce Motion) and says so.
+
+The person who logged in last comes first next time
+(`/var/lib/greetd/.config/mfruitos-greeter.conf`).
+
+## Booting to it
+
+Raspberry Pi's first-boot user setup (`userconf`, run by cloud-init for
+Imager's settings or by `userconfig.service` on the console) makes the
+console the default target unless lightdm is enabled, and mFruit OS does not
+use lightdm. So `mfruitos-boot-to-desktop.service` runs at each boot until it
+has, once, after that setup: it makes `graphical.target` the default, starts
+it, and leaves `/var/lib/mfruitos-greeter/boot-to-desktop`.
+
+After that, `raspi-config`'s console boot option (B1 or B2) stays. Its
+desktop options (B3, B4) ask for lightdm and do nothing; to boot to the
+login screen again run `sudo systemctl set-default graphical.target`.
+
+## Build and run from here
+
+The module is C++ and QML, built with CMake against Qt 6.8:
+
+```sh
+cmake -S desktop/greeter -B build/greeter && cmake --build build/greeter
+```
+
+`build/greeter/qml/` then holds `MFruit/Greeter`. With
+`-DMFRUITOS_QML_IMPORT_PATH=desktop/themes` (the directory that holds the
+MFruit module), `ctest` in the build directory lints every QML file and fails
+on any warning; the package build does that. The tests drive the login
+screen with a stand-in greetd; see [tests/test_greeter.py](../../tests/test_greeter.py).

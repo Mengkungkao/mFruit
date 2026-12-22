@@ -1,0 +1,77 @@
+.TH MFRUITOS-GREETER 1 2026-12-22 "mFruit OS" "mFruit OS"
+.SH NAME
+mfruitos-greeter \- the mFruit OS login screen
+.SH SYNOPSIS
+.B mfruitos-greeter
+.SH DESCRIPTION
+.B mfruitos-greeter
+is the mFruit OS login screen: the time and date, the people who can log in,
+a password field, and Restart and Shut Down. It is a client of
+.BR greetd (1):
+it asks greetd to log the chosen person in, shows what PAM asks or says, and
+once the password is accepted asks greetd to start the mFruit OS session,
+.BR mfruitos\-session (1),
+then quits.
+.PP
+greetd runs it as its own user,
+.IR _greetd ,
+through
+.IR /usr/libexec/mfruitos\-greeter/greeter\-session ,
+which starts it inside
+.BR cage (1),
+a Wayland compositor that shows one app on the whole screen and nothing
+else. That script takes the keyboard layout from
+.IR /etc/default/keyboard ,
+the file Raspberry Pi's tools write.
+.PP
+The people listed are those with a user ID between
+.B UID_MIN
+and
+.B UID_MAX
+of
+.I /etc/login.defs
+and a login shell. With nobody to list it asks for a user name. The person
+who logged in last comes first.
+.PP
+Restart and Shut Down ask
+.BR systemd\-logind (8),
+which asks polkit whether the greeter may.
+.SH FILES
+.TP
+.I /etc/greetd/mfruitos.toml
+greetd's configuration for the mFruit OS login screen. A drop-in for
+.I greetd.service
+makes greetd read it instead of
+.IR /etc/greetd/config.toml .
+.TP
+.I /var/lib/greetd/.config/mfruitos\-greeter.conf
+Who logged in last.
+.TP
+.I /var/lib/mfruitos\-greeter/boot\-to\-desktop
+Left by
+.I mfruitos\-boot\-to\-desktop.service
+once it has made the graphical target, and so the login screen, the default
+after Raspberry Pi's first-boot setup. While it exists the service does not
+run again, so a console boot chosen with
+.B raspi\-config
+stays.
+.SH ENVIRONMENT
+.TP
+.B GREETD_SOCK
+greetd's socket. greetd sets it.
+.TP
+.B MFRUITOS_GREETER_DIR
+Run the login screen from this directory instead of
+.IR /usr/share/mfruitos\-greeter .
+.TP
+.B MFRUIT_QML_IMPORT
+A directory of QML modules to use before the installed ones.
+.TP
+.B MFRUIT_QML
+The QML runtime to use instead of
+.IR /usr/lib/qt6/bin/qml .
+.SH SEE ALSO
+.BR greetd (1),
+.BR greetd (5),
+.BR cage (1),
+.BR mfruitos\-session (1)

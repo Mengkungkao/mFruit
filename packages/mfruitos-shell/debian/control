@@ -1,0 +1,38 @@
+Source: mfruitos-shell
+Section: x11
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               qml6-module-org-kde-layershell,
+               qml6-module-qtquick,
+               qml6-module-qtquick-effects,
+               qml6-module-qtquick-shapes,
+               qml6-module-qtquick-templates,
+               qml6-module-qtquick-window,
+               qt6-declarative-dev-tools
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-shell
+Architecture: all
+Depends: mfruitos-theme (>= 0.2),
+         qml-qt6,
+         qml6-module-org-kde-layershell,
+         qml6-module-qtquick,
+         qml6-module-qtquick-window,
+         qt6-wayland,
+         ${misc:Depends}
+Description: mFruit OS shell
+ The parts of the mFruit OS desktop that are not apps, drawn in QML with the
+ MFruit design tokens. For now that is the desktop background on every
+ screen, with the time and date: the status bar, dock, home screen, search,
+ app switcher, Control Centre and notifications come next.
+ .
+ It draws them as layer-shell surfaces (wlr-layer-shell, through
+ LayerShellQt), so the compositor keeps them in their own layers, never
+ among app windows and never in the window switcher.
+ .
+ It runs as the systemd user service mfruit-shell.service in the mFruit OS
+ session (mfruitos-session), which starts it again if it crashes or is
+ killed. Apps keep running meanwhile.

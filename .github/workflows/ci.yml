@@ -65,3 +65,15 @@ jobs:
 
       - name: Conversion test on Raspberry Pi OS Lite
         run: tests/conversion/run.sh
+
+      - name: Session test on Raspberry Pi OS Lite
+        if: ${{ !cancelled() }}
+        run: tests/session/run.sh
+
+      - name: Upload the session test's pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: session-test
+          path: build/out/session-test/
+          if-no-files-found: ignore

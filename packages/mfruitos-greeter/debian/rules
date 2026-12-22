@@ -1,0 +1,14 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@ --buildsystem=cmake --sourcedirectory=greeter
+
+# MFruit/ is a link to the MFruit module, which the greeter imports: with it,
+# the build's tests lint every QML file and fail on any warning.
+override_dh_auto_configure:
+	dh_auto_configure -- -DMFRUITOS_QML_IMPORT_PATH=$(CURDIR)
+
+# mfruitos-boot-to-desktop does its work at the next boot, after Raspberry
+# Pi's first-boot user setup, not when the package is installed.
+override_dh_installsystemd:
+	dh_installsystemd --no-start

@@ -1,0 +1,33 @@
+#!/bin/sh
+# The session test, inside a container made from the Raspberry Pi OS Lite
+# image; tests/session/run.sh starts it as root, with the repository at /src
+# (read-only) and the place for pictures at /out. It installs the built
+# packages with apt, from Raspberry Pi OS's own sources (Debian and
+# archive.raspberrypi.com) for everything else, and runs the tests.
+set -eu
+
+export DEBIAN_FRONTEND=noninteractive PYTHONDONTWRITEBYTECODE=1
+# The pictures and logs go back to the user who ran run.sh, however this ends.
+trap 'chown -R "$HOST_UID:$HOST_GID" /out' EXIT
+
+# apt reads local packages as its sandbox user.
+mkdir -p /tmp/debs
+for package in mfruitos-theme mfruitos-desktop-theme mfruitos-shell mfruitos-session \
+	mfruitos-greeter; do
+	cp /src/build/out/"$package"/*.deb /tmp/debs/
+done
+chmod -R a+rX /tmp/debs
+
+apt-get update -q
+apt-get install -y -q --no-install-recommends /tmp/debs/*.deb
+# What the tests use: pytest, grim for pictures, fontconfig's fc-match,
+# gsettings, GTK 3 for Python.
+apt-get install -y -q --no-install-recommends python3-pytest grim fontconfig \
+	libglib2.0-bin python3-gi gir1.2-gtk-3.0
+dpkg-query -W -f '${Package} ${Version}\n' labwc cage greetd qml-qt6 \
+	qml6-module-org-kde-layershell mfruitos-greeter mfruitos-session mfruitos-shell \
+	mfruitos-desktop-theme mfruitos-theme
+
+cd /src
+MFRUITOS_SESSION_TEST=1 MFRUITOS_TEST_OUT=/out python3 -m pytest -q -rs -p no:cacheprovider \
+	tests/test_session_dpkg.py tests/test_greeter.py

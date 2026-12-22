@@ -1,0 +1,33 @@
+.TH MFRUIT-SHELL 1 2026-12-22 "mFruit OS" "mFruit OS"
+.SH NAME
+mfruit-shell \- the mFruit OS shell
+.SH SYNOPSIS
+.B mfruit-shell
+.SH DESCRIPTION
+.B mfruit-shell
+draws the parts of the mFruit OS desktop that are not apps. For now that is
+the desktop background on every screen, with the time and date. It draws
+them as layer-shell surfaces, which the compositor keeps in their own layers,
+never under or among app windows and never in the window switcher.
+.PP
+In the desktop session the systemd user service
+.I mfruit\-shell.service
+runs it, started by
+.IR mfruitos\-session.target .
+If it crashes or is killed, systemd starts it again within a second; apps
+keep running.
+.SH ENVIRONMENT
+.TP
+.B MFRUIT_SHELL_DIR
+Run the shell from this directory instead of
+.IR /usr/share/mfruitos\-shell .
+.TP
+.B MFRUIT_QML_IMPORT
+A directory of QML modules to use before the installed ones.
+.TP
+.B MFRUIT_QML
+The QML runtime to use instead of
+.IR /usr/lib/qt6/bin/qml .
+.SH SEE ALSO
+.BR mfruitos\-session (1),
+.BR labwc (1)

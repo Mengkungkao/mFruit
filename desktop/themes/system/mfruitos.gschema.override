@@ -1,0 +1,13 @@
+# mFruit OS: what GTK apps (and Qt apps, through Qt's GTK platform theme)
+# look like unless the person chooses otherwise.
+[org.gnome.desktop.interface]
+gtk-theme='mFruit'
+icon-theme='mFruit'
+cursor-theme='Adwaita'
+cursor-size=24
+font-name='Inter 11'
+document-font-name='Inter 11'
+
+[org.gnome.desktop.wm.preferences]
+button-layout=':minimize,maximize,close'
+titlebar-font='Inter Semi-Bold 11'

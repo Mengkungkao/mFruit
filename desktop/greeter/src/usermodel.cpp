@@ -1,0 +1,164 @@
+#include "usermodel.h"
+
+#include <QFile>
+#include <QRegularExpression>
+#include <QTextStream>
+#include <algorithm>
+#include <pwd.h>
+
+namespace
+{
+struct Account {
+    QString name;
+    uint uid = 0;
+    QString gecos;
+    QString shell;
+};
+
+QString initialsOf(const QString &realName)
+{
+    const QStringList words = realName.split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
+    QString initials;
+    for (const QString &word : words) {
+        if (initials.size() == 2)
+            break;
+        initials.append(word.at(0).toUpper());
+    }
+    return initials.isEmpty() ? QStringLiteral("?") : initials;
+}
+
+bool isLoginShell(const QString &shell)
+{
+    return !shell.isEmpty() && !shell.endsWith(QLatin1String("/nologin")) && !shell.endsWith(QLatin1String("/false"));
+}
+} // namespace
+
+UserModel::UserModel(QObject *parent)
+    : QAbstractListModel(parent)
+{
+    reload();
+}
+
+void UserModel::setPasswdFile(const QString &file)
+{
+    if (file == m_passwdFile)
+        return;
+    m_passwdFile = file;
+    Q_EMIT sourceChanged();
+    reload();
+}
+
+void UserModel::setLoginDefsFile(const QString &file)
+{
+    if (file == m_loginDefsFile)
+        return;
+    m_loginDefsFile = file;
+    Q_EMIT sourceChanged();
+    reload();
+}
+
+void UserModel::reload()
+{
+    uint uidMin = 1000;
+    uint uidMax = 60000;
+    QFile defs(m_loginDefsFile);
+    if (defs.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        QTextStream in(&defs);
+        static const QRegularExpression setting(QStringLiteral("^\\s*(UID_MIN|UID_MAX)\\s+(\\d+)"));
+        while (!in.atEnd()) {
+            const QRegularExpressionMatch match = setting.match(in.readLine());
+            if (!match.hasMatch())
+                continue;
+            (match.captured(1) == QLatin1String("UID_MIN") ? uidMin : uidMax) = match.captured(2).toUInt();
+        }
+    }
+
+    QVector<Account> accounts;
+    if (m_passwdFile.isEmpty()) {
+        setpwent();
+        while (const passwd *entry = getpwent())
+            accounts.append({QString::fromLocal8Bit(entry->pw_name), uint(entry->pw_uid),
+                             QString::fromLocal8Bit(entry->pw_gecos), QString::fromLocal8Bit(entry->pw_shell)});
+        endpwent();
+    } else {
+        QFile file(m_passwdFile);
+        if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            QTextStream in(&file);
+            while (!in.atEnd()) {
+                const QStringList fields = in.readLine().split(QLatin1Char(':'));
+                if (fields.size() >= 7)
+                    accounts.append({fields[0], fields[2].toUInt(), fields[4], fields[6]});
+            }
+        }
+    }
+
+    QVector<User> users;
+    for (const Account &account : std::as_const(accounts)) {
+        if (account.uid < uidMin || account.uid > uidMax || !isLoginShell(account.shell))
+            continue;
+        QString realName = account.gecos.section(QLatin1Char(','), 0, 0).trimmed();
+        if (realName.isEmpty())
+            realName = account.name;
+        users.append({account.name, realName, initialsOf(realName)});
+    }
+    std::sort(users.begin(), users.end(), [](const User &a, const User &b) {
+        return a.realName.localeAwareCompare(b.realName) < 0;
+    });
+
+    const bool countChanges = users.size() != m_users.size();
+    beginResetModel();
+    m_users = users;
+    endResetModel();
+    if (countChanges)
+        Q_EMIT countChanged();
+}
+
+int UserModel::rowCount(const QModelIndex &parent) const
+{
+    return parent.isValid() ? 0 : int(m_users.size());
+}
+
+QVariant UserModel::data(const QModelIndex &index, int role) const
+{
+    if (!index.isValid() || index.row() >= m_users.size())
+        return {};
+    const User &user = m_users.at(index.row());
+    switch (role) {
+    case NameRole:
+        return user.name;
+    case Qt::DisplayRole:
+    case RealNameRole:
+        return user.realName;
+    case InitialsRole:
+        return user.initials;
+    }
+    return {};
+}
+
+QHash<int, QByteArray> UserModel::roleNames() const
+{
+    return {{NameRole, "name"}, {RealNameRole, "realName"}, {InitialsRole, "initials"}};
+}
+
+int UserModel::indexOf(const QString &name) const
+{
+    for (int row = 0; row < m_users.size(); ++row)
+        if (m_users.at(row).name == name)
+            return row;
+    return -1;
+}
+
+QString UserModel::nameAt(int row) const
+{
+    return row >= 0 && row < m_users.size() ? m_users.at(row).name : QString();
+}
+
+QString UserModel::realNameAt(int row) const
+{
+    return row >= 0 && row < m_users.size() ? m_users.at(row).realName : QString();
+}
+
+QString UserModel::initialsAt(int row) const
+{
+    return row >= 0 && row < m_users.size() ? m_users.at(row).initials : QString();
+}

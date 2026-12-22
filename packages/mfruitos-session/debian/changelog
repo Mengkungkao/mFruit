@@ -1,0 +1,8 @@
+mfruitos-session (0.1) trixie; urgency=medium
+
+  * Initial release: mfruitos-session runs labwc with the mFruit OS
+    configuration in /etc/xdg/labwc/ (maximised apps, the mFruit theme,
+    Inter); its autostart starts mfruitos-session.target, which runs the
+    shell as a systemd user service.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 22 Dec 2026 18:00:00 +1100

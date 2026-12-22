@@ -1,0 +1,64 @@
+# mFruit OS desktop session
+
+`mfruitos-session` and the configuration it runs: the
+[labwc](https://labwc.github.io/) Wayland compositor with the mFruit OS
+settings, and the shell as a systemd user service.
+
+| File | Installed as |
+|---|---|
+| `mfruitos-session` | `/usr/bin/mfruitos-session`: the session's environment and keyboard layout, then `labwc --merge-config` |
+| `labwc/rc.xml` | `/etc/xdg/labwc/rc.xml`: the mFruit theme and Inter, title bar buttons, apps open maximised, Super+Escape for the menu |
+| `labwc/menu.xml` | `/etc/xdg/labwc/menu.xml`: the window menu, and Log Out |
+| `labwc/environment` | `/etc/xdg/labwc/environment`: Qt apps follow the GTK theme; the Adwaita pointer |
+| `labwc/autostart`, `labwc/shutdown` | `/etc/xdg/labwc/`: start and stop `mfruitos-session.target` |
+| `systemd/mfruitos-session.target` | `/usr/lib/systemd/user/`: binds `graphical-session.target` and wants `mfruit-shell.service` |
+| `mfruitos.desktop` | `/usr/share/wayland-sessions/`: the session, for display managers that list sessions |
+
+## How it starts
+
+1. greetd runs `mfruitos-session` for the person who logged in, in a logind
+   session with the systemd user manager and its D-Bus session bus.
+2. `mfruitos-session` sets `XDG_CURRENT_DESKTOP=mFruit:wlroots`, takes the
+   keyboard layout from `/etc/default/keyboard` (the file `raspi-config` and
+   Imager write) and runs labwc.
+3. labwc hands `WAYLAND_DISPLAY` and its other variables to systemd and
+   D-Bus, then runs `autostart`, which starts `mfruitos-session.target`.
+4. The target pulls in `graphical-session.target` and
+   `mfruit-shell.service`. The shell draws as layer-shell surfaces, so it
+   stays out of the window stack and the window switcher.
+5. Log Out (Super+Escape) ends labwc; `shutdown` first stops
+   `graphical-session.target`, and the shell with it.
+
+## The shell comes back
+
+`mfruit-shell.service` has `Restart=on-failure` and counts a plain kill as a
+failure too, so a shell that crashes or is killed is back in half a second.
+Apps keep running: labwc, not the shell, holds their windows, and apps do not
+run inside the shell's service.
+
+## Apps open maximised
+
+A window rule maximises every window of type `normal` when it first maps.
+They stay normal windows: the title bar's middle button or a double click on
+it restores them, and they can be moved and resized. Windows
+with a parent or a fixed size (dialogs) keep their size.
+
+## Your own settings
+
+labwc runs with `--merge-config`, so files in `~/.config/labwc/` add to
+these and win where they differ. `<theme><name>mFruit-Dark</name></theme>` in
+your `rc.xml`, for instance, switches to the dark title bars. Window rules add
+up rather than replace each other: to have apps open at their own size, add a
+rule that undoes the maximise:
+
+```xml
+<windowRules>
+  <windowRule identifier="*" type="normal">
+    <action name="UnMaximize" />
+  </windowRule>
+</windowRules>
+```
+
+Raspberry Pi OS with Desktop ships its own files in `/etc/xdg/labwc/`, so
+this package installs on Raspberry Pi OS Lite, which mFruit OS is made from,
+and not alongside that desktop.

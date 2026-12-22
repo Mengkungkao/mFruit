@@ -1,0 +1,18 @@
+# The mFruit OS shell, in the desktop session: mfruitos-session.target wants
+# it, and it stops with graphical-session.target. If it crashes or is killed
+# it is back within a second; apps keep running, because labwc, not the
+# shell, holds their windows.
+[Unit]
+Description=mFruit OS shell
+Documentation=man:mfruit-shell(1)
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/mfruit-shell
+Restart=on-failure
+# A plain kill (SIGTERM) counts as a failure too; systemd's own stop does not.
+RestartForceExitStatus=SIGTERM
+RestartSec=500ms
+Slice=session.slice

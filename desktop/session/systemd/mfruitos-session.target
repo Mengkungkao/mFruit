@@ -1,0 +1,11 @@
+# The mFruit OS desktop session, for the systemd user manager. labwc's
+# autostart starts it once WAYLAND_DISPLAY is known; it binds the standard
+# graphical-session.target, so services that are PartOf that target start
+# and stop with the session. labwc's shutdown stops it.
+[Unit]
+Description=mFruit OS desktop session
+Documentation=man:mfruitos-session(1)
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target
+Wants=mfruit-shell.service

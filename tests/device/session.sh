@@ -1,0 +1,192 @@
+#!/bin/sh
+# Device test for the mFruit OS session: boot -> login screen -> labwc
+# session with the shell, and the shell comes back when it is killed. Over
+# SSH, with a screen and a keyboard on the Pi:
+#
+#   tests/device/session.sh <user>@<address>
+#
+# Install the packages first and reboot once (sudo apt install
+# mfruitos-greeter; sudo reboot), so that mfruitos-boot-to-desktop has made
+# the graphical target the default. Then run this. It checks that the Pi
+# booted to the login screen, asks you to log in on the Pi's own screen as
+# <user> and to say what you see, then checks the session: labwc, the
+# session's systemd target and the shell. It starts an app in the session,
+# kills the shell twice (SIGTERM, then SIGKILL) and checks that the shell is
+# back within 3 seconds each time and that the app is still running.
+#
+# Everything is saved in build/out/device/session-<time>/.
+set -eu
+
+usage='usage: tests/device/session.sh <user>@<address>'
+host=${1:?$usage}
+user=${host%@*}
+top=$(cd "$(dirname "$0")/../.." && pwd)
+stamp=$(date +%Y%m%d-%H%M%S)
+out=$top/build/out/device/session-$stamp
+log=$out/session.log
+mkdir -p "$out"
+failed=0
+
+say() { echo "$*" | tee -a "$log"; }
+pass() { say "PASS: $*"; }
+fail() {
+	say "FAIL: $*"
+	failed=1
+}
+
+on_pi() {
+	echo "\$ $*" >>"$log"
+	# shellcheck disable=SC2029 # the arguments are the command to run on the Pi
+	ssh "$host" "$@" 2>>"$log"
+}
+
+ask() {
+	printf '%s [y/N] ' "$1"
+	read -r answer </dev/tty
+	echo "$1 -> $answer" >>"$log"
+	case $answer in y | Y | yes) return 0 ;; *) return 1 ;; esac
+}
+
+say "== The Pi"
+# shellcheck disable=SC2016 # expands on the Pi
+on_pi 'tr -d "\0" </proc/device-tree/model; echo; . /etc/os-release; echo "$PRETTY_NAME"; uname -r' | tee -a "$log"
+# shellcheck disable=SC2016 # expands on the Pi
+on_pi 'dpkg-query -W -f "\${Package} \${Version}\n" mfruitos-greeter mfruitos-session mfruitos-shell \
+	mfruitos-desktop-theme mfruitos-theme labwc cage greetd' | tee -a "$log" || {
+	fail "the mFruit OS desktop packages are not all installed"
+	exit 1
+}
+
+say "== Boot to the login screen"
+if [ "$(on_pi systemctl get-default)" = graphical.target ]; then
+	pass "graphical.target is the default"
+else
+	fail "the default target is $(on_pi systemctl get-default), not graphical.target"
+fi
+if on_pi test -e /var/lib/mfruitos-greeter/boot-to-desktop; then
+	pass "mfruitos-boot-to-desktop has run"
+else
+	fail "mfruitos-boot-to-desktop has not run"
+fi
+if [ "$(on_pi systemctl is-active greetd)" = active ]; then
+	pass "greetd is running"
+else
+	fail "greetd is $(on_pi systemctl is-active greetd || true)"
+fi
+on_pi systemd-analyze >>"$log" 2>&1 || true
+on_pi systemd-analyze critical-chain greetd.service >>"$log" 2>&1 || true
+say "$(on_pi systemd-analyze | head -1)"
+
+session_of() {
+	# The newest logind session of $1 that has a seat (the screen, not SSH).
+	on_pi "loginctl list-sessions --no-legend | awk '\$3 == \"$1\" && \$4 == \"seat0\" {print \$1}' | tail -1"
+}
+
+greeter=$(session_of _greetd)
+if [ -n "$greeter" ] && on_pi pgrep -u _greetd -f mfruitos-greeter/Main.qml >/dev/null; then
+	pass "the login screen runs as _greetd in cage (session $greeter)"
+else
+	fail "no login screen runs: no seat session of _greetd with mfruitos-greeter"
+fi
+if ask "Does the Pi's screen show the mFruit OS login screen (time, date, $user, password field)?"; then
+	pass "you see the login screen"
+else
+	fail "you do not see the login screen"
+fi
+
+say "== Log in"
+say "Log in on the Pi's screen as $user now. Waiting up to 5 minutes."
+session=
+i=0
+while [ $i -lt 150 ]; do
+	session=$(session_of "$user")
+	if [ -n "$session" ]; then
+		break
+	fi
+	sleep 2
+	i=$((i + 1))
+done
+if [ -z "$session" ]; then
+	fail "$user did not log in on the screen within 5 minutes"
+	exit 1
+fi
+sleep 5
+on_pi loginctl show-session "$session" >"$out/logind-session.txt" 2>&1 || true
+if [ "$(on_pi loginctl show-session "$session" -p Type --value)" = wayland ]; then
+	pass "a Wayland session for $user (session $session)"
+else
+	fail "session $session is not a Wayland session"
+fi
+if on_pi pgrep -u "$user" -x labwc >/dev/null; then
+	pass "labwc runs"
+else
+	fail "labwc does not run"
+fi
+for unit in mfruitos-session.target graphical-session.target mfruit-shell.service; do
+	state=$(on_pi systemctl --user is-active "$unit" || true)
+	if [ "$state" = active ]; then
+		pass "$unit is active"
+	else
+		fail "$unit is $state"
+	fi
+done
+on_pi systemctl --user status mfruit-shell.service --no-pager >>"$log" 2>&1 || true
+if ask "Does the screen show the mFruit OS desktop background with the time and date, and no login screen?"; then
+	pass "you see the desktop"
+else
+	fail "you do not see the desktop"
+fi
+
+say "== An app, and the shell killed"
+# An app in the session, outside the shell's service, as the shell will
+# start apps.
+on_pi systemd-run --user --unit=mfruit-session-probe --collect mfruit-gallery >>"$log" 2>&1 || true
+sleep 5
+if [ "$(on_pi systemctl --user is-active mfruit-session-probe.service || true)" = active ]; then
+	pass "the Gallery runs as an app in the session"
+else
+	fail "the Gallery did not start in the session"
+fi
+if ask "Did the Gallery open maximised, with the mFruit title bar?"; then
+	pass "the app opened maximised"
+else
+	fail "the app did not open maximised"
+fi
+
+ms() { echo $(($(date +%s%N) / 1000000)); }
+for signal in TERM KILL; do
+	before=$(on_pi systemctl --user show mfruit-shell.service -p MainPID --value)
+	start=$(ms)
+	on_pi kill -s "$signal" "$before"
+	back=
+	while [ $(($(ms) - start)) -lt 10000 ]; do
+		now=$(on_pi systemctl --user show mfruit-shell.service -p MainPID --value)
+		if [ "$now" != 0 ] && [ "$now" != "$before" ] &&
+			[ "$(on_pi systemctl --user is-active mfruit-shell.service || true)" = active ]; then
+			back=$(($(ms) - start))
+			break
+		fi
+		sleep 0.2
+	done
+	if [ -n "$back" ] && [ "$back" -lt 3000 ]; then
+		pass "after SIG$signal the shell was back in $back ms (PID $before -> $now)"
+	else
+		fail "after SIG$signal the shell was not back within 3 s"
+	fi
+	if [ "$(on_pi systemctl --user is-active mfruit-session-probe.service || true)" = active ]; then
+		pass "the app survived"
+	else
+		fail "the app did not survive the shell's SIG$signal"
+	fi
+	sleep 2
+done
+on_pi systemctl --user stop mfruit-session-probe.service >/dev/null 2>&1 || true
+on_pi journalctl --user -b -u mfruit-shell.service --no-pager >"$out/shell-journal.txt" 2>&1 || true
+
+say "== Result"
+if [ $failed -eq 0 ]; then
+	say "PASS: boot -> login screen -> labwc session with the shell, on $(on_pi hostname)"
+else
+	say "FAIL: see $log"
+fi
+exit $failed

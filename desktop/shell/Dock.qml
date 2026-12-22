@@ -13,7 +13,6 @@ import MFruit.Shell
 ShellWindow {
     id: root
 
-    readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
     readonly property int screenWidth: Screen.width
     readonly property int screenHeight: Screen.height
     // Icons grow with the screen, from 32 to 56 pixels.
@@ -42,7 +41,9 @@ ShellWindow {
     Loader {
         id: blur
 
-        active: !root.software
+        // Once the window draws, and not with the software renderer. The
+        // Loader asks: GraphicsInfo is attached to items, not windows.
+        active: GraphicsInfo.api !== GraphicsInfo.Unknown && GraphicsInfo.api !== GraphicsInfo.Software
         sourceComponent: BlurredBackdrop {
             source: wallpaper
         }

@@ -12,7 +12,6 @@ ShellWindow {
     id: root
 
     required property date now
-    readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
     readonly property int glyphSize: 16
 
     scope: "mfruit-shell-status-bar"
@@ -36,7 +35,9 @@ ShellWindow {
     Loader {
         id: blur
 
-        active: !root.software
+        // Once the window draws, and not with the software renderer. The
+        // Loader asks: GraphicsInfo is attached to items, not windows.
+        active: GraphicsInfo.api !== GraphicsInfo.Unknown && GraphicsInfo.api !== GraphicsInfo.Software
         sourceComponent: BlurredBackdrop {
             source: wallpaper
         }

@@ -75,6 +75,9 @@ Windows::Windows(QObject *parent)
     , m_manager(new ToplevelManager)
 {
     m_manager->setParent(this);
+    // initialize() binds the manager at once when the compositor offers it,
+    // before this can connect to activeChanged: say so here too.
+    qCDebug(lcWindows) << "windows: foreign toplevel manager" << (m_manager->isActive() ? "bound" : "not offered");
     connect(m_manager, &ToplevelManager::activeChanged, this, [this] {
         qCDebug(lcWindows) << "windows: foreign toplevel manager" << (m_manager->isActive() ? "bound" : "gone");
         Q_EMIT availableChanged();

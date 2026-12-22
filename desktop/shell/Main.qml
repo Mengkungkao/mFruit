@@ -46,7 +46,7 @@ QtObject {
                     font.pixelSize: Math.round(Math.min(background.width, background.height) * 0.1)
                     font.weight: Font.Bold
                     color: Theme.color.label
-                    text: Qt.formatTime(shell.now, Qt.locale().timeFormat(Locale.ShortFormat))
+                    text: Qt.formatTime(shell.now, Qt.locale().timeFormat(Locale.ShortFormat).replace(/[:.]ss?/, ""))
                 }
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter

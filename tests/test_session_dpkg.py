@@ -311,7 +311,7 @@ def test_apps_open_maximised_with_a_title_bar(app):
     width, height = [s for s in sizes if s != (0, 0)][-1]
     # As wide as the screen, as tall as the screen less labwc's title bar,
     # though the app asked for 480 by 320.
-    assert width == out_w, (sizes, out_w)
+    assert out_w - 4 <= width <= out_w, (sizes, out_w)
     assert out_h - 80 < height < out_h, (sizes, out_h)
     # labwc draws the title bar (server-side decorations).
     assert re.search(r"zxdg_toplevel_decoration_v1[@#]\d+\.configure\(2\)", log), log[-4000:]

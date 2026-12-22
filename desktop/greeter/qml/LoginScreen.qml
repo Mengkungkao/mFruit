@@ -157,7 +157,7 @@ FocusScope {
             font.pixelSize: Math.round(Math.min(screen.width, screen.height) * 0.12)
             font.weight: Font.Bold
             color: Theme.color.label
-            text: Qt.formatTime(clock.now, Qt.locale().timeFormat(Locale.ShortFormat))
+            text: Qt.formatTime(clock.now, Qt.locale().timeFormat(Locale.ShortFormat).replace(/[:.]ss?/, ""))
         }
         Label {
             anchors.horizontalCenter: parent.horizontalCenter

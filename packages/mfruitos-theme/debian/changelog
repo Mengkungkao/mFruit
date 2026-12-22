@@ -1,3 +1,14 @@
+mfruitos-theme (0.2) trixie; urgency=medium
+
+  * Components: AppIcon and Squircle, Glyph, Toggle, Slider,
+    SegmentedControl, GroupedList and ListRow, Sheet, Alert and AlertPanel,
+    SearchField, NotificationBanner and ControlCentreTile.
+  * Gallery: a page for each component, and the light/dark, Reduce Motion
+    and frame rate switches made of the new components.
+  * Depends on qml6-module-qtquick-templates, which the components build on.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 22 Dec 2026 16:00:00 +1100
+
 mfruitos-theme (0.1) trixie; urgency=medium
 
   * Initial release: the MFruit QML module with the design tokens (colours,

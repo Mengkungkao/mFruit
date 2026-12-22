@@ -1,6 +1,6 @@
-// mFruit Gallery: every design token of the MFruit module on one scrolling
-// page, in light and dark. Run it with `mfruit-gallery`; the options are in
-// README.md.
+// mFruit Gallery: every design token and component of the MFruit module on
+// one scrolling page, in light and dark. Run it with `mfruit-gallery`; the
+// options are in README.md.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -11,12 +11,38 @@ Window {
 
     readonly property var args: Tokens.parseOptions(Qt.application.arguments)
     property bool showFps: args.fps
-    readonly property var sectionNames: ["Colours", "Type", "Spacing", "Radii", "Materials", "Motion"]
+    // The sections, in the order of the page: the tokens, then the components.
+    readonly property var sectionList: [
+        { name: "Colours", group: "Tokens" },
+        { name: "Type", group: "Tokens" },
+        { name: "Spacing", group: "Tokens" },
+        { name: "Radii", group: "Tokens" },
+        { name: "Materials", group: "Tokens" },
+        { name: "Motion", group: "Tokens" },
+        { name: "App icons", group: "Components" },
+        { name: "Toggles", group: "Components" },
+        { name: "Sliders", group: "Components" },
+        { name: "Segmented controls", group: "Components" },
+        { name: "Lists", group: "Components" },
+        { name: "Sheets", group: "Components" },
+        { name: "Alerts", group: "Components" },
+        { name: "Search fields", group: "Components" },
+        { name: "Banners", group: "Components" },
+        { name: "Control Centre", group: "Components" }
+    ]
+    readonly property var sectionNames: sectionList.map(section => section.name)
     property int currentSection: 0
 
+    // A section's name in file names and on the command line: "app-icons".
+    function slug(name) {
+        return name.toLowerCase().replace(/ /g, "-");
+    }
+
+    // Scroll first, then mark the section: a short last section cannot reach
+    // the top, and the scroll alone would mark the section above it.
     function scrollToSection(index) {
-        currentSection = index;
         flick.contentY = Math.min(sections.itemAt(index).y, Math.max(0, flick.contentHeight - flick.height));
+        currentSection = index;
     }
 
     width: 1280
@@ -38,7 +64,10 @@ Window {
             Theme.colorScheme = Qt.ColorScheme.Dark;
         Theme.reduceMotion = args.reduceMotion;
         if (args.section !== "") {
-            const index = sectionNames.findIndex(name => name.toLowerCase() === args.section.toLowerCase());
+            const wanted = slug(args.section);
+            const index = sectionNames.findIndex(name => slug(name) === wanted);
+            if (index < 0)
+                console.warn("mfruit-gallery: no section " + args.section);
             if (index >= 0)
                 Qt.callLater(scrollToSection, index);
         }
@@ -85,6 +114,8 @@ Window {
         color: Theme.color.secondaryBackground
 
         Column {
+            id: sidebarTitle
+
             x: Theme.space.md
             y: Theme.space.xl
             width: parent.width - 2 * Theme.space.md
@@ -98,65 +129,130 @@ Window {
             Label {
                 textStyle: Theme.type.footnote
                 color: Theme.color.secondaryLabel
-                text: "mFruit OS design tokens"
+                text: "mFruit OS design tokens and components"
+                width: parent.width
+                wrapMode: Text.Wrap
                 leftPadding: Theme.space.xs
-                bottomPadding: Theme.space.md
+                bottomPadding: Theme.space.sm
             }
+        }
 
-            Repeater {
-                model: window.sectionNames
+        ListView {
+            id: sectionsList
 
-                Rectangle {
-                    id: row
+            anchors.top: sidebarTitle.bottom
+            anchors.bottom: settings.top
+            anchors.bottomMargin: Theme.space.md
+            x: Theme.space.md
+            width: parent.width - 2 * Theme.space.md
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            model: window.sectionList
+            currentIndex: window.currentSection
+            highlightFollowsCurrentItem: false
+            section.property: "group"
+            section.delegate: Label {
+                required property string section
 
-                    required property int index
-                    required property string modelData
-                    readonly property bool selected: window.currentSection === index
+                width: ListView.view.width
+                height: Theme.type.footnote.lineHeight + Theme.space.md
+                verticalAlignment: Text.AlignBottom
+                leftPadding: Theme.space.sm
+                bottomPadding: Theme.space.xxs
+                textStyle: Theme.type.footnote
+                emphasized: true
+                color: Theme.color.secondaryLabel
+                text: section
+            }
+            onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
 
-                    width: parent.width
-                    height: Theme.space.touchTarget
-                    radius: Theme.radius.control
-                    color: selected ? Theme.color.accent : (rowArea.pressed ? Theme.color.highlight : "transparent")
+            delegate: Rectangle {
+                id: row
 
-                    Label {
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.space.sm
-                        textStyle: Theme.type.body
-                        emphasized: row.selected
-                        color: row.selected ? Theme.color.accentLabel : Theme.color.label
-                        text: row.modelData
-                    }
-                    MouseArea {
-                        id: rowArea
+                required property int index
+                required property var modelData
+                readonly property bool selected: window.currentSection === index
 
-                        anchors.fill: parent
-                        onClicked: window.scrollToSection(row.index)
-                    }
+                width: ListView.view.width
+                height: Theme.space.touchTarget
+                radius: Theme.radius.control
+                color: selected ? Theme.color.accent : (rowArea.pressed ? Theme.color.highlight : "transparent")
+
+                Label {
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.space.sm
+                    textStyle: Theme.type.body
+                    emphasized: row.selected
+                    color: row.selected ? Theme.color.accentLabel : Theme.color.label
+                    elide: Text.ElideRight
+                    text: row.modelData.name
+                }
+                MouseArea {
+                    id: rowArea
+
+                    anchors.fill: parent
+                    onClicked: window.scrollToSection(row.index)
                 }
             }
         }
 
         Column {
+            id: settings
+
             anchors.bottom: parent.bottom
             anchors.bottomMargin: Theme.space.xl
             x: Theme.space.md
             width: parent.width - 2 * Theme.space.md
             spacing: Theme.space.sm
 
-            SchemePicker {
+            SegmentedControl {
+                id: schemePicker
+
                 width: parent.width
+                model: ["Light", "Dark"]
+                onActivated: index => Theme.colorScheme = index === 1 ? Qt.ColorScheme.Dark : Qt.ColorScheme.Light
+
+                Binding on currentIndex {
+                    value: Theme.dark ? 1 : 0
+                }
             }
-            SettingRow {
+            Item {
                 width: parent.width
-                text: "Reduce Motion"
-                checked: Theme.reduceMotion
-                onToggled: Theme.reduceMotion = !Theme.reduceMotion
+                height: Theme.space.touchTarget
+
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    textStyle: Theme.type.body
+                    text: "Reduce Motion"
+                }
+                Toggle {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    onToggled: Theme.reduceMotion = checked
+
+                    Binding on checked {
+                        value: Theme.reduceMotion
+                    }
+                }
             }
-            SettingRow {
+            Item {
                 width: parent.width
-                text: "Frame rate"
-                checked: window.showFps
-                onToggled: window.showFps = !window.showFps
+                height: Theme.space.touchTarget
+
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    textStyle: Theme.type.body
+                    text: "Frame rate"
+                }
+                Toggle {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    onToggled: window.showFps = checked
+
+                    Binding on checked {
+                        value: window.showFps
+                    }
+                }
             }
         }
 
@@ -207,7 +303,9 @@ Window {
             Repeater {
                 id: sectionRepeater
 
-                model: [coloursPage, typePage, spacingPage, radiiPage, materialsPage, motionPage]
+                model: [coloursPage, typePage, spacingPage, radiiPage, materialsPage, motionPage,
+                        appIconsPage, togglesPage, slidersPage, segmentedPage, listsPage, sheetsPage,
+                        alertsPage, searchPage, bannersPage, controlCentrePage]
 
                 Loader {
                     id: loader
@@ -264,6 +362,56 @@ Window {
             active: visible && !shots.running
         }
     }
+    Component {
+        id: appIconsPage
+
+        AppIconsSection {}
+    }
+    Component {
+        id: togglesPage
+
+        TogglesSection {}
+    }
+    Component {
+        id: slidersPage
+
+        SlidersSection {}
+    }
+    Component {
+        id: segmentedPage
+
+        SegmentedSection {}
+    }
+    Component {
+        id: listsPage
+
+        ListsSection {}
+    }
+    Component {
+        id: sheetsPage
+
+        SheetsSection {}
+    }
+    Component {
+        id: alertsPage
+
+        AlertsSection {}
+    }
+    Component {
+        id: searchPage
+
+        SearchSection {}
+    }
+    Component {
+        id: bannersPage
+
+        BannersSection {}
+    }
+    Component {
+        id: controlCentrePage
+
+        ControlCentreSection {}
+    }
 
     // The frame rate, top right, when asked for.
     Rectangle {
@@ -286,8 +434,11 @@ Window {
         }
     }
 
+    // The limit: the bench's two runs and a margin, or for --shots five
+    // seconds for each picture, and never under 90 s.
     Timer {
-        interval: window.args.bench > 0 ? (2 * (window.args.bench + 2) + 30) * 1000 : 90000
+        interval: window.args.bench > 0 ? (2 * (window.args.bench + 2) + 30) * 1000
+                                         : Math.max(90, 5 * 2 * window.sectionNames.length) * 1000
         running: window.automated
         onTriggered: {
             console.error("mfruit-gallery: gave up after " + interval / 1000 + " s");

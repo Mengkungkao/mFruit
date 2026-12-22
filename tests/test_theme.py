@@ -1,9 +1,9 @@
 """The MFruit QML module (desktop/themes/MFruit) and the Gallery
 (desktop/gallery).
 
-The first tests read the QML files: the qmldir lists every file, and every
-token is in the lists the Gallery and these tests go through, so the Gallery
-shows every token.
+The first tests read the QML files: the qmldir lists every file, every token
+is in the lists the Gallery and these tests go through, so the Gallery shows
+every token, and every component is on a Gallery page.
 
 The rest run the QML with Qt's qml tool, on Qt's offscreen platform: they need
 Qt 6 and its QML modules, which the build container does not have, so they
@@ -12,7 +12,12 @@ so Qt. $MFRUITOS_QML names another qml tool to use, such as a stand-in for a
 newer or older Qt. They check the values: text contrast in light and dark,
 the type scale on the 4-pixel grid, spacing and radii, the materials, and
 that Qt's SpringAnimation, driven by each spring preset, moves like a real
-spring and lands at once with Reduce Motion.
+spring and lands at once with Reduce Motion. tests/qml/components-probe.qml
+drives every component through its API: the squircle's outline, the toggle's
+knob, the slider's fill and clamping, the segmented control's thumb, the
+list's lines, the search field's clear button, the alert's layout and roles,
+the sheet's slide and fade, the banner's timeout and the Control Centre
+tiles.
 """
 
 import re
@@ -86,6 +91,27 @@ def test_package_links_to_the_code():
     pkg = REPO / "packages" / "mfruitos-theme"
     assert (pkg / "MFruit").resolve() == MODULE
     assert (pkg / "gallery").resolve() == GALLERY
+
+
+COMPONENTS = ["Glyph", "Squircle", "AppIcon", "Toggle", "Slider", "SegmentedControl", "GroupedList", "ListRow",
+              "SearchField", "AlertPanel", "Alert", "Sheet", "NotificationBanner", "ControlCentreTile"]
+
+
+def test_every_component_is_on_a_gallery_page():
+    pages = {p.name: p.read_text() for p in GALLERY.glob("*Section.qml")}
+    for name in COMPONENTS:
+        assert (MODULE / f"{name}.qml").is_file(), name
+        shown_on = [page for page, text in pages.items() if re.search(rf"^\s*{name} \{{", text, re.M)]
+        assert shown_on, f"no Gallery page shows {name}"
+
+
+def test_every_gallery_page_is_in_the_sidebar():
+    main = (GALLERY / "Main.qml").read_text()
+    names = re.findall(r'\{ name: "([^"]+)", group: "(?:Tokens|Components)" \}', main)
+    pages = re.search(r"model: \[(coloursPage.*?)\]", main, re.S).group(1)
+    assert len(names) == len([p for p in pages.split(",") if p.strip()]) == 16
+    for page in GALLERY.glob("*Section.qml"):
+        assert f"{page.stem} {{" in main, f"{page.name} is not in Main.qml"
 
 
 def test_no_apple_fonts():
@@ -251,8 +277,145 @@ def test_spring_animation_in_qt(qml):
 
 
 def test_gallery_options(qml):
-    output = gallery(qml, "--tokens", "--scheme", "dark", "--section", "motion")
-    assert warnings(output) == [], output
-    assert len(tagged(output, "TOKENS")) == 1
+    for section in ("motion", "app-icons", "Control Centre"):
+        output = gallery(qml, "--tokens", "--scheme", "dark", "--section", section)
+        assert warnings(output) == [], output
+        assert len(tagged(output, "TOKENS")) == 1
     output = gallery(qml, "--tokens", "--no-such-option")
     assert "unknown option --no-such-option" in output
+    assert "no section nowhere" in gallery(qml, "--tokens", "--section", "nowhere")
+
+
+# The components ---------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def probe(qml):
+    output = run_qml([qml, "-I", str(THEMES), str(REPO / "tests" / "qml" / "components-probe.qml")])
+    # The probe asks for a glyph that does not exist, to see the warning.
+    assert "Glyph: no glyph named nosuch" in output, output
+    assert [w for w in warnings(output) if "no glyph named nosuch" not in w] == [], output
+    [result] = tagged(output, "PROBE")
+    return result
+
+
+def test_squircle_outline(probe):
+    """Straight sides, corners that start 1.53 x the radius along each side
+    and pass through a circular corner's 45-degree point, mirrored left to
+    right and top to bottom, closed."""
+    square = probe["squircle"]
+    points, r = square["points"], square["radius"]
+    assert abs(r - 120 * 0.2237) < 1e-9
+    assert len(points) == 4 * 13 + 1 and points[0] == points[-1]
+    assert all(0 <= x <= 120 and 0 <= y <= 120 for x, y in points)
+    e = 1.5287 * r
+    assert abs(points[0][0]) < 1e-9 and abs(points[0][1] - e) < 1e-6
+    assert abs(points[12][0] - e) < 1e-6 and abs(points[12][1]) < 1e-9
+    assert abs(points[13][0] - (120 - e)) < 1e-6 and abs(points[13][1]) < 1e-9
+    assert abs(points[6][0] - r * (1 - 0.5 ** 0.5)) < 1e-6 and abs(points[6][0] - points[6][1]) < 1e-9
+    xs = sorted(round(x, 6) for x, _ in points[:-1])
+    assert xs == sorted(round(120 - x, 6) for x, _ in points[:-1])
+    ys = sorted(round(y, 6) for _, y in points[:-1])
+    assert ys == sorted(round(120 - y, 6) for _, y in points[:-1])
+    # A radius far too large for the size: one superellipse, no NaN.
+    pill = probe["squircle"]["pill"]
+    assert all(0 <= x <= 44 and 0 <= y <= 44 for x, y in pill)
+    assert max(x for x, _ in pill) == 44
+
+
+def test_glyphs(probe):
+    glyphs = probe["glyphs"]
+    assert glyphs["drawn"] == glyphs["names"]
+    for name in ("search", "xmark", "chevronRight", "checkmark", "wifi", "bluetooth", "moon", "speaker", "sun", "bell"):
+        assert name in glyphs["names"]
+
+
+def test_toggle(probe):
+    toggle = probe["toggle"]
+    assert toggle["width"] == 52
+    # Reduce Motion: on, the knob at the right end at once.
+    assert toggle["checked"] and toggle["knobX"] == 52 - 28 - 2
+    # Without it the knob springs back through the frames in between.
+    assert toggle["between"] >= 3
+    assert not toggle["backChecked"] and toggle["backX"] == 2
+
+
+def test_slider(probe):
+    slider = probe["slider"]
+    assert slider["afterIncrease"] == 45
+    assert slider["high"] == 100 and slider["low"] == 0
+    assert slider["fillWidth"] == slider["grooveWidth"] / 2
+    assert slider["vFillHeight"] == slider["vGrooveHeight"] / 4
+    assert slider["vFillY"] == slider["vGrooveHeight"] * 3 / 4
+
+
+def test_segmented_control(probe):
+    seg = probe["segmented"]
+    assert seg["afterSelect"]["index"] == 2
+    assert seg["afterSelect"]["thumbX"] == 2 * seg["afterSelect"]["segmentWidth"] + 2
+    # Selecting the same segment again, one out of range, or setting
+    # currentIndex from code does not emit activated.
+    assert probe["signals"]["segmented"] == 1
+    assert seg["indexFromCode"] == 0
+
+
+def test_grouped_list_and_rows(probe):
+    lst = probe["list"]
+    assert lst["rowWidths"] == [lst["listWidth"]] * 3
+    assert lst["first"] == [True, False, False] and lst["last"] == [False, False, True]
+    assert lst["separators"] == [True, True, False]
+    assert lst["rowToggleCheckable"] and lst["rowToggleChecked"] and lst["innerToggleChecked"]
+    assert lst["checkmarkShown"] and not lst["checkmarkHidden"]
+    assert not lst["chevronRowCheckable"]
+
+
+def test_search_field(probe):
+    search = probe["search"]
+    assert search["empty"] == {"placeholder": True, "clear": False}
+    assert search["typed"] == {"placeholder": False, "clear": True}
+    assert search["cleared"] == ""
+
+
+def test_alert(probe):
+    alert = probe["alert"]
+    assert alert["opened"] and alert["visible"]
+    assert alert["sideBySide"] and not alert["threeSideBySide"]
+    assert alert["cancelIndex"] == 0 and alert["defaultIndex"] == -1
+    # The same box above the buttons, whether they stack or not.
+    assert alert["threeHeightOver"] == alert["oneHeightOver"] > 0
+    assert not alert["afterChoose"] and not alert["visibleAfterFade"]
+    assert probe["signals"]["alert0"] == 1
+
+
+def test_sheet(probe):
+    sheet = probe["sheet"]
+    assert sheet["height"] == sheet["parentHeight"] / 2
+    assert sheet["y"] == sheet["parentHeight"] - sheet["height"] and sheet["visible"]
+    # Reduce Motion: it fades out in place and is gone.
+    assert sheet["opacityAfterReject"] == 0 and not sheet["visibleAfterReject"]
+    assert probe["signals"]["sheetRejected"] == 1
+    # Without it, it slides up through the frames in between.
+    assert sheet["slideBetween"] >= 3 and sheet["slideEnd"] == sheet["y"]
+
+
+def test_notification_banner(probe):
+    banner = probe["banner"]
+    assert banner["shown"] and banner["cardY"] == 0
+    assert not banner["shownAfterTimeout"]
+    assert probe["signals"]["bannerDismissed"] == 1
+
+
+def test_control_centre_tiles(probe):
+    tile = probe["tile"]
+    assert tile["sizes"] == [72, 72, 156, 72, 72, 156]
+    assert tile["full"]["value"] == 1 and tile["full"]["height"] == tile["full"]["tileHeight"]
+    assert tile["half"] == 78
+    # 1.5 clamped to 1, then 1 again (no change), then 0.5.
+    assert probe["signals"]["tileMoved"] == 2
+    assert tile["checked"] and probe["signals"]["tileToggled"] == 1
+
+
+def test_app_icon(probe):
+    icon = probe["appIcon"]
+    assert not icon["badgeHidden"] and icon["badgeShown"]
+    assert icon["plainHeight"] == 60
+    assert icon["labelledHeight"] == 60 + 4 + 16

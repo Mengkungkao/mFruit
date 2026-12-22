@@ -2,7 +2,7 @@
 # The part of tests/device/gallery.sh that runs on the Pi, as the user whose
 # screen it draws on. It runs the installed Gallery:
 #
-#   1. --bench SECONDS: scroll through every token without stopping, in light
+#   1. --bench SECONDS: scroll through every section without stopping, in light
 #      and then in dark, and print a BENCH line for each.
 #   2. --shots DIR: a picture of every section in light and in dark.
 #

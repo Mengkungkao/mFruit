@@ -104,6 +104,93 @@ def test_firstboot_writes_the_mark_last():
     assert "mv -f" in tail and tail.rstrip().splitlines()[-2].strip() == "sync"
 
 
+# --- mfruitos-firstboot: cloud-init off after the first boot ------------------
+
+MARK = "# mfruitos-firstboot turned cloud-init off once it had set up the first boot."
+
+
+@pytest.fixture
+def cloud(box):
+    """box, with a stand-in cloud-init whose status line and exit code the
+    test sets, and an /etc/cloud of its own."""
+    box["etc"] = box["tmp"] / "etc-cloud"
+    box["env"]["MFRUITOS_CLOUD_ETC"] = str(box["etc"])
+    box["off"] = box["etc"] / "cloud-init.disabled"
+
+    def status(line, code):
+        stand_in(box["bin"], "cloud-init",
+                 f'echo "cloud-init $*" >>"{box["log"]}"\n'
+                 f'[ "$1" = status ] || exit 9\n'
+                 + (f'echo "{line}"\n' if line else "")
+                 + f"exit {code}\n")
+
+    box["status"] = status
+    return box
+
+
+def cloud_init_done(box):
+    return run([str(FIRSTBOOT / "cloud-init-done")], box["env"])
+
+
+@pytest.mark.parametrize("code", [0, 2], ids=["done", "done with warnings"])
+def test_cloud_init_done_turns_it_off_when_it_is_done(cloud, code):
+    cloud["status"]("status: done", code)
+    r = cloud_init_done(cloud)
+    assert r.returncode == 0, r.stderr
+    assert "cloud-init status" in calls(cloud)
+    text = cloud["off"].read_text()
+    assert text.splitlines()[0] == MARK
+    assert "Delete it" in text
+    assert not cloud["off"].with_name("cloud-init.disabled.new").exists()
+    assert "it is off from the next boot" in r.stdout
+
+
+@pytest.mark.parametrize(
+    "line, code",
+    [
+        ("status: error", 1),
+        ("status: running", 0),
+        ("status: not started", 0),
+        ("status: disabled", 0),
+        ("status: done", 1),
+        ("", 127),
+    ],
+    ids=["error", "running", "not started", "disabled", "done but failing", "no cloud-init"],
+)
+def test_cloud_init_done_leaves_it_on_unless_it_is_done(cloud, line, code):
+    cloud["status"](line, code)
+    r = cloud_init_done(cloud)
+    assert r.returncode == 0, r.stderr
+    assert not cloud["etc"].exists() or not any(cloud["etc"].iterdir())
+    assert "it stays on and runs again at the next boot" in r.stdout
+
+
+def test_cloud_init_done_runs_again_to_the_same_result(cloud):
+    cloud["status"]("status: done", 0)
+    for _ in range(2):
+        assert cloud_init_done(cloud).returncode == 0
+    assert sorted(p.name for p in cloud["etc"].iterdir()) == ["cloud-init.disabled"]
+
+
+def test_cloud_init_done_writes_the_switch_last():
+    """The switch is written to a new file, flushed, then renamed: a power cut
+    leaves at most cloud-init.disabled.new, which cloud-init ignores."""
+    text = (FIRSTBOOT / "cloud-init-done").read_text()
+    body = text[text.index("set -eu"):]
+    assert body.index("cloud-init status") < body.index('"$off.new"')
+    tail = body[body.index('cat >"$off.new"'):]
+    assert tail.index("sync") < tail.index('mv -f "$off.new" "$off"')
+    assert tail.rstrip().splitlines()[-2].strip() == "sync"
+
+
+def test_purge_removes_only_the_switch_this_package_wrote():
+    """postrm compares the first line with the one cloud-init-done writes."""
+    postrm = (FIRSTBOOT / "debian" / "mfruitos-firstboot.postrm").read_text()
+    assert f'= "{MARK}" ]' in postrm
+    script = (FIRSTBOOT / "cloud-init-done").read_text()
+    assert f"<<'EOF'\n{MARK}\n" in script
+
+
 # --- the welcome in the login message -----------------------------------------
 
 
@@ -255,6 +342,24 @@ def test_firstboot_unit():
     assert "TimeoutStartSec" in unit["Service"], "a hung first boot must not keep logins out for ever"
 
 
+def test_cloud_init_done_unit():
+    """Wanted by cloud-init.target, which runs only while cloud-init is on,
+    after cloud-init's last stage, and never once the switch is there."""
+    unit = unit_file(FIRSTBOOT / "systemd" / "mfruitos-cloud-init-done.service")
+    assert unit["Service"]["Type"] == "oneshot"
+    assert unit["Service"]["ExecStart"] == "/usr/lib/mfruitos/cloud-init-done"
+    assert unit["Unit"]["After"] == "cloud-final.service"
+    assert unit["Unit"]["ConditionPathExists"] == "!/etc/cloud/cloud-init.disabled"
+    assert unit["Install"]["WantedBy"] == "cloud-init.target"
+    assert "TimeoutStartSec" in unit["Service"]
+    # Lintian calls cloud-init.target unusual, as it does for cloud-init's own
+    # units; the override names this unit only.
+    overrides = (FIRSTBOOT / "debian" / "mfruitos-firstboot.lintian-overrides").read_text()
+    tags = [line for line in overrides.splitlines() if line and not line.startswith("#")]
+    assert tags == ["mfruitos-firstboot: systemd-service-file-refers-to-unusual-wantedby-target cloud-init.target "
+                    "[usr/lib/systemd/system/mfruitos-cloud-init-done.service]"]
+
+
 def test_power_check_unit():
     unit = unit_file(FIRSTBOOT / "systemd" / "mfruitos-power-check.service")
     assert unit["Service"]["ExecStart"] == "/usr/lib/mfruitos/power-check"
@@ -280,9 +385,11 @@ def test_install_lists_every_file():
         FIRSTBOOT: {
             "firstboot": "usr/lib/mfruitos/",
             "power-check": "usr/lib/mfruitos/",
+            "cloud-init-done": "usr/lib/mfruitos/",
             "update-motd.d/15-mfruitos-welcome": "etc/update-motd.d/",
             "systemd/mfruitos-firstboot.service": "usr/lib/systemd/system/",
             "systemd/mfruitos-power-check.service": "usr/lib/systemd/system/",
+            "systemd/mfruitos-cloud-init-done.service": "usr/lib/systemd/system/",
         },
         UPDATE: {
             "update-check": "usr/lib/mfruitos/",
@@ -300,8 +407,9 @@ def test_install_lists_every_file():
 
 
 def test_rules_enable_only_what_they_should():
-    """The first-boot and power services are enabled by installing the
-    package; the update timer is not: mfruitos-firstboot turns it on."""
+    """The first-boot, power and cloud-init services are enabled by
+    installing the package; the update timer is not: mfruitos-firstboot
+    turns it on."""
     assert "dh_installsystemd --no-start\n" in (FIRSTBOOT / "debian" / "rules").read_text()
     assert "dh_installsystemd --no-enable --no-start\n" in (UPDATE / "debian" / "rules").read_text()
     depends = (FIRSTBOOT / "debian" / "control").read_text().split("\nDepends:")[1].split("\nRecommends:")[0]
@@ -316,7 +424,8 @@ def test_units_pass_systemd_analyze(tmp_path):
         (root / d).mkdir(parents=True)
     for u in units:
         shutil.copy(u, root / "usr/lib/systemd/system" / u.name)
-    for script in (FIRSTBOOT / "firstboot", FIRSTBOOT / "power-check", UPDATE / "update-check"):
+    for script in (FIRSTBOOT / "firstboot", FIRSTBOOT / "power-check", FIRSTBOOT / "cloud-init-done",
+                   UPDATE / "update-check"):
         shutil.copy(script, root / "usr/lib/mfruitos" / script.name)
     r = run(
         ["systemd-analyze", "verify", f"--root={root}", "--man=no", *[u.name for u in units]],

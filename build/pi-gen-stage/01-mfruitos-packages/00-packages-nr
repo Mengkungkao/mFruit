@@ -1,0 +1,12 @@
+# From the mFruit OS archive (the trixie suite), with their dependencies from
+# Debian and the Raspberry Pi archive. pi-gen installs a -nr list with
+# --no-install-recommends: the recommended packages are mostly Qt 5 and OpenGL
+# for Picamera2's preview window and dialogs for Thonny, which need a desktop
+# the image does not have. They made the image 500 MB bigger, and every
+# megabyte is written to the card and read back when it is flashed.
+mfruitos-minimal
+mfruitos-archive
+mfruitos-boot-config
+mfruitos-plymouth-theme
+mfruitos-pi-dev
+mfruitos-firstboot

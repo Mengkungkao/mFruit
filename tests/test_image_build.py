@@ -130,7 +130,14 @@ def package_list(path):
 
 
 def test_stage_installs_the_packages_from_the_archive():
-    assert package_list(STAGE / "01-mfruitos-packages" / "00-packages") == STAGE_PACKAGES
+    assert package_list(STAGE / "01-mfruitos-packages" / "00-packages-nr") == STAGE_PACKAGES
+
+
+def test_stage_installs_without_recommends():
+    """A -nr list is installed with --no-install-recommends: without the
+    recommended packages the image is about 500 MB smaller, so quicker to
+    flash. A plain list next to it would bring them back."""
+    assert not (STAGE / "01-mfruitos-packages" / "00-packages").exists()
 
 
 def test_stage_adds_the_archive_before_installing():
@@ -219,8 +226,20 @@ def test_image_sh_runs_pi_gens_build_docker_sh(tmp_path):
         ["git", "-C", str(PIGEN), "ls-tree", "-r", "--name-only", commit],
         check=True, capture_output=True, text=True,
     ).stdout.split()
+    margin = "export-image/prerun.sh"
     for name in listed:
-        assert (context / name).read_bytes() == (PIGEN / name).read_bytes(), name
+        if name != margin:
+            assert (context / name).read_bytes() == (PIGEN / name).read_bytes(), name
+    # One line differs: the free space left on the root file system, 10% of
+    # its size plus 200 MB instead of 20% plus 200 MB, so the image is smaller.
+    ours = (context / margin).read_text().splitlines()
+    theirs = (PIGEN / margin).read_text().splitlines()
+    changed = [(a, b) for a, b in zip(theirs, ours) if a != b]
+    assert len(ours) == len(theirs) and changed == [(
+        'ROOT_MARGIN="$(echo "($ROOT_SIZE * 0.2 + 200 * 1024 * 1024) / 1" | bc)"',
+        'ROOT_MARGIN="$(echo "($ROOT_SIZE * 0.1 + 200 * 1024 * 1024) / 1" | bc)"',
+    )]
+    assert (context / margin).stat().st_mode & stat.S_IXUSR
     assert (context / "config").read_bytes() == CONFIG.read_bytes()
     for stage in CONFIG_SETTINGS["STAGE_LIST"].split():
         assert (context / stage).is_dir(), f"STAGE_LIST names {stage}, which the build does not have"

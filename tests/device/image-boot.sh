@@ -8,7 +8,8 @@
 #
 # <boots> is 5 by default. Each boot it records: the model, os-release and the
 # login banner; whether the system is running with no failed unit; the first
-# boot service's result and marks; vcgencmd get_throttled and the power check's
+# boot service's result and marks; whether cloud-init ran and the switch that
+# turns it off after the first boot; vcgencmd get_throttled and the power check's
 # log; Ethernet and Wi-Fi with their addresses and the Wi-Fi country; boot time
 # from systemd-analyze; and used memory after a minute idle. Then it restarts
 # the Pi with sudo (type the password when asked) and waits for SSH. Watch the
@@ -63,6 +64,7 @@ record() {
 	state=$(out 'systemctl is-system-running --wait' || true)
 	failed=$(out 'systemctl --failed --plain --no-legend | wc -l')
 	out 'systemctl show mfruitos-firstboot -p Result -p ConditionResult; ls -l /var/lib/mfruitos' >/dev/null
+	out 'cloud-init status --long; systemctl show mfruitos-cloud-init-done -p ActiveState -p Result -p ConditionResult; journalctl -b -u mfruitos-cloud-init-done --no-pager -o cat; ls -l /etc/cloud/cloud-init.disabled' >/dev/null || true
 	throttled=$(out 'vcgencmd get_throttled' | sed 's/^throttled=//')
 	out 'journalctl -b -u mfruitos-power-check --no-pager -o cat' >/dev/null
 	out 'ip -br addr; nmcli -t -f DEVICE,TYPE,STATE device; iw reg get | head -3' >/dev/null

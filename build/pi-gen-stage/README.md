@@ -8,7 +8,7 @@ The mFruit OS image is built by Raspberry Pi's
 |---|---|
 | `prerun.sh` | Starts the stage from stage2's root file system |
 | `00-mfruitos-archive/` | Adds the mFruit OS archive to APT as [docs/convert.md](../../docs/convert.md) does, then runs `apt-get update` |
-| `01-mfruitos-packages/00-packages` | Installs `mfruitos-minimal`, `-archive`, `-boot-config`, `-plymouth-theme`, `-pi-dev` and `-firstboot` from the archive |
+| `01-mfruitos-packages/00-packages-nr` | Installs `mfruitos-minimal`, `-archive`, `-boot-config`, `-plymouth-theme`, `-pi-dev` and `-firstboot` from the archive, without their recommended packages (see below) |
 | `EXPORT_IMAGE` | Makes this stage the one that exports the image |
 | [`../pi-gen-config`](../pi-gen-config) | pi-gen's config: `IMG_NAME=mfruitos`, `TARGET_HOSTNAME=mfruit`, the stage list, xz compression |
 | [`../image.sh`](../image.sh) | Runs the build |
@@ -23,6 +23,22 @@ and to the key and `dearmor.sh` in `mfruitos-keyring`. `00-run.sh` writes the
 key and the source file byte for byte as those packages install them, so dpkg
 takes both over when the packages are installed, without a question about a
 changed configuration file.
+
+## Image size
+
+Raspberry Pi Imager writes every byte of the unpacked image to the card and
+then reads it all back, so the image is kept small:
+
+- **No recommended packages.** pi-gen installs a `-nr` list with
+  `--no-install-recommends`. What `mfruitos-pi-dev` would recommend is mostly
+  Qt 5 and OpenGL for Picamera2's preview window and dialogs for Thonny, all
+  of which need a desktop; without them the root file system holds about
+  500 MB less. Nothing in the examples uses them, and `sudo apt install
+  <package>` adds any of them later.
+- **Less free space.** pi-gen leaves 20% of the root file system's size plus
+  200 MB free. `build/image.sh` changes that one line in its copy of pi-gen
+  to 10% plus 200 MB, which is plenty for the first boot, when the partition
+  grows to fill the card.
 
 ## pi-gen version
 
@@ -75,6 +91,8 @@ to check the mFruit OS first boot.
 Raspberry Pi OS Lite's first boot is in the image unchanged: cloud-init reads
 the settings Raspberry Pi Imager writes to the boot partition (user, Wi-Fi
 and its country, SSH, locale), and without them Raspberry Pi's user setup
-dialog asks for a user. `mfruitos-firstboot` only adds the mFruit OS extras;
-see [its README](../../packages/mfruitos-firstboot/README.md). The **Image** workflow builds and checks the image on GitHub's arm64
+dialog asks for a user. `mfruitos-firstboot` only adds the mFruit OS extras,
+and turns cloud-init off once it has set up the first boot, so that later
+boots do not wait for it; see
+[its README](../../packages/mfruitos-firstboot/README.md). The **Image** workflow builds and checks the image on GitHub's arm64
 runners whenever these files change.

@@ -7,4 +7,12 @@ if [ "$1" = purge ]; then
 	rm -f /var/lib/mfruitos/firstboot-done /var/lib/mfruitos/firstboot-done.new \
 		/var/lib/mfruitos/welcome
 	rmdir /var/lib/mfruitos 2>/dev/null || true
+
+	# cloud-init's switch, only if mfruitos-cloud-init-done wrote it: its
+	# first line says so. cloud-init runs again from the next boot.
+	off=/etc/cloud/cloud-init.disabled
+	if [ "$(head -n 1 "$off" 2>/dev/null)" = "# mfruitos-firstboot turned cloud-init off once it had set up the first boot." ]; then
+		rm -f "$off"
+	fi
+	rm -f "$off.new"
 fi

@@ -12,8 +12,8 @@
 # build/pi-gen/ stays untouched. This script copies its pinned commit to
 # build/out/pi-gen/, adds build/pi-gen-stage/ to the copy as stage-mfruitos
 # (with the files its links point to) and build/pi-gen-config as its config,
-# stops stage2 exporting an image of its own, and runs pi-gen's
-# ./build-docker.sh there. The settings build-docker.sh reads from the environment pass through:
+# stops stage2 exporting an image of its own, leaves less free space on the
+# image's root file system, and runs pi-gen's ./build-docker.sh there. The settings build-docker.sh reads from the environment pass through:
 # CONTINUE=1 after a failed build, PRESERVE_CONTAINER, CONTAINER_NAME,
 # PIGEN_DOCKER_OPTS and DOCKER. MFRUITOS_OUT moves build/out/ elsewhere.
 set -eu
@@ -42,6 +42,23 @@ cp -RL "$top/build/pi-gen-stage" "$tree/stage-mfruitos"
 cp "$top/build/pi-gen-config" "$tree/config"
 # Only the last stage, stage-mfruitos, exports an image.
 touch "$tree/stage2/SKIP_IMAGES"
+# pi-gen leaves 20% of the root file system's size, plus 200 MB, free on the
+# image. The first boot grows the partition to fill the card anyway, and
+# Imager writes and reads back every byte of the image, free space included:
+# 10% plus 200 MB still leaves room for the first boot, and makes the image
+# about 300 MB smaller.
+# shellcheck disable=SC2016 # pi-gen's line, matched as text, not run
+margin='ROOT_MARGIN="$(echo "($ROOT_SIZE * 0.2 + 200 * 1024 * 1024) / 1" | bc)"'
+# shellcheck disable=SC2016
+smaller='ROOT_MARGIN="$(echo "($ROOT_SIZE * 0.1 + 200 * 1024 * 1024) / 1" | bc)"'
+if [ "$(grep -cxF "$margin" "$tree/export-image/prerun.sh")" != 1 ]; then
+	echo "image.sh: pi-gen's export-image/prerun.sh no longer has the line that sets ROOT_MARGIN" >&2
+	exit 1
+fi
+awk -v old="$margin" -v new="$smaller" '$0 == old { $0 = new } { print }' \
+	"$tree/export-image/prerun.sh" >"$tree/prerun.sh.new"
+cat "$tree/prerun.sh.new" >"$tree/export-image/prerun.sh"
+rm "$tree/prerun.sh.new"
 
 echo "image.sh: pi-gen $commit"
 cd "$tree"

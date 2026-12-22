@@ -1,24 +1,39 @@
 # mfruitos-shell
 
-The mFruit OS shell. Its code is in [desktop/shell](../../desktop/shell/README.md);
-`shell/` here is a link to it, and `MFruit/` a link to the MFruit module,
-which the build's `qmllint` needs (the package does not install it:
-`mfruitos-theme` does).
+The mFruit OS shell: the background, the status bar and the dock. Its code
+is in [desktop/shell](../../desktop/shell/README.md); `shell/` here is a link
+to it, and `MFruit/` a link to the MFruit module, which the build's
+`qmllint` needs (the package does not install it: `mfruitos-theme` does).
 
 | Installs | What |
 |---|---|
 | `/usr/share/mfruitos-shell/` | The shell's QML |
+| `/usr/lib/<multiarch>/qt6/qml/MFruit/Shell/` | The `MFruit.Shell` QML module (C++): the apps, their windows, the dock's list, and the network, Bluetooth, volume and power for the status bar |
 | `/usr/bin/mfruit-shell` | The launcher: Qt's `qml` tool on Wayland |
 | `/usr/lib/systemd/user/mfruit-shell.service` | The systemd user service, `Restart=on-failure`, started by `mfruitos-session.target` |
+| `/etc/xdg/mfruitos/shell.conf` | The dock's pinned apps (a conffile) |
 
-It depends on `mfruitos-theme`, LayerShellQt's QML module
-(`qml6-module-org-kde-layershell`), and the Qt Quick modules and Wayland
-platform it uses. The shell is QML only, so the package is
-`Architecture: all`.
+The build is CMake's (`debian/rules`), so the package is
+`Architecture: any`. It depends on `mfruitos-theme` 0.3 (for the status
+bar's glyphs), LayerShellQt's QML module (`qml6-module-org-kde-layershell`),
+and the Qt Quick modules and Wayland platform it uses. It recommends what the
+status bar reads that Raspberry Pi OS Lite may not have: UPower and a sound
+server (PipeWire with `pipewire-pulse` and WirePlumber), and the
+`mfruitos-desktop-theme` icon theme. NetworkManager and BlueZ come with
+Raspberry Pi OS; the status bar leaves out what is missing.
 
 ## Tests
 
-- The build runs `qmllint` and fails on any warning.
+- The build runs `tst_apps` (desktop files, `Exec` lines, matching windows
+  to apps) and `qmllint` on every QML file, and fails on any warning.
+- `tests/test_shell.py`: how the pieces fit: the QML files installed and
+  linted, the protocol and its licence, the pinned apps, the glyphs, no
+  polling.
 - `tests/test_session.py`: the service file.
-- `tests/session/run.sh` (CI): in a real labwc, the shell asks for a
-  layer-shell surface on the background layer and keeps running.
+- `tests/session/run.sh` (CI): in a real labwc on Raspberry Pi OS Lite, the
+  three layer-shell surfaces and their exclusive zones, an app maximised
+  between the bar and the dock, the dock showing it running, the status bar
+  following stand-in NetworkManager, UPower and BlueZ services, PulseAudio
+  and a low-voltage alarm, and the shell killed and started again with the
+  app still running.
+- `tests/device/session.sh`: the same on a Pi with a screen.

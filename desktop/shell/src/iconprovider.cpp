@@ -1,0 +1,85 @@
+#include "iconprovider.h"
+
+#include <QDir>
+#include <QFileInfo>
+#include <QIcon>
+#include <QStandardPaths>
+
+using namespace Qt::StringLiterals;
+
+IconProvider::IconProvider()
+    : QQuickImageProvider(QQuickImageProvider::Pixmap)
+{
+    setUp();
+}
+
+void IconProvider::setUp()
+{
+    static bool done = false;
+    if (done)
+        return;
+    done = true;
+    // The shell runs without a platform theme, so Qt would not know the
+    // session's icon theme: name it.
+    const QString theme = qEnvironmentVariable("MFRUIT_ICON_THEME", u"mFruit"_s);
+    if (QIcon::themeName() != theme)
+        QIcon::setThemeName(theme);
+    QIcon::setFallbackThemeName(u"hicolor"_s);
+    // Apps that put a picture in /usr/share/pixmaps and name it without a
+    // path: QIcon looks there too.
+    QStringList paths = QIcon::fallbackSearchPaths();
+    for (const QString &dir : QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation))
+        paths << dir + u"/pixmaps"_s;
+    paths.removeDuplicates();
+    QIcon::setFallbackSearchPaths(paths);
+}
+
+QIcon IconProvider::icon(const QString &id)
+{
+    setUp();
+    if (QDir::isAbsolutePath(id))
+        return QFileInfo(id).isFile() ? QIcon(id) : QIcon();
+    if (id.isEmpty())
+        return {};
+    QIcon icon = QIcon::fromTheme(id);
+    // "name.png" in Icon=, which the specification frowns on but apps do.
+    if (icon.isNull() && id.contains(u'.'))
+        icon = QIcon::fromTheme(QFileInfo(id).completeBaseName());
+    return icon;
+}
+
+QPixmap IconProvider::requestPixmap(const QString &id, QSize *size, const QSize &requestedSize)
+{
+    const QSize wanted = requestedSize.isValid() && !requestedSize.isEmpty() ? requestedSize : QSize(128, 128);
+    const QIcon found = icon(id);
+    if (found.isNull()) {
+        if (size)
+            *size = QSize();
+        return {};
+    }
+    const QPixmap pixmap = found.pixmap(wanted);
+    if (size)
+        *size = pixmap.size();
+    return pixmap;
+}
+
+Icons::Icons(QObject *parent)
+    : QObject(parent)
+{
+}
+
+bool Icons::has(const QString &id) const
+{
+    return !IconProvider::icon(id).isNull();
+}
+
+QUrl Icons::url(const QString &id) const
+{
+    if (!has(id))
+        return {};
+    QUrl url;
+    url.setScheme(u"image"_s);
+    url.setHost(u"mfruiticon"_s);
+    url.setPath(u'/' + id);
+    return url;
+}

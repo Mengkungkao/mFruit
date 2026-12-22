@@ -1,0 +1,101 @@
+# mfruitos-shell: the QML module MFruit.Shell (the apps and their windows,
+# the dock's model, and the network, Bluetooth, power and volume for the
+# status bar), the shell's QML files, its launcher, its systemd user service
+# and its settings. Needs Qt 6.8, as Debian Trixie ships it.
+cmake_minimum_required(VERSION 3.25)
+project(mfruitos-shell VERSION 0.2 LANGUAGES C CXX)
+
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse)
+qt_standard_project_setup(REQUIRES 6.8)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+include(GNUInstallDirs)
+
+# Where Qt looks for QML modules: lib/<multiarch>/qt6/qml on Debian.
+set(MFRUITOS_QML_DIR "${CMAKE_INSTALL_LIBDIR}/qt6/qml" CACHE PATH "QML module directory, relative to the prefix")
+# The build tree mirrors it, so tests can import MFruit.Shell from build/qml.
+set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
+
+# Where qmllint finds the QML modules the shell imports that are not Qt's:
+# the directory that holds MFruit/ (desktop/themes in this repository). With
+# it set, `ctest` lints every QML file and fails on any warning.
+set(MFRUITOS_QML_IMPORT_PATH "" CACHE PATH "Directory that holds the MFruit QML module, for qmllint")
+
+# The C++ the module and its test share.
+set(shell_sources
+    src/logging.h src/logging.cpp
+    src/apps.h src/apps.cpp
+)
+
+qt_add_qml_module(mfruitshell
+    URI MFruit.Shell
+    VERSION 1.0
+    PLUGIN_TARGET mfruitshell
+    # The plugin class is in src/plugin.cpp: it adds the icon provider.
+    NO_GENERATE_PLUGIN_SOURCE
+    NO_PLUGIN_OPTIONAL
+    CLASS_NAME MFruitShellPlugin
+    SOURCES
+        src/plugin.cpp
+        ${shell_sources}
+        src/dbusutil.h
+        src/iconprovider.h src/iconprovider.cpp
+        src/windows.h src/windows.cpp
+        src/dockapps.h src/dockapps.cpp
+        src/network.h src/network.cpp
+        src/bluetooth.h src/bluetooth.cpp
+        src/power.h src/power.cpp
+        src/volume.h src/volume.cpp
+    # The models are QAbstractListModels, which QtQml.Models describes.
+    DEPENDENCIES
+        QtQml.Models
+)
+qt6_generate_wayland_protocol_client_sources(mfruitshell
+    FILES ${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-foreign-toplevel-management-unstable-v1.xml
+)
+target_include_directories(mfruitshell PRIVATE src)
+target_compile_options(mfruitshell PRIVATE -Wall -Wextra)
+target_compile_definitions(mfruitshell PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING)
+target_link_libraries(mfruitshell PRIVATE
+    Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus Qt6::WaylandClient PkgConfig::PULSE)
+
+set(module_dir "${MFRUITOS_QML_DIR}/MFruit/Shell")
+install(TARGETS mfruitshell LIBRARY DESTINATION "${module_dir}")
+install(FILES
+    "${QT_QML_OUTPUT_DIRECTORY}/MFruit/Shell/qmldir"
+    "${QT_QML_OUTPUT_DIRECTORY}/MFruit/Shell/mfruitshell.qmltypes"
+    DESTINATION "${module_dir}")
+
+set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml StatusBar.qml Dock.qml)
+install(FILES ${shell_qml} DESTINATION "${CMAKE_INSTALL_DATADIR}/mfruitos-shell")
+install(PROGRAMS mfruit-shell DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install(FILES systemd/mfruit-shell.service DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/systemd/user")
+install(FILES shell.conf DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/mfruitos")
+
+option(BUILD_TESTING "Build the tests" ON)
+if(BUILD_TESTING)
+    find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
+    enable_testing()
+    qt_add_executable(tst_apps tests/tst_apps.cpp ${shell_sources})
+    target_include_directories(tst_apps PRIVATE src)
+    target_link_libraries(tst_apps PRIVATE Qt6::Core Qt6::Qml Qt6::Test)
+    add_test(NAME apps COMMAND tst_apps)
+    set_tests_properties(apps PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
+if(MFRUITOS_QML_IMPORT_PATH)
+    enable_testing()
+    # Every QML file but ShellWindow.qml, which alone uses the layer-shell
+    # module, whose types Debian's package does not describe.
+    foreach(file Main.qml Background.qml Wallpaper.qml StatusBar.qml Dock.qml)
+        add_test(NAME "qmllint-${file}"
+            COMMAND Qt6::qmllint --max-warnings 0 -I "${QT_QML_OUTPUT_DIRECTORY}" -I "${MFRUITOS_QML_IMPORT_PATH}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/${file}")
+    endforeach()
+    add_test(NAME qmllint-ShellWindow.qml
+        COMMAND Qt6::qmllint --max-warnings 0 --unresolved-type disable --missing-property disable
+                --unqualified disable -I "${QT_QML_OUTPUT_DIRECTORY}" -I "${MFRUITOS_QML_IMPORT_PATH}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/ShellWindow.qml")
+endif()

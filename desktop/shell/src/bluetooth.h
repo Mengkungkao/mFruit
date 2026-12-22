@@ -1,0 +1,55 @@
+// Bluetooth for the status bar, from BlueZ on the system bus: whether there
+// is an adapter, whether one is on, and how many devices are connected. It
+// reads BlueZ's objects once and follows its InterfacesAdded,
+// InterfacesRemoved and PropertiesChanged signals: nothing is polled.
+#pragma once
+
+#include <QDBusMessage>
+#include <QHash>
+#include <QObject>
+#include <QVariantMap>
+#include <QtQml/qqmlregistration.h>
+
+class QDBusServiceWatcher;
+
+class Bluetooth : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    // There is a Bluetooth adapter.
+    Q_PROPERTY(bool available READ available NOTIFY changed)
+    // An adapter is on.
+    Q_PROPERTY(bool powered READ powered NOTIFY changed)
+    // How many devices are connected.
+    Q_PROPERTY(int connected READ connected NOTIFY changed)
+
+public:
+    explicit Bluetooth(QObject *parent = nullptr);
+
+    bool available() const { return m_available; }
+    bool powered() const { return m_powered; }
+    int connected() const { return m_connected; }
+
+Q_SIGNALS:
+    void changed();
+
+private Q_SLOTS:
+    void onInterfacesAdded(const QDBusMessage &message);
+    void onInterfacesRemoved(const QDBusMessage &message);
+    void onPropertiesChanged(const QDBusMessage &message);
+
+private:
+    void readAll();
+    void update();
+
+    QDBusServiceWatcher *m_watcher;
+    // Adapters and devices: object path to their properties.
+    QHash<QString, QVariantMap> m_adapters;
+    QHash<QString, QVariantMap> m_devices;
+    int m_generation = 0;
+
+    bool m_available = false;
+    bool m_powered = false;
+    int m_connected = 0;
+};

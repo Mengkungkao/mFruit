@@ -161,9 +161,19 @@ def test_squircles_are_drawn(shots, scheme):
     out, _ = shots
     colours = tokens_for(scheme)
     _, _, rows = read_png(out / f"{scheme}-app-icons.png")
-    r, g, b = rows[170][304]        # inside the icon, left of its glyph
-    assert r > g + 100 and r > b + 80, (r, g, b)
-    assert close_to(rows[131][297], rgb8(colours["groupedBackground"])), rows[131][297]
+
+    def red(px):
+        r, g, b = px
+        return r > g + 100 and r > b + 80
+
+    # Find the icon's top left, left of its badge: where it lies depends on
+    # how the text above it wraps, so on the font.
+    inside = [(x, y) for y in range(80, 240) for x in range(270, 336) if red(rows[y][x])]
+    assert inside, "no red app icon in the picture"
+    left, top = min(x for x, _ in inside), min(y for _, y in inside)
+    assert red(rows[top + 30][left + 6]), rows[top + 30][left + 6]
+    corner = rows[top + 1][left + 1]
+    assert close_to(corner, rgb8(colours["groupedBackground"])), corner
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])

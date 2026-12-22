@@ -90,7 +90,10 @@ def test_autostart_and_shutdown_drive_the_systemd_target():
         "systemctl --user import-environment QT_QPA_PLATFORMTHEME",
         "systemctl --user --no-block start mfruitos-session.target",
     ]
-    assert commands(SESSION / "labwc" / "shutdown") == ["systemctl --user stop graphical-session.target"]
+    assert commands(SESSION / "labwc" / "shutdown") == [
+        "systemctl --user stop graphical-session.target",
+        "systemctl --user unset-environment QT_QPA_PLATFORMTHEME",
+    ]
 
 
 def test_environment_makes_qt_follow_gtk():

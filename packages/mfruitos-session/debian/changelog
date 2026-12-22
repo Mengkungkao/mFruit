@@ -1,3 +1,10 @@
+mfruitos-session (0.2) trixie; urgency=medium
+
+  * shutdown takes QT_QPA_PLATFORMTHEME, which autostart put in the
+    systemd user manager's environment, back out when the session ends.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 22 Dec 2026 23:18:37 +1100
+
 mfruitos-session (0.1) trixie; urgency=medium
 
   * Initial release: mfruitos-session runs labwc with the mFruit OS

@@ -73,3 +73,16 @@ case $state in
 	*) fail "cloud-init-main.service is $state" ;;
 esac
 ok "first boot to come: mfruitos-firstboot and power check enabled, update timer off, no marks; cloud-init and userconfig enabled"
+
+# mfruitos-firstboot 0.2 turns cloud-init off once it has set up the first
+# boot: its service is on, and cloud-init's off switch is not in the image,
+# or cloud-init would not apply Imager's settings at all.
+[ "$(systemctl is-enabled mfruitos-cloud-init-done.service 2>/dev/null || true)" = enabled ] ||
+	fail "mfruitos-cloud-init-done.service is not enabled"
+[ -L /etc/systemd/system/cloud-init.target.wants/mfruitos-cloud-init-done.service ] ||
+	fail "cloud-init.target does not want mfruitos-cloud-init-done.service"
+[ -x /usr/lib/mfruitos/cloud-init-done ] || fail "no /usr/lib/mfruitos/cloud-init-done"
+for f in /etc/cloud/cloud-init.disabled /etc/cloud/cloud-init.disabled.new; do
+	[ ! -e "$f" ] || fail "the image has $f: cloud-init would not run at the first boot"
+done
+ok "cloud-init off after the first boot: mfruitos-cloud-init-done.service enabled for cloud-init.target, no off switch in the image"

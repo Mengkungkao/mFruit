@@ -29,9 +29,10 @@ what is missing. It suggests `libnotify-bin`, for `notify-send`.
 ## Tests
 
 - The build runs `tst_apps` (desktop files, `Exec` lines, matching windows
-  to apps), `tst_home` (the home screen's layout and search's matching),
+  to apps, mFruit OS's folder of hidden entries), `tst_home` (the home screen's layout and search's matching),
   `tst_notifications` (the notification server), `tst_controls` (Dark Mode's
-  GSettings and labwc theme, the switcher's order), the Qt Quick tests of
+  GSettings and labwc theme, the switcher's order, the rfkill request that
+  unblocks Bluetooth), the Qt Quick tests of
   the home screen, search, the switcher, Control Centre and Notification
   Centre, and `qmllint` on every QML file, and fails on any warning.
 - `tests/test_shell.py`: how the pieces fit: the QML files installed and
@@ -46,8 +47,12 @@ what is missing. It suggests `libnotify-bin`, for `notify-send`.
   and a low-voltage alarm, the home screen and search (the Super key, typing
   and Return start an app, timed), `notify-send` showing a banner and
   Notification Centre listing it, Alt+Tab switching between two windows and
-  Super+Tab's switcher staying open and closing one, Control Centre turning the stand-in Wi-Fi
-  and Bluetooth off and on, Dark Mode reaching GSettings, labwc's title bars
-  and the shell, Do Not Disturb holding banners back, and the shell killed
-  and started again with the app still running.
+  Super+Tab's switcher staying open and closing one, Control Centre turning
+  the stand-in Wi-Fi and Bluetooth off and on and unblocking Bluetooth that
+  rfkill blocks, Dark Mode reaching GSettings, labwc's title bars and the
+  shell, Do Not Disturb holding banners back, Chromium and the file manager
+  on the home screen and the file manager started from search, the screen
+  turned off and on (the shell draws nothing on Qt's stand-in screen, and
+  draws its surfaces once when the screen is back), and the shell killed and
+  started again with the app still running.
 - `tests/device/session.sh`: the same on a Pi with a screen.

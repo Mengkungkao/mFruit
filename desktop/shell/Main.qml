@@ -12,45 +12,110 @@ import MFruit.Shell
 QtObject {
     id: shell
 
-    property Instantiator screens: Instantiator {
-        model: Application.screens
-
-        delegate: QtObject {
+    // The surfaces of one screen: its background, status bar and dock.
+    property Component perScreenComponent: Component {
+        QtObject {
             id: perScreen
 
-            required property var modelData
-            required property int index
+            required property var screen
+            required property string name
+            // The first screen also has the home screen, and the panels sit
+            // under its status bar.
+            property bool first: false
 
             property Background background: Background {
-                screen: perScreen.modelData
+                screen: perScreen.screen
                 barHeight: perScreen.statusBar.height
                 dockHeight: perScreen.dock.dockHeight
-                showsHome: perScreen.index === 0
+                showsHome: perScreen.first
                 visible: true
                 onSearchRequested: shell.search.open()
 
-                Component.onCompleted: console.info("mfruit-shell: background on " + perScreen.modelData.name)
+                Component.onCompleted: console.info("mfruit-shell: background on " + perScreen.name)
             }
             property StatusBar statusBar: StatusBar {
-                screen: perScreen.modelData
+                screen: perScreen.screen
                 now: shell.now
                 visible: true
                 onNotificationsRequested: shell.only(shell.notificationCentre)
                 onControlCentreRequested: shell.only(shell.controlCentre)
             }
             property Dock dock: Dock {
-                screen: perScreen.modelData
+                screen: perScreen.screen
                 visible: true
             }
-            // The first screen's status bar: the panels sit under it.
             property Binding bar: Binding {
                 target: shell
                 property: "barHeight"
                 value: perScreen.statusBar.height
-                when: perScreen.index === 0
+                when: perScreen.first
+            }
+
+            // The screen has gone: its surfaces come down now, before Qt
+            // would move them to whatever screen is left.
+            function retire() {
+                background.visible = false;
+                statusBar.visible = false;
+                dock.visible = false;
+                destroy();
             }
         }
     }
+
+    // One for each screen, in Qt's order. Only real screens get one: with no
+    // screen at all, when the cable is pulled out, Qt makes a stand-in with
+    // no name, and nothing is drawn on that. A screen that stays keeps its
+    // surfaces while others come and go, so nothing on it flickers.
+    property var perScreens: []
+
+    // The first real screen, for what shows over everything (Qt's stand-in
+    // while there is none).
+    property var firstScreen: Application.screens[0]
+
+    function syncScreens() {
+        const real = [];
+        for (const screen of Application.screens) {
+            if (screen.name !== "")
+                real.push(screen);
+        }
+        const names = real.map(screen => screen.name);
+        const kept = [];
+        for (const one of perScreens) {
+            if (names.includes(one.name)) {
+                kept.push(one);
+            } else {
+                console.info("mfruit-shell: " + one.name + " has gone");
+                one.retire();
+            }
+        }
+        const next = real.map(screen => kept.find(one => one.name === screen.name)
+                              ?? perScreenComponent.createObject(shell, {
+                                                                    screen: screen,
+                                                                    name: screen.name
+                                                                }));
+        next.forEach((one, i) => one.first = i === 0);
+        const firstName = next.length > 0 ? next[0].name : "";
+        if (perScreens.length > 0 && perScreens[0].name !== firstName) {
+            for (const panel of [search, switcher, controlCentre, notificationCentre]) {
+                if (panel.visible)
+                    panel.close();
+            }
+        }
+        if (perScreens.length > 0 && next.length === 0)
+            console.info("mfruit-shell: no screen");
+        perScreens = next;
+        firstScreen = real.length > 0 ? real[0] : Application.screens[0];
+    }
+
+    property Connections screenWatch: Connections {
+        target: Application
+
+        function onScreensChanged() {
+            shell.syncScreens();
+        }
+    }
+
+    Component.onCompleted: syncScreens()
 
     // How tall the first screen's status bar is.
     property int barHeight: 0
@@ -59,22 +124,22 @@ QtObject {
     // (Super), the app switcher (Alt+Tab, Super+Tab), Control Centre
     // (Super+S) and Notification Centre (Super+N). labwc asks over D-Bus.
     property Search search: Search {
-        screen: Application.screens[0]
+        screen: shell.firstScreen
     }
     property Switcher switcher: Switcher {
-        screen: Application.screens[0]
+        screen: shell.firstScreen
     }
     property ControlCentre controlCentre: ControlCentre {
-        screen: Application.screens[0]
+        screen: shell.firstScreen
         barHeight: shell.barHeight
     }
     property NotificationCentre notificationCentre: NotificationCentre {
-        screen: Application.screens[0]
+        screen: shell.firstScreen
         barHeight: shell.barHeight
     }
     // Banners show whatever is open: they are notifications.
     property Banners banners: Banners {
-        screen: Application.screens[0]
+        screen: shell.firstScreen
     }
 
     // Opens one of the panels over everything, or closes it if it is open;

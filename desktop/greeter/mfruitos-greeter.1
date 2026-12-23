@@ -24,6 +24,13 @@ else. That script takes the keyboard layout from
 .IR /etc/default/keyboard ,
 the file Raspberry Pi's tools write.
 .PP
+The login screen is on virtual terminal 1, where the boot splash is. greetd
+stops the text login there
+.RI ( getty@tty1.service ),
+and the splash keeps its last picture on the screen until the login screen
+draws over it, so no text shows in between. Ctrl+Alt+F2 to F6 still give
+text consoles.
+.PP
 The people listed are those with a user ID between
 .B UID_MIN
 and
@@ -42,7 +49,16 @@ which asks polkit whether the greeter may.
 greetd's configuration for the mFruit OS login screen. A drop-in for
 .I greetd.service
 makes greetd read it instead of
-.IR /etc/greetd/config.toml .
+.IR /etc/greetd/config.toml ,
+and stops the text login on tty1.
+.TP
+.I /usr/libexec/mfruitos\-greeter/plymouth\-quit
+What
+.I plymouth\-quit.service
+runs instead of
+.BR "plymouth quit" ,
+through a drop-in: with greetd starting it quits the splash with
+.BR \-\-retain\-splash .
 .TP
 .I /var/lib/greetd/.config/mfruitos\-greeter.conf
 Who logged in last.

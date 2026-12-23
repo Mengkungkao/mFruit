@@ -1,10 +1,12 @@
 // The rules behind Control Centre's Dark Mode (Appearance) and the order of
 // the app switcher (recentOrder): which settings mean dark, the GTK theme
 // for each, labwc's rc.xml with the theme named, and windows by when they
-// were last active.
+// were last active. And the event that lifts rfkill's block on Bluetooth.
 #include "appearance.h"
 #include "recency.h"
+#include "rfkill.h"
 
+#include <QFile>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -105,6 +107,29 @@ private Q_SLOTS:
         QTemporaryDir dir;
         qputenv("XDG_CONFIG_HOME", dir.path().toUtf8());
         QCOMPARE(Appearance::labwcConfigPath(), dir.path() + u"/labwc/rc.xml"_s);
+    }
+
+    void rfkillUnblock()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(u"rfkill"_s);
+        QFile device(path);
+        QVERIFY(device.open(QIODevice::WriteOnly));
+        device.close();
+        qputenv("MFRUIT_RFKILL_DEVICE", QFile::encodeName(path));
+        QCOMPARE(rfkill::devicePath(), path);
+        QCOMPARE(rfkill::unblock(rfkill::Bluetooth), QString());
+        QVERIFY(device.open(QIODevice::ReadOnly));
+        // Index 0, Bluetooth (2), every radio of the type (3), soft block
+        // off, hard block 0: struct rfkill_event as the first kernels had it.
+        QCOMPARE(device.readAll(), QByteArray("\0\0\0\0\x02\x03\0\0", 8));
+        // A device that cannot be opened: the path and why.
+        const QString missing = dir.filePath(u"none/rfkill"_s);
+        qputenv("MFRUIT_RFKILL_DEVICE", QFile::encodeName(missing));
+        const QString error = rfkill::unblock(rfkill::Bluetooth);
+        QVERIFY2(error.startsWith(missing + u": "_s), qPrintable(error));
+        qunsetenv("MFRUIT_RFKILL_DEVICE");
+        QCOMPARE(rfkill::devicePath(), u"/dev/rfkill"_s);
     }
 
     void switcherOrder()

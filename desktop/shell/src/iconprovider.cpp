@@ -22,6 +22,18 @@ void IconProvider::setUp()
     // The shell runs without a platform theme, so Qt would not know the
     // session's icon theme: name it.
     const QString theme = qEnvironmentVariable("MFRUIT_ICON_THEME", u"mFruit"_s);
+    // Where icon themes are: ~/.icons and icons/ in each XDG data folder, as
+    // the icon theme specification says. Qt takes them from the platform
+    // theme, and not every one gives them (offscreen gives none), so add
+    // what is missing.
+    QStringList themes = QIcon::themeSearchPaths();
+    QStringList wanted{QDir::homePath() + u"/.icons"_s};
+    for (const QString &dir : QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation))
+        wanted << dir + u"/icons"_s;
+    for (const QString &dir : std::as_const(wanted))
+        if (!themes.contains(dir))
+            themes << dir;
+    QIcon::setThemeSearchPaths(themes);
     if (QIcon::themeName() != theme)
         QIcon::setThemeName(theme);
     QIcon::setFallbackThemeName(u"hicolor"_s);

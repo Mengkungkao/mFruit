@@ -33,6 +33,7 @@ Depends: mfruitos-theme (>= 0.4),
          qml6-module-qtqml-models,
          qml6-module-qtquick,
          qml6-module-qtquick-window,
+         qt6-svg-plugins,
          qt6-wayland,
          ${misc:Depends},
          ${shlibs:Depends}

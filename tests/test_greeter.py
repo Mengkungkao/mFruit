@@ -153,9 +153,40 @@ def test_greetd_runs_the_greeter_as_its_own_user():
         "command": "/usr/libexec/mfruitos-greeter/greeter-session",
         "user": "_greetd",
     }
-    assert config["terminal"]["vt"] == 7
+    # VT 1, the boot splash's, in place of the text login on tty1.
+    assert config["terminal"]["vt"] == 1
     dropin = (GREETER / "greetd" / "greetd.service.d" / "mfruitos-greeter.conf").read_text()
     assert "ExecStart=\nExecStart=/usr/sbin/greetd --config /etc/greetd/mfruitos.toml" in dropin
+    assert "[Unit]\nConflicts=getty@tty1.service\nAfter=getty@tty1.service\n" in dropin
+
+
+def plymouth_quit(tmp_path, jobs):
+    """What plymouth-quit runs, with a stand-in systemctl whose job list is
+    jobs and a stand-in plymouth that says how it was called."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    systemctl = bin_dir / "systemctl"
+    systemctl.write_text(f"#!/bin/sh\n[ \"$*\" = \"list-jobs --no-legend greetd.service\" ] || exit 9\n"
+                         f"printf '%s' '{jobs}'\n")
+    plymouth = bin_dir / "plymouth"
+    plymouth.write_text('#!/bin/sh\necho "plymouth $*"\n')
+    for program in (systemctl, plymouth):
+        program.chmod(0o755)
+    env = {"PATH": "/usr/bin:/bin", "MFRUITOS_SYSTEMCTL": str(systemctl), "MFRUITOS_PLYMOUTH": str(plymouth)}
+    return subprocess.run(["sh", str(GREETER / "plymouth-quit")], env=env, capture_output=True, text=True,
+                          check=True).stdout.strip()
+
+
+def test_boot_splash_stays_until_the_login_screen(tmp_path):
+    # greetd is waiting to start: the splash stays on the screen for the
+    # login screen to draw over.
+    assert plymouth_quit(tmp_path, "42 greetd.service start waiting\n") == "plymouth quit --retain-splash"
+    # A boot to the console, or greetd already running: plymouth quits and
+    # the console shows.
+    assert plymouth_quit(tmp_path, "") == "plymouth quit"
+    assert plymouth_quit(tmp_path, "43 greetd.service stop waiting\n") == "plymouth quit"
+    dropin = (GREETER / "plymouth" / "plymouth-quit.service.d" / "mfruitos-greeter.conf").read_text()
+    assert "[Service]\nExecStart=\nExecStart=-/usr/libexec/mfruitos-greeter/plymouth-quit\n" in dropin
 
 
 def test_greeter_session_uses_the_raspberry_pi_keyboard_layout(tmp_path):

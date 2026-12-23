@@ -25,7 +25,7 @@ and the first screen gets, over everything:
 
 | File | What |
 |---|---|
-| `Main.qml` | For every screen (`Application.screens`), the background, the status bar and the dock, made and removed as screens come and go; on the first, search, the switcher, Control Centre, Notification Centre and the banners, one panel open at a time; the clock, which wakes once a minute; Dark Mode for the shell's own theme |
+| `Main.qml` | For every screen (`Application.screens`), the background, the status bar and the dock, kept by the screen's name, made when a screen comes and taken down at once when it goes (below); on the first, search, the switcher, Control Centre, Notification Centre and the banners, one panel open at a time; the clock, which wakes once a minute; Dark Mode for the shell's own theme |
 | `ShellWindow.qml` | A window that is a layer-shell surface: the `org.kde.layershell` attached properties (LayerShellQt) in one place |
 | `Background.qml`, `Wallpaper.qml` | The background window, and the wallpaper it draws: for now a gradient from the theme's background into its accent |
 | `StatusBar.qml` | The status bar |
@@ -81,6 +81,22 @@ material: `BlurredBackdrop` blurs it once (again when Dark Mode changes the
 wallpaper) and keeps the picture; nothing blurs live.
 Qt Quick's software renderer cannot blur, and draws the material's plain
 colour instead.
+
+## Screens coming and going
+
+An HDMI cable pulled out, or a monitor that drops off, takes its screen
+away; labwc tells the shell. The shell takes that screen's background,
+status bar and dock down at once, before Qt can move them to the stand-in
+screen it makes when there is none (layershellqt's "placeholder screen",
+where a layer-shell surface would be placed wrongly). With no screen at all
+it draws nothing, and keeps running. When a screen comes back, or a new one
+comes, the shell makes its three surfaces once; the panels of the first
+screen (search, the switcher, Control Centre, Notification Centre and the
+banners) follow the first screen, and an open panel closes if the first
+screen changes. Screens are told apart by name (`HDMI-A-1`), as Qt may
+reuse a screen object for another one. The shell's log says
+`<name> has gone`, `no screen`, and `background on <name>` and so on when it
+draws again.
 
 ## The home screen
 
@@ -156,7 +172,7 @@ opens Control Centre at the top right, over everything:
 | Control | What it changes |
 |---|---|
 | Wi-Fi | NetworkManager's `WirelessEnabled` (polkit decides, as for any app) |
-| Bluetooth | `Powered` of each BlueZ adapter |
+| Bluetooth | `Powered` of each BlueZ adapter. An adapter that rfkill blocks (BlueZ says `off-blocked`, as a Pi's first boot leaves it) is unblocked first, through `/dev/rfkill`, which the person at the screen may write (logind gives them access, not root), then turned on when BlueZ says it is unblocked |
 | Dark Mode | GNOME's `color-scheme` (`prefer-dark` or `default`) and `gtk-theme` (`mFruit` or `mFruit-Dark`) in GSettings, for GTK apps and Qt apps through them; the labwc theme in `~/.config/labwc/rc.xml`, for title bars, then labwc reads its settings again (`SIGHUP` to `$LABWC_PID`); and the shell itself |
 | Do Not Disturb | The notification server: banners only for critical notifications; kept in `~/.local/state/mfruitos/shell.ini` |
 | The volume, mute | The sound server's default output |
@@ -199,14 +215,14 @@ actions, bodies (plain text), pictures and persistence:
 
 | Type | What it gives QML | Where from |
 |---|---|---|
-| `Apps` | The installed apps, from the desktop files in the XDG data directories (`OnlyShowIn`, `NotShowIn`, `TryExec` and `Hidden` honoured, names in the person's language), and `launch(id)` | The files, watched for changes |
+| `Apps` | The installed apps, from the desktop files in the XDG data directories (`OnlyShowIn`, `NotShowIn`, `TryExec` and `Hidden` honoured, names in the person's language), and `launch(id)` | The files, watched for changes: `~/.local/share/applications/`, then mFruit OS's `/usr/share/mfruitos/applications/`, then `/usr/share/applications/` and the rest of `XDG_DATA_DIRS`. A file in an earlier folder wins over one of the same name in a later one, so mFruit OS hides an entry with a copy that says `Hidden=true` (as `mfruitos-desktop` does for PCManFM's Desktop Preferences), and a person's own copy brings it back |
 | `Windows` | The open app windows: app ID, title, focused, minimised, maximised; `activate`, `minimize`, `close`; `recent()`, most recently used first, and `activateWindow(id)`, `closeWindow(id)` for the switcher | labwc, through `wlr-foreign-toplevel-management` (version 3) |
 | `DockApps` | The dock's list: pinned apps first, then the others with windows | `Apps`, `Windows`, and `Dock/pinned` in `mfruitos/shell.conf` |
 | `Network` | `kind` (`wifi`, `ethernet`, `other`, `none`), `strength`, `name`, `wifiEnabled`; `setWifiEnabled` | NetworkManager's primary connection, on the system bus |
 | `Bluetooth` | `powered`, `connected` (how many devices); `setPowered` | BlueZ, on the system bus |
 | `Volume` | `volume` (0 to 1), `muted`; `setVolume`, `setMuted` | The sound server's default output, through libpulse (PipeWire's `pipewire-pulse`, or PulseAudio) |
 | `Power` | `hasBattery`, `percentage`, `charging`, `batteryLow`, `batteryCritical`, `underVoltage` | UPower's display device; the kernel's low-voltage alarms (`/sys/class/hwmon/*/in*_lcrit_alarm`, which Raspberry Pi's firmware driver gives) |
-| `Icons` | `url(name)`: an icon from the icon theme (`mFruit`, then `hicolor`), or none | The icon theme |
+| `Icons` | `url(name)`: an icon from the icon theme (`mFruit`, then what it inherits, then `hicolor`), or none; SVG icons through Qt's SVG icon engine (`qt6-svg-plugins`) | The icon themes in `~/.icons` and `icons/` in each XDG data folder, which the shell adds to Qt's search paths itself |
 | `HomeLayout` | The home screen's apps and folders with their page and place; `move`, `makeFolder`, `addToFolder`, `takeOutOfFolder`, `renameFolder`, `commit` (save) | `Apps`, the pinned apps, and `mfruitos/home.json` |
 | `AppSearch` | The apps that match `query`, best first | `Apps` |
 | `ShellService` | `toggleSearchRequested()`, `switchRequested(step)`, `toggleSwitcherRequested()`, `toggleControlCentreRequested()`, `toggleNotificationsRequested()`, when something calls `ToggleSearch`, `NextWindow` or `PreviousWindow`, `ToggleSwitcher`, `ToggleControlCentre`, `ToggleNotifications`; `altHeld()` | `org.mfruitos.Shell` at `/org/mfruitos/Shell` on the session bus |

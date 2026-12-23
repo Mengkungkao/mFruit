@@ -1,3 +1,4 @@
 greeter/greetd/mfruitos.toml etc/greetd/
 greeter/greetd/greetd.service.d/mfruitos-greeter.conf usr/lib/systemd/system/greetd.service.d/
 greeter/systemd/mfruitos-boot-to-desktop.service usr/lib/systemd/system/
+greeter/plymouth/plymouth-quit.service.d/mfruitos-greeter.conf usr/lib/systemd/system/plymouth-quit.service.d/

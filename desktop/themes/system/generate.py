@@ -228,7 +228,8 @@ def gtk_css(p, name):
 # Icons ----------------------------------------------------------------------
 
 # Original drawings on a 64-unit grid: a folder with a glyph for the special
-# folders, a page with a glyph for kinds of file, and a few devices.
+# folders, a page with a glyph for kinds of file, a few devices, and app
+# icons for the apps mFruit OS brings that Adwaita has no picture for.
 FOLDER_GLYPHS = {
     "folder": "",
     "folder-open": "",
@@ -264,6 +265,18 @@ DEVICES = {
     "drive-harddisk": "M10 22 H54 A4 4 0 0 1 58 26 V42 A4 4 0 0 1 54 46 H10 A4 4 0 0 1 6 42 V26 A4 4 0 0 1 10 22 Z",
     "drive-removable-media": "M18 12 H46 A4 4 0 0 1 50 16 V48 A4 4 0 0 1 46 52 H18 A4 4 0 0 1 14 48 V16 A4 4 0 0 1 18 12 Z",
     "media-flash": "M22 8 H42 V20 H22 Z M16 20 H48 A4 4 0 0 1 52 24 V52 A4 4 0 0 1 48 56 H16 A4 4 0 0 1 12 52 V24 A4 4 0 0 1 16 20 Z",
+}
+
+# App icons fill the whole square: the shell clips them to its squircle,
+# and elsewhere their own rounded corners show. The file manager (PCManFM's
+# Icon=system-file-manager, which Adwaita no longer draws): a white folder
+# on the theme's blue (light #2f74e8, dark #4d93ff).
+APPS = {
+    "system-file-manager": ("#4d93ff", "#2f74e8",
+                            "M15 21 A3 3 0 0 1 18 18 H27 A3 3 0 0 1 29.2 19 L31.5 21.5 A3 3 0 0 0 33.7 22.5 "
+                            "H46 A3 3 0 0 1 49 25.5 V45 A3 3 0 0 1 46 48 H18 A3 3 0 0 1 15 45 Z",
+                            "M13.5 29 A3 3 0 0 1 16.5 26 H47.5 A3 3 0 0 1 50.5 29 L49.3 45.2 A3 3 0 0 1 46.3 48 "
+                            "H17.7 A3 3 0 0 1 14.7 45.2 Z"),
 }
 
 FOLDER_BACK = "#d9772b"
@@ -314,6 +327,18 @@ def page_svg(colour, glyph):
     return svg(body)
 
 
+def app_svg(top, bottom, back, front):
+    body = (
+        '  <defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">'
+        f'<stop offset="0" stop-color="{top}"/><stop offset="1" stop-color="{bottom}"/>'
+        "</linearGradient></defs>\n"
+        '  <rect width="64" height="64" rx="14" fill="url(#fill)"/>\n'
+        f'  <path fill="#ffffff" fill-opacity="0.7" d="{back}"/>\n'
+        f'  <path fill="#ffffff" d="{front}"/>\n'
+    )
+    return svg(body)
+
+
 def device_svg(shape):
     body = (
         f'  <path fill="#6f6b66" d="{shape}"/>\n'
@@ -325,10 +350,10 @@ def device_svg(shape):
 INDEX_THEME = """\
 [Icon Theme]
 Name=mFruit
-Comment=mFruit OS icons: folders, kinds of file and drives, over Adwaita
+Comment=mFruit OS icons: folders, kinds of file, drives and apps, over Adwaita
 Inherits=Adwaita,hicolor
 Example=folder
-Directories=scalable/places,scalable/mimetypes,scalable/devices
+Directories=scalable/places,scalable/mimetypes,scalable/devices,scalable/apps
 
 [scalable/places]
 Context=Places
@@ -350,6 +375,13 @@ Size=64
 MinSize=16
 MaxSize=512
 Type=Scalable
+
+[scalable/apps]
+Context=Applications
+Size=64
+MinSize=16
+MaxSize=512
+Type=Scalable
 """
 
 
@@ -358,7 +390,8 @@ def icons(out):
     places = root / "scalable" / "places"
     mimetypes = root / "scalable" / "mimetypes"
     devices = root / "scalable" / "devices"
-    for d in (places, mimetypes, devices):
+    apps = root / "scalable" / "apps"
+    for d in (places, mimetypes, devices, apps):
         d.mkdir(parents=True, exist_ok=True)
     (root / "index.theme").write_text(INDEX_THEME)
     for name, glyph in FOLDER_GLYPHS.items():
@@ -368,6 +401,8 @@ def icons(out):
         (mimetypes / f"{name}.svg").write_text(page_svg(colour, glyph))
     for name, shape in DEVICES.items():
         (devices / f"{name}.svg").write_text(device_svg(shape))
+    for name, (top, bottom, back, front) in APPS.items():
+        (apps / f"{name}.svg").write_text(app_svg(top, bottom, back, front))
 
 
 # ----------------------------------------------------------------------------

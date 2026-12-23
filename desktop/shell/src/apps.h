@@ -91,6 +91,9 @@ public:
     // QT_QPA_PLATFORMTHEME) put back from MFRUIT_SESSION_*.
     static QProcessEnvironment appEnvironment(const QProcessEnvironment &shell);
     static QStringList systemLocales();
+    // mFruit OS's own menu entries, read after the person's and before the
+    // system's: /usr/share/mfruitos/applications, or MFRUIT_OS_APPLICATIONS.
+    static QString osApplicationsDir();
 
 Q_SIGNALS:
     void changed();

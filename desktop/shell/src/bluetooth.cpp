@@ -1,6 +1,7 @@
 #include "bluetooth.h"
 #include "dbusutil.h"
 #include "logging.h"
+#include "rfkill.h"
 
 #include <QDBusMetaType>
 #include <QDBusServiceWatcher>
@@ -17,6 +18,12 @@ const QString service = u"org.bluez"_s;
 const QString objectManager = u"org.freedesktop.DBus.ObjectManager"_s;
 const QString adapterInterface = u"org.bluez.Adapter1"_s;
 const QString deviceInterface = u"org.bluez.Device1"_s;
+
+// BlueZ's PowerState for an adapter that rfkill blocks.
+bool blocked(const QVariantMap &adapter)
+{
+    return adapter.value(u"PowerState"_s).toString() == u"off-blocked"_s;
+}
 } // namespace
 
 Q_DECLARE_METATYPE(InterfaceMap)
@@ -109,6 +116,24 @@ void Bluetooth::onPropertiesChanged(const QDBusMessage &message)
     for (auto it = changed.cbegin(); it != changed.cend(); ++it)
         props.insert(it.key(), it.value());
     update();
+    if (objects == &m_adapters)
+        powerUnblocked();
+}
+
+void Bluetooth::powerUnblocked()
+{
+    for (auto it = m_waitingForUnblock.begin(); it != m_waitingForUnblock.end();) {
+        const auto adapter = m_adapters.constFind(*it);
+        if (adapter == m_adapters.cend()) {
+            it = m_waitingForUnblock.erase(it);
+        } else if (!blocked(*adapter)) {
+            qCDebug(lcControl).noquote() << "control centre: bluetooth" << *it << "unblocked";
+            setAdapterPowered(*it, true);
+            it = m_waitingForUnblock.erase(it);
+        } else {
+            ++it;
+        }
+    }
 }
 
 void Bluetooth::update()
@@ -133,16 +158,38 @@ void Bluetooth::update()
 void Bluetooth::setPowered(bool powered)
 {
     qCDebug(lcControl) << "control centre: bluetooth" << (powered ? "on" : "off");
+    m_waitingForUnblock.clear();
     for (auto it = m_adapters.cbegin(); it != m_adapters.cend(); ++it) {
-        QDBusMessage message = QDBusMessage::createMethodCall(service, it.key(), dbus::propertiesInterface, u"Set"_s);
-        message << adapterInterface << u"Powered"_s << QVariant::fromValue(QDBusVariant(powered));
-        auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message), this);
-        connect(watcher, &QDBusPendingCallWatcher::finished, this, [watcher, powered, path = it.key()] {
-            watcher->deleteLater();
-            const QDBusPendingReply<> reply = *watcher;
-            if (reply.isError())
-                qCWarning(lcControl).noquote() << "BlueZ did not turn" << path << (powered ? "on:" : "off:")
-                                               << reply.error().message();
-        });
+        if (powered && blocked(*it))
+            m_waitingForUnblock.insert(it.key());
+        else
+            setAdapterPowered(it.key(), powered);
     }
+    if (m_waitingForUnblock.isEmpty())
+        return;
+    // rfkill blocks it, and BlueZ cannot turn it on until that is lifted.
+    const QString error = rfkill::unblock(rfkill::Bluetooth);
+    if (!error.isEmpty()) {
+        qCWarning(lcControl).noquote() << "control centre: cannot unblock Bluetooth with rfkill:" << error;
+        m_waitingForUnblock.clear();
+        return;
+    }
+    // BlueZ's PropertiesChanged says when the block has gone. Nothing waits
+    // for it: a hardware switch may keep it, and turning Bluetooth off, or
+    // the adapter going, ends the wait.
+    qCDebug(lcControl).noquote() << "control centre: unblocked Bluetooth with rfkill";
+}
+
+void Bluetooth::setAdapterPowered(const QString &path, bool powered)
+{
+    QDBusMessage message = QDBusMessage::createMethodCall(service, path, dbus::propertiesInterface, u"Set"_s);
+    message << adapterInterface << u"Powered"_s << QVariant::fromValue(QDBusVariant(powered));
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [watcher, powered, path] {
+        watcher->deleteLater();
+        const QDBusPendingReply<> reply = *watcher;
+        if (reply.isError())
+            qCWarning(lcControl).noquote() << "BlueZ did not turn" << path << (powered ? "on:" : "off:")
+                                           << reply.error().message();
+    });
 }

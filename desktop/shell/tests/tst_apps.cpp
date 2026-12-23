@@ -18,6 +18,7 @@ class TestApps : public QObject
 private:
     QTemporaryDir m_home;
     QTemporaryDir m_system;
+    QTemporaryDir m_os;
 
     static void write(const QString &path, const QByteArray &contents)
     {
@@ -33,6 +34,7 @@ private Q_SLOTS:
         qputenv("XDG_DATA_HOME", m_home.path().toUtf8());
         qputenv("XDG_DATA_DIRS", m_system.path().toUtf8());
         qputenv("XDG_CURRENT_DESKTOP", "mFruit:wlroots");
+        qputenv("MFRUIT_OS_APPLICATIONS", (m_os.path() + u"/applications"_s).toUtf8());
         const QString sys = m_system.path() + u"/applications/"_s;
         write(sys + u"org.thonny.Thonny.desktop"_s,
               "[Desktop Entry]\nType=Application\nName=Thonny\nExec=thonny %F\nIcon=thonny\nStartupWMClass=Thonny\n");
@@ -47,6 +49,24 @@ private Q_SLOTS:
         write(sys + u"hidden.desktop"_s, "[Desktop Entry]\nType=Application\nName=Old\nExec=old\n");
         // The person's own copy hides the system's.
         write(m_home.path() + u"/applications/hidden.desktop"_s, "[Desktop Entry]\nType=Application\nHidden=true\n");
+        // mFruit OS's copy hides the system's, as for PCManFM's Desktop
+        // Preferences; the person's own copy wins over mFruit OS's.
+        write(sys + u"pcmanfm-desktop-pref.desktop"_s,
+              "[Desktop Entry]\nType=Application\nName=Desktop Preferences\nExec=pcmanfm --desktop-pref\n");
+        write(m_os.path() + u"/applications/pcmanfm-desktop-pref.desktop"_s,
+              "[Desktop Entry]\nType=Application\nHidden=true\n");
+        write(sys + u"wanted.desktop"_s, "[Desktop Entry]\nType=Application\nName=Wanted\nExec=wanted\n");
+        write(m_os.path() + u"/applications/wanted.desktop"_s, "[Desktop Entry]\nType=Application\nHidden=true\n");
+        write(m_home.path() + u"/applications/wanted.desktop"_s,
+              "[Desktop Entry]\nType=Application\nName=Mine\nExec=wanted\n");
+    }
+
+    void osApplicationsDir()
+    {
+        QCOMPARE(Apps::osApplicationsDir(), m_os.path() + u"/applications"_s);
+        qunsetenv("MFRUIT_OS_APPLICATIONS");
+        QCOMPARE(Apps::osApplicationsDir(), u"/usr/share/mfruitos/applications"_s);
+        qputenv("MFRUIT_OS_APPLICATIONS", (m_os.path() + u"/applications"_s).toUtf8());
     }
 
     void unescape()
@@ -153,6 +173,8 @@ private Q_SLOTS:
         QVERIFY(!apps->find(u"kde-konsole.desktop"_s));  // for KDE only
         QVERIFY(!apps->find(u"missing.desktop"_s));      // TryExec fails
         QVERIFY(!apps->find(u"hidden.desktop"_s));       // hidden by the person's copy
+        QVERIFY(!apps->find(u"pcmanfm-desktop-pref.desktop"_s)); // hidden by mFruit OS's copy
+        QCOMPARE(apps->entry(u"wanted.desktop"_s).value(u"name"_s).toString(), u"Mine"_s); // the person's wins
         QCOMPARE(apps->entry(u"lxterminal.desktop"_s).value(u"name"_s).toString(), u"Terminal"_s);
     }
 

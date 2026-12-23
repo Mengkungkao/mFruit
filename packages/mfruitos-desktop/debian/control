@@ -1,0 +1,37 @@
+Source: mfruitos-desktop
+Section: x11
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-desktop
+Architecture: all
+Multi-Arch: foreign
+Depends: chromium,
+         gsettings-desktop-schemas,
+         libnotify-bin,
+         mfruitos-desktop-theme (>= 0.2),
+         mfruitos-greeter (>= 0.2),
+         mfruitos-session (>= 0.4),
+         mfruitos-shell (>= 0.5),
+         pcmanfm,
+         pipewire-pulse,
+         upower,
+         wireplumber,
+         xwayland,
+         ${misc:Depends}
+Description: mFruit OS desktop and its everyday apps
+ Installs the whole mFruit OS desktop: the login screen, the session and the
+ shell, with the sound, battery and settings services the status bar and
+ Control Centre read, and the apps people expect on a Raspberry Pi desktop:
+ the Chromium web browser and the PCManFM file manager.
+ .
+ It turns Wi-Fi power saving off in NetworkManager, because with it on,
+ access points can drop a Raspberry Pi every few minutes. A connection's own
+ setting still comes first.
+ .
+ The mFruit OS image installs it. On Raspberry Pi OS Lite with mFruit OS's
+ archive, installing it is all that is needed to boot to the desktop.

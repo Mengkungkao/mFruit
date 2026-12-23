@@ -1,3 +1,25 @@
+mfruitos-shell (0.5) trixie; urgency=medium
+
+  * Screens: the shell keeps a background, a status bar and a dock for each
+    screen by its name. When a screen goes (an HDMI cable pulled out, a
+    monitor that drops off) it takes that screen's surfaces down at once;
+    with no screen left it draws nothing at all, where it drew on the
+    stand-in Qt makes for no screen, three or four times over. When the
+    screen comes back it draws them once.
+  * Control Centre's Bluetooth tile unblocks Bluetooth with rfkill first
+    when it is blocked (BlueZ's "off-blocked"), as the first boot on a Pi
+    leaves it, then turns the adapter on. It held "Failed" before.
+  * The shell reads /usr/share/mfruitos/applications/ after the person's own
+    folder and before the system's (MFRUIT_OS_APPLICATIONS for tests), so
+    mFruit OS can hide entries that are no use in its desktop.
+  * App icons: the shell looks for icon themes in ~/.icons and icons/ in
+    each XDG data folder itself, as Qt takes those folders from the
+    platform theme and not every one gives them; and it depends on
+    qt6-svg-plugins, without which an app whose icon is only an SVG (as in
+    the mFruit icon theme) showed a grey square.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 23 Dec 2026 21:00:00 +1100
+
 mfruitos-shell (0.4) trixie; urgency=medium
 
   * An app switcher for Alt+Tab: cards for the windows, most recently used

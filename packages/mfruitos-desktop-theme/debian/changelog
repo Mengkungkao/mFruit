@@ -1,3 +1,12 @@
+mfruitos-desktop-theme (0.2) trixie; urgency=medium
+
+  * The mFruit icon theme draws the file manager's icon
+    (system-file-manager, PCManFM's): a white folder on the theme's blue.
+    Adwaita no longer draws it, so the dock and the home screen showed a
+    grey square for PCManFM.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 23 Dec 2026 21:00:00 +1100
+
 mfruitos-desktop-theme (0.1) trixie; urgency=medium
 
   * Initial release: labwc themes mFruit and mFruit-Dark, GTK 3 themes of the

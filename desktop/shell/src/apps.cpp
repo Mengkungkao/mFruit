@@ -346,9 +346,20 @@ QProcessEnvironment Apps::appEnvironment(const QProcessEnvironment &shell)
     return env;
 }
 
+QString Apps::osApplicationsDir()
+{
+    const QString dir = qEnvironmentVariable("MFRUIT_OS_APPLICATIONS");
+    return dir.isEmpty() ? u"/usr/share/mfruitos/applications"_s : dir;
+}
+
 void Apps::scan()
 {
+    // The person's own folder, then mFruit OS's, then the system's: mFruit OS
+    // hides entries that are no use in its desktop (PCManFM's Desktop
+    // Preferences, for a desktop it does not draw) with Hidden copies, and
+    // the person's own copy still wins.
     m_dirs = QStandardPaths::standardLocations(QStandardPaths::ApplicationsLocation);
+    m_dirs.insert(qMin(1, m_dirs.size()), osApplicationsDir());
     const QStringList locales = systemLocales();
     QHash<QString, DesktopEntry> entries;
     for (const QString &dir : std::as_const(m_dirs)) {

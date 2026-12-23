@@ -5,7 +5,7 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.4 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.5 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -38,6 +38,7 @@ set(shell_sources
     src/notifications.h src/notifications.cpp
     src/appearance.h src/appearance.cpp
     src/sessioncontrol.h src/sessioncontrol.cpp
+    src/rfkill.h src/rfkill.cpp
 )
 
 qt_add_qml_module(mfruitshell

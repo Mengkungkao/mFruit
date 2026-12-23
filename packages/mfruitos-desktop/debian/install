@@ -1,0 +1,2 @@
+NetworkManager/mfruitos-wifi-powersave.conf usr/lib/NetworkManager/conf.d/
+applications/pcmanfm-desktop-pref.desktop usr/share/mfruitos/applications/

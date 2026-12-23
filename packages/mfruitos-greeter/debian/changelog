@@ -1,3 +1,13 @@
+mfruitos-greeter (0.2) trixie; urgency=medium
+
+  * The login screen is on VT 1, where the boot splash is, and greetd stops
+    the text login there (getty@tty1): no text login shows between the boot
+    splash and the login screen. Ctrl+Alt+F2 to F6 still give consoles.
+  * plymouth-quit.service keeps the splash's last picture on the screen
+    when greetd is starting, until the login screen draws over it.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 23 Dec 2026 21:00:00 +1100
+
 mfruitos-greeter (0.1) trixie; urgency=medium
 
   * Initial release: the MFruit.Greeter QML module (a greetd client, the

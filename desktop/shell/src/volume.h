@@ -2,7 +2,8 @@
 // through the PulseAudio protocol (PipeWire serves it with pipewire-pulse).
 // The server sends an event when the default output or its volume changes:
 // nothing is polled. libpulse runs in a thread of its own; the values reach
-// the shell's thread as queued calls.
+// the shell's thread as queued calls. Control Centre sets the volume and
+// mutes the output.
 #pragma once
 
 #include <QObject>
@@ -31,10 +32,15 @@ public:
     double volume() const { return m_volume; }
     bool muted() const { return m_muted; }
 
+    // Sets the default output's volume, from 0 to 1 (100%), on every
+    // channel; volume follows when the server says so.
+    Q_INVOKABLE void setVolume(double volume);
+    Q_INVOKABLE void setMuted(bool muted);
+
     // Called in libpulse's thread.
     void contextChanged();
     void readDefaultSink();
-    void post(bool available, double volume, bool muted);
+    void post(bool available, double volume, bool muted, int channels);
 
 Q_SIGNALS:
     void changed();
@@ -49,4 +55,7 @@ private:
     bool m_available = false;
     double m_volume = 0;
     bool m_muted = false;
+    // The default output's channels, as libpulse last said: set in its
+    // thread, read with its lock held.
+    int m_channels = 2;
 };

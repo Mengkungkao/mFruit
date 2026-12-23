@@ -4,6 +4,7 @@
 #include <QCoreApplication>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
+#include <QGuiApplication>
 #include <QJSEngine>
 
 using namespace Qt::StringLiterals;
@@ -18,7 +19,8 @@ ShellService::ShellService(QObject *parent)
 {
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) {
-        qCWarning(lcSearch) << "no session bus: Super will not open search -" << bus.lastError().message();
+        qCWarning(lcSearch) << "no session bus: the compositor's keys will not reach the shell -"
+                            << bus.lastError().message();
         return;
     }
     if (!bus.registerObject(objectPath, this, QDBusConnection::ExportScriptableSlots)) {
@@ -48,4 +50,39 @@ void ShellService::ToggleSearch()
 {
     qCDebug(lcSearch) << "search: toggle asked for on the session bus";
     Q_EMIT toggleSearchRequested();
+}
+
+bool ShellService::altHeld() const
+{
+    return QGuiApplication::queryKeyboardModifiers().testFlag(Qt::AltModifier);
+}
+
+void ShellService::NextWindow()
+{
+    qCDebug(lcSwitcher) << "switcher: next window asked for on the session bus";
+    Q_EMIT switchRequested(1);
+}
+
+void ShellService::PreviousWindow()
+{
+    qCDebug(lcSwitcher) << "switcher: previous window asked for on the session bus";
+    Q_EMIT switchRequested(-1);
+}
+
+void ShellService::ToggleSwitcher()
+{
+    qCDebug(lcSwitcher) << "switcher: toggle asked for on the session bus";
+    Q_EMIT toggleSwitcherRequested();
+}
+
+void ShellService::ToggleControlCentre()
+{
+    qCDebug(lcControl) << "control centre: toggle asked for on the session bus";
+    Q_EMIT toggleControlCentreRequested();
+}
+
+void ShellService::ToggleNotifications()
+{
+    qCDebug(lcNotifications) << "notifications: toggle asked for on the session bus";
+    Q_EMIT toggleNotificationsRequested();
 }

@@ -1,14 +1,17 @@
 # mfruitos-shell: the QML module MFruit.Shell (the apps and their windows,
 # the dock's model, the home screen's layout, search for apps, the shell on
-# D-Bus, and the network, Bluetooth, power and volume for the status bar),
-# the shell's QML files, its launcher, its systemd user service and its
-# settings. Needs Qt 6.8, as Debian Trixie ships it.
+# D-Bus, the network, Bluetooth, power and volume for the status bar and
+# Control Centre, light and dark, the session's power, and the notification
+# server), the shell's QML files, its launcher, its systemd user service and
+# its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.3 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.4 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse)
+# GSettings, for Dark Mode.
+pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
 qt_standard_project_setup(REQUIRES 6.8)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -31,6 +34,10 @@ set(shell_sources
     src/pinned.h src/pinned.cpp
     src/homelayout.h src/homelayout.cpp
     src/appsearch.h src/appsearch.cpp
+    src/recency.h
+    src/notifications.h src/notifications.cpp
+    src/appearance.h src/appearance.cpp
+    src/sessioncontrol.h src/sessioncontrol.cpp
 )
 
 qt_add_qml_module(mfruitshell
@@ -62,9 +69,10 @@ qt6_generate_wayland_protocol_client_sources(mfruitshell
 )
 target_include_directories(mfruitshell PRIVATE src)
 target_compile_options(mfruitshell PRIVATE -Wall -Wextra)
-target_compile_definitions(mfruitshell PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING)
+target_compile_definitions(mfruitshell PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING
+    MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}")
 target_link_libraries(mfruitshell PRIVATE
-    Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus Qt6::WaylandClient PkgConfig::PULSE)
+    Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus Qt6::WaylandClient PkgConfig::PULSE PkgConfig::GIO)
 
 set(module_dir "${MFRUITOS_QML_DIR}/MFruit/Shell")
 install(TARGETS mfruitshell LIBRARY DESTINATION "${module_dir}")
@@ -74,7 +82,9 @@ install(FILES
     DESTINATION "${module_dir}")
 
 set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml StatusBar.qml Dock.qml HomeScreen.qml
-    HomeCell.qml FolderIcon.qml FolderView.qml Search.qml SearchPanel.qml)
+    HomeCell.qml FolderIcon.qml FolderView.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
+    SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml Banners.qml BannerCard.qml
+    NotificationCentre.qml NotificationList.qml)
 install(FILES home.json DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/mfruitos")
 install(FILES ${shell_qml} DESTINATION "${CMAKE_INSTALL_DATADIR}/mfruitos-shell")
 install(PROGRAMS mfruit-shell DESTINATION "${CMAKE_INSTALL_BINDIR}")
@@ -85,10 +95,11 @@ option(BUILD_TESTING "Build the tests" ON)
 if(BUILD_TESTING)
     find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
     enable_testing()
-    foreach(name apps home)
+    foreach(name apps home notifications controls)
         qt_add_executable(tst_${name} tests/tst_${name}.cpp ${shell_sources})
         target_include_directories(tst_${name} PRIVATE src)
-        target_link_libraries(tst_${name} PRIVATE Qt6::Core Qt6::Qml Qt6::Test)
+        target_compile_definitions(tst_${name} PRIVATE MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}")
+        target_link_libraries(tst_${name} PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::DBus Qt6::Test PkgConfig::GIO)
         add_test(NAME ${name} COMMAND tst_${name})
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     endforeach()
@@ -99,7 +110,9 @@ if(MFRUITOS_QML_IMPORT_PATH)
     # Every QML file but ShellWindow.qml, which alone uses the layer-shell
     # module, whose types Debian's package does not describe.
     foreach(file Main.qml Background.qml Wallpaper.qml StatusBar.qml Dock.qml HomeScreen.qml HomeCell.qml
-                 FolderIcon.qml FolderView.qml Search.qml SearchPanel.qml)
+                 FolderIcon.qml FolderView.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
+                 SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml Banners.qml
+                 BannerCard.qml NotificationCentre.qml NotificationList.qml)
         add_test(NAME "qmllint-${file}"
             COMMAND Qt6::qmllint --max-warnings 0 -I "${QT_QML_OUTPUT_DIRECTORY}" -I "${MFRUITOS_QML_IMPORT_PATH}"
                     "${CMAKE_CURRENT_SOURCE_DIR}/${file}")

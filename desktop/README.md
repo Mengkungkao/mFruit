@@ -9,7 +9,7 @@ The mFruit OS desktop: shell, panels and session, in Qt 6 and QML.
 | [themes/system](themes/system/README.md) | The labwc, GTK 3 and icon themes made from the tokens, for apps not written with `MFruit` |
 | [greeter](greeter/README.md) | The login screen, for greetd |
 | [session](session/README.md) | `mfruitos-session`: labwc with the mFruit OS configuration, and the shell as a systemd user service |
-| [shell](shell/README.md) | `mfruit-shell`: the desktop's own surfaces (background with the home screen, status bar, dock, search), as layer-shell surfaces |
+| [shell](shell/README.md) | `mfruit-shell`: the desktop's own surfaces (background with the home screen, status bar, dock, search, app switcher, Control Centre, notification banners and Notification Centre), as layer-shell surfaces; the session's notification server |
 
 | Package | Folders |
 |---|---|

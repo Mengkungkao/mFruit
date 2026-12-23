@@ -18,6 +18,22 @@ an app onto another to make a folder. The layout is saved.
 Pressing and releasing the Super key on its own opens search: type part of
 an app's name, or what it does, and press Return to start it.
 .PP
+Alt+Tab opens the app switcher: the open windows as cards, the most
+recently used first. Press Tab again to move along, and let go of Alt to
+bring the chosen window forward; Q closes it. Super+Tab opens it with no
+Alt to hold: it stays until a window is chosen.
+.PP
+A tap on the right of the status bar, or Super+S, opens Control Centre:
+Wi-Fi, Bluetooth, Dark Mode, Do Not Disturb, the volume, and Log Out,
+Restart and Shut Down. Dark Mode reaches GTK apps through GSettings and
+labwc's title bars through its theme.
+.PP
+The shell is the session's notification server. Notifications, from
+.BR notify\-send (1)
+or any app, show as banners under the status bar, and stay in Notification
+Centre, which a tap on the left of the status bar, or Super+N, opens. With
+Do Not Disturb on, only critical ones show a banner.
+.PP
 It draws them as layer-shell surfaces, which the compositor keeps in their
 own layers, never among app windows and never in the window switcher. The
 status bar and the dock are over app windows, and maximised apps keep clear
@@ -37,18 +53,37 @@ keep running.
 .SH D-BUS
 The shell owns
 .B org.mfruitos.Shell
-on the session bus. The method
-.B ToggleSearch
-on the object
+on the session bus, with these methods on the object
 .I /org/mfruitos/Shell
 (interface
-.BR org.mfruitos.Shell )
-opens search, or closes it if it is open:
+.BR org.mfruitos.Shell ),
+which labwc's keys call:
+.TP
+.B ToggleSearch
+Opens search, or closes it if it is open (the Super key).
+.TP
+.BR NextWindow ", " PreviousWindow
+Open the app switcher, or move along in it (Alt+Tab, Alt+Shift+Tab).
+.TP
+.B ToggleSwitcher
+Opens the app switcher until a window is chosen, or closes it (Super+Tab).
+.TP
+.B ToggleControlCentre
+Opens or closes Control Centre (Super+S).
+.TP
+.B ToggleNotifications
+Opens or closes Notification Centre (Super+N).
 .PP
 .EX
 busctl \-\-user call org.mfruitos.Shell /org/mfruitos/Shell \e
     org.mfruitos.Shell ToggleSearch
 .EE
+.PP
+It also owns
+.B org.freedesktop.Notifications
+at
+.IR /org/freedesktop/Notifications ,
+the Desktop Notifications Specification, version 1.2.
 .SH FILES
 .TP
 .I /etc/xdg/mfruitos/home.json
@@ -69,6 +104,14 @@ in the
 section, separated by commas. A copy in
 .I ~/.config/mfruitos/shell.conf
 takes its place.
+.TP
+.I ~/.local/state/mfruitos/shell.ini
+Whether Do Not Disturb is on.
+.TP
+.I ~/.config/labwc/rc.xml
+Dark Mode writes the labwc theme here
+.RB ( mFruit " or " mFruit\-Dark ),
+unless the file names another theme, and labwc reads it again.
 .SH ENVIRONMENT
 .TP
 .B MFRUIT_SHELL_DIR
@@ -86,6 +129,10 @@ The QML runtime to use instead of
 The icon theme for the dock's apps, instead of
 .BR mFruit .
 .TP
+.B LABWC_PID
+labwc's process, which labwc hands to the service: Dark Mode and Log Out
+signal it.
+.TP
 .B MFRUIT_SHELL_HWMON
 Look for low-voltage alarms here instead of
 .IR /sys/class/hwmon ,
@@ -94,7 +141,9 @@ for tests.
 .B QT_LOGGING_RULES
 .B mfruit.shell.*.debug=true
 logs what the shell reads: the status values, the windows and the dock,
-the home screen's layout, and how long search takes.
+the home screen's layout, how long search takes, what the switcher chose,
+what Control Centre changed, and each notification.
 .SH SEE ALSO
 .BR mfruitos\-session (1),
-.BR labwc (1)
+.BR labwc (1),
+.BR notify\-send (1)

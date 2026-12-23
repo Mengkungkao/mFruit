@@ -1,7 +1,8 @@
 #!/bin/sh
 # Device test for the mFruit OS session: boot -> login screen -> labwc
 # session with the shell (the background, the status bar, the dock, the home
-# screen and search), and the shell comes back when it is killed. Over SSH, with a screen and a
+# screen, search, the app switcher, Control Centre and notifications), and
+# the shell comes back when it is killed. Over SSH, with a screen and a
 # keyboard on the Pi:
 #
 #   tests/device/session.sh <user>@<address>
@@ -13,10 +14,13 @@
 # <user> and to say what you see, then checks the session: labwc, the
 # session's systemd target and the shell. It asks you to arrange the home
 # screen and to find and start an app with search (the Super key), and times
-# search from the shell's messages against 300 ms. It starts an app in the session,
-# kills the shell twice (SIGTERM, then SIGKILL) and checks that each time the
-# shell has drawn its background, status bar and dock again within 3 seconds
-# and that the app is still running. <user> reads the shell's log in the system journal, as
+# search from the shell's messages against 300 ms. It starts an app in the
+# session, sends a notification with notify-send (libnotify-bin) and asks you
+# to try the app switcher (Alt+Tab, Super+Tab), Control Centre (all but
+# Wi-Fi, which may carry this SSH connection) and Do Not Disturb. It kills
+# the shell twice (SIGTERM, then SIGKILL) and checks that each time the shell
+# has drawn its background, status bar and dock again within 3 seconds and
+# that the app is still running. <user> reads the shell's log in the system journal, as
 # Raspberry Pi OS's first user (in the adm group) can.
 #
 # Everything is saved in build/out/device/session-<time>/.
@@ -237,6 +241,123 @@ if ask "Does the dock show a grey icon for the Gallery, with a dot under it?"; t
 else
 	fail "the dock does not show the app running"
 fi
+
+say "== The app switcher, Control Centre and notifications"
+# Their messages: on for this part only.
+on_pi systemctl --user set-environment "QT_LOGGING_RULES=mfruit.shell.switcher.debug=true;\
+mfruit.shell.controlcentre.debug=true;mfruit.shell.notifications.debug=true" >>"$log" 2>&1 || true
+on_pi systemctl --user restart mfruit-shell.service >>"$log" 2>&1 || true
+sleep 3
+since=$(on_pi date +%s)
+# The done-when: notify-send from a terminal (here over SSH) shows a banner.
+if on_pi command -v notify-send >/dev/null; then
+	on_pi notify-send "Hello from mFruit OS" "Sent with notify-send from a terminal" >>"$log" 2>&1 || true
+	if ask "Did a banner saying \"Hello from mFruit OS\" come down under the status bar, and go after a few seconds?"; then
+		pass "notify-send from a terminal shows a banner"
+	else
+		fail "notify-send did not show a banner"
+	fi
+else
+	fail "notify-send is not on the Pi: sudo apt install libnotify-bin, then run this again"
+fi
+if ask "Tap the time at the top left (or press Super+N). Does Notification Centre list that notification? Press Escape."; then
+	pass "Notification Centre keeps the notification"
+else
+	fail "Notification Centre does not show the notification"
+fi
+if ask "Hold Alt and press Tab. Do cards of the open windows show (the Gallery and the app search opened)?"; then
+	pass "Alt+Tab shows the app switcher"
+else
+	fail "Alt+Tab does not show the app switcher"
+fi
+if ask "Let go of Alt. Did the other window come forward?"; then
+	pass "letting go of Alt brings the chosen window forward"
+else
+	fail "letting go of Alt does not switch windows"
+fi
+if ask "Press Alt+Tab quickly a few times. Does each go back to the window used before, with no cards flashing up?"; then
+	pass "a quick Alt+Tab switches to the window used before"
+else
+	fail "a quick Alt+Tab does not switch as it should"
+fi
+if ask "Hold Alt, press Tab until the app search opened is chosen (not the Gallery), press Q, let go. Did that app close?"; then
+	pass "Q in the app switcher closes an app"
+else
+	fail "Q in the app switcher does not close the app"
+fi
+if ask "Press Super+Tab and let go. Do the cards stay? Tap the Gallery's card. Did it come forward?"; then
+	pass "Super+Tab shows the app switcher until a window is chosen"
+else
+	fail "Super+Tab does not show the app switcher as it should"
+fi
+if ask "Tap the right of the status bar (or press Super+S). Does Control Centre show Wi-Fi, Bluetooth, Dark Mode, Do Not Disturb and the volume?"; then
+	pass "Control Centre opens"
+else
+	fail "Control Centre does not open"
+fi
+# Not Wi-Fi: the Pi may be on Wi-Fi, and this SSH connection with it.
+if ask "Tap Bluetooth off, then on again. Did the Bluetooth icon in the status bar go and come back?"; then
+	pass "Control Centre turns Bluetooth off and on"
+else
+	fail "Control Centre does not turn Bluetooth off and on"
+fi
+if ask "Drag the volume slider. Does the volume icon in the status bar follow?"; then
+	pass "Control Centre sets the volume"
+else
+	fail "Control Centre does not set the volume"
+fi
+if ask "Tap Dark Mode. Do the status bar, the dock, Control Centre and the Gallery's title bar turn dark?"; then
+	pass "Dark Mode turns the shell and labwc's title bars dark"
+else
+	fail "Dark Mode does not turn everything dark"
+fi
+scheme=$(on_pi gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null || true)
+theme=$(on_pi gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null || true)
+if [ "$scheme" = "'prefer-dark'" ] && [ "$theme" = "'mFruit-Dark'" ]; then
+	pass "GTK apps are told: color-scheme $scheme, gtk-theme $theme"
+else
+	fail "GSettings has color-scheme ${scheme:-?} and gtk-theme ${theme:-?}, not prefer-dark and mFruit-Dark"
+fi
+if ask "Tap Dark Mode again. Is everything light again?"; then
+	pass "Dark Mode turns off"
+else
+	fail "Dark Mode does not turn off"
+fi
+if ask "Tap Do Not Disturb, then press Escape. Is there a moon in the status bar?"; then
+	pass "Do Not Disturb shows in the status bar"
+else
+	fail "Do Not Disturb does not show in the status bar"
+fi
+if on_pi command -v notify-send >/dev/null; then
+	on_pi notify-send "Not now" "Do Not Disturb is on" >>"$log" 2>&1 || true
+	if ask "Did no banner come down this time?"; then
+		pass "Do Not Disturb holds banners back"
+	else
+		fail "a banner showed with Do Not Disturb on"
+	fi
+fi
+if ask "Open Control Centre again, tap Do Not Disturb off and press Escape. Has the moon gone?"; then
+	pass "Do Not Disturb turns off"
+else
+	fail "Do Not Disturb does not turn off"
+fi
+on_pi journalctl -b --user-unit=mfruit-shell.service --since "@$since" --no-pager \
+	>"$out/switcher-control-centre-journal.txt" 2>&1 || true
+for line in 'from "notify-send": "Hello from mFruit OS" banner' 'switcher: chose' 'control centre: shown in' \
+	'appearance: labwc theme' 'no banner (do not disturb)'; do
+	if grep -qF "$line" "$out/switcher-control-centre-journal.txt"; then
+		pass "the shell logged: $(grep -F "$line" "$out/switcher-control-centre-journal.txt" | tail -1 | sed 's/.*mfruit-shell[^:]*: //')"
+	else
+		fail "the shell did not log \"$line\""
+	fi
+done
+if grep -qE "did not turn|refused|cannot (write|signal)" "$out/switcher-control-centre-journal.txt"; then
+	fail "the shell could not change something: $(grep -E "did not turn|refused|cannot (write|signal)" \
+		"$out/switcher-control-centre-journal.txt" | tail -1)"
+fi
+on_pi systemctl --user unset-environment QT_LOGGING_RULES >>"$log" 2>&1 || true
+on_pi systemctl --user restart mfruit-shell.service >>"$log" 2>&1 || true
+sleep 3
 
 for signal in TERM KILL; do
 	# On the Pi in one go, so that SSH's delay is not counted: kill the shell,

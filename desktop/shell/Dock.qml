@@ -30,23 +30,9 @@ ShellWindow {
     width: pill.width
     height: dockHeight
 
-    Wallpaper {
-        id: wallpaper
-
-        width: root.screenWidth
-        height: root.screenHeight
-        visible: false
-    }
-
-    Loader {
-        id: blur
-
-        // Once the window draws, and not with the software renderer. The
-        // Loader asks: GraphicsInfo is attached to items, not windows.
-        active: GraphicsInfo.api !== GraphicsInfo.Unknown && GraphicsInfo.api !== GraphicsInfo.Software
-        sourceComponent: BlurredBackdrop {
-            source: wallpaper
-        }
+    // The wallpaper, blurred once, under the material.
+    ShellBackdrop {
+        id: blurred
     }
 
     MaterialRect {
@@ -58,7 +44,7 @@ ShellWindow {
         height: root.iconSize + 2 * root.padding
         radius: Math.round(height * 0.32)
         material: Theme.material.thin
-        backdrop: blur.item ? (blur.item as BlurredBackdrop).texture : null
+        backdrop: blurred.texture
         // Where the dock is on the screen: in the middle, at the bottom.
         backdropOffset: Qt.point((root.screenWidth - root.width) / 2, root.screenHeight - root.height)
 

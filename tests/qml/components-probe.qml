@@ -207,9 +207,11 @@ Window {
                 sheet.close();
                 return 50;
             },
-            // NotificationBanner: shown, then away after its timeout.
+            // NotificationBanner: shown, then away after its timeout; with
+            // no timeout, it stays.
             () => {
                 banner.show();
+                keptBanner.show();
                 return 50;
             },
             () => {
@@ -218,6 +220,8 @@ Window {
             },
             () => {
                 results.banner.shownAfterTimeout = banner.shown;
+                results.banner.keptAfterTimeout = keptBanner.shown;
+                keptBanner.dismiss();
                 return 0;
             },
             // ControlCentreTile: the level and the switch.
@@ -440,6 +444,17 @@ Window {
         timeout: 150
         title: "Hello"
         onDismissed: probe.count("bannerDismissed")
+    }
+
+    NotificationBanner {
+        id: keptBanner
+
+        y: 630
+        x: 320
+        width: 300
+        shown: false
+        title: "Kept"
+        onDismissed: probe.count("keptBannerDismissed")
     }
 
     ControlCentreTile {

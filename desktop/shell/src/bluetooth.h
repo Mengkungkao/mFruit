@@ -2,6 +2,7 @@
 // is an adapter, whether one is on, and how many devices are connected. It
 // reads BlueZ's objects once and follows its InterfacesAdded,
 // InterfacesRemoved and PropertiesChanged signals: nothing is polled.
+// Control Centre turns the adapters on and off through BlueZ.
 #pragma once
 
 #include <QDBusMessage>
@@ -30,6 +31,9 @@ public:
     bool available() const { return m_available; }
     bool powered() const { return m_powered; }
     int connected() const { return m_connected; }
+
+    // Turns every adapter on or off; powered follows when BlueZ says so.
+    Q_INVOKABLE void setPowered(bool powered);
 
 Q_SIGNALS:
     void changed();

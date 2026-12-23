@@ -402,6 +402,9 @@ def test_notification_banner(probe):
     assert banner["shown"] and banner["cardY"] == 0
     assert not banner["shownAfterTimeout"]
     assert probe["signals"]["bannerDismissed"] == 1
+    # With no timeout it stays until it is dismissed.
+    assert banner["keptAfterTimeout"]
+    assert probe["signals"]["keptBannerDismissed"] == 1
 
 
 def test_control_centre_tiles(probe):

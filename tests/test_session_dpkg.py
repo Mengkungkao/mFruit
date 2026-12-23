@@ -11,7 +11,9 @@ tests start the shell themselves, as mfruit-shell.service would, and a D-Bus
 session bus for the person, as dbus-user-session would. What the
 status bar shows comes from stand-ins (tests/statusmocks.py: NetworkManager,
 UPower and BlueZ on a bus of their own, and a hardware monitor) and a
-PulseAudio with a silent output. Pictures go to $MFRUITOS_TEST_OUT/session/.
+PulseAudio with a silent output. Keys come from wtype (labwc's keybinds see
+them as from a keyboard) and notifications from notify-send. Pictures go to
+$MFRUITOS_TEST_OUT/session/.
 """
 
 import gzip
@@ -40,6 +42,8 @@ PERSON = "mfruit-test"
 # The colours of the MFruit tokens (light) that the pictures should show.
 TITLE_BAR = (0xf5, 0xf4, 0xf2)       # secondaryBackground; the thin material's plain colour too
 WINDOW_PROBE_COLOUR = (0x3c, 0x4f, 0xa2)
+SECOND_PROBE_COLOUR = (0x2f, 0x8f, 0x5b)  # a second window, for the switcher
+ACCENT = (0xb9, 0x4d, 0x00)           # light; a Control Centre tile that is on
 DARK_ACCENT = (0xff, 0x9a, 0x3c)      # the greeter is dark
 ORANGE = (0xf0, 0x8a, 0x24)           # the low-voltage bolt
 RED = (0xe5, 0x37, 0x2c)              # a low battery
@@ -345,12 +349,20 @@ def status(person):
             shutil.copy(path, OUT / f"status-{path.name}")
 
 
+def labwc_pid(entry):
+    found = run("pgrep", "-u", entry.pw_name, "-x", "labwc", check=False).stdout.split()
+    assert len(found) == 1, found
+    return found[0]
+
+
 def start_shell(entry, runtime, display, status, log_path):
     """mfruit-shell, as its service would run it, with the stand-ins, its
-    debug messages, and its Wayland requests in the log."""
+    debug messages, and its Wayland requests in the log. labwc hands its
+    process ID to the service (LABWC_PID), for Dark Mode and Log Out."""
     log = open(log_path, "w")
     process = as_user(entry, runtime, ["mfruit-shell"],
                       {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "1", "QT_QUICK_BACKEND": "software",
+                       "LABWC_PID": labwc_pid(entry),
                        "QT_LOGGING_RULES": "mfruit.shell.*.debug=true", **status.environment(),
                        **session_bus_environment(runtime)}, log)
     text = lambda: log_path.read_text(errors="replace")  # noqa: E731
@@ -418,8 +430,11 @@ def check_surfaces(log):
     assert "get_toplevel" not in log
     for part in ("background", "status bar", "dock", "home screen"):
         assert f"mfruit-shell: {part} on HEADLESS-1" in log, part
-    # It is on the session bus, for the Super key.
+    # It is on the session bus, for the Super key and the others, and it is
+    # the session's notification server. The switcher, Control Centre,
+    # Notification Centre and the banners make no surface until they show.
     assert "search: on the session bus as \"org.mfruitos.Shell\"" in log, log[-4000:]
+    assert "notifications: on the session bus as \"org.freedesktop.Notifications\"" in log, log[-4000:]
 
 
 def test_labwc_reads_the_mfruit_configuration(session):
@@ -668,6 +683,335 @@ def test_search_finds_and_starts_an_app_quickly(session, shell, app):
         {"busctl_call_ms": round(called, 1), "shown_ms": shown, "queries": queries, "started_ms": started,
          "total_ms": round(total, 1)}, indent=1) + "\n")
     assert total < 300, (called, shown, queries, started)
+
+
+# The app switcher, Control Centre and notifications ----------------------------
+
+def since(log_path, start):
+    return log_path.read_text(errors="replace")[start:]
+
+
+def wait_in_log(log_path, start, text, seconds=5):
+    """Wait for a line from the shell after `start`, and give its log since
+    then."""
+    assert wait_for(lambda: text in since(log_path, start), seconds), (text, since(log_path, start)[-4000:])
+    return since(log_path, start)
+
+
+def press(session, *argv):
+    """Keys, as from a keyboard (wtype: labwc's keybinds see them too)."""
+    entry, runtime, display = session
+    done = as_person(entry, runtime, display, "wtype", *argv)
+    assert done.returncode == 0, done.stderr
+
+
+def call_shell(session, method):
+    """What labwc's keybinds run."""
+    entry, runtime, display = session
+    done = as_person(entry, runtime, display, "busctl", "--user", "call", "org.mfruitos.Shell", "/org/mfruitos/Shell",
+                     "org.mfruitos.Shell", method)
+    assert done.returncode == 0, done.stderr
+
+
+def notify(session, *argv):
+    """notify-send from a terminal, as the person; the notification's ID."""
+    entry, runtime, display = session
+    done = as_person(entry, runtime, display, "notify-send", "--print-id", *argv)
+    assert done.returncode == 0, done.stderr
+    return int(done.stdout.split()[-1])
+
+
+def test_notify_send_shows_a_banner(session, shell, app):
+    """Prompt 05's done-when for the notifications: notify-send from a
+    terminal shows a banner."""
+    entry, runtime, display = session
+    _, log_path = shell
+    start = len(log_path.read_text(errors="replace"))
+    began = time.monotonic()
+    number = notify(session, "Hello from a terminal", "Sent with notify-send")
+    log = wait_in_log(log_path, start,
+                      f'notifications: #{number} from "notify-send": "Hello from a terminal" banner for 5000 ms')
+    shown = (time.monotonic() - began) * 1000
+    assert "notifications: banners shown" in log, log
+    assert f'notifications: banner for #{number} "Hello from a terminal"' in log, log
+    # Its own surface, on the overlay layer over the app, at the top under
+    # the status bar (anchored to the top only, keeping clear of the status
+    # bar's zone), never taking the keyboard.
+    assert LAYER_SURFACE.findall(log) == [("3", "mfruit-shell-banners")], log[-4000:]
+    assert layer_requests(log, "set_anchor") == {"mfruit-shell-banners": 1}
+    assert layer_requests(log, "set_exclusive_zone") == {"mfruit-shell-banners": 0}
+    assert layer_requests(log, "set_keyboard_interactivity") == {"mfruit-shell-banners": 0}
+    time.sleep(1)
+    width, height, rows = grim(runtime, display, OUT / "banner.png")
+    bar = zones(log_path)["mfruit-shell-status-bar"]
+    # The bell, grey for want of an app icon, in the banner over the app,
+    # under the status bar in the middle; the app beside it.
+    assert count(rows, GRAY, 30, width // 2 - 220, width // 2 + 220, bar, bar + 120) > 300
+    assert close_to(rows[bar + 60][10], WINDOW_PROBE_COLOUR, 8), rows[bar + 60][10]
+    # Five seconds, then it goes; the notification stays for Notification
+    # Centre.
+    log = wait_in_log(log_path, start, "notifications: banners gone", 10)
+    assert f"notifications: #{number} banner gone" in log and f"#{number} closed" not in log, log
+    (OUT / "banner-times.json").write_text(json.dumps({"notify_to_banner_ms": round(shown, 1)}) + "\n")
+
+
+def test_notification_centre_keeps_them(session, shell, app):
+    """Super+N (as its keybind runs): the notifications that came, then
+    Escape."""
+    entry, runtime, display = session
+    _, log_path = shell
+    start = len(log_path.read_text(errors="replace"))
+    call_shell(session, "ToggleNotifications")
+    log = wait_in_log(log_path, start, "notifications: centre shown in")
+    assert "notifications: centre open with 1 notification(s)" in log, log
+    assert LAYER_SURFACE.findall(log) == [("3", "mfruit-shell-notification-centre")], log[-4000:]
+    assert layer_requests(log, "set_keyboard_interactivity") == {"mfruit-shell-notification-centre": 1}
+    time.sleep(0.5)
+    width, height, rows = grim(runtime, display, OUT / "notification-centre.png")
+    # The notification's bell in the list on the left.
+    assert count(rows, GRAY, 30, 0, width // 2, 0, height // 2) > 300
+    press(session, "-k", "Escape")
+    wait_in_log(log_path, start, "notifications: centre closed")
+
+
+@pytest.fixture(scope="module")
+def second_app(session, shell, app):
+    """A second window, green, for the switcher to switch to."""
+    entry, runtime, display = session
+    probe = Path("/tmp/mfruit-second-probe.qml")
+    probe.write_text(WINDOW_PROBE.read_text().replace('"mFruit session probe"', '"mFruit second probe"')
+                     .replace('"#3c4fa2"', '"#2f8f5b"'))
+    probe.chmod(0o644)
+    log_path = OUT / "second-app.log"
+    log = open(log_path, "w")
+    process = as_user(entry, runtime, ["/usr/lib/qt6/bin/qml", str(probe)],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software"}, log)
+    try:
+        assert wait_for(lambda: "dock: mfruit-session-probe.desktop [pinned running 2 window(s)"
+                        in shell[1].read_text(errors="replace"), 10), shell[1].read_text(errors="replace")[-4000:]
+        time.sleep(1.5)
+        yield process
+    finally:
+        stop(process)
+        log.close()
+
+
+def centre_colour(session, name):
+    _, runtime, display = session
+    width, height, rows = grim(runtime, display, OUT / name)
+    return rows[height // 2][width // 2]
+
+
+def test_alt_tab_switches_to_the_app_used_before(session, shell, app, second_app):
+    """A quick Alt+Tab, as from a keyboard: labwc's keybind asks the shell,
+    Alt is up before the switcher has the keyboard, and the window used
+    before comes forward. Again, and the other one does."""
+    _, log_path = shell
+    assert close_to(centre_colour(session, "switch-before.png"), SECOND_PROBE_COLOUR, 8)
+    for title, colour, picture in (("mFruit session probe", WINDOW_PROBE_COLOUR, "switch-first.png"),
+                                   ("mFruit second probe", SECOND_PROBE_COLOUR, "switch-second.png")):
+        start = len(log_path.read_text(errors="replace"))
+        press(session, "-M", "alt", "-k", "Tab", "-m", "alt")
+        log = wait_in_log(log_path, start, f'switcher: chose org.qt-project.qml "{title}"')
+        assert "switcher: open with 2 window(s)" in log and "switcher: Alt was already let go" in log, log
+        assert "switcher: closed" in log, log
+        # Its own surface on the overlay layer, taking the keyboard: never a
+        # window among the apps.
+        assert LAYER_SURFACE.findall(log) == [("3", "mfruit-shell-switcher")], log[-4000:]
+        assert layer_requests(log, "set_keyboard_interactivity") == {"mfruit-shell-switcher": 1}
+        assert wait_for(lambda colour=colour, picture=picture:
+                        close_to(centre_colour(session, picture), colour, 8), 5), (title, picture)
+
+
+def test_super_tab_switcher_stays_and_closes_apps(session, shell, app, second_app):
+    """Super+Tab: the switcher with no Alt to hold, which stays; Tab moves
+    to the next card; Q closes that app; Escape puts the switcher away.
+
+    (Alt held cannot be shown here: labwc tells the switcher the modifiers of
+    its keyboard group, which holds the real keyboards, and wtype's virtual
+    keyboard is not one of them. On a Pi the device test asks.)"""
+    entry, runtime, display = session
+    _, log_path = shell
+    start = len(log_path.read_text(errors="replace"))
+    press(session, "-M", "logo", "-k", "Tab", "-m", "logo")
+    log = wait_in_log(log_path, start, "switcher: shown in")
+    assert "switcher: toggle asked for on the session bus" in log, log
+    assert "switcher: open with 2 window(s)" in log and "(until one is chosen)" in log, log
+    assert LAYER_SURFACE.findall(log) == [("3", "mfruit-shell-switcher")], log[-4000:]
+    time.sleep(0.8)
+    width, height, rows = grim(runtime, display, OUT / "switcher.png")
+    # It has the keyboard and stays.
+    log = since(log_path, start)
+    assert "Alt was already let go" not in log and "switcher: chose" not in log, log
+    assert "switcher: closed" not in log, log
+    # Two cards in the middle with the probe's grey icon (both windows are
+    # the qml tool's, the Session Probe's StartupWMClass), over the dimmed
+    # app.
+    assert count(rows, GRAY, 30, width // 6, width * 5 // 6, height // 4, height * 3 // 4) > 3000
+    # It opened on the first probe, used before the second: Tab moves to
+    # the second, and Q closes it.
+    press(session, "-k", "Tab")
+    press(session, "-k", "q")
+    log = wait_in_log(log_path, start, 'switcher: closing org.qt-project.qml "mFruit second probe"')
+    assert wait_for(lambda: second_app.poll() is not None, 10), "the second probe did not close"
+    assert wait_for(lambda: "dock: mfruit-session-probe.desktop [pinned running 1 window(s)"
+                    in since(log_path, start), 10), since(log_path, start)[-4000:]
+    time.sleep(0.5)
+    assert "switcher: closed" not in since(log_path, start), since(log_path, start)
+    grim(runtime, display, OUT / "switcher-one-left.png")
+    press(session, "-k", "Escape")
+    log = wait_in_log(log_path, start, "switcher: closed")
+    assert "switcher: cancelled" in log, log
+    assert wait_for(lambda: close_to(centre_colour(session, "switcher-closed.png"), WINDOW_PROBE_COLOUR, 8), 5)
+
+
+def nm_wifi_enabled(status):
+    import dbus
+    nm = status.bus.get_object("org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager")
+    return bool(nm.Get("org.freedesktop.NetworkManager", "WirelessEnabled", dbus_interface=dbus.PROPERTIES_IFACE))
+
+
+def adapter_powered(status):
+    import dbus
+    adapter = status.bus.get_object("org.bluez", "/org/bluez/hci0")
+    return bool(adapter.Get("org.bluez.Adapter1", "Powered", dbus_interface=dbus.PROPERTIES_IFACE))
+
+
+def open_control_centre(session, log_path):
+    start = len(log_path.read_text(errors="replace"))
+    call_shell(session, "ToggleControlCentre")
+    log = wait_in_log(log_path, start, "control centre: shown in")
+    time.sleep(0.3)
+    return start, log
+
+
+def close_control_centre(session, log_path, start):
+    press(session, "-k", "Escape")
+    wait_in_log(log_path, start, "control centre: closed")
+
+
+def test_control_centre_turns_wifi_and_bluetooth_off_and_on(session, status, shell, app):
+    """Super+S (as its keybind runs), then the keyboard: Space on the Wi-Fi
+    tile, which has the focus, and on the Bluetooth tile after it. The
+    stand-in NetworkManager and BlueZ take the change, and the status bar
+    follows their signals."""
+    entry, runtime, display = session
+    _, log_path = shell
+    start, log = open_control_centre(session, log_path)
+    assert "control centre: open" in log
+    assert LAYER_SURFACE.findall(log) == [("3", "mfruit-shell-control-centre")], log[-4000:]
+    assert layer_requests(log, "set_keyboard_interactivity") == {"mfruit-shell-control-centre": 1}
+    assert layer_requests(log, "set_anchor") == {"mfruit-shell-control-centre": 15}
+    width, height, rows = grim(runtime, display, OUT / "control-centre.png")
+    # The tiles at the top right, Wi-Fi's and Bluetooth's glyphs on the
+    # accent as they are on, over the dimmed app.
+    bar = zones(log_path)["mfruit-shell-status-bar"]
+    assert count(rows, ACCENT, 24, width - 360, width, bar, bar + 200) > 600
+    assert not close_to(rows[height // 2][20], WINDOW_PROBE_COLOUR, 8), "the app is not dimmed"
+    assert nm_wifi_enabled(status) and adapter_powered(status)
+    for keys, line, changed, check in (
+            (["-k", "space"], "control centre: wifi off", "network: wifi off", lambda: not nm_wifi_enabled(status)),
+            (["-k", "space"], "control centre: wifi on", "network: wifi on", lambda: nm_wifi_enabled(status)),
+            (["-k", "Tab", "-k", "space"], "control centre: bluetooth off", "bluetooth: off",
+             lambda: not adapter_powered(status)),
+            (["-k", "space"], "control centre: bluetooth on", "bluetooth: on", lambda: adapter_powered(status))):
+        mark = len(log_path.read_text(errors="replace"))
+        press(session, *keys)
+        wait_in_log(log_path, mark, line)
+        wait_in_log(log_path, mark, changed)
+        assert wait_for(check, 5), line
+    close_control_centre(session, log_path, start)
+
+
+def gsetting(session, key):
+    entry, runtime, display = session
+    done = as_person(entry, runtime, display, "gsettings", "get", "org.gnome.desktop.interface", key)
+    assert done.returncode == 0, done.stderr
+    return done.stdout.strip()
+
+
+def luminance(pixel):
+    return 0.2126 * pixel[0] + 0.7152 * pixel[1] + 0.0722 * pixel[2]
+
+
+def test_dark_mode_reaches_gtk_labwc_and_the_shell(session, shell, app):
+    """Dark Mode in Control Centre: GNOME's color-scheme and gtk-theme in
+    GSettings (for GTK apps), the labwc theme in ~/.config/labwc/rc.xml
+    (for title bars), and the shell itself. Then back to light."""
+    entry, runtime, display = session
+    _, log_path = shell
+    labwc_rc = Path(entry.pw_dir) / ".config" / "labwc" / "rc.xml"
+    assert gsetting(session, "color-scheme") == "'default'" and gsetting(session, "gtk-theme") == "'mFruit'"
+    start, _ = open_control_centre(session, log_path)
+    # Wi-Fi, Bluetooth, then Dark Mode.
+    press(session, "-k", "Tab", "-k", "Tab", "-k", "space")
+    log = wait_in_log(log_path, start, "control centre: signal Hangup to labwc")
+    assert "control centre: dark mode on" in log and "appearance: dark" in log, log
+    assert f'appearance: labwc theme "mFruit-Dark" in "{labwc_rc}"' in log, log
+    assert wait_for(lambda: gsetting(session, "color-scheme") == "'prefer-dark'", 5)
+    assert gsetting(session, "gtk-theme") == "'mFruit-Dark'"
+    assert "<name>mFruit-Dark</name>" in labwc_rc.read_text()
+    time.sleep(0.5)
+    grim(runtime, display, OUT / "control-centre-dark.png")
+    close_control_centre(session, log_path, start)
+    time.sleep(1)
+    width, height, rows = grim(runtime, display, OUT / "dark.png")
+    bar = zones(log_path)["mfruit-shell-status-bar"]
+    # The status bar is dark, and so is labwc's title bar over the app.
+    assert luminance(rows[4][4]) < 60, rows[4][4]
+    assert luminance(rows[bar + 6][width // 5]) < 90, rows[bar + 6][width // 5]
+    labwc = (OUT / "labwc.log").read_text(errors="replace")
+    assert not re.search(r"rc\.xml.*(error|invalid|unknown)", labwc, re.I), labwc[-3000:]
+    # Back to light, the same way.
+    start, _ = open_control_centre(session, log_path)
+    press(session, "-k", "Tab", "-k", "Tab", "-k", "space")
+    log = wait_in_log(log_path, start, "control centre: signal Hangup to labwc")
+    assert "appearance: light" in log and f'appearance: labwc theme "mFruit" in "{labwc_rc}"' in log, log
+    assert wait_for(lambda: gsetting(session, "color-scheme") == "'default'", 5)
+    assert gsetting(session, "gtk-theme") == "'mFruit'"
+    assert "<name>mFruit</name>" in labwc_rc.read_text()
+    close_control_centre(session, log_path, start)
+    time.sleep(1)
+    width, height, rows = grim(runtime, display, OUT / "light-again.png")
+    assert close_to(rows[4][4], TITLE_BAR, 8), rows[4][4]
+    assert close_to(rows[bar + 6][width // 5], TITLE_BAR, 8), rows[bar + 6][width // 5]
+
+
+def test_do_not_disturb_holds_banners_back(session, shell, app):
+    """Do Not Disturb in Control Centre: a notification makes no banner,
+    unless it is critical; the moon shows in the status bar."""
+    entry, runtime, display = session
+    _, log_path = shell
+    start, _ = open_control_centre(session, log_path)
+    press(session, "-k", "Tab", "-k", "Tab", "-k", "Tab", "-k", "space")
+    wait_in_log(log_path, start, "notifications: do not disturb on")
+    close_control_centre(session, log_path, start)
+    mark = len(log_path.read_text(errors="replace"))
+    quiet = notify(session, "Not now", "Do Not Disturb is on")
+    wait_in_log(log_path, mark, f'notifications: #{quiet} from "notify-send": "Not now" no banner (do not disturb)')
+    time.sleep(1)
+    assert "notifications: banners shown" not in since(log_path, mark)
+    # A critical one shows all the same, until it is put away: here by the
+    # app (CloseNotification).
+    urgent = notify(session, "--urgency=critical", "Battery very low", "Plug in the power")
+    log = wait_in_log(log_path, mark,
+                      f'notifications: #{urgent} from "notify-send": "Battery very low" banner until dismissed')
+    assert "notifications: banners shown" in log, log
+    time.sleep(1)
+    width, height, rows = grim(runtime, display, OUT / "do-not-disturb.png")
+    bar = zones(log_path)["mfruit-shell-status-bar"]
+    assert count(rows, RED, 30, width // 2 - 220, width // 2 + 220, bar, bar + 120) > 300
+    done = as_person(entry, runtime, display, "busctl", "--user", "call", "org.freedesktop.Notifications",
+                     "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "CloseNotification", "u",
+                     str(urgent))
+    assert done.returncode == 0, done.stderr
+    log = wait_in_log(log_path, mark, "notifications: banners gone")
+    assert f"notifications: #{urgent} closed (reason 3)" in log, log
+    # Off again.
+    start, _ = open_control_centre(session, log_path)
+    press(session, "-k", "Tab", "-k", "Tab", "-k", "Tab", "-k", "space")
+    wait_in_log(log_path, start, "notifications: do not disturb off")
+    close_control_centre(session, log_path, start)
 
 
 def test_shell_comes_back_and_apps_survive(session, status, shell, app):

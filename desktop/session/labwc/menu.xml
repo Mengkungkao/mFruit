@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  mFruit OS: labwc's menus. The root menu (Super+Escape) has Log Out until
-  Control Centre does; the window menu is labwc's own.
+  mFruit OS: labwc's menus. The root menu (Super+Escape) has Log Out, as
+  Control Centre does, for when the shell is not there; the window menu is
+  labwc's own.
 -->
 <openbox_menu>
   <menu id="client-menu">

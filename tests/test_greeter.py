@@ -108,6 +108,8 @@ def test_lists_people_and_logs_in_after_a_wrong_password(qml, world):
     assert "XDG_SESSION_DESKTOP=mfruitos" in start["env"]
     # Started, and alice is remembered for next time.
     assert result["state"] == 4  # GreetdClient.Started
+    # Until the greeter quits, an indicator turns where the field was.
+    assert result["welcome"] == {"welcoming": True, "running": True, "fieldFaded": True, "powerEnabled": False}
     assert "lastUser=alice" in (home / ".config" / "mfruitos-greeter.conf").read_text()
 
 

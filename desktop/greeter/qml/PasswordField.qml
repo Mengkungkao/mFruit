@@ -5,6 +5,7 @@
 //
 // busy dims it while greetd checks the password. revealed shows the text,
 // for a question that is not secret (a one-time code, a user name).
+// fadedOut hides it and keeps its place.
 import QtQuick
 import QtQuick.Templates as T
 import MFruit
@@ -14,6 +15,8 @@ T.TextField {
 
     property bool busy: false
     property bool revealed: false
+    // Faded out, as once the password is right; it keeps its place.
+    property bool fadedOut: false
 
     signal submitted
 
@@ -32,7 +35,7 @@ T.TextField {
     passwordCharacter: "\u2022"
     inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
     enabled: !busy
-    opacity: busy ? 0.6 : 1
+    opacity: fadedOut ? 0 : busy ? 0.6 : 1
 
     Accessible.name: placeholderText
     Accessible.passwordEdit: !revealed

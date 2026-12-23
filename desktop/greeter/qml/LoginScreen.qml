@@ -1,7 +1,9 @@
 // The mFruit OS login screen: the time and date, who logs in, their
 // password, and Restart and Shut Down. It logs in through greetd (client)
 // and emits sessionStarted when greetd has the user's session ready; the
-// greeter then quits and greetd starts the session.
+// greeter then quits and greetd starts the session. Once the password is
+// right, the clock, the field and the buttons fade, and an indicator turns
+// where the field was, under the person's picture and name.
 //
 // With several people, a row of their initials chooses who; with nobody to
 // list, a field asks for the user name. The last person to log in is chosen
@@ -27,6 +29,10 @@ FocusScope {
     readonly property bool busy: greetd.state === GreetdClient.Authenticating
                                  || greetd.state === GreetdClient.Starting
                                  || greetd.state === GreetdClient.Started
+    // The password was right: greetd is starting the session. The password
+    // field gives way to a turning indicator until the greeter quits.
+    readonly property bool welcoming: greetd.state === GreetdClient.Starting
+                                      || greetd.state === GreetdClient.Started
     property string errorText: ""
     property string pendingAnswer: ""
 
@@ -150,6 +156,11 @@ FocusScope {
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.round(parent.height * 0.1)
         spacing: Theme.space.xxs
+        opacity: screen.welcoming ? 0 : 1
+
+        Behavior on opacity {
+            NumberAnimation { duration: Theme.motion.fade; easing.type: Theme.motion.easeOut }
+        }
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -289,6 +300,7 @@ FocusScope {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.horizontalCenterOffset: shakeOffset
             busy: screen.busy
+            fadedOut: screen.welcoming
             revealed: greetd.state === GreetdClient.Prompting && !greetd.promptSecret
             placeholderText: greetd.state === GreetdClient.Prompting && screen.pendingAnswer === "" && greetd.prompt !== ""
                              ? greetd.prompt.replace(/:\s*$/, "") : qsTr("Password")
@@ -305,6 +317,21 @@ FocusScope {
             color: screen.errorText !== "" || greetd.state === GreetdClient.Failed ? Theme.color.danger : Theme.color.secondaryLabel
             text: screen.errorText !== "" ? screen.errorText : greetd.message
             visible: text !== ""
+        }
+    }
+
+    // Where the password field was, once the password is right.
+    ActivityIndicator {
+        objectName: "welcome"
+        x: card.x + field.x + (field.width - width) / 2
+        y: card.y + field.y + (field.height - height) / 2
+        color: Theme.color.label
+        running: screen.welcoming
+        opacity: screen.welcoming ? 1 : 0
+        visible: opacity > 0
+
+        Behavior on opacity {
+            NumberAnimation { duration: Theme.motion.fade; easing.type: Theme.motion.easeOut }
         }
     }
 
@@ -345,6 +372,12 @@ FocusScope {
         anchors.bottom: parent.bottom
         anchors.margins: Theme.space.xl
         spacing: Theme.space.xs
+        enabled: !screen.welcoming
+        opacity: screen.welcoming ? 0 : 1
+
+        Behavior on opacity {
+            NumberAnimation { duration: Theme.motion.fade; easing.type: Theme.motion.easeOut }
+        }
 
         PowerButton {
             objectName: "restartButton"

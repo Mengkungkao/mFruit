@@ -1,3 +1,14 @@
+mfruitos-greeter (0.3) trixie; urgency=medium
+
+  * Once the password is right, the clock, the password field and Restart
+    and Shut Down fade, and an indicator turns where the field was, under
+    the person's picture and name, until greetd starts the session: the
+    screen no longer sits still between the password and the desktop.
+    Restart and Shut Down cannot be pressed then.
+  * Depends on mfruitos-theme 0.5, which has the indicator.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 12:00:00 +1100
+
 mfruitos-greeter (0.2) trixie; urgency=medium
 
   * The login screen is on VT 1, where the boot splash is, and greetd stops

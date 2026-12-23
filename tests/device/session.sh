@@ -12,7 +12,8 @@
 # the graphical target the default. Then run this. It checks that the Pi
 # booted to the login screen on VT 1, asks you to log in on the Pi's own
 # screen as <user> and to say what you see, then checks the session: labwc,
-# the session's systemd target and the shell. It asks you to arrange the home
+# the session's systemd target and the shell, the splash that shows the
+# wallpaper until the shell draws, and the picture the shell keeps for it. It asks you to arrange the home
 # screen and to find and start an app with search (the Super key), and times
 # search from the shell's messages against 300 ms. It asks you to open
 # Chromium and the file manager from the dock and close them. It starts an
@@ -99,16 +100,17 @@ if [ -n "$greeter" ] && on_pi pgrep -u _greetd -f mfruitos-greeter/Main.qml >/de
 else
 	fail "no login screen runs: no seat session of _greetd with mfruitos-greeter"
 fi
-if ask "Does the Pi's screen show the mFruit OS login screen (time, date, $user, password field)?"; then
-	pass "you see the login screen"
-else
-	fail "you do not see the login screen"
-fi
-# The login screen is on VT 1, in place of the text login on tty1.
+# The login screen is on VT 1, in place of the text login on tty1. Checked
+# before any question: once you log in, its session is gone.
 if [ -n "$greeter" ] && [ "$(on_pi loginctl show-session "$greeter" -p VTNr --value)" = 1 ]; then
 	pass "the login screen is on VT 1"
 else
 	fail "the login screen is not on VT 1"
+fi
+if ask "Does the Pi's screen show the mFruit OS login screen (time, date, $user, password field)? Do not log in yet."; then
+	pass "you see the login screen"
+else
+	fail "you do not see the login screen"
 fi
 if [ "$(on_pi systemctl is-active getty@tty1.service || true)" != active ]; then
 	pass "no text login runs on tty1"
@@ -158,6 +160,39 @@ for unit in mfruitos-session.target graphical-session.target mfruit-shell.servic
 	fi
 done
 on_pi systemctl --user status mfruit-shell.service --no-pager >>"$log" 2>&1 || true
+if ask "After the password, did an indicator turn where the password field was, until the login screen went?"; then
+	pass "the login screen showed it was logging in"
+else
+	fail "no indicator after the password"
+fi
+# The splash: swaybg shows the wallpaper's picture the shell kept last time,
+# from labwc's start until the shell draws, and the shell stops it. The
+# first session after the upgrade has no picture yet; it makes one.
+on_pi journalctl -b --no-pager -o short-precise --since "@$(($(date +%s) - 1200))" \
+	| grep -E 'greetd.*session opened|mfruitos-splash|mfruit-shell.service|mfruit-shell: background on' \
+	>"$out/login-timeline.txt" 2>&1 || true
+splash_state=$(on_pi systemctl --user show mfruitos-splash.service -p ActiveState --value || true)
+splash_ran=$(on_pi systemctl --user show mfruitos-splash.service -p ExecMainStartTimestampMonotonic --value || true)
+if [ "$splash_state" = active ]; then
+	fail "the splash still runs after the shell drew (mfruitos-splash.service is active)"
+elif [ "$splash_state" = failed ]; then
+	fail "the splash failed (mfruitos-splash.service)"
+elif [ -z "$splash_ran" ] || [ "$splash_ran" = 0 ]; then
+	say "NOTE: no splash this time: the first session after the upgrade has no picture of the wallpaper yet."
+	say "      Log out and in again, and run this again, to see it."
+else
+	pass "the splash ran and the shell stopped it"
+	if ask "Right after the login screen went, did the wallpaper show at once, before the status bar and dock?"; then
+		pass "the wallpaper showed before the shell"
+	else
+		fail "no wallpaper before the shell"
+	fi
+fi
+if on_pi test -s .cache/mfruitos/wallpaper.png; then
+	pass "the shell kept a picture of the wallpaper for the next login"
+else
+	fail "no picture of the wallpaper in ~/.cache/mfruitos/wallpaper.png"
+fi
 if ask "Does the screen show the mFruit OS desktop background, and no login screen?"; then
 	pass "you see the desktop"
 else
@@ -232,6 +267,8 @@ if [ -n "$shown" ] && [ -n "$slowest" ] && [ -n "$started" ] && [ "${call:--}" !
 	else
 		fail "search took $total ms, over 300 ms ($detail)"
 	fi
+elif [ "$(on_pi systemctl --user is-active mfruit-shell.service || true)" != active ]; then
+	fail "the shell is not running: no search times (see home-search-journal.txt)"
 else
 	fail "no search times in the shell's journal (busctl: ${call:--} ms)"
 fi

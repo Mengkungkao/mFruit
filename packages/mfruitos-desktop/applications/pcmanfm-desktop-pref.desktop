@@ -1,0 +1,8 @@
+# mFruit OS: PCManFM's Desktop Preferences set up the desktop PCManFM draws
+# with --desktop, which mFruit OS does not use (the shell draws its own), so
+# the shell leaves it off the home screen and out of search. A copy in
+# ~/.local/share/applications/ brings it back.
+[Desktop Entry]
+Type=Application
+Name=Desktop Preferences
+Hidden=true

@@ -1,0 +1,7 @@
+mfruitos-desktop (0.1) trixie; urgency=medium
+
+  * Initial release: the mFruit OS desktop (mfruitos-greeter, -session,
+    -shell, -desktop-theme) with the services the shell reads, Chromium and
+    PCManFM; Wi-Fi power saving off in NetworkManager.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 23 Dec 2026 21:00:00 +1100

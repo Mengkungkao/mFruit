@@ -13,7 +13,8 @@ The parts of the mFruit OS desktop that are not apps, in QML with the
   dot under each app that runs. Under the pointer the icons grow, the
   nearest most, and the app's name shows above its icon; an app that is
   starting bounces until its window shows (under Reduce Motion its dot
-  pulses instead). A tap starts the app, or brings its window forward (the
+  pulses instead); when an app comes or goes, the icons slide to their new
+  places and the shelf to its new width. A tap starts the app, or brings its window forward (the
   next one, if it has several). Its icons are 40 pixels on a 1080-line
   screen, from 32 to 44 on others.
 

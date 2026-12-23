@@ -137,6 +137,17 @@ Item {
         height: shelf.shelfHeight
         radius: Math.round(height * 0.3)
         material: Theme.material.thin
+
+        // At rest, an app coming or going: the shelf glides to its new
+        // width with the icons. Under the pointer it follows them at once.
+        Behavior on width {
+            enabled: shelf.grow === 0
+
+            NumberAnimation {
+                duration: Theme.motion.fast
+                easing.type: Theme.motion.easeOut
+            }
+        }
         backdrop: shelf.backdrop
         backdropOffset: Qt.point(shelf.screenPosition.x + x, shelf.screenPosition.y + y)
     }
@@ -150,6 +161,29 @@ Item {
         y: shelf.headroom + shelf.padding
         width: Math.max(implicitWidth, shelf.iconSize)
         spacing: shelf.spacing
+        // At rest, the icons slide to their new places when an app comes or
+        // goes, and the row to its new middle. Not under the pointer, where
+        // they move with it.
+        move: shelf.grow === 0 ? slide : null
+
+        Behavior on x {
+            enabled: shelf.grow === 0
+
+            NumberAnimation {
+                duration: Theme.motion.fast
+                easing.type: Theme.motion.easeOut
+            }
+        }
+
+        Transition {
+            id: slide
+
+            NumberAnimation {
+                property: "x"
+                duration: Theme.motion.fast
+                easing.type: Theme.motion.easeOut
+            }
+        }
 
         add: Transition {
             NumberAnimation {

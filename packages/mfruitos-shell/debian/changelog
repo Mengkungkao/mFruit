@@ -2,11 +2,12 @@ mfruitos-shell (0.7) trixie; urgency=medium
 
   * The dock is redesigned. A smaller frosted shelf: 40-pixel icons on a
     1080-line screen, 32 to 44 on others. Under the pointer the icons grow,
-    the nearest most and its neighbours less, and the app's name shows
-    above its icon. A thin divider comes before the apps that are not
-    pinned. An app bounces while it starts; under Reduce Motion its dot
-    pulses instead. The dock's window is as wide as the screen, so the
-    icons grow without it changing size, and an input region leaves taps
+    the nearest most and its neighbours less, and the app's name shows above
+    its icon. A thin divider comes before the apps that are not pinned. An
+    app bounces while it starts; under Reduce Motion its dot pulses instead.
+    When an app comes or goes, the icons slide to their new places and the
+    shelf to its new width. The dock's window is as wide as the screen, so
+    the icons grow without it changing size, and an input region leaves taps
     beside the shelf to the apps.
   * App icons are made into tiles of one shape. An icon that fills its
     square to the edges fills the tile; an icon of another shape (a round

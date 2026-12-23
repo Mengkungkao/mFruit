@@ -190,6 +190,28 @@ Item {
             compare(letter.text, "B");
         }
 
+        // At rest, an app that comes or goes: the icons and the shelf end
+        // where they belong, in the middle.
+        function test_appsComeAndGo() {
+            apps.append(app("Hazel", true));
+            compare(shelf.count, 6);
+            tryVerify(() => Math.abs(shelf.shelfRect.width - (shelf.restWidth + 2 * shelf.padding)) < 0.5);
+            for (let i = 0; i < 6; i++) {
+                const s = slot(i);
+                tryVerify(() => Math.abs(s.mapToItem(shelf, s.iconLeft + 20, 0).x
+                                         - (shelf.width / 2 + shelf.restCentre(i))) <= 1);
+            }
+            apps.remove(1);
+            compare(shelf.count, 5);
+            tryVerify(() => Math.abs(shelf.shelfRect.width - (shelf.restWidth + 2 * shelf.padding)) < 0.5);
+            fuzzyCompare(shelf.shelfRect.x + shelf.shelfRect.width / 2, shelf.width / 2, 1);
+            for (let i = 0; i < 5; i++) {
+                const s = slot(i);
+                tryVerify(() => Math.abs(s.mapToItem(shelf, s.iconLeft + 20, 0).x
+                                         - (shelf.width / 2 + shelf.restCentre(i))) <= 1);
+            }
+        }
+
         function test_emptyDock() {
             apps.clear();
             compare(shelf.count, 0);

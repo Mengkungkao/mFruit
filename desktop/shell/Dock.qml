@@ -19,7 +19,11 @@ ShellWindow {
     readonly property int screenHeight: Screen.height
     // Icons grow with the screen: 40 pixels on a 1080-line screen, from 32
     // to 44. The shelf is a little more, under a twentieth of the screen.
-    readonly property int iconSize: Math.max(32, Math.min(44, Math.round(screenHeight * 0.037)))
+    // With more apps than fit across nine tenths of the screen, they get
+    // smaller, down to 20.
+    readonly property int screenIconSize: Math.max(32, Math.min(44, Math.round(screenHeight * 0.037)))
+    readonly property int iconSize: Math.max(20, Math.min(screenIconSize,
+                                                          Math.floor(screenWidth * 0.9 / (DockApps.count * 1.1 + 0.4))))
     // The shelf floats this far above the screen's bottom edge.
     readonly property int gap: Theme.space.xs
     // The whole dock, from the screen's bottom edge: what apps keep clear of.

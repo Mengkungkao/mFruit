@@ -16,7 +16,8 @@ The parts of the mFruit OS desktop that are not apps, in QML with the
   pulses instead); when an app comes or goes, the icons slide to their new
   places and the shelf to its new width. A tap starts the app, or brings its window forward (the
   next one, if it has several). Its icons are 40 pixels on a 1080-line
-  screen, from 32 to 44 on others.
+  screen, from 32 to 44 on others, and smaller when more apps are open than
+  fit across the screen.
 
 and the first screen gets, over everything:
 

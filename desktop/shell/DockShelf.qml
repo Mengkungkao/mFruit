@@ -222,7 +222,11 @@ Item {
         objectName: "dockName"
         width: nameLabel.implicitWidth + 2 * Theme.space.sm
         height: shelf.nameHeight
-        x: slot ? Math.round(row.x + slot.x + slot.iconLeft + slot.iconSize * slot.grown / 2 - width / 2) : 0
+        // Over the icon, but on the screen: a long name near an end of the
+        // dock moves in.
+        x: slot ? Math.max(0, Math.min(shelf.width - width,
+                                       Math.round(row.x + slot.x + slot.iconLeft + slot.iconSize * slot.grown / 2 - width / 2)))
+                : 0
         y: slot ? Math.round(row.y + shelf.iconSize - shelf.iconSize * slot.grown - Theme.space.xs - height) : 0
         radius: Theme.radius.control
         material: Theme.material.regular

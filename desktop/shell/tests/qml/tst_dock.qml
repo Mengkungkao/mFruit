@@ -212,6 +212,20 @@ Item {
             }
         }
 
+        // A long name over the first app of a dock at the screen's left edge
+        // stays on the screen.
+        function test_longNameStaysOnTheScreen() {
+            apps.setProperty(0, "name", "A very long app name that is wider than the dock is from the edge");
+            shelf.width = shelf.restWidth + 2 * shelf.padding;
+            const p = iconPoint(0);
+            mouseMove(shelf, p.x, p.y);
+            const name = findChild(shelf, "dockName");
+            tryCompare(name, "opacity", 1);
+            verify(name.width > shelf.width / 2);
+            compare(name.x, 0);
+            shelf.width = Qt.binding(() => shelf.parent.width);
+        }
+
         function test_emptyDock() {
             apps.clear();
             compare(shelf.count, 0);

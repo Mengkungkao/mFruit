@@ -1,6 +1,7 @@
 // Notification Centre's list with the real notification server (without
 // D-Bus): empty, newest first, a tap does the default action, the close
-// button and Clear All, and an app's own actions as buttons.
+// button and Clear All, and an app's own actions as buttons; and a banner
+// that slides in stays until the server takes it away.
 import QtQuick
 import QtTest
 import MFruit
@@ -10,6 +11,16 @@ import "../.."
 Item {
     width: 460
     height: 600
+
+    Component {
+        id: bannerCard
+
+        BannerCard {
+            width: 380
+            appName: "Test"
+            summary: "Slides in"
+        }
+    }
 
     NotificationList {
         id: list
@@ -125,6 +136,24 @@ Item {
             compare(action.count, 1);
             compare(action.signalArguments[0][0], id);
             compare(action.signalArguments[0][1], "decline");
+        }
+
+        function test_6_a_banner_stays_once_it_slid_in() {
+            // The server times banners; the card has no timeout of its own
+            // and must not go by itself.
+            const banner = createTemporaryObject(bannerCard, list, { slidesIn: true });
+            const gone = createTemporaryObject(spyComponent, banner, { target: banner, signalName: "dismissed" });
+            const inner = findChild(banner, "banner");
+            tryVerify(() => Math.abs(inner.card.y) < 0.5, 3000);
+            wait(200);
+            compare(gone.count, 0);
+            verify(inner.shown);
+        }
+
+        Component {
+            id: spyComponent
+
+            SignalSpy {}
         }
     }
 }

@@ -17,8 +17,8 @@ to it, and `MFruit/` a link to the MFruit module, which the build's
 | `/etc/xdg/mfruitos/home.json` | The home screen's first folders (a conffile) |
 
 The build is CMake's (`debian/rules`), so the package is
-`Architecture: any`. It depends on `mfruitos-theme` 0.3 (for the status
-bar's glyphs), LayerShellQt's QML module (`qml6-module-org-kde-layershell`),
+`Architecture: any`. It depends on `mfruitos-theme` 0.4 (for the status
+bar's glyphs, and banners that stay once they slide in), LayerShellQt's QML module (`qml6-module-org-kde-layershell`),
 and the Qt Quick modules and Wayland platform it uses. It recommends what the
 status bar reads that Raspberry Pi OS Lite may not have: UPower and a sound
 server (PipeWire with `pipewire-pulse` and WirePlumber); GNOME's GSettings

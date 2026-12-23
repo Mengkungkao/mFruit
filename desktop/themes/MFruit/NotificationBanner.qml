@@ -36,7 +36,10 @@ Item {
 
     function show() {
         shown = true;
-        timer.restart();
+        // With no timeout it stays: restarting the timer would dismiss it
+        // a millisecond later.
+        if (timeout > 0)
+            timer.restart();
     }
 
     function dismiss() {

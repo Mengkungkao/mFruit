@@ -39,6 +39,7 @@ Item {
 
     NotificationBanner {
         id: banner
+        objectName: "banner"
 
         width: card.width
         appName: card.appName

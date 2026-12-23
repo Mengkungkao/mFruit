@@ -18,6 +18,8 @@ mfruitos-shell (0.4) trixie; urgency=medium
   * The blurred wallpaper under the materials follows light and dark.
   * Builds against GIO (libglib2.0-dev) for GSettings; recommends
     gsettings-desktop-schemas and suggests libnotify-bin (notify-send).
+  * Needs mfruitos-theme 0.4, whose banner no longer goes away by itself
+    as soon as it slides in.
   * Tests: tst_notifications, tst_controls and Qt Quick tests of the
     switcher, Control Centre and Notification Centre.
 

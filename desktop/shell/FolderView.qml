@@ -249,9 +249,8 @@ Item {
                         enabled: false
                         size: view.iconSize
                         source: Icons.url(app.iconName)
+                        name: app.name
                         label: app.name
-                        color: Theme.color.gray
-                        gradientColor: Qt.darker(Theme.color.gray, 1.2)
                         scale: appMouse.pressed && !view.editing ? 0.92 : app.dragging ? 1.1 : 1
                     }
 

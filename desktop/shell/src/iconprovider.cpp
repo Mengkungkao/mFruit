@@ -1,4 +1,5 @@
 #include "iconprovider.h"
+#include "icontile.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -69,10 +70,15 @@ QPixmap IconProvider::requestPixmap(const QString &id, QSize *size, const QSize 
             *size = QSize();
         return {};
     }
-    const QPixmap pixmap = found.pixmap(wanted);
+    // The largest the icon has up to the size asked for (QIcon never
+    // scales a picture up), made into a tile of that size: full bleed, or
+    // on a plate.
+    const int side = qMax(wanted.width(), wanted.height());
+    const QPixmap pixmap = found.pixmap(QSize(side, side));
+    const QPixmap tile = QPixmap::fromImage(icontile::tile(pixmap.toImage(), side));
     if (size)
-        *size = pixmap.size();
-    return pixmap;
+        *size = tile.size();
+    return tile;
 }
 
 Icons::Icons(QObject *parent)

@@ -1,0 +1,100 @@
+// One app in the dock (DockShelf): its icon, grown by `grown`, and a dot
+// under it while it runs; before the first app that is not pinned, a thin
+// divider. The icon is drawn at its grown size and scaled down, so growing
+// moves it on the GPU and never redraws its shape. While the app starts it
+// bounces, or under Reduce Motion its dot pulses.
+pragma ComponentBehavior: Bound
+import QtQuick
+import MFruit
+import MFruit.Shell
+
+Item {
+    id: slot
+
+    // The model's roles.
+    required property int index
+    required property string name
+    required property string iconName
+    required property bool running
+    required property bool active
+    required property bool launching
+    required property bool firstUnpinned
+
+    // From the shelf.
+    property int iconSize: 44
+    property real magnification: 1.5
+    property int spacing: 4
+    property int padding: 7
+    property int dividerWidth: 1
+    property real grown: 1
+
+    readonly property bool dividerHere: firstUnpinned && index > 0
+    // Where the icon starts in the slot: after the divider, if there is one.
+    readonly property int iconLeft: dividerHere ? dividerWidth + spacing : 0
+    // How high it is off the shelf, while it bounces.
+    property real lift
+
+    signal activated
+
+    objectName: "dockSlot" + index
+    width: iconLeft + iconSize * grown
+    height: iconSize
+
+    Rectangle {
+        visible: slot.dividerHere
+        width: slot.dividerWidth
+        height: Math.round(slot.iconSize * 0.8)
+        anchors.verticalCenter: parent.verticalCenter
+        color: Theme.color.separator
+    }
+
+    AppIcon {
+        id: icon
+
+        size: Math.round(slot.iconSize * slot.magnification)
+        x: slot.iconLeft + (slot.iconSize * slot.grown - width) / 2
+        y: slot.iconSize - height - slot.lift
+        scale: slot.grown / slot.magnification
+        transformOrigin: Item.Bottom
+        source: Icons.url(slot.iconName)
+        name: slot.name
+
+        Accessible.name: slot.name
+        Accessible.description: slot.running ? qsTr("Running") : ""
+
+        onClicked: slot.activated()
+    }
+
+    // The dot of an app that runs, under its icon: the app with the focus
+    // has it in the accent colour.
+    Rectangle {
+        objectName: "runningDot"
+        width: 4
+        height: 4
+        radius: 2
+        x: Math.round(slot.iconLeft + slot.iconSize * slot.grown / 2 - width / 2)
+        y: slot.iconSize + Math.round((slot.padding - height) / 2)
+        color: slot.active ? Theme.color.accent : Theme.color.secondaryLabel
+        visible: slot.running || slot.launching
+
+        SequentialAnimation on opacity {
+            running: slot.launching && Theme.reduceMotion
+            loops: Animation.Infinite
+            alwaysRunToEnd: true
+
+            NumberAnimation { to: 0.2; duration: 500; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 1; duration: 500; easing.type: Easing.InOutSine }
+        }
+    }
+
+    // Starting: up half an icon and down again, until the window shows.
+    SequentialAnimation on lift {
+        running: slot.launching && !Theme.reduceMotion
+        loops: Animation.Infinite
+        alwaysRunToEnd: true
+
+        NumberAnimation { to: slot.iconSize * 0.5; duration: 300; easing.type: Easing.OutQuad }
+        NumberAnimation { to: 0; duration: 300; easing.type: Easing.InQuad }
+        PauseAnimation { duration: 120 }
+    }
+}

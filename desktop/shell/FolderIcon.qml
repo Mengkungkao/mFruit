@@ -48,8 +48,7 @@ Item {
                     size: Math.round(root.size * 0.22)
                     enabled: false
                     source: Icons.url(modelData.iconName)
-                    color: Theme.color.gray
-                    gradientColor: Qt.darker(Theme.color.gray, 1.2)
+                    name: modelData.name ?? ""
                 }
             }
         }

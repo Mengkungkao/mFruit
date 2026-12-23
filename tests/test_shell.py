@@ -172,12 +172,12 @@ def test_home_json_folders_name_real_categories():
 
 
 def test_qml_tests_run_offscreen_in_the_build():
-    for test in ("home", "search", "switcher", "controlcentre", "notifications"):
+    for test in ("home", "search", "switcher", "controlcentre", "notifications", "dock"):
         assert (SHELL / "tests" / "qml" / f"tst_{test}.qml").exists(), test
     assert "add_test(NAME qml COMMAND tst_qml)" in CMAKE
     assert "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" in CMAKE
     names = cmake_list(r"foreach\(name ([^)]*)\)")
-    assert names == ["apps", "home", "notifications", "controls"]
+    assert names == ["apps", "home", "notifications", "controls", "icons"]
     for name in names:
         assert (SHELL / "tests" / f"tst_{name}.cpp").exists(), name
 

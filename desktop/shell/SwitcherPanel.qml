@@ -181,8 +181,10 @@ FocusScope {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: Theme.space.xl
                         size: 72
-                        // Grey, as on the home screen, for an app with no picture.
+                        // Its letter, as on the home screen, for an app with
+                        // no picture.
                         source: card.entry.icon ? Icons.url(card.entry.icon) : ""
+                        name: card.entry.name ?? (card.modelData.appId !== "" ? card.modelData.appId : qsTr("Window"))
                         enabled: false
                     }
                     Label {

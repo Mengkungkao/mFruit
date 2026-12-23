@@ -8,9 +8,14 @@ The parts of the mFruit OS desktop that are not apps, in QML with the
 - **the status bar** along the top: the time; Wi-Fi with its signal, or a
   wired network; Bluetooth; the volume; the battery, if there is one; and an
   orange bolt when the power supply cannot keep up (low voltage);
-- **the dock** along the bottom: the pinned apps, then the other apps that
-  have windows open, with a dot under each app that runs. A tap starts the
-  app, or brings its window forward (the next one, if it has several).
+- **the dock** along the bottom: a frosted shelf with the pinned apps,
+  then, past a thin divider, the other apps that have windows open, with a
+  dot under each app that runs. Under the pointer the icons grow, the
+  nearest most, and the app's name shows above its icon; an app that is
+  starting bounces until its window shows (under Reduce Motion its dot
+  pulses instead). A tap starts the app, or brings its window forward (the
+  next one, if it has several). Its icons are 40 pixels on a 1080-line
+  screen, from 32 to 44 on others.
 
 and the first screen gets, over everything:
 
@@ -29,7 +34,7 @@ and the first screen gets, over everything:
 | `ShellWindow.qml` | A window that is a layer-shell surface: the `org.kde.layershell` attached properties (LayerShellQt) in one place |
 | `Background.qml`, `Wallpaper.qml` | The background window, and the wallpaper it draws: for now a gradient from the theme's background into its accent |
 | `StatusBar.qml` | The status bar |
-| `Dock.qml` | The dock |
+| `Dock.qml`, `DockShelf.qml`, `DockSlot.qml` | The dock: its layer-shell window; the shelf, which grows the icons under the pointer and shows the app's name; one app in it, with its dot and its bounce |
 | `HomeScreen.qml`, `HomeCell.qml`, `FolderIcon.qml`, `FolderView.qml` | The home screen: its pages, an app or folder on a page, a folder's icon, and an open folder |
 | `Search.qml`, `SearchPanel.qml` | The search window, and the field and results it shows |
 | `Switcher.qml`, `SwitcherPanel.qml` | The app switcher's window, and its cards |
@@ -37,7 +42,7 @@ and the first screen gets, over everything:
 | `Banners.qml`, `BannerCard.qml` | The banners' window, and a notification as a card with its actions (in Notification Centre too) |
 | `NotificationCentre.qml`, `NotificationList.qml` | Notification Centre's window, and its list |
 | `ShellBackdrop.qml` | The wallpaper, blurred once, for the materials of the bar, the dock and the panels |
-| `src/` | The `MFruit.Shell` QML module, in C++ (below) |
+| `src/` | The `MFruit.Shell` QML module, in C++ (below); `icontile.*` makes app icons into tiles; `inputregion.*` (`InputRegion`) sets where a window takes the pointer |
 | `protocols/` | `wlr-foreign-toplevel-management-unstable-v1.xml`, from [wlr-protocols](https://gitlab.freedesktop.org/wlroots/wlr-protocols), under its own licence (HPND-sell-variant) |
 | `tests/tst_apps.cpp` | The C++ test: desktop files, `Exec` lines, how windows find their app |
 | `tests/tst_home.cpp` | The C++ test of the home screen's layout (pages, folders, the saved file) and of search's matching |
@@ -72,9 +77,12 @@ Notification Centre take the keyboard while they are open (exclusive
 keyboard, so keys go to them), and only then: a panel that is not open has
 no surface at all. The background takes the keyboard on demand while a
 folder is open, to rename it; the bar, the dock and the banners never take
-it. The dock's and the banners' windows are only as wide as what they show,
-so they take no taps meant for the apps beside them. A fullscreen app
-covers the bar and the dock, as it should.
+it. The dock's window is as wide as the screen and has room above the
+shelf, so the icons can grow without the surface changing size, but only
+the shelf (and the grown icons, while the pointer is on them) takes the
+pointer: the rest is outside its input region (`InputRegion`), and taps
+there reach the apps under it. The banners' window is only as wide as what
+it shows. A fullscreen app covers the bar and the dock, as it should.
 
 The bar, the dock and the panels show the wallpaper, blurred, under their
 material: `BlurredBackdrop` blurs it once (again when Dark Mode changes the
@@ -239,7 +247,7 @@ actions, bodies (plain text), pictures and persistence:
 | `Bluetooth` | `powered`, `connected` (how many devices); `setPowered` | BlueZ, on the system bus |
 | `Volume` | `volume` (0 to 1), `muted`; `setVolume`, `setMuted` | The sound server's default output, through libpulse (PipeWire's `pipewire-pulse`, or PulseAudio) |
 | `Power` | `hasBattery`, `percentage`, `charging`, `batteryLow`, `batteryCritical`, `underVoltage` | UPower's display device; the kernel's low-voltage alarms (`/sys/class/hwmon/*/in*_lcrit_alarm`, which Raspberry Pi's firmware driver gives) |
-| `Icons` | `url(name)`: an icon from the icon theme (`mFruit`, then what it inherits, then `hicolor`), or none; SVG icons through Qt's SVG icon engine (`qt6-svg-plugins`) | The icon themes in `~/.icons` and `icons/` in each XDG data folder, which the shell adds to Qt's search paths itself |
+| `Icons` | `url(name)`: an icon from the icon theme (`mFruit`, then what it inherits, then `hicolor`), or none; SVG icons through Qt's SVG icon engine (`qt6-svg-plugins`). The image provider gives each as a square tile of the size asked for, so all icons look alike in their squircles: one that fills its square to the edges fills the tile; one of another shape (a round logo, a sheet of paper, letters) sits smaller in the middle of a light plate, as a Mac does with such icons. An app with no icon gets the first letter of its name on a colour (AppIcon) | The icon themes in `~/.icons` and `icons/` in each XDG data folder, which the shell adds to Qt's search paths itself |
 | `HomeLayout` | The home screen's apps and folders with their page and place; `move`, `makeFolder`, `addToFolder`, `takeOutOfFolder`, `renameFolder`, `commit` (save) | `Apps`, the pinned apps, and `mfruitos/home.json` |
 | `AppSearch` | The apps that match `query`, best first | `Apps` |
 | `ShellService` | `toggleSearchRequested()`, `switchRequested(step)`, `toggleSwitcherRequested()`, `toggleControlCentreRequested()`, `toggleNotificationsRequested()`, when something calls `ToggleSearch`, `NextWindow` or `PreviousWindow`, `ToggleSwitcher`, `ToggleControlCentre`, `ToggleNotifications`; `altHeld()` | `org.mfruitos.Shell` at `/org/mfruitos/Shell` on the session bus |

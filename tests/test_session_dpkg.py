@@ -139,7 +139,9 @@ def test_greeter_files_and_greetd():
     files = files_of("mfruitos-greeter")
     for path in ("/usr/bin/mfruitos-greeter", "/usr/share/mfruitos-greeter/Main.qml",
                  "/usr/libexec/mfruitos-greeter/greeter-session", "/usr/libexec/mfruitos-greeter/boot-to-desktop",
+                 "/usr/libexec/mfruitos-greeter/plymouth-quit",
                  "/etc/greetd/mfruitos.toml", "/usr/lib/systemd/system/greetd.service.d/mfruitos-greeter.conf",
+                 "/usr/lib/systemd/system/plymouth-quit.service.d/mfruitos-greeter.conf",
                  "/usr/lib/systemd/system/mfruitos-boot-to-desktop.service",
                  "/usr/lib/aarch64-linux-gnu/qt6/qml/MFruit/Greeter/qmldir"):
         assert path in files, path
@@ -162,8 +164,9 @@ def test_greetd_and_boot_to_desktop_are_enabled():
 
 
 def test_system_unit_loads():
+    # greetd.service with our drop-in, which stops the text login on tty1.
     system = run("systemd-analyze", "verify", "--man=no",
-                 "/usr/lib/systemd/system/mfruitos-boot-to-desktop.service", check=False)
+                 "/usr/lib/systemd/system/mfruitos-boot-to-desktop.service", "greetd.service", check=False)
     assert system.returncode == 0, system.stdout + system.stderr
 
 
@@ -923,6 +926,33 @@ def test_control_centre_turns_wifi_and_bluetooth_off_and_on(session, status, she
     close_control_centre(session, log_path, start)
 
 
+def test_control_centre_unblocks_bluetooth_first(session, status, shell, app):
+    """Bluetooth off and blocked by rfkill, as Raspberry Pi OS can leave it:
+    BlueZ cannot turn the adapter on until the block is lifted. Control
+    Centre writes the unblock to rfkill (a plain file here), waits for BlueZ
+    to say the block has gone, and then turns the adapter on."""
+    _, log_path = shell
+    mark = len(log_path.read_text(errors="replace"))
+    status.bluetooth_power("off-blocked", False)
+    wait_in_log(log_path, mark, "bluetooth: off")
+    status.rfkill.write_bytes(b"")
+    start, _ = open_control_centre(session, log_path)
+    # Wi-Fi has the focus, then Bluetooth.
+    press(session, "-k", "Tab", "-k", "space")
+    wait_in_log(log_path, start, "control centre: unblocked Bluetooth with rfkill")
+    # Index 0, Bluetooth (2), every radio of the type (3), soft block off.
+    assert status.rfkill.read_bytes() == b"\0\0\0\0\x02\x03\0\0"
+    time.sleep(1)
+    assert not adapter_powered(status), "turned on while still blocked"
+    status.bluetooth_power("off", False)
+    wait_in_log(log_path, start, "control centre: bluetooth /org/bluez/hci0 unblocked")
+    assert wait_for(lambda: adapter_powered(status), 5)
+    wait_in_log(log_path, start, "bluetooth: on")
+    assert "BlueZ did not turn" not in since(log_path, start)
+    status.bluetooth_power("on", True)
+    close_control_centre(session, log_path, start)
+
+
 def gsetting(session, key):
     entry, runtime, display = session
     done = as_person(entry, runtime, display, "gsettings", "get", "org.gnome.desktop.interface", key)
@@ -1012,6 +1042,78 @@ def test_do_not_disturb_holds_banners_back(session, shell, app):
     press(session, "-k", "Tab", "-k", "Tab", "-k", "Tab", "-k", "space")
     wait_in_log(log_path, start, "notifications: do not disturb off")
     close_control_centre(session, log_path, start)
+
+
+def wlr_randr(session, *args):
+    entry, runtime, display = session
+    done = as_person(entry, runtime, display, "wlr-randr", *args)
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_everyday_apps_are_there_and_start(session, shell, app):
+    """mfruitos-desktop brings Chromium and PCManFM. Both are on the home
+    screen, and PCManFM's Desktop Preferences, for a desktop mFruit OS does
+    not use, is not. Search starts the file manager, and its window shows in
+    the dock. Chromium does not start here, in a container that gives it no
+    sandbox; the device check starts it on a Pi."""
+    entry, runtime, display = session
+    _, log_path = shell
+    layout = home_layouts(log_path.read_text(errors="replace"))[-1]
+    assert "Chromium Web Browser" in layout and "PCMan File Manager" in layout, layout
+    assert "Desktop Preferences" not in layout, layout
+    assert Path("/usr/lib/NetworkManager/conf.d/mfruitos-wifi-powersave.conf").is_file()
+    mark = len(log_path.read_text(errors="replace"))
+    try:
+        call = as_person(entry, runtime, display, "busctl", "--user", "call", "org.mfruitos.Shell",
+                         "/org/mfruitos/Shell", "org.mfruitos.Shell", "ToggleSearch")
+        assert call.returncode == 0, call.stderr
+        wait_in_log(log_path, mark, "search: shown in")
+        typed = as_person(entry, runtime, display, "wtype", "file manager")
+        assert typed.returncode == 0, typed.stderr
+        wait_in_log(log_path, mark, 'search: "file manager" -> ')
+        entered = as_person(entry, runtime, display, "wtype", "-k", "Return")
+        assert entered.returncode == 0, entered.stderr
+        wait_in_log(log_path, mark, "search: started pcmanfm.desktop")
+        assert wait_for(lambda: re.search(r"dock: .*pcmanfm\.desktop \[running 1 window\(s\)",
+                                          since(log_path, mark)), 30), since(log_path, mark)[-4000:]
+        time.sleep(2)
+        grim(runtime, display, OUT / "file-manager.png")
+    finally:
+        run("pkill", "-u", PERSON, "-x", "pcmanfm", check=False)
+    # Closed, it leaves the dock.
+    assert wait_for(lambda: not re.search(r"pcmanfm\.desktop \[running",
+                                          since(log_path, mark).rsplit("dock: ", 1)[-1]), 10), \
+        since(log_path, mark)[-4000:]
+
+
+def test_shell_comes_back_with_the_screen(session, shell, app):
+    """The screen goes and comes back, as when its cable is pulled out and
+    pushed in again: labwc's output turned off and on with wlr-randr. The
+    shell takes its surfaces down, draws nothing on the stand-in Qt makes
+    for no screen at all, and draws them once more, once, when the screen is
+    back. The app fits between the status bar and the dock again."""
+    entry, runtime, display = session
+    _, log_path = shell
+    _, app_log = app
+    mark = len(log_path.read_text(errors="replace"))
+    wlr_randr(session, "--output", "HEADLESS-1", "--off")
+    wait_in_log(log_path, mark, "mfruit-shell: HEADLESS-1 has gone")
+    wait_in_log(log_path, mark, "mfruit-shell: no screen")
+    time.sleep(1)
+    back = len(log_path.read_text(errors="replace"))
+    wlr_randr(session, "--output", "HEADLESS-1", "--on")
+    wait_in_log(log_path, back, "mfruit-shell: dock on HEADLESS-1")
+    time.sleep(2)
+    # layershellqt warns when a surface is made for Qt's stand-in.
+    assert "for placeholder screen" not in since(log_path, mark), since(log_path, mark)[-4000:]
+    after = since(log_path, back)
+    for part in ("background", "status bar", "dock", "home screen"):
+        assert after.count(f"mfruit-shell: {part} on HEADLESS-1") == 1, part
+    assert sorted(LAYER_SURFACE.findall(after)) == [("0", "mfruit-shell-background"), ("2", "mfruit-shell-dock"),
+                                                    ("2", "mfruit-shell-status-bar")], after[-4000:]
+    assert wait_for(lambda: clear_of_the_shell(app_log.read_text(errors="replace"), zones(log_path)), 10), \
+        app_sizes(app_log.read_text(errors="replace"))
+    grim(runtime, display, OUT / "screen-back.png")
 
 
 def test_shell_comes_back_and_apps_survive(session, status, shell, app):

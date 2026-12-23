@@ -12,8 +12,10 @@ trap 'chown -R "$HOST_UID:$HOST_GID" /out' EXIT
 
 # apt reads local packages as its sandbox user.
 mkdir -p /tmp/debs
+# mfruitos-desktop brings the rest from Raspberry Pi OS's sources: Chromium,
+# PCManFM, PipeWire, UPower, Xwayland.
 for package in mfruitos-theme mfruitos-desktop-theme mfruitos-shell mfruitos-session \
-	mfruitos-greeter; do
+	mfruitos-greeter mfruitos-desktop; do
 	cp /src/build/out/"$package"/*.deb /tmp/debs/
 done
 chmod -R a+rX /tmp/debs
@@ -24,15 +26,16 @@ apt-get install -y -q --no-install-recommends /tmp/debs/*.deb
 # gsettings, GTK 3 for Python; for the status bar, python-dbusmock and a
 # D-Bus daemon for the stand-in NetworkManager, UPower and BlueZ, and
 # PulseAudio with pactl for the sound; wtype to press keys (the Super key,
-# typing in search, Alt+Tab); notify-send, as from a terminal.
+# typing in search, Alt+Tab); notify-send, as from a terminal; wlr-randr to
+# turn the screen off and on, as a cable pulled out and pushed in.
 apt-get install -y -q --no-install-recommends python3-pytest grim fontconfig \
 	libglib2.0-bin python3-gi gir1.2-gtk-3.0 python3-dbusmock python3-dbus dbus-daemon \
-	pulseaudio pulseaudio-utils wtype libnotify-bin
+	pulseaudio pulseaudio-utils wtype libnotify-bin wlr-randr
 # D-Bus wants a machine ID, which the image leaves to the first boot.
 dbus-uuidgen --ensure
 dpkg-query -W -f '${Package} ${Version}\n' labwc cage greetd qml-qt6 \
 	qml6-module-org-kde-layershell mfruitos-greeter mfruitos-session mfruitos-shell \
-	mfruitos-desktop-theme mfruitos-theme
+	mfruitos-desktop-theme mfruitos-theme mfruitos-desktop chromium pcmanfm
 
 cd /src
 MFRUITOS_SESSION_TEST=1 MFRUITOS_TEST_OUT=/out python3 -m pytest -q -rs -p no:cacheprovider \

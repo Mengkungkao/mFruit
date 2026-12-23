@@ -4,7 +4,8 @@ templates), and a made-up hardware monitor with a low-voltage alarm.
 
 The test sets the values, the shell logs what it shows (the debug messages
 of mfruit.shell.status), and the test changes the values to see the shell
-follow the signals.
+follow the signals. A plain file plays /dev/rfkill, to see what Control
+Centre writes to it.
 """
 
 import os
@@ -43,6 +44,7 @@ class StatusMocks:
         self.address = f"unix:path={self.socket}"
         self.processes = []
         self.hwmon = self.folder / "hwmon"
+        self.rfkill = self.folder / "rfkill"
 
     # The bus and the services ----------------------------------------------
 
@@ -61,6 +63,9 @@ class StatusMocks:
         for name in (NM, UPOWER, BLUEZ):
             self._wait(lambda name=name: self.bus.name_has_owner(name))
         self._setup_hwmon()
+        # The shell writes to it as the person.
+        self.rfkill.write_bytes(b"")
+        os.chmod(self.rfkill, 0o666)
         return self
 
     def stop(self):
@@ -73,7 +78,8 @@ class StatusMocks:
 
     def environment(self):
         """What the shell needs to see the stand-ins."""
-        return {"DBUS_SYSTEM_BUS_ADDRESS": self.address, "MFRUIT_SHELL_HWMON": str(self.hwmon)}
+        return {"DBUS_SYSTEM_BUS_ADDRESS": self.address, "MFRUIT_SHELL_HWMON": str(self.hwmon),
+                "MFRUIT_RFKILL_DEVICE": str(self.rfkill)}
 
     def _spawn(self, argv, log=None):
         env = dict(os.environ, DBUS_SYSTEM_BUS_ADDRESS=self.address)
@@ -151,8 +157,17 @@ class StatusMocks:
         bluez = dbus.Interface(self.bus.get_object(BLUEZ, "/"), "org.bluez.Mock")
         bluez.AddAdapter("hci0", "mfruit")
         self.keyboard = bluez.AddDevice("hci0", "11:22:33:44:55:66", "Keyboard")
+        # BlueZ's PowerState, which says when rfkill blocks the adapter.
+        self.bluetooth_power("on", True)
         if connected:
             self.bluetooth_connect(True)
+
+    def bluetooth_power(self, state, powered):
+        """The adapter's PowerState ("on", "off", "off-blocked") and
+        Powered, with their signal."""
+        import dbus
+        self._put(BLUEZ, "/org/bluez/hci0", "org.bluez.Adapter1", "PowerState", dbus.String(state, variant_level=1))
+        self._put(BLUEZ, "/org/bluez/hci0", "org.bluez.Adapter1", "Powered", dbus.Boolean(powered, variant_level=1))
 
     def bluetooth_connect(self, connected):
         # The template's Connect() sends the signal but keeps the property

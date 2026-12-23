@@ -8,19 +8,21 @@
 #   tests/device/session.sh <user>@<address>
 #
 # Install the packages first and reboot once (sudo apt install
-# mfruitos-greeter; sudo reboot), so that mfruitos-boot-to-desktop has made
+# mfruitos-desktop; sudo reboot), so that mfruitos-boot-to-desktop has made
 # the graphical target the default. Then run this. It checks that the Pi
-# booted to the login screen, asks you to log in on the Pi's own screen as
-# <user> and to say what you see, then checks the session: labwc, the
-# session's systemd target and the shell. It asks you to arrange the home
+# booted to the login screen on VT 1, asks you to log in on the Pi's own
+# screen as <user> and to say what you see, then checks the session: labwc,
+# the session's systemd target and the shell. It asks you to arrange the home
 # screen and to find and start an app with search (the Super key), and times
-# search from the shell's messages against 300 ms. It starts an app in the
-# session, sends a notification with notify-send (libnotify-bin) and asks you
-# to try the app switcher (Alt+Tab, Super+Tab), Control Centre (all but
-# Wi-Fi, which may carry this SSH connection) and Do Not Disturb. It kills
-# the shell twice (SIGTERM, then SIGKILL) and checks that each time the shell
-# has drawn its background, status bar and dock again within 3 seconds and
-# that the app is still running. <user> reads the shell's log in the system journal, as
+# search from the shell's messages against 300 ms. It asks you to open
+# Chromium and the file manager from the dock and close them. It starts an
+# app in the session, sends a notification with notify-send and asks you to
+# try the app switcher (Alt+Tab, Super+Tab), Control Centre (all but Wi-Fi,
+# which may carry this SSH connection) and Do Not Disturb, and to pull the
+# HDMI cable out and push it back in. It kills the shell twice (SIGTERM,
+# then SIGKILL) and checks that each time the shell has drawn its
+# background, status bar and dock again within 3 seconds and that the app is
+# still running. <user> reads the shell's log in the system journal, as
 # Raspberry Pi OS's first user (in the adm group) can.
 #
 # Everything is saved in build/out/device/session-<time>/.
@@ -61,8 +63,8 @@ say "== The Pi"
 on_pi 'tr -d "\0" </proc/device-tree/model; echo; . /etc/os-release; echo "$PRETTY_NAME"; uname -r' | tee -a "$log"
 # shellcheck disable=SC2016 # expands on the Pi
 on_pi 'dpkg-query -W -f "\${Package} \${Version}\n" mfruitos-greeter mfruitos-session mfruitos-shell \
-	mfruitos-desktop-theme mfruitos-theme labwc cage greetd' | tee -a "$log" || {
-	fail "the mFruit OS desktop packages are not all installed"
+	mfruitos-desktop-theme mfruitos-theme mfruitos-desktop labwc cage greetd' | tee -a "$log" || {
+	fail "the mFruit OS desktop packages are not all installed (sudo apt install mfruitos-desktop)"
 	exit 1
 }
 
@@ -102,12 +104,28 @@ if ask "Does the Pi's screen show the mFruit OS login screen (time, date, $user,
 else
 	fail "you do not see the login screen"
 fi
+# The login screen is on VT 1, in place of the text login on tty1.
+if [ -n "$greeter" ] && [ "$(on_pi loginctl show-session "$greeter" -p VTNr --value)" = 1 ]; then
+	pass "the login screen is on VT 1"
+else
+	fail "the login screen is not on VT 1"
+fi
+if [ "$(on_pi systemctl is-active getty@tty1.service || true)" != active ]; then
+	pass "no text login runs on tty1"
+else
+	fail "the text login on tty1 runs"
+fi
+if ask "Watch this boot again if you can: between the boot logo and the login screen, did NO text or terminal show?"; then
+	pass "no text showed between the boot logo and the login screen"
+else
+	fail "text showed between the boot logo and the login screen"
+fi
 
 say "== Log in"
-say "Log in on the Pi's screen as $user now. Waiting up to 5 minutes."
+say "Log in on the Pi's screen as $user now. Waiting up to 15 minutes."
 session=
 i=0
-while [ $i -lt 150 ]; do
+while [ $i -lt 450 ]; do
 	session=$(session_of "$user")
 	if [ -n "$session" ]; then
 		break
@@ -116,7 +134,7 @@ while [ $i -lt 150 ]; do
 	i=$((i + 1))
 done
 if [ -z "$session" ]; then
-	fail "$user did not log in on the screen within 5 minutes"
+	fail "$user did not log in on the screen within 15 minutes"
 	exit 1
 fi
 sleep 5
@@ -220,6 +238,32 @@ fi
 on_pi systemctl --user unset-environment QT_LOGGING_RULES >>"$log" 2>&1 || true
 on_pi journalctl -b --user-unit=mfruit-shell.service --since "@$since" --no-pager >"$out/home-search-journal.txt" \
 	2>&1 || true
+
+say "== Chromium and the file manager"
+# mfruitos-desktop brings them; the dock pins them.
+for app in chromium pcmanfm; do
+	# shellcheck disable=SC2016 # expands on the Pi
+	if [ "$(on_pi dpkg-query -W -f '\${Status}' "$app" 2>/dev/null || true)" = "install ok installed" ]; then
+		pass "$app is installed"
+	else
+		fail "$app is not installed (sudo apt install mfruitos-desktop)"
+	fi
+done
+if ask "Tap the Chromium icon in the dock. Did Chromium open maximised, between the status bar and the dock, and show a page?"; then
+	pass "Chromium opened from the dock"
+else
+	fail "Chromium did not open from the dock"
+fi
+if ask "Tap the file manager's icon in the dock. Did it open maximised and show your home folder?"; then
+	pass "the file manager opened from the dock"
+else
+	fail "the file manager did not open from the dock"
+fi
+if ask "Close both with the close button in their title bars. Did both close, and their dots under the dock icons go?"; then
+	pass "Chromium and the file manager closed"
+else
+	fail "Chromium and the file manager did not close cleanly"
+fi
 
 say "== An app, and the shell killed"
 # An app in the session, outside the shell's service, as the shell will
@@ -358,6 +402,23 @@ fi
 on_pi systemctl --user unset-environment QT_LOGGING_RULES >>"$log" 2>&1 || true
 on_pi systemctl --user restart mfruit-shell.service >>"$log" 2>&1 || true
 sleep 3
+
+say "== The screen pulled out and pushed in"
+since=$(on_pi date +%s)
+if ask "Pull the HDMI cable out of the Pi, wait 5 seconds, push it back in. Did the desktop come back with the status bar and the dock, with no flicker?"; then
+	pass "the desktop came back with the screen"
+else
+	fail "the desktop did not come back as it was"
+fi
+on_pi journalctl -b --user-unit=mfruit-shell.service --since "@$since" --no-pager >"$out/screen-journal.txt" 2>&1 || true
+if grep -q "has gone" "$out/screen-journal.txt" && grep -qE "dock on HDMI" "$out/screen-journal.txt"; then
+	pass "the shell took its surfaces down with the screen and drew them again: $(grep -cE "(background|status bar|dock) on HDMI" "$out/screen-journal.txt") surfaces"
+else
+	fail "the shell's journal does not show the screen going and coming back (see screen-journal.txt)"
+fi
+if grep -q "for placeholder screen" "$out/screen-journal.txt"; then
+	fail "the shell drew on Qt's stand-in for no screen"
+fi
 
 for signal in TERM KILL; do
 	# On the Pi in one go, so that SSH's delay is not counted: kill the shell,

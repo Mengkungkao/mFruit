@@ -13,7 +13,7 @@ Multi-Arch: foreign
 Depends: chromium,
          gsettings-desktop-schemas,
          libnotify-bin,
-         mfruitos-desktop-theme,
+         mfruitos-desktop-theme (>= 0.2),
          mfruitos-greeter (>= 0.2),
          mfruitos-session (>= 0.4),
          mfruitos-shell (>= 0.5),

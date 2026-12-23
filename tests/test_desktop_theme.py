@@ -144,7 +144,9 @@ def test_icon_theme(built):
     names = {p.stem for p in svgs}
     for name in ("folder", "user-home", "user-desktop", "folder-documents", "folder-download",
                  "folder-music", "folder-pictures", "folder-videos", "user-trash",
-                 "text-x-generic", "image-x-generic", "drive-removable-media"):
+                 "text-x-generic", "image-x-generic", "drive-removable-media",
+                 # PCManFM's icon, which Adwaita no longer draws.
+                 "system-file-manager"):
         assert name in names, name
     for svg in svgs:
         root_element = ET.parse(svg).getroot()

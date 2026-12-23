@@ -48,6 +48,7 @@ DARK_ACCENT = (0xff, 0x9a, 0x3c)      # the greeter is dark
 ORANGE = (0xf0, 0x8a, 0x24)           # the low-voltage bolt
 RED = (0xe5, 0x37, 0x2c)              # a low battery
 GRAY = (0x8a, 0x87, 0x82)             # an app icon with no picture
+FILE_MANAGER_BLUE = (0x3e, 0x84, 0xf4)  # the middle of the file manager icon's blue
 # The status bar's stand-in system bus and hardware monitor; the shell's user
 # reaches them here.
 STATUS_DIR = Path("/tmp/mfruit-status")
@@ -1057,8 +1058,9 @@ def test_everyday_apps_are_there_and_start(session, shell, app):
     """mfruitos-desktop brings Chromium and PCManFM. Both are on the home
     screen, and PCManFM's Desktop Preferences, for a desktop mFruit OS does
     not use, is not. Search starts the file manager, and its window shows in
-    the dock. Chromium does not start here, in a container that gives it no
-    sandbox; the device check starts it on a Pi."""
+    the dock, with the mFruit icon theme's picture for it. Chromium does not
+    start here, in a container that gives it no sandbox; the device check
+    starts it on a Pi."""
     entry, runtime, display = session
     _, log_path = shell
     layout = home_layouts(log_path.read_text(errors="replace"))[-1]
@@ -1080,7 +1082,12 @@ def test_everyday_apps_are_there_and_start(session, shell, app):
         assert wait_for(lambda: re.search(r"dock: .*pcmanfm\.desktop \[running 1 window\(s\)",
                                           since(log_path, mark)), 30), since(log_path, mark)[-4000:]
         time.sleep(2)
-        grim(runtime, display, OUT / "file-manager.png")
+        width, height, rows = grim(runtime, display, OUT / "file-manager.png")
+        # Its icon in the dock is the blue one of the mFruit icon theme (an
+        # SVG, which needs Qt's SVG icon engine), not the grey square of an
+        # app with no picture.
+        dock = zones(log_path)["mfruit-shell-dock"]
+        assert count(rows, FILE_MANAGER_BLUE, 20, 0, width, height - dock, height) > 300
     finally:
         run("pkill", "-u", PERSON, "-x", "pcmanfm", check=False)
     # Closed, it leaves the dock.

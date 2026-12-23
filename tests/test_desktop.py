@@ -37,7 +37,7 @@ def test_it_brings_the_desktop_its_services_and_apps():
         "mfruitos-greeter": ">= 0.2",
         "mfruitos-session": ">= 0.4",
         "mfruitos-shell": ">= 0.5",
-        "mfruitos-desktop-theme": "",
+        "mfruitos-desktop-theme": ">= 0.2",
         # What the shell only recommends, which an image built without
         # recommendations would leave out.
         "pipewire-pulse": "",

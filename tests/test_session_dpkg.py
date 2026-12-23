@@ -37,6 +37,7 @@ from statusmocks import StatusMocks
 REPO = Path(__file__).resolve().parent.parent
 OUT = Path(os.environ.get("MFRUITOS_TEST_OUT", "/tmp/session-test")) / "session"
 WINDOW_PROBE = REPO / "tests" / "qml" / "window-probe.qml"
+ICON_PROBE = REPO / "tests" / "qml" / "icon-probe.qml"
 PACKAGES = ["mfruitos-greeter", "mfruitos-session", "mfruitos-shell", "mfruitos-desktop-theme", "mfruitos-theme"]
 PERSON = "mfruit-test"
 # The colours of the MFruit tokens (light) that the pictures should show.
@@ -48,7 +49,6 @@ DARK_ACCENT = (0xff, 0x9a, 0x3c)      # the greeter is dark
 ORANGE = (0xf0, 0x8a, 0x24)           # the low-voltage bolt
 RED = (0xe5, 0x37, 0x2c)              # a low battery
 GRAY = (0x8a, 0x87, 0x82)             # an app icon with no picture
-FILE_MANAGER_BLUE = (0x3e, 0x84, 0xf4)  # the middle of the file manager icon's blue
 # The status bar's stand-in system bus and hardware monitor; the shell's user
 # reaches them here.
 STATUS_DIR = Path("/tmp/mfruit-status")
@@ -1054,11 +1054,24 @@ def wlr_randr(session, *args):
     assert done.returncode == 0, done.stdout + done.stderr
 
 
+def icon_probe(session):
+    """tests/qml/icon-probe.qml as the person, offscreen, with the installed
+    MFruit.Shell module: one ICON line per icon."""
+    entry, runtime, _ = session
+    env = {"PATH": "/usr/bin:/bin", "HOME": entry.pw_dir, "XDG_RUNTIME_DIR": str(runtime),
+           "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software"}
+    result = run("runuser", "-u", entry.pw_name, "--", "env", "-i", *(f"{k}={v}" for k, v in env.items()),
+                 "timeout", "30", "/usr/lib/qt6/bin/qml", str(ICON_PROBE), check=False)
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    return output
+
+
 def test_everyday_apps_are_there_and_start(session, shell, app):
     """mfruitos-desktop brings Chromium and PCManFM. Both are on the home
     screen, and PCManFM's Desktop Preferences, for a desktop mFruit OS does
-    not use, is not. Search starts the file manager, and its window shows in
-    the dock, with the mFruit icon theme's picture for it. Chromium does not
+    not use, is not. The shell's module finds both apps' icons. Search starts
+    the file manager, and its window shows in the dock. Chromium does not
     start here, in a container that gives it no sandbox; the device check
     starts it on a Pi."""
     entry, runtime, display = session
@@ -1067,6 +1080,14 @@ def test_everyday_apps_are_there_and_start(session, shell, app):
     assert "Chromium Web Browser" in layout and "PCMan File Manager" in layout, layout
     assert "Desktop Preferences" not in layout, layout
     assert Path("/usr/lib/NetworkManager/conf.d/mfruitos-wifi-powersave.conf").is_file()
+    # Their icons, as the dock and the home screen ask for them: Chromium's
+    # PNG from hicolor, the file manager's SVG from the mFruit icon theme
+    # (which needs Qt's SVG icon engine). Asked for here, as the software
+    # renderer the shell uses in this test draws no picture in a squircle.
+    icons = {name: (url, int(status), size) for name, url, status, size in
+             re.findall(r"ICON (\S+) (\S+) (-?\d+) (\d+x\d+)", icon_probe(session))}
+    for name in ("system-file-manager", "chromium", "folder"):
+        assert icons.get(name, (None, None, None))[1:] == (1, "64x64"), icons
     mark = len(log_path.read_text(errors="replace"))
     try:
         call = as_person(entry, runtime, display, "busctl", "--user", "call", "org.mfruitos.Shell",
@@ -1082,12 +1103,7 @@ def test_everyday_apps_are_there_and_start(session, shell, app):
         assert wait_for(lambda: re.search(r"dock: .*pcmanfm\.desktop \[running 1 window\(s\)",
                                           since(log_path, mark)), 30), since(log_path, mark)[-4000:]
         time.sleep(2)
-        width, height, rows = grim(runtime, display, OUT / "file-manager.png")
-        # Its icon in the dock is the blue one of the mFruit icon theme (an
-        # SVG, which needs Qt's SVG icon engine), not the grey square of an
-        # app with no picture.
-        dock = zones(log_path)["mfruit-shell-dock"]
-        assert count(rows, FILE_MANAGER_BLUE, 20, 0, width, height - dock, height) > 300
+        grim(runtime, display, OUT / "file-manager.png")
     finally:
         run("pkill", "-u", PERSON, "-x", "pcmanfm", check=False)
     # Closed, it leaves the dock.

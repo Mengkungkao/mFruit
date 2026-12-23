@@ -12,8 +12,11 @@ mfruitos-shell (0.5) trixie; urgency=medium
   * The shell reads /usr/share/mfruitos/applications/ after the person's own
     folder and before the system's (MFRUIT_OS_APPLICATIONS for tests), so
     mFruit OS can hide entries that are no use in its desktop.
-  * Depends on qt6-svg-plugins: without Qt's SVG icon engine, an app whose
-    icon is only an SVG (as in the mFruit icon theme) showed a grey square.
+  * App icons: the shell looks for icon themes in ~/.icons and icons/ in
+    each XDG data folder itself, as Qt takes those folders from the
+    platform theme and not every one gives them; and it depends on
+    qt6-svg-plugins, without which an app whose icon is only an SVG (as in
+    the mFruit icon theme) showed a grey square.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Wed, 23 Dec 2026 21:00:00 +1100
 

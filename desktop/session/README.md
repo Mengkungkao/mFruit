@@ -11,7 +11,8 @@ settings, and the shell as a systemd user service.
 | `labwc/menu.xml` | `/etc/xdg/labwc/menu.xml`: the window menu, and Log Out |
 | `labwc/environment` | `/etc/xdg/labwc/environment`: Qt apps follow the GTK theme; the Adwaita pointer |
 | `labwc/autostart`, `labwc/shutdown` | `/etc/xdg/labwc/`: start and stop `mfruitos-session.target` |
-| `systemd/mfruitos-session.target` | `/usr/lib/systemd/user/`: binds `graphical-session.target` and wants `mfruit-shell.service` |
+| `systemd/mfruitos-session.target` | `/usr/lib/systemd/user/`: binds `graphical-session.target` and wants `mfruitos-splash.service` and `mfruit-shell.service` |
+| `systemd/mfruitos-splash.service` | `/usr/lib/systemd/user/`: swaybg shows the picture of the wallpaper the shell kept, until the shell draws |
 | `mfruitos.desktop` | `/usr/share/wayland-sessions/`: the session, for display managers that list sessions |
 
 ## How it starts
@@ -23,9 +24,15 @@ settings, and the shell as a systemd user service.
    Imager write) and runs labwc.
 3. labwc hands `WAYLAND_DISPLAY` and its other variables to systemd and
    D-Bus, then runs `autostart`, which starts `mfruitos-session.target`.
-4. The target pulls in `graphical-session.target` and
-   `mfruit-shell.service`. The shell draws as layer-shell surfaces, so it
-   stays out of the window stack and the window switcher.
+4. The target pulls in `graphical-session.target`, `mfruitos-splash.service`
+   and `mfruit-shell.service`. The splash first: swaybg shows the picture of
+   the wallpaper that the shell kept last time
+   (`~/.cache/mfruitos/wallpaper.png`), a fraction of a second after labwc
+   is up, where the screen stayed black for the second the shell takes to
+   start. The shell's background lands over it, and the shell then stops the
+   splash. Before the first session there is no picture, and no splash. The
+   shell draws as layer-shell surfaces, so it stays out of the window stack
+   and the window switcher.
 5. Log Out (in Control Centre, or Super+Escape) ends labwc; `shutdown` first stops
    `graphical-session.target`, and the shell with it, then takes
    `QT_QPA_PLATFORMTHEME` back out of systemd (labwc takes back its own

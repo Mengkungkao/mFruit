@@ -1,8 +1,9 @@
-"""mfruit-shell's source: the status bar and the dock. The C++ has its own
-test (desktop/shell/tests/tst_apps.cpp, run by the package build) and the
-whole shell runs in labwc in tests/test_session_dpkg.py; this checks what
-holds the pieces together."""
+"""mfruit-shell's source: the status bar, the dock, the home screen and
+search. The C++ and the QML have their own tests (desktop/shell/tests/, run
+by the package build) and the whole shell runs in labwc in
+tests/test_session_dpkg.py; this checks what holds the pieces together."""
 
+import json
 import re
 import xml.etree.ElementTree as ET
 from configparser import ConfigParser
@@ -55,8 +56,8 @@ def test_shell_conf_pins_what_the_code_pins_without_it():
     config = ConfigParser()
     config.read(SHELL / "shell.conf")
     pinned = [app.strip() for app in config["Dock"]["pinned"].split(",")]
-    code = (SHELL / "src" / "dockapps.cpp").read_text()
-    body = code.split("DockApps::defaultPinned()", 1)[1].split("\n}", 1)[0]
+    code = (SHELL / "src" / "pinned.cpp").read_text()
+    body = code.split("Pinned::defaults()", 1)[1].split("\n}", 1)[0]
     assert re.findall(r'u"([^"]+\.desktop)"_s', body) == pinned
     # Raspberry Pi OS's file manager, browsers, terminal and editors.
     assert {"pcmanfm.desktop", "chromium.desktop", "lxterminal.desktop", "org.thonny.Thonny.desktop"} <= set(pinned)
@@ -88,13 +89,74 @@ def test_status_sources_poll_nothing():
 def test_shell_surfaces_are_layer_surfaces():
     for qml, scope, layer in (("Background.qml", "mfruit-shell-background", "BackgroundLayer"),
                               ("StatusBar.qml", "mfruit-shell-status-bar", "TopLayer"),
-                              ("Dock.qml", "mfruit-shell-dock", "TopLayer")):
+                              ("Dock.qml", "mfruit-shell-dock", "TopLayer"),
+                              ("Search.qml", "mfruit-shell-search", "OverlayLayer")):
         text = (SHELL / qml).read_text()
         assert text.split("{", 1)[0].rstrip().endswith("ShellWindow"), qml
         assert f'scope: "{scope}"' in text and f"layer: ShellWindow.{layer}" in text, qml
     # The status bar and the dock keep maximised apps clear of them.
     assert "exclusiveZone: height" in (SHELL / "StatusBar.qml").read_text()
     assert "exclusiveZone: dockHeight" in (SHELL / "Dock.qml").read_text()
+    # Search is over everything and takes the keyboard while it shows; the
+    # background takes it only on demand (renaming a folder).
+    search = (SHELL / "Search.qml").read_text()
+    assert "keyboard: ShellWindow.ExclusiveKeyboard" in search and "exclusiveZone: -1" in search
+    assert "visible: false" in search
+    background = (SHELL / "Background.qml").read_text()
+    assert "ShellWindow.OnDemandKeyboard" in background and "ExclusiveKeyboard" not in background
+    for qml in ("StatusBar.qml", "Dock.qml"):
+        assert "keyboard:" not in (SHELL / qml).read_text(), qml
+    # ShellWindow's names are LayerShellQt's values.
+    window = (SHELL / "ShellWindow.qml").read_text()
+    assert "NoKeyboard = 0" in window and "ExclusiveKeyboard = 1" in window and "OnDemandKeyboard = 2" in window
+    assert "LayerShell.Window.keyboardInteractivity: keyboard" in window
+
+
+def test_super_key_calls_the_shells_service():
+    # labwc's keybind (mfruitos-session) names the service, object, interface
+    # and method that ShellService exports.
+    rc = ET.parse(REPO / "desktop" / "session" / "labwc" / "rc.xml").getroot()
+    binds = {k.get("key"): k for k in rc.find("keyboard").findall("keybind")}
+    service = (SHELL / "src" / "shellservice.cpp").read_text() + (SHELL / "src" / "shellservice.h").read_text()
+    for key in ("Super_L", "Super_R"):
+        bind = binds[key]
+        # On release, and so not when Super was half of a shortcut.
+        assert bind.get("onRelease") == "yes", key
+        [action] = bind.findall("action")
+        assert action.get("name") == "Execute"
+        words = action.get("command").split()
+        assert words[:3] == ["busctl", "--user", "call"], words
+        name, path, interface, method = words[3:]
+        assert f'u"{name}"_s' in service and f'u"{path}"_s' in service, (name, path)
+        assert f'Q_CLASSINFO("D-Bus Interface", "{interface}")' in service
+        assert f"Q_SCRIPTABLE void {method}()" in service
+    assert [a.get("name") for a in binds["W-d"].findall("action")] == ["ToggleShowDesktop"]
+
+
+def test_home_json_folders_name_real_categories():
+    rules = json.loads((SHELL / "home.json").read_text())
+    assert rules["version"] == 1 and set(rules) == {"version", "folders"}
+    # Main and additional categories of the Desktop Menu Specification.
+    known = {"AudioVideo", "Audio", "Video", "Development", "Education", "Game", "Graphics", "Network",
+             "Office", "Science", "Settings", "System", "Utility"}
+    for folder in rules["folders"]:
+        assert folder["name"] and set(folder["categories"]) <= known, folder
+    assert "install(FILES home.json DESTINATION \"${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/mfruitos\")" in CMAKE
+    # The code reads it from the XDG config directories, and saves the
+    # person's layout in theirs.
+    code = (SHELL / "src" / "homelayout.cpp").read_text()
+    assert "QStandardPaths::GenericConfigLocation" in code and 'u"mfruitos/home.json"_s' in code
+    assert "QSaveFile" in code
+
+
+def test_qml_tests_run_offscreen_in_the_build():
+    for test in ("tst_home.qml", "tst_search.qml"):
+        assert (SHELL / "tests" / "qml" / test).exists(), test
+    assert "add_test(NAME qml COMMAND tst_qml)" in CMAKE
+    assert "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" in CMAKE
+    for name in ("apps", "home"):
+        assert (SHELL / "tests" / f"tst_{name}.cpp").exists(), name
+    assert "foreach(name apps home)" in CMAKE
 
 
 def test_apps_get_the_sessions_qt_settings_back():
@@ -123,7 +185,7 @@ def test_package_builds_the_shell_with_cmake():
     control = (PACKAGE / "debian" / "control").read_text()
     assert "Architecture: any" in control and "${shlibs:Depends}" in control
     for build in ("cmake", "libpulse-dev", "qt6-base-dev", "qt6-declarative-dev", "qt6-wayland-dev",
-                  "qt6-wayland-dev-tools", "qml6-module-org-kde-layershell"):
+                  "qt6-wayland-dev-tools", "qml6-module-org-kde-layershell", "qml6-module-qttest"):
         assert re.search(rf"^\s+{re.escape(build)},?$", control.split("\n\n", 1)[0], re.M), build
     rules = (PACKAGE / "debian" / "rules").read_text()
     assert "--buildsystem=cmake --sourcedirectory=shell" in rules

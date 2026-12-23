@@ -7,7 +7,7 @@ settings, and the shell as a systemd user service.
 | File | Installed as |
 |---|---|
 | `mfruitos-session` | `/usr/bin/mfruitos-session`: the session's environment and keyboard layout, then `labwc --merge-config` |
-| `labwc/rc.xml` | `/etc/xdg/labwc/rc.xml`: the mFruit theme and Inter, title bar buttons, apps open maximised, Super+Escape for the menu |
+| `labwc/rc.xml` | `/etc/xdg/labwc/rc.xml`: the mFruit theme and Inter, title bar buttons, apps open maximised, the keys below |
 | `labwc/menu.xml` | `/etc/xdg/labwc/menu.xml`: the window menu, and Log Out |
 | `labwc/environment` | `/etc/xdg/labwc/environment`: Qt apps follow the GTK theme; the Adwaita pointer |
 | `labwc/autostart`, `labwc/shutdown` | `/etc/xdg/labwc/`: start and stop `mfruitos-session.target` |
@@ -46,6 +46,17 @@ A window rule maximises every window of type `normal` when it first maps.
 They stay normal windows: the title bar's middle button or a double click on
 it restores them, and they can be moved and resized. Windows
 with a parent or a fixed size (dialogs) keep their size.
+
+## Keys
+
+labwc's own keys (Alt+Tab, Alt+F4, Super+arrows and the rest) stay, and the
+session adds:
+
+| Key | Does |
+|---|---|
+| Super, pressed and released on its own | Opens or closes the shell's app search, by calling `ToggleSearch` on `org.mfruitos.Shell` (session bus) with `busctl`. labwc skips it when another key is pressed in between, so Super+key shortcuts still work |
+| Super+D | Moves every window out of the way to show the home screen, and back |
+| Super+Escape | The menu with Log Out |
 
 ## Your own settings
 

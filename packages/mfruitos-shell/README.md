@@ -1,6 +1,7 @@
 # mfruitos-shell
 
-The mFruit OS shell: the background, the status bar and the dock. Its code
+The mFruit OS shell: the background, the status bar, the dock, the home
+screen and search. Its code
 is in [desktop/shell](../../desktop/shell/README.md); `shell/` here is a link
 to it, and `MFruit/` a link to the MFruit module, which the build's
 `qmllint` needs (the package does not install it: `mfruitos-theme` does).
@@ -8,10 +9,11 @@ to it, and `MFruit/` a link to the MFruit module, which the build's
 | Installs | What |
 |---|---|
 | `/usr/share/mfruitos-shell/` | The shell's QML |
-| `/usr/lib/<multiarch>/qt6/qml/MFruit/Shell/` | The `MFruit.Shell` QML module (C++): the apps, their windows, the dock's list, and the network, Bluetooth, volume and power for the status bar |
+| `/usr/lib/<multiarch>/qt6/qml/MFruit/Shell/` | The `MFruit.Shell` QML module (C++): the apps, their windows, the dock's list, the network, Bluetooth, volume and power for the status bar, the home screen's layout, search, and the shell's D-Bus service |
 | `/usr/bin/mfruit-shell` | The launcher: Qt's `qml` tool on Wayland |
 | `/usr/lib/systemd/user/mfruit-shell.service` | The systemd user service, `Restart=on-failure`, started by `mfruitos-session.target` |
 | `/etc/xdg/mfruitos/shell.conf` | The dock's pinned apps (a conffile) |
+| `/etc/xdg/mfruitos/home.json` | The home screen's first folders (a conffile) |
 
 The build is CMake's (`debian/rules`), so the package is
 `Architecture: any`. It depends on `mfruitos-theme` 0.3 (for the status
@@ -25,7 +27,9 @@ Raspberry Pi OS; the status bar leaves out what is missing.
 ## Tests
 
 - The build runs `tst_apps` (desktop files, `Exec` lines, matching windows
-  to apps) and `qmllint` on every QML file, and fails on any warning.
+  to apps), `tst_home` (the home screen's layout and search's matching), the
+  Qt Quick tests of the home screen and search, and `qmllint` on every QML
+  file, and fails on any warning.
 - `tests/test_shell.py`: how the pieces fit: the QML files installed and
   linted, the protocol and its licence, the pinned apps, the glyphs, no
   polling.
@@ -34,6 +38,7 @@ Raspberry Pi OS; the status bar leaves out what is missing.
   three layer-shell surfaces and their exclusive zones, an app maximised
   between the bar and the dock, the dock showing it running, the status bar
   following stand-in NetworkManager, UPower and BlueZ services, PulseAudio
-  and a low-voltage alarm, and the shell killed and started again with the
-  app still running.
+  and a low-voltage alarm, the home screen and search (the Super key, typing
+  and Return start an app, timed), and the shell killed and started again
+  with the app still running.
 - `tests/device/session.sh`: the same on a Pi with a screen.

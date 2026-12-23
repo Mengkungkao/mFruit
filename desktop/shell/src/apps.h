@@ -68,6 +68,9 @@ public:
     Q_INVOKABLE QVariantMap entry(const QString &id) const;
     // Starts the app. Returns false if it is not installed or cannot start.
     Q_INVOKABLE bool launch(const QString &id);
+    // The apps a person sees: installed, meant for this desktop and not
+    // NoDisplay, by name.
+    QList<const DesktopEntry *> shown() const;
 
     // The rules of the Desktop Entry Specification, public for the tests.
     static DesktopEntry parse(const QString &path, const QString &id, const QByteArray &contents,

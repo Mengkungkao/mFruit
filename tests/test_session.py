@@ -72,6 +72,10 @@ def test_keeps_labwc_keys_and_adds_the_menu():
     assert keyboard.find("default") is not None
     [menu_key] = [k for k in keyboard.findall("keybind") if k.get("key") == "W-Escape"]
     assert menu_key.find("action").attrib["menu"] == "root-menu"
+    # Super on its own (search) and Super+D (tests/test_shell.py checks the
+    # search command against the shell).
+    keys = [k.get("key") for k in keyboard.findall("keybind")]
+    assert keys == ["W-Escape", "Super_L", "Super_R", "W-d"]
 
 
 def test_menu_has_log_out():

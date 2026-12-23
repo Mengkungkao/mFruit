@@ -4,6 +4,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QDirIterator>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QJSEngine>
@@ -453,6 +454,21 @@ QString Apps::idForAppId(const QString &appId) const
     return find(id) ? id : QString();
 }
 
+QList<const DesktopEntry *> Apps::shown() const
+{
+    QList<const DesktopEntry *> list;
+    for (auto it = m_entries.cbegin(); it != m_entries.cend(); ++it) {
+        const DesktopEntry *e = find(it.key());
+        if (e && !e->noDisplay)
+            list.append(e);
+    }
+    std::sort(list.begin(), list.end(), [](const DesktopEntry *a, const DesktopEntry *b) {
+        const int order = QString::localeAwareCompare(a->name, b->name);
+        return order != 0 ? order < 0 : a->id < b->id;
+    });
+    return list;
+}
+
 QVariantMap Apps::entry(const QString &id) const
 {
     const DesktopEntry *e = find(id);
@@ -495,11 +511,14 @@ bool Apps::launch(const QString &id)
     const QString dir = e->workingDirectory.isEmpty() ? QDir::homePath() : e->workingDirectory;
     process.setWorkingDirectory(QFileInfo(dir).isDir() ? dir : QDir::homePath());
     qint64 pid = 0;
+    QElapsedTimer clock;
+    clock.start();
     if (!process.startDetached(&pid)) {
         qCWarning(lcApps) << "cannot start" << id << "-" << process.errorString();
         return false;
     }
-    qCInfo(lcApps).noquote() << "started" << id << "as" << command.join(u' ') << "( PID" << pid << ")";
+    qCInfo(lcApps).noquote() << "started" << id << "as" << command.join(u' ') << "( PID" << pid << ") in"
+                             << clock.elapsed() << "ms";
     Q_EMIT launched(id);
     return true;
 }

@@ -11,6 +11,13 @@ network, Bluetooth, the volume, the battery and a low-voltage warning; and a
 dock along the bottom, with the pinned apps and the apps that have windows
 open. A tap on an app in the dock starts it, or brings its window forward.
 .PP
+On the first screen the background holds the home screen: the installed
+apps on pages, in folders if you like. Press and hold to arrange them; drag
+an app onto another to make a folder. The layout is saved.
+.PP
+Pressing and releasing the Super key on its own opens search: type part of
+an app's name, or what it does, and press Return to start it.
+.PP
 It draws them as layer-shell surfaces, which the compositor keeps in their
 own layers, never among app windows and never in the window switcher. The
 status bar and the dock are over app windows, and maximised apps keep clear
@@ -27,7 +34,32 @@ runs it, started by
 .IR mfruitos\-session.target .
 If it crashes or is killed, systemd starts it again within a second; apps
 keep running.
+.SH D-BUS
+The shell owns
+.B org.mfruitos.Shell
+on the session bus. The method
+.B ToggleSearch
+on the object
+.I /org/mfruitos/Shell
+(interface
+.BR org.mfruitos.Shell )
+opens search, or closes it if it is open:
+.PP
+.EX
+busctl \-\-user call org.mfruitos.Shell /org/mfruitos/Shell \e
+    org.mfruitos.Shell ToggleSearch
+.EE
 .SH FILES
+.TP
+.I /etc/xdg/mfruitos/home.json
+The home screen's first layout: folders made from the apps' categories
+.RB ( folders ),
+or whole
+.BR pages .
+.TP
+.I ~/.config/mfruitos/home.json
+The home screen as the person arranged it. Delete it to go back to the
+first layout.
 .TP
 .I /etc/xdg/mfruitos/shell.conf
 The dock's pinned apps, as desktop file names:
@@ -61,7 +93,8 @@ for tests.
 .TP
 .B QT_LOGGING_RULES
 .B mfruit.shell.*.debug=true
-logs what the shell reads: the status values, the windows and the dock.
+logs what the shell reads: the status values, the windows and the dock,
+the home screen's layout, and how long search takes.
 .SH SEE ALSO
 .BR mfruitos\-session (1),
 .BR labwc (1)

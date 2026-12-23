@@ -1,8 +1,11 @@
 // mfruit-shell: on every screen, the background (the wallpaper, under every
 // app), the status bar along the top and the dock along the bottom, each a
-// layer-shell surface. Screens that come and go get theirs made and removed.
+// layer-shell surface; on the first screen the home screen on the background
+// and search over everything. Screens that come and go get theirs made and
+// removed.
 pragma ComponentBehavior: Bound
 import QtQuick
+import MFruit.Shell
 
 QtObject {
     id: shell
@@ -14,11 +17,15 @@ QtObject {
             id: perScreen
 
             required property var modelData
+            required property int index
 
             property Background background: Background {
                 screen: perScreen.modelData
+                barHeight: perScreen.statusBar.height
                 dockHeight: perScreen.dock.dockHeight
+                showsHome: perScreen.index === 0
                 visible: true
+                onSearchRequested: shell.search.open()
 
                 Component.onCompleted: console.info("mfruit-shell: background on " + perScreen.modelData.name)
             }
@@ -31,6 +38,20 @@ QtObject {
                 screen: perScreen.modelData
                 visible: true
             }
+        }
+    }
+
+    // Search for apps, on the first screen. Super opens and closes it: labwc
+    // asks over D-Bus.
+    property Search search: Search {
+        screen: Application.screens[0]
+    }
+
+    property Connections service: Connections {
+        target: ShellService
+
+        function onToggleSearchRequested() {
+            shell.search.toggle();
         }
     }
 

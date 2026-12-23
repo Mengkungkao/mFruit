@@ -1,8 +1,10 @@
 // AppIcon, Squircle and Glyph: icons in the hues with glyphs, sizes and a
-// badge, the squircle next to a plain rounded square, and every glyph.
+// badge, icons filled with a picture, the squircle next to a plain rounded
+// square, and every glyph.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
+import "picture.js" as Picture
 
 Column {
     spacing: Theme.space.xl
@@ -93,6 +95,34 @@ Column {
                     glyph: "sun"
                     color: Theme.color.orange
                     gradientColor: Theme.color.red
+                }
+            }
+        }
+    }
+
+    Label {
+        textStyle: Theme.type.headline
+        text: "Pictures"
+    }
+
+    // An app's picture is usually bigger than its icon: the whole of it
+    // fills the squircle at every size, not its top left part.
+    Row {
+        spacing: Theme.space.xl
+
+        Repeater {
+            model: [30, 60, 120]
+
+            Caption {
+                id: pictured
+
+                required property int modelData
+
+                text: modelData + " px"
+
+                AppIcon {
+                    size: pictured.modelData
+                    source: Picture.quadrants
                 }
             }
         }

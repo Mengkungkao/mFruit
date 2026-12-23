@@ -173,7 +173,7 @@ draws the rest.
 |---|---|---|
 | `Squircle` | A rounded rectangle with continuous corners (superellipse quarters) | `radius`, `color`, `gradient`, `fillItem`, `borderColor`, `borderWidth` |
 | `Glyph` | A line icon from mFruit OS's own set, on a 24-pixel grid | `name`, `size`, `color`, `weight`; `names` lists them |
-| `AppIcon` | A squircle with the app's picture, or a colour and a white glyph; its name; a badge | `size`, `source`, `color`, `gradientColor`, `glyph`, `label`, `badge`; `clicked` |
+| `AppIcon` | A squircle with the app's picture (all of it, scaled to cover the squircle), or a colour and a white glyph; its name; a badge | `size`, `source`, `color`, `gradientColor`, `glyph`, `label`, `badge`; `clicked` |
 | `Toggle` | An on/off switch (a `Switch`) | `checked`; `toggled` |
 | `Slider` | A slider, horizontal or vertical, with a glyph at each end (a `Slider`) | `from`, `to`, `value`, `stepSize`, `startGlyph`, `endGlyph`; `moved` |
 | `SegmentedControl` | Mutually exclusive choices on a sliding thumb | `model`, `currentIndex`; `activated(index)` |
@@ -184,6 +184,7 @@ draws the rest.
 | `SearchField` | A text field with a magnifier and a clear button (a `TextField`) | `text`, `placeholderText`; `accepted` |
 | `NotificationBanner` | A notification that slides down from the top | `appName`, `time`, `title`, `body`, `glyph`, `iconSource`, `timeout`, `backdrop`; `show()`, `dismiss()`; `clicked`, `dismissed` |
 | `ControlCentreTile` | A tile of Control Centre: a button, a wide button, or a level | `kind` (`ControlCentreTile.Button`, `Wide`, `Slider`), `glyph`, `title`, `subtitle`, `checked`, `value`, `backdrop`; `toggled`, `moved` |
+| `ActivityIndicator` | Something under way: a ring of bars that turns | `running`, `size`, `color` |
 
 As with Qt's own controls, a tap on a `Toggle` or a checkable row sets
 `checked` itself, which ends a binding on it. To follow a value that can also
@@ -197,6 +198,7 @@ How they move, and what Reduce Motion changes:
 | `Sheet` | `gentle` | Fades in and out instead of sliding |
 | `Alert` | `snappy`, from a little larger | Fades only |
 | `NotificationBanner` | `bouncy` | Fades in and out instead of sliding |
+| `ActivityIndicator` | Turns once a second, on the render thread | Turns all the same: it is small |
 
 The squircle's corner starts 1.5287 times its radius from each corner, where a
 circular corner would start at its radius, and passes through the same point

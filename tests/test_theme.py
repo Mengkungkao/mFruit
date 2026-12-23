@@ -94,7 +94,8 @@ def test_package_links_to_the_code():
 
 
 COMPONENTS = ["Glyph", "Squircle", "AppIcon", "Toggle", "Slider", "SegmentedControl", "GroupedList", "ListRow",
-              "SearchField", "AlertPanel", "Alert", "Sheet", "NotificationBanner", "ControlCentreTile"]
+              "SearchField", "AlertPanel", "Alert", "Sheet", "NotificationBanner", "ControlCentreTile",
+              "ActivityIndicator"]
 
 
 def test_every_component_is_on_a_gallery_page():

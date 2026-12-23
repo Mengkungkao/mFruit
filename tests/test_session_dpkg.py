@@ -937,20 +937,23 @@ def test_control_centre_unblocks_bluetooth_first(session, status, shell, app):
     wait_in_log(log_path, mark, "bluetooth: off")
     status.rfkill.write_bytes(b"")
     start, _ = open_control_centre(session, log_path)
-    # Wi-Fi has the focus, then Bluetooth.
-    press(session, "-k", "Tab", "-k", "space")
-    wait_in_log(log_path, start, "control centre: unblocked Bluetooth with rfkill")
-    # Index 0, Bluetooth (2), every radio of the type (3), soft block off.
-    assert status.rfkill.read_bytes() == b"\0\0\0\0\x02\x03\0\0"
-    time.sleep(1)
-    assert not adapter_powered(status), "turned on while still blocked"
-    status.bluetooth_power("off", False)
-    wait_in_log(log_path, start, "control centre: bluetooth /org/bluez/hci0 unblocked")
-    assert wait_for(lambda: adapter_powered(status), 5)
-    wait_in_log(log_path, start, "bluetooth: on")
-    assert "BlueZ did not turn" not in since(log_path, start)
-    status.bluetooth_power("on", True)
-    close_control_centre(session, log_path, start)
+    try:
+        # Wi-Fi has the focus, then Bluetooth.
+        press(session, "-k", "Tab", "-k", "space")
+        wait_in_log(log_path, start, "control centre: unblocked Bluetooth with rfkill")
+        # Index 0, Bluetooth (2), every radio of the type (3), soft block off.
+        assert status.rfkill.read_bytes() == b"\0\0\0\0\x02\x03\0\0"
+        time.sleep(1)
+        assert not adapter_powered(status), "turned on while still blocked"
+        # BlueZ says the block has gone, as it does when rfkill lifts it.
+        status.bluetooth_power("off", False)
+        wait_in_log(log_path, start, "control centre: bluetooth /org/bluez/hci0 unblocked")
+        assert wait_for(lambda: adapter_powered(status), 5)
+        wait_in_log(log_path, start, "bluetooth: on")
+        assert "BlueZ did not turn" not in since(log_path, start)
+    finally:
+        status.bluetooth_power("on", True)
+        close_control_centre(session, log_path, start)
 
 
 def gsetting(session, key):

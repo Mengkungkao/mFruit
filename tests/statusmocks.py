@@ -163,11 +163,13 @@ class StatusMocks:
             self.bluetooth_connect(True)
 
     def bluetooth_power(self, state, powered):
-        """The adapter's PowerState ("on", "off", "off-blocked") and
-        Powered, with their signal."""
+        """The adapter's Powered, then its PowerState ("on", "off",
+        "off-blocked"), with their signals. PowerState last: the shell turns
+        the adapter on when it changes from "off-blocked", and that must not
+        be undone by Powered coming after."""
         import dbus
-        self._put(BLUEZ, "/org/bluez/hci0", "org.bluez.Adapter1", "PowerState", dbus.String(state, variant_level=1))
         self._put(BLUEZ, "/org/bluez/hci0", "org.bluez.Adapter1", "Powered", dbus.Boolean(powered, variant_level=1))
+        self._put(BLUEZ, "/org/bluez/hci0", "org.bluez.Adapter1", "PowerState", dbus.String(state, variant_level=1))
 
     def bluetooth_connect(self, connected):
         # The template's Connect() sends the signal but keeps the property

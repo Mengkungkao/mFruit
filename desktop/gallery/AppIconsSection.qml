@@ -1,6 +1,6 @@
 // AppIcon, Squircle and Glyph: icons in the hues with glyphs, sizes and a
 // badge, icons filled with a picture, the squircle next to a plain rounded
-// square, and every glyph.
+// square, every glyph, and apps without a picture.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -211,6 +211,29 @@ Column {
                     name: named.modelData
                     size: 28
                 }
+            }
+        }
+    }
+
+    Label {
+        textStyle: Theme.type.headline
+        text: "Without a picture"
+    }
+
+    // An app with no icon: the first letter of its name, on a hue the name
+    // picks, so the same app always looks the same.
+    Flow {
+        width: parent.width
+        spacing: Theme.space.lg
+
+        Repeater {
+            model: ["Marker Pen", "Gallery", "Session Probe", "thonny", "Écrit"]
+
+            AppIcon {
+                required property string modelData
+
+                name: modelData
+                label: modelData
             }
         }
     }

@@ -48,7 +48,24 @@ ACCENT = (0xb9, 0x4d, 0x00)           # light; a Control Centre tile that is on
 DARK_ACCENT = (0xff, 0x9a, 0x3c)      # the greeter is dark
 ORANGE = (0xf0, 0x8a, 0x24)           # the low-voltage bolt
 RED = (0xe5, 0x37, 0x2c)              # a low battery
-GRAY = (0x8a, 0x87, 0x82)             # an app icon with no picture
+GRAY = (0x8a, 0x87, 0x82)             # a notification with no app icon
+# An app icon with no picture shows its name's first letter on one of eight
+# hues, picked by the name (AppIcon.qml): blue, indigo, purple, pink, red,
+# orange, green, teal.
+HUES = [(0x2f, 0x74, 0xe8), (0x5b, 0x51, 0xe0), (0x9b, 0x4d, 0xd6), (0xe8, 0x40, 0x79),
+        (0xe5, 0x37, 0x2c), (0xf0, 0x8a, 0x24), (0x28, 0xa7, 0x45), (0x15, 0x97, 0xad)]
+
+
+def letter_colour(name):
+    """The colour of the icon of an app called name that has no picture."""
+    number = 0
+    for c in name:
+        number = (number * 31 + ord(c)) % 65521
+    return HUES[number % len(HUES)]
+
+
+PROBE_ICON = letter_colour("Session Probe")
+MARKER_ICON = letter_colour("Marker Pen")
 # The status bar's stand-in system bus and hardware monitor; the shell's user
 # reaches them here.
 STATUS_DIR = Path("/tmp/mfruit-status")
@@ -503,11 +520,12 @@ def test_shell_draws_the_desktop(session, shell):
     assert count(rows, ORANGE, 24, width * 3 // 4, width, 0, bar) > 5
     assert count(rows, RED, 24, width * 3 // 4, width, 0, bar) > 5
     # The dock, in the middle of the bottom: the material, and the probe's
-    # icon, grey for want of a picture. Beside it, the wallpaper.
+    # icon, its letter on its colour for want of a picture. Beside it, the
+    # wallpaper.
     assert close_to(rows[height - dock + 3][width // 2], TITLE_BAR, 12), rows[height - dock + 3][width // 2]
-    assert count(rows, GRAY, 30, width // 2 - dock, width // 2 + dock, height - dock, height) > 100
+    assert count(rows, PROBE_ICON, 24, width // 2 - dock, width // 2 + dock, height - dock, height) > 100
     beside = rows[height - dock // 2][width // 2 - 3 * dock]
-    assert not close_to(beside, TITLE_BAR, 12) and not close_to(beside, GRAY, 30), beside
+    assert not close_to(beside, TITLE_BAR, 12) and not close_to(beside, PROBE_ICON, 24), beside
 
 
 def test_shell_keeps_the_wallpaper_for_the_splash(session, shell):
@@ -554,12 +572,12 @@ def test_home_screen_shows_the_apps(session, shell):
     assert layouts, log[-4000:]
     # The installed app is on it; the app pinned in the dock is not.
     assert "Marker Pen" in layouts[-1] and "Session Probe" not in layouts[-1], layouts[-1]
-    # Marker Pen's icon, grey for want of a picture, among the wallpaper
-    # between the status bar and the dock.
+    # Marker Pen's icon, its letter on its colour for want of a picture,
+    # among the wallpaper between the status bar and the dock.
     width, height, rows = grim(runtime, display, OUT / "home.png")
     reserved = zones(log_path)
     bar, dock = reserved["mfruit-shell-status-bar"], reserved["mfruit-shell-dock"]
-    assert count(rows, GRAY, 30, 0, width, bar, height - dock) > 400
+    assert count(rows, MARKER_ICON, 24, 0, width, bar, height - dock) > 400
 
 
 @pytest.fixture(scope="module")
@@ -699,9 +717,9 @@ def test_search_finds_and_starts_an_app_quickly(session, shell, app):
         search_events(log_path, start)[-4000:]
     time.sleep(0.5)
     width, height, rows = grim(runtime, display, OUT / "search.png")
-    # The result's icon, grey for want of a picture, in the card in the
-    # middle of the screen.
-    assert count(rows, GRAY, 30, width // 4, width * 3 // 4, height // 6, height * 2 // 3) > 100
+    # The result's icon, its letter on its colour for want of a picture, in
+    # the card in the middle of the screen.
+    assert count(rows, MARKER_ICON, 24, width // 4, width * 3 // 4, height // 6, height * 2 // 3) > 100
     entered = as_person(entry, runtime, display, "wtype", "-k", "Return")
     assert entered.returncode == 0, entered.stderr
     assert wait_for(MARKER.exists, 5), search_events(log_path, start)[-4000:]
@@ -880,10 +898,10 @@ def test_super_tab_switcher_stays_and_closes_apps(session, shell, app, second_ap
     log = since(log_path, start)
     assert "Alt was already let go" not in log and "switcher: chose" not in log, log
     assert "switcher: closed" not in log, log
-    # Two cards in the middle with the probe's grey icon (both windows are
-    # the qml tool's, the Session Probe's StartupWMClass), over the dimmed
-    # app.
-    assert count(rows, GRAY, 30, width // 6, width * 5 // 6, height // 4, height * 3 // 4) > 3000
+    # Two cards in the middle with the probe's icon, its letter on its
+    # colour (both windows are the qml tool's, the Session Probe's
+    # StartupWMClass), over the dimmed app.
+    assert count(rows, PROBE_ICON, 20, width // 6, width * 5 // 6, height // 4, height * 3 // 4) > 3000
     # It opened on the first probe, used before the second: Tab moves to
     # the second, and Q closes it.
     press(session, "-k", "Tab")

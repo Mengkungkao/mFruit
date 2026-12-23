@@ -1,3 +1,27 @@
+mfruitos-shell (0.7) trixie; urgency=medium
+
+  * The dock is redesigned. A smaller frosted shelf: 40-pixel icons on a
+    1080-line screen, 32 to 44 on others, smaller when more apps are open
+    than fit. Under the pointer the icons grow, the nearest most and its
+    neighbours less, and the app's name shows above its icon. A thin divider
+    comes before the apps that are not pinned. An app bounces while it
+    starts; under Reduce Motion its dot pulses instead. When an app comes or
+    goes, the icons slide to their new places and the shelf to its new
+    width. The dock's window is as wide as the screen, so the icons grow
+    without it changing size, and an input region leaves taps beside the
+    shelf to the apps.
+  * App icons are made into tiles of one shape. An icon that fills its
+    square to the edges fills the tile; an icon of another shape (a round
+    logo, a sheet of paper, letters) sits smaller in the middle of a light
+    plate, as a Mac does with such icons. Small pictures are scaled up
+    smoothly. So the dock, the home screen, search and the switcher look
+    even.
+  * An app with no icon shows the first letter of its name on its own
+    colour, not a grey square.
+  * Depends on mfruitos-theme 0.6.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 13:00:00 +1100
+
 mfruitos-shell (0.6) trixie; urgency=medium
 
   * With no screen the shell keeps running. A key that opened search then

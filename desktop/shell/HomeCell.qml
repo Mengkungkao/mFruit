@@ -124,9 +124,8 @@ Item {
             enabled: false
             size: cell.iconSize
             source: Icons.url(cell.iconName)
+            name: cell.name
             label: cell.name
-            color: Theme.color.gray
-            gradientColor: Qt.darker(Theme.color.gray, 1.2)
         }
 
         FolderIcon {

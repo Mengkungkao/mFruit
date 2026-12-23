@@ -149,8 +149,7 @@ Item {
                         size: 36
                         enabled: false
                         source: Icons.url(result.iconName)
-                        color: Theme.color.gray
-                        gradientColor: Qt.darker(Theme.color.gray, 1.2)
+                        name: result.name
                     }
 
                     Column {

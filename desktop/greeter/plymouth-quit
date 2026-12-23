@@ -1,0 +1,17 @@
+#!/bin/sh
+# Run by plymouth-quit.service at the end of the boot, in place of `plymouth
+# quit` (mfruitos-greeter's drop-in). When greetd is about to start the login
+# screen, plymouth quits but leaves the boot splash on the screen, and the
+# login screen draws over it: no text console shows in between. On a boot to
+# the console it quits as it always does, and the console shows.
+# MFRUITOS_PLYMOUTH and MFRUITOS_SYSTEMCTL name other programs, for tests.
+set -u
+
+plymouth=${MFRUITOS_PLYMOUTH:-plymouth}
+systemctl=${MFRUITOS_SYSTEMCTL:-systemctl}
+
+if "$systemctl" list-jobs --no-legend greetd.service 2>/dev/null |
+	grep -Eq '(^|[[:space:]])greetd\.service[[:space:]]+start([[:space:]]|$)'; then
+	exec "$plymouth" quit --retain-splash
+fi
+exec "$plymouth" quit

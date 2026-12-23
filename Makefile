@@ -45,7 +45,8 @@ SCRIPTS = "*.sh" "packages/*/debian/*.preinst" "packages/*/debian/*.postinst" \
 	"packages/mfruitos-firstboot/cloud-init-done" \
 	"packages/mfruitos-update/update-check" "desktop/gallery/mfruit-gallery" \
 	"desktop/greeter/mfruitos-greeter" "desktop/greeter/greeter-session" \
-	"desktop/greeter/boot-to-desktop" "desktop/session/mfruitos-session" \
+	"desktop/greeter/boot-to-desktop" "desktop/greeter/plymouth-quit" \
+	"desktop/session/mfruitos-session" \
 	"desktop/shell/mfruit-shell"
 
 .PHONY: image shell package pkg-given packages lint test pkgtest check archive os-image

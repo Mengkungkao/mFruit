@@ -10,14 +10,21 @@ field, and Restart and Shut Down, in the MFruit design (dark). It is a
 | `qml/LoginScreen.qml`, `qml/PasswordField.qml` | The login screen, also in `MFruit.Greeter` |
 | `Main.qml` | The window, run by Qt's `qml` tool; `mfruitos-greeter` starts it |
 | `greeter-session` | What greetd runs as `_greetd`: the keyboard layout from `/etc/default/keyboard`, then `cage -s -d -- mfruitos-greeter` |
-| `greetd/` | `/etc/greetd/mfruitos.toml` and the drop-in that makes `greetd.service` read it |
+| `greetd/` | `/etc/greetd/mfruitos.toml` (VT 1) and the drop-in that makes `greetd.service` read it and stop the text login on tty1 |
+| `plymouth/`, `plymouth-quit` | A drop-in for `plymouth-quit.service` that runs `plymouth-quit`: when greetd is starting, the boot splash quits with `--retain-splash`, so its last picture stays until the login screen draws over it |
 | `systemd/mfruitos-boot-to-desktop.service`, `boot-to-desktop` | Make the graphical target the default once, after Raspberry Pi's first-boot setup |
 
 ## How a login goes
 
 1. At boot, greetd (`display-manager.service`) runs `greeter-session` as
-   `_greetd` on virtual terminal 7. It starts cage, a Wayland compositor that
-   shows one app on the whole screen and nothing else, with the greeter in it.
+   `_greetd` on virtual terminal 1, where the boot splash is. It starts
+   cage, a Wayland compositor that shows one app on the whole screen and
+   nothing else, with the greeter in it. No text shows in between: greetd
+   conflicts with `getty@tty1.service`, so the text login does not start on
+   tty1 (as GDM does), and the splash keeps its last picture on the screen
+   until cage draws. Ctrl+Alt+F2 to F6 still give text consoles, and SSH is
+   not touched. On a boot to the console (`multi-user.target`) greetd does
+   not start and tty1 has its text login as before.
 2. The greeter asks greetd to log the chosen person in
    (`create_session`). PAM's questions come back: the password typed is the
    answer to the first secret one, and PAM's other messages are shown.

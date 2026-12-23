@@ -9,7 +9,8 @@ to it.
 | `/usr/lib/aarch64-linux-gnu/qt6/qml/MFruit/Greeter/` | The QML module `MFruit.Greeter`: the greetd client, the people who can log in, Restart and Shut Down, and the login screen |
 | `/usr/share/mfruitos-greeter/Main.qml`, `/usr/bin/mfruitos-greeter` | The login screen's window, and its launcher |
 | `/usr/libexec/mfruitos-greeter/greeter-session` | What greetd runs: the greeter inside cage, with the keyboard layout of `/etc/default/keyboard` |
-| `/etc/greetd/mfruitos.toml`, `/usr/lib/systemd/system/greetd.service.d/mfruitos-greeter.conf` | greetd's configuration for it, and the drop-in that makes greetd read that file instead of `/etc/greetd/config.toml` |
+| `/etc/greetd/mfruitos.toml`, `/usr/lib/systemd/system/greetd.service.d/mfruitos-greeter.conf` | greetd's configuration for it (on VT 1, where the boot splash is), and the drop-in that makes greetd read that file instead of `/etc/greetd/config.toml` and stop the text login on tty1 (`Conflicts=getty@tty1.service`) |
+| `/usr/libexec/mfruitos-greeter/plymouth-quit`, `/usr/lib/systemd/system/plymouth-quit.service.d/mfruitos-greeter.conf` | What `plymouth-quit.service` runs instead of `plymouth quit`: with greetd starting, the splash quits with `--retain-splash`, and its last picture stays until the login screen draws |
 | `/usr/lib/systemd/system/mfruitos-boot-to-desktop.service` | Makes the graphical target the default once, after Raspberry Pi's first-boot setup (enabled, not started on installation) |
 
 It depends on greetd, cage, `mfruitos-session` (what it starts), and
@@ -28,8 +29,9 @@ the graphical target the default again.
   (`tests/fake_greetd.py`): the list of people, a wrong password and then the
   right one, the person who logged in last, PAM's messages, the name field
   when nobody is listed, greetd unreachable; greetd's configuration; the
-  keyboard layout. It needs the module built (`$MFRUITOS_GREETER_IMPORT`) or
-  installed.
+  keyboard layout; VT 1 and the text login stopped; `plymouth-quit` with a
+  stand-in `systemctl` and `plymouth`. It needs the module built
+  (`$MFRUITOS_GREETER_IMPORT`) or installed.
 - `tests/test_session.py`: `boot-to-desktop`, with a stand-in `systemctl`.
 - `tests/session/run.sh` (CI): the packages installed on Raspberry Pi OS
   Lite, the login screen in cage, and `tests/test_greeter.py` against the

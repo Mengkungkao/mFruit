@@ -47,7 +47,10 @@
   <keyboard>
     <!-- labwc's own keys (Alt+Tab, Alt+F4, Super+arrows ...), then ours. -->
     <default />
-    <!-- Super+Escape: the menu with Log Out, until Control Centre has it. -->
+    <!--
+      Super+Escape: labwc's menu with Log Out, which Control Centre has too:
+      it works when the shell does not.
+    -->
     <keybind key="W-Escape">
       <action name="ShowMenu" menu="root-menu" atCursor="no" />
     </keybind>
@@ -65,6 +68,24 @@
     <!-- Super+D: every window out of the way, to the home screen, and back. -->
     <keybind key="W-d">
       <action name="ToggleShowDesktop" />
+    </keybind>
+    <!--
+      Alt+Tab and Alt+Shift+Tab: the shell's app switcher, in place of
+      labwc's own. While it shows, each one moves along the windows, and
+      letting go of Alt brings the chosen one forward.
+    -->
+    <keybind key="A-Tab">
+      <action name="Execute" command="busctl --user call org.mfruitos.Shell /org/mfruitos/Shell org.mfruitos.Shell NextWindow" />
+    </keybind>
+    <keybind key="A-S-Tab">
+      <action name="Execute" command="busctl --user call org.mfruitos.Shell /org/mfruitos/Shell org.mfruitos.Shell PreviousWindow" />
+    </keybind>
+    <!-- Super+S: Control Centre. Super+N: Notification Centre. -->
+    <keybind key="W-s">
+      <action name="Execute" command="busctl --user call org.mfruitos.Shell /org/mfruitos/Shell org.mfruitos.Shell ToggleControlCentre" />
+    </keybind>
+    <keybind key="W-n">
+      <action name="Execute" command="busctl --user call org.mfruitos.Shell /org/mfruitos/Shell org.mfruitos.Shell ToggleNotifications" />
     </keybind>
   </keyboard>
 

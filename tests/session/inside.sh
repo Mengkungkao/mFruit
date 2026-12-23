@@ -24,10 +24,10 @@ apt-get install -y -q --no-install-recommends /tmp/debs/*.deb
 # gsettings, GTK 3 for Python; for the status bar, python-dbusmock and a
 # D-Bus daemon for the stand-in NetworkManager, UPower and BlueZ, and
 # PulseAudio with pactl for the sound; wtype to press keys (the Super key,
-# typing in search).
+# typing in search, Alt+Tab); notify-send, as from a terminal.
 apt-get install -y -q --no-install-recommends python3-pytest grim fontconfig \
 	libglib2.0-bin python3-gi gir1.2-gtk-3.0 python3-dbusmock python3-dbus dbus-daemon \
-	pulseaudio pulseaudio-utils wtype
+	pulseaudio pulseaudio-utils wtype libnotify-bin
 # D-Bus wants a machine ID, which the image leaves to the first boot.
 dbus-uuidgen --ensure
 dpkg-query -W -f '${Package} ${Version}\n' labwc cage greetd qml-qt6 \

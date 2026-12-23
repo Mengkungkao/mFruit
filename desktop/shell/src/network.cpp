@@ -3,6 +3,7 @@
 #include "logging.h"
 
 #include <QDBusServiceWatcher>
+#include <QDBusVariant>
 
 using namespace Qt::StringLiterals;
 
@@ -29,6 +30,8 @@ Network::Network(QObject *parent)
 
 void Network::onPropertiesChanged(const QString &interface, const QVariantMap &changed, const QStringList &)
 {
+    if (interface == managerInterface && changed.contains(u"WirelessEnabled"_s))
+        setWifi(changed.value(u"WirelessEnabled"_s).toBool());
     if (interface == accessPointInterface) {
         // The signal strength, as it changes: no need to read the rest again.
         if (changed.contains(u"Strength"_s) || changed.contains(u"Ssid"_s)) {
@@ -79,6 +82,7 @@ void Network::refresh()
             set(false, u"none"_s, 0, {});
             return;
         }
+        setWifi(props.value(u"WirelessEnabled"_s).toBool());
         const QString primary = dbus::path(props.value(u"PrimaryConnection"_s));
         if (primary.isEmpty() || primary == u"/"_s) {
             follow(m_connectionPath, {});
@@ -154,4 +158,28 @@ void Network::set(bool available, const QString &kind, int strength, const QStri
     qCDebug(lcStatus).noquote() << "network:" << (available ? kind : u"unavailable"_s) << "strength" << strength
                                 << "name" << name;
     Q_EMIT changed();
+}
+
+void Network::setWifi(bool enabled)
+{
+    if (enabled == m_wifiEnabled)
+        return;
+    m_wifiEnabled = enabled;
+    qCDebug(lcStatus) << "network: wifi" << (enabled ? "on" : "off");
+    Q_EMIT changed();
+}
+
+void Network::setWifiEnabled(bool enabled)
+{
+    qCDebug(lcControl) << "control centre: wifi" << (enabled ? "on" : "off");
+    QDBusMessage message = QDBusMessage::createMethodCall(service, managerPath, dbus::propertiesInterface, u"Set"_s);
+    message << managerInterface << u"WirelessEnabled"_s << QVariant::fromValue(QDBusVariant(enabled));
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [watcher, enabled] {
+        watcher->deleteLater();
+        const QDBusPendingReply<> reply = *watcher;
+        if (reply.isError())
+            qCWarning(lcControl).noquote() << "NetworkManager did not turn Wi-Fi" << (enabled ? "on:" : "off:")
+                                           << reply.error().message();
+    });
 }

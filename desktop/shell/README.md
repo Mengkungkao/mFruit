@@ -12,24 +12,38 @@ The parts of the mFruit OS desktop that are not apps, in QML with the
   have windows open, with a dot under each app that runs. A tap starts the
   app, or brings its window forward (the next one, if it has several).
 
-and the first screen gets **search**, over everything, when the Super key is
-pressed and released on its own. The app switcher, Control Centre and
-notifications come in later tasks.
+and the first screen gets, over everything:
+
+- **search**, when the Super key is pressed and released on its own;
+- **the app switcher**, on Alt+Tab: the open windows as cards;
+- **Control Centre**, from the right of the status bar or Super+S: Wi-Fi,
+  Bluetooth, Dark Mode, Do Not Disturb, the volume, and Log Out, Restart and
+  Shut Down;
+- **notifications**: the shell is the session's notification server, and
+  shows them as banners under the status bar and in **Notification
+  Centre**, from the left of the status bar or Super+N.
 
 | File | What |
 |---|---|
-| `Main.qml` | For every screen (`Application.screens`), the background, the status bar and the dock, made and removed as screens come and go; the clock, which wakes once a minute |
+| `Main.qml` | For every screen (`Application.screens`), the background, the status bar and the dock, made and removed as screens come and go; on the first, search, the switcher, Control Centre, Notification Centre and the banners, one panel open at a time; the clock, which wakes once a minute; Dark Mode for the shell's own theme |
 | `ShellWindow.qml` | A window that is a layer-shell surface: the `org.kde.layershell` attached properties (LayerShellQt) in one place |
 | `Background.qml`, `Wallpaper.qml` | The background window, and the wallpaper it draws: for now a gradient from the theme's background into its accent |
 | `StatusBar.qml` | The status bar |
 | `Dock.qml` | The dock |
 | `HomeScreen.qml`, `HomeCell.qml`, `FolderIcon.qml`, `FolderView.qml` | The home screen: its pages, an app or folder on a page, a folder's icon, and an open folder |
 | `Search.qml`, `SearchPanel.qml` | The search window, and the field and results it shows |
+| `Switcher.qml`, `SwitcherPanel.qml` | The app switcher's window, and its cards |
+| `ControlCentre.qml`, `ControlCentrePanel.qml`, `ControlTile.qml` | Control Centre's window, its tiles and controls, and a tile for a value kept elsewhere (NetworkManager, BlueZ, GSettings) |
+| `Banners.qml`, `BannerCard.qml` | The banners' window, and a notification as a card with its actions (in Notification Centre too) |
+| `NotificationCentre.qml`, `NotificationList.qml` | Notification Centre's window, and its list |
+| `ShellBackdrop.qml` | The wallpaper, blurred once, for the materials of the bar, the dock and the panels |
 | `src/` | The `MFruit.Shell` QML module, in C++ (below) |
 | `protocols/` | `wlr-foreign-toplevel-management-unstable-v1.xml`, from [wlr-protocols](https://gitlab.freedesktop.org/wlroots/wlr-protocols), under its own licence (HPND-sell-variant) |
 | `tests/tst_apps.cpp` | The C++ test: desktop files, `Exec` lines, how windows find their app |
 | `tests/tst_home.cpp` | The C++ test of the home screen's layout (pages, folders, the saved file) and of search's matching |
-| `tests/tst_qml.cpp`, `tests/qml/` | Qt Quick Test: the home screen and search driven with taps, drags, the wheel and keys |
+| `tests/tst_notifications.cpp` | The C++ test of the notification server: what it says it takes, banner times, replacing, closing and the reasons, actions, Do Not Disturb, pictures (off the bus: the session test sends from `notify-send`) |
+| `tests/tst_controls.cpp` | The C++ test of what Control Centre changes: Dark Mode in GSettings and labwc's `rc.xml`, the switcher's order of windows |
+| `tests/tst_qml.cpp`, `tests/qml/` | Qt Quick Test: the home screen, search, the switcher, Control Centre and Notification Centre, driven with taps, drags, the wheel and keys |
 | `shell.conf` | The dock's pinned apps, installed as `/etc/xdg/mfruitos/shell.conf` |
 | `home.json` | The home screen's starting folders, installed as `/etc/xdg/mfruitos/home.json` |
 | `mfruit-shell` | The launcher: Qt's `qml` tool on Wayland |
@@ -47,16 +61,24 @@ normal windows would end up under apps and in Alt+Tab.
 | `mfruit-shell-status-bar` | top | top, left, right | its height |
 | `mfruit-shell-dock` | top | bottom (centred) | its height, and the gap under it |
 | `mfruit-shell-search` | overlay | every edge | none (-1); only while search is open |
+| `mfruit-shell-switcher` | overlay | every edge | none (-1); only while the switcher is open |
+| `mfruit-shell-control-centre` | overlay | every edge | none (-1); only while Control Centre is open |
+| `mfruit-shell-notification-centre` | overlay | every edge | none (-1); only while Notification Centre is open |
+| `mfruit-shell-banners` | overlay | top (centred) | 0: under the status bar; only while there are banners |
 
 The top layer is over app windows, and the exclusive zones keep maximised
-apps clear of the bar and the dock. Only search takes the keyboard, and only
-while it is open (exclusive keyboard, so typing goes to it); the background
-takes it on demand while a folder is open, to rename it. The dock's window is only as wide as the
-dock, so it takes no taps meant for the apps beside it. A fullscreen app
-covers both, as it should.
+apps clear of the bar and the dock. Search, the switcher, Control Centre and
+Notification Centre take the keyboard while they are open (exclusive
+keyboard, so keys go to them), and only then: a panel that is not open has
+no surface at all. The background takes the keyboard on demand while a
+folder is open, to rename it; the bar, the dock and the banners never take
+it. The dock's and the banners' windows are only as wide as what they show,
+so they take no taps meant for the apps beside them. A fullscreen app
+covers the bar and the dock, as it should.
 
-The bar and the dock show the wallpaper, blurred, under their material:
-`BlurredBackdrop` blurs it once and keeps the picture; nothing blurs live.
+The bar, the dock and the panels show the wallpaper, blurred, under their
+material: `BlurredBackdrop` blurs it once (again when Dark Mode changes the
+wallpaper) and keeps the picture; nothing blurs live.
 Qt Quick's software renderer cannot blur, and draws the material's plain
 colour instead.
 
@@ -106,21 +128,88 @@ of a word in it, then anywhere), then its generic name, keywords, program,
 categories and comment, ignoring case and accents. So `py` finds Thonny by
 its keywords, and `office` the LibreOffice apps.
 
+## The app switcher
+
+labwc's Alt+Tab and Alt+Shift+Tab (in `mfruitos-session`, in place of
+labwc's own switcher) call `NextWindow` and `PreviousWindow` on the shell's
+D-Bus service. The first opens the switcher on the window used before the
+active one (or on the last one, going backwards); while it is open each
+call moves along. The windows come most recently used first, from labwc's
+`wlr-foreign-toplevel-management` list. Letting go of Alt brings the chosen
+window forward. A quick Alt+Tab, with Alt let go before the switcher has
+the keyboard, switches at once, and the cards, which fade in only after a
+moment, never show.
+
+While it is open, Tab and the arrow keys move along, Return or Space
+chooses, Escape or a tap beside the cards puts it away, and Q, W, Delete, a
+card's close button or a swipe up closes that window (the app is asked to
+close, as by its own close button).
+
+## Control Centre
+
+A tap on the right of the status bar, or Super+S (`ToggleControlCentre`),
+opens Control Centre at the top right, over everything:
+
+| Control | What it changes |
+|---|---|
+| Wi-Fi | NetworkManager's `WirelessEnabled` (polkit decides, as for any app) |
+| Bluetooth | `Powered` of each BlueZ adapter |
+| Dark Mode | GNOME's `color-scheme` (`prefer-dark` or `default`) and `gtk-theme` (`mFruit` or `mFruit-Dark`) in GSettings, for GTK apps and Qt apps through them; the labwc theme in `~/.config/labwc/rc.xml`, for title bars, then labwc reads its settings again (`SIGHUP` to `$LABWC_PID`); and the shell itself |
+| Do Not Disturb | The notification server: banners only for critical notifications; kept in `~/.local/state/mfruitos/shell.ini` |
+| The volume, mute | The sound server's default output |
+| Log Out, Restart, Shut Down | After asking: labwc ends (`SIGTERM`), or systemd-logind reboots or powers off (polkit decides) |
+
+A tile shows what its service says. After a tap it shows what was asked
+for, until the service follows, or for three seconds if it does not. Dark
+Mode follows GSettings too, so a change made elsewhere reaches the shell.
+Another GTK theme in GSettings is kept (Dark Mode then sets only
+`color-scheme`), and so is an `rc.xml` that names another labwc theme.
+Nothing in Control Centre runs as root.
+
+## Notifications
+
+The shell is `org.freedesktop.Notifications` on the session bus (the
+Desktop Notifications Specification, version 1.2), so `notify-send` and any
+app's notifications reach it:
+
+```sh
+notify-send "Hello" "From a terminal"
+```
+
+Each one shows as a banner under the status bar, newest on top, at most
+three: for the time the app asks for (at most a minute), 5 seconds if it
+leaves that to the server, or until it is dismissed if it asks for no time
+or is critical. A tap does its default action or puts the banner away; a
+swipe up puts it away; its action buttons do theirs. With Do Not Disturb on,
+only critical notifications show a banner.
+
+Notification Centre, from a tap on the left of the status bar or Super+N
+(`ToggleNotifications`), lists the last 100, newest first, until they are
+cleared one by one or all at once. A dot by the clock says some have not
+been seen; a moon, that Do Not Disturb is on. The server says it takes
+actions, bodies (plain text), pictures and persistence:
+`image-data`, `image-path`, `app_icon` and `desktop-entry` give the picture,
+`resident` and `transient` are honoured, and `NotificationClosed` and
+`ActionInvoked` are sent as the specification says.
+
 ## MFruit.Shell
 
 | Type | What it gives QML | Where from |
 |---|---|---|
 | `Apps` | The installed apps, from the desktop files in the XDG data directories (`OnlyShowIn`, `NotShowIn`, `TryExec` and `Hidden` honoured, names in the person's language), and `launch(id)` | The files, watched for changes |
-| `Windows` | The open app windows: app ID, title, focused, minimised, maximised; `activate`, `minimize`, `close` | labwc, through `wlr-foreign-toplevel-management` (version 3) |
+| `Windows` | The open app windows: app ID, title, focused, minimised, maximised; `activate`, `minimize`, `close`; `recent()`, most recently used first, and `activateWindow(id)`, `closeWindow(id)` for the switcher | labwc, through `wlr-foreign-toplevel-management` (version 3) |
 | `DockApps` | The dock's list: pinned apps first, then the others with windows | `Apps`, `Windows`, and `Dock/pinned` in `mfruitos/shell.conf` |
-| `Network` | `kind` (`wifi`, `ethernet`, `other`, `none`), `strength`, `name` | NetworkManager's primary connection, on the system bus |
-| `Bluetooth` | `powered`, `connected` (how many devices) | BlueZ, on the system bus |
-| `Volume` | `volume` (0 to 1), `muted` | The sound server's default output, through libpulse (PipeWire's `pipewire-pulse`, or PulseAudio) |
+| `Network` | `kind` (`wifi`, `ethernet`, `other`, `none`), `strength`, `name`, `wifiEnabled`; `setWifiEnabled` | NetworkManager's primary connection, on the system bus |
+| `Bluetooth` | `powered`, `connected` (how many devices); `setPowered` | BlueZ, on the system bus |
+| `Volume` | `volume` (0 to 1), `muted`; `setVolume`, `setMuted` | The sound server's default output, through libpulse (PipeWire's `pipewire-pulse`, or PulseAudio) |
 | `Power` | `hasBattery`, `percentage`, `charging`, `batteryLow`, `batteryCritical`, `underVoltage` | UPower's display device; the kernel's low-voltage alarms (`/sys/class/hwmon/*/in*_lcrit_alarm`, which Raspberry Pi's firmware driver gives) |
 | `Icons` | `url(name)`: an icon from the icon theme (`mFruit`, then `hicolor`), or none | The icon theme |
 | `HomeLayout` | The home screen's apps and folders with their page and place; `move`, `makeFolder`, `addToFolder`, `takeOutOfFolder`, `renameFolder`, `commit` (save) | `Apps`, the pinned apps, and `mfruitos/home.json` |
 | `AppSearch` | The apps that match `query`, best first | `Apps` |
-| `ShellService` | `toggleSearchRequested()`, when something calls `ToggleSearch` | `org.mfruitos.Shell` at `/org/mfruitos/Shell` on the session bus |
+| `ShellService` | `toggleSearchRequested()`, `switchRequested(step)`, `toggleControlCentreRequested()`, `toggleNotificationsRequested()`, when something calls `ToggleSearch`, `NextWindow` or `PreviousWindow`, `ToggleControlCentre`, `ToggleNotifications`; `altHeld()` | `org.mfruitos.Shell` at `/org/mfruitos/Shell` on the session bus |
+| `Appearance` | `dark`; `setDark` | GNOME's `org.gnome.desktop.interface` in GSettings, watched for changes; writes labwc's theme too |
+| `SessionControl` | `canLogOut`, `canReboot`, `canPowerOff`; `logOut`, `reboot`, `powerOff` | labwc (`$LABWC_PID`) and systemd-logind |
+| `Notifications` | The notifications, newest first, `count`, `unread`, `doNotDisturb`, and `banners`, the ones showing as banners; `dismiss`, `hideBanner`, `invoke`, `clear`, `markRead` | `org.freedesktop.Notifications` at `/org/freedesktop/Notifications` on the session bus |
 
 Nothing is polled. Each value follows the D-Bus `PropertiesChanged` signals
 of its service, the sound server's events, or the kernel's notification on
@@ -145,8 +234,9 @@ pinned=chromium.desktop, org.thonny.Thonny.desktop, pcmanfm.desktop
 
 The debug messages of `mfruit.shell.*` (`QT_LOGGING_RULES="mfruit.shell.*.debug=true"`)
 say what the shell reads: the status values, the windows and the dock's list,
-the home screen's layout after each change, and how long search took to
-open, to find the apps and to start one.
+the home screen's layout after each change, how long search took to open,
+to find the apps and to start one, what the switcher chose, what Control
+Centre changed, and each notification and banner.
 
 ## Building and running
 
@@ -158,9 +248,10 @@ cmake --build build/shell && ctest --test-dir build/shell
 ```
 
 It needs Qt 6.8 (Base, Declarative with Quick Test, DBus, and Wayland with
-its scanner) and libpulse. `ctest` runs `tst_apps`, `tst_home`, the Qt Quick
-tests (offscreen, with the software renderer) and `qmllint` on every QML
-file, failing on any warning. The layer-shell module ships no type information, so
+its scanner), libpulse and GLib's GIO. `ctest` runs `tst_apps`, `tst_home`,
+`tst_notifications`, `tst_controls`, the Qt Quick tests (offscreen, with
+the software renderer) and `qmllint` on every QML file, failing on any
+warning. The layer-shell module ships no type information, so
 `ShellWindow.qml` alone is linted without the checks that need it.
 
 From the build, in a labwc session:

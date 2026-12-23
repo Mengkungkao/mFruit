@@ -26,18 +26,19 @@ void onSink(pa_context *, const pa_sink_info *sink, int eol, void *self)
 {
     auto *volume = static_cast<Volume *>(self);
     if (eol < 0) {
-        volume->post(false, 0, false);
+        volume->post(false, 0, false, 0);
         return;
     }
     if (eol > 0 || !sink)
         return;
-    volume->post(true, double(pa_cvolume_avg(&sink->volume)) / PA_VOLUME_NORM, sink->mute != 0);
+    volume->post(true, double(pa_cvolume_avg(&sink->volume)) / PA_VOLUME_NORM, sink->mute != 0,
+                 sink->volume.channels);
 }
 
 void onServer(pa_context *context, const pa_server_info *info, void *self)
 {
     if (!info || !info->default_sink_name || !*info->default_sink_name) {
-        static_cast<Volume *>(self)->post(false, 0, false);
+        static_cast<Volume *>(self)->post(false, 0, false, 0);
         return;
     }
     if (pa_operation *op = pa_context_get_sink_info_by_name(context, info->default_sink_name, onSink, self))
@@ -98,7 +99,7 @@ void Volume::contextChanged()
     case PA_CONTEXT_FAILED:
     case PA_CONTEXT_TERMINATED:
         // The server went away: a new connection waits for it to come back.
-        post(false, 0, false);
+        post(false, 0, false, 0);
         pa_mainloop_api_once(pa_threaded_mainloop_get_api(m_loop), [](pa_mainloop_api *, void *self) {
             auto *volume = static_cast<Volume *>(self);
             pa_context_unref(volume->m_context);
@@ -117,8 +118,10 @@ void Volume::readDefaultSink()
         pa_operation_unref(op);
 }
 
-void Volume::post(bool available, double volume, bool muted)
+void Volume::post(bool available, double volume, bool muted, int channels)
 {
+    if (channels > 0)
+        m_channels = channels;
     QMetaObject::invokeMethod(this, [this, available, volume, muted] { set(available, volume, muted); },
                               Qt::QueuedConnection);
 }
@@ -134,4 +137,33 @@ void Volume::set(bool available, double volume, bool muted)
                                 << (available ? QString::number(qRound(volume * 100)) + u'%' : u"unavailable"_s)
                                 << (muted ? "muted" : "not muted");
     Q_EMIT changed();
+}
+
+void Volume::setVolume(double volume)
+{
+    if (!m_loop || !m_available)
+        return;
+    pa_threaded_mainloop_lock(m_loop);
+    if (m_context && pa_context_get_state(m_context) == PA_CONTEXT_READY) {
+        pa_cvolume levels;
+        pa_cvolume_set(&levels, unsigned(qBound(1, m_channels, int(PA_CHANNELS_MAX))),
+                       pa_volume_t(qRound(qBound(0.0, volume, 1.0) * PA_VOLUME_NORM)));
+        if (pa_operation *op = pa_context_set_sink_volume_by_name(m_context, "@DEFAULT_SINK@", &levels, nullptr,
+                                                                  nullptr))
+            pa_operation_unref(op);
+    }
+    pa_threaded_mainloop_unlock(m_loop);
+}
+
+void Volume::setMuted(bool muted)
+{
+    if (!m_loop || !m_available)
+        return;
+    qCDebug(lcControl) << "control centre: sound" << (muted ? "muted" : "on");
+    pa_threaded_mainloop_lock(m_loop);
+    if (m_context && pa_context_get_state(m_context) == PA_CONTEXT_READY) {
+        if (pa_operation *op = pa_context_set_sink_mute_by_name(m_context, "@DEFAULT_SINK@", muted, nullptr, nullptr))
+            pa_operation_unref(op);
+    }
+    pa_threaded_mainloop_unlock(m_loop);
 }

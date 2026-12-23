@@ -26,7 +26,7 @@ settings, and the shell as a systemd user service.
 4. The target pulls in `graphical-session.target` and
    `mfruit-shell.service`. The shell draws as layer-shell surfaces, so it
    stays out of the window stack and the window switcher.
-5. Log Out (Super+Escape) ends labwc; `shutdown` first stops
+5. Log Out (in Control Centre, or Super+Escape) ends labwc; `shutdown` first stops
    `graphical-session.target`, and the shell with it, then takes
    `QT_QPA_PLATFORMTHEME` back out of systemd (labwc takes back its own
    variables).
@@ -49,20 +49,29 @@ with a parent or a fixed size (dialogs) keep their size.
 
 ## Keys
 
-labwc's own keys (Alt+Tab, Alt+F4, Super+arrows and the rest) stay, and the
-session adds:
+labwc's own keys (Alt+F4, Super+arrows and the rest) stay, and the session
+adds the shell's. Each calls a method of `org.mfruitos.Shell` (session bus)
+with `busctl`:
 
 | Key | Does |
 |---|---|
-| Super, pressed and released on its own | Opens or closes the shell's app search, by calling `ToggleSearch` on `org.mfruitos.Shell` (session bus) with `busctl`. labwc skips it when another key is pressed in between, so Super+key shortcuts still work |
+| Super, pressed and released on its own | Opens or closes the shell's app search (`ToggleSearch`). labwc skips it when another key is pressed in between, so Super+key shortcuts still work |
+| Alt+Tab, Alt+Shift+Tab | The shell's app switcher (`NextWindow`, `PreviousWindow`), in place of labwc's own: let go of Alt to switch |
+| Super+S | Control Centre (`ToggleControlCentre`) |
+| Super+N | Notification Centre (`ToggleNotifications`) |
 | Super+D | Moves every window out of the way to show the home screen, and back |
-| Super+Escape | The menu with Log Out |
+| Super+Escape | labwc's menu with Log Out, which works without the shell |
+
+While the shell is not running (for the second it takes to come back),
+Alt+Tab, Super+S and Super+N do nothing.
 
 ## Your own settings
 
 labwc runs with `--merge-config`, so files in `~/.config/labwc/` add to
-these and win where they differ. `<theme><name>mFruit-Dark</name></theme>` in
-your `rc.xml`, for instance, switches to the dark title bars. Window rules add
+these and win where they differ. Dark Mode in Control Centre writes
+`<theme><name>mFruit-Dark</name></theme>` (or `mFruit`) into your `rc.xml`
+for the dark title bars, and leaves the file alone if it names another
+theme. Window rules add
 up rather than replace each other: to have apps open at their own size, add a
 rule that undoes the maximise:
 

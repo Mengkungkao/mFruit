@@ -3,6 +3,12 @@
 // ID, title and state, and requests to bring one forward, minimise or close
 // it. labwc sends every window when the shell connects, so a restarted shell
 // sees the windows that were already open.
+//
+// Each window has an ID that stays while it is open, and recent() lists the
+// windows in the order they were last active, for the app switcher. The
+// protocol says which window is active now, not which was before: the order
+// is what the shell has seen since it started, and windows it has never seen
+// active come after the others, newest first.
 #pragma once
 
 #include <QAbstractListModel>
@@ -12,6 +18,7 @@
 #include <QtWaylandClient/QWaylandClientExtension>
 
 #include "qwayland-wlr-foreign-toplevel-management-unstable-v1.h"
+#include "recency.h"
 
 class QQmlEngine;
 class QJSEngine;
@@ -36,6 +43,11 @@ public:
     const State &state() const { return m_state; }
     // The first done event has come: the window is ready to show.
     bool ready() const { return m_ready; }
+    // Stays the same while the window is open; never 0.
+    int id() const { return m_id; }
+    // When the shell last saw it active: larger is more recent, 0 is never.
+    quint64 recent() const { return m_recent; }
+    void setRecent(quint64 recent) { m_recent = recent; }
 
 Q_SIGNALS:
     void changed();
@@ -52,6 +64,8 @@ private:
     State m_state;
     State m_pending;
     bool m_ready = false;
+    int m_id;
+    quint64 m_recent = 0;
 };
 
 class ToplevelManager : public QWaylandClientExtensionTemplate<ToplevelManager>,
@@ -87,6 +101,7 @@ public:
         MinimizedRole,
         MaximizedRole,
         FullscreenRole,
+        IdRole,
     };
     Q_ENUM(Role)
 
@@ -103,19 +118,32 @@ public:
     // Brings the window forward (and out of minimised) and gives it focus.
     Q_INVOKABLE void activate(int row);
     Q_INVOKABLE void minimize(int row);
+    // Asks the app to close the window; it may ask first, to save work.
     Q_INVOKABLE void close(int row);
+    // The same, for the window with this ID.
+    Q_INVOKABLE void activateWindow(int id);
+    Q_INVOKABLE void closeWindow(int id);
+    // The windows, most recently active first (recentOrder): for each its
+    // id, appId, title, activated and minimized.
+    Q_INVOKABLE QVariantList recent() const;
 
 Q_SIGNALS:
     void availableChanged();
     void countChanged();
+    // A window opened, closed or changed.
+    void windowsChanged();
 
 private:
     explicit Windows(QObject *parent = nullptr);
     void add(ToplevelHandle *handle);
     void remove(ToplevelHandle *handle);
+    void noteActive(ToplevelHandle *handle);
+    qsizetype rowOf(int id) const;
     void log() const;
 
     ToplevelManager *m_manager;
     // Windows that have had their first done event, oldest first.
     QList<ToplevelHandle *> m_windows;
+    // Goes up each time the shell sees a window become active.
+    quint64 m_clock = 0;
 };

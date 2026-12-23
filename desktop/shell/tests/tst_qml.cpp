@@ -1,8 +1,10 @@
-// The home screen and search driven with the mouse and the keyboard, off
-// screen: tests/qml/tst_*.qml (Qt Quick Test). The setup gives them apps of
-// their own before Apps first reads any: .desktop files in a temporary
-// folder that XDG_DATA_DIRS names, and a home of their own for the saved
-// layout. The apps run `true`, with no systemd scope.
+// The shell's panels driven with the mouse and the keyboard, off screen:
+// tests/qml/tst_*.qml (Qt Quick Test). The setup gives them apps of their
+// own before Apps first reads any: .desktop files in a temporary folder that
+// XDG_DATA_DIRS names, and a home of their own for the saved layout and
+// state. The apps run `true`, with no systemd scope. No session bus: the
+// notification server must not take the name from the desktop running the
+// tests.
 #include <QDir>
 #include <QFile>
 #include <QTemporaryDir>
@@ -23,6 +25,8 @@ public Q_SLOTS:
         qputenv("XDG_CONFIG_HOME", (root + u"/home/config"_s).toUtf8());
         qputenv("XDG_CONFIG_DIRS", (root + u"/etc/xdg"_s).toUtf8());
         qputenv("XDG_RUNTIME_DIR", root.toUtf8());
+        qputenv("XDG_STATE_HOME", (root + u"/home/state"_s).toUtf8());
+        qunsetenv("DBUS_SESSION_BUS_ADDRESS");
         qputenv("XDG_CURRENT_DESKTOP", "mFruit:wlroots");
         const QList<std::pair<const char *, const char *>> apps = {
             {"Alder", "Development;"}, {"Birch", "Graphics;Photography;"}, {"Cedar", "Graphics;Viewer;"},

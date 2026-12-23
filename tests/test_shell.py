@@ -1,5 +1,5 @@
-"""mfruit-shell's source: the status bar, the dock, the home screen and
-search. The C++ and the QML have their own tests (desktop/shell/tests/, run
+"""mfruit-shell's source: the status bar, the dock, the home screen,
+search, the app switcher, Control Centre and notifications. The C++ and the QML have their own tests (desktop/shell/tests/, run
 by the package build) and the whole shell runs in labwc in
 tests/test_session_dpkg.py; this checks what holds the pieces together."""
 
@@ -63,13 +63,19 @@ def test_shell_conf_pins_what_the_code_pins_without_it():
     assert {"pcmanfm.desktop", "chromium.desktop", "lxterminal.desktop", "org.thonny.Thonny.desktop"} <= set(pinned)
 
 
-def test_status_bar_and_dock_use_glyphs_that_exist():
+def test_shell_uses_glyphs_that_exist():
     names = set(re.findall(r"^        (\w+): \{$", GLYPH.read_text(), re.M))
     used = set()
-    for qml in ("StatusBar.qml", "Dock.qml"):
-        for line in re.findall(r"^\s*name: (.+)$", (SHELL / qml).read_text(), re.M):
-            used |= set(re.findall(r'"(\w+)"', line))
-    assert used, "no glyphs found"
+    for path in SHELL.glob("*.qml"):
+        text = path.read_text()
+        # Glyph { name: ... } (StatusBar.qml picks one with expressions) ...
+        for block in re.findall(r"\bGlyph \{(.*?)\n\s*\}", text, re.S):
+            for line in re.findall(r"^\s*name: (.+)$", block, re.M):
+                used |= set(re.findall(r'"(\w+)"', line))
+        # ... and the components' glyph properties (ControlCentreTile,
+        # NotificationBanner, Slider).
+        used |= set(re.findall(r'^\s*(?:glyph|startGlyph|endGlyph): "(\w+)"$', text, re.M))
+    assert {"wifi", "bluetooth", "moon", "sun", "speakerSlash", "bell", "xmark"} <= used
     assert used <= names, used - names
 
 
@@ -90,7 +96,11 @@ def test_shell_surfaces_are_layer_surfaces():
     for qml, scope, layer in (("Background.qml", "mfruit-shell-background", "BackgroundLayer"),
                               ("StatusBar.qml", "mfruit-shell-status-bar", "TopLayer"),
                               ("Dock.qml", "mfruit-shell-dock", "TopLayer"),
-                              ("Search.qml", "mfruit-shell-search", "OverlayLayer")):
+                              ("Search.qml", "mfruit-shell-search", "OverlayLayer"),
+                              ("Switcher.qml", "mfruit-shell-switcher", "OverlayLayer"),
+                              ("ControlCentre.qml", "mfruit-shell-control-centre", "OverlayLayer"),
+                              ("NotificationCentre.qml", "mfruit-shell-notification-centre", "OverlayLayer"),
+                              ("Banners.qml", "mfruit-shell-banners", "OverlayLayer")):
         text = (SHELL / qml).read_text()
         assert text.split("{", 1)[0].rstrip().endswith("ShellWindow"), qml
         assert f'scope: "{scope}"' in text and f"layer: ShellWindow.{layer}" in text, qml
@@ -99,9 +109,15 @@ def test_shell_surfaces_are_layer_surfaces():
     assert "exclusiveZone: dockHeight" in (SHELL / "Dock.qml").read_text()
     # Search is over everything and takes the keyboard while it shows; the
     # background takes it only on demand (renaming a folder).
-    search = (SHELL / "Search.qml").read_text()
-    assert "keyboard: ShellWindow.ExclusiveKeyboard" in search and "exclusiveZone: -1" in search
-    assert "visible: false" in search
+    for qml in ("Search.qml", "Switcher.qml", "ControlCentre.qml", "NotificationCentre.qml"):
+        text = (SHELL / qml).read_text()
+        assert "keyboard: ShellWindow.ExclusiveKeyboard" in text and "exclusiveZone: -1" in text, qml
+        assert "visible: false" in text, qml
+    # Banners sit under the status bar, over apps, and leave the keyboard to
+    # them; they are there only while there is one to show.
+    banners = (SHELL / "Banners.qml").read_text()
+    assert "edges: ShellWindow.TopEdge\n" in banners and "exclusiveZone: 0" in banners
+    assert "keyboard: ShellWindow.NoKeyboard" in banners and "visible: list.count > 0" in banners
     background = (SHELL / "Background.qml").read_text()
     assert "ShellWindow.OnDemandKeyboard" in background and "ExclusiveKeyboard" not in background
     for qml in ("StatusBar.qml", "Dock.qml"):
@@ -112,16 +128,18 @@ def test_shell_surfaces_are_layer_surfaces():
     assert "LayerShell.Window.keyboardInteractivity: keyboard" in window
 
 
-def test_super_key_calls_the_shells_service():
-    # labwc's keybind (mfruitos-session) names the service, object, interface
+def test_keys_call_the_shells_service():
+    # labwc's keybinds (mfruitos-session) name the service, object, interface
     # and method that ShellService exports.
     rc = ET.parse(REPO / "desktop" / "session" / "labwc" / "rc.xml").getroot()
     binds = {k.get("key"): k for k in rc.find("keyboard").findall("keybind")}
     service = (SHELL / "src" / "shellservice.cpp").read_text() + (SHELL / "src" / "shellservice.h").read_text()
-    for key in ("Super_L", "Super_R"):
+    methods = {}
+    for key in ("Super_L", "Super_R", "A-Tab", "A-S-Tab", "W-s", "W-n"):
         bind = binds[key]
-        # On release, and so not when Super was half of a shortcut.
-        assert bind.get("onRelease") == "yes", key
+        # Super on its own on release, and so not when Super was half of a
+        # shortcut; the others on press.
+        assert bind.get("onRelease") == ("yes" if key.startswith("Super") else None), key
         [action] = bind.findall("action")
         assert action.get("name") == "Execute"
         words = action.get("command").split()
@@ -130,6 +148,10 @@ def test_super_key_calls_the_shells_service():
         assert f'u"{name}"_s' in service and f'u"{path}"_s' in service, (name, path)
         assert f'Q_CLASSINFO("D-Bus Interface", "{interface}")' in service
         assert f"Q_SCRIPTABLE void {method}()" in service
+        methods[key] = method
+    assert methods == {"Super_L": "ToggleSearch", "Super_R": "ToggleSearch", "A-Tab": "NextWindow",
+                       "A-S-Tab": "PreviousWindow", "W-s": "ToggleControlCentre",
+                       "W-n": "ToggleNotifications"}
     assert [a.get("name") for a in binds["W-d"].findall("action")] == ["ToggleShowDesktop"]
 
 
@@ -150,13 +172,14 @@ def test_home_json_folders_name_real_categories():
 
 
 def test_qml_tests_run_offscreen_in_the_build():
-    for test in ("tst_home.qml", "tst_search.qml"):
-        assert (SHELL / "tests" / "qml" / test).exists(), test
+    for test in ("home", "search", "switcher", "controlcentre", "notifications"):
+        assert (SHELL / "tests" / "qml" / f"tst_{test}.qml").exists(), test
     assert "add_test(NAME qml COMMAND tst_qml)" in CMAKE
     assert "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" in CMAKE
-    for name in ("apps", "home"):
+    names = cmake_list(r"foreach\(name ([^)]*)\)")
+    assert names == ["apps", "home", "notifications", "controls"]
+    for name in names:
         assert (SHELL / "tests" / f"tst_{name}.cpp").exists(), name
-    assert "foreach(name apps home)" in CMAKE
 
 
 def test_apps_get_the_sessions_qt_settings_back():
@@ -184,7 +207,7 @@ def test_apps_start_in_scopes_of_their_own():
 def test_package_builds_the_shell_with_cmake():
     control = (PACKAGE / "debian" / "control").read_text()
     assert "Architecture: any" in control and "${shlibs:Depends}" in control
-    for build in ("cmake", "libpulse-dev", "qt6-base-dev", "qt6-declarative-dev", "qt6-wayland-dev",
+    for build in ("cmake", "libglib2.0-dev", "libpulse-dev", "qt6-base-dev", "qt6-declarative-dev", "qt6-wayland-dev",
                   "qt6-wayland-dev-tools", "qml6-module-org-kde-layershell", "qml6-module-qttest"):
         assert re.search(rf"^\s+{re.escape(build)},?$", control.split("\n\n", 1)[0], re.M), build
     rules = (PACKAGE / "debian" / "rules").read_text()

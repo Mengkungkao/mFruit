@@ -10,6 +10,8 @@ using namespace Qt::StringLiterals;
 ToplevelHandle::ToplevelHandle(struct ::zwlr_foreign_toplevel_handle_v1 *handle)
     : QtWayland::zwlr_foreign_toplevel_handle_v1(handle)
 {
+    static int lastId = 0;
+    m_id = ++lastId;
 }
 
 ToplevelHandle::~ToplevelHandle()
@@ -86,12 +88,14 @@ Windows::Windows(QObject *parent)
         auto *handle = new ToplevelHandle(h);
         handle->setParent(this);
         connect(handle, &ToplevelHandle::changed, this, [this, handle] {
+            noteActive(handle);
             const qsizetype row = m_windows.indexOf(handle);
             if (row < 0) {
                 add(handle);
                 return;
             }
             Q_EMIT dataChanged(index(int(row)), index(int(row)));
+            Q_EMIT windowsChanged();
             log();
         });
         connect(handle, &ToplevelHandle::closed, this, [this, handle] { remove(handle); });
@@ -123,7 +127,17 @@ void Windows::add(ToplevelHandle *handle)
     m_windows.append(handle);
     endInsertRows();
     Q_EMIT countChanged();
+    Q_EMIT windowsChanged();
     log();
+}
+
+void Windows::noteActive(ToplevelHandle *handle)
+{
+    // A window that becomes active goes first. One that is already first
+    // stays as it is: its title changing is no new activation.
+    if (!handle->state().activated || (handle->recent() > 0 && handle->recent() == m_clock))
+        return;
+    handle->setRecent(++m_clock);
 }
 
 void Windows::remove(ToplevelHandle *handle)
@@ -134,6 +148,7 @@ void Windows::remove(ToplevelHandle *handle)
         m_windows.removeAt(row);
         endRemoveRows();
         Q_EMIT countChanged();
+        Q_EMIT windowsChanged();
         log();
     }
     handle->deleteLater();
@@ -170,6 +185,7 @@ QVariant Windows::data(const QModelIndex &index, int role) const
     case MinimizedRole: return s.minimized;
     case MaximizedRole: return s.maximized;
     case FullscreenRole: return s.fullscreen;
+    case IdRole: return m_windows.at(index.row())->id();
     default: return {};
     }
 }
@@ -183,6 +199,7 @@ QHash<int, QByteArray> Windows::roleNames() const
         {MinimizedRole, "minimized"},
         {MaximizedRole, "maximized"},
         {FullscreenRole, "fullscreen"},
+        {IdRole, "windowId"},
     };
 }
 
@@ -214,4 +231,44 @@ void Windows::close(int row)
 {
     if (row >= 0 && row < m_windows.size())
         m_windows.at(row)->QtWayland::zwlr_foreign_toplevel_handle_v1::close();
+}
+
+qsizetype Windows::rowOf(int id) const
+{
+    for (qsizetype row = 0; row < m_windows.size(); ++row) {
+        if (m_windows.at(row)->id() == id)
+            return row;
+    }
+    return -1;
+}
+
+void Windows::activateWindow(int id)
+{
+    activate(int(rowOf(id)));
+}
+
+void Windows::closeWindow(int id)
+{
+    close(int(rowOf(id)));
+}
+
+QVariantList Windows::recent() const
+{
+    QList<Recency> order;
+    order.reserve(m_windows.size());
+    for (const ToplevelHandle *w : m_windows)
+        order.append({w->id(), w->recent()});
+    QVariantList out;
+    for (int id : recentOrder(order)) {
+        const ToplevelHandle *w = m_windows.at(rowOf(id));
+        const auto &s = w->state();
+        out.append(QVariantMap{
+            {u"id"_s, id},
+            {u"appId"_s, s.appId},
+            {u"title"_s, s.title},
+            {u"activated"_s, s.activated},
+            {u"minimized"_s, s.minimized},
+        });
+    }
+    return out;
 }

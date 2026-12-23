@@ -1,9 +1,34 @@
 // The QML plugin of MFruit.Shell: the types registered from their headers,
-// and the image provider for app icons, which needs the engine.
+// and the image providers for app icons and notifications' pictures, which
+// need the engine.
 #include "iconprovider.h"
+#include "notifications.h"
 
 #include <QQmlEngine>
 #include <QQmlEngineExtensionPlugin>
+#include <QQuickImageProvider>
+
+// image://mfruitnotification/<id>/<serial>: the picture a notification
+// carried as image-data. The serial changes with each new picture, so QML
+// asks again.
+class NotificationImageProvider : public QQuickImageProvider
+{
+public:
+    NotificationImageProvider()
+        : QQuickImageProvider(QQuickImageProvider::Image)
+    {
+    }
+
+    QImage requestImage(const QString &id, QSize *size, const QSize &requestedSize) override
+    {
+        QImage image = Notifications::instance()->image(id.section(u'/', 0, 0).toUInt());
+        if (!image.isNull() && requestedSize.isValid())
+            image = image.scaled(requestedSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        if (size)
+            *size = image.size();
+        return image;
+    }
+};
 
 extern void qml_register_types_MFruit_Shell();
 Q_GHS_KEEP_REFERENCE(qml_register_types_MFruit_Shell)
@@ -25,6 +50,8 @@ public:
     {
         if (!engine->imageProvider(QStringLiteral("mfruiticon")))
             engine->addImageProvider(QStringLiteral("mfruiticon"), new IconProvider);
+        if (!engine->imageProvider(QStringLiteral("mfruitnotification")))
+            engine->addImageProvider(QStringLiteral("mfruitnotification"), new NotificationImageProvider);
     }
 };
 

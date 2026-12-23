@@ -1,3 +1,11 @@
+mfruitos-session (0.4) trixie; urgency=medium
+
+  * Alt+Tab and Alt+Shift+Tab call the shell's app switcher in place of
+    labwc's own; Super+S opens Control Centre and Super+N Notification
+    Centre.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 23 Dec 2026 18:00:00 +1100
+
 mfruitos-session (0.3) trixie; urgency=medium
 
   * The Super key on its own opens and closes the shell's app search;

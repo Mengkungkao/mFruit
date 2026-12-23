@@ -1,0 +1,138 @@
+// The app switcher's cards with the keyboard and the mouse: the apps' names
+// from their desktop files, Tab and the arrows move the choice round,
+// letting go of Alt, Enter or a tap choose, Escape cancels, and Q, the close
+// button or a swipe up close the chosen window.
+import QtQuick
+import QtTest
+import MFruit
+import "../.."
+
+Item {
+    width: 800
+    height: 500
+
+    SwitcherPanel {
+        id: panel
+
+        anchors.fill: parent
+        shown: true
+    }
+
+    TestCase {
+        name: "Switcher"
+        when: windowShown
+
+        SignalSpy {
+            id: chosen
+
+            target: panel
+            signalName: "chosen"
+        }
+        SignalSpy {
+            id: closing
+
+            target: panel
+            signalName: "closeRequested"
+        }
+        SignalSpy {
+            id: cancelled
+
+            target: panel
+            signalName: "cancelled"
+        }
+
+        function init() {
+            panel.windows = [{ id: 11, appId: "alder", title: "main.py", activated: true },
+                             { id: 12, appId: "birch", title: "Holiday photos", activated: false },
+                             { id: 13, appId: "org.example.Unknown", title: "Something", activated: false }];
+            panel.current = 1;
+            panel.forceActiveFocus();
+            chosen.clear();
+            closing.clear();
+            cancelled.clear();
+            waitForRendering(panel);
+        }
+
+        function card(index) {
+            const cards = findChild(panel, "switcherCards");
+            return cards.itemAtIndex(index);
+        }
+
+        function test_1_names_from_the_apps() {
+            compare(panel.count, 3);
+            compare(card(0).entry.name, "Alder");
+            compare(card(1).entry.name, "Birch");
+            // No desktop file: the app ID.
+            compare(card(2).entry.name, undefined);
+            verify(card(1).isCurrent);
+        }
+
+        function test_2_steps_go_round() {
+            panel.step(1);
+            compare(panel.current, 2);
+            panel.step(1);
+            compare(panel.current, 0);
+            panel.step(-1);
+            compare(panel.current, 2);
+        }
+
+        function test_3_keys() {
+            keyClick(Qt.Key_Tab);
+            compare(panel.current, 2);
+            keyClick(Qt.Key_Left);
+            keyClick(Qt.Key_Left);
+            compare(panel.current, 0);
+            keyClick(Qt.Key_Return);
+            compare(chosen.count, 1);
+            compare(chosen.signalArguments[0][0], 11);
+            keyClick(Qt.Key_Escape);
+            compare(cancelled.count, 1);
+        }
+
+        function test_4_letting_go_of_alt_chooses() {
+            keyPress(Qt.Key_Alt);
+            compare(chosen.count, 0);
+            keyRelease(Qt.Key_Alt);
+            compare(chosen.count, 1);
+            compare(chosen.signalArguments[0][0], 12);
+        }
+
+        function test_5_a_tap_chooses() {
+            const c = card(2);
+            mouseClick(c, c.width / 2, c.height / 2);
+            compare(panel.current, 2);
+            compare(chosen.count, 1);
+            compare(chosen.signalArguments[0][0], 13);
+        }
+
+        function test_6_close_the_chosen_window() {
+            keyClick(Qt.Key_Q);
+            compare(closing.count, 1);
+            compare(closing.signalArguments[0][0], 12);
+            const button = findChild(card(1), "closeButton");
+            verify(button.visible);
+            mouseClick(button, button.width / 2, button.height / 2);
+            compare(closing.count, 2);
+            compare(closing.signalArguments[1][0], 12);
+            // Only the chosen card has one.
+            verify(!findChild(card(0), "closeButton").visible);
+            compare(chosen.count, 0);
+        }
+
+        function test_7_swipe_up_closes() {
+            const c = card(0);
+            mouseDrag(c, c.width / 2, c.height / 2, 0, -120);
+            compare(closing.count, 1);
+            compare(closing.signalArguments[0][0], 11);
+            // A short one does not.
+            mouseDrag(c, c.width / 2, c.height / 2, 0, -20);
+            compare(closing.count, 1);
+        }
+
+        function test_8_a_tap_beside_the_cards_cancels() {
+            mouseClick(panel, 10, 10);
+            compare(cancelled.count, 1);
+            compare(chosen.count, 0);
+        }
+    }
+}

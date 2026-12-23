@@ -4,6 +4,7 @@
 
 #include <QDBusMetaType>
 #include <QDBusServiceWatcher>
+#include <QDBusVariant>
 #include <QMap>
 
 using namespace Qt::StringLiterals;
@@ -127,4 +128,21 @@ void Bluetooth::update()
     qCDebug(lcStatus).noquote() << "bluetooth:" << (available ? (powered ? u"on"_s : u"off"_s) : u"unavailable"_s)
                                 << "connected" << connected;
     Q_EMIT changed();
+}
+
+void Bluetooth::setPowered(bool powered)
+{
+    qCDebug(lcControl) << "control centre: bluetooth" << (powered ? "on" : "off");
+    for (auto it = m_adapters.cbegin(); it != m_adapters.cend(); ++it) {
+        QDBusMessage message = QDBusMessage::createMethodCall(service, it.key(), dbus::propertiesInterface, u"Set"_s);
+        message << adapterInterface << u"Powered"_s << QVariant::fromValue(QDBusVariant(powered));
+        auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message), this);
+        connect(watcher, &QDBusPendingCallWatcher::finished, this, [watcher, powered, path = it.key()] {
+            watcher->deleteLater();
+            const QDBusPendingReply<> reply = *watcher;
+            if (reply.isError())
+                qCWarning(lcControl).noquote() << "BlueZ did not turn" << path << (powered ? "on:" : "off:")
+                                               << reply.error().message();
+        });
+    }
 }

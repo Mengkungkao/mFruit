@@ -1,3 +1,27 @@
+mfruitos-shell (0.4) trixie; urgency=medium
+
+  * An app switcher for Alt+Tab: cards for the windows, most recently used
+    first; letting go of Alt brings the chosen one forward. Q, the close
+    button or a swipe up close a window. NextWindow and PreviousWindow on
+    org.mfruitos.Shell open it and move along.
+  * Control Centre: Wi-Fi (NetworkManager), Bluetooth (BlueZ), Dark Mode,
+    Do Not Disturb, the volume and mute, and Log Out, Restart and Shut Down
+    (systemd-logind), which ask first. Dark Mode sets GNOME's color-scheme
+    and gtk-theme (mFruit or mFruit-Dark) in GSettings and the labwc theme
+    in ~/.config/labwc/rc.xml, so apps and title bars follow.
+  * A notification server, org.freedesktop.Notifications: banners under the
+    status bar and Notification Centre with the ones that came, actions,
+    Do Not Disturb (kept in ~/.local/state/mfruitos/shell.ini).
+  * The status bar opens Notification Centre (left) and Control Centre
+    (right) and shows Do Not Disturb and notifications not yet seen.
+  * The blurred wallpaper under the materials follows light and dark.
+  * Builds against GIO (libglib2.0-dev) for GSettings; recommends
+    gsettings-desktop-schemas and suggests libnotify-bin (notify-send).
+  * Tests: tst_notifications, tst_controls and Qt Quick tests of the
+    switcher, Control Centre and Notification Centre.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 23 Dec 2026 18:00:00 +1100
+
 mfruitos-shell (0.3) trixie; urgency=medium
 
   * A home screen on the first screen's background: the installed apps on

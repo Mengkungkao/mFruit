@@ -1,8 +1,12 @@
-// The status bar along the top of one screen: the time on the left; Wi-Fi or
-// a wired network, Bluetooth, the volume and the power on the right. It
-// keeps maximised apps below it (its exclusive zone) and sits on the top
-// layer, over them. The values come from the MFruit.Shell singletons, which
-// follow D-Bus signals and the sound server's events.
+// The status bar along the top of one screen: the time on the left, with a
+// dot when notifications have come that nobody has seen; Do Not Disturb,
+// Wi-Fi or a wired network, Bluetooth, the volume and the power on the
+// right. It keeps maximised apps below it (its exclusive zone) and sits on
+// the top layer, over them. The values come from the MFruit.Shell
+// singletons, which follow D-Bus signals and the sound server's events.
+//
+// A tap on its left half asks for Notification Centre, on its right half
+// for Control Centre.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -14,6 +18,9 @@ ShellWindow {
     required property date now
     readonly property int glyphSize: 16
 
+    signal notificationsRequested
+    signal controlCentreRequested
+
     scope: "mfruit-shell-status-bar"
     title: "mfruit-shell status bar"
     layer: ShellWindow.TopLayer
@@ -22,35 +29,38 @@ ShellWindow {
     width: Screen.width
     height: Theme.type.subheadline.lineHeight + 2 * Theme.space.xs
 
-    // The wallpaper, blurred once, under the material. Qt Quick's software
-    // renderer cannot blur: it gets the material's plain colour.
-    Wallpaper {
-        id: wallpaper
-
-        width: Screen.width
-        height: Screen.height
-        visible: false
-    }
-
-    Loader {
-        id: blur
-
-        // Once the window draws, and not with the software renderer. The
-        // Loader asks: GraphicsInfo is attached to items, not windows.
-        active: GraphicsInfo.api !== GraphicsInfo.Unknown && GraphicsInfo.api !== GraphicsInfo.Software
-        sourceComponent: BlurredBackdrop {
-            source: wallpaper
-        }
+    // The wallpaper, blurred once, under the material.
+    ShellBackdrop {
+        id: blurred
     }
 
     MaterialRect {
         anchors.fill: parent
         radius: 0
         material: Theme.material.thin
-        backdrop: blur.item ? (blur.item as BlurredBackdrop).texture : null
+        backdrop: blurred.texture
+    }
+
+    // The two halves, for taps. MouseAreas under the rest, which takes none.
+    MouseArea {
+        objectName: "notificationsArea"
+
+        width: parent.width / 2
+        height: parent.height
+        onClicked: root.notificationsRequested()
+    }
+    MouseArea {
+        objectName: "controlCentreArea"
+
+        x: parent.width / 2
+        width: parent.width - x
+        height: parent.height
+        onClicked: root.controlCentreRequested()
     }
 
     Label {
+        id: clock
+
         anchors.left: parent.left
         anchors.leftMargin: Theme.space.md
         anchors.verticalCenter: parent.verticalCenter
@@ -60,6 +70,21 @@ ShellWindow {
         text: Qt.formatTime(root.now, Qt.locale().timeFormat(Locale.ShortFormat).replace(/[:.]ss?/, ""))
     }
 
+    // Notifications nobody has seen yet.
+    Rectangle {
+        anchors.left: clock.right
+        anchors.leftMargin: Theme.space.xs
+        anchors.verticalCenter: parent.verticalCenter
+        width: 7
+        height: 7
+        radius: Theme.radius.pill
+        color: Theme.color.accent
+        visible: Notifications.unread > 0
+
+        Accessible.role: Accessible.Indicator
+        Accessible.name: qsTr("%n new notification(s)", "", Notifications.unread)
+    }
+
     Row {
         id: icons
 
@@ -67,6 +92,16 @@ ShellWindow {
         anchors.rightMargin: Theme.space.md
         anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.space.xs
+
+        Glyph {
+            name: "moon"
+            size: root.glyphSize
+            color: Theme.color.label
+            visible: Notifications.doNotDisturb
+
+            Accessible.role: Accessible.Indicator
+            Accessible.name: qsTr("Do Not Disturb")
+        }
 
         // Wi-Fi: the arcs the signal reaches, over a faint full wifi.
         Item {

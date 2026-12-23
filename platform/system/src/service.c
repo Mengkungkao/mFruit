@@ -1,0 +1,627 @@
+#include "service.h"
+
+#include "authority.h"
+#include "resources.h"
+#include "restart.h"
+#include "settings.h"
+#include "timezone.h"
+
+#include <string.h>
+
+#define PROPERTIES "org.freedesktop.DBus.Properties"
+
+struct SystemService {
+  GDBusConnection *bus;
+  SystemConfig *config;
+  SystemRestart *restart;
+  GDBusInterfaceInfo *infos[3];  /* NULL-ended */
+  guint registrations[2];
+  GMutex changing;               /* one change at a time */
+  guint busy;                    /* calls not yet answered */
+  guint idle_seconds;
+  guint idle;
+  GSourceFunc on_idle;
+  gpointer on_idle_data;
+};
+
+static const char *const INTERFACES[] = { SYSTEM_SETTINGS, SYSTEM_POWER };
+
+/* The interfaces ---------------------------------------------------------------- */
+
+GDBusInterfaceInfo *
+system_interface_from_xml (const char *xml, const char *name, GError **error)
+{
+  g_autoptr (GDBusNodeInfo) node = g_dbus_node_info_new_for_xml (xml, error);
+  if (node == NULL)
+    return NULL;
+  GDBusInterfaceInfo *info = g_dbus_node_info_lookup_interface (node, name);
+  if (info == NULL)
+    {
+      g_set_error (error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "%s.xml has no interface %s", name, name);
+      return NULL;
+    }
+  g_dbus_interface_info_cache_build (info);
+  return g_dbus_interface_info_ref (info);
+}
+
+GDBusInterfaceInfo *
+system_interface_info (const char *name, GError **error)
+{
+  g_autofree char *path = g_strdup_printf ("/org/mfruitos/system/%s.xml", name);
+  g_autoptr (GBytes) xml = g_resource_lookup_data (system_get_resource (), path, G_RESOURCE_LOOKUP_FLAGS_NONE,
+                                                   error);
+  if (xml == NULL)
+    return NULL;
+  /* Resource data ends with a NUL. */
+  return system_interface_from_xml (g_bytes_get_data (xml, NULL), name, error);
+}
+
+static GStrv
+members_of (GDBusInterfaceInfo * const *infos, gboolean methods)
+{
+  g_autoptr (GStrvBuilder) members = g_strv_builder_new ();
+  for (GDBusInterfaceInfo * const *info = infos; *info != NULL; info++)
+    if (methods)
+      for (GDBusMethodInfo **m = (*info)->methods; m != NULL && *m != NULL; m++)
+        g_strv_builder_take (members, g_strdup_printf ("%s.%s", (*info)->name, (*m)->name));
+    else
+      for (GDBusPropertyInfo **p = (*info)->properties; p != NULL && *p != NULL; p++)
+        g_strv_builder_take (members, g_strdup_printf ("%s.%s", (*info)->name, (*p)->name));
+  return g_strv_builder_end (members);
+}
+
+static void
+differences (GString *problems, const char *what, const char * const *declared, const char * const *handled)
+{
+  for (const char * const *m = declared; *m != NULL; m++)
+    if (!g_strv_contains (handled, *m))
+      g_string_append_printf (problems, "%sno handler for the %s %s", problems->len > 0 ? "; " : "", what, *m);
+  for (const char * const *m = handled; *m != NULL; m++)
+    if (!g_strv_contains (declared, *m))
+      g_string_append_printf (problems, "%sa handler for %s, which is not in the %ss of the XML",
+                              problems->len > 0 ? "; " : "", *m, what);
+}
+
+gboolean
+system_check_handlers (GDBusInterfaceInfo * const *infos, const char * const *methods,
+                       const char * const *properties, GError **error)
+{
+  g_auto (GStrv) declared_methods = members_of (infos, TRUE);
+  g_auto (GStrv) declared_properties = members_of (infos, FALSE);
+  g_autoptr (GString) problems = g_string_new (NULL);
+  differences (problems, "method", (const char * const *) declared_methods, methods);
+  differences (problems, "property", (const char * const *) declared_properties, properties);
+  if (problems->len == 0)
+    return TRUE;
+  g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, problems->str);
+  return FALSE;
+}
+
+/* Calls: each counts until it is answered; with none, the service may end. */
+
+static gboolean
+idle_reached (gpointer data)
+{
+  SystemService *service = data;
+  service->idle = 0;
+  return service->on_idle (service->on_idle_data);
+}
+
+static void
+begin (SystemService *service)
+{
+  service->busy++;
+  g_clear_handle_id (&service->idle, g_source_remove);
+}
+
+static void
+end (SystemService *service)
+{
+  if (--service->busy == 0 && service->idle_seconds > 0 && service->on_idle != NULL)
+    service->idle = g_timeout_add_seconds (service->idle_seconds, idle_reached, service);
+}
+
+static void
+reply (SystemService *service, GDBusMethodInvocation *invocation, GVariant *value)
+{
+  g_dbus_method_invocation_return_value (invocation, value);
+  end (service);
+}
+
+static void
+reply_error (SystemService *service, GDBusMethodInvocation *invocation, const GError *error)
+{
+  g_dbus_method_invocation_return_dbus_error (invocation, system_error_dbus_name (error), error->message);
+  end (service);
+}
+
+static void
+emit (SystemService *service, const char *interface, const char *signal, GVariant *parameters)
+{
+  g_autoptr (GError) error = NULL;
+  if (!g_dbus_connection_emit_signal (service->bus, NULL, SYSTEM_OBJECT_PATH, interface, signal, parameters,
+                                      &error))
+    g_warning ("cannot send %s.%s: %s", interface, signal, error->message);
+}
+
+typedef struct Gathering Gathering;
+
+typedef struct {
+  SystemService *service;
+  GDBusMethodInvocation *invocation;
+  Gathering *gathering;
+  const SystemSetting *setting;
+  GVariant *value;
+  SystemCaller *caller;
+  GVariant *before;
+  GVariant *after;
+  const char *method;
+} Call;
+
+static Call *
+call_new (SystemService *service, GDBusMethodInvocation *invocation)
+{
+  Call *call = g_new0 (Call, 1);
+  call->service = service;
+  call->invocation = invocation;
+  return call;
+}
+
+static void
+call_free (Call *call)
+{
+  g_clear_pointer (&call->value, g_variant_unref);
+  g_clear_pointer (&call->caller, system_caller_free);
+  g_clear_pointer (&call->before, g_variant_unref);
+  g_clear_pointer (&call->after, g_variant_unref);
+  g_free (call);
+}
+
+static const SystemSetting *
+find_setting (const char *name, GError **error)
+{
+  const SystemSetting *setting = system_setting_find (name);
+  if (setting == NULL)
+    g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_INVALID, "no setting named '%s'", name);
+  return setting;
+}
+
+static const char *
+who (const SystemCaller *caller)
+{
+  return caller->user != NULL ? caller->user : caller->uid == 0 ? "root" : "an unknown user";
+}
+
+/* Settings: reading ------------------------------------------------------------- */
+
+static void
+read_thread (GTask *task, gpointer source, gpointer data, GCancellable *cancellable)
+{
+  Call *call = data;
+  GError *error = NULL;
+  GVariant *value = system_setting_read (call->service->config, call->setting, &error);
+  if (value != NULL)
+    g_task_return_pointer (task, value, (GDestroyNotify) g_variant_unref);
+  else
+    g_task_return_error (task, error);
+}
+
+static void
+run_read (Call *call, GAsyncReadyCallback done)
+{
+  GTask *task = g_task_new (NULL, NULL, done, call);
+  g_task_set_task_data (task, call, NULL);
+  g_task_run_in_thread (task, read_thread);
+  g_object_unref (task);
+}
+
+static void
+got_setting (GObject *source, GAsyncResult *result, gpointer data)
+{
+  Call *call = data;
+  g_autoptr (GError) error = NULL;
+  g_autoptr (GVariant) value = g_task_propagate_pointer (G_TASK (result), &error);
+  if (value != NULL)
+    reply (call->service, call->invocation, g_variant_new ("(v)", value));
+  else
+    reply_error (call->service, call->invocation, error);
+  call_free (call);
+}
+
+static void
+get_setting (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation)
+{
+  const char *name;
+  g_variant_get (parameters, "(&s)", &name);
+  g_autoptr (GError) error = NULL;
+  const SystemSetting *setting = find_setting (name, &error);
+  if (setting == NULL)
+    {
+      reply_error (service, invocation, error);
+      return;
+    }
+  Call *call = call_new (service, invocation);
+  call->setting = setting;
+  run_read (call, got_setting);
+}
+
+/* GetAll reads every setting at once: raspi-config takes a moment for each. */
+struct Gathering {
+  SystemService *service;
+  GDBusMethodInvocation *invocation;
+  GVariantDict values;
+  GHashTable *errors;
+  guint pending;
+};
+
+static void
+got_one (GObject *source, GAsyncResult *result, gpointer data)
+{
+  Call *call = data;
+  Gathering *gathering = call->gathering;
+  g_autoptr (GError) error = NULL;
+  g_autoptr (GVariant) value = g_task_propagate_pointer (G_TASK (result), &error);
+  if (value != NULL)
+    g_variant_dict_insert_value (&gathering->values, call->setting->name, value);
+  else
+    g_hash_table_insert (gathering->errors, (char *) call->setting->name, g_strdup (error->message));
+  call_free (call);
+  if (--gathering->pending > 0)
+    return;
+
+  GVariantBuilder errors;
+  g_variant_builder_init (&errors, G_VARIANT_TYPE ("a{ss}"));
+  GHashTableIter iter;
+  gpointer name, message;
+  g_hash_table_iter_init (&iter, gathering->errors);
+  while (g_hash_table_iter_next (&iter, &name, &message))
+    g_variant_builder_add (&errors, "{ss}", name, message);
+  reply (gathering->service, gathering->invocation,
+         g_variant_new ("(@a{sv}a{ss})", g_variant_dict_end (&gathering->values), &errors));
+  g_hash_table_unref (gathering->errors);
+  g_free (gathering);
+}
+
+static void
+get_all (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation)
+{
+  Gathering *gathering = g_new0 (Gathering, 1);
+  gathering->service = service;
+  gathering->invocation = invocation;
+  g_variant_dict_init (&gathering->values, NULL);
+  gathering->errors = g_hash_table_new_full (g_str_hash, g_str_equal, NULL, g_free);
+  gsize n;
+  const SystemSetting *settings = system_settings (&n);
+  gathering->pending = n;
+  for (gsize i = 0; i < n; i++)
+    {
+      Call *call = call_new (service, NULL);
+      call->gathering = gathering;
+      call->setting = &settings[i];
+      run_read (call, got_one);
+    }
+}
+
+static void
+list_timezones (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation)
+{
+  g_autoptr (GError) error = NULL;
+  g_auto (GStrv) zones = system_timezones (service->config, &error);
+  if (zones == NULL)
+    {
+      g_autoptr (GError) failed = g_error_new (SYSTEM_ERROR, SYSTEM_ERROR_FAILED, "cannot read the time zones: %s",
+                                               error->message);
+      reply_error (service, invocation, failed);
+      return;
+    }
+  reply (service, invocation, g_variant_new ("(^as)", zones));
+}
+
+/* Settings: changing ------------------------------------------------------------- */
+
+static GVariant *
+restart_needed (SystemService *service)
+{
+  g_auto (GStrv) names = system_restart_names (service->restart);
+  return g_variant_new_strv ((const char * const *) names, -1);
+}
+
+static void
+write_thread (GTask *task, gpointer source, gpointer data, GCancellable *cancellable)
+{
+  Call *call = data;
+  GError *error = NULL;
+  g_mutex_lock (&call->service->changing);
+  gboolean done = system_setting_write (call->service->config, call->caller, call->setting, call->value,
+                                        &call->before, &call->after, &error);
+  g_mutex_unlock (&call->service->changing);
+  if (done)
+    g_task_return_boolean (task, TRUE);
+  else
+    g_task_return_error (task, error);
+}
+
+static void
+written (GObject *source, GAsyncResult *result, gpointer data)
+{
+  Call *call = data;
+  SystemService *service = call->service;
+  const SystemSetting *setting = call->setting;
+  g_autoptr (GError) error = NULL;
+  if (!g_task_propagate_boolean (G_TASK (result), &error))
+    {
+      g_warning ("cannot change %s, as %s asked: %s", setting->name, who (call->caller), error->message);
+      reply_error (service, call->invocation, error);
+      call_free (call);
+      return;
+    }
+
+  if (!g_variant_equal (call->before, call->after))
+    {
+      g_autofree char *before = system_setting_show (call->before);
+      g_autofree char *after = system_setting_show (call->after);
+      g_message ("%s: %s -> %s, as %s asked", setting->name, before, after, who (call->caller));
+    }
+  if (setting->restart && system_restart_note (service->restart, setting->name, call->before, call->after))
+    {
+      GVariantBuilder changed;
+      g_variant_builder_init (&changed, G_VARIANT_TYPE_VARDICT);
+      g_variant_builder_add (&changed, "{sv}", "RestartNeeded", restart_needed (service));
+      emit (service, PROPERTIES, "PropertiesChanged",
+            g_variant_new ("(sa{sv}^as)", SYSTEM_POWER, &changed, (const char * const[]) { NULL }));
+    }
+  if (!g_variant_equal (call->before, call->after))
+    {
+      GVariantBuilder values;
+      g_variant_builder_init (&values, G_VARIANT_TYPE_VARDICT);
+      g_variant_builder_add (&values, "{sv}", setting->name, call->after);
+      emit (service, SYSTEM_SETTINGS, "Changed", g_variant_new ("(a{sv})", &values));
+    }
+  reply (service, call->invocation, g_variant_new ("(b)", system_restart_needs (service->restart, setting->name)));
+  call_free (call);
+}
+
+static void
+authorized_to_set (GObject *source, GAsyncResult *result, gpointer data)
+{
+  Call *call = data;
+  g_autoptr (GError) error = NULL;
+  call->caller = system_authorize_finish (result, &error);
+  if (call->caller == NULL)
+    {
+      g_info ("not changing %s: %s", call->setting->name, error->message);
+      reply_error (call->service, call->invocation, error);
+      call_free (call);
+      return;
+    }
+  GTask *task = g_task_new (NULL, NULL, written, call);
+  g_task_set_task_data (task, call, NULL);
+  g_task_run_in_thread (task, write_thread);
+  g_object_unref (task);
+}
+
+static void
+set_setting (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation)
+{
+  const char *name;
+  g_autoptr (GVariant) value = NULL;
+  g_variant_get (parameters, "(&sv)", &name, &value);
+  g_autoptr (GError) error = NULL;
+  const SystemSetting *setting = find_setting (name, &error);
+  /* The value is checked before anyone is asked for a password. */
+  g_autoptr (GVariant) checked = setting != NULL ? system_setting_check (service->config, setting, value, &error)
+                                                 : NULL;
+  if (checked == NULL)
+    {
+      reply_error (service, invocation, error);
+      return;
+    }
+  Call *call = call_new (service, invocation);
+  call->setting = setting;
+  call->value = g_steal_pointer (&checked);
+  system_authorize_async (service->bus, invocation, setting->action, authorized_to_set, call);
+}
+
+/* Power ------------------------------------------------------------------------------- */
+
+static void
+logind_answered (GObject *source, GAsyncResult *result, gpointer data)
+{
+  Call *call = data;
+  g_autoptr (GError) error = NULL;
+  g_autoptr (GVariant) answer = g_dbus_connection_call_finish (G_DBUS_CONNECTION (source), result, &error);
+  if (answer != NULL)
+    reply (call->service, call->invocation, NULL);
+  else
+    {
+      g_dbus_error_strip_remote_error (error);
+      g_autoptr (GError) failed = g_error_new (SYSTEM_ERROR, SYSTEM_ERROR_FAILED, "systemd-logind refused: %s",
+                                               error->message);
+      g_warning ("%s, as %s asked: %s", call->method, who (call->caller), failed->message);
+      reply_error (call->service, call->invocation, failed);
+    }
+  call_free (call);
+}
+
+static void
+authorized_power (GObject *source, GAsyncResult *result, gpointer data)
+{
+  Call *call = data;
+  g_autoptr (GError) error = NULL;
+  call->caller = system_authorize_finish (result, &error);
+  if (call->caller == NULL)
+    {
+      g_info ("not doing %s: %s", call->method, error->message);
+      reply_error (call->service, call->invocation, error);
+      call_free (call);
+      return;
+    }
+  g_message ("%s, as %s asked", g_str_equal (call->method, "Reboot") ? "restarting" : "shutting down",
+             who (call->caller));
+  /* As root, which logind allows; not interactive: polkit has decided. */
+  g_dbus_connection_call (call->service->bus, "org.freedesktop.login1", "/org/freedesktop/login1",
+                          "org.freedesktop.login1.Manager", call->method, g_variant_new ("(b)", FALSE), NULL,
+                          G_DBUS_CALL_FLAGS_NONE, -1, NULL, logind_answered, call);
+}
+
+static void
+power (SystemService *service, GDBusMethodInvocation *invocation, const char *method)
+{
+  Call *call = call_new (service, invocation);
+  call->method = method;
+  system_authorize_async (service->bus, invocation, SYSTEM_ACTION "power", authorized_power, call);
+}
+
+static void
+reboot (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation)
+{
+  power (service, invocation, "Reboot");
+}
+
+static void
+power_off (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation)
+{
+  power (service, invocation, "PowerOff");
+}
+
+/* D-Bus ------------------------------------------------------------------------------ */
+
+typedef void (*Handler) (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation);
+
+static const struct {
+  const char *interface;
+  const char *name;
+  Handler handler;
+} METHODS[] = {
+  { SYSTEM_SETTINGS, "GetAll", get_all },
+  { SYSTEM_SETTINGS, "Get", get_setting },
+  { SYSTEM_SETTINGS, "Set", set_setting },
+  { SYSTEM_SETTINGS, "ListTimezones", list_timezones },
+  { SYSTEM_POWER, "Reboot", reboot },
+  { SYSTEM_POWER, "PowerOff", power_off },
+};
+
+static const struct {
+  const char *interface;
+  const char *name;
+  GVariant *(*get) (SystemService *service);
+} PROPERTIES_HANDLED[] = {
+  { SYSTEM_POWER, "RestartNeeded", restart_needed },
+};
+
+GStrv
+system_service_methods (void)
+{
+  g_autoptr (GStrvBuilder) names = g_strv_builder_new ();
+  for (guint i = 0; i < G_N_ELEMENTS (METHODS); i++)
+    g_strv_builder_take (names, g_strdup_printf ("%s.%s", METHODS[i].interface, METHODS[i].name));
+  return g_strv_builder_end (names);
+}
+
+GStrv
+system_service_properties (void)
+{
+  g_autoptr (GStrvBuilder) names = g_strv_builder_new ();
+  for (guint i = 0; i < G_N_ELEMENTS (PROPERTIES_HANDLED); i++)
+    g_strv_builder_take (names, g_strdup_printf ("%s.%s", PROPERTIES_HANDLED[i].interface,
+                                                 PROPERTIES_HANDLED[i].name));
+  return g_strv_builder_end (names);
+}
+
+static void
+method_call (GDBusConnection *bus, const char *sender, const char *path, const char *interface,
+             const char *method, GVariant *parameters, GDBusMethodInvocation *invocation, gpointer data)
+{
+  SystemService *service = data;
+  begin (service);
+  for (guint i = 0; i < G_N_ELEMENTS (METHODS); i++)
+    if (g_str_equal (METHODS[i].interface, interface) && g_str_equal (METHODS[i].name, method))
+      {
+        METHODS[i].handler (service, parameters, invocation);
+        return;
+      }
+  g_autofree char *message = g_strdup_printf ("no method %s", method);
+  g_dbus_method_invocation_return_dbus_error (invocation, "org.freedesktop.DBus.Error.UnknownMethod", message);
+  end (service);
+}
+
+static GVariant *
+get_property (GDBusConnection *bus, const char *sender, const char *path, const char *interface,
+              const char *name, GError **error, gpointer data)
+{
+  for (guint i = 0; i < G_N_ELEMENTS (PROPERTIES_HANDLED); i++)
+    if (g_str_equal (PROPERTIES_HANDLED[i].interface, interface) && g_str_equal (PROPERTIES_HANDLED[i].name, name))
+      return PROPERTIES_HANDLED[i].get (data);
+  g_set_error (error, G_DBUS_ERROR, G_DBUS_ERROR_UNKNOWN_PROPERTY, "no property %s", name);
+  return NULL;
+}
+
+static const GDBusInterfaceVTable VTABLE = { method_call, get_property, NULL, { 0 } };
+
+/* The service ----------------------------------------------------------------------- */
+
+SystemService *
+system_service_new (GDBusConnection *bus, SystemConfig *config, guint idle_seconds, GSourceFunc on_idle,
+                    gpointer data, GError **error)
+{
+  g_autoptr (SystemService) service = g_new0 (SystemService, 1);
+  service->bus = g_object_ref (bus);
+  service->config = config;
+  g_mutex_init (&service->changing);
+  service->idle_seconds = idle_seconds;
+  service->on_idle = on_idle;
+  service->on_idle_data = data;
+  for (guint i = 0; i < G_N_ELEMENTS (INTERFACES); i++)
+    if ((service->infos[i] = system_interface_info (INTERFACES[i], error)) == NULL)
+      return NULL;
+  /* The XML files are the interface: the handlers must match them. */
+  g_auto (GStrv) methods = system_service_methods ();
+  g_auto (GStrv) properties = system_service_properties ();
+  if (!system_check_handlers (service->infos, (const char * const *) methods, (const char * const *) properties,
+                              error))
+    return NULL;
+
+  service->restart = system_restart_new (config->restart_file);
+  for (guint i = 0; i < G_N_ELEMENTS (INTERFACES); i++)
+    {
+      service->registrations[i] = g_dbus_connection_register_object (bus, SYSTEM_OBJECT_PATH, service->infos[i],
+                                                                     &VTABLE, service, NULL, error);
+      if (service->registrations[i] == 0)
+        return NULL;
+    }
+  /* Started by D-Bus for a call, which comes next; or by hand. */
+  begin (service);
+  end (service);
+  return g_steal_pointer (&service);
+}
+
+guint
+system_service_busy (SystemService *service)
+{
+  return service->busy;
+}
+
+void
+system_service_free (SystemService *service)
+{
+  for (guint i = 0; i < G_N_ELEMENTS (service->registrations); i++)
+    if (service->registrations[i] != 0)
+      g_dbus_connection_unregister_object (service->bus, service->registrations[i]);
+  g_clear_handle_id (&service->idle, g_source_remove);
+  g_clear_pointer (&service->restart, system_restart_free);
+  g_clear_pointer (&service->config, system_config_free);
+  for (guint i = 0; service->infos[i] != NULL; i++)
+    g_dbus_interface_info_unref (service->infos[i]);
+  g_mutex_clear (&service->changing);
+  g_object_unref (service->bus);
+  g_free (service);
+}
+
+char *
+system_service_summary (SystemService *service)
+{
+  g_auto (GStrv) waiting = system_restart_names (service->restart);
+  g_autofree char *names = g_strjoinv (", ", waiting);
+  return g_strdup_printf ("raspi-config is %s; %s", service->config->raspi_config[0],
+                          *waiting != NULL ? names : "no change waits for a restart");
+}

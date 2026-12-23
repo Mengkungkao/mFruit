@@ -1,0 +1,274 @@
+"""mfruitos-system, installed with apt on Raspberry Pi OS Lite, on a real
+system bus with the real polkit and raspi-config: the task's check, that a
+user who is not an administrator gets a password prompt and an
+administrator succeeds.
+
+tests/session/run.sh runs this in a container made from the official image,
+as root, after tests/session/inside.sh has installed the packages. There is
+no systemd there: the test starts the system bus itself (dbus-daemon
+--system, with Raspberry Pi OS's configuration and the package's policy),
+and D-Bus starts polkitd and mfruitos-system, as root, through its launch
+helper. Two users are made: an administrator (in the group sudo) and a
+person who is not. The password prompt is pkttyagent's, polkit's agent for
+a terminal, in a terminal of the test's own (a pty), as someone working over
+SSH would see it.
+
+With no logind there is no session at the screen, so everyone counts as
+logged in from elsewhere: an administrator types their own password, which
+at the screen org.mfruitos.system1.rules lets them skip (tests/device/
+system.sh checks that on a Pi).
+"""
+
+import json
+import os
+import pty
+import select
+import shutil
+import signal
+import subprocess
+import textwrap
+import time
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parent.parent
+NAME = "org.mfruitos.System1"
+PATH = "/org/mfruitos/System1"
+SETTINGS = "org.mfruitos.System1.Settings"
+POWER = "org.mfruitos.System1.Power"
+SOCKET = Path("/run/dbus/system_bus_socket")
+ADMIN, ADMIN_PASSWORD = "mfruit-admin", "admin-Pa55word"
+PERSON, PERSON_PASSWORD = "mfruit-person", "person-Pa55word"
+
+pytestmark = [
+    pytest.mark.skipif(os.environ.get("MFRUITOS_SESSION_TEST") != "1",
+                       reason="needs the packages installed: run tests/session/run.sh"),
+    pytest.mark.skipif(os.environ.get("MFRUITOS_SESSION_TEST") == "1" and os.geteuid() != 0,
+                       reason="starts the system bus and makes users: needs root"),
+]
+
+
+def run(*args, **kw):
+    kw.setdefault("check", True)
+    return subprocess.run(args, capture_output=True, text=True, **kw)
+
+
+def test_files_and_dependencies():
+    files = set(run("dpkg", "-L", "mfruitos-system").stdout.split())
+    for path in ("/usr/libexec/mfruitos-system",
+                 "/usr/share/dbus-1/interfaces/org.mfruitos.System1.Settings.xml",
+                 "/usr/share/dbus-1/interfaces/org.mfruitos.System1.Power.xml",
+                 "/usr/share/dbus-1/system-services/org.mfruitos.System1.service",
+                 "/usr/share/dbus-1/system.d/org.mfruitos.System1.conf",
+                 "/usr/lib/systemd/system/mfruitos-system.service",
+                 "/usr/share/polkit-1/actions/org.mfruitos.system1.policy",
+                 "/usr/share/polkit-1/rules.d/org.mfruitos.system1.rules"):
+        assert path in files, path
+    assert Path("/usr/libexec/mfruitos-system").read_bytes()[:4] == b"\x7fELF"
+    depends = run("dpkg-query", "-W", "-f", "${Depends}", "mfruitos-system").stdout
+    for package in ("polkitd", "raspi-config", "libglib2.0-0"):
+        assert package in depends, depends
+    assert "python" not in depends
+    assert run("/usr/libexec/mfruitos-system", "--version").stdout.strip() == "mfruitos-system 0.1"
+    # polkit knows the actions.
+    actions = run("pkaction").stdout.split()
+    for action in ("set-hostname", "set-timezone", "raspberry-pi", "power"):
+        assert f"org.mfruitos.system1.{action}" in actions, actions
+
+
+@pytest.fixture(scope="module")
+def system_bus():
+    """The system bus, as systemd's dbus.service would start it, with the
+    two users and Raspberry Pi OS's config.txt and cmdline.txt."""
+    for user, password, groups in ((ADMIN, ADMIN_PASSWORD, ["-G", "sudo"]), (PERSON, PERSON_PASSWORD, [])):
+        run("useradd", "--create-home", "--shell", "/bin/bash", *groups, user)
+        subprocess.run(["chpasswd"], input=f"{user}:{password}\n", text=True, check=True)
+    # The image's root file system has no boot partition; raspi-config
+    # writes I2C to config.txt there.
+    firmware = Path("/boot/firmware")
+    firmware.mkdir(parents=True, exist_ok=True)
+    for name in ("config.txt", "cmdline.txt"):
+        if not (firmware / name).exists():
+            shutil.copy(REPO / "tests" / "fixtures" / "pi-gen-trixie" / name, firmware / name)
+    SOCKET.parent.mkdir(parents=True, exist_ok=True)
+    SOCKET.unlink(missing_ok=True)
+    log = open(Path(os.environ.get("MFRUITOS_TEST_OUT", "/tmp")) / "system-bus.log", "w")
+    daemon = subprocess.Popen(["dbus-daemon", "--system", "--nofork", "--nopidfile"], stdout=log, stderr=log)
+    deadline = time.monotonic() + 10
+    while not SOCKET.exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert SOCKET.exists(), "the system bus did not start"
+    before = {"timezone": Path("/etc/timezone").read_text() if Path("/etc/timezone").exists() else None,
+              "localtime": os.readlink("/etc/localtime") if os.path.islink("/etc/localtime") else None}
+    yield daemon
+    # Put back what the tests changed.
+    if before["localtime"] is not None:
+        Path("/etc/localtime").unlink(missing_ok=True)
+        os.symlink(before["localtime"], "/etc/localtime")
+    if before["timezone"] is not None:
+        Path("/etc/timezone").write_text(before["timezone"])
+    for program in ("mfruitos-system", "polkitd", "pkttyagent"):
+        subprocess.run(["pkill", "-x", program])
+    daemon.terminate()
+    daemon.wait(10)
+    log.close()
+
+
+def busctl(*args, user=None, interactive=True, check=True):
+    """busctl --system call, as user (root by default), its reply as JSON;
+    or, with check False, the finished process."""
+    argv = ["busctl", "--system", "--json=short",
+            f"--allow-interactive-authorization={'yes' if interactive else 'no'}", "call", NAME, PATH, *args]
+    if user is not None:
+        argv = ["runuser", "-u", user, "--", *argv]
+    result = subprocess.run(argv, capture_output=True, text=True, timeout=120)
+    if not check:
+        return result
+    assert result.returncode == 0, (args, result.stderr)
+    return json.loads(result.stdout)["data"] if result.stdout.strip() else []
+
+
+# A terminal with polkit's agent in it: the shell registers pkttyagent for
+# itself, waits until it has, then becomes busctl, so that polkit finds the
+# agent for busctl's process.
+WITH_AGENT = textwrap.dedent("""
+    fifo=$(mktemp -u)
+    mkfifo "$fifo"
+    pkttyagent --process $$ --notify-fd 3 3>"$fifo" &
+    cat "$fifo" >/dev/null
+    rm -f "$fifo"
+    exec "$@"
+""")
+
+
+def with_agent(user, password, *args, timeout=120):
+    """busctl --system call as user, in a terminal where pkttyagent asks
+    for a password; answers the first password prompt with password (a
+    choice of administrator with the first). Returns busctl's exit status
+    and everything the terminal showed."""
+    argv = ["busctl", "--system", "call", NAME, PATH, *args]
+    pid, terminal = pty.fork()
+    if pid == 0:
+        os.execvp("runuser", ["runuser", "-u", user, "--", "sh", "-c", WITH_AGENT, "sh", *argv])
+    shown = b""
+    answered = False
+    chose = False
+    deadline = time.monotonic() + timeout
+    status = None
+    while status is None:
+        if time.monotonic() > deadline:
+            os.kill(pid, signal.SIGKILL)
+            raise AssertionError(f"timed out; the terminal showed:\n{shown.decode(errors='replace')}")
+        ready, _, _ = select.select([terminal], [], [], 0.1)
+        if ready:
+            try:
+                shown += os.read(terminal, 4096)
+            except OSError:
+                pass  # the terminal closed
+        last = shown.rstrip().rsplit(b"\n", 1)[-1]
+        if not chose and last.startswith(b"Choose identity to authenticate as"):
+            # " 2.  Admin,,, (mfruit-admin)": the test's administrator.
+            [choice] = [line.split(b".")[0].strip() for line in shown.splitlines()
+                        if f"({ADMIN})".encode() in line and line.strip()[:1].isdigit()]
+            os.write(terminal, choice + b"\n")
+            chose = True
+        elif not answered and last.endswith(b"Password:"):
+            os.write(terminal, password.encode() + b"\n")
+            answered = True
+        done, wait_status = os.waitpid(pid, os.WNOHANG)
+        if done:
+            status = os.waitstatus_to_exitcode(wait_status)
+    try:
+        while select.select([terminal], [], [], 0.2)[0]:
+            data = os.read(terminal, 4096)
+            if not data:
+                break
+            shown += data
+    except OSError:
+        pass
+    os.close(terminal)
+    # pkttyagent outlives busctl, as it was its child.
+    subprocess.run(["pkill", "-u", user, "-x", "pkttyagent"])
+    return status, shown.decode(errors="replace").replace("\r\n", "\n")
+
+
+def zone():
+    return busctl(SETTINGS, "Get", "s", "timezone")[0]["data"]
+
+
+def test_only_root_may_own_the_name(system_bus):
+    own = subprocess.run(["runuser", "-u", PERSON, "--", "busctl", "--system", "call", "org.freedesktop.DBus",
+                          "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName", "su", NAME, "0"],
+                         capture_output=True, text=True, timeout=30)
+    assert own.returncode != 0 and "denied" in own.stderr.lower(), own.stdout + own.stderr
+
+
+def test_anyone_may_read(system_bus):
+    began = time.monotonic()
+    values, errors = busctl(SETTINGS, "GetAll", user=PERSON)
+    print(f"GetAll as {PERSON}, with D-Bus starting the service: {(time.monotonic() - began) * 1000:.0f} ms; "
+          f"unreadable here: {errors}")
+    values = {k: v["data"] for k, v in values.items()}
+    assert values["timezone"] and values["hostname"]
+    assert values["i2c"] is False
+    # D-Bus started it as root.
+    owner = run("busctl", "--system", "status", NAME).stdout
+    assert "UID=0" in owner, owner
+
+
+def test_a_person_who_is_not_an_administrator_gets_a_password_prompt(system_bus):
+    before = zone()
+    new = "Australia/Sydney" if before != "Australia/Sydney" else "Europe/London"
+    # Without an agent there is no one to ask.
+    result = busctl(SETTINGS, "Set", "sv", "timezone", "s", new, user=PERSON, interactive=False, check=False)
+    assert result.returncode != 0
+    assert "org.mfruitos.system1.set-timezone needs an administrator's password" in result.stderr, result.stderr
+
+    # With one: a prompt for an administrator's password. Their own does
+    # not do.
+    status, shown = with_agent(PERSON, PERSON_PASSWORD, SETTINGS, "Set", "sv", "timezone", "s", new)
+    print(shown)
+    assert "==== AUTHENTICATING FOR org.mfruitos.system1.set-timezone ====" in shown
+    assert "Authentication is required to change the time zone." in shown
+    assert f"({ADMIN})" in shown and "Password:" in shown
+    assert status != 0 and "polkit does not allow org.mfruitos.system1.set-timezone" in shown
+    assert zone() == before
+
+    # An administrator's password, typed for them, does.
+    status, shown = with_agent(PERSON, ADMIN_PASSWORD, SETTINGS, "Set", "sv", "timezone", "s", new)
+    print(shown)
+    assert status == 0, shown
+    assert "b false" in shown
+    assert zone() == new
+    assert Path("/etc/timezone").read_text().strip() == new
+
+
+def test_an_administrator_succeeds(system_bus):
+    before = zone()
+    new = "Pacific/Auckland" if before != "Pacific/Auckland" else "Europe/London"
+    status, shown = with_agent(ADMIN, ADMIN_PASSWORD, SETTINGS, "Set", "sv", "timezone", "s", new)
+    print(shown)
+    assert status == 0, shown
+    # Not at the screen (there is no logind here), so they typed their own.
+    assert f"({ADMIN})" in shown and "Password:" in shown
+    assert zone() == new
+    assert os.readlink("/etc/localtime").endswith(f"zoneinfo/{new}")
+
+
+def test_wrong_values_ask_no_one(system_bus):
+    result = busctl(SETTINGS, "Set", "sv", "hostname", "s", "bad;name", user=PERSON, check=False)
+    assert result.returncode != 0 and "is not a hostname" in result.stderr
+
+
+def test_root_needs_no_password_and_restart_needed(system_bus):
+    # I2C with the real raspi-config, which writes config.txt.
+    assert busctl(SETTINGS, "Set", "sv", "i2c", "b", "true") == [True]
+    config = Path("/boot/firmware/config.txt").read_text()
+    assert "\ndtparam=i2c_arm=on" in config, config
+    restart = run("busctl", "--system", "--json=short", "get-property", NAME, PATH, POWER, "RestartNeeded").stdout
+    assert json.loads(restart)["data"] == ["i2c"]
+    assert busctl(SETTINGS, "Set", "sv", "i2c", "b", "false") == [False]
+    restart = run("busctl", "--system", "--json=short", "get-property", NAME, PATH, POWER, "RestartNeeded").stdout
+    assert json.loads(restart)["data"] == []
+    assert "\ndtparam=i2c_arm=on" not in Path("/boot/firmware/config.txt").read_text()

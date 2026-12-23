@@ -1,0 +1,51 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!--
+  org.mfruitos.System1.Power: restarting and shutting down the computer, and
+  whether a changed setting waits for a restart.
+
+  Service: org.mfruitos.System1 on the system bus (mfruitos-system), at the
+  object /org/mfruitos/System1. This file is the interface: mfruitos-system
+  loads it and serves exactly what it says, and D-Bus checks every call
+  against it.
+
+  Restarting and shutting down are up to polkit's action
+  org.mfruitos.system1.power: anyone at the screen may; anyone else, such as
+  someone logged in over SSH, is asked for an administrator's password. The
+  service then asks systemd-logind, which ends the session's apps first; an
+  app that blocks shutting down (a logind inhibitor) makes the call fail.
+
+  Errors:
+    org.freedesktop.DBus.Error.AccessDenied  polkit said no, or the
+                                             password was wrong or not
+                                             given
+    org.freedesktop.DBus.Error.InteractiveAuthorizationRequired
+                                             a password is needed, and the
+                                             call did not allow asking for
+                                             one, or no one could be asked
+    org.freedesktop.DBus.Error.Failed        logind refused; the message
+                                             says why
+-->
+<node>
+  <interface name="org.mfruitos.System1.Power">
+    <!--
+      Restarts the computer.
+    -->
+    <method name="Reboot"/>
+
+    <!--
+      Shuts the computer down.
+    -->
+    <method name="PowerOff"/>
+
+    <!--
+      The settings of org.mfruitos.System1.Settings that take effect after a
+      restart and were changed since the computer started, by their names,
+      sorted: where Settings can offer "Restart now". A setting changed back
+      to the value it started with is not listed. Kept in
+      /run/mfruitos-system/, so it lasts until the computer restarts.
+      Announced with PropertiesChanged.
+    -->
+    <property name="RestartNeeded" type="as" access="read"/>
+  </interface>
+</node>

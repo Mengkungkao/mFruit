@@ -16,6 +16,9 @@ ShellWindow {
     id: root
 
     readonly property int most: 3
+    // Whether there is a screen to show on (Main.qml): with none, the
+    // banners wait, and Notification Centre keeps the notifications.
+    property bool hasScreen: true
 
     scope: "mfruit-shell-banners"
     title: "mfruit-shell banners"
@@ -26,7 +29,7 @@ ShellWindow {
     keyboard: ShellWindow.NoKeyboard
     width: Math.min(420, Screen.width - 2 * Theme.space.md)
     height: Math.max(1, stack.height + 2 * Theme.space.xs)
-    visible: list.count > 0
+    visible: hasScreen && list.count > 0
 
     onVisibleChanged: console.debug(log, "notifications: banners " + (visible ? "shown" : "gone"))
 

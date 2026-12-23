@@ -1,3 +1,21 @@
+mfruitos-shell (0.6) trixie; urgency=medium
+
+  * With no screen the shell keeps running. A key that opened search then
+    put it on Qt's stand-in screen; labwc, with no output, closed it, and as
+    it was the shell's last window Qt ended the shell with a clean exit,
+    which systemd does not restart: the desktop was gone when the screen
+    came back. The shell no longer ends with its last window, and with no
+    screen its panels do not open and banners wait.
+  * The session's first picture: once its background is drawn the shell
+    stops mfruitos-splash.service, and it keeps a picture of the wallpaper
+    in ~/.cache/mfruitos/wallpaper.png (written on another thread, synced
+    and renamed, only when it has changed) for the splash to show at the
+    next login, before the shell draws.
+  * Depends on mfruitos-theme 0.5: app icons show all of their picture,
+    not its top left quarter.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 12:00:00 +1100
+
 mfruitos-shell (0.5) trixie; urgency=medium
 
   * Screens: the shell keeps a background, a status bar and a dock for each

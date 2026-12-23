@@ -4,6 +4,7 @@
 #include "iconprovider.h"
 #include "notifications.h"
 
+#include <QGuiApplication>
 #include <QQmlEngine>
 #include <QQmlEngineExtensionPlugin>
 #include <QQuickImageProvider>
@@ -48,6 +49,11 @@ public:
 
     void initializeEngine(QQmlEngine *engine, const char *) override
     {
+        // The shell runs until its session ends. Qt quits when the last
+        // window closes, and with no screen the shell can have no window at
+        // all (labwc closes a surface it has no output for): it must not
+        // quit then, with a clean exit that systemd does not restart.
+        QGuiApplication::setQuitOnLastWindowClosed(false);
         if (!engine->imageProvider(QStringLiteral("mfruiticon")))
             engine->addImageProvider(QStringLiteral("mfruiticon"), new IconProvider);
         if (!engine->imageProvider(QStringLiteral("mfruitnotification")))

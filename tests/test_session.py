@@ -73,10 +73,11 @@ def test_keeps_labwc_keys_and_adds_the_menu():
     [menu_key] = [k for k in keyboard.findall("keybind") if k.get("key") == "W-Escape"]
     assert menu_key.find("action").attrib["menu"] == "root-menu"
     # Super on its own (search), Super+D, Alt+Tab and Alt+Shift+Tab (the
-    # shell's switcher, in place of labwc's), Super+S and Super+N
-    # (tests/test_shell.py checks the commands against the shell).
+    # shell's switcher, in place of labwc's), Super+Tab (the switcher that
+    # stays), Super+S and Super+N (tests/test_shell.py checks the commands
+    # against the shell).
     keys = [k.get("key") for k in keyboard.findall("keybind")]
-    assert keys == ["W-Escape", "Super_L", "Super_R", "W-d", "A-Tab", "A-S-Tab", "W-s", "W-n"]
+    assert keys == ["W-Escape", "Super_L", "Super_R", "W-d", "A-Tab", "A-S-Tab", "W-Tab", "W-s", "W-n"]
 
 
 def test_menu_has_log_out():

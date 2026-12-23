@@ -823,40 +823,42 @@ def test_alt_tab_switches_to_the_app_used_before(session, shell, app, second_app
                         close_to(centre_colour(session, picture), colour, 8), 5), (title, picture)
 
 
-def test_switcher_shows_cards_while_alt_is_held_and_closes_apps(session, shell, app, second_app):
-    """Alt held: the cards; Tab again moves to the next; Q closes that app;
-    Escape puts the switcher away."""
+def test_super_tab_switcher_stays_and_closes_apps(session, shell, app, second_app):
+    """Super+Tab: the switcher with no Alt to hold, which stays; Tab moves
+    to the next card; Q closes that app; Escape puts the switcher away.
+
+    (Alt held cannot be shown here: labwc tells the switcher the modifiers of
+    its keyboard group, which holds the real keyboards, and wtype's virtual
+    keyboard is not one of them. On a Pi the device test asks.)"""
     entry, runtime, display = session
     _, log_path = shell
     start = len(log_path.read_text(errors="replace"))
-    log_file = open(OUT / "wtype-held.log", "w")
-    # wtype holds Alt for three seconds, with a second Tab after one and a
-    # half. It lets go of Alt as a modifier change, not a key: the shell
-    # sees no Alt key let go, so the switcher stays.
-    held = as_user(entry, runtime, ["wtype", "-M", "alt", "-k", "Tab", "-s", "1500", "-k", "Tab", "-s", "1500",
-                                    "-m", "alt"], {"WAYLAND_DISPLAY": display}, log_file)
-    try:
-        wait_in_log(log_path, start, "switcher: shown in", 3)
-        time.sleep(0.6)
-        width, height, rows = grim(runtime, display, OUT / "switcher.png")
-        # It has the keyboard and saw Alt held: it waits.
-        log = since(log_path, start)
-        assert "Alt was already let go" not in log and "switcher: chose" not in log, log
-        # Two cards in the middle with the probe's grey icon (both windows
-        # are the qml tool's, the Session Probe's StartupWMClass).
-        assert count(rows, GRAY, 30, width // 6, width * 5 // 6, height // 4, height * 3 // 4) > 3000
-        assert held.wait(10) == 0, (OUT / "wtype-held.log").read_text()
-    finally:
-        stop(held)
-        log_file.close()
+    press(session, "-M", "logo", "-k", "Tab", "-m", "logo")
+    log = wait_in_log(log_path, start, "switcher: shown in")
+    assert "switcher: toggle asked for on the session bus" in log, log
+    assert "switcher: open with 2 window(s)" in log and "(until one is chosen)" in log, log
+    assert LAYER_SURFACE.findall(log) == [("3", "mfruit-shell-switcher")], log[-4000:]
+    time.sleep(0.8)
+    width, height, rows = grim(runtime, display, OUT / "switcher.png")
+    # It has the keyboard and stays.
     log = since(log_path, start)
-    assert log.count("switcher: open with") == 1 and "switcher: closed" not in log, log
-    # The second Tab moved from the first probe to the second: Q closes it.
+    assert "Alt was already let go" not in log and "switcher: chose" not in log, log
+    assert "switcher: closed" not in log, log
+    # Two cards in the middle with the probe's grey icon (both windows are
+    # the qml tool's, the Session Probe's StartupWMClass), over the dimmed
+    # app.
+    assert count(rows, GRAY, 30, width // 6, width * 5 // 6, height // 4, height * 3 // 4) > 3000
+    # It opened on the first probe, used before the second: Tab moves to
+    # the second, and Q closes it.
+    press(session, "-k", "Tab")
     press(session, "-k", "q")
     log = wait_in_log(log_path, start, 'switcher: closing org.qt-project.qml "mFruit second probe"')
     assert wait_for(lambda: second_app.poll() is not None, 10), "the second probe did not close"
     assert wait_for(lambda: "dock: mfruit-session-probe.desktop [pinned running 1 window(s)"
                     in since(log_path, start), 10), since(log_path, start)[-4000:]
+    time.sleep(0.5)
+    assert "switcher: closed" not in since(log_path, start), since(log_path, start)
+    grim(runtime, display, OUT / "switcher-one-left.png")
     press(session, "-k", "Escape")
     log = wait_in_log(log_path, start, "switcher: closed")
     assert "switcher: cancelled" in log, log

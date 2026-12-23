@@ -57,13 +57,14 @@ with `busctl`:
 |---|---|
 | Super, pressed and released on its own | Opens or closes the shell's app search (`ToggleSearch`). labwc skips it when another key is pressed in between, so Super+key shortcuts still work |
 | Alt+Tab, Alt+Shift+Tab | The shell's app switcher (`NextWindow`, `PreviousWindow`), in place of labwc's own: let go of Alt to switch |
+| Super+Tab | The app switcher with no Alt to hold (`ToggleSwitcher`): it stays until a window is chosen |
 | Super+S | Control Centre (`ToggleControlCentre`) |
 | Super+N | Notification Centre (`ToggleNotifications`) |
 | Super+D | Moves every window out of the way to show the home screen, and back |
 | Super+Escape | labwc's menu with Log Out, which works without the shell |
 
 While the shell is not running (for the second it takes to come back),
-Alt+Tab, Super+S and Super+N do nothing.
+Alt+Tab, Super+Tab, Super+S and Super+N do nothing.
 
 ## Your own settings
 

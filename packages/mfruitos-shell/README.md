@@ -46,7 +46,7 @@ what is missing. It suggests `libnotify-bin`, for `notify-send`.
   and a low-voltage alarm, the home screen and search (the Super key, typing
   and Return start an app, timed), `notify-send` showing a banner and
   Notification Centre listing it, Alt+Tab switching between two windows and
-  the held switcher closing one, Control Centre turning the stand-in Wi-Fi
+  Super+Tab's switcher staying open and closing one, Control Centre turning the stand-in Wi-Fi
   and Bluetooth off and on, Dark Mode reaching GSettings, labwc's title bars
   and the shell, Do Not Disturb holding banners back, and the shell killed
   and started again with the app still running.

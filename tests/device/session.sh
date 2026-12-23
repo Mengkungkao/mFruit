@@ -16,11 +16,11 @@
 # screen and to find and start an app with search (the Super key), and times
 # search from the shell's messages against 300 ms. It starts an app in the
 # session, sends a notification with notify-send (libnotify-bin) and asks you
-# to try the app switcher (Alt+Tab), Control Centre (all but Wi-Fi, which
-# may carry this SSH connection) and Do Not Disturb. It kills the shell
-# twice (SIGTERM, then SIGKILL) and checks that each time the shell has drawn
-# its background, status bar and dock again within 3 seconds and that the app
-# is still running. <user> reads the shell's log in the system journal, as
+# to try the app switcher (Alt+Tab, Super+Tab), Control Centre (all but
+# Wi-Fi, which may carry this SSH connection) and Do Not Disturb. It kills
+# the shell twice (SIGTERM, then SIGKILL) and checks that each time the shell
+# has drawn its background, status bar and dock again within 3 seconds and
+# that the app is still running. <user> reads the shell's log in the system journal, as
 # Raspberry Pi OS's first user (in the adm group) can.
 #
 # Everything is saved in build/out/device/session-<time>/.
@@ -284,6 +284,11 @@ if ask "Hold Alt, press Tab until the app search opened is chosen (not the Galle
 	pass "Q in the app switcher closes an app"
 else
 	fail "Q in the app switcher does not close the app"
+fi
+if ask "Press Super+Tab and let go. Do the cards stay? Tap the Gallery's card. Did it come forward?"; then
+	pass "Super+Tab shows the app switcher until a window is chosen"
+else
+	fail "Super+Tab does not show the app switcher as it should"
 fi
 if ask "Tap the right of the status bar (or press Super+S). Does Control Centre show Wi-Fi, Bluetooth, Dark Mode, Do Not Disturb and the volume?"; then
 	pass "Control Centre opens"

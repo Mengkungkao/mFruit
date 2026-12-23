@@ -41,6 +41,9 @@ public Q_SLOTS:
     // while it is open.
     Q_SCRIPTABLE void NextWindow();
     Q_SCRIPTABLE void PreviousWindow();
+    // Super+Tab: opens the app switcher until a window is chosen or it is
+    // put away, with no Alt to hold; or closes it.
+    Q_SCRIPTABLE void ToggleSwitcher();
     // Opens Control Centre, or closes it.
     Q_SCRIPTABLE void ToggleControlCentre();
     // Opens the notifications that came, or closes them.
@@ -50,6 +53,7 @@ Q_SIGNALS:
     void toggleSearchRequested();
     // 1 for the next window, -1 for the previous one.
     void switchRequested(int step);
+    void toggleSwitcherRequested();
     void toggleControlCentreRequested();
     void toggleNotificationsRequested();
 

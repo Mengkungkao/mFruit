@@ -46,6 +46,7 @@ Item {
                              { id: 12, appId: "birch", title: "Holiday photos", activated: false },
                              { id: 13, appId: "org.example.Unknown", title: "Something", activated: false }];
             panel.current = 1;
+            panel.choosesOnAltRelease = true;
             panel.forceActiveFocus();
             chosen.clear();
             closing.clear();
@@ -93,6 +94,17 @@ Item {
             keyPress(Qt.Key_Alt);
             compare(chosen.count, 0);
             keyRelease(Qt.Key_Alt);
+            compare(chosen.count, 1);
+            compare(chosen.signalArguments[0][0], 12);
+        }
+
+        function test_4b_opened_without_alt_it_stays() {
+            // Super+Tab: letting go of Alt does nothing, Return chooses.
+            panel.choosesOnAltRelease = false;
+            keyPress(Qt.Key_Alt);
+            keyRelease(Qt.Key_Alt);
+            compare(chosen.count, 0);
+            keyClick(Qt.Key_Return);
             compare(chosen.count, 1);
             compare(chosen.signalArguments[0][0], 12);
         }

@@ -80,6 +80,10 @@
     <keybind key="A-S-Tab">
       <action name="Execute" command="busctl --user call org.mfruitos.Shell /org/mfruitos/Shell org.mfruitos.Shell PreviousWindow" />
     </keybind>
+    <!-- Super+Tab: the switcher with no Alt to hold; it stays until a window is chosen. -->
+    <keybind key="W-Tab">
+      <action name="Execute" command="busctl --user call org.mfruitos.Shell /org/mfruitos/Shell org.mfruitos.Shell ToggleSwitcher" />
+    </keybind>
     <!-- Super+S: Control Centre. Super+N: Notification Centre. -->
     <keybind key="W-s">
       <action name="Execute" command="busctl --user call org.mfruitos.Shell /org/mfruitos/Shell org.mfruitos.Shell ToggleControlCentre" />

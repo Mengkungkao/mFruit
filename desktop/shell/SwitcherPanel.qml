@@ -7,7 +7,8 @@
 // Windows.recent() and does it. Tab, the arrow keys and step() move the
 // choice; Enter or Space, letting go of Alt, or a tap on a card choose;
 // Escape cancels; Q, W or Delete close the chosen window, and so do a swipe
-// up on a card and its close button.
+// up on a card and its close button. Opened without Alt (Super+Tab), it
+// does not choose when Alt is let go.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -22,6 +23,8 @@ FocusScope {
     // The cards show a moment after it opens: a quick Alt+Tab switches
     // without anything flashing on the screen.
     property bool shown: false
+    // Letting go of Alt chooses: not when it was opened without Alt.
+    property bool choosesOnAltRelease: true
     readonly property int cardWidth: 168
     readonly property int cardHeight: 196
 
@@ -82,7 +85,7 @@ FocusScope {
     }
     // Letting go of Alt chooses, as with any Alt+Tab.
     Keys.onReleased: event => {
-        if (event.key === Qt.Key_Alt) {
+        if (event.key === Qt.Key_Alt && panel.choosesOnAltRelease) {
             panel.choose();
             event.accepted = true;
         }

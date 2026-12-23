@@ -15,7 +15,7 @@ The parts of the mFruit OS desktop that are not apps, in QML with the
 and the first screen gets, over everything:
 
 - **search**, when the Super key is pressed and released on its own;
-- **the app switcher**, on Alt+Tab: the open windows as cards;
+- **the app switcher**, on Alt+Tab or Super+Tab: the open windows as cards;
 - **Control Centre**, from the right of the status bar or Super+S: Wi-Fi,
   Bluetooth, Dark Mode, Do Not Disturb, the volume, and Log Out, Restart and
   Shut Down;
@@ -140,10 +140,13 @@ window forward. A quick Alt+Tab, with Alt let go before the switcher has
 the keyboard, switches at once, and the cards, which fade in only after a
 moment, never show.
 
-While it is open, Tab and the arrow keys move along, Return or Space
-chooses, Escape or a tap beside the cards puts it away, and Q, W, Delete, a
-card's close button or a swipe up closes that window (the app is asked to
-close, as by its own close button).
+While it is open, Tab and the arrow keys move along, Return, Space or a tap
+on a card chooses, Escape or a tap beside the cards puts it away, and Q, W,
+Delete, a card's close button or a swipe up closes that window (the app is
+asked to close, as by its own close button).
+
+Super+Tab (`ToggleSwitcher`) opens it with no Alt to hold, as for a mouse or
+a touch screen: it stays until a window is chosen or it is put away.
 
 ## Control Centre
 
@@ -206,7 +209,7 @@ actions, bodies (plain text), pictures and persistence:
 | `Icons` | `url(name)`: an icon from the icon theme (`mFruit`, then `hicolor`), or none | The icon theme |
 | `HomeLayout` | The home screen's apps and folders with their page and place; `move`, `makeFolder`, `addToFolder`, `takeOutOfFolder`, `renameFolder`, `commit` (save) | `Apps`, the pinned apps, and `mfruitos/home.json` |
 | `AppSearch` | The apps that match `query`, best first | `Apps` |
-| `ShellService` | `toggleSearchRequested()`, `switchRequested(step)`, `toggleControlCentreRequested()`, `toggleNotificationsRequested()`, when something calls `ToggleSearch`, `NextWindow` or `PreviousWindow`, `ToggleControlCentre`, `ToggleNotifications`; `altHeld()` | `org.mfruitos.Shell` at `/org/mfruitos/Shell` on the session bus |
+| `ShellService` | `toggleSearchRequested()`, `switchRequested(step)`, `toggleSwitcherRequested()`, `toggleControlCentreRequested()`, `toggleNotificationsRequested()`, when something calls `ToggleSearch`, `NextWindow` or `PreviousWindow`, `ToggleSwitcher`, `ToggleControlCentre`, `ToggleNotifications`; `altHeld()` | `org.mfruitos.Shell` at `/org/mfruitos/Shell` on the session bus |
 | `Appearance` | `dark`; `setDark` | GNOME's `org.gnome.desktop.interface` in GSettings, watched for changes; writes labwc's theme too |
 | `SessionControl` | `canLogOut`, `canReboot`, `canPowerOff`; `logOut`, `reboot`, `powerOff` | labwc (`$LABWC_PID`) and systemd-logind |
 | `Notifications` | The notifications, newest first, `count`, `unread`, `doNotDisturb`, and `banners`, the ones showing as banners; `dismiss`, `hideBanner`, `invoke`, `clear`, `markRead` | `org.freedesktop.Notifications` at `/org/freedesktop/Notifications` on the session bus |

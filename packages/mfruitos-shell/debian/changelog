@@ -3,7 +3,8 @@ mfruitos-shell (0.4) trixie; urgency=medium
   * An app switcher for Alt+Tab: cards for the windows, most recently used
     first; letting go of Alt brings the chosen one forward. Q, the close
     button or a swipe up close a window. NextWindow and PreviousWindow on
-    org.mfruitos.Shell open it and move along.
+    org.mfruitos.Shell open it and move along; ToggleSwitcher (Super+Tab)
+    opens it with no Alt to hold, until a window is chosen.
   * Control Centre: Wi-Fi (NetworkManager), Bluetooth (BlueZ), Dark Mode,
     Do Not Disturb, the volume and mute, and Log Out, Restart and Shut Down
     (systemd-logind), which ask first. Dark Mode sets GNOME's color-scheme

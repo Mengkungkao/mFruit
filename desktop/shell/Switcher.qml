@@ -10,6 +10,10 @@
 // may be let go before that, in a quick Alt+Tab: when the surface gets the
 // keyboard with Alt already up, the switch happens at once. Should the
 // keyboard never come, it happens after a moment all the same.
+//
+// Super+Tab (ShellService.ToggleSwitcher) opens it with no Alt to hold, as
+// for a mouse or a touch screen: it stays until a window is chosen (a tap,
+// Return) or it is put away (Escape, a tap beside the cards, Super+Tab).
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -20,6 +24,8 @@ ShellWindow {
 
     // When it was asked to open, to log how long it took to show.
     property double askedAt: 0
+    // Opened with Super+Tab: it stays open without Alt.
+    property bool staying: false
 
     // Alt+Tab (1) or Alt+Shift+Tab (-1).
     function step(by: int) {
@@ -27,6 +33,13 @@ ShellWindow {
             panel.step(by);
             return;
         }
+        start(by, false);
+    }
+    // Super+Tab.
+    function open() {
+        start(1, true);
+    }
+    function start(by: int, stays: bool) {
         const windows = Windows.recent();
         if (windows.length === 0) {
             console.debug(log, "switcher: no windows");
@@ -40,14 +53,19 @@ ShellWindow {
             panel.current = 0;
         else
             panel.current = by > 0 ? 1 : windows.length - 1;
-        panel.shown = false;
+        staying = stays;
+        panel.choosesOnAltRelease = !stays;
+        panel.shown = stays;
         askedAt = Date.now();
         visible = true;
         panel.forceActiveFocus();
-        reveal.restart();
-        fallback.restart();
+        if (!stays) {
+            reveal.restart();
+            fallback.restart();
+        }
         console.debug(log, "switcher: open with " + windows.length + " window(s): "
-                      + windows.map(w => w.appId + " \"" + w.title + "\"").join(", "));
+                      + windows.map(w => w.appId + " \"" + w.title + "\"").join(", ")
+                      + (stays ? " (until one is chosen)" : ""));
     }
     function close() {
         visible = false;
@@ -85,7 +103,7 @@ ShellWindow {
     visible: false
 
     onActiveChanged: {
-        if (!active || !visible)
+        if (!active || !visible || staying)
             return;
         fallback.stop();
         if (!ShellService.altHeld()) {

@@ -56,8 +56,8 @@ QtObject {
     property int barHeight: 0
 
     // Over everything on the first screen, one at a time: search for apps
-    // (Super), the app switcher (Alt+Tab), Control Centre (Super+S) and
-    // Notification Centre (Super+N). labwc asks over D-Bus.
+    // (Super), the app switcher (Alt+Tab, Super+Tab), Control Centre
+    // (Super+S) and Notification Centre (Super+N). labwc asks over D-Bus.
     property Search search: Search {
         screen: Application.screens[0]
     }
@@ -103,6 +103,9 @@ QtObject {
                     other.close();
             }
             shell.switcher.step(step);
+        }
+        function onToggleSwitcherRequested() {
+            shell.only(shell.switcher);
         }
         function onToggleControlCentreRequested() {
             shell.only(shell.controlCentre);

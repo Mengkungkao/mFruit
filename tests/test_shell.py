@@ -135,7 +135,7 @@ def test_keys_call_the_shells_service():
     binds = {k.get("key"): k for k in rc.find("keyboard").findall("keybind")}
     service = (SHELL / "src" / "shellservice.cpp").read_text() + (SHELL / "src" / "shellservice.h").read_text()
     methods = {}
-    for key in ("Super_L", "Super_R", "A-Tab", "A-S-Tab", "W-s", "W-n"):
+    for key in ("Super_L", "Super_R", "A-Tab", "A-S-Tab", "W-Tab", "W-s", "W-n"):
         bind = binds[key]
         # Super on its own on release, and so not when Super was half of a
         # shortcut; the others on press.
@@ -150,7 +150,7 @@ def test_keys_call_the_shells_service():
         assert f"Q_SCRIPTABLE void {method}()" in service
         methods[key] = method
     assert methods == {"Super_L": "ToggleSearch", "Super_R": "ToggleSearch", "A-Tab": "NextWindow",
-                       "A-S-Tab": "PreviousWindow", "W-s": "ToggleControlCentre",
+                       "A-S-Tab": "PreviousWindow", "W-Tab": "ToggleSwitcher", "W-s": "ToggleControlCentre",
                        "W-n": "ToggleNotifications"}
     assert [a.get("name") for a in binds["W-d"].findall("action")] == ["ToggleShowDesktop"]
 

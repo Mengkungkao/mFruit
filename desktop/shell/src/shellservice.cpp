@@ -69,6 +69,12 @@ void ShellService::PreviousWindow()
     Q_EMIT switchRequested(-1);
 }
 
+void ShellService::ToggleSwitcher()
+{
+    qCDebug(lcSwitcher) << "switcher: toggle asked for on the session bus";
+    Q_EMIT toggleSwitcherRequested();
+}
+
 void ShellService::ToggleControlCentre()
 {
     qCDebug(lcControl) << "control centre: toggle asked for on the session bus";

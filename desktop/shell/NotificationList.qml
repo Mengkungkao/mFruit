@@ -29,7 +29,9 @@ Item {
         return Qt.formatDate(time, Qt.locale().dateFormat(Locale.ShortFormat));
     }
 
-    implicitHeight: header.height + Theme.space.sm + Math.max(cards.contentHeight, empty.implicitHeight)
+    // The cards' margins count too: without them the last card is cut off.
+    implicitHeight: header.height + Theme.space.sm
+                    + Math.max(cards.topMargin + cards.contentHeight + cards.bottomMargin, empty.implicitHeight)
 
     Item {
         id: header
@@ -101,9 +103,11 @@ Item {
         clip: true
         spacing: Theme.space.sm
         model: list.model
-        // Room for the close buttons on the cards' corners.
+        // Room for the close buttons on the cards' corners, and for the
+        // last card's shadow.
         topMargin: Theme.space.xs
         leftMargin: Theme.space.xs
+        bottomMargin: Theme.space.sm
         boundsBehavior: Flickable.StopAtBounds
 
         delegate: BannerCard {

@@ -61,11 +61,11 @@ Description: mFruit OS shell
  pressed on its own (org.mfruitos.Shell on the session bus) and finds apps
  by name, generic name, keywords or category as you type.
  .
- Alt+Tab shows the open windows as cards, most recently used first. Control
- Centre turns Wi-Fi, Bluetooth, Dark Mode and Do Not Disturb on and off,
- sets the volume, and logs out, restarts or shuts down. The shell is the
- session's notification server (org.freedesktop.Notifications): banners,
- and Notification Centre with the ones that came. notify-send, in
+ Alt+Tab or Super+Tab shows the open windows as cards, most recently used
+ first. Control Centre turns Wi-Fi, Bluetooth, Dark Mode and Do Not Disturb
+ on and off, sets the volume, and logs out, restarts or shuts down. The
+ shell is the session's notification server (org.freedesktop.Notifications):
+ banners, and Notification Centre with the ones that came. notify-send, in
  libnotify-bin, sends one from a terminal.
  .
  It draws them as layer-shell surfaces (wlr-layer-shell, through

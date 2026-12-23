@@ -318,7 +318,7 @@ uint Notifications::notify(const QString &appName, uint replacesId, const QStrin
 
     qCDebug(lcNotifications).noquote()
         << u"notifications: #%1 from \"%2\": \"%3\""_s.arg(item.id).arg(item.appName, item.summary)
-        << (old >= 0 ? "(replaced)" : "")
+               + (old >= 0 ? u" (replaced)"_s : QString())
         << (quiet ? u"no banner (do not disturb)"_s
                   : time ? u"banner for %1 ms"_s.arg(time) : u"banner until dismissed"_s);
 

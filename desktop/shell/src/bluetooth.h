@@ -2,12 +2,15 @@
 // is an adapter, whether one is on, and how many devices are connected. It
 // reads BlueZ's objects once and follows its InterfacesAdded,
 // InterfacesRemoved and PropertiesChanged signals: nothing is polled.
-// Control Centre turns the adapters on and off through BlueZ.
+// Control Centre turns the adapters on and off through BlueZ. An adapter that
+// rfkill blocks (BlueZ's PowerState "off-blocked") is unblocked first, and
+// turned on once BlueZ says the block has gone.
 #pragma once
 
 #include <QDBusMessage>
 #include <QHash>
 #include <QObject>
+#include <QSet>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
@@ -46,12 +49,16 @@ private Q_SLOTS:
 private:
     void readAll();
     void update();
+    void setAdapterPowered(const QString &path, bool powered);
+    void powerUnblocked();
 
     QDBusServiceWatcher *m_watcher;
     // Adapters and devices: object path to their properties.
     QHash<QString, QVariantMap> m_adapters;
     QHash<QString, QVariantMap> m_devices;
     int m_generation = 0;
+    // Adapters to turn on once rfkill no longer blocks them.
+    QSet<QString> m_waitingForUnblock;
 
     bool m_available = false;
     bool m_powered = false;

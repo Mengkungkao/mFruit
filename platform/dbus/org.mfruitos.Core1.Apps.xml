@@ -1,0 +1,113 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!--
+  org.mfruitos.Core1.Apps: the installed apps, starting them, and which run.
+
+  Service: org.mfruitos.Core1 on the session bus (mfruitos-core), at the
+  object /org/mfruitos/Core1. This file is the interface: mfruitos-core loads
+  it and serves exactly what it says, and D-Bus checks every call against it.
+
+  An app is a desktop file (the freedesktop.org Desktop Entry
+  Specification), named by its desktop file ID, such as
+  "org.thonny.Thonny.desktop". Every method also takes the ID without
+  ".desktop". The files are read from, in this order, the person's
+  $XDG_DATA_HOME/applications, mFruit OS's /usr/share/mfruitos/applications
+  and $XDG_DATA_DIRS/*/applications; the first file with an ID wins, and a
+  Hidden one hides the ID. An app is installed when its TryExec program is
+  there and it is meant for this desktop (OnlyShowIn and NotShowIn against
+  $XDG_CURRENT_DESKTOP).
+
+  An app is described by an a{sv}:
+    id           s   the desktop file ID
+    name         s   Name, in the person's language
+    genericName  s   GenericName ("Web Browser"), or ""
+    comment      s   Comment, or ""
+    icon         s   Icon: an icon name or an absolute path, or ""
+    keywords     as  Keywords
+    categories   as  Categories
+    terminal     b   whether it runs in a terminal
+    noDisplay    b   NoDisplay: installed, but not shown among the apps
+    running      b   whether it runs now (see Running)
+  More keys may come; a client ignores keys it does not know.
+
+  Errors:
+    org.mfruitos.Core1.Error.NoSuchApp      no installed app has this ID
+    org.mfruitos.Core1.Error.LaunchFailed   the app could not start; the
+                                            message says why
+    org.freedesktop.DBus.Error.InvalidArgs  a URI or an option is wrong
+-->
+<node>
+  <interface name="org.mfruitos.Core1.Apps">
+    <!--
+      The apps a person sees: installed and not NoDisplay, sorted by name.
+    -->
+    <method name="List">
+      <arg name="apps" type="aa{sv}" direction="out"/>
+    </method>
+
+    <!--
+      One installed app, NoDisplay ones too.
+    -->
+    <method name="Get">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="app" type="a{sv}" direction="out"/>
+    </method>
+
+    <!--
+      Starts the app, as from its icon: no files, a new instance (the app
+      decides whether it keeps one). Returns the process ID of the program
+      started. It returns once the program has started, or with
+      LaunchFailed if it could not.
+
+      With a systemd user manager, as in the mFruit OS session, the app runs
+      as its own transient service, app-mfruit-<ID>@<random>.service in
+      app.slice (systemd's naming for apps), with the user manager's
+      environment: it is not a child of mfruitos-core and keeps running when
+      mfruitos-core stops. Without one, it is started directly, with
+      mfruitos-core's environment.
+    -->
+    <method name="Launch">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="pid" type="u" direction="out"/>
+    </method>
+
+    <!--
+      Starts the app with files or URLs, as its Exec line's field codes say
+      (%f, %F, %u, %U). An absolute path counts as a file:// URI. An app
+      whose Exec takes one file at a time (%f or %u) is started once for
+      each; the process ID is the first one's. An app that takes only files
+      (%f, %F) cannot open a URI that is not a local file: InvalidArgs.
+
+      options:
+        activation-token  s  an XDG activation token (xdg-activation-v1)
+                             for the app's first window, so that the
+                             compositor gives it focus; also given as
+                             DESKTOP_STARTUP_ID
+      Options it does not know are ignored.
+    -->
+    <method name="LaunchUris">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="uris" type="as" direction="in"/>
+      <arg name="options" type="a{sv}" direction="in"/>
+      <arg name="pid" type="u" direction="out"/>
+    </method>
+
+    <!--
+      The IDs of the installed apps that run now, sorted. An app runs while
+      a systemd unit named for it, by systemd's convention for apps, is
+      active: app-<launcher>-<ID>@<random>.service or
+      app-<launcher>-<ID>-<random>.scope (the launcher part may be missing).
+      That covers the apps mfruitos-core and the shell start, and those that
+      other launchers start in the same way. Without a systemd user manager,
+      only the apps mfruitos-core started itself count. Changes are
+      announced with org.freedesktop.DBus.Properties.PropertiesChanged.
+    -->
+    <property name="Running" type="as" access="read"/>
+
+    <!--
+      The installed apps changed: a desktop file came, went or changed.
+      Call List again.
+    -->
+    <signal name="AppsChanged"/>
+  </interface>
+</node>

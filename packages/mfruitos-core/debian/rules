@@ -1,0 +1,7 @@
+#!/usr/bin/make -f
+
+# core/ is platform/core and dbus/ platform/dbus: the D-Bus interface files,
+# which the build compiles into the program. dh_auto_test runs the unit
+# tests (ctest).
+%:
+	dh $@ --buildsystem=cmake --sourcedirectory=core

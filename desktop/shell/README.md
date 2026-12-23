@@ -109,7 +109,8 @@ labwc is up a second or so before the shell draws. In that second
 wallpaper with swaybg, so the desktop's background is there at once and the
 shell's own lands over it unseen. The shell keeps that picture
 (`Splash`, in `~/.cache/mfruitos/wallpaper.png`): once its background is
-drawn, and again when Dark Mode changes the wallpaper. It is written on
+drawn, and again when its size changes or Dark Mode changes the wallpaper
+(`FirstFrame` says when the first frame is on the screen). It is written on
 another thread, through a temporary file that is synced and renamed, and only
 when it has changed. Once its background is on the screen the shell stops the
 splash through the systemd user manager.

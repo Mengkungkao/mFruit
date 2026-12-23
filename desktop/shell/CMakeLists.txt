@@ -62,9 +62,12 @@ qt_add_qml_module(mfruitshell
         src/power.h src/power.cpp
         src/volume.h src/volume.cpp
         src/shellservice.h src/shellservice.cpp
-    # The models are QAbstractListModels, which QtQml.Models describes.
+        src/firstframe.h src/firstframe.cpp
+    # The models are QAbstractListModels, which QtQml.Models describes;
+    # FirstFrame takes a QQuickWindow, which QtQuick describes.
     DEPENDENCIES
         QtQml.Models
+        QtQuick
 )
 qt6_generate_wayland_protocol_client_sources(mfruitshell
     FILES ${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-foreign-toplevel-management-unstable-v1.xml

@@ -35,38 +35,35 @@ ShellWindow {
     }
 
     // The session shows a picture of the wallpaper until the shell draws
-    // (Splash). A grab of the wallpaper is made at the next frame and comes
-    // back once that frame is drawn: then this background is on the screen
-    // and the picture can go. The first screen's background keeps the grab
-    // for the next session, and grabs again when Dark Mode changes the
-    // wallpaper.
+    // (Splash). Once this background's first frame is on the screen the
+    // picture can go. The first screen's background then keeps a grab of
+    // the wallpaper for the next session, and grabs again when its size
+    // changes or Dark Mode changes the wallpaper.
     property bool drawn: false
-    readonly property bool sized: wallpaper.width > 0 && wallpaper.height > 0
 
-    function grabWallpaper() {
-        if (!root.sized)
-            return;
-        wallpaper.grabToImage(result => {
-            if (!root.drawn) {
-                root.drawn = true;
-                Splash.end();
-            }
-            if (root.showsHome)
-                Splash.keep(result.image);
-        });
+    function keepWallpaper() {
+        if (root.drawn && root.showsHome && wallpaper.width > 0 && wallpaper.height > 0)
+            wallpaper.grabToImage(result => Splash.keep(result.image));
     }
 
-    onSizedChanged: {
-        if (sized && !drawn)
-            Qt.callLater(grabWallpaper);
+    onWidthChanged: Qt.callLater(keepWallpaper)
+    onHeightChanged: Qt.callLater(keepWallpaper)
+
+    FirstFrame {
+        window: root
+
+        onDrawn: {
+            Splash.end();
+            root.drawn = true;
+            Qt.callLater(root.keepWallpaper);
+        }
     }
 
     Connections {
         target: Theme
-        enabled: root.drawn
 
         function onDarkChanged() {
-            Qt.callLater(root.grabWallpaper);
+            Qt.callLater(root.keepWallpaper);
         }
     }
 

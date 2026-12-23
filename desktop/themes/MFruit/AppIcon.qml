@@ -1,9 +1,12 @@
 // An app icon: a squircle filled with the app's picture, or with a colour
 // and a white glyph, the app's name under it and, when there is something
-// new, a badge.
+// new, a badge. An app with neither a picture nor a glyph shows the first
+// letter of its name, white on a colour that comes from the name, so each
+// such app keeps its own.
 //
 //     AppIcon { source: "file:///usr/share/icons/hicolor/256x256/apps/thonny.png"; label: "Thonny" }
 //     AppIcon { glyph: "bell"; color: Theme.color.red; label: "Alerts"; badge: 3 }
+//     AppIcon { source: Icons.url(app.icon); name: app.name }
 //
 // It shrinks a little while pressed and emits clicked when tapped.
 import QtQuick
@@ -21,10 +24,25 @@ Item {
     property color color: Theme.color.gray
     property color gradientColor: color
     property string glyph: ""
+    // The app's name, for the letter when there is neither a picture nor a
+    // glyph. Not shown under the icon: that is label.
+    property string name: ""
     property string label: ""
     property int badge: 0
     readonly property bool pressed: tap.pressed
     readonly property bool showsPicture: source.toString() !== "" && picture.status === Image.Ready
+    readonly property bool showsLetter: !showsPicture && glyph === "" && letter !== ""
+    readonly property string letter: name.trim().length > 0 ? name.trim().charAt(0).toLocaleUpperCase() : ""
+    // The colour for the letter's background: one of eight hues, the same
+    // for the same name.
+    readonly property color nameColor: {
+        const hues = [Theme.color.blue, Theme.color.indigo, Theme.color.purple, Theme.color.pink,
+                      Theme.color.red, Theme.color.orange, Theme.color.green, Theme.color.teal];
+        let hash = 0;
+        for (let i = 0; i < name.length; i++)
+            hash = (hash * 31 + name.charCodeAt(i)) % 65521;
+        return hues[hash % hues.length];
+    }
 
     signal clicked
 
@@ -78,13 +96,25 @@ Item {
                 y2: root.size
                 GradientStop {
                     position: 0
-                    color: root.color
+                    color: root.showsLetter ? Qt.lighter(root.nameColor, 1.08) : root.color
                 }
                 GradientStop {
                     position: 1
-                    color: root.gradientColor
+                    color: root.showsLetter ? Qt.darker(root.nameColor, 1.08) : root.gradientColor
                 }
             }
+        }
+
+        // A hairline round an app's picture, inside its edge: a light
+        // picture keeps its outline on a light background, a dark one on a
+        // dark background.
+        Squircle {
+            objectName: "edge"
+            anchors.fill: parent
+            anchors.margins: 0.5
+            visible: root.showsPicture
+            borderColor: Theme.dark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.12)
+            borderWidth: 1
         }
 
         // Glyphs are white on the hues, in light and in dark.
@@ -95,6 +125,17 @@ Item {
             size: Math.round(root.size * 0.55)
             color: "#ffffff"
             weight: 1.8
+        }
+
+        Text {
+            objectName: "letter"
+            anchors.centerIn: parent
+            visible: root.showsLetter
+            text: root.letter
+            color: "#ffffff"
+            font.family: Theme.displayFontFamily
+            font.pixelSize: Math.round(root.size * 0.5)
+            font.weight: Font.DemiBold
         }
 
         // Pressed: darker.

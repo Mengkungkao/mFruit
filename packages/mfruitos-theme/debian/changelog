@@ -1,3 +1,14 @@
+mfruitos-theme (0.6) trixie; urgency=medium
+
+  * AppIcon: an app with neither a picture nor a glyph shows the first
+    letter of its name (the new name property), white on one of eight hues
+    that the name picks, so each such app keeps its own colour. It was a
+    plain grey square. On the Gallery's app icons page.
+  * AppIcon draws a hairline round an app's picture, so a light picture
+    keeps its edge on a light background and a dark one on a dark.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 13:00:00 +1100
+
 mfruitos-theme (0.5) trixie; urgency=medium
 
   * Squircle, and so AppIcon: a picture fill is scaled by the picture's own

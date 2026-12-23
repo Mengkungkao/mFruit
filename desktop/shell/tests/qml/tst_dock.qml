@@ -55,7 +55,19 @@ Item {
             mouseMove(shelf, 5, 5);
             tryCompare(shelf, "grow", 0);
             activated.clear();
-            waitForRendering(shelf);
+            settle();
+        }
+
+        // Waits until the shelf and the icons, which slide when apps come
+        // and go, are where they belong.
+        function settle() {
+            tryVerify(() => Math.abs(shelf.shelfRect.width - (shelf.restWidth + 2 * shelf.padding)) < 0.01
+                      && Math.abs(shelf.shelfRect.x + shelf.shelfRect.width / 2 - shelf.width / 2) <= 1);
+            for (let i = 0; i < shelf.count; i++) {
+                const s = slot(i);
+                tryVerify(() => Math.abs(s.mapToItem(shelf, s.iconLeft + shelf.iconSize / 2, 0).x
+                                         - (shelf.width / 2 + shelf.restCentre(i))) <= 1);
+            }
         }
 
         function slot(index) {
@@ -74,11 +86,12 @@ Item {
             // Five icons, four gaps and the divider with its gap, in the
             // middle; the shelf just round them.
             compare(shelf.restWidth, 5 * 40 + 4 * shelf.spacing + shelf.dividerWidth + shelf.spacing);
-            compare(shelf.shelfRect.width, shelf.restWidth + 2 * shelf.padding);
+            fuzzyCompare(shelf.shelfRect.width, shelf.restWidth + 2 * shelf.padding, 0.01);
             compare(shelf.shelfRect.height, 40 + 2 * shelf.padding);
             fuzzyCompare(shelf.shelfRect.x + shelf.shelfRect.width / 2, shelf.width / 2, 1);
             // Only the shelf takes the pointer.
             compare(shelf.inputRect, shelf.shelfRect);
+            compare(shelf.inputRect.height, shelf.shelfHeight);
             for (let i = 0; i < 5; i++) {
                 compare(shelf.scaleAt(i), 1);
                 compare(slot(i).width, slot(i).iconLeft + 40);
@@ -195,21 +208,10 @@ Item {
         function test_appsComeAndGo() {
             apps.append(app("Hazel", true));
             compare(shelf.count, 6);
-            tryVerify(() => Math.abs(shelf.shelfRect.width - (shelf.restWidth + 2 * shelf.padding)) < 0.5);
-            for (let i = 0; i < 6; i++) {
-                const s = slot(i);
-                tryVerify(() => Math.abs(s.mapToItem(shelf, s.iconLeft + 20, 0).x
-                                         - (shelf.width / 2 + shelf.restCentre(i))) <= 1);
-            }
+            settle();
             apps.remove(1);
             compare(shelf.count, 5);
-            tryVerify(() => Math.abs(shelf.shelfRect.width - (shelf.restWidth + 2 * shelf.padding)) < 0.5);
-            fuzzyCompare(shelf.shelfRect.x + shelf.shelfRect.width / 2, shelf.width / 2, 1);
-            for (let i = 0; i < 5; i++) {
-                const s = slot(i);
-                tryVerify(() => Math.abs(s.mapToItem(shelf, s.iconLeft + 20, 0).x
-                                         - (shelf.width / 2 + shelf.restCentre(i))) <= 1);
-            }
+            settle();
         }
 
         // A long name over the first app of a dock at the screen's left edge
@@ -231,7 +233,7 @@ Item {
             compare(shelf.count, 0);
             compare(shelf.dividerIndex, -1);
             // Still a shelf, one icon wide, once the row is laid out again.
-            tryCompare(shelf.shelfRect, "width", 40 + 2 * shelf.padding);
+            tryVerify(() => Math.abs(shelf.shelfRect.width - (40 + 2 * shelf.padding)) < 0.01);
         }
     }
 }

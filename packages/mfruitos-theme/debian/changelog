@@ -1,3 +1,18 @@
+mfruitos-theme (0.5) trixie; urgency=medium
+
+  * Squircle, and so AppIcon: a picture fill is scaled by the picture's own
+    size, to cover the squircle, and centred. It was scaled by the Image
+    item's size, while Qt draws a fill one texture pixel to one unit; an
+    app's picture, loaded at twice the icon's size, showed only its top
+    left quarter, as on a Raspberry Pi's dock.
+  * The Gallery's app icons page has icons filled with a picture, at three
+    sizes, and tests check that all of it shows.
+  * ActivityIndicator: a ring of bars that turns while something is under
+    way, for the login screen once the password is right. On the Gallery's
+    toggles page.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 12:00:00 +1100
+
 mfruitos-theme (0.4) trixie; urgency=medium
 
   * NotificationBanner: show() with no timeout (0) keeps the banner;

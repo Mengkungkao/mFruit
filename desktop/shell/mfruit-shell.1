@@ -38,7 +38,13 @@ Do Not Disturb on, only critical ones show a banner.
 .PP
 When a screen goes, as when its cable is pulled out, the shell takes its
 background, status bar and dock down at once; with no screen left it draws
-nothing. When the screen comes back it draws them again, once.
+nothing and keeps running, and its panels wait. When the screen comes back it
+draws them again, once.
+.PP
+Once its background is drawn, it stops the session's splash
+(mfruitos\-splash.service) and keeps a picture of the wallpaper in
+.I ~/.cache/mfruitos/wallpaper.png
+for the splash to show at the next login.
 .PP
 It draws them as layer-shell surfaces, which the compositor keeps in their
 own layers, never among app windows and never in the window switcher. The
@@ -124,6 +130,10 @@ a file here with
 keeps an app of the same name off the home screen and out of search, and a
 person's own copy brings it back.
 .TP
+.I ~/.cache/mfruitos/wallpaper.png
+A picture of the wallpaper, the size of the first screen, for the session's
+splash. Deleting it does no harm: the shell writes it again.
+.TP
 .I ~/.config/labwc/rc.xml
 Dark Mode writes the labwc theme here
 .RB ( mFruit " or " mFruit\-Dark ),
@@ -172,4 +182,5 @@ what Control Centre changed, and each notification.
 .SH SEE ALSO
 .BR mfruitos\-session (1),
 .BR labwc (1),
+.BR swaybg (1),
 .BR notify\-send (1)

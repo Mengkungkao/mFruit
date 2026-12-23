@@ -1,10 +1,12 @@
 // The desktop's background on one screen: the wallpaper, under every app and
 // under the status bar and the dock, and on the first screen the home
-// screen. When a folder is open its name can be changed: the window then
+// screen. Once drawn, it ends the session's splash and keeps a picture of the
+// wallpaper for the next one. When a folder is open its name can be changed: the window then
 // takes the keyboard when clicked.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
+import MFruit.Shell
 
 ShellWindow {
     id: root
@@ -27,7 +29,42 @@ ShellWindow {
     color: Theme.color.background
 
     Wallpaper {
+        id: wallpaper
+
         anchors.fill: parent
+    }
+
+    // The session shows a picture of the wallpaper until the shell draws
+    // (Splash). Once this background's first frame is on the screen the
+    // picture can go. The first screen's background then keeps a grab of
+    // the wallpaper for the next session, and grabs again when its size
+    // changes or Dark Mode changes the wallpaper.
+    property bool drawn: false
+
+    function keepWallpaper() {
+        if (root.drawn && root.showsHome && wallpaper.width > 0 && wallpaper.height > 0)
+            wallpaper.grabToImage(result => Splash.keep(result.image));
+    }
+
+    onWidthChanged: Qt.callLater(keepWallpaper)
+    onHeightChanged: Qt.callLater(keepWallpaper)
+
+    FirstFrame {
+        window: root
+
+        onDrawn: {
+            Splash.end();
+            root.drawn = true;
+            Qt.callLater(root.keepWallpaper);
+        }
+    }
+
+    Connections {
+        target: Theme
+
+        function onDarkChanged() {
+            Qt.callLater(root.keepWallpaper);
+        }
     }
 
     Loader {

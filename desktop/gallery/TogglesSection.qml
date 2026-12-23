@@ -1,4 +1,5 @@
-// Toggle: on its own in every state, and in list rows.
+// Toggle: on its own in every state, and in list rows; and the activity
+// indicator.
 import QtQuick
 import MFruit
 
@@ -9,7 +10,7 @@ Column {
         width: parent.width
         title: "Toggles"
         subtitle: "Toggle: on and off, with a snappy spring. Tap, drag the knob, or press Space. "
-                  + "In a list, a tap anywhere on the row flips it."
+                  + "In a list, a tap anywhere on the row flips it. ActivityIndicator: something is under way."
     }
 
     Row {
@@ -78,6 +79,38 @@ Column {
             text: "Airplane Mode"
             accessory: ListRow.Toggle
             enabled: false
+        }
+    }
+
+    Label {
+        textStyle: Theme.type.headline
+        text: "Activity indicator"
+    }
+
+    // While something is under way, as the login screen does once the
+    // password is right.
+    Row {
+        spacing: Theme.space.xl
+
+        Caption {
+            text: "Turning"
+
+            ActivityIndicator {}
+        }
+        Caption {
+            text: "44 px, in the accent"
+
+            ActivityIndicator {
+                size: 44
+                color: Theme.color.accent
+            }
+        }
+        Caption {
+            text: "Stopped"
+
+            ActivityIndicator {
+                running: false
+            }
         }
     }
 }

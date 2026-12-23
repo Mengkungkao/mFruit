@@ -5,7 +5,7 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.5 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.6 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -39,6 +39,7 @@ set(shell_sources
     src/appearance.h src/appearance.cpp
     src/sessioncontrol.h src/sessioncontrol.cpp
     src/rfkill.h src/rfkill.cpp
+    src/splash.h src/splash.cpp
 )
 
 qt_add_qml_module(mfruitshell
@@ -61,9 +62,12 @@ qt_add_qml_module(mfruitshell
         src/power.h src/power.cpp
         src/volume.h src/volume.cpp
         src/shellservice.h src/shellservice.cpp
-    # The models are QAbstractListModels, which QtQml.Models describes.
+        src/firstframe.h src/firstframe.cpp
+    # The models are QAbstractListModels, which QtQml.Models describes;
+    # FirstFrame takes a QQuickWindow, which QtQuick describes.
     DEPENDENCIES
         QtQml.Models
+        QtQuick
 )
 qt6_generate_wayland_protocol_client_sources(mfruitshell
     FILES ${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-foreign-toplevel-management-unstable-v1.xml

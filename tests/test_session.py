@@ -123,7 +123,7 @@ def test_session_target_binds_the_graphical_session_and_wants_the_shell():
     target = unit(SESSION / "systemd" / "mfruitos-session.target")["Unit"]
     assert target["BindsTo"] == ["graphical-session.target"]
     assert "graphical-session-pre.target" in target["Wants"] and "graphical-session-pre.target" in target["After"]
-    assert target["Wants"] == ["graphical-session-pre.target", "mfruit-shell.service"]
+    assert target["Wants"] == ["graphical-session-pre.target", "mfruitos-splash.service", "mfruit-shell.service"]
 
 
 def test_shell_service_restarts_and_stops_with_the_session():
@@ -140,6 +140,26 @@ def test_shell_service_restarts_and_stops_with_the_session():
     assert s["RestartSec"] == ["500ms"]
     # No [Install]: only the session target starts it.
     assert "Install" not in service
+
+
+def test_splash_shows_the_kept_wallpaper_until_the_shell_draws():
+    """swaybg shows the picture of the wallpaper that the shell keeps
+    (Splash::picturePath, $XDG_CACHE_HOME/mfruitos/wallpaper.png), from
+    before the shell starts; the shell stops it. No picture, no splash."""
+    service = unit(SESSION / "systemd" / "mfruitos-splash.service")
+    assert service["Unit"]["PartOf"] == ["graphical-session.target"]
+    assert service["Unit"]["Requisite"] == ["graphical-session.target"]
+    assert "graphical-session.target" in service["Unit"]["After"]
+    assert service["Unit"]["Before"] == ["mfruit-shell.service"]
+    assert service["Unit"]["ConditionFileNotEmpty"] == ["%C/mfruitos/wallpaper.png"]
+    assert service["Service"]["ExecStart"] == ["/usr/bin/swaybg --mode fill --image %C/mfruitos/wallpaper.png"]
+    assert "Restart" not in service["Service"] and "Install" not in service
+    # The name the shell stops, and the picture it writes.
+    splash = (SHELL / "src" / "splash.h").read_text() + (SHELL / "src" / "splash.cpp").read_text()
+    assert '"mfruitos-splash.service"' in splash
+    assert 'u"/mfruitos/wallpaper.png"_s' in splash and "GenericCacheLocation" in splash
+    control = (REPO / "packages" / "mfruitos-session" / "debian" / "control").read_text()
+    assert "swaybg," in control
 
 
 # mfruitos-session -----------------------------------------------------------

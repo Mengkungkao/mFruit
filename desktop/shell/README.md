@@ -89,7 +89,11 @@ away; labwc tells the shell. The shell takes that screen's background,
 status bar and dock down at once, before Qt can move them to the stand-in
 screen it makes when there is none (layershellqt's "placeholder screen",
 where a layer-shell surface would be placed wrongly). With no screen at all
-it draws nothing, and keeps running. When a screen comes back, or a new one
+it draws nothing, and keeps running: search, the switcher, Control Centre
+and Notification Centre do not open, and banners wait, while notifications
+still go to Notification Centre. (Qt ends a program when its last window
+closes; the shell turns that off, as with no screen it has no window.)
+When a screen comes back, or a new one
 comes, the shell makes its three surfaces once; the panels of the first
 screen (search, the switcher, Control Centre, Notification Centre and the
 banners) follow the first screen, and an open panel closes if the first
@@ -97,6 +101,19 @@ screen changes. Screens are told apart by name (`HDMI-A-1`), as Qt may
 reuse a screen object for another one. The shell's log says
 `<name> has gone`, `no screen`, and `background on <name>` and so on when it
 draws again.
+
+## The first picture
+
+labwc is up a second or so before the shell draws. In that second
+`mfruitos-splash.service` (mfruitos-session) shows a picture of the
+wallpaper with swaybg, so the desktop's background is there at once and the
+shell's own lands over it unseen. The shell keeps that picture
+(`Splash`, in `~/.cache/mfruitos/wallpaper.png`): once its background is
+drawn, and again when its size changes or Dark Mode changes the wallpaper
+(`FirstFrame` says when the first frame is on the screen). It is written on
+another thread, through a temporary file that is synced and renamed, and only
+when it has changed. Once its background is on the screen the shell stops the
+splash through the systemd user manager.
 
 ## The home screen
 

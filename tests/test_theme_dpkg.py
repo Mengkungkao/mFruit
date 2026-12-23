@@ -176,6 +176,43 @@ def test_squircles_are_drawn(shots, scheme):
     assert close_to(corner, rgb8(colours["groupedBackground"])), corner
 
 
+# The quadrants of the Gallery's picture, desktop/gallery/picture.js.
+PICTURE = {"top left": (235, 64, 52), "top right": (46, 184, 92),
+           "bottom left": (41, 121, 240), "bottom right": (250, 196, 30)}
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_app_icons_show_all_of_their_picture(shots, scheme):
+    """The Pictures row: icons filled with a picture twice their size (an
+    app's picture is bigger than its icon). The 120 px one shows each of the
+    picture's four quadrants in its own corner, and its rounded corner leaves
+    the page's background showing. Scaled by the item's size instead of the
+    picture's, the icon showed the picture's top left quarter only."""
+    out, _ = shots
+    colours = tokens_for(scheme)
+    width, height, rows = read_png(out / f"{scheme}-app-icons.png")
+
+    def like(x, y, quadrant):
+        return 0 <= x < width and 0 <= y < height and close_to(rows[y][x], PICTURE[quadrant], 10)
+
+    # Points of a top left quadrant whose matching points 60 px right, down
+    # and both are in the other three: only the 120 px icon has them.
+    found = [(x, y) for y in range(0, height - 60, 2) for x in range(0, width - 60, 2)
+             if like(x, y, "top left") and like(x + 60, y, "top right")
+             and like(x, y + 60, "bottom left") and like(x + 60, y + 60, "bottom right")]
+    assert len(found) > 100, f"the 120 px picture icon shows {len(found)} matching points"
+    x, y = max(found)
+    left = x
+    while like(left - 1, y, "top left"):
+        left -= 1
+    top = y
+    while like(left + 20, top - 1, "top left"):
+        top -= 1
+    assert like(left + 119 - 20, top + 119 - 20, "bottom right")
+    corner = rows[top + 2][left + 2]
+    assert close_to(corner, rgb8(colours["groupedBackground"])), corner
+
+
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_sidebar_marks_the_last_section(shots, scheme):
     """Control Centre is too short to scroll to the top of the page; the

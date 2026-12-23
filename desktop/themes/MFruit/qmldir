@@ -27,4 +27,5 @@ Alert 1.0 Alert.qml
 Sheet 1.0 Sheet.qml
 NotificationBanner 1.0 NotificationBanner.qml
 ControlCentreTile 1.0 ControlCentreTile.qml
+ActivityIndicator 1.0 ActivityIndicator.qml
 depends QtQuick

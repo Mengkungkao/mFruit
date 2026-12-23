@@ -1,12 +1,17 @@
 // The rules behind Control Centre's Dark Mode (Appearance) and the order of
 // the app switcher (recentOrder): which settings mean dark, the GTK theme
 // for each, labwc's rc.xml with the theme named, and windows by when they
-// were last active. And the event that lifts rfkill's block on Bluetooth.
+// were last active. The event that lifts rfkill's block on Bluetooth. And
+// the wallpaper's picture kept for the session's splash.
 #include "appearance.h"
 #include "recency.h"
 #include "rfkill.h"
+#include "splash.h"
 
+#include <QDateTime>
 #include <QFile>
+#include <QFileInfo>
+#include <QImage>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -130,6 +135,41 @@ private Q_SLOTS:
         QVERIFY2(error.startsWith(missing + u": "_s), qPrintable(error));
         qunsetenv("MFRUIT_RFKILL_DEVICE");
         QCOMPARE(rfkill::devicePath(), u"/dev/rfkill"_s);
+    }
+
+    void splashPicture()
+    {
+        QTemporaryDir dir;
+        qputenv("XDG_CACHE_HOME", dir.path().toUtf8());
+        const QString path = dir.path() + u"/mfruitos/wallpaper.png"_s;
+        QCOMPARE(Splash::picturePath(), path);
+
+        // Written opaque, its folder made.
+        QImage picture(64, 40, QImage::Format_ARGB32_Premultiplied);
+        picture.fill(QColor(30, 120, 240));
+        QVERIFY(Splash::write(picture, path));
+        const QImage saved(path);
+        QCOMPARE(saved.size(), QSize(64, 40));
+        QVERIFY(!saved.hasAlphaChannel());
+        QCOMPARE(saved.pixelColor(10, 10), QColor(30, 120, 240));
+
+        // The same picture again: the file is left as it is.
+        const QDateTime old = QDateTime::currentDateTimeUtc().addDays(-3);
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::ReadWrite));
+        QVERIFY(file.setFileTime(old, QFileDevice::FileModificationTime));
+        file.close();
+        QVERIFY(Splash::write(picture, path));
+        QCOMPARE(QFileInfo(path).lastModified().toUTC().toSecsSinceEpoch(), old.toSecsSinceEpoch());
+
+        // Another picture replaces it.
+        picture.fill(QColor(240, 240, 245));
+        QVERIFY(Splash::write(picture, path));
+        QVERIFY(QFileInfo(path).lastModified().toUTC() > old);
+        QCOMPARE(QImage(path).pixelColor(10, 10), QColor(240, 240, 245));
+
+        QVERIFY(!Splash::write(QImage(), path));
+        qunsetenv("XDG_CACHE_HOME");
     }
 
     void switcherOrder()

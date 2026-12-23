@@ -44,6 +44,24 @@ Window {
     }
 
     readonly property bool idle: screen.client.state === GreetdClient.Idle
+
+    function find(item, name) {
+        if (item.objectName === name)
+            return item;
+        for (let i = 0; i < item.children.length; i++) {
+            const found = find(item.children[i], name);
+            if (found)
+                return found;
+        }
+        return null;
+    }
+
+    // Once the password is right: the indicator turns, the field fades, and
+    // Restart and Shut Down can no longer be pressed.
+    function welcome() {
+        return { welcoming: screen.welcoming, running: find(screen, "welcome").running,
+                 fieldFaded: screen.passwordField.fadedOut, powerEnabled: find(screen, "powerRow").enabled };
+    }
     readonly property var scenarios: ({
         login: [
             { run: () => { result.users = users(); result.currentUser = screen.currentUser; type("nope"); },
@@ -51,7 +69,7 @@ Window {
             { run: () => { result.afterWrong = { errorText: screen.errorText, field: screen.passwordField.text, state: screen.client.state };
                            type("secret"); },
               until: () => window.started },
-            { run: () => { result.state = screen.client.state; }, until: () => true }
+            { run: () => { result.state = screen.client.state; result.welcome = welcome(); }, until: () => true }
         ],
         remember: [
             { run: () => { result.currentUser = screen.currentUser; result.userName = screen.userName; }, until: () => true }

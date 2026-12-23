@@ -31,7 +31,9 @@ field, and Restart and Shut Down, in the MFruit design (dark). It is a
 3. When PAM accepts, the greeter asks greetd to start `mfruitos-session`
    (`start_session`) with `XDG_SESSION_TYPE=wayland`,
    `XDG_SESSION_DESKTOP=mfruitos` and `XDG_CURRENT_DESKTOP=mFruit:wlroots`,
-   and quits. greetd starts the session once cage has gone.
+   and quits. greetd starts the session once cage has gone. Meanwhile the
+   clock, the password field and Restart and Shut Down fade, and an
+   indicator (the theme's `ActivityIndicator`) turns where the field was.
 4. A wrong password shakes the field (not with Reduce Motion) and says so.
 
 The person who logged in last comes first next time

@@ -117,7 +117,7 @@ def test_shell_surfaces_are_layer_surfaces():
     # them; they are there only while there is one to show.
     banners = (SHELL / "Banners.qml").read_text()
     assert "edges: ShellWindow.TopEdge\n" in banners and "exclusiveZone: 0" in banners
-    assert "keyboard: ShellWindow.NoKeyboard" in banners and "visible: list.count > 0" in banners
+    assert "keyboard: ShellWindow.NoKeyboard" in banners and "visible: hasScreen && list.count > 0" in banners
     background = (SHELL / "Background.qml").read_text()
     assert "ShellWindow.OnDemandKeyboard" in background and "ExclusiveKeyboard" not in background
     for qml in ("StatusBar.qml", "Dock.qml"):

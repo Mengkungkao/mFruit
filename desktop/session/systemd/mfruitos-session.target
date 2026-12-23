@@ -8,4 +8,4 @@ Documentation=man:mfruitos-session(1)
 BindsTo=graphical-session.target
 Wants=graphical-session-pre.target
 After=graphical-session-pre.target
-Wants=mfruit-shell.service
+Wants=mfruitos-splash.service mfruit-shell.service

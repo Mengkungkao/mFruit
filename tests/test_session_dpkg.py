@@ -108,7 +108,8 @@ def test_packages_are_installed():
 def test_session_files():
     files = files_of("mfruitos-session")
     for path in ("/usr/bin/mfruitos-session", "/usr/share/wayland-sessions/mfruitos.desktop",
-                 "/usr/lib/systemd/user/mfruitos-session.target", "/usr/share/man/man1/mfruitos-session.1.gz",
+                 "/usr/lib/systemd/user/mfruitos-session.target", "/usr/lib/systemd/user/mfruitos-splash.service",
+                 "/usr/share/man/man1/mfruitos-session.1.gz",
                  *(f"/etc/xdg/labwc/{name}" for name in ("rc.xml", "menu.xml", "environment", "autostart",
                                                           "shutdown"))):
         assert path in files, path
@@ -507,6 +508,37 @@ def test_shell_draws_the_desktop(session, shell):
     assert count(rows, GRAY, 30, width // 2 - dock, width // 2 + dock, height - dock, height) > 100
     beside = rows[height - dock // 2][width // 2 - 3 * dock]
     assert not close_to(beside, TITLE_BAR, 12) and not close_to(beside, GRAY, 30), beside
+
+
+def test_shell_keeps_the_wallpaper_for_the_splash(session, shell):
+    """Once drawn, the shell keeps a picture of the wallpaper, the size of
+    the screen, in ~/.cache/mfruitos/wallpaper.png: at the next login
+    mfruitos-splash.service shows it with swaybg until the shell draws over
+    it. swaybg draws it here too, as the splash runs it."""
+    entry, runtime, display = session
+    _, log_path = shell
+    picture = Path(entry.pw_dir) / ".cache" / "mfruitos" / "wallpaper.png"
+    assert wait_for(lambda: picture.is_file() and picture.stat().st_size > 0, 10), since(log_path, 0)[-3000:]
+    assert picture.stat().st_uid == entry.pw_uid
+    width, height, kept = read_png(picture)
+    _, _, screen = grim(runtime, display, OUT / "desktop-for-splash.png")
+    assert (width, height) == (len(screen[0]), len(screen))
+    # Beside the dock the desktop shows the wallpaper, as the picture does.
+    dock = zones(log_path)["mfruit-shell-dock"]
+    x, y = width // 2 - 3 * dock, height - dock // 2
+    assert close_to(kept[y][x], screen[y][x], 3), (kept[y][x], screen[y][x])
+    # swaybg, as the splash runs it, draws the picture on a layer surface.
+    swaybg_log = OUT / "swaybg.log"
+    with open(swaybg_log, "w") as log:
+        swaybg = as_user(entry, runtime, ["swaybg", "--mode", "fill", "--image", str(picture)],
+                         {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "1"}, log)
+        try:
+            assert wait_for(lambda: "wl_surface" in swaybg_log.read_text(errors="replace")
+                            and ".attach(" in swaybg_log.read_text(errors="replace"), 10), swaybg_log.read_text()[-3000:]
+            text = swaybg_log.read_text(errors="replace")
+            assert "get_layer_surface" in text and swaybg.poll() is None, text[-3000:]
+        finally:
+            stop(swaybg)
 
 
 def home_layouts(log):
@@ -1125,7 +1157,17 @@ def test_shell_comes_back_with_the_screen(session, shell, app):
     wlr_randr(session, "--output", "HEADLESS-1", "--off")
     wait_in_log(log_path, mark, "mfruit-shell: HEADLESS-1 has gone")
     wait_in_log(log_path, mark, "mfruit-shell: no screen")
-    time.sleep(1)
+    # The Super key with no screen: search waits, and the shell runs on. On
+    # the Pi it opened on Qt's stand-in, labwc closed it, and Qt quit the
+    # shell with its last window, exit 0, which systemd does not restart.
+    call_shell(session, "ToggleSearch")
+    wait_in_log(log_path, mark, "mfruit-shell: no screen to open a panel on")
+    # A notification with no screen: no banner on the stand-in either. It
+    # lasts a second, so it is gone before the screen comes back.
+    notify = as_person(*session, "notify-send", "-t", "1000", "No screen", "Kept in Notification Centre")
+    assert notify.returncode == 0, notify.stderr
+    time.sleep(2)
+    assert shell[0].poll() is None, since(log_path, mark)[-4000:]
     back = len(log_path.read_text(errors="replace"))
     wlr_randr(session, "--output", "HEADLESS-1", "--on")
     wait_in_log(log_path, back, "mfruit-shell: dock on HEADLESS-1")
@@ -1133,6 +1175,7 @@ def test_shell_comes_back_with_the_screen(session, shell, app):
     # layershellqt warns when a surface is made for Qt's stand-in.
     assert "for placeholder screen" not in since(log_path, mark), since(log_path, mark)[-4000:]
     after = since(log_path, back)
+    assert shell[0].poll() is None, after[-4000:]
     for part in ("background", "status bar", "dock", "home screen"):
         assert after.count(f"mfruit-shell: {part} on HEADLESS-1") == 1, part
     assert sorted(LAYER_SURFACE.findall(after)) == [("0", "mfruit-shell-background"), ("2", "mfruit-shell-dock"),

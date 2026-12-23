@@ -96,6 +96,8 @@ QtObject {
         next.forEach((one, i) => one.first = i === 0);
         const firstName = next.length > 0 ? next[0].name : "";
         if (perScreens.length > 0 && perScreens[0].name !== firstName) {
+            // With no screen too: a panel left on Qt's stand-in would be
+            // closed by labwc, which has no output to put it on.
             for (const panel of [search, switcher, controlCentre, notificationCentre]) {
                 if (panel.visible)
                     panel.close();
@@ -106,6 +108,11 @@ QtObject {
         perScreens = next;
         firstScreen = real.length > 0 ? real[0] : Application.screens[0];
     }
+
+    // Whether there is a screen to draw on. With none, the panels and the
+    // banners wait: on Qt's stand-in they would be placed wrongly, and labwc
+    // closes them.
+    readonly property bool hasScreen: perScreens.length > 0
 
     property Connections screenWatch: Connections {
         target: Application
@@ -140,11 +147,16 @@ QtObject {
     // Banners show whatever is open: they are notifications.
     property Banners banners: Banners {
         screen: shell.firstScreen
+        hasScreen: shell.hasScreen
     }
 
     // Opens one of the panels over everything, or closes it if it is open;
     // the others close.
     function only(panel: var) {
+        if (!hasScreen) {
+            console.info("mfruit-shell: no screen to open a panel on");
+            return;
+        }
         const wasOpen = panel.visible;
         for (const other of [search, switcher, controlCentre, notificationCentre]) {
             if (other !== panel && other.visible)
@@ -163,6 +175,8 @@ QtObject {
             shell.only(shell.search);
         }
         function onSwitchRequested(step: int) {
+            if (!shell.hasScreen)
+                return;
             for (const other of [shell.search, shell.controlCentre, shell.notificationCentre]) {
                 if (other.visible)
                     other.close();

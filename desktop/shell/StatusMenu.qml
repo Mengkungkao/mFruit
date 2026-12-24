@@ -25,12 +25,17 @@ ShellWindow {
     // It has opened once: the blur is made then, and kept.
     property bool opened: false
 
+    // Opens the menu for `kind` under `anchor`, the icon. From another menu
+    // it switches at once, as along a Mac's menu bar; from nothing it fades
+    // in.
     function open(kind: string, anchor: rect) {
+        const switching = visible;
         panel.kind = kind;
         panel.anchor = anchor;
         opened = true;
         visible = true;
-        panel.appear();
+        if (!switching)
+            panel.appear();
         panel.focusFirst();
         console.debug(log, "status menu: " + kind + " open");
     }

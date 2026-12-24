@@ -1151,6 +1151,94 @@ def test_do_not_disturb_holds_banners_back(session, shell, app):
     close_control_centre(session, log_path, start)
 
 
+def pointer(session, *argv):
+    """The pointer, as from a mouse (wlrctl, through labwc's virtual
+    pointer): moves are relative."""
+    entry, runtime, display = session
+    done = as_person(entry, runtime, display, "wlrctl", "pointer", *argv)
+    assert done.returncode == 0, done.stderr
+
+
+def click_at(session, x, y):
+    """A click at (x, y): first to the top left corner, where labwc stops
+    the pointer, then there."""
+    pointer(session, "move", "-100000", "-100000")
+    pointer(session, "move", str(x), str(y))
+    pointer(session, "click", "left")
+
+
+def bar_items(log_path):
+    """Where the status bar's buttons are, as it last logged them: each
+    name's x and width, and the bar's height."""
+    lines = re.findall(r"status bar: items (.*)", log_path.read_text(errors="replace"))
+    assert lines, "the status bar logged no items"
+    words = lines[-1].split()
+    height = int(words[words.index("height") + 1])
+    words = words[:words.index("height")]
+    return {words[i]: (int(words[i + 1]), int(words[i + 2])) for i in range(0, len(words), 3)}, height
+
+
+def middle(items, name):
+    x, width = items[name]
+    return x + width // 2
+
+
+def test_status_bar_menu_opens_and_switches(session, status, shell, app):
+    """A click on the status bar's Wi-Fi icon opens its menu under it, on a
+    surface of its own on the overlay layer that takes the keyboard; Space
+    flips Wi-Fi in the stand-in NetworkManager; the pointer moving along the
+    bar onto Sound's icon opens Sound's menu instead, as on a Mac; Escape
+    closes it."""
+    entry, runtime, display = session
+    _, log_path = shell
+    items, height = bar_items(log_path)
+    for name in ("searchButton", "wifiButton", "bluetoothButton", "soundButton", "batteryButton",
+                 "controlCentreButton", "clockButton"):
+        assert name in items, (name, items)
+    start = len(log_path.read_text(errors="replace"))
+    click_at(session, middle(items, "wifiButton"), height // 2)
+    log = wait_in_log(log_path, start, "status menu: wifi open")
+    assert ("3", "mfruit-shell-menu") in LAYER_SURFACE.findall(log_path.read_text(errors="replace"))
+    assert layer_requests(log_path.read_text(errors="replace"), "set_keyboard_interactivity")["mfruit-shell-menu"] == 1
+    time.sleep(0.5)
+    grim(runtime, display, OUT / "status-menu-wifi.png")
+    assert nm_wifi_enabled(status)
+    for line, changed, check in (("status menu: wifi off", "network: wifi off", lambda: not nm_wifi_enabled(status)),
+                                 ("status menu: wifi on", "network: wifi on", lambda: nm_wifi_enabled(status))):
+        mark = len(log_path.read_text(errors="replace"))
+        press(session, "-k", "space")
+        wait_in_log(log_path, mark, line)
+        wait_in_log(log_path, mark, changed)
+        assert wait_for(check, 5), line
+    # Along the bar, as on a Mac: the pointer onto Sound opens Sound's menu.
+    mark = len(log_path.read_text(errors="replace"))
+    pointer(session, "move", str(middle(items, "soundButton") - middle(items, "wifiButton")), "0")
+    wait_in_log(log_path, mark, "status menu: sound open")
+    time.sleep(0.5)
+    grim(runtime, display, OUT / "status-menu-sound.png")
+    mark = len(log_path.read_text(errors="replace"))
+    press(session, "-k", "Escape")
+    wait_in_log(log_path, mark, "status menu: closed")
+
+
+def test_control_centre_button_and_clock_switch_panels(session, shell, app):
+    """The status bar stays within reach while a panel is open: the Control
+    Centre button opens Control Centre; the clock, clicked while it is open,
+    closes it and opens Notification Centre; the clock again closes that."""
+    _, log_path = shell
+    items, height = bar_items(log_path)
+    start = len(log_path.read_text(errors="replace"))
+    click_at(session, middle(items, "controlCentreButton"), height // 2)
+    wait_in_log(log_path, start, "control centre: open")
+    mark = len(log_path.read_text(errors="replace"))
+    click_at(session, middle(items, "clockButton"), height // 2)
+    log = wait_in_log(log_path, mark, "notifications: centre open")
+    assert "control centre: closed" in log, log[-3000:]
+    mark = len(log_path.read_text(errors="replace"))
+    click_at(session, middle(items, "clockButton"), height // 2)
+    wait_in_log(log_path, mark, "notifications: centre closed")
+
+
 def wlr_randr(session, *args):
     entry, runtime, display = session
     done = as_person(entry, runtime, display, "wlr-randr", *args)

@@ -1,8 +1,8 @@
 // Notification Centre on its own surface, on the overlay layer over
 // everything, taking the keyboard while it shows: the notifications that
 // came (NotificationList) at the top left, under the status bar, over the
-// dimmed screen. A tap on the left of the status bar (the time) opens and
-// closes it, and so does Super+N (labwc asks the shell over D-Bus:
+// dimmed screen; the bar stays as it is, within reach. A click on the
+// status bar's date and time opens and closes it, and so does Super+N (labwc asks the shell over D-Bus:
 // ShellService). Escape or a tap beside the list closes it. Opening it
 // marks every notification seen.
 pragma ComponentBehavior: Bound
@@ -67,9 +67,18 @@ ShellWindow {
         active: root.opened
     }
 
-    // Beside the list: dimmed, and a tap closes.
+    // Not over the status bar: the bar stays as it is and takes its own
+    // clicks, so its buttons open another panel or a menu, or close this.
+    InputRegion {
+        window: root
+        rect: Qt.rect(0, root.barHeight, root.width, Math.max(0, root.height - root.barHeight))
+    }
+
+    // Beside the list, under the bar: dimmed, and a tap closes.
     Rectangle {
-        anchors.fill: parent
+        y: root.barHeight
+        width: parent.width
+        height: parent.height - y
         color: Theme.color.scrim
         opacity: 0.4
 

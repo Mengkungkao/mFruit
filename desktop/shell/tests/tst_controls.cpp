@@ -1,14 +1,18 @@
 // The rules behind Control Centre's Dark Mode (Appearance) and the order of
 // the app switcher (recentOrder): which settings mean dark, the GTK theme
 // for each, labwc's rc.xml with the theme named, and windows by when they
-// were last active. The event that lifts rfkill's block on Bluetooth. And
-// the wallpaper's picture kept for the session's splash.
+// were last active. The event that lifts rfkill's block on Bluetooth. The
+// wallpaper's picture kept for the session's splash. And the screen's
+// backlight for Control Centre's brightness: which one, its scale, and
+// what follows a change.
 #include "appearance.h"
+#include "brightness.h"
 #include "recency.h"
 #include "rfkill.h"
 #include "splash.h"
 
 #include <QDateTime>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
@@ -28,7 +32,34 @@ private:
         return out ? *out : QByteArray("(left alone)");
     }
 
+    static void write(const QString &path, const QByteArray &text)
+    {
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        file.write(text + '\n');
+    }
+
+    // A made-up backlight in the class directory: its type, its maximum and
+    // where it is now.
+    static void backlight(const QDir &root, const QString &name, const QByteArray &type, const QByteArray &max,
+                          const QByteArray &now)
+    {
+        QVERIFY(root.mkpath(name));
+        const QDir dir(root.filePath(name));
+        write(dir.filePath(u"type"_s), type);
+        if (!max.isNull())
+            write(dir.filePath(u"max_brightness"_s), max);
+        write(dir.filePath(u"brightness"_s), now);
+        write(dir.filePath(u"actual_brightness"_s), now);
+    }
+
 private Q_SLOTS:
+    void initTestCase()
+    {
+        // No logind here: every SetBrightness is refused.
+        qputenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent/mfruit-test-bus");
+    }
+
     void dark()
     {
         QVERIFY(Appearance::isDark(u"prefer-dark"_s, u"mFruit"_s));
@@ -170,6 +201,108 @@ private Q_SLOTS:
 
         QVERIFY(!Splash::write(QImage(), path));
         qunsetenv("XDG_CACHE_HOME");
+    }
+
+    void pickPrefersFirmware()
+    {
+        QTemporaryDir dir;
+        const QDir root(dir.path());
+        backlight(root, u"a"_s, "raw", "255", "100");
+        backlight(root, u"b"_s, "firmware", "100", "50");
+        backlight(root, u"c"_s, "platform", "100", "50");
+        QCOMPARE(Brightness::pick(dir.path()), u"b"_s);
+        QVERIFY(QDir(dir.path() + u"/b"_s).removeRecursively());
+        QCOMPARE(Brightness::pick(dir.path()), u"c"_s);
+    }
+
+    void noUsableBacklight()
+    {
+        QTemporaryDir dir;
+        const QDir root(dir.path());
+        QCOMPARE(Brightness::pick(dir.path()), QString());
+        QCOMPARE(Brightness::pick(dir.filePath(u"missing"_s)), QString());
+        backlight(root, u"zero"_s, "raw", "0", "0");
+        backlight(root, u"nomax"_s, "raw", QByteArray(), "10");
+        QCOMPARE(Brightness::pick(dir.path()), QString());
+        qputenv("MFRUIT_SHELL_BACKLIGHT", QFile::encodeName(dir.path()));
+        Brightness brightness;
+        QVERIFY(!brightness.available());
+        qunsetenv("MFRUIT_SHELL_BACKLIGHT");
+    }
+
+    void scale()
+    {
+        // The lowest is 5% of the maximum, never off.
+        QCOMPARE(Brightness::toRaw(0, 255), 13);
+        QCOMPARE(Brightness::toRaw(1, 255), 255);
+        QCOMPARE(Brightness::toRaw(-1, 255), 13);
+        QCOMPARE(Brightness::toRaw(2, 255), 255);
+        QCOMPARE(Brightness::fromRaw(13, 255), 0.0);
+        QCOMPARE(Brightness::fromRaw(255, 255), 1.0);
+        QCOMPARE(Brightness::fromRaw(5, 255), 0.0);
+        QCOMPARE(Brightness::toRaw(0, 1), 1);
+        QCOMPARE(Brightness::fromRaw(1, 1), 1.0);
+    }
+
+    void followsFile()
+    {
+        QTemporaryDir dir;
+        const QDir root(dir.path());
+        backlight(root, u"panel"_s, "raw", "255", "255");
+        qputenv("MFRUIT_SHELL_BACKLIGHT", QFile::encodeName(dir.path()));
+        Brightness brightness;
+        QVERIFY(brightness.available());
+        QCOMPARE(brightness.brightness(), 1.0);
+        write(root.filePath(u"panel/actual_brightness"_s), "13");
+        QTRY_COMPARE(brightness.brightness(), 0.0);
+        qunsetenv("MFRUIT_SHELL_BACKLIGHT");
+    }
+
+    void rescan()
+    {
+        QTemporaryDir dir;
+        const QDir root(dir.path());
+        qputenv("MFRUIT_SHELL_BACKLIGHT", QFile::encodeName(dir.path()));
+        Brightness brightness;
+        QVERIFY(!brightness.available());
+        backlight(root, u"dsi"_s, "raw", "255", "255");
+        brightness.rescan();
+        QVERIFY(brightness.available());
+        QCOMPARE(brightness.brightness(), 1.0);
+        qunsetenv("MFRUIT_SHELL_BACKLIGHT");
+    }
+
+    void refusedGoesBack()
+    {
+        QTemporaryDir dir;
+        const QDir root(dir.path());
+        backlight(root, u"panel"_s, "raw", "255", "255");
+        qputenv("MFRUIT_SHELL_BACKLIGHT", QFile::encodeName(dir.path()));
+        Brightness brightness;
+        brightness.setBrightness(0.5);
+        // Shown as asked at once, then back to the backlight's own value
+        // when logind refuses.
+        QCOMPARE(brightness.brightness(), Brightness::fromRaw(Brightness::toRaw(0.5, 255), 255));
+        QTRY_COMPARE_WITH_TIMEOUT(brightness.brightness(), 1.0, 3000);
+        qunsetenv("MFRUIT_SHELL_BACKLIGHT");
+    }
+
+    void oneCallInFlight()
+    {
+        QTemporaryDir dir;
+        const QDir root(dir.path());
+        backlight(root, u"panel"_s, "raw", "255", "255");
+        qputenv("MFRUIT_SHELL_BACKLIGHT", QFile::encodeName(dir.path()));
+        Brightness brightness;
+        brightness.setBrightness(0.2);
+        brightness.setBrightness(0.4);
+        brightness.setBrightness(0.6);
+        QCOMPARE(brightness.calls(), 1);
+        // The last asked for goes once the first is answered.
+        QTRY_COMPARE(brightness.calls(), 2);
+        QTest::qWait(200);
+        QCOMPARE(brightness.calls(), 2);
+        qunsetenv("MFRUIT_SHELL_BACKLIGHT");
     }
 
     void switcherOrder()

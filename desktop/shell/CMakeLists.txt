@@ -37,6 +37,7 @@ set(shell_sources
     src/recency.h
     src/notifications.h src/notifications.cpp
     src/appearance.h src/appearance.cpp
+    src/brightness.h src/brightness.cpp
     src/sessioncontrol.h src/sessioncontrol.cpp
     src/rfkill.h src/rfkill.cpp
     src/splash.h src/splash.cpp

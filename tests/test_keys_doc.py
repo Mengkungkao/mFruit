@@ -161,9 +161,11 @@ def run_in_pty(script, env, cwd, timeout=180):
             if not chunk:
                 break
             output += chunk
+        # Before the terminal is closed: that would hang up on bash (SIGHUP),
+        # which has let go of the terminal but may still be on its way out.
+        _, status = os.waitpid(pid, 0)
     finally:
         os.close(fd)
-    _, status = os.waitpid(pid, 0)
     return os.waitstatus_to_exitcode(status), output.decode(errors="replace")
 
 

@@ -61,10 +61,10 @@ wait_for_owner() {
 	read -r _ </dev/tty
 }
 
-# What the app has logged since it started.
+# What the app has logged since it started, with the times.
 app_log() {
 	# shellcheck disable=SC2029 # $unit expands here on purpose
-	ssh "$host" "journalctl --user-unit=$unit -b --no-pager -o cat" 2>/dev/null
+	ssh "$host" "journalctl --user-unit=$unit -b --no-pager -o short-iso-precise" 2>/dev/null
 }
 
 expect() {
@@ -83,12 +83,39 @@ powered() {
 # shellcheck disable=SC2029 # $1 expands here on purpose
 listed() { ssh "$host" bluetoothctl devices "$1" 2>/dev/null | sed -n 's/^Device [0-9A-F:]* //p' | grep -qxF "$2"; }
 
+# A device may take a while to connect, and the owner may be quicker than it:
+# up to 30 seconds.
 check() {
-	if listed "$1" "$2"; then say "PASS: BlueZ has $2 as $1"; else say "FAIL: BlueZ does not have $2 as $1"; fi
+	waited=0
+	until listed "$1" "$2"; do
+		if [ $waited -ge 30 ]; then
+			say "FAIL: BlueZ does not have $2 as $1 after $waited seconds"
+			return
+		fi
+		sleep 2
+		waited=$((waited + 2))
+	done
+	say "PASS: BlueZ has $2 as $1 (waited $waited seconds)"
 }
 
 check_not() {
-	if listed "$1" "$2"; then say "FAIL: BlueZ still has $2 as $1"; else say "PASS: BlueZ no longer has $2 as $1"; fi
+	waited=0
+	while listed "$1" "$2"; do
+		if [ $waited -ge 10 ]; then
+			say "FAIL: BlueZ still has $2 as $1 after $waited seconds"
+			return
+		fi
+		sleep 2
+		waited=$((waited + 2))
+	done
+	say "PASS: BlueZ no longer has $2 as $1"
+}
+
+# PipeWire's outputs and what plays to them, for the log only.
+sound_state() {
+	echo "-- $1" >>"$log"
+	ssh "$host" 'LC_ALL=C.UTF-8 wpctl status -n; wpctl inspect @DEFAULT_AUDIO_SINK@; wpctl get-volume @DEFAULT_AUDIO_SINK@' \
+		>>"$log" 2>&1 || true
 }
 
 say "== The Pi"
@@ -103,6 +130,18 @@ if [ $# -gt 0 ]; then
 		names="$names ./$(basename "$deb")"
 	done
 	run "sudo apt-get install -y$names"
+	# run has the exit status of tee, not of apt.
+	for deb in "$@"; do
+		package=$(dpkg-deb -f "$deb" Package)
+		wanted=$(dpkg-deb -f "$deb" Version)
+		# shellcheck disable=SC2029 # $package expands here on purpose
+		installed=$(ssh "$host" "dpkg-query -W -f '\${Version}' $package" 2>/dev/null) || installed=no
+		if [ "$installed" != "$wanted" ]; then
+			say "FAIL: $package $wanted did not install (the Pi has: $installed); apt says why above"
+			exit 1
+		fi
+	done
+	say "PASS: installed"
 fi
 
 # shellcheck disable=SC2016 # expands on the Pi
@@ -136,7 +175,7 @@ if [ -z "$start_powered" ]; then
 	exit 1
 fi
 say "INFO: Bluetooth is $([ "$start_powered" = "b true" ] && echo on || echo off)"
-run "rfkill list bluetooth"
+run "/usr/sbin/rfkill list bluetooth"
 
 say "== Settings at its Bluetooth page"
 # shellcheck disable=SC2029 # $unit expands here on purpose
@@ -208,16 +247,33 @@ elif yes_or_no "Are there Bluetooth headphones or a speaker to pair?"; then
 	check Connected "$sound"
 	if ssh "$host" wpctl status -n 2>/dev/null | grep -q bluez_output; then
 		say "PASS: PipeWire has them as an output"
+		if ssh "$host" wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null | grep -q 'node.name = "bluez_output'; then
+			say "PASS: they are the output that sound goes to"
+		else
+			say "FAIL: sound goes to another output (the log has which)"
+		fi
+		sound_state "outputs"
+		if yes_or_no "Play a short test sound on them now (a voice says \"front center\")?"; then
+			ssh "$host" pw-play /usr/share/sounds/alsa/Front_Center.wav 2>&1 | tee -a "$log"
+			ask "Did you hear it on $sound?" "a test sound plays over Bluetooth"
+		else
+			say "SKIP: no test sound"
+		fi
 	else
 		say "FAIL: PipeWire does not have them as an output (after installing the plugin, log out and in once)"
 	fi
-	ask "Play something on the Pi (a video in Chromium): does it sound on $sound?" "sound plays over Bluetooth"
+	wait_for_owner "On the Pi, play something with sound (a video in Chromium), and leave it playing."
+	sound_state "while it plays"
+	ask "Does it sound on $sound?" "sound plays over Bluetooth"
 else
 	say "SKIP: no Bluetooth headphones or speaker"
 fi
 
 say "== The app's log"
-app_log | tail -n 40 | tee -a "$log"
+app_log >>"$log"
+say "INFO: $(app_log | wc -l) lines, saved with the session"
+echo "== BlueZ's log" >>"$log"
+ssh "$host" journalctl -u bluetooth -b -n 100 --no-pager -o short-iso-precise >>"$log" 2>&1 || true
 # shellcheck disable=SC2029
 ssh "$host" "systemctl --user stop $unit" 2>/dev/null || true
 if app_log | grep -E '\.qml:[0-9]+' | tee -a "$log" | grep -q .; then

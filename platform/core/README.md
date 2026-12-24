@@ -77,7 +77,8 @@ changed.
 
 `Launch` and `LaunchUris` build the command from `Exec` as the specification
 says (quoting, `%f %F %u %U`, `%i`, `%c`, `%k`; `Terminal=true` runs it with
-`x-terminal-emulator -e`), in the app's `Path` or the home folder.
+`x-terminal-emulator -T <Name> -e`, so that the shell knows its window), in the
+app's `Path` or the home folder.
 
 With a systemd user manager on the bus, as in the mFruit OS session, each
 command becomes a transient service, through `StartTransientUnit`:

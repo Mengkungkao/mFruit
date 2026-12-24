@@ -11,6 +11,8 @@ mfruitos-core (0.1) trixie; urgency=medium
     systemd user manager runs; Running, the apps that run, from systemd's
     app units, announced as it changes; AppsChanged when desktop files come
     or go.
+  * An app that runs in a terminal has its name as the window's title, by
+    which the shell shows it as that app and not as the terminal.
   * org.mfruitos.Core1.Settings: Get, Set, Reset and List the person's
     settings, kept in ~/.config/mfruitos/settings.conf as GVariant text and
     written whole and synced on each change, with defaults from

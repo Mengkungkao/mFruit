@@ -7,8 +7,6 @@
 
 #define GROUP "Desktop Entry"
 
-static const char *const TERMINAL[] = { "x-terminal-emulator", "-e" };
-
 G_DEFINE_QUARK (core-desktop-error-quark, core_desktop_error)
 
 /* Entries ------------------------------------------------------------------- */
@@ -702,9 +700,11 @@ command (const CoreDesktopEntry *entry, const char * const *words, GPtrArray *gr
 {
   g_autoptr (GStrvBuilder) argv = g_strv_builder_new ();
   guint count = 0;
+  /* Its window opens with the app's name as its title, by which the shell
+   * knows it from the terminal's own. Debian's policy asks every
+   * x-terminal-emulator to take -T and -e. */
   if (entry->terminal)
-    for (guint i = 0; i < G_N_ELEMENTS (TERMINAL); i++)
-      g_strv_builder_add (argv, TERMINAL[i]);
+    g_strv_builder_add_many (argv, "x-terminal-emulator", "-T", entry->name, "-e", NULL);
   for (const char * const *word = words; *word != NULL; word++)
     {
       if (is_one_of (*word, FILE_CODES))

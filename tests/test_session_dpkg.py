@@ -24,6 +24,7 @@ import re
 import shutil
 import signal
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -33,6 +34,7 @@ from desktoptools import FILE_MANAGER_PROBE, GTK_PROBE, PALETTE_PROBE, css_error
 from fake_greetd import FakeGreetd
 from qmltools import close_to, read_png
 from statusmocks import StatusMocks
+from virtual_mouse import VirtualMouse
 
 REPO = Path(__file__).resolve().parent.parent
 OUT = Path(os.environ.get("MFRUITOS_TEST_OUT", "/tmp/session-test")) / "session"
@@ -1850,7 +1852,7 @@ def test_qt_apps_get_the_accent_through_gtk(session):
 # The login screen in cage -----------------------------------------------------
 
 @pytest.fixture(scope="module")
-def login_screen(person, tmp_path_factory):
+def login_screen(person):
     """greeter-session as greetd runs it: as _greetd, against a stand-in
     greetd's socket, on a headless screen."""
     greeter = pwd.getpwnam("_greetd")
@@ -1858,7 +1860,8 @@ def login_screen(person, tmp_path_factory):
     runtime.mkdir(parents=True, exist_ok=True)
     os.chown(runtime, greeter.pw_uid, greeter.pw_gid)
     runtime.chmod(0o700)
-    sockets = tmp_path_factory.mktemp("greetd")
+    # Not in pytest's own folder, which only root may enter.
+    sockets = Path(tempfile.mkdtemp(prefix="greetd-", dir="/run"))
     sockets.chmod(0o755)
     fake = FakeGreetd(sockets / "greetd.sock", {PERSON: "secret"})
     (sockets / "greetd.sock").chmod(0o777)
@@ -1881,6 +1884,7 @@ def login_screen(person, tmp_path_factory):
         stop(process)
         log.close()
         fake.close()
+        shutil.rmtree(sockets)
 
 
 def test_login_screen_shows_in_cage(login_screen):
@@ -1902,8 +1906,6 @@ def test_login_screen_keyboard_logs_in(login_screen):
     the login screen's own on-screen keyboard, and clicks on its keys log
     in: under cage, as the greeter's user, with a real pointer."""
     runtime, display, process, fake, log_path = login_screen
-    greeter = pwd.getpwnam("_greetd")
-    seat = (greeter, runtime, display)
     width, height, _ = grim(runtime, display, OUT / "login.png")
 
     # Where ScreenKeyboard.qml puts its keys.
@@ -1922,10 +1924,6 @@ def test_login_screen_keyboard_logs_in(login_screen):
             where[letter] = (start + i * (key + gap) + key / 2, line(number))
     log_in = (left + row - wide, line(3))
 
-    def click(spot):
-        click_at(seat, round(spot[0]), round(spot[1]))
-        time.sleep(0.2)
-
     def shown():
         # The orange Log In key.
         _, _, rows = grim(runtime, display, OUT / "login-keyboard.png")
@@ -1939,22 +1937,16 @@ def test_login_screen_keyboard_logs_in(login_screen):
     button = [y for y, pixels in enumerate(rows) for px in pixels[width // 2 + 100:width // 2 + 160]
               if close_to(px, DARK_ACCENT, 12)]
     field_y = round(sum(button) / len(button))
-    for _ in range(3):
-        click((width / 2 - 60, field_y))
-        if wait_for(shown, 3):
-            break
-    assert shown(), log_path.read_text(errors="replace")[-3000:]
     answers = lambda: [r["response"] for r in fake.requests if r["type"] == "post_auth_message_response"]  # noqa: E731
-    # A click can come before the greeter has the new pointer: a second try.
-    for attempt in range(1, 4):
+    # wlrctl's clicks do not arrive under cage: see VirtualMouse.
+    with VirtualMouse(runtime / display, width, height) as mouse:
+        mouse.click(width / 2 - 60, field_y)
+        assert wait_for(shown, 5), log_path.read_text(errors="replace")[-3000:]
         for letter in "secret":
-            click(where[letter])
-        click(log_in)
-        assert wait_for(lambda: len(answers()) >= attempt, 10), (fake.requests, log_path.read_text(errors="replace"))
-        if answers()[-1] == "secret":
-            break
-        time.sleep(2)
-    assert answers()[-1] == "secret", answers()
+            mouse.click(*where[letter])
+        mouse.click(*log_in)
+        assert wait_for(answers, 10), (fake.requests, log_path.read_text(errors="replace")[-3000:])
+    assert answers() == ["secret"]
     # It lets the login screen go, and never prints what is typed.
     assert wait_for(lambda: process.poll() is not None, 15)
     assert fake.requests[-1]["type"] == "start_session" and "secret" not in log_path.read_text(errors="replace")

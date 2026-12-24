@@ -27,6 +27,9 @@ programs() {
 		"$root"/usr/lib/qt6/bin/qml \
 		"$root"/usr/lib/*/qt6/qml/MFruit/Shell/*.so \
 		"$root"/usr/lib/*/qt6/qml/org/kde/layershell/*.so \
+		"$root"/usr/lib/*/qt6/qml/QtQuick/Effects/*.so \
+		"$root"/usr/lib/*/qt6/qml/QtQuick/Shapes/*.so \
+		"$root"/usr/lib/*/qt6/qml/QtQuick/Templates/*.so \
 		"$root"/usr/lib/*/qt6/plugins/wayland-shell-integration/*.so \
 		"$root"/usr/lib/*/qt6/plugins/wayland-graphics-integration-client/*.so \
 		"$root"/usr/lib/*/qt6/plugins/iconengines/*.so \

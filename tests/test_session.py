@@ -193,6 +193,7 @@ def test_preload_reads_what_the_desktop_starts_from(tmp_path):
 
     program = Path("/bin/true").read_bytes()  # one with libraries, for ldd
     wanted = [put("usr/bin/labwc", program), put("usr/lib/aarch64-linux-gnu/qt6/qml/MFruit/Shell/libmfruitshell.so", program),
+              put("usr/lib/aarch64-linux-gnu/qt6/qml/QtQuick/Effects/libeffectsplugin.so", program),
               put("usr/share/mfruitos-shell/Main.qml"), put("etc/xdg/labwc/rc.xml"),
               put("usr/share/applications/paint.desktop", b"[Desktop Entry]\nName=Paint\nIcon=my paint\n"),
               put("usr/share/icons/hicolor/48x48/apps/my paint.png"), put("usr/share/pixmaps/my paint.svg")]

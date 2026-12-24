@@ -10,6 +10,8 @@ and its tests check that the service on the bus matches the file.
 |---|---|---|---|
 | [`org.mfruitos.Core1.Apps.xml`](org.mfruitos.Core1.Apps.xml) | [`mfruitos-core`](../core/README.md) | session | `/org/mfruitos/Core1` |
 | [`org.mfruitos.Core1.Settings.xml`](org.mfruitos.Core1.Settings.xml) | [`mfruitos-core`](../core/README.md) | session | `/org/mfruitos/Core1` |
+| [`org.mfruitos.System1.Settings.xml`](org.mfruitos.System1.Settings.xml) | [`mfruitos-system`](../system/README.md) | system | `/org/mfruitos/System1` |
+| [`org.mfruitos.System1.Power.xml`](org.mfruitos.System1.Power.xml) | [`mfruitos-system`](../system/README.md) | system | `/org/mfruitos/System1` |
 
 The packages install them in `/usr/share/dbus-1/interfaces/`, where other
 programs and `gdbus-codegen` or `qdbusxml2cpp` can find them.
@@ -24,6 +26,13 @@ programs and `gdbus-codegen` or `qdbusxml2cpp` can find them.
 - Methods, signals and properties are CamelCase; keys in an `a{sv}` are
   camelCase (`genericName`), as the QML that reads them names them.
 - Errors are `<bus name>.Error.<Name>`, with a message a person can read.
-  A wrong argument is `org.freedesktop.DBus.Error.InvalidArgs`.
+  An error D-Bus already has a name for uses D-Bus's name: a wrong argument
+  is `org.freedesktop.DBus.Error.InvalidArgs`, polkit saying no is
+  `AccessDenied`, a password needed but not allowed to be asked for is
+  `InteractiveAuthorizationRequired`.
+- On the system bus, a method that changes something is behind a polkit
+  action, named in its comment: the bus name in lower case, then what it
+  does, `org.mfruitos.system1.set-timezone`. A caller that can show a
+  password prompt sets D-Bus's `ALLOW_INTERACTIVE_AUTHORIZATION` flag.
 - A property that changes is announced with
   `org.freedesktop.DBus.Properties.PropertiesChanged`.

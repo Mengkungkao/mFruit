@@ -1,0 +1,34 @@
+Source: mfruitos-system
+Section: admin
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake,
+               libglib2.0-dev,
+               pkgconf
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-system
+Architecture: any
+Depends: dbus-system-bus | default-dbus-system-bus,
+         polkitd,
+         raspi-config,
+         ${misc:Depends},
+         ${shlibs:Depends}
+Description: mFruit OS system service: settings that need an administrator
+ mfruitos-system serves org.mfruitos.System1 on the D-Bus system bus, for
+ the mFruit OS Settings app:
+ .
+  - the computer's name, its time zone, and the Raspberry Pi's I2C, SPI,
+    serial port, camera detection, SSH, VNC and Wi-Fi country, read and
+    changed with Raspberry Pi's own raspi-config;
+  - which changed settings wait for a restart;
+  - restarting and shutting down.
+ .
+ Changes are up to polkit: an administrator at the screen may make them;
+ anyone else is asked for an administrator's password. D-Bus starts the
+ service, as root, on the first call. Its interfaces are described in
+ /usr/share/dbus-1/interfaces/org.mfruitos.System1.Settings.xml and
+ org.mfruitos.System1.Power.xml, and busctl calls them from a terminal.

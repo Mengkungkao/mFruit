@@ -1,0 +1,16 @@
+# mfruitos-system: org.mfruitos.System1 on the system bus, the computer's own
+# settings behind polkit, and restarting and shutting down. D-Bus starts it
+# on the first call (org.mfruitos.System1.service), so it has no [Install]
+# section; it ends after 30 seconds without a call. The settings that wait
+# for a restart are kept in /run/mfruitos-system/, which stays when the
+# service ends and goes when the computer restarts.
+[Unit]
+Description=mFruit OS system settings
+Documentation=file:///usr/share/doc/mfruitos-system/README.md
+
+[Service]
+Type=dbus
+BusName=org.mfruitos.System1
+ExecStart=/usr/libexec/mfruitos-system
+RuntimeDirectory=mfruitos-system
+RuntimeDirectoryPreserve=yes

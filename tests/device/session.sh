@@ -24,10 +24,12 @@
 # notification with notify-send and asks you to
 # try the app switcher (Alt+Tab, Super+Tab), Control Centre (all but Wi-Fi,
 # which may carry this SSH connection) and Do Not Disturb, and to pull the
-# HDMI cable out and push it back in. It kills the shell twice (SIGTERM,
+# HDMI cable out and push it back in. With Dark Mode on it asks you to start
+# Command, Processing and Thonny. It kills the shell twice (SIGTERM,
 # then SIGKILL) and checks that each time the shell has drawn its
 # background, status bar and dock again within 3 seconds and that the app is
-# still running. <user> reads the shell's log in the system journal, as
+# still running. Last, it asks you to shut the Pi down from Control Centre
+# and watch the screen. <user> reads the shell's log in the system journal, as
 # Raspberry Pi OS's first user (in the adm group) can.
 #
 # Everything is saved in build/out/device/session-<time>/.
@@ -538,6 +540,11 @@ if ask "Press Alt+Tab quickly a few times. Does each go back to the window used 
 else
 	fail "a quick Alt+Tab does not switch as it should"
 fi
+if ask "Hold Alt and keep Tab held down too for a few seconds. Does the choice move along the cards at a steady pace you can follow, about five a second? Let go of both."; then
+	pass "a held Tab moves along the cards at a steady pace"
+else
+	fail "a held Tab does not move along the cards at a steady pace"
+fi
 if ask "Hold Alt, press Tab until the app search opened is chosen (not the Gallery), press Q, let go. Did that app close?"; then
 	pass "Q in the app switcher closes an app"
 else
@@ -600,6 +607,23 @@ if [ "$told" = "'prefer-dark' 'mFruit-Dark' mFruit-Dark " ]; then
 	pass "GTK apps and labwc are told: $told"
 else
 	fail "GTK apps and labwc are told $told, not 'prefer-dark' 'mFruit-Dark' mFruit-Dark"
+fi
+# Apps started while Dark Mode is on: the shell gives terminals their
+# colours, mfruitos-desktop's plug-in gives Thonny its dark theme.
+if ask "Close Control Centre. Close Command, Processing and Thonny if they are open, then start Command from search. Is its window dark, with text that is easy to read?"; then
+	pass "Command starts dark in Dark Mode"
+else
+	fail "Command does not start dark in Dark Mode"
+fi
+if ask "Start Processing from search. Is it dark and easy to read, with its own icon and a dot in the dock (not Command's)?"; then
+	pass "Processing starts dark and has its own place in the dock"
+else
+	fail "Processing is not dark, or has no place of its own in the dock"
+fi
+if ask "Start Thonny from search. Is its window dark, the code area and the Shell too? Close all three, then open Control Centre again."; then
+	pass "Thonny starts dark in Dark Mode"
+else
+	fail "Thonny does not start dark in Dark Mode"
 fi
 if ask "Tap the moon again. Is everything light again?"; then
 	pass "Dark Mode turns off"
@@ -739,9 +763,18 @@ on_pi systemctl --user stop mfruit-session-probe.service >/dev/null 2>&1 || true
 # the system journal: journalctl --user finds nothing there.
 on_pi journalctl -b --user-unit=mfruit-shell.service --no-pager >"$out/shell-journal.txt" 2>&1 || true
 
+name=$(on_pi hostname)
+say "== Shutting down"
+# Last, as it ends the SSH connection too: everything is saved by now.
+if ask "Last, this turns the Pi off. Open Control Centre, tap Shut Down and confirm, and watch the screen until it goes black. Was there NO text and no blinking cursor on the way (the mFruit OS logo may show)?"; then
+	pass "nothing but the desktop, the logo and black while shutting down"
+else
+	fail "text showed while shutting down (or it was not tried)"
+fi
+
 say "== Result"
 if [ $failed -eq 0 ]; then
-	say "PASS: boot -> login screen -> labwc session with the shell, on $(on_pi hostname)"
+	say "PASS: boot -> login screen -> labwc session with the shell, on $name"
 else
 	say "FAIL: see $log"
 fi

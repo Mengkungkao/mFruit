@@ -9,9 +9,9 @@ field, and Restart and Shut Down, in the MFruit design (dark). It is a
 | `src/` | The QML module `MFruit.Greeter`, in C++: `GreetdClient` (greetd's JSON protocol on its socket), `UserModel` (the people who can log in, from the password database and `/etc/login.defs`) and `Power` (Restart and Shut Down through systemd-logind) |
 | `qml/LoginScreen.qml`, `qml/PasswordField.qml` | The login screen, also in `MFruit.Greeter` |
 | `Main.qml` | The window, run by Qt's `qml` tool; `mfruitos-greeter` starts it |
-| `greeter-session` | What greetd runs as `_greetd`: the keyboard layout from `/etc/default/keyboard`, then `cage -s -d -- mfruitos-greeter` |
+| `greeter-session` | What greetd runs as `_greetd`: the keyboard layout from `/etc/default/keyboard`, the VT cleared and its cursor hidden, then `cage -s -d -- mfruitos-greeter`, printing to the journal (`journalctl -t mfruitos-greeter`) |
 | `greetd/` | `/etc/greetd/mfruitos.toml` (VT 1) and the drop-in that makes `greetd.service` read it and stop the text login on tty1 |
-| `plymouth/`, `plymouth-quit` | A drop-in for `plymouth-quit.service` that runs `plymouth-quit`: when greetd is starting, the boot splash quits with `--retain-splash`, so its last picture stays until the login screen draws over it |
+| `plymouth/`, `plymouth-quit` | A drop-in for `plymouth-quit.service` that runs `plymouth-quit`: when greetd is starting, greetd's VT is cleared and its cursor hidden under the splash, and the splash quits with `--retain-splash`, so its last picture stays until greetd starts the login screen |
 | `systemd/mfruitos-boot-to-desktop.service`, `boot-to-desktop` | Make the graphical target the default once, after Raspberry Pi's first-boot setup |
 
 ## How a login goes
@@ -22,8 +22,11 @@ field, and Restart and Shut Down, in the MFruit design (dark). It is a
    nothing else, with the greeter in it. No text shows in between: greetd
    conflicts with `getty@tty1.service`, so the text login does not start on
    tty1 (as GDM does), and the splash keeps its last picture on the screen
-   until cage draws. Ctrl+Alt+F2 to F6 still give text consoles, and SSH is
-   not touched. On a boot to the console (`multi-user.target`) greetd does
+   until greetd starts the login screen. greetd then puts the VT back in
+   text mode, and the console shows until cage draws: `plymouth-quit`
+   clears it and hides its cursor while the splash still hides it, and what
+   cage and the greeter print goes to the journal, so that moment is black.
+   Ctrl+Alt+F2 to F6 still give text consoles, and SSH is not touched. On a boot to the console (`multi-user.target`) greetd does
    not start and tty1 has its text login as before.
 2. The greeter asks greetd to log the chosen person in
    (`create_session`). PAM's questions come back: the password typed is the
@@ -31,9 +34,12 @@ field, and Restart and Shut Down, in the MFruit design (dark). It is a
 3. When PAM accepts, the greeter asks greetd to start `mfruitos-session`
    (`start_session`) with `XDG_SESSION_TYPE=wayland`,
    `XDG_SESSION_DESKTOP=mfruitos` and `XDG_CURRENT_DESKTOP=mFruit:wlroots`,
-   and quits. greetd starts the session once cage has gone. Meanwhile the
-   clock, the password field and Restart and Shut Down fade, and an
-   indicator (the theme's `ActivityIndicator`) turns where the field was.
+   Meanwhile the clock, the password field and Restart and Shut Down fade,
+   and an indicator (the theme's `ActivityIndicator`) turns where the field
+   was. greetd is ready within a moment, but the indicator turns for 0.8 s
+   at least, so it is seen; then the screen fades to black and the greeter
+   quits. greetd starts the session once cage has gone: the VT is black
+   until labwc draws, then the wallpaper comes up.
 4. A wrong password shakes the field (not with Reduce Motion) and says so.
 
 The person who logged in last comes first next time

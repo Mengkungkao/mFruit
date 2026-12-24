@@ -6,7 +6,7 @@ settings, and the shell as a systemd user service.
 
 | File | Installed as |
 |---|---|
-| `mfruitos-session` | `/usr/bin/mfruitos-session`: the session's environment and keyboard layout, then `labwc --merge-config` |
+| `mfruitos-session` | `/usr/bin/mfruitos-session`: the session's environment and keyboard layout, the VT cleared and its cursor hidden, then `labwc --merge-config`, printing to the journal (`journalctl -t labwc`) |
 | `labwc/rc.xml` | `/etc/xdg/labwc/rc.xml`: the mFruit theme and Inter, title bar buttons, apps open maximised, the keys below |
 | `labwc/menu.xml` | `/etc/xdg/labwc/menu.xml`: the window menu, and Log Out |
 | `labwc/environment` | `/etc/xdg/labwc/environment`: Qt apps follow the GTK theme; the Adwaita pointer |
@@ -21,7 +21,10 @@ settings, and the shell as a systemd user service.
    session with the systemd user manager and its D-Bus session bus.
 2. `mfruitos-session` sets `XDG_CURRENT_DESKTOP=mFruit:wlroots`, takes the
    keyboard layout from `/etc/default/keyboard` (the file `raspi-config` and
-   Imager write) and runs labwc.
+   Imager write) and runs labwc. greetd gives the session its VT as the
+   terminal, in text mode, and the console shows there until labwc draws:
+   `mfruitos-session` clears it and hides its cursor, and labwc and the
+   programs it starts print to the journal, not onto the screen.
 3. labwc hands `WAYLAND_DISPLAY` and its other variables to systemd and
    D-Bus, then runs `autostart`, which starts `mfruitos-session.target`.
 4. The target pulls in `graphical-session.target`, `mfruitos-splash.service`

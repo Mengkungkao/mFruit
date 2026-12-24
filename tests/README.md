@@ -285,3 +285,20 @@ Pi's screen, on the user's Wayland desktop or, with none, full screen: it
 scrolls through every token in light and dark and passes at 58 frames a
 second or more, drawn with OpenGL, and brings back its pictures.
 `device/gallery-pi.sh` is its part that runs on the Pi.
+
+`test_github.py` checks the GitHub side of the repository. Every `uses:` in
+`.github/` names an Action at a full commit SHA with its release in a comment
+(`@<sha> # v6.1.0`), each Action at one commit in every workflow; a tag, a
+branch or a short SHA fails. The ruleset for `main` in
+`.github/rulesets/main.json` targets the default branch, has no bypass list,
+blocks force pushes and deletion, needs a pull request with no approval from a
+second person, and requires checks that are jobs of a workflow every pull
+request runs.
+
+`github/check-repository.sh [--push <remote>]` reads the live settings of
+[docs/security/repository.md](../docs/security/repository.md) through the
+GitHub CLI: the rules on `main` and no one to bypass them, secret scanning and
+push protection, the owner as the `archive` environment's reviewer, Actions
+pinned to a commit and the latest GitHub Pages build. With `--push` it also
+pushes an empty commit straight to `main`, which GitHub must refuse; it tries
+only when `main` has a pull request rule. It needs `gh` logged in as the owner.

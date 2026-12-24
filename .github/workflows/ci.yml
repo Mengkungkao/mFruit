@@ -18,7 +18,7 @@ jobs:
     name: Build and test (arm64)
     runs-on: ubuntu-24.04-arm
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           submodules: true
 
@@ -36,7 +36,7 @@ jobs:
         run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
 
       - name: sbuild chroot
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/cache/sbuild
           key: sbuild-trixie-arm64-${{ steps.week.outputs.week }}
@@ -49,7 +49,7 @@ jobs:
 
       - name: Upload packages
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: packages
           path: |
@@ -58,7 +58,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Raspberry Pi OS Lite image
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/cache/raspios
           key: raspios-lite-arm64-${{ hashFiles('tests/conversion/raspios.env') }}
@@ -72,7 +72,7 @@ jobs:
 
       - name: Upload the session test's pictures
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: session-test
           path: build/out/session-test/

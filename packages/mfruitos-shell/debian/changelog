@@ -1,14 +1,18 @@
 mfruitos-shell (0.9) trixie; urgency=medium
 
-  * The dock hides while an app's window shows, and maximised apps now reach
-    the bottom of the screen: the dock reserves no room. The pointer at the
-    bottom edge under it, or a finger there, slides it back up over the app;
-    it slides away a moment after the pointer leaves it, or a while after
-    the last touch. Under Reduce Motion it fades instead. On the home
-    screen, with no window showing, it stays.
-  * Over an app the shelf uses the thick material and casts a small shadow,
-    so it stands off the app instead of showing the wallpaper's tint.
-  * Windows.showing says whether any window is open and not minimised.
+  * The dock reserves no room, so maximised apps reach the bottom of the
+    screen, over it. It sits on the desktop, under the apps' windows, and
+    shows where they leave it room.
+  * A second dock, over the windows, comes forward when the pointer reaches
+    the screen's bottom edge under the dock, or the dock where windows
+    leave it room: in the dock's place over windows, up from below the edge
+    over a maximised one. It goes back a moment after the pointer leaves,
+    or a while after the last touch; under Reduce Motion it only fades. It
+    uses the thick material and casts a small shadow.
+  * Windows.showing says what shows: no window, windows, or a maximised or
+    full-screen one. InputRegion can take no input at all, and a new
+    region counts at once.
+  * The bounce of an app that is starting stops while it cannot be seen.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 17:00:00 +1100
 

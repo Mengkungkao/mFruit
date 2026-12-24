@@ -1,7 +1,6 @@
 #include "windows.h"
 #include "logging.h"
 
-#include <algorithm>
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QJSEngine>
@@ -136,12 +135,22 @@ void Windows::add(ToplevelHandle *handle)
 
 void Windows::updateShowing()
 {
-    const bool showing = std::any_of(m_windows.cbegin(), m_windows.cend(),
-                                     [](const ToplevelHandle *handle) { return !handle->state().minimized; });
+    Showing showing = NoWindow;
+    for (const ToplevelHandle *handle : std::as_const(m_windows)) {
+        const ToplevelHandle::State &state = handle->state();
+        if (state.minimized)
+            continue;
+        if (state.maximized || state.fullscreen) {
+            showing = Maximised;
+            break;
+        }
+        showing = Windowed;
+    }
     if (showing == m_showing)
         return;
     m_showing = showing;
-    qCDebug(lcWindows) << (showing ? "windows: a window shows" : "windows: none shows");
+    static const char *const said[] = {"windows: none shows", "windows: windows show", "windows: a maximised one shows"};
+    qCDebug(lcWindows) << said[showing];
     Q_EMIT showingChanged();
 }
 

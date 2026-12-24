@@ -6,18 +6,24 @@
 // shows; under Reduce Motion its dot pulses instead, and the icons grow
 // without easing in. A tap starts an app or brings its window forward.
 //
-// With autoHide on, the shelf slides down out of sight. The pointer at the
-// screen's bottom edge under it, or a finger there, brings it back up over
-// whatever is on the screen; it slides away again a moment after the
-// pointer leaves it, or a while after the last touch. Under Reduce Motion it
-// fades instead of sliding.
+// The dock is two of these, one over the other. The one on the desktop
+// (Dock.qml) sits under the apps' windows and always shows, where they leave
+// it room. The one in front (front, DockFront.qml) sits over the windows
+// and shows only when brought forward: by the pointer or a finger at the
+// screen's bottom edge under it, or, while windows show, by the pointer on
+// the dock under them. It goes back a moment after the pointer leaves it,
+// or a while after the last touch. Over windows (mode Behind) it fades in
+// where the dock is; over a maximised window (mode Hide), which covers the
+// dock, it slides up from below the edge and back down. Under Reduce Motion
+// it only fades. With no window showing (mode Rest) it stays back.
 //
 //     DockShelf { model: DockApps; onActivated: index => DockApps.activate(index) }
 //
-// It is an Item, so tests can drive it. Dock.qml puts it in a layer-shell
-// window as wide as the screen and as tall as the shelf, the room above it
-// and the gap under it, so the icons can grow and the shelf slide without
-// the surface changing size; inputRect is all of it that takes the pointer.
+// It is an Item, so tests can drive it. Dock.qml and DockFront.qml put it in
+// a layer-shell window as wide as the screen and as tall as the shelf, the
+// room above it and the gap under it, so the icons can grow and the shelf
+// slide without the surface changing size; inputRect is all of it that
+// takes the pointer.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -25,6 +31,14 @@ import MFruit.Shell
 
 Item {
     id: shelf
+
+    // What shows of the apps' windows (Windows.showing): none, windows, or a
+    // maximised one.
+    enum Mode {
+        Rest,
+        Behind,
+        Hide
+    }
 
     // The apps: DockApps, or a model with its roles (name, iconName,
     // running, active, launching, firstUnpinned).
@@ -39,21 +53,26 @@ Item {
     property point screenPosition: Qt.point(0, 0)
     // The room under the shelf, down to the screen's edge.
     property int bottomGap: 0
-    // Hide the shelf until the pointer or a finger comes to the edge.
-    // Dock.qml turns it on while an app's window shows.
-    property bool autoHide: false
-    // How tall the strip along the edge is that brings the shelf back.
+    // The shelf in front, over the apps' windows, and what shows of them.
+    property bool front: false
+    property int mode: DockShelf.Rest
+    // The pointer is on the dock under the windows: the shelf in front
+    // comes forward over it and stays while it is there.
+    property bool held: false
+    // How tall the strip along the edge is that brings the shelf forward.
     property int revealHeight: 2
     // How long the shelf stays after the pointer leaves it, and after the
     // last touch, in milliseconds.
     property int hideDelay: 600
     property int touchHold: 3000
-    // Whether the shelf shows or is on its way up.
-    readonly property bool shown: !autoHide || revealed
+    // Whether the shelf shows or is on its way.
+    readonly property bool shown: !front || revealed
     // Whether it is all the way out of sight.
     readonly property bool hidden: !body.visible
-    // Brought back by the pointer or a touch, while autoHide is on.
+    // Brought forward by the pointer or a touch.
     property bool revealed: false
+    // Whether the pointer is on it.
+    readonly property bool pointerOn: hover.hovered
 
     readonly property int padding: Math.max(6, Math.round(iconSize * 0.16))
     readonly property int spacing: Math.max(3, Math.round(iconSize * 0.1))
@@ -63,20 +82,20 @@ Item {
     readonly property int nameHeight: Theme.type.footnote.lineHeight + 2 * Theme.space.xs
     // Above the shelf: room for the grown icons and a name over them.
     readonly property int headroom: grownSize - iconSize + Theme.space.xs + nameHeight
-    // How far below its place the shelf goes when it hides: out of the
-    // window, with its shadow.
+    // How far below its place the shelf in front goes when it hides over a
+    // maximised window: out of the window, with its shadow.
     readonly property int hiddenOffset: shelfHeight + bottomGap + 4
     // The shelf where it is drawn.
     readonly property rect shelfRect: Qt.rect(pill.x, body.y + pill.y, pill.width, pill.height)
     // What takes the pointer. Shown: the shelf, and while the pointer is on
-    // it the grown icons above it too; with autoHide also the gap under it,
-    // so the pointer coming up from the edge stays on it. Hidden: the strip
+    // it the grown icons above it too; in front also the gap under it, so
+    // the pointer coming up from the edge stays on it. Not shown: the strip
     // along the edge under it.
     readonly property rect inputRect: {
         if (!shown)
             return Qt.rect(pill.x, height - revealHeight, pill.width, revealHeight);
         const top = grow > 0 || hover.hovered ? headroom - (grownSize - iconSize) : headroom;
-        const bottom = autoHide ? height : headroom + shelfHeight;
+        const bottom = front ? height : headroom + shelfHeight;
         return Qt.rect(pill.x, top, pill.width, bottom - top);
     }
     readonly property alias count: icons.count
@@ -112,6 +131,8 @@ Item {
                                       + (dividerIndex > 0 ? dividerWidth + spacing : 0)
 
     signal activated(int index)
+    // A finger on it: the dock under the windows tells the one in front.
+    signal touched
 
     // Where an icon's middle is with nothing grown, from the middle of the
     // shelf. The pointer is measured against these, not against the icons
@@ -133,26 +154,42 @@ Item {
         return 1 + (magnification - 1) * grow * (1 + Math.cos(Math.PI * distance / reach)) / 2;
     }
 
-    // Hides the shelf after a while, unless the pointer is on it by then.
+    // Sends the shelf in front back after a while, unless the pointer is
+    // on it by then.
     function hideAfter(delay: int) {
         hideTimer.interval = delay;
         hideTimer.restart();
     }
 
+    // Brings the shelf in front forward, for a while at least: with no
+    // window showing there is nothing to come over.
+    function reveal(hold: int) {
+        if (!front || mode === DockShelf.Rest)
+            return;
+        revealed = true;
+        hideAfter(hold);
+    }
+
     implicitHeight: headroom + shelfHeight + bottomGap
 
-    // An app's window has come or gone: the shelf stays while the pointer
-    // is on it, and hides once it leaves.
-    onAutoHideChanged: {
+    // Windows have come, gone or changed: the shelf in front stays while
+    // the pointer is on it, and goes back once it leaves.
+    onModeChanged: {
         hideTimer.stop();
-        revealed = autoHide && hover.hovered;
+        revealed = front && mode !== DockShelf.Rest && (hover.hovered || held);
+    }
+    onHeldChanged: {
+        if (held)
+            reveal(hideDelay);
+        else if (revealed && !hover.hovered)
+            hideAfter(hideDelay);
     }
 
     Timer {
         id: hideTimer
 
         onTriggered: {
-            if (!hover.hovered)
+            if (!hover.hovered && !shelf.held)
                 shelf.revealed = false;
         }
     }
@@ -180,7 +217,7 @@ Item {
                     shelf.pointer = point.position.x + parent.x - shelf.width / 2;
             }
             onHoveredChanged: {
-                if (!shelf.autoHide)
+                if (!shelf.front || shelf.mode === DockShelf.Rest)
                     return;
                 if (hovered) {
                     hideTimer.stop();
@@ -191,29 +228,30 @@ Item {
             }
         }
 
-        // A finger: no hover to leave, so the shelf stays a while after
-        // each touch. It only watches, and taps still reach the icons.
+        // A finger: no hover to leave, so the shelf in front stays a while
+        // after each touch. It only watches, and taps still reach the icons.
         PointHandler {
             acceptedDevices: PointerDevice.TouchScreen
             onActiveChanged: {
-                if (active && shelf.autoHide) {
-                    shelf.revealed = true;
-                    shelf.hideAfter(shelf.touchHold);
+                if (active) {
+                    shelf.touched();
+                    shelf.reveal(shelf.touchHold);
                 }
             }
         }
     }
 
-    // The shelf, its icons and the name: they slide down out of the window
-    // together when it hides, or under Reduce Motion fade.
+    // The shelf, its icons and the name. In front they fade in and out
+    // together, and over a maximised window also slide up from below the
+    // window and back down, but not under Reduce Motion.
     Item {
         id: body
 
         width: shelf.width
         height: shelf.height
-        y: shelf.shown || Theme.reduceMotion ? 0 : shelf.hiddenOffset
-        opacity: shelf.shown || !Theme.reduceMotion ? 1 : 0
-        visible: shelf.shown || (opacity > 0 && y < shelf.hiddenOffset)
+        y: shelf.front && shelf.mode === DockShelf.Hide && !shelf.shown && !Theme.reduceMotion ? shelf.hiddenOffset : 0
+        opacity: shelf.shown ? 1 : 0
+        visible: shelf.shown || opacity > 0
 
         Behavior on y {
             NumberAnimation {
@@ -227,7 +265,8 @@ Item {
             }
         }
 
-        // Over an app the shelf casts a little shadow, to stand off it.
+        // In front, over the apps, the shelf casts a little shadow, to stand
+        // off them.
         Rectangle {
             x: pill.x
             y: pill.y + 2
@@ -235,13 +274,7 @@ Item {
             height: pill.height
             radius: pill.radius
             color: Theme.color.shadow
-            opacity: shelf.autoHide ? 1 : 0
-
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: Theme.motion.fade
-                }
-            }
+            visible: shelf.front
         }
 
         MaterialRect {
@@ -252,10 +285,10 @@ Item {
             width: row.width + 2 * shelf.padding
             height: shelf.shelfHeight
             radius: Math.round(height * 0.3)
-            // Over the wallpaper the thin material; over an app, whose
+            // On the desktop the thin material; in front, over apps whose
             // colours the wallpaper's blur does not match, the thick one,
             // mostly the theme's own colour.
-            material: shelf.autoHide ? Theme.material.thick : Theme.material.thin
+            material: shelf.front ? Theme.material.thick : Theme.material.thin
 
             // At rest, an app coming or going: the shelf glides to its new
             // width with the icons. Under the pointer it follows them at once.
@@ -328,8 +361,8 @@ Item {
                     onActivated: {
                         shelf.activated(index);
                         // Tapped with a finger: the app comes forward, and the
-                        // shelf goes.
-                        if (shelf.autoHide && !hover.hovered)
+                        // shelf in front goes back.
+                        if (shelf.revealed && !hover.hovered)
                             shelf.hideAfter(shelf.hideDelay);
                     }
                 }

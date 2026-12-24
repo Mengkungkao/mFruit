@@ -1,18 +1,17 @@
-// The dock at the bottom of one screen: the shelf of apps (DockShelf), a
-// little above the screen's edge, on the top layer.
+// The dock at the bottom of one screen, on the desktop: the shelf of apps
+// (DockShelf), a little above the screen's edge, on the bottom layer, over
+// the wallpaper and under the apps' windows. It always shows where they
+// leave it room, and reserves none: maximised apps reach the bottom of the
+// screen, over it. The home screen keeps its icons clear of it.
 //
-// It reserves no room: maximised apps reach the bottom of the screen. While
-// an app's window shows the shelf hides below the edge, and the pointer at
-// the edge under it, or a finger there, brings it up over the app. With no
-// window showing (the home screen) it stays; the home screen keeps its
-// icons clear of it.
+// Over the windows, DockFront brings the same shelf forward when the
+// pointer comes to the edge, or onto this dock where windows leave it.
 //
 // The window is as wide as the screen and as tall as the shelf, the room
-// above it and the gap under it, so the icons can grow, their names show and
-// the shelf slide without the surface changing size. Only the shelf, and the
-// grown icons while the pointer is on them, take the pointer (InputRegion);
-// with the shelf hidden, a thin strip along the edge under it. The rest lets
-// taps through to the apps under it.
+// above it and the gap under it, so the icons can grow and their names show
+// without the surface changing size. Only the shelf, and the grown icons
+// while the pointer is on them, take the pointer (InputRegion); the rest
+// lets taps through to the desktop under it.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -35,10 +34,14 @@ ShellWindow {
     // The whole dock, from the screen's bottom edge: what the home screen
     // keeps clear of.
     readonly property int dockHeight: shelf.shelfHeight + gap
+    // For DockFront: the pointer on this dock, and a finger.
+    readonly property bool pointerOn: shelf.pointerOn
+
+    signal touched
 
     scope: "mfruit-shell-dock"
     title: "mfruit-shell dock"
-    layer: ShellWindow.TopLayer
+    layer: ShellWindow.BottomLayer
     edges: ShellWindow.BottomEdge
     exclusiveZone: 0
     width: screenWidth
@@ -57,25 +60,17 @@ ShellWindow {
         model: DockApps
         iconSize: root.iconSize
         bottomGap: root.gap
-        autoHide: Windows.showing
         backdrop: blurred.texture
         // Where the window is on the screen: in the middle, at the bottom.
         screenPosition: Qt.point((root.screenWidth - root.width) / 2, root.screenHeight - root.height)
 
         onActivated: index => DockApps.activate(index)
+        onTouched: root.touched()
     }
 
     InputRegion {
         window: root
         rect: shelf.inputRect
-    }
-
-    Connections {
-        target: shelf
-
-        function onShownChanged() {
-            console.info("mfruit-shell: dock " + (shelf.shown ? "shown" : "hidden") + " on " + Screen.name);
-        }
     }
 
     Component.onCompleted: console.info("mfruit-shell: dock on " + Screen.name + ", " + dockHeight + " pixels tall")

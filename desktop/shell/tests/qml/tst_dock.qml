@@ -2,9 +2,11 @@
 // nearest most, and the name of the one under it shows above it; they
 // shrink back when it leaves. A tap starts the app. A divider comes before
 // the first app that is not pinned; a dot under each app that runs; an app
-// that is starting bounces, or under Reduce Motion its dot pulses. With
-// auto-hide, the shelf hides below the edge and the pointer or a finger at
-// the edge brings it back.
+// that is starting bounces, or under Reduce Motion its dot pulses. The
+// shelf in front shows only when the pointer or a finger at the edge, or the
+// pointer on the dock under the windows, brings it forward: over windows it
+// fades in where it is, over a maximised window it slides up from below the
+// edge.
 import QtQuick
 import QtTest
 import MFruit
@@ -40,6 +42,13 @@ Item {
             signalName: "activated"
         }
 
+        SignalSpy {
+            id: touched
+
+            target: shelf
+            signalName: "touched"
+        }
+
         function app(name, running) {
             return { name: name, iconName: "", running: running, active: false, launching: false,
                      firstUnpinned: false };
@@ -47,7 +56,9 @@ Item {
 
         function init() {
             Theme.reduceMotion = false;
-            shelf.autoHide = false;
+            shelf.front = false;
+            shelf.mode = DockShelf.Rest;
+            shelf.held = false;
             shelf.touchHold = 3000;
             apps.clear();
             apps.append(app("Alder", false));
@@ -243,22 +254,44 @@ Item {
         // only a thin strip along the edge under it takes the pointer. The
         // pointer there brings it back; it stays while the pointer is on
         // it, and goes a moment after it leaves.
-        function test_autoHide() {
-            shelf.autoHide = true;
-            verify(!shelf.shown);
+        // The shelf in front, with no window showing: there is nothing to
+        // come over, and the dock on the desktop is all there is.
+        function test_frontAtRest() {
+            shelf.front = true;
             tryCompare(shelf, "hidden", true);
-            verify(shelf.shelfRect.y >= shelf.height);
+            mouseMove(shelf, shelf.width / 2, shelf.height - 1);
+            const p = iconPoint(2);
+            mouseMove(shelf, p.x, p.y);
+            wait(100);
+            verify(!shelf.shown);
+            shelf.held = true;
+            verify(!shelf.shown);
+            touched.clear();
+            const touch = touchEvent(shelf);
+            touch.press(0, shelf, shelf.width / 2, shelf.height - 1).commit();
+            touch.release(0, shelf, shelf.width / 2, shelf.height - 1).commit();
+            compare(touched.count, 1);
+            verify(!shelf.shown);
+        }
+
+        // Windows show: the shelf in front stays back, in its place; the
+        // strip along the edge under it takes the pointer. At the edge it
+        // comes forward, fading in where it is, and goes back the same way
+        // a moment after the pointer leaves.
+        function test_frontOverWindows() {
+            shelf.front = true;
+            shelf.mode = DockShelf.Behind;
+            tryCompare(shelf, "hidden", true);
+            fuzzyCompare(shelf.shelfRect.y, shelf.headroom, 0.01);
             compare(shelf.inputRect.height, shelf.revealHeight);
             compare(shelf.inputRect.y + shelf.inputRect.height, shelf.height);
             fuzzyCompare(shelf.inputRect.x, shelf.shelfRect.x, 0.01);
             fuzzyCompare(shelf.inputRect.width, shelf.shelfRect.width, 0.01);
-            // The pointer at the edge, under the shelf.
             mouseMove(shelf, shelf.width / 2, shelf.height - 1);
             tryCompare(shelf, "shown", true);
             verify(!shelf.hidden);
-            tryVerify(() => Math.abs(shelf.shelfRect.y - shelf.headroom) < 0.01);
-            // From the shelf down to the edge takes the pointer, so it can
-            // come up onto the icons without leaving.
+            fuzzyCompare(shelf.shelfRect.y, shelf.headroom, 0.01);
+            // From the shelf down to the edge takes the pointer.
             compare(shelf.inputRect.y + shelf.inputRect.height, shelf.height);
             verify(shelf.inputRect.y <= shelf.shelfRect.y);
             const p = iconPoint(2);
@@ -266,39 +299,96 @@ Item {
             tryCompare(shelf, "grow", 1);
             wait(shelf.hideDelay + 200);
             verify(shelf.shown);
-            // Off it: a moment later it goes.
             mouseMove(shelf, 5, 5);
             verify(shelf.shown);
             tryCompare(shelf, "shown", false, shelf.hideDelay + 1000);
             tryCompare(shelf, "hidden", true);
+            fuzzyCompare(shelf.shelfRect.y, shelf.headroom, 0.01);
             compare(shelf.grow, 0);
         }
 
-        // An app opens while the pointer is on the shelf (its icon was just
-        // tapped): the shelf stays until the pointer leaves. The last window
-        // goes: the shelf comes back for good.
-        function test_autoHideWithThePointerOnTheShelf() {
+        // The pointer on the dock under the windows, where they leave it:
+        // the shelf in front comes over it, and stays while it is there.
+        function test_heldByTheDockUnderTheWindows() {
+            shelf.front = true;
+            shelf.mode = DockShelf.Behind;
+            tryCompare(shelf, "hidden", true);
+            shelf.held = true;
+            verify(shelf.shown);
+            wait(shelf.hideDelay + 200);
+            verify(shelf.shown);
+            shelf.held = false;
+            verify(shelf.shown);
+            tryCompare(shelf, "shown", false, shelf.hideDelay + 1000);
+        }
+
+        // A maximised window covers the dock: the shelf in front waits below
+        // the edge, slides up when the pointer comes to it, and back down.
+        function test_frontOverAMaximisedWindow() {
+            shelf.front = true;
+            shelf.mode = DockShelf.Hide;
+            tryCompare(shelf, "hidden", true);
+            tryVerify(() => shelf.shelfRect.y >= shelf.height);
+            compare(shelf.inputRect.height, shelf.revealHeight);
+            compare(shelf.inputRect.y + shelf.inputRect.height, shelf.height);
+            mouseMove(shelf, shelf.width / 2, shelf.height - 1);
+            tryCompare(shelf, "shown", true);
+            verify(shelf.shelfRect.y > shelf.headroom);
+            tryVerify(() => Math.abs(shelf.shelfRect.y - shelf.headroom) < 0.01);
+            mouseMove(shelf, 5, 5);
+            tryCompare(shelf, "hidden", true, shelf.hideDelay + 1000);
+            tryVerify(() => shelf.shelfRect.y >= shelf.height);
+        }
+
+        // An app opens while the pointer is on the shelf in front (its icon
+        // was just tapped): it stays until the pointer leaves. The last
+        // window goes: it stays back.
+        function test_frontWithThePointerOnIt() {
+            shelf.front = true;
+            shelf.mode = DockShelf.Behind;
+            tryCompare(shelf, "hidden", true);
+            mouseMove(shelf, shelf.width / 2, shelf.height - 1);
+            tryCompare(shelf, "shown", true);
             const p = iconPoint(1);
             mouseMove(shelf, p.x, p.y);
             tryCompare(shelf, "grow", 1);
-            shelf.autoHide = true;
+            shelf.mode = DockShelf.Hide;
             verify(shelf.shown);
             wait(shelf.hideDelay + 200);
             verify(shelf.shown);
             mouseMove(shelf, 5, 5);
             tryCompare(shelf, "hidden", true, shelf.hideDelay + 1500);
-            shelf.autoHide = false;
-            verify(shelf.shown);
-            verify(!shelf.hidden);
-            settle();
-            verify(sameRect(shelf.inputRect, shelf.shelfRect));
+            shelf.mode = DockShelf.Rest;
+            verify(!shelf.shown);
+            mouseMove(shelf, p.x, p.y);
+            wait(100);
+            verify(!shelf.shown);
         }
 
-        // Under Reduce Motion the shelf fades where it is, and does not
-        // slide.
-        function test_autoHideUnderReduceMotion() {
+        // Windows show, then one is maximised while the shelf in front is
+        // back: it stays out of sight, and does not cross the window.
+        function test_frontStaysBackWhenAWindowIsMaximised() {
+            shelf.front = true;
+            shelf.mode = DockShelf.Behind;
+            tryCompare(shelf, "hidden", true);
+            shelf.mode = DockShelf.Hide;
+            for (let i = 0; i < 10; i++) {
+                verify(shelf.hidden);
+                wait(30);
+            }
+            shelf.mode = DockShelf.Behind;
+            for (let i = 0; i < 10; i++) {
+                verify(shelf.hidden);
+                wait(30);
+            }
+        }
+
+        // Under Reduce Motion the shelf in front fades where it is, and does
+        // not slide.
+        function test_frontUnderReduceMotion() {
             Theme.reduceMotion = true;
-            shelf.autoHide = true;
+            shelf.front = true;
+            shelf.mode = DockShelf.Hide;
             tryCompare(shelf, "hidden", true);
             compare(shelf.shelfRect.y, shelf.headroom);
             mouseMove(shelf, shelf.width / 2, shelf.height - 1);
@@ -306,10 +396,11 @@ Item {
             compare(shelf.shelfRect.y, shelf.headroom);
         }
 
-        // A finger at the edge brings the shelf back. There is no hover to
-        // leave, so it goes a while after the touch.
-        function test_touchBringsItBack() {
-            shelf.autoHide = true;
+        // A finger at the edge brings the shelf in front forward. There is
+        // no hover to leave, so it goes a while after the touch.
+        function test_touchBringsItForward() {
+            shelf.front = true;
+            shelf.mode = DockShelf.Hide;
             shelf.touchHold = 800;
             tryCompare(shelf, "hidden", true);
             const touch = touchEvent(shelf);
@@ -318,6 +409,24 @@ Item {
             tryCompare(shelf, "shown", true);
             tryCompare(shelf, "shown", false, 3000);
             tryCompare(shelf, "hidden", true);
+        }
+
+        // The dock on the desktop always shows, and tells of the pointer and
+        // fingers on it.
+        function test_desktopDock() {
+            verify(shelf.shown);
+            verify(!shelf.pointerOn);
+            const p = iconPoint(2);
+            mouseMove(shelf, p.x, p.y);
+            tryCompare(shelf, "pointerOn", true);
+            mouseMove(shelf, 5, 5);
+            tryCompare(shelf, "pointerOn", false);
+            touched.clear();
+            const touch = touchEvent(shelf);
+            touch.press(0, shelf, p.x, p.y).commit();
+            touch.release(0, shelf, p.x, p.y).commit();
+            compare(touched.count, 1);
+            verify(shelf.shown);
         }
 
         function test_emptyDock() {

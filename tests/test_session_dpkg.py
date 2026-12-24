@@ -143,8 +143,8 @@ def test_shell_files():
     for path in ("/usr/bin/mfruit-shell", "/usr/lib/systemd/user/mfruit-shell.service", "/etc/xdg/mfruitos/shell.conf",
                  "/etc/xdg/mfruitos/home.json",
                  *(f"/usr/share/mfruitos-shell/{name}.qml"
-                   for name in ("Main", "ShellWindow", "Background", "Wallpaper", "StatusBar", "Dock", "HomeScreen",
-                                "HomeCell", "FolderIcon", "FolderView", "Search", "SearchPanel")),
+                   for name in ("Main", "ShellWindow", "Background", "Wallpaper", "StatusBar", "Dock", "DockFront",
+                                "HomeScreen", "HomeCell", "FolderIcon", "FolderView", "Search", "SearchPanel")),
                  f"{module}/qmldir", f"{module}/libmfruitshell.so", f"{module}/mfruitshell.qmltypes"):
         assert path in files, path
     # The dock's settings are a conffile: a change to them survives an
@@ -452,9 +452,11 @@ def dock_height(log_path):
 
 
 def check_surfaces(log):
-    # The background on layer 0 (background) and the status bar and the dock
-    # on layer 2 (top), over maximised apps; on the one headless screen.
-    assert sorted(LAYER_SURFACE.findall(log)) == [("0", "mfruit-shell-background"), ("2", "mfruit-shell-dock"),
+    # The background on layer 0 (background), the dock on layer 1 (bottom),
+    # under apps, and the status bar and the dock in front on layer 2 (top),
+    # over them; on the one headless screen.
+    assert sorted(LAYER_SURFACE.findall(log)) == [("0", "mfruit-shell-background"), ("1", "mfruit-shell-dock"),
+                                                  ("2", "mfruit-shell-dock-front"),
                                                   ("2", "mfruit-shell-status-bar")], log[-4000:]
     # Never an app window: it would sit among apps and in Alt+Tab.
     assert "get_toplevel" not in log
@@ -480,15 +482,16 @@ def test_shell_surfaces_are_layer_surfaces(shell):
     log = log_path.read_text(errors="replace")
     check_surfaces(log)
     # The background fills the screen and reserves nothing; the status bar
-    # spans the top and keeps apps clear of it; the dock sits in the middle
-    # of the bottom and reserves nothing, so maximised apps reach the bottom
-    # edge (it hides while they show); none takes the keyboard.
+    # spans the top and keeps apps clear of it; the dock, on the desktop and
+    # in front, sits in the middle of the bottom and reserves nothing, so
+    # maximised apps reach the bottom edge, over the dock on the desktop;
+    # none takes the keyboard.
     assert layer_requests(log, "set_anchor") == {"mfruit-shell-background": 15, "mfruit-shell-status-bar": 13,
-                                                 "mfruit-shell-dock": 2}
+                                                 "mfruit-shell-dock": 2, "mfruit-shell-dock-front": 2}
     reserved = layer_requests(log, "set_exclusive_zone")
     assert reserved["mfruit-shell-background"] == -1, reserved
     assert 24 <= reserved["mfruit-shell-status-bar"] <= 48, reserved
-    assert reserved["mfruit-shell-dock"] == 0, reserved
+    assert reserved["mfruit-shell-dock"] == 0 and reserved["mfruit-shell-dock-front"] == 0, reserved
     assert 40 <= dock_height(log_path) <= 80
     assert set(layer_requests(log, "set_keyboard_interactivity").values()) == {0}
     assert process.poll() is None, "the shell has quit"
@@ -636,7 +639,8 @@ def test_apps_open_maximised_with_a_title_bar(shell, app):
 
 def test_app_window_has_the_mfruit_title_bar(session, shell, app):
     _, runtime, display = session
-    # With the app's window showing, the dock slides away below the edge.
+    # With the app's window maximised, the dock is under it, and the one in
+    # front waits below the edge.
     assert wait_for(lambda: "mfruit-shell: dock hidden on HEADLESS-1" in shell[1].read_text(errors="replace"), 10), \
         shell[1].read_text(errors="replace")[-4000:]
     time.sleep(1)
@@ -650,6 +654,41 @@ def test_app_window_has_the_mfruit_title_bar(session, shell, app):
         assert close_to(rows[y][x], WINDOW_PROBE_COLOUR, 8), (x, y, rows[y][x])
     # The status bar is still drawn over the top.
     assert count(rows, ORANGE, 24, width * 3 // 4, width, 0, bar) > 5
+
+
+def test_dock_stays_under_windows(session, shell, app):
+    """The app's window made a plain window again (the probe's n key): the
+    dock stays on the desktop where the window leaves it room, and under the
+    window where it covers it (t: as tall as the screen). Maximised again
+    (m), the window covers it all."""
+    _, runtime, display = session
+    _, log_path = shell
+    start = len(log_path.read_text(errors="replace"))
+    press(session, "n")
+    wait_in_log(log_path, start, "mfruit-shell: dock behind the windows on HEADLESS-1")
+    time.sleep(1)
+    width, height, rows = grim(runtime, display, OUT / "windowed.png")
+    dock = dock_height(log_path)
+    # The window in the middle, 480 by 320, and under it the dock with the
+    # probe's icon.
+    assert close_to(rows[height // 2][width // 2], WINDOW_PROBE_COLOUR, 8), rows[height // 2][width // 2]
+    assert count(rows, PROBE_ICON, 24, width // 2 - dock, width // 2 + dock, height - dock, height) > 100
+    # As tall as the screen, from where it was: down over the dock, which
+    # stays under it.
+    press(session, "t")
+    seen = []
+
+    def covered():
+        width, height, rows = grim(runtime, display, OUT / "windowed-tall.png")
+        seen[:] = [rows[height - dock // 2][width // 2],
+                   count(rows, PROBE_ICON, 24, width // 2 - dock, width // 2 + dock, height - dock, height)]
+        return close_to(seen[0], WINDOW_PROBE_COLOUR, 8) and seen[1] == 0
+    assert wait_for(covered, 5), seen
+    assert "dock brought forward" not in since(log_path, start)
+    start = len(log_path.read_text(errors="replace"))
+    press(session, "m")
+    wait_in_log(log_path, start, "mfruit-shell: dock hidden on HEADLESS-1")
+    time.sleep(1)
 
 
 def test_dock_shows_the_app_running(shell, app):
@@ -1213,7 +1252,8 @@ def test_shell_comes_back_with_the_screen(session, shell, app):
     assert shell[0].poll() is None, after[-4000:]
     for part in ("background", "status bar", "dock", "home screen"):
         assert after.count(f"mfruit-shell: {part} on HEADLESS-1") == 1, part
-    assert sorted(LAYER_SURFACE.findall(after)) == [("0", "mfruit-shell-background"), ("2", "mfruit-shell-dock"),
+    assert sorted(LAYER_SURFACE.findall(after)) == [("0", "mfruit-shell-background"), ("1", "mfruit-shell-dock"),
+                                                    ("2", "mfruit-shell-dock-front"),
                                                     ("2", "mfruit-shell-status-bar")], after[-4000:]
     assert wait_for(lambda: clear_of_the_shell(app_log.read_text(errors="replace"), zones(log_path)), 10), \
         app_sizes(app_log.read_text(errors="replace"))

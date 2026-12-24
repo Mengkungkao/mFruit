@@ -78,7 +78,7 @@ Item {
         visible: slot.running || slot.launching
 
         SequentialAnimation on opacity {
-            running: slot.launching && Theme.reduceMotion
+            running: slot.launching && Theme.reduceMotion && slot.visible
             loops: Animation.Infinite
             alwaysRunToEnd: true
 
@@ -87,9 +87,10 @@ Item {
         }
     }
 
-    // Starting: up half an icon and down again, until the window shows.
+    // Starting: up half an icon and down again, until the window shows. Not
+    // while it cannot be seen: the dock in front, while it is back.
     SequentialAnimation on lift {
-        running: slot.launching && !Theme.reduceMotion
+        running: slot.launching && !Theme.reduceMotion && slot.visible
         loops: Animation.Infinite
         alwaysRunToEnd: true
 

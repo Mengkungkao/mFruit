@@ -44,6 +44,10 @@ private Q_SLOTS:
               "[Desktop Entry]\nType=Application\nName=Konsole\nExec=konsole\nOnlyShowIn=KDE;\n");
         write(sys + u"missing.desktop"_s,
               "[Desktop Entry]\nType=Application\nName=Missing\nExec=missing\nTryExec=/nonexistent/missing\n");
+        write(sys + u"htop.desktop"_s,
+              "[Desktop Entry]\nType=Application\nName=Htop\nExec=htop\nTerminal=true\n");
+        write(sys + u"org.example.Top3.13.desktop"_s,
+              "[Desktop Entry]\nType=Application\nName=Top 3.13\nExec=top3\nTerminal=true\n");
         write(sys + u"python-app.desktop"_s,
               "[Desktop Entry]\nType=Application\nName=Py\nExec=python3 /usr/bin/py-app\n");
         write(sys + u"hidden.desktop"_s, "[Desktop Entry]\nType=Application\nName=Old\nExec=old\n");
@@ -165,6 +169,53 @@ private Q_SLOTS:
         QVERIFY(!app.contains(u"MFRUIT_SESSION_QT_QPA_PLATFORMTHEME"_s));
     }
 
+    void terminalApps()
+    {
+        QTemporaryDir home;
+        QProcessEnvironment shell;
+        shell.insert(u"HOME"_s, home.path());
+        shell.insert(u"MFRUIT_SHELL_DIR"_s, u"/opt/shell"_s);
+        DesktopEntry app;
+        app.id = u"geany.desktop"_s;
+        // Not in a terminal: nothing changes.
+        QProcessEnvironment env = Apps::launchEnvironment(shell, app, false);
+        QVERIFY(!env.contains(u"RESOURCE_NAME"_s));
+        QVERIFY(!env.contains(u"XENVIRONMENT"_s));
+
+        // In a terminal: the terminal's window goes by the app's name, and
+        // it has the colours of light or dark.
+        app.id = u"htop.desktop"_s;
+        app.terminal = true;
+        env = Apps::launchEnvironment(shell, app, false);
+        QCOMPARE(env.value(u"RESOURCE_NAME"_s), u"htop"_s);
+        QCOMPARE(env.value(u"XENVIRONMENT"_s), u"/opt/shell/terminal-light.xresources"_s);
+        env = Apps::launchEnvironment(shell, app, true);
+        QCOMPARE(env.value(u"XENVIRONMENT"_s), u"/opt/shell/terminal-dark.xresources"_s);
+        // X names have no dots, nor stars: Zutty would not start.
+        app.id = u"org.example.Top3.13.desktop"_s;
+        QCOMPARE(Apps::launchEnvironment(shell, app, false).value(u"RESOURCE_NAME"_s), u"org-example-Top3-13"_s);
+
+        // A terminal itself has the colours, and keeps its own name.
+        DesktopEntry terminal;
+        terminal.id = u"zutty.desktop"_s;
+        terminal.categories = {u"System"_s, u"TerminalEmulator"_s};
+        env = Apps::launchEnvironment(shell, terminal, true);
+        QVERIFY(!env.contains(u"RESOURCE_NAME"_s));
+        QCOMPARE(env.value(u"XENVIRONMENT"_s), u"/opt/shell/terminal-dark.xresources"_s);
+
+        // The person's own X resources win.
+        shell.insert(u"XENVIRONMENT"_s, u"/home/a/colours"_s);
+        QCOMPARE(Apps::launchEnvironment(shell, terminal, true).value(u"XENVIRONMENT"_s), u"/home/a/colours"_s);
+        shell.remove(u"XENVIRONMENT"_s);
+        write(home.path() + u"/.Xdefaults"_s, "Zutty.bg: #000\n");
+        QVERIFY(!Apps::launchEnvironment(shell, terminal, true).contains(u"XENVIRONMENT"_s));
+
+        // Installed, where the shell's own files are.
+        shell = QProcessEnvironment();
+        QCOMPARE(Apps::launchEnvironment(shell, terminal, false).value(u"XENVIRONMENT"_s),
+                 u"/usr/share/mfruitos-shell/terminal-light.xresources"_s);
+    }
+
     void findsInstalledApps()
     {
         Apps *apps = Apps::instance();
@@ -186,6 +237,9 @@ private Q_SLOTS:
         QCOMPARE(apps->idForAppId(u"lxterminal"_s), u"lxterminal.desktop"_s);
         QCOMPARE(apps->idForAppId(u"LXTerminal"_s), u"lxterminal.desktop"_s);
         QCOMPARE(apps->idForAppId(u"python3"_s), QString()); // a launcher names no app
+        // Apps in a terminal, by the name launchEnvironment gives its window.
+        QCOMPARE(apps->idForAppId(u"htop"_s), u"htop.desktop"_s);
+        QCOMPARE(apps->idForAppId(u"org-example-Top3-13"_s), u"org.example.Top3.13.desktop"_s);
         QCOMPARE(apps->idForAppId(u"konsole"_s), QString());
         QCOMPARE(apps->idForAppId(QString()), QString());
     }

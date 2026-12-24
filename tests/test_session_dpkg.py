@@ -146,6 +146,8 @@ def test_shell_files():
                    for name in ("Main", "ShellWindow", "Background", "Wallpaper", "StatusBar", "Dock", "DockFront",
                                 "HomeScreen", "HomeCell", "FolderIcon", "FolderView", "Search", "SearchPanel")),
                  "/usr/share/mfruitos-shell/sizes.js",
+                 "/usr/share/mfruitos-shell/terminal-light.xresources",
+                 "/usr/share/mfruitos-shell/terminal-dark.xresources",
                  f"{module}/qmldir", f"{module}/libmfruitshell.so", f"{module}/mfruitshell.qmltypes"):
         assert path in files, path
     # The dock's settings are a conffile: a change to them survives an
@@ -1355,6 +1357,41 @@ def test_everyday_apps_are_there_and_start(session, shell, app):
         run("pkill", "-u", PERSON, "-x", "pcmanfm", check=False)
     # Closed, it leaves the dock.
     assert wait_for(lambda: not re.search(r"pcmanfm\.desktop \[running",
+                                          since(log_path, mark).rsplit("dock: ", 1)[-1]), 10), \
+        since(log_path, mark)[-4000:]
+
+
+def test_processing_has_a_place_of_its_own(session, shell):
+    """htop runs in a terminal, whose window would show in the dock as the
+    terminal. The shell names the window after the app (RESOURCE_NAME), and
+    labwc passes the name on, so it is Processing there, as on the home
+    screen."""
+    entry, runtime, display = session
+    _, log_path = shell
+    mark = len(log_path.read_text(errors="replace"))
+    try:
+        call_shell(session, "ToggleSearch")
+        wait_in_log(log_path, mark, "search: shown in")
+        typed = as_person(entry, runtime, display, "wtype", "processing")
+        assert typed.returncode == 0, typed.stderr
+        wait_in_log(log_path, mark, 'search: "processing" -> ')
+        entered = as_person(entry, runtime, display, "wtype", "-k", "Return")
+        assert entered.returncode == 0, entered.stderr
+        wait_in_log(log_path, mark, "search: started htop.desktop")
+        assert wait_for(lambda: re.search(r"dock: .*htop\.desktop \[running 1 window\(s\)",
+                                          since(log_path, mark)), 30), since(log_path, mark)[-4000:]
+        time.sleep(1)
+        grim(runtime, display, OUT / "processing.png")
+        # Light or dark, as the shell is: xterm has the file in its environment.
+        pid = run("pgrep", "-u", PERSON, "-x", "htop").stdout.split()[0]
+        environment = Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
+        assert b"RESOURCE_NAME=htop" in environment
+        colours = [e for e in environment if e.startswith(b"XENVIRONMENT=")]
+        assert colours == [b"XENVIRONMENT=/usr/share/mfruitos-shell/terminal-light.xresources"], colours
+        assert Path(colours[0].split(b"=", 1)[1].decode()).is_file()
+    finally:
+        run("pkill", "-u", PERSON, "-x", "htop", check=False)
+    assert wait_for(lambda: not re.search(r"htop\.desktop \[running",
                                           since(log_path, mark).rsplit("dock: ", 1)[-1]), 10), \
         since(log_path, mark)[-4000:]
 

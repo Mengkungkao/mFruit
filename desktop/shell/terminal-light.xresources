@@ -1,0 +1,26 @@
+! The colours of a terminal the shell starts while Dark Mode is off: X
+! resources, given to it in XENVIRONMENT (Apps::launchEnvironment). Zutty reads
+! them when it starts, so a terminal that is open keeps the colours it has.
+! The hues are the theme's, made darker where they need it to read well on the
+! background (tests/test_shell.py checks their contrast). The names are for
+! any program: Processing (htop in a terminal) asks under its own.
+*bg: #ffffff
+*fg: #141312
+*cr: #b94d00
+*border: 8
+*color0: #141312
+*color1: #e3291d
+*color2: #208738
+*color3: #957000
+*color4: #2a71e7
+*color5: #9b4dd6
+*color6: #128194
+*color7: #6a6763
+*color8: #6a6763
+*color9: #c92319
+*color10: #1d7731
+*color11: #836200
+*color12: #1860da
+*color13: #903ad2
+*color14: #107181
+*color15: #3c3a36

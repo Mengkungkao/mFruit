@@ -5,7 +5,7 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.13 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.14 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -98,6 +98,8 @@ set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml StatusBar.qm
     NotificationCentre.qml NotificationList.qml sizes.js)
 install(FILES home.json DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/mfruitos")
 install(FILES ${shell_qml} DESTINATION "${CMAKE_INSTALL_DATADIR}/mfruitos-shell")
+install(FILES terminal-light.xresources terminal-dark.xresources
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/mfruitos-shell")
 install(PROGRAMS mfruit-shell DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(FILES systemd/mfruit-shell.service DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/systemd/user")
 install(FILES shell.conf DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/mfruitos")

@@ -77,6 +77,35 @@ Item {
             compare(panel.current, 2);
         }
 
+        // Holding Tab repeats 20 to 25 times a second: the choice moves on
+        // at a pace the eye can follow. Presses of their own all count.
+        function test_2_holding_moves_at_a_steady_pace() {
+            panel.current = 0;
+            let moves = 0;
+            const count = () => moves++;
+            panel.currentChanged.connect(count);
+            panel.turn(1, 1000);
+            compare(panel.current, 1);
+            for (let at = 1600; at < 2600; at += 40) // the first repeat comes after a pause
+                panel.turn(1, at);
+            verify(moves >= 5 && moves <= 7, moves); // the press, and one each 200 ms
+            moves = 0;
+            for (let at = 5000; at < 6000; at += 125) // quick presses
+                panel.turn(1, at);
+            compare(moves, 8);
+            moves = 0;
+            panel.turn(-1, 6020); // turning back counts at once
+            compare(moves, 1);
+            panel.currentChanged.disconnect(count);
+        }
+
+        function test_2_a_held_key_on_the_cards() {
+            panel.current = 0;
+            for (let i = 0; i < 10; i++)
+                panel.turn(1, 9000 + i * 40);
+            compare(panel.current, 2); // at 9000 and 9200
+        }
+
         function test_3_keys() {
             keyClick(Qt.Key_Tab);
             compare(panel.current, 2);

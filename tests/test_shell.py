@@ -211,6 +211,40 @@ def test_home_json_folders_name_real_categories():
     assert "QSaveFile" in code
 
 
+def luminance(colour):
+    parts = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    red, green, blue = [p / 12.92 if p <= 0.03928 else ((p + 0.055) / 1.055) ** 2.4 for p in parts]
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def contrast(one, other):
+    light, dark = sorted((luminance(one), luminance(other)), reverse=True)
+    return (light + 0.05) / (dark + 0.05)
+
+
+def test_terminal_colours_read_well():
+    # The files Apps::launchEnvironment names, installed with the shell.
+    assert "install(FILES terminal-light.xresources terminal-dark.xresources" in CMAKE
+    for name in ("light", "dark"):
+        text = (SHELL / f"terminal-{name}.xresources").read_text()
+        values = dict(re.findall(r"^\*(\w+): (\S+)$", text, re.M))
+        assert set(values) == {"bg", "fg", "cr", "border"} | {f"color{i}" for i in range(16)}, name
+        background = values["bg"]
+        assert (luminance(background) > 0.5) == (name == "light")
+        assert contrast(values["fg"], background) >= 7
+        # Text in every colour but black on the background (WCAG AA), and
+        # black text on green and on cyan, htop's header and chosen line.
+        for i in range(1, 16):
+            assert contrast(values[f"color{i}"], background) >= 4.5, (name, i)
+        for i in (2, 6):
+            assert contrast(values["color0"], values[f"color{i}"]) >= 4, (name, i)
+
+
+def test_build_version_is_the_changelogs():
+    version = re.search(r"project\(mfruitos-shell VERSION (\S+)", CMAKE).group(1)
+    assert (PACKAGE / "debian" / "changelog").read_text().startswith(f"mfruitos-shell ({version}) ")
+
+
 def test_qml_tests_run_offscreen_in_the_build():
     for test in ("home", "search", "switcher", "controlcentre", "notifications", "dock", "entrance"):
         assert (SHELL / "tests" / "qml" / f"tst_{test}.qml").exists(), test

@@ -50,6 +50,8 @@ class Apps : public QObject
     QML_SINGLETON
     // Goes up by one each time the list of apps is read again.
     Q_PROPERTY(int revision READ revision NOTIFY changed)
+    // Dark Mode, for the colours of terminals started from here.
+    Q_PROPERTY(bool dark MEMBER m_dark)
 
 public:
     // The one list, shared by QML and the shell's models.
@@ -90,6 +92,13 @@ public:
     // launcher changed for the shell alone (QT_QPA_PLATFORM,
     // QT_QPA_PLATFORMTHEME) put back from MFRUIT_SESSION_*.
     static QProcessEnvironment appEnvironment(const QProcessEnvironment &shell);
+    // That, and for an app that runs in a terminal the terminal's window
+    // name (RESOURCE_NAME, the X convention: labwc tells windows apart by
+    // it), so it has its own place in the dock; and for terminals the colours
+    // of light or dark (XENVIRONMENT, an X resources file of the shell's),
+    // unless the person has X resources of their own.
+    static QProcessEnvironment launchEnvironment(const QProcessEnvironment &shell, const DesktopEntry &entry,
+                                                 bool dark);
     static QStringList systemLocales();
     // mFruit OS's own menu entries, read after the person's and before the
     // system's: /usr/share/mfruitos/applications, or MFRUIT_OS_APPLICATIONS.
@@ -113,5 +122,6 @@ private:
     QStringList m_desktops;
     QFileSystemWatcher m_watcher;
     QTimer m_rescan;
+    bool m_dark = false;
     int m_revision = 0;
 };

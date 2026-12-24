@@ -346,6 +346,27 @@ QProcessEnvironment Apps::appEnvironment(const QProcessEnvironment &shell)
     return env;
 }
 
+// The name of an app's terminal window: its desktop file ID without the
+// characters an X resource name cannot have (Zutty stops at them).
+static QString terminalWindowName(const QString &id)
+{
+    QString name = withoutSuffix(id);
+    return name.replace(u'.', u'-').replace(u'*', u'-');
+}
+
+QProcessEnvironment Apps::launchEnvironment(const QProcessEnvironment &shell, const DesktopEntry &entry, bool dark)
+{
+    QProcessEnvironment env = appEnvironment(shell);
+    if (entry.terminal)
+        env.insert(u"RESOURCE_NAME"_s, terminalWindowName(entry.id));
+    if ((entry.terminal || entry.categories.contains(u"TerminalEmulator"_s)) && !env.contains(u"XENVIRONMENT"_s)
+        && !QFileInfo::exists(env.value(u"HOME"_s, QDir::homePath()) + u"/.Xdefaults"_s)) {
+        const QString dir = env.value(u"MFRUIT_SHELL_DIR"_s, u"/usr/share/mfruitos-shell"_s);
+        env.insert(u"XENVIRONMENT"_s, dir + (dark ? u"/terminal-dark.xresources"_s : u"/terminal-light.xresources"_s));
+    }
+    return env;
+}
+
 QString Apps::osApplicationsDir()
 {
     const QString dir = qEnvironmentVariable("MFRUIT_OS_APPLICATIONS");
@@ -400,6 +421,8 @@ void Apps::scan()
         const QString base = withoutSuffix(e.id);
         add(base, 0, e);
         add(e.startupWMClass, 1, e);
+        if (e.terminal)
+            add(terminalWindowName(e.id), 1, e);
         if (base.count(u'.') >= 2)
             add(base.section(u'.', -1), 2, e);
         const QStringList args = execArguments(e);
@@ -518,7 +541,7 @@ bool Apps::launch(const QString &id)
     process.setProgram(command.first());
     process.setArguments(command.mid(1));
     process.setStandardInputFile(QProcess::nullDevice());
-    process.setProcessEnvironment(appEnvironment(QProcessEnvironment::systemEnvironment()));
+    process.setProcessEnvironment(launchEnvironment(QProcessEnvironment::systemEnvironment(), *e, m_dark));
     const QString dir = e->workingDirectory.isEmpty() ? QDir::homePath() : e->workingDirectory;
     process.setWorkingDirectory(QFileInfo(dir).isDir() ? dir : QDir::homePath());
     qint64 pid = 0;

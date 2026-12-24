@@ -233,7 +233,8 @@ moment, never show.
 While it is open, Tab and the arrow keys move along, Return, Space or a tap
 on a card chooses, Escape or a tap beside the cards puts it away, and Q, W,
 Delete, a card's close button or a swipe up closes that window (the app is
-asked to close, as by its own close button).
+asked to close, as by its own close button). A key held down moves along
+five windows a second, however fast the keyboard repeats.
 
 Super+Tab (`ToggleSwitcher`) opens it with no Alt to hold, as for a mouse or
 a touch screen: it stays until a window is chosen or it is put away.
@@ -362,6 +363,15 @@ restarted. Without a systemd user manager it starts the app directly. A
 window is matched to its app by its app ID: the desktop file's name, its
 `StartupWMClass`, the last part of a reverse-DNS name, or the program's
 name.
+
+An app that runs in a terminal (`Terminal=true`, such as htop) would show as
+the terminal. The shell starts it with `RESOURCE_NAME` set to its desktop
+file's name, which X11 terminals (Zutty, xterm) give their window, so it has
+its own place in the dock. It also points `XENVIRONMENT` at
+`terminal-light.xresources` or `terminal-dark.xresources`, for the colours
+of light or dark, for such apps and for terminals themselves, unless the
+person has `~/.Xdefaults` or an `XENVIRONMENT` of their own. A window
+already open keeps the colours it started with.
 
 To pin other apps, list their desktop files in `~/.config/mfruitos/shell.conf`:
 

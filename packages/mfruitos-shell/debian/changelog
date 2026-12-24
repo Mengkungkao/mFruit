@@ -1,3 +1,17 @@
+mfruitos-shell (0.14) trixie; urgency=medium
+
+  * Alt+Tab held down moves along the windows at a steady pace, five a
+    second, in place of as fast as the keyboard repeats. Separate presses
+    each still count.
+  * An app that runs in a terminal, such as Processing (htop), has its own
+    icon and dot in the dock: the shell names the terminal's window after
+    the app. Before, it showed as the terminal, Command.
+  * Command and apps in a terminal start in light or dark colours, as Dark
+    Mode is. A person's own ~/.Xdefaults or XENVIRONMENT comes first. A
+    window that is already open keeps its colours.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 26 Dec 2026 02:00:00 +1100
+
 mfruitos-shell (0.13) trixie; urgency=medium
 
   * After login the desktop comes in as one: over the wallpaper, the status

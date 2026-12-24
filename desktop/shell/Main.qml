@@ -261,6 +261,13 @@ QtObject {
         value: Appearance.dark ? Qt.ColorScheme.Dark : Qt.ColorScheme.Light
     }
 
+    // And for the terminals it starts.
+    property Binding terminalColours: Binding {
+        target: Apps
+        property: "dark"
+        value: Appearance.dark
+    }
+
     // The time, kept to the minute by a timer that wakes once a minute.
     property date now: new Date()
 

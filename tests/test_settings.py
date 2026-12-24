@@ -64,7 +64,7 @@ def test_pages_use_glyphs_and_hues_that_exist():
     for path in (SETTINGS / "qml").glob("*.qml"):
         for block in re.findall(r"\bGlyph \{(.*?)\n\s*\}", path.read_text(), re.S):
             used |= set(re.findall(r'^\s*name: "(\w+)"$', block, re.M))
-    assert {"wifi", "chip", "chevronLeft", "info"} <= used
+    assert {"wifi", "chip", "chevronLeft", "info", "lock", "checkmark"} <= used
     assert used <= glyphs, used - glyphs
     # The hues the catalog accepts are the MFruit module's (Colors.qml, red
     # to gray), which the list shows with Theme.color[tint].
@@ -100,22 +100,57 @@ def test_desktop_file_names_the_window():
 
 
 def test_tests_run_in_the_build():
-    assert "add_test(NAME settings COMMAND tst_settings)" in CMAKE
-    assert "add_test(NAME qml COMMAND tst_qml)" in CMAKE
+    for name, program in (("settings", "tst_settings"), ("wifilogic", "tst_wifilogic"), ("wifi", "tst_wifi"),
+                          ("qml", "tst_qml")):
+        assert f"add_test(NAME {name} COMMAND {program})" in CMAKE, name
+        assert (SETTINGS / "tests" / f"{program}.cpp").exists(), program
     assert "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" in CMAKE
     assert (SETTINGS / "tests" / "qml" / "tst_settings.qml").exists()
+    assert (SETTINGS / "tests" / "qml" / "tst_wifi.qml").exists()
     # --list prints what can be opened, and an unknown page is an error.
     assert 'PASS_REGULAR_EXPRESSION "raspberry-pi/i2c\\tI2C"' in CMAKE
     assert "add_test(NAME unknown-page COMMAND mfruit-settings no-such-page)" in CMAKE
 
 
+def app_files():
+    """The app's own code, not its tests (which start stand-in services)."""
+    return [*(SETTINGS / "src").iterdir(), *(SETTINGS / "qml").glob("*.qml")]
+
+
 def test_nothing_runs_as_root():
-    # Settings is an app the person runs: no sudo, pkexec or setuid. The
-    # pages will change the system through mfruitos-system, behind polkit.
-    for path in [*SETTINGS.rglob("*.cpp"), *SETTINGS.rglob("*.h"), *SETTINGS.rglob("*.qml")]:
+    # Settings is an app the person runs: no sudo, pkexec or setuid, and no
+    # programs started. The pages change the system through D-Bus services
+    # that ask polkit: NetworkManager, and mfruitos-system for the rest.
+    for path in app_files():
         text = path.read_text()
-        for word in ("sudo", "pkexec", "setuid", "QProcess"):
+        for word in ("sudo", "pkexec", "setuid", "QProcess", "nmcli", "system(", "popen"):
             assert word not in text, (path, word)
+
+
+def test_wifi_goes_through_networkmanager_and_mfruitos_system():
+    wifi = (SETTINGS / "src" / "wifi.cpp").read_text()
+    assert 'u"org.freedesktop.NetworkManager"_s' in wifi
+    for method in ("AddAndActivateConnection", "ActivateConnection", "RequestScan", "Delete"):
+        assert f'u"{method}"_s' in wifi, method
+    # NetworkManager and mfruitos-system may ask polkit for an
+    # administrator's password, so Settings lets them.
+    system = (SETTINGS / "src" / "systemsettings.cpp").read_text()
+    for code in (wifi, system):
+        assert "setInteractiveAuthorizationAllowed(true)" in code
+    assert 'u"org.mfruitos.System1"_s' in system
+    # The Wi-Fi country is mfruitos-system's wifiCountry, which it sets with
+    # raspi-config; the page asks for it by that name.
+    page = (SETTINGS / "qml" / "WifiPage.qml").read_text()
+    assert 'system.set("wifiCountry", code)' in page
+    settings = (REPO / "platform" / "system" / "src" / "settings.c").read_text()
+    assert '{ "wifiCountry",' in settings
+    # The countries are the tz database's, as raspi-config lists them.
+    assert '"/usr/share/zoneinfo/iso3166.tab"' in (SETTINGS / "src" / "countries.cpp").read_text()
+    # What search can open on the page is there to be lit up.
+    wifi_page = next(page for page in pages() if page["id"] == "wifi")
+    page_text = (SETTINGS / "qml" / "WifiPage.qml").read_text()
+    for item in wifi_page["items"]:
+        assert f'objectName: "item-{item["id"]}"' in page_text, item["id"]
 
 
 def test_version_is_the_packages():
@@ -136,11 +171,19 @@ def test_package_builds_settings_with_cmake():
     assert "--buildsystem=cmake --sourcedirectory=settings" in rules
     assert "-DMFRUITOS_QML_IMPORT_PATH=$(CURDIR)" in rules
     assert (PACKAGE / "settings").resolve() == SETTINGS and (PACKAGE / "MFruit").resolve() == THEME
-    # The pages need the glyphs mfruitos-theme 0.7 added (chevronLeft, chip
-    # and the rest): it depends on that version, or a later one the theme's
-    # changelog has; and on Wayland.
+    # The pages need what mfruitos-theme 0.8 added (the lock glyph, Sheet's
+    # doneEnabled): it depends on that version, or a later one the theme's
+    # changelog has; and on Wayland, and the tz database's countries.
     changelog = (REPO / "packages" / "mfruitos-theme" / "debian" / "changelog").read_text()
     versions = re.findall(r"^mfruitos-theme \(([^)]+)\)", changelog, re.M)
     needed = re.search(r"mfruitos-theme \(>= ([^)]+)\)", binary).group(1)
-    assert needed in versions and versions.index(needed) <= versions.index("0.7"), needed
+    assert needed in versions and versions.index(needed) <= versions.index("0.8"), needed
     assert re.search(r"^\s+qt6-wayland,?$", binary, re.M)
+    assert re.search(r"^\s+tzdata,?$", binary, re.M)
+    # Wi-Fi needs NetworkManager and the country mfruitos-system; without
+    # them the page says what is missing.
+    recommends = re.search(r"^Recommends: (.*?)\n(?!\s)", binary, re.M | re.S).group(1)
+    assert {"mfruitos-system", "network-manager"} <= {d.strip() for d in recommends.split(",")}
+    # The D-Bus tests run in the build, against stand-ins.
+    for build in ("dbus-daemon <!nocheck>", "python3-dbusmock <!nocheck>", "tzdata <!nocheck>"):
+        assert re.search(rf"^\s+{re.escape(build)},?$", source, re.M), build

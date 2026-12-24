@@ -1,0 +1,350 @@
+#include "mockbus.h"
+#include "wifilogic.h"
+
+#include <QDBusArgument>
+#include <QDBusConnectionInterface>
+#include <QDBusMessage>
+#include <QDBusMetaType>
+#include <QDBusObjectPath>
+#include <QDBusVariant>
+#include <QDeadlineTimer>
+#include <QFile>
+#include <QStandardPaths>
+#include <QThread>
+
+using namespace Qt::StringLiterals;
+
+namespace {
+const QString nm = u"org.freedesktop.NetworkManager"_s;
+const QString nmMain = u"/org/freedesktop"_s;
+const QString managerPath = u"/org/freedesktop/NetworkManager"_s;
+const QString system1 = u"org.mfruitos.System1"_s;
+const QString system1Path = u"/org/mfruitos/System1"_s;
+const QString mockInterface = u"org.freedesktop.DBus.Mock"_s;
+const QString testInterface = u"org.mfruitos.System1.Test"_s;
+
+// Anyone may use it, and own any name.
+const char *busConfig = R"(<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-BUS Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <listen>unix:path=%1</listen>
+  <auth>EXTERNAL</auth>
+  <policy context="default">
+    <allow user="*"/>
+    <allow own="*"/>
+    <allow send_destination="*" eavesdrop="true"/>
+    <allow eavesdrop="true"/>
+  </policy>
+</busconfig>
+)";
+
+QString text(const QVariant &value)
+{
+    if (value.metaType() == QMetaType::fromType<QByteArray>())
+        return QString::fromUtf8(value.toByteArray());
+    if (value.metaType() == QMetaType::fromType<bool>())
+        return value.toBool() ? u"true"_s : u"false"_s;
+    return value.toString();
+}
+} // namespace
+
+MockBus::MockBus(QObject *parent)
+    : QObject(parent)
+{
+    qDBusRegisterMetaType<NMSettings>();
+}
+
+MockBus::~MockBus()
+{
+    for (QProcess *process : std::as_const(m_processes)) {
+        process->terminate();
+        if (!process->waitForFinished(3000))
+            process->kill();
+        process->waitForFinished(1000);
+    }
+    QDBusConnection::disconnectFromBus(u"mockbus"_s);
+}
+
+bool MockBus::available()
+{
+    if (QStandardPaths::findExecutable(u"dbus-daemon"_s).isEmpty())
+        return false;
+    QProcess python;
+    python.start(u"python3"_s, {u"-c"_s, u"import dbusmock"_s});
+    return python.waitForFinished(20000) && python.exitStatus() == QProcess::NormalExit && python.exitCode() == 0;
+}
+
+void MockBus::isolate()
+{
+    qputenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent/mfruit-settings-test-bus");
+}
+
+QProcess *MockBus::spawn(const QStringList &arguments, const QString &log)
+{
+    auto *process = new QProcess(this);
+    process->setProgram(arguments.first());
+    process->setArguments(arguments.mid(1));
+    process->setStandardOutputFile(m_dir.filePath(log));
+    process->setStandardErrorFile(m_dir.filePath(log), QIODevice::Append);
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(u"DBUS_SYSTEM_BUS_ADDRESS"_s, m_address);
+    process->setProcessEnvironment(env);
+    process->start();
+    m_processes.append(process);
+    return process;
+}
+
+bool MockBus::waitForName(const QString &name)
+{
+    const QDeadlineTimer deadline(20000);
+    while (!deadline.hasExpired()) {
+        if (bus().interface() && bus().interface()->isServiceRegistered(name))
+            return true;
+        QThread::msleep(50);
+    }
+    return false;
+}
+
+bool MockBus::start()
+{
+    if (!m_dir.isValid()) {
+        m_why = u"no temporary folder"_s;
+        return false;
+    }
+    const QString socket = m_dir.filePath(u"bus"_s);
+    QFile config(m_dir.filePath(u"bus.conf"_s));
+    if (!config.open(QIODevice::WriteOnly)) {
+        m_why = config.errorString();
+        return false;
+    }
+    config.write(QString::fromLatin1(busConfig).arg(socket).toUtf8());
+    config.close();
+    spawn({u"dbus-daemon"_s, u"--nofork"_s, u"--nopidfile"_s, u"--config-file="_s + config.fileName()},
+          u"dbus-daemon.log"_s);
+    const QDeadlineTimer deadline(10000);
+    while (!QFile::exists(socket) && !deadline.hasExpired())
+        QThread::msleep(20);
+    if (!QFile::exists(socket)) {
+        m_why = u"dbus-daemon did not start"_s;
+        return false;
+    }
+    m_address = u"unix:path="_s + socket;
+    qputenv("DBUS_SYSTEM_BUS_ADDRESS", m_address.toUtf8());
+    if (!QDBusConnection::connectToBus(m_address, u"mockbus"_s).isConnected()) {
+        m_why = u"cannot connect to the bus"_s;
+        return false;
+    }
+    spawn({u"python3"_s, u"-m"_s, u"dbusmock"_s, u"--system"_s, u"--template"_s, u"networkmanager"_s},
+          u"networkmanager.log"_s);
+    spawn({u"python3"_s, u"-m"_s, u"dbusmock"_s, u"--system"_s, system1, system1Path,
+           u"org.mfruitos.System1.Settings"_s},
+          u"system1.log"_s);
+    if (!waitForName(nm) || !waitForName(system1)) {
+        m_why = u"the stand-ins did not start"_s;
+        return false;
+    }
+    // The program's system bus must be this one. Had something used the
+    // system bus before start(), it would be the computer's own.
+    const QString owner = bus().interface()->serviceOwner(system1).value();
+    if (QDBusConnection::systemBus().interface()->serviceOwner(system1).value() != owner) {
+        m_why = u"the system bus was in use before the stand-ins started"_s;
+        return false;
+    }
+    resetSystem(u"GB"_s);
+    return true;
+}
+
+QDBusConnection MockBus::bus() const
+{
+    return QDBusConnection(u"mockbus"_s);
+}
+
+QVariant MockBus::mock(const QString &path, const QString &method, const QVariantList &arguments) const
+{
+    const QString service = path.startsWith(system1Path) ? system1 : nm;
+    QDBusMessage message = QDBusMessage::createMethodCall(service, path, mockInterface, method);
+    message.setArguments(arguments);
+    const QDBusMessage reply = bus().call(message, QDBus::Block, 20000);
+    if (reply.type() != QDBusMessage::ReplyMessage) {
+        qWarning("mock %s %s: %s", qPrintable(path), qPrintable(method), qPrintable(reply.errorMessage()));
+        return {};
+    }
+    return reply.arguments().value(0);
+}
+
+void MockBus::reset()
+{
+    mock(nmMain, u"Reset"_s);
+    m_device.clear();
+}
+
+QString MockBus::addWifiDevice(bool activated)
+{
+    m_device = mock(nmMain, u"AddWiFiDevice"_s, {u"mock_wlan0"_s, u"wlan0"_s, uint(activated ? 100 : 30)}).toString();
+    // NetworkManager's devices have it; the stand-in's do not.
+    mock(m_device, u"AddProperty"_s,
+         {u"org.freedesktop.NetworkManager.Device.Wireless"_s, u"ActiveAccessPoint"_s,
+          QVariant::fromValue(QDBusVariant(QVariant::fromValue(QDBusObjectPath(u"/"_s))))});
+    return m_device;
+}
+
+QString MockBus::addAccessPoint(const QString &name, const QString &ssid, int strength, uint security)
+{
+    const uint hash = uint(qHash(name)) & 0xffffff;
+    const QString address = QString::asprintf("00:23:F8:%02X:%02X:%02X", (hash >> 16) & 0xff, (hash >> 8) & 0xff,
+                                              hash & 0xff);
+    return mock(nmMain, u"AddAccessPoint"_s,
+                {m_device, name, ssid, address, uint(2), uint(2437), uint(5400),
+                 QVariant::fromValue(uchar(strength)), security})
+        .toString();
+}
+
+void MockBus::removeAccessPoint(const QString &path)
+{
+    mock(nmMain, u"RemoveAccessPoint"_s, {m_device, path});
+}
+
+QString MockBus::addConnection(const QString &name, const QString &ssid)
+{
+    return mock(nmMain, u"AddWiFiConnection"_s, {m_device, name, ssid, u"wpa-psk"_s}).toString();
+}
+
+QString MockBus::activate(const QString &connection, const QString &accessPoint)
+{
+    const QString active = mock(nmMain, u"AddActiveConnection"_s,
+                                {QStringList{m_device}, connection, accessPoint, u"Active1"_s, uint(2)})
+                               .toString();
+    mock(nmMain, u"SetProperty"_s,
+         {m_device, u"org.freedesktop.NetworkManager.Device.Wireless"_s, u"ActiveAccessPoint"_s,
+          QVariant::fromValue(QDBusVariant(QVariant::fromValue(QDBusObjectPath(accessPoint))))});
+    return active;
+}
+
+void MockBus::deviceState(uint state, uint reason)
+{
+    mock(nmMain, u"SetProperty"_s,
+         {m_device, u"org.freedesktop.NetworkManager.Device"_s, u"State"_s,
+          QVariant::fromValue(QDBusVariant(state))});
+    mock(m_device, u"EmitSignal"_s,
+         {u"org.freedesktop.NetworkManager.Device"_s, u"StateChanged"_s, u"uuu"_s,
+          QVariantList{QVariant::fromValue(QDBusVariant(state)), QVariant::fromValue(QDBusVariant(uint(50))),
+                       QVariant::fromValue(QDBusVariant(reason))}});
+}
+
+void MockBus::setManagerProperty(const QString &name, const QVariant &value)
+{
+    mock(nmMain, u"SetProperty"_s,
+         {managerPath, u"org.freedesktop.NetworkManager"_s, name, QVariant::fromValue(QDBusVariant(value))});
+}
+
+void MockBus::failJoins(uint reason)
+{
+    mock(managerPath, u"AddMethod"_s,
+         {u"org.freedesktop.NetworkManager"_s, u"AddAndActivateConnection"_s, u"a{sa{sv}}oo"_s, u"oo"_s,
+          u"main = objects['/org/freedesktop']\n"
+          "ssid = ''.join(chr(b) for b in args[0]['802-11-wireless']['ssid'])\n"
+          "conn = dbus.ObjectPath(main.AddWiFiConnection(args[1], 'Failed', ssid, ''))\n"
+          "device = objects[args[1]]\n"
+          "device.Set('org.freedesktop.NetworkManager.Device', 'State', dbus.UInt32(120))\n"
+          "device.EmitSignal('org.freedesktop.NetworkManager.Device', 'StateChanged', 'uuu', "
+          "[dbus.UInt32(120), dbus.UInt32(50), dbus.UInt32(%1)])\n"
+          "ret = (conn, dbus.ObjectPath('/'))"_s.arg(reason)});
+}
+
+void MockBus::refuseJoins()
+{
+    mock(managerPath, u"AddMethod"_s,
+         {u"org.freedesktop.NetworkManager"_s, u"AddAndActivateConnection"_s, u"a{sa{sv}}oo"_s, u"oo"_s,
+          u"raise dbus.exceptions.DBusException('Insufficient privileges', "
+          "name='org.freedesktop.NetworkManager.PermissionDenied')"_s});
+}
+
+QVariantList MockBus::calls(const QString &path, const QString &method) const
+{
+    QVariantList out;
+    const QVariant value = mock(path, u"GetMethodCalls"_s, {method});
+    if (!value.canConvert<QDBusArgument>())
+        return out;
+    const QDBusArgument argument = value.value<QDBusArgument>();
+    argument.beginArray();
+    while (!argument.atEnd()) {
+        qulonglong time = 0;
+        QVariantList arguments;
+        argument.beginStructure();
+        argument >> time >> arguments;
+        argument.endStructure();
+        out.append(QVariant(arguments));
+    }
+    argument.endArray();
+    return out;
+}
+
+QStringList MockBus::lastAddedSettings() const
+{
+    const QVariantList all = calls(managerPath, u"AddAndActivateConnection"_s);
+    if (all.isEmpty())
+        return {};
+    NMSettings settings;
+    all.last().toList().value(0).value<QDBusArgument>() >> settings;
+    QStringList lines;
+    for (auto setting = settings.cbegin(); setting != settings.cend(); ++setting) {
+        for (auto it = setting->cbegin(); it != setting->cend(); ++it)
+            lines << setting.key() + u'.' + it.key() + u'=' + text(it.value());
+    }
+    lines.sort();
+    return lines;
+}
+
+QStringList MockBus::connections() const
+{
+    const QDBusMessage reply = bus().call(QDBusMessage::createMethodCall(
+        nm, u"/org/freedesktop/NetworkManager/Settings"_s, u"org.freedesktop.NetworkManager.Settings"_s,
+        u"ListConnections"_s));
+    QList<QDBusObjectPath> list;
+    reply.arguments().value(0).value<QDBusArgument>() >> list;
+    QStringList out;
+    for (const QDBusObjectPath &p : std::as_const(list))
+        out << p.path();
+    return out;
+}
+
+bool MockBus::wirelessEnabled() const
+{
+    QDBusMessage message = QDBusMessage::createMethodCall(nm, managerPath, u"org.freedesktop.DBus.Properties"_s,
+                                                          u"Get"_s);
+    message << u"org.freedesktop.NetworkManager"_s << u"WirelessEnabled"_s;
+    const QDBusMessage reply = bus().call(message);
+    return reply.arguments().value(0).value<QDBusVariant>().variant().toBool();
+}
+
+void MockBus::resetSystem(const QString &wifiCountry, bool denySet)
+{
+    // The values are kept on the stand-in object itself: its own
+    // Properties.Get would call the GetAll made here.
+    mock(system1Path, u"Reset"_s);
+    mock(system1Path, u"AddMethod"_s,
+         {testInterface, u"Configure"_s, u"sb"_s, QString(),
+          u"self.values = {'wifiCountry': str(args[0])}\nself.deny = bool(args[1])"_s});
+    mock(system1Path, u"AddMethod"_s,
+         {u"org.mfruitos.System1.Settings"_s, u"GetAll"_s, QString(), u"a{sv}a{ss}"_s,
+          u"ret = (dbus.Dictionary({k: dbus.String(v, variant_level=1) for k, v in self.values.items()}, "
+          "signature='sv'), dbus.Dictionary({}, signature='ss'))"_s});
+    mock(system1Path, u"AddMethod"_s,
+         {u"org.mfruitos.System1.Settings"_s, u"Set"_s, u"sv"_s, u"b"_s,
+          u"if self.deny:\n"
+          "    raise dbus.exceptions.DBusException('no', name='org.freedesktop.DBus.Error.AccessDenied')\n"
+          "self.values[str(args[0])] = str(args[1])\n"
+          "self.EmitSignal('org.mfruitos.System1.Settings', 'Changed', 'a{sv}', "
+          "[dbus.Dictionary({args[0]: dbus.String(args[1], variant_level=1)}, signature='sv')])\n"
+          "ret = False"_s});
+    QDBusMessage configure = QDBusMessage::createMethodCall(system1, system1Path, testInterface, u"Configure"_s);
+    configure << wifiCountry << denySet;
+    const QDBusMessage reply = bus().call(configure);
+    if (reply.type() != QDBusMessage::ReplyMessage)
+        qWarning("mock Configure: %s", qPrintable(reply.errorMessage()));
+}
+
+QVariantList MockBus::systemCalls(const QString &method) const
+{
+    return calls(system1Path, method);
+}

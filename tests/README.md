@@ -126,14 +126,25 @@ Pi.
 together: every QML file in its module, every source built, the pages
 Prompt 06 asks for in its order, the glyphs and hues they use being the
 MFruit module's, the desktop file named for the window's app ID, and the
-package. The app's own tests in C++ and QML run in its package build: the
-catalog, search and the navigator, and the window driven with the keyboard,
-the mouse and a touch swipe, off screen.
+package, and that the Wi-Fi page goes through NetworkManager and
+`mfruitos-system` on D-Bus and runs no programs. The app's own tests in C++
+and QML run in its package build: the catalog, search and the navigator;
+the Wi-Fi page's decisions (security, passwords, signal bars, the countries);
+the Wi-Fi code and the page, driven with the mouse and the keyboard, against
+python-dbusmock's NetworkManager and a stand-in `mfruitos-system` on a
+private bus that plays the system bus; and the window driven with the
+keyboard, the mouse and a touch swipe, off screen.
 
 `device/settings.sh <user>@<address> [<.deb> ...]` starts Settings on a Pi's
 screen with its debug messages on and asks you to search, open pages and go
 back with the keyboard, the mouse and, on a touch screen, a swipe; it reads
 from the journal what the app did and asks whether it looked right.
+
+`device/wifi.sh <user>@<address> [<.deb> ...]` opens Settings at its Wi-Fi
+page on a Pi's screen and asks you to turn Wi-Fi off and on, join a network
+and change the Wi-Fi country and put it back; it checks each change with
+`nmcli` and `busctl` on the Pi. If its SSH session runs over Wi-Fi it says
+so, and waits for the Pi to come back after a change that cuts it.
 
 `session/run.sh` is the session test. It installs the desktop packages from
 `build/out/` with apt in a container made from the Raspberry Pi OS Lite image
@@ -143,7 +154,8 @@ there: the files, units and defaults the packages install; `mfruitos-session`
 in labwc on wlroots' headless backend, with the shell a layer-shell surface
 on the background layer and a new app's window maximised under the mFruit
 title bar; GTK and Qt apps with the mFruit accent; Settings, searched with
-the keyboard, a page slid in and out; and the login screen in cage. Pictures go to `build/out/session-test/session/`. Last it runs
+the keyboard, a page slid in and out, and its Wi-Fi page turning the
+stand-in NetworkManager's Wi-Fi off and on; and the login screen in cage. Pictures go to `build/out/session-test/session/`. Last it runs
 `test_system_dpkg.py`: it starts a system bus with Raspberry Pi OS's
 configuration, makes an administrator and a user who is not one, and has
 each change the time zone through `mfruitos-system`, with the real polkit and

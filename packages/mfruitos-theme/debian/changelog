@@ -1,3 +1,11 @@
+mfruitos-theme (0.8) trixie; urgency=medium
+
+  * Glyph: lock, for a Wi-Fi network that needs a password.
+  * Sheet: doneEnabled, false while what the sheet asks for is not filled
+    in: Done is greyed out and does nothing.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 18:00:00 +1100
+
 mfruitos-theme (0.7) trixie; urgency=medium
 
   * Glyph: chevronLeft (back, in a navigation bar), display, appearance,

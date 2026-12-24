@@ -236,7 +236,7 @@ icons. On the right, in order:
 
 | Item | What it shows | A click |
 |---|---|---|
-| A moon | Do Not Disturb is on | — |
+| A crossed-out bell | Do Not Disturb is on | — |
 | Search | | Opens search, as the Super key does |
 | Keyboard | Only when Raspberry Pi's on-screen keyboard (`squeekboard`) is installed and `raspi-config`'s Onscreen Keyboard option is on (`/etc/xdg/autostart/squeekboard.desktop`); lit while it shows | Shows or hides it (`sm.puri.OSK0`'s `SetVisible` on the session bus), and starts it first if it isn't running (`sbout`, in a systemd scope of its own) |
 | Wi-Fi | Its signal, faint when Wi-Fi is off or not connected; the wired glyph on Ethernet | The Wi-Fi menu: Wi-Fi on or off, and the network in use (or Ethernet, connected) |

@@ -32,7 +32,8 @@ Depends: mfruitos-theme (>= 0.10),
          tzdata,
          ${misc:Depends},
          ${shlibs:Depends}
-Recommends: mfruitos-system,
+Recommends: bluez,
+            mfruitos-system,
             network-manager
 Description: mFruit OS Settings
  Settings for the mFruit OS desktop: a searchable list of pages in groups,
@@ -48,5 +49,7 @@ Description: mFruit OS Settings
  The Wi-Fi page works: it turns Wi-Fi on and off, joins networks in range
  (asking for a password when one is needed) and networks that do not show
  their names, forgets networks joined before, and sets the Wi-Fi country,
- through NetworkManager and mfruitos-system. The other pages are still
- placeholders: they list the settings they will hold.
+ through NetworkManager and mfruitos-system. The Bluetooth page works too: it
+ turns Bluetooth on and off and pairs, connects, disconnects and forgets
+ devices, through BlueZ. The other pages are still placeholders: they list
+ the settings they will hold.

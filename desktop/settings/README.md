@@ -39,7 +39,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
   to it and lights it up for a moment; opening the page on top at another
   setting lights that one up instead of opening it again.
 
-- **Wi-Fi**, the first page that works:
+- **Wi-Fi**:
   - The switch turns Wi-Fi off and on (NetworkManager's `WirelessEnabled`);
     the keyboard starts on it, so Space flips it. The list of pages shows
     the network joined beside Wi-Fi, or Off, or Not Connected.
@@ -66,6 +66,28 @@ mfruit-settings --list             # what can be opened (no screen needed)
     until the desktop has a polkit agent to ask for an administrator's
     password.
 
+- **Bluetooth**:
+  - The switch turns Bluetooth off and on (every adapter, as Control Centre
+    does), and lifts rfkill's block first when there is one, as Raspberry Pi
+    OS can leave it. The list of pages shows what is connected beside
+    Bluetooth, or Off, or Not Connected. It is not kept over a restart:
+    BlueZ turns its adapters on when it starts.
+  - **My Devices**, the ones paired with the computer, with the battery of
+    those that report it: a tap connects one, or opens its details once it
+    is connected; the (i) button opens them too, with Disconnect and Forget
+    This Device.
+  - **Nearby Devices**, looked for while the page shows and not after. The
+    ones that do not say a name are left out. A tap pairs one, trusts it, so
+    that it connects by itself from then on, and connects it. A phone that
+    offers nothing to connect to is just paired.
+  - A device that needs a code gets a sheet: a code to type on a keyboard,
+    its digits lighting up as they are typed; one to compare with a
+    phone's; or the PIN of an old device. Cancel, Escape and leaving the
+    page cancel the pairing. The agent that BlueZ asks is registered only
+    meanwhile, and answers only BlueZ, about that device.
+  - Pairing is started here: other devices do not find the computer. There
+    is no sending of files.
+
 The other pages are still **placeholders**: each shows its icon, name and
 what it is for, and lists the settings it will hold, marked "Not yet". They
 come one or two at a time (Prompt 06, task 4), through `org.mfruitos.Core1`,
@@ -84,6 +106,10 @@ system's own services.
 | `src/logging.*` | The log category `mfruit.settings` |
 | `src/wifi.*` | `Wifi`: Wi-Fi from NetworkManager on the system bus, and `WifiNetworks`, the networks in range as a list model |
 | `src/wifilogic.*` | What Wi-Fi decides without NetworkManager: security from an access point's flags, what is wrong with a password, signal bars, one row a name, a new connection's settings, why a join failed |
+| `src/bluetooth.*` | `Bluetooth`: adapters, devices, pairing and connecting, from BlueZ on the system bus, and `BluetoothDevices`, a list model |
+| `src/bluetoothagent.*` | BlueZ's pairing agent (`org.bluez.Agent1`): what BlueZ asks while a device is being paired |
+| `src/bluetoothlogic.*` | What Bluetooth decides without BlueZ: a device's name and status, pairing codes and PINs, why something failed |
+| `src/rfkill.*` | Lifts rfkill's block on Bluetooth; the same code as the shell's |
 | `src/systemsettings.*` | `SystemSettings`: the computer's settings from `mfruitos-system` (`org.mfruitos.System1`), such as the Wi-Fi country |
 | `src/countries.*`, `src/countrylist.*` | The countries of the tz database's `iso3166.tab`, and `CountryList` for QML, with its search |
 | `qml/Main.qml` | The window |
@@ -95,13 +121,17 @@ system's own services.
 | `qml/PlaceholderPage.qml` | A page whose settings do not work yet |
 | `qml/WifiPage.qml` | Wi-Fi, with its password, Other Network and country sheets |
 | `qml/NetworkRow.qml` | A network in a list: checkmark, spinner, lock, signal |
+| `qml/BluetoothPage.qml` | Bluetooth, with its details, code and PIN sheets |
+| `qml/DeviceRow.qml` | A Bluetooth device in a list: its status, a spinner, the (i) button |
 | `qml/EntryField.qml` | A field for a name or a password on a sheet |
 | `org.mfruitos.Settings.desktop`, `org.mfruitos.Settings.svg` | The desktop file and the icon |
 | `mfruit-settings.1` | The manual page |
 | `tests/tst_settings.cpp` | Unit tests (Qt Test): the catalog, search, the navigator |
 | `tests/tst_wifilogic.cpp` | Unit tests: `WifiLogic`, the countries, the networks model changing row by row |
 | `tests/tst_wifi.cpp` | `Wifi` and `SystemSettings` against the stand-ins (`tests/mockbus.*`): python-dbusmock's NetworkManager and a `mfruitos-system` that keeps the Wi-Fi country, on a private bus that plays the system bus |
-| `tests/tst_qml.cpp`, `tests/qml/tst_settings.qml`, `tests/qml/tst_wifi.qml` | The window with the mouse, the keyboard and a finger, and the Wi-Fi page against the same stand-ins (Qt Quick Test, off screen) |
+| `tests/tst_bluetoothlogic.cpp` | Unit tests: `BluetoothLogic` |
+| `tests/tst_bluetooth.cpp` | `Bluetooth` and its agent against `tests/mockbluez.*`, a stand-in for BlueZ on that bus that holds a pairing open and asks the agent for codes, which python-dbusmock's cannot |
+| `tests/tst_qml.cpp`, `tests/qml/tst_settings.qml`, `tests/qml/tst_wifi.qml`, `tests/qml/tst_bluetooth.qml` | The window with the mouse, the keyboard and a finger, and the Wi-Fi and Bluetooth pages against the same stand-ins (Qt Quick Test, off screen) |
 
 The window's Wayland app ID is `org.mfruitos.Settings`, the desktop file's
 name, so the dock matches its window to its icon.
@@ -120,5 +150,6 @@ cmake --build build/settings && ctest --test-dir build/settings
 
 `QT_LOGGING_RULES=mfruit.settings.debug=true` logs each page shown, each
 search with what it found, and what Wi-Fi sees and does (the networks in
-range by name, the network joined, each join), as the session and device
-tests read them.
+range by name, the network joined, each join) and what Bluetooth does (how
+many devices, never a pairing code), as the session and device tests read
+them.

@@ -3,7 +3,7 @@
 # links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
 # Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-settings VERSION 0.2 LANGUAGES CXX)
+project(mfruitos-settings VERSION 0.3 LANGUAGES CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 qt_standard_project_setup(REQUIRES 6.8)
@@ -31,6 +31,10 @@ set(settings_sources
     src/countries.h src/countries.cpp
     src/countrylist.h src/countrylist.cpp
     src/systemsettings.h src/systemsettings.cpp
+    src/bluetoothlogic.h src/bluetoothlogic.cpp
+    src/rfkill.h src/rfkill.cpp
+    src/bluetoothagent.h src/bluetoothagent.cpp
+    src/bluetooth.h src/bluetooth.cpp
 )
 set(settings_qml
     qml/Main.qml
@@ -43,6 +47,8 @@ set(settings_qml
     qml/WifiPage.qml
     qml/NetworkRow.qml
     qml/EntryField.qml
+    qml/BluetoothPage.qml
+    qml/DeviceRow.qml
 )
 # The QML files sit at the module's top, not in qml/.
 foreach(file ${settings_qml})
@@ -103,6 +109,17 @@ if(BUILD_TESTING)
     target_include_directories(tst_wifi PRIVATE tests)
     target_link_libraries(tst_wifi PRIVATE mfruitsettings Qt6::DBus Qt6::Test)
     add_test(NAME wifi COMMAND tst_wifi)
+    # The Bluetooth page's own decisions.
+    qt_add_executable(tst_bluetoothlogic tests/tst_bluetoothlogic.cpp)
+    target_link_libraries(tst_bluetoothlogic PRIVATE mfruitsettings Qt6::Test)
+    add_test(NAME bluetoothlogic COMMAND tst_bluetoothlogic)
+    # Bluetooth and its pairing agent against a stand-in for BlueZ on the
+    # same private bus; skipped without it.
+    qt_add_executable(tst_bluetooth tests/tst_bluetooth.cpp tests/mockbus.h tests/mockbus.cpp
+        tests/mockbluez.h tests/mockbluez.cpp)
+    target_include_directories(tst_bluetooth PRIVATE tests)
+    target_link_libraries(tst_bluetooth PRIVATE mfruitsettings Qt6::DBus Qt6::Test)
+    add_test(NAME bluetooth COMMAND tst_bluetooth)
     # The program's command line. --list needs no screen, whatever
     # QT_QPA_PLATFORM says.
     add_test(NAME list COMMAND mfruit-settings --list)
@@ -121,7 +138,8 @@ if(MFRUITOS_QML_IMPORT_PATH)
     # (Qt Quick Test): tests/qml/tst_*.qml.
     if(BUILD_TESTING)
         find_package(Qt6 6.8 REQUIRED COMPONENTS QuickTest)
-        qt_add_executable(tst_qml tests/tst_qml.cpp tests/mockbus.h tests/mockbus.cpp)
+        qt_add_executable(tst_qml tests/tst_qml.cpp tests/mockbus.h tests/mockbus.cpp
+            tests/mockbluez.h tests/mockbluez.cpp)
         target_include_directories(tst_qml PRIVATE tests)
         target_link_libraries(tst_qml PRIVATE mfruitsettings mfruitsettingsplugin Qt6::Core Qt6::DBus Qt6::Qml
             Qt6::QuickTest)

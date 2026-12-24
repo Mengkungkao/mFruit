@@ -22,6 +22,7 @@ FocusScope {
     readonly property alias search: search
     readonly property alias rootPage: rootPage
     readonly property alias wifi: wifi
+    readonly property alias bluetooth: bluetooth
     // The page on top, and whether every page is where it is going.
     property StackPage topPage: rootPage
     readonly property bool settled: leavingCount === 0 && topPage !== null && topPage.slide === 0
@@ -33,7 +34,8 @@ FocusScope {
     function push(pageId, itemId) {
         const animate = animated && width > 0;
         const below = topPage;
-        const component = pageId === "wifi" ? wifiComponent : placeholderComponent;
+        const component = pageId === "wifi" ? wifiComponent
+                        : pageId === "bluetooth" ? bluetoothComponent : placeholderComponent;
         const page = component.createObject(stack, {
             pageId: pageId,
             itemId: itemId,
@@ -125,6 +127,13 @@ FocusScope {
         active: (view.topPage as DetailPage)?.pageId === "wifi"
     }
 
+    // Bluetooth, likewise; it looks for devices while its page is on top.
+    Bluetooth {
+        id: bluetooth
+
+        active: (view.topPage as DetailPage)?.pageId === "bluetooth"
+    }
+
     SettingsSearch {
         id: search
 
@@ -161,7 +170,7 @@ FocusScope {
             search: search
             navigator: navigator
             animated: view.animated
-            values: ({ wifi: wifi.summary })
+            values: ({ wifi: wifi.summary, bluetooth: bluetooth.summary })
         }
     }
 
@@ -171,6 +180,16 @@ FocusScope {
         WifiPage {
             catalog: catalog
             wifi: wifi
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
+        id: bluetoothComponent
+
+        BluetoothPage {
+            catalog: catalog
+            bluetooth: bluetooth
             onBack: navigator.back()
         }
     }

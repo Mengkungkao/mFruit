@@ -5,7 +5,15 @@ mfruitos-desktop (0.7) trixie; urgency=medium
     memory and the time each takes. htop keeps the person's own settings once
     it has them.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 15:05:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 20:05:00 +1100
+
+mfruitos-desktop (0.6) trixie; urgency=medium
+
+  * Depends on libspa-0.2-bluetooth, PipeWire's Bluetooth plugin, which
+    PipeWire only suggests: without it Bluetooth headphones and speakers
+    pair with the computer but play no sound.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 20:00:00 +1100
 
 mfruitos-desktop (0.5) trixie; urgency=medium
 

@@ -467,7 +467,7 @@ if ask "Drag the volume slider. Does the volume icon in the status bar follow?";
 else
 	fail "Control Centre does not set the volume"
 fi
-if ask "Tap the speaker at the foot of the volume slider. Does the slider empty, and both speakers show crossed out? Tap it again: is the level back?"; then
+if ask "Tap the speaker at the bottom of the volume slider. Does the slider go empty, with the speaker crossed out, there and in the status bar? Tap it again: is the sound level back?"; then
 	pass "a tap on the volume's speaker mutes and unmutes"
 else
 	fail "a tap on the volume's speaker does not mute and unmute"

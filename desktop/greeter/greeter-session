@@ -23,6 +23,19 @@ export QT_QPA_PLATFORM=wayland
 export XCURSOR_THEME="${XCURSOR_THEME:-Adwaita}"
 export XCURSOR_SIZE="${XCURSOR_SIZE:-24}"
 
-# -s lets Ctrl+Alt+F1..F6 reach the consoles; -d asks the greeter to draw no
-# title bar.
+# greetd makes its virtual terminal the greeter's terminal, in text mode: what
+# is written there shows on the screen whenever cage is not drawing, before
+# the login screen and between it and the desktop. So the terminal is
+# cleared and its cursor hidden, and what cage and the login screen print
+# goes to the journal (journalctl -t mfruitos-greeter). MFRUITOS_JOURNAL_SOCKET
+# names another journal socket, for tests.
+journal=${MFRUITOS_JOURNAL_SOCKET:-/run/systemd/journal/stdout}
+if [ -t 1 ]; then
+	printf '\033[H\033[2J\033[3J\033[?25l'
+	if [ -S "$journal" ] && command -v systemd-cat >/dev/null 2>&1; then
+		# -s lets Ctrl+Alt+F1..F6 reach the consoles; -d asks the greeter to
+		# draw no title bar.
+		exec systemd-cat -t mfruitos-greeter --stderr-priority=warning cage -s -d -- mfruitos-greeter
+	fi
+fi
 exec cage -s -d -- mfruitos-greeter

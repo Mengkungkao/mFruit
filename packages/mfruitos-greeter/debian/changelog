@@ -1,3 +1,19 @@
+mfruitos-greeter (0.4) trixie; urgency=medium
+
+  * Once the password is right, the indicator turns for 0.8 s at least, so
+    it is seen (greetd is ready within a moment, and the greeter used to
+    quit before it showed); then the login screen fades to black and the
+    greeter quits.
+  * No console text between the boot splash and the login screen, or
+    between the login screen and the desktop: greetd puts its VT back in
+    text mode before each, and the console showed the boot's text and what
+    cage, the greeter and labwc had printed there. plymouth-quit now clears
+    greetd's VT and hides its cursor while the splash still hides it, and
+    greeter-session does it again before cage and sends what cage and the
+    login screen print to the journal (journalctl -t mfruitos-greeter).
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 21:00:00 +1100
+
 mfruitos-greeter (0.3) trixie; urgency=medium
 
   * Once the password is right, the clock, the password field and Restart

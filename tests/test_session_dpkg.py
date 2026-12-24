@@ -1600,6 +1600,60 @@ def test_settings_wifi_page(session, shell, status):
         nm.RemoveAccessPoint(device, neighbour)
 
 
+def test_settings_bluetooth_page(session, shell, status):
+    """The Bluetooth page against the stand-in BlueZ: the keyboard paired and
+    connected, a speaker nearby, the search under way while the page shows;
+    and Space turns the adapter off and on again. Pairing needs a stand-in
+    that calls the agent: the package build's tests have one."""
+    import dbus
+    entry, runtime, display = session
+    adapter = status.bus.get_object("org.bluez", "/org/bluez/hci0")
+    # python-dbusmock's StartDiscovery fails until a filter has been set;
+    # BlueZ's does not.
+    adapter.SetDiscoveryFilter(dbus.Dictionary({}, signature="sv"), dbus_interface="org.bluez.Adapter1")
+    status._mock("org.bluez", status.keyboard).UpdateProperties("org.bluez.Device1", {
+        "Paired": dbus.Boolean(True, variant_level=1), "Connected": dbus.Boolean(True, variant_level=1)})
+    bluez = dbus.Interface(status.bus.get_object("org.bluez", "/"), "org.bluez.Mock")
+    speaker = bluez.AddDevice("hci0", "11:22:33:44:55:77", "Speaker")
+    assert adapter_powered(status)
+    log_path = OUT / "settings-bluetooth.log"
+    log = open(log_path, "w")
+    process = as_user(entry, runtime, ["mfruit-settings", "bluetooth"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime),
+                       **status.environment()}, log)
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line):
+        assert wait_for(lambda: line in text(), 15), (line, text()[-4000:])
+
+    try:
+        wait_for_line("mfruit.settings: showing bluetooth")
+        wait_for_line("mfruit.settings: bluetooth: on, 1 paired, 1 connected, 1 nearby, searching")
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-bluetooth.png")
+        # The keyboard is on Bluetooth's switch.
+        press(session, "-k", "space")
+        wait_for_line("mfruit.settings: bluetooth: turning off")
+        assert wait_for(lambda: not adapter_powered(status), 10), text()[-4000:]
+        wait_for_line("mfruit.settings: bluetooth: off, 1 paired")
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-bluetooth-off.png")
+        press(session, "-k", "space")
+        wait_for_line("mfruit.settings: bluetooth: turning on")
+        assert wait_for(lambda: adapter_powered(status), 10), text()[-4000:]
+        assert process.poll() is None, text()[-4000:]
+        # Nothing went wrong in QML on the way.
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+    finally:
+        stop(process)
+        log.close()
+        status.bluetooth_power("on", True)
+        adapter.RemoveDevice(dbus.ObjectPath(speaker), dbus_interface="org.bluez.Adapter1")
+
+
 def test_shell_comes_back_with_the_screen(session, shell, app):
     """The screen goes and comes back, as when its cable is pulled out and
     pushed in again: labwc's output turned off and on with wlr-randr. The

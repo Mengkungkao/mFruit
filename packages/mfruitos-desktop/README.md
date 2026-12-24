@@ -6,6 +6,7 @@ of its own; the rest is what it depends on.
 | Brings | What |
 |---|---|
 | `mfruitos-greeter` (0.2 or later), `mfruitos-session`, `mfruitos-shell` (0.5 or later), `mfruitos-desktop-theme` (0.3 or later, which draws the file manager's, Processing's and Command's icons) | The login screen, the session (labwc) and the shell, and the look of other apps |
+| `libspa-0.2-bluetooth` | Sound over Bluetooth: PipeWire only suggests it, and without it headphones and speakers pair but play nothing |
 | `pipewire-pulse`, `wireplumber`, `upower`, `gsettings-desktop-schemas`, `libnotify-bin` | What the shell reads and changes: the sound, the battery, Dark Mode's settings; and `notify-send` |
 | `xwayland` | For apps that only speak X11, such as Thonny |
 | `chromium`, `pcmanfm` | The web browser and the file manager, from Raspberry Pi's archive on Raspberry Pi OS |

@@ -17,14 +17,15 @@ The build is CMake's (`debian/rules`), so the package is
 `Architecture: any`, and it runs the tests: the catalog, search and the
 navigator in C++, the command line, `qmllint` on every QML file with no
 warning allowed, and the window driven with the keyboard, the mouse and a
-finger, off screen, and the Wi-Fi page against python-dbusmock's
-NetworkManager and a stand-in `mfruitos-system` on a private bus (so the
-build needs `dbus-daemon` and `python3-dbusmock`, unless `nocheck`). It
+finger, off screen, and the Wi-Fi and Bluetooth pages against python-dbusmock's
+NetworkManager and stand-ins for `mfruitos-system` and BlueZ on a private bus
+(so the build needs `dbus-daemon` and `python3-dbusmock`, unless `nocheck`). It
 depends on `mfruitos-theme` 0.10, for the glyphs of its pages and the
 sheets' greyed-out Done, on `tzdata` for the list of Wi-Fi countries, and
 on the Qt Quick modules and Wayland platform it uses. It recommends
 `network-manager`, which the Wi-Fi page drives, and `mfruitos-system`, which
-sets the Wi-Fi country; without them the page says what is missing.
+sets the Wi-Fi country, and `bluez`, which the Bluetooth page drives; without
+them the pages say what is missing.
 
 ## Tests
 
@@ -37,3 +38,6 @@ sets the Wi-Fi country; without them the page says what is missing.
 - `tests/device/settings.sh`: on a Pi, with you at the screen.
 - `tests/device/wifi.sh`: the Wi-Fi page on a Pi, with you at the screen:
   Wi-Fi off and on, joining a network, the Wi-Fi country.
+- `tests/device/bluetooth.sh`: the Bluetooth page on a Pi, with you at the
+  screen: Bluetooth off and on, pairing a real keyboard, disconnecting,
+  connecting and forgetting it, and sound on Bluetooth headphones.

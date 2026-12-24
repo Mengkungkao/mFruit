@@ -74,7 +74,7 @@
 
 **Files:** Modify `packages/mfruitos-settings/debian/{changelog,control}`, `packages/mfruitos-desktop/debian/{changelog,control}`, both READMEs, `tests/test_desktop.py`, `tests/test_session_dpkg.py`, `desktop/settings/README.md`, `docs/decisions.md`, `docs/STATUS.md`. Create `tests/device/bluetooth.sh`.
 
-- [ ] `test_desktop.py` expects `libspa-0.2-bluetooth`; run it: fails; add the dependency: passes
-- [ ] Session test `test_settings_bluetooth_page`: against python-dbusmock's BlueZ in labwc, the page shows the keyboard connected, and Space turns the adapter off and on
-- [ ] `tests/device/bluetooth.sh`, after `wifi.sh`: pairs a real keyboard with the owner
-- [ ] Docs; all Python tests, `shellcheck`, `ctest`; commit; push; CI
+- [x] `test_desktop.py` expects `libspa-0.2-bluetooth`; run it: fails; add the dependency: passes
+- [x] Session test `test_settings_bluetooth_page`: against python-dbusmock's BlueZ in labwc, the page shows the keyboard connected, and Space turns the adapter off and on
+- [x] `tests/device/bluetooth.sh`, after `wifi.sh`: pairs a real keyboard with the owner
+- [x] Docs; all Python tests, `shellcheck`, `ctest`; commit; push; CI

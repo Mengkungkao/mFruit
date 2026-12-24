@@ -182,10 +182,10 @@ def test_package_builds_settings_with_cmake():
     assert needed in versions and versions.index(needed) <= versions.index("0.10"), needed
     assert re.search(r"^\s+qt6-wayland,?$", binary, re.M)
     assert re.search(r"^\s+tzdata,?$", binary, re.M)
-    # Wi-Fi needs NetworkManager and the country mfruitos-system; without
-    # them the page says what is missing.
+    # Wi-Fi needs NetworkManager and the country mfruitos-system, Bluetooth
+    # BlueZ; without them the pages say what is missing.
     recommends = re.search(r"^Recommends: (.*?)\n(?!\s)", binary, re.M | re.S).group(1)
-    assert {"mfruitos-system", "network-manager"} <= {d.strip() for d in recommends.split(",")}
+    assert {"bluez", "mfruitos-system", "network-manager"} <= {d.strip() for d in recommends.split(",")}
     # The D-Bus tests run in the build, against stand-ins.
     for build in ("dbus-daemon <!nocheck>", "python3-dbusmock <!nocheck>", "tzdata <!nocheck>"):
         assert re.search(rf"^\s+{re.escape(build)},?$", source, re.M), build

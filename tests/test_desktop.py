@@ -44,6 +44,9 @@ def test_it_brings_the_desktop_its_services_and_apps():
         # recommendations would leave out.
         "pipewire-pulse": "",
         "wireplumber": "",
+        # Bluetooth headphones and speakers: PipeWire only suggests its
+        # Bluetooth plugin, and without it they pair but play nothing.
+        "libspa-0.2-bluetooth": "",
         "upower": "",
         "gsettings-desktop-schemas": "",
         "libnotify-bin": "",

@@ -22,6 +22,7 @@ system.sh checks that on a Pi).
 import json
 import os
 import pty
+import re
 import select
 import shutil
 import signal
@@ -71,18 +72,17 @@ def test_files_and_dependencies():
         assert package in depends, depends
     assert "python" not in depends
     assert run("/usr/libexec/mfruitos-system", "--version").stdout.strip() == "mfruitos-system 0.1"
-    # polkit knows the actions.
-    actions = run("pkaction").stdout.split()
-    for action in ("set-hostname", "set-timezone", "raspberry-pi", "power"):
-        assert f"org.mfruitos.system1.{action}" in actions, actions
 
 
 @pytest.fixture(scope="module")
 def system_bus():
     """The system bus, as systemd's dbus.service would start it, with the
     two users and Raspberry Pi OS's config.txt and cmdline.txt."""
-    for user, password, groups in ((ADMIN, ADMIN_PASSWORD, ["-G", "sudo"]), (PERSON, PERSON_PASSWORD, [])):
-        run("useradd", "--create-home", "--shell", "/bin/bash", *groups, user)
+    # With full names, as people made by Raspberry Pi's first-boot setup
+    # have: polkit's agent shows "Name (user)".
+    for user, password, name, groups in ((ADMIN, ADMIN_PASSWORD, "mFruit Admin", ["-G", "sudo"]),
+                                         (PERSON, PERSON_PASSWORD, "mFruit Person", [])):
+        run("useradd", "--create-home", "--shell", "/bin/bash", "--comment", name, *groups, user)
         subprocess.run(["chpasswd"], input=f"{user}:{password}\n", text=True, check=True)
     # The image's root file system has no boot partition; raspi-config
     # writes I2C to config.txt there.
@@ -168,10 +168,12 @@ def with_agent(user, password, *args, timeout=120):
                 pass  # the terminal closed
         last = shown.rstrip().rsplit(b"\n", 1)[-1]
         if not chose and last.startswith(b"Choose identity to authenticate as"):
-            # " 2.  Admin,,, (mfruit-admin)": the test's administrator.
-            [choice] = [line.split(b".")[0].strip() for line in shown.splitlines()
-                        if f"({ADMIN})".encode() in line and line.strip()[:1].isdigit()]
-            os.write(terminal, choice + b"\n")
+            # " 2.  mFruit Admin (mfruit-admin)", or " 2.  mfruit-admin"
+            # for someone with no full name: the test's administrator.
+            choices = [m[1] for m in re.finditer(rb"^\s*(\d+)\.\s+(.*?)\s*$", shown, re.MULTILINE)
+                       if m[2] == ADMIN.encode() or m[2].endswith(f"({ADMIN})".encode())]
+            assert len(choices) == 1, f"no one {ADMIN} to choose from:\n{shown.decode(errors='replace')}"
+            os.write(terminal, choices[0] + b"\n")
             chose = True
         elif not answered and last.endswith(b"Password:"):
             os.write(terminal, password.encode() + b"\n")
@@ -215,6 +217,15 @@ def test_anyone_may_read(system_bus):
     # D-Bus started it as root.
     owner = run("busctl", "--system", "status", NAME).stdout
     assert "UID=0" in owner, owner
+
+
+def test_polkit_knows_the_actions(system_bus):
+    actions = run("pkaction").stdout.split()
+    for action in ("set-hostname", "set-timezone", "raspberry-pi", "power"):
+        assert f"org.mfruitos.system1.{action}" in actions, actions
+    details = run("pkaction", "--action-id", "org.mfruitos.system1.set-timezone", "--verbose").stdout
+    assert "implicit any:      auth_admin_keep" in details, details
+    assert "implicit active:   auth_admin_keep" in details, details
 
 
 def test_a_person_who_is_not_an_administrator_gets_a_password_prompt(system_bus):

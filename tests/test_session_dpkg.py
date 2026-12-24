@@ -1592,7 +1592,8 @@ def test_settings_files():
     assert Path("/usr/bin/mfruit-settings").read_bytes()[:4] == b"\x7fELF"
     assert not [path for path in files if path.endswith(".qml")]
     # --version and --list need no screen.
-    assert run("mfruit-settings", "--version").stdout.strip() == "mfruit-settings 0.2"
+    version = run("dpkg-query", "-W", "-f", "${Version}", "mfruitos-settings").stdout.strip()
+    assert run("mfruit-settings", "--version").stdout.strip() == f"mfruit-settings {version}"
     listed = run("mfruit-settings", "--list").stdout
     assert "raspberry-pi/i2c\tI2C\n" in listed and "about/kernel\tKernel\n" in listed
     wrong = run("mfruit-settings", "raspberry-pi/nothing", check=False,

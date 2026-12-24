@@ -1,9 +1,11 @@
 // The mFruit OS login screen: the time and date, who logs in, their
 // password, and Restart and Shut Down. It logs in through greetd (client)
-// and emits sessionStarted when greetd has the user's session ready; the
-// greeter then quits and greetd starts the session. Once the password is
-// right, the clock, the field and the buttons fade, and an indicator turns
-// where the field was, under the person's picture and name.
+// and emits sessionStarted when greetd has the user's session ready. Once the
+// password is right, the clock, the field and the buttons fade, and an
+// indicator turns where the field was, under the person's picture and name,
+// for welcomeTime at least, so it is seen: greetd is ready within a moment.
+// Then the whole screen fades to black and it emits done: the greeter quits
+// and greetd starts the session, whose first picture comes up from black.
 //
 // With several people, a row of their initials chooses who; with nobody to
 // list, a field asks for the user name. The last person to log in is chosen
@@ -35,8 +37,15 @@ FocusScope {
                                       || greetd.state === GreetdClient.Started
     property string errorText: ""
     property string pendingAnswer: ""
+    // How long the indicator turns at least, from the password found right.
+    property int welcomeTime: 800
+    // greetd has the session ready: it starts it once the greeter quits.
+    property bool started: false
+    // The indicator has turned long enough: the screen fades to black.
+    readonly property bool leaving: started && !welcomeTimer.running
 
     signal sessionStarted
+    signal done
 
     // Enter or the round button: start a login with what is typed, or
     // answer greetd's question.
@@ -109,8 +118,37 @@ FocusScope {
         onSessionStarted: {
             remembered.lastUser = screen.userName;
             remembered.sync();
+            screen.started = true;
             screen.sessionStarted();
         }
+    }
+
+    onWelcomingChanged: {
+        if (welcoming)
+            welcomeTimer.restart();
+    }
+    onLeavingChanged: {
+        if (leaving)
+            fadeOut.start();
+    }
+
+    Timer {
+        id: welcomeTimer
+
+        interval: screen.welcomeTime
+    }
+
+    // To black (the greeter's window is black under the screen); fades keep
+    // their time under Reduce Motion.
+    NumberAnimation {
+        id: fadeOut
+
+        target: screen
+        property: "opacity"
+        to: 0
+        duration: Theme.motion.fade
+        easing.type: Theme.motion.easeInOut
+        onFinished: screen.done()
     }
 
     UserModel {

@@ -6,6 +6,7 @@ tests/session/run.sh runs the real thing, on Raspberry Pi OS Lite in a
 container: tests/test_session_dpkg.py."""
 
 import os
+import pty
 import re
 import socket
 import subprocess
@@ -185,6 +186,52 @@ def run_session(fake_labwc, tmp_path, keyboard, runtime):
     args = [line[5:] for line in result.stdout.splitlines() if line.startswith("ARGS ")]
     environment = dict(line[4:].split("=", 1) for line in result.stdout.splitlines() if line.startswith("ENV "))
     return args, environment
+
+
+def run_on_a_terminal(argv, env):
+    """Runs argv with a pseudo-terminal as its stdin, stdout and stderr, as
+    greetd runs the session on its VT; what it wrote there."""
+    leader, follower = pty.openpty()
+    try:
+        subprocess.run(argv, env=env, stdin=follower, stdout=follower, stderr=follower, check=True, timeout=30)
+    finally:
+        os.close(follower)
+    out = b""
+    while True:
+        try:
+            chunk = os.read(leader, 4096)
+        except OSError:
+            break
+        if not chunk:
+            break
+        out += chunk
+    os.close(leader)
+    return out.decode().replace("\r\n", "\n")
+
+
+def test_session_keeps_the_vt_clear(tmp_path):
+    # On greetd's VT the console shows until labwc draws: it is cleared and
+    # its cursor hidden (home, clear the screen and what scrolled off it, hide
+    # the cursor), and what labwc prints goes to the journal.
+    clear = "\033[H\033[2J\033[3J\033[?25l"
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name in ("labwc", "systemd-cat"):
+        (bin_dir / name).write_text(f'#!/bin/sh\necho "{name} $*"\n')
+        (bin_dir / name).chmod(0o755)
+    journal = tmp_path / "journal.socket"
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    server.bind(str(journal))
+    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(tmp_path), "MFRUITOS_KEYBOARD_FILE": "/nonexistent",
+           "MFRUITOS_JOURNAL_SOCKET": str(journal)}
+    try:
+        out = run_on_a_terminal(["sh", str(SESSION / "mfruitos-session")], env)
+    finally:
+        server.close()
+    assert out == clear + "systemd-cat -t labwc --stderr-priority=warning labwc --merge-config\n"
+    # No journal: still cleared, and labwc prints on the terminal.
+    env["MFRUITOS_JOURNAL_SOCKET"] = str(tmp_path / "none")
+    assert run_on_a_terminal(["sh", str(SESSION / "mfruitos-session")], env) == clear + "labwc --merge-config\n"
 
 
 def test_session_runs_labwc_with_merged_config_and_the_keyboard_layout(fake_labwc, tmp_path):

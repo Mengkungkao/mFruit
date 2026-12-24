@@ -1,4 +1,4 @@
-.TH MFRUIT-SHELL 1 2026-12-24 "mFruit OS" "mFruit OS"
+.TH MFRUIT-SHELL 1 2026-12-25 "mFruit OS" "mFruit OS"
 .SH NAME
 mfruit-shell \- the mFruit OS shell
 .SH SYNOPSIS
@@ -6,12 +6,28 @@ mfruit-shell \- the mFruit OS shell
 .SH DESCRIPTION
 .B mfruit-shell
 draws the parts of the mFruit OS desktop that are not apps. On every screen
-that is the background; a status bar along the top, with the time, the
-network, Bluetooth, the volume, the battery and a low-voltage warning; and a
+that is the background; a status bar along the top; and a
 dock along the bottom, with the pinned apps and the apps that have windows
 open. Under the pointer the dock's icons grow and the app's name shows; an
 app that is starting bounces. A tap on an app in the dock starts it, or
 brings its window forward.
+.PP
+The status bar, sized to the screen, names the app in front on its left.
+On its right are Search, the on-screen keyboard, Wi-Fi, Bluetooth, the
+volume, a low-voltage warning, the battery, a Control Centre button and the
+date and time. Wi-Fi, Bluetooth, Sound and Battery each open a small menu
+under their icon: Wi-Fi and Bluetooth on or off, the network in use and the
+devices connected, the volume and Mute, and the battery's charge. With a
+menu open, moving the pointer onto another of those icons opens that one;
+Escape, a click beside the menu or a second click on its icon closes it.
+The keyboard button shows and hides Raspberry Pi's on-screen keyboard,
+.BR squeekboard ,
+and starts it if it isn't running; it shows only when squeekboard is
+installed and
+.BR raspi\-config 's
+Onscreen Keyboard option is on. One menu or panel is open at a time, and
+the status bar stays within reach under Control Centre and Notification
+Centre.
 .PP
 On the first screen the background holds the home screen: the installed
 apps on pages, in folders if you like. Press and hold to arrange them; drag
@@ -25,7 +41,7 @@ recently used first. Press Tab again to move along, and let go of Alt to
 bring the chosen window forward; Q closes it. Super+Tab opens it with no
 Alt to hold: it stays until a window is chosen.
 .PP
-A tap on the right of the status bar, or Super+S, opens Control Centre:
+The status bar's Control Centre button, or Super+S, opens Control Centre:
 Wi-Fi, Bluetooth, Dark Mode, Do Not Disturb, the screen's brightness
 when it has a backlight (set through systemd-logind), the volume, and
 Log Out, Restart and Shut Down. Dark Mode reaches GTK apps through GSettings and
@@ -36,7 +52,7 @@ unblocked first, through
 The shell is the session's notification server. Notifications, from
 .BR notify\-send (1)
 or any app, show as banners under the status bar, and stay in Notification
-Centre, which a tap on the left of the status bar, or Super+N, opens. With
+Centre, which the status bar's date and time, or Super+N, opens. With
 Do Not Disturb on, only critical ones show a banner.
 .PP
 When a screen goes, as when its cable is pulled out, the shell takes its
@@ -175,6 +191,25 @@ for tests.
 .B MFRUIT_RFKILL_DEVICE
 Unblock Bluetooth through this file instead of
 .IR /dev/rfkill ,
+for tests.
+.TP
+.B MFRUIT_SHELL_OSK_AUTOSTART
+The on-screen keyboard's autostart file, whose presence says that
+.BR raspi\-config 's
+Onscreen Keyboard option is on, instead of
+.IR /etc/xdg/autostart/squeekboard.desktop ,
+for tests.
+.TP
+.B MFRUIT_SHELL_OSK_SBOUT
+Start the on-screen keyboard with this program instead of
+.IR /usr/bin/sbout ,
+Raspberry Pi's launcher for it, for tests.
+.TP
+.B MFRUIT_SHELL_OSK_SQUEEKBOARD
+The on-screen keyboard's program, used when there is no
+.BR sbout ,
+instead of
+.IR /usr/bin/squeekboard ,
 for tests.
 .TP
 .B MFRUIT_OS_APPLICATIONS

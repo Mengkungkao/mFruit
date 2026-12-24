@@ -27,7 +27,7 @@ Homepage: https://github.com/Mengkungkao/mFruit
 
 Package: mfruitos-shell
 Architecture: any
-Depends: mfruitos-theme (>= 0.7),
+Depends: mfruitos-theme (>= 0.8),
          qml-qt6,
          qml6-module-org-kde-layershell,
          qml6-module-qtqml-models,

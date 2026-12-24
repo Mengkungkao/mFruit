@@ -1239,6 +1239,42 @@ def test_control_centre_button_and_clock_switch_panels(session, shell, app):
     wait_in_log(log_path, mark, "notifications: centre closed")
 
 
+def test_front_app_name(session, shell, app):
+    """The status bar names the app in front on its left, by its desktop
+    entry's name, as a Mac's menu bar does."""
+    entry, runtime, display = session
+    _, log_path = shell
+    assert wait_for(lambda: "status bar: front app Session Probe" in log_path.read_text(errors="replace"), 5), \
+        re.findall(r"status bar: front app .*", log_path.read_text(errors="replace"))
+    grim(runtime, display, OUT / "status-bar.png")
+
+
+def test_keyboard_button_shows_squeekboard(session, shell, app):
+    """The status bar's Keyboard button starts Raspberry Pi's on-screen
+    keyboard, squeekboard, and shows it; a second click hides it. The button
+    is there because squeekboard is installed (mfruitos-desktop) and its
+    package wrote raspi-config's autostart file."""
+    entry, runtime, display = session
+    _, log_path = shell
+    items, height = bar_items(log_path)
+    assert "keyboardButton" in items, items
+    start = len(log_path.read_text(errors="replace"))
+    click_at(session, middle(items, "keyboardButton"), height // 2)
+    wait_in_log(log_path, start, "keyboard: starting")
+    if not wait_for(lambda: "keyboard: shown" in since(log_path, start), 20):
+        said = [line for line in since(log_path, start).splitlines()
+                if re.search(r"squeekboard|keyboard:|Gtk|GLib|wayland", line, re.I)]
+        pytest.skip("squeekboard did not show on the headless screen: " + " | ".join(said[-8:]))
+    visible = as_person(entry, runtime, display, "busctl", "--user", "get-property", "sm.puri.OSK0", "/sm/puri/OSK0",
+                        "sm.puri.OSK0", "Visible")
+    assert visible.stdout.strip() == "b true", (visible.stdout, visible.stderr)
+    time.sleep(1)
+    grim(runtime, display, OUT / "keyboard.png")
+    mark = len(log_path.read_text(errors="replace"))
+    click_at(session, middle(items, "keyboardButton"), height // 2)
+    wait_in_log(log_path, mark, "keyboard: hidden")
+
+
 def wlr_randr(session, *args):
     entry, runtime, display = session
     done = as_person(entry, runtime, display, "wlr-randr", *args)

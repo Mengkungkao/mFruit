@@ -212,7 +212,7 @@ if ask "Does the screen show the mFruit OS desktop background, and no login scre
 else
 	fail "you do not see the desktop"
 fi
-if ask "Is there a status bar along the top, with the time on the left and the network, Bluetooth and volume on the right?"; then
+if ask "Is there a status bar along the top, with Home (or the app in front) on the left, and icons, then the date and time, on the right?"; then
 	pass "you see the status bar"
 else
 	fail "you do not see the status bar"
@@ -222,6 +222,81 @@ if ask "Is there a dock along the bottom, in the middle (it may be empty if none
 else
 	fail "you do not see the dock"
 fi
+
+say "== The status bar's menus and the keyboard"
+# The status bar's, its menus' and the keyboard's messages: on for this part
+# only.
+on_pi "systemctl --user set-environment \
+	'QT_LOGGING_RULES=mfruit.shell.statusbar.debug=true;mfruit.shell.statusmenu.debug=true;mfruit.shell.controlcentre.debug=true'" \
+	>>"$log" 2>&1 || true
+since=$(on_pi date +%s)
+on_pi systemctl --user restart mfruit-shell.service >>"$log" 2>&1 || true
+sleep 3
+if ask "Is the status bar a little taller than before, with larger text, and from the right: the date and time, two switches (Control Centre), then the battery if the Pi has one, the volume, Bluetooth, Wi-Fi, a keyboard and a magnifying glass?"; then
+	pass "you see the status bar's items"
+else
+	fail "the status bar's items are not as they should be"
+fi
+if ask "Click the Wi-Fi icon. Did a small frosted menu drop under it, with a Wi-Fi switch and the network in use (or Ethernet)?"; then
+	pass "the Wi-Fi menu opens under its icon"
+else
+	fail "the Wi-Fi menu does not open under its icon"
+fi
+if ask "With the menu open, move the pointer along the bar onto the Bluetooth icon, then the volume. Did each open its own menu as the pointer came onto it (Bluetooth's devices; the volume slider and Mute)?"; then
+	pass "moving along the bar switches menus"
+else
+	fail "moving along the bar does not switch menus"
+fi
+if ask "Drag the volume slider in the Sound menu. Does the volume icon in the status bar follow? Then press Escape: did the menu close?"; then
+	pass "the Sound menu sets the volume, and Escape closes it"
+else
+	fail "the Sound menu does not set the volume, or Escape does not close it"
+fi
+if ask "Click the Wi-Fi icon, then click it again. Did the menu open, then close? With no menu open, move the pointer along the icons: does nothing open?"; then
+	pass "a second click closes the menu, and the pointer alone opens nothing"
+else
+	fail "the menu did not close on a second click, or the pointer alone opened one"
+fi
+if ask "Click the two switches. Did Control Centre open, with the status bar still bright above it? Now click the date and time: did Control Centre close and Notification Centre open? Click the date and time again: did it close?"; then
+	pass "the bar stays within reach under Control Centre and Notification Centre"
+else
+	fail "the bar did not switch between Control Centre and Notification Centre"
+fi
+if on_pi test -e /etc/xdg/autostart/squeekboard.desktop; then
+	if ask "Click the keyboard icon. Did Raspberry Pi's on-screen keyboard come up along the bottom of the screen? Click the keyboard icon again: did it go?"; then
+		pass "the Keyboard button shows and hides the on-screen keyboard"
+	else
+		fail "the Keyboard button does not show and hide the on-screen keyboard"
+	fi
+elif ask "There is no on-screen keyboard file (raspi-config's Onscreen Keyboard option is off). Is there NO keyboard icon in the status bar?"; then
+	pass "with the on-screen keyboard off, the status bar shows no keyboard button"
+else
+	fail "the status bar shows a keyboard button with the on-screen keyboard off"
+fi
+if ask "Click on an app's window (or open one), then look at the left of the status bar. Does it show that app's name in bold?"; then
+	pass "the status bar names the app in front"
+else
+	fail "the status bar does not name the app in front"
+fi
+on_pi journalctl -b --user-unit=mfruit-shell.service --since "@$since" --no-pager \
+	>"$out/status-bar-journal.txt" 2>&1 || true
+for line in 'status bar: items' 'status menu: wifi open' 'status bar: front app'; do
+	if grep -qF "$line" "$out/status-bar-journal.txt"; then
+		pass "the shell logged: $(grep -F "$line" "$out/status-bar-journal.txt" | tail -1 | sed 's/.*mfruit-shell[^:]*: //')"
+	else
+		fail "the shell did not log \"$line\""
+	fi
+done
+if on_pi test -e /etc/xdg/autostart/squeekboard.desktop; then
+	if grep -qF 'keyboard: shown' "$out/status-bar-journal.txt"; then
+		pass "the shell logged: keyboard: shown"
+	else
+		fail "the shell did not log \"keyboard: shown\""
+	fi
+fi
+on_pi systemctl --user unset-environment QT_LOGGING_RULES >>"$log" 2>&1 || true
+on_pi systemctl --user restart mfruit-shell.service >>"$log" 2>&1 || true
+sleep 3
 
 say "== The home screen and search"
 # The shell's home screen and search messages, with their times: on for
@@ -409,7 +484,7 @@ if on_pi command -v notify-send >/dev/null; then
 else
 	fail "notify-send is not on the Pi: sudo apt install libnotify-bin, then run this again"
 fi
-if ask "Tap the time at the top left (or press Super+N). Does Notification Centre list that notification? Press Escape."; then
+if ask "Click the date and time at the top right (or press Super+N). Does Notification Centre list that notification? Press Escape."; then
 	pass "Notification Centre keeps the notification"
 else
 	fail "Notification Centre does not show the notification"
@@ -439,7 +514,7 @@ if ask "Press Super+Tab and let go. Do the cards stay? Tap the Gallery's card. D
 else
 	fail "Super+Tab does not show the app switcher as it should"
 fi
-if ask "Tap the right of the status bar (or press Super+S). Does Control Centre show Wi-Fi and Bluetooth as wide tiles on the left, a moon (Dark Mode) and a bell (Do Not Disturb) beside them, a tall volume slider with a speaker, and Log Out, Restart and Shut Down under the tiles?"; then
+if ask "Click the two switches near the right of the status bar (or press Super+S). Does Control Centre show Wi-Fi and Bluetooth as wide tiles on the left, a moon (Dark Mode) and a bell (Do Not Disturb) beside them, a tall volume slider with a speaker, and Log Out, Restart and Shut Down under the tiles?"; then
 	pass "Control Centre opens, laid out as on the Gallery's page"
 else
 	fail "Control Centre does not open as it should"

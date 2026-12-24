@@ -52,6 +52,9 @@ def test_it_brings_the_desktop_its_services_and_apps():
         # The browser and the file manager.
         "chromium": "",
         "pcmanfm": "",
+        # Raspberry Pi's on-screen keyboard, for the status bar's Keyboard
+        # button and raspi-config's Onscreen Keyboard option.
+        "squeekboard": "",
     }
 
 

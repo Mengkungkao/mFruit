@@ -169,10 +169,15 @@ Item {
         }
     })
     readonly property var names: Object.keys(paths)
-    readonly property var glyph: Object.prototype.hasOwnProperty.call(paths, name) ? paths[name] : null
+    readonly property var glyph: has(name) ? paths[name] : null
 
+    function has(wanted) {
+        return Object.prototype.hasOwnProperty.call(paths, wanted);
+    }
+
+    // glyph may still be the last name's here: ask for this one.
     onNameChanged: {
-        if (name !== "" && glyph === null)
+        if (name !== "" && !has(name))
             console.warn("Glyph: no glyph named " + name);
     }
 

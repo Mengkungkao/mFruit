@@ -71,6 +71,11 @@ Window {
                     names: glyph.names,
                     drawn: glyph.names.filter(n => glyph.paths[n].stroke !== "" || glyph.paths[n].fill !== "")
                 });
+                // From one that is not there to one that is, and from none.
+                glyph.name = "nosuch";
+                glyph.name = "wifi1";
+                glyph.name = "";
+                glyph.name = "wifi2";
                 glyph.name = "nosuch";
                 return 0;
             },
@@ -232,9 +237,21 @@ Window {
                 level.setValue(0.5);
                 button.toggle();
                 const area = find(level, "glyphArea");
+                // What a screen reader can do with them.
+                level.Accessible.increaseAction();
+                const louder = level.value;
+                level.Accessible.decreaseAction();
+                level.Accessible.toggleAction();
+                const pressed = [wide.checked];
+                wide.Accessible.toggleAction();
+                pressed.push(wide.checked);
+                wide.Accessible.pressAction();
+                pressed.push(wide.checked);
+                const reader = { louder: louder, after: level.value, pressed: pressed,
+                                 checkable: [button.Accessible.checkable, level.Accessible.checkable] };
                 level.glyphTapped();
                 record("tile", {
-                    full: full, half: find(level, "level").height, checked: button.checked,
+                    reader: reader, full: full, half: find(level, "level").height, checked: button.checked,
                     sizes: [button.width, button.height, wide.width, wide.height, level.width, level.height],
                     glyphArea: [area.x, area.y, area.width, area.height], dragging: level.dragging
                 });

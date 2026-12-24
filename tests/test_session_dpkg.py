@@ -1116,7 +1116,7 @@ def test_dark_mode_reaches_gtk_labwc_and_the_shell(session, shell, app):
 
 def test_do_not_disturb_holds_banners_back(session, shell, app):
     """Do Not Disturb in Control Centre: a notification makes no banner,
-    unless it is critical; the moon shows in the status bar."""
+    unless it is critical; the crossed-out bell shows in the status bar."""
     entry, runtime, display = session
     _, log_path = shell
     start, _ = open_control_centre(session, log_path)

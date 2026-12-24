@@ -439,10 +439,22 @@ if ask "Press Super+Tab and let go. Do the cards stay? Tap the Gallery's card. D
 else
 	fail "Super+Tab does not show the app switcher as it should"
 fi
-if ask "Tap the right of the status bar (or press Super+S). Does Control Centre show Wi-Fi, Bluetooth, Dark Mode, Do Not Disturb and the volume?"; then
-	pass "Control Centre opens"
+if ask "Tap the right of the status bar (or press Super+S). Does Control Centre show Wi-Fi and Bluetooth as wide tiles on the left, a moon (Dark Mode) and a bell (Do Not Disturb) beside them, a tall volume slider with a speaker, and Log Out, Restart and Shut Down under the tiles?"; then
+	pass "Control Centre opens, laid out as on the Gallery's page"
 else
-	fail "Control Centre does not open"
+	fail "Control Centre does not open as it should"
+fi
+# A brightness slider only for a screen with a backlight (not HDMI).
+if on_pi 'ls /sys/class/backlight 2>/dev/null | grep -q .'; then
+	if ask "Is there a tall brightness slider with a sun before the volume? Drag it down and up: does the screen dim and brighten, never going dark?"; then
+		pass "Control Centre sets the screen's brightness"
+	else
+		fail "Control Centre does not set the screen's brightness"
+	fi
+elif ask "Is there no brightness slider (this screen has no backlight)?"; then
+	pass "no brightness slider for a screen without a backlight"
+else
+	fail "a brightness slider shows for a screen without a backlight"
 fi
 # Not Wi-Fi: the Pi may be on Wi-Fi, and this SSH connection with it.
 if ask "Tap Bluetooth off, then on again. Did the Bluetooth icon in the status bar go and come back?"; then
@@ -455,7 +467,12 @@ if ask "Drag the volume slider. Does the volume icon in the status bar follow?";
 else
 	fail "Control Centre does not set the volume"
 fi
-if ask "Tap Dark Mode. Do the status bar, the dock, Control Centre and the Gallery's title bar turn dark?"; then
+if ask "Tap the speaker at the foot of the volume slider. Does the slider empty, and both speakers show crossed out? Tap it again: is the level back?"; then
+	pass "a tap on the volume's speaker mutes and unmutes"
+else
+	fail "a tap on the volume's speaker does not mute and unmute"
+fi
+if ask "Tap the moon (Dark Mode). Do the status bar, the dock, Control Centre and the Gallery's title bar turn dark?"; then
 	pass "Dark Mode turns the shell and labwc's title bars dark"
 else
 	fail "Dark Mode does not turn everything dark"
@@ -475,7 +492,7 @@ if [ "$told" = "'prefer-dark' 'mFruit-Dark' mFruit-Dark " ]; then
 else
 	fail "GTK apps and labwc are told $told, not 'prefer-dark' 'mFruit-Dark' mFruit-Dark"
 fi
-if ask "Tap Dark Mode again. Is everything light again?"; then
+if ask "Tap the moon again. Is everything light again?"; then
 	pass "Dark Mode turns off"
 else
 	fail "Dark Mode does not turn off"
@@ -486,7 +503,7 @@ if [ "$told" = "'default' 'mFruit' mFruit " ]; then
 else
 	fail "GTK apps and labwc are told $told, not 'default' 'mFruit' mFruit"
 fi
-if ask "Tap Do Not Disturb, then press Escape. Is there a moon in the status bar?"; then
+if ask "Tap the bell (Do Not Disturb): is it crossed out now? Press Escape. Is there a crossed-out bell in the status bar?"; then
 	pass "Do Not Disturb shows in the status bar"
 else
 	fail "Do Not Disturb does not show in the status bar"
@@ -499,7 +516,7 @@ if on_pi command -v notify-send >/dev/null; then
 		fail "a banner showed with Do Not Disturb on"
 	fi
 fi
-if ask "Open Control Centre again, tap Do Not Disturb off and press Escape. Has the moon gone?"; then
+if ask "Open Control Centre again, tap the crossed-out bell and press Escape. Has the crossed-out bell gone from the status bar?"; then
 	pass "Do Not Disturb turns off"
 else
 	fail "Do Not Disturb does not turn off"

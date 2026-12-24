@@ -32,8 +32,8 @@ and the first screen gets, over everything:
 - **search**, when the Super key is pressed and released on its own;
 - **the app switcher**, on Alt+Tab or Super+Tab: the open windows as cards;
 - **Control Centre**, from the right of the status bar or Super+S: Wi-Fi,
-  Bluetooth, Dark Mode, Do Not Disturb, the volume, and Log Out, Restart and
-  Shut Down;
+  Bluetooth, Dark Mode, Do Not Disturb, the screen's brightness (when it has
+  a backlight), the volume, and Log Out, Restart and Shut Down;
 - **notifications**: the shell is the session's notification server, and
   shows them as banners under the status bar and in **Notification
   Centre**, from the left of the status bar or Super+N.
@@ -58,7 +58,7 @@ and the first screen gets, over everything:
 | `tests/tst_apps.cpp` | The C++ test: desktop files, `Exec` lines, how windows find their app |
 | `tests/tst_home.cpp` | The C++ test of the home screen's layout (pages, folders, the saved file) and of search's matching |
 | `tests/tst_notifications.cpp` | The C++ test of the notification server: what it says it takes, banner times, replacing, closing and the reasons, actions, Do Not Disturb, pictures (off the bus: the session test sends from `notify-send`) |
-| `tests/tst_controls.cpp` | The C++ test of what Control Centre changes: Dark Mode in GSettings and labwc's `rc.xml`, the switcher's order of windows |
+| `tests/tst_controls.cpp` | The C++ test of what Control Centre changes: Dark Mode in GSettings and labwc's `rc.xml`, the backlight it picks and the brightness it asks logind for, the switcher's order of windows |
 | `tests/tst_qml.cpp`, `tests/qml/` | Qt Quick Test: the home screen, search, the switcher, Control Centre and Notification Centre, driven with taps, drags, the wheel and keys |
 | `shell.conf` | The dock's pinned apps, installed as `/etc/xdg/mfruitos/shell.conf` |
 | `home.json` | The home screen's starting folders, installed as `/etc/xdg/mfruitos/home.json` |
@@ -220,7 +220,12 @@ a touch screen: it stays until a window is chosen or it is put away.
 ## Control Centre
 
 A tap on the right of the status bar, or Super+S (`ToggleControlCentre`),
-opens Control Centre at the top right, over everything:
+opens Control Centre at the top right, over everything. It is laid out as
+on the Gallery's Control Centre page: Wi-Fi and Bluetooth as wide tiles on
+the left, Dark Mode (a moon) and Do Not Disturb (a bell, crossed out while
+it is on) beside them, then the brightness (a sun) and the volume (a
+speaker) as tall sliders, and Log Out, Restart and Shut Down under the
+tiles. Tab goes through them in that order.
 
 | Control | What it changes |
 |---|---|
@@ -228,7 +233,8 @@ opens Control Centre at the top right, over everything:
 | Bluetooth | `Powered` of each BlueZ adapter. An adapter that rfkill blocks (BlueZ says `off-blocked`, as a Pi's first boot leaves it) is unblocked first, through `/dev/rfkill`, which the person at the screen may write (logind gives them access, not root), then turned on when BlueZ says it is unblocked |
 | Dark Mode | GNOME's `color-scheme` (`prefer-dark` or `default`) and `gtk-theme` (`mFruit` or `mFruit-Dark`) in GSettings, for GTK apps and Qt apps through them; the labwc theme in `~/.config/labwc/rc.xml`, for title bars, then labwc reads its settings again (`SIGHUP` to `$LABWC_PID`); and the shell itself |
 | Do Not Disturb | The notification server: banners only for critical notifications; kept in `~/.local/state/mfruitos/shell.ini` |
-| The volume, mute | The sound server's default output |
+| Brightness | The screen's backlight, through systemd-logind (`SetBrightness` on the person's session, which needs no root), from 5% up so the screen never goes dark. Only when `/sys/class/backlight` has one (firmware, then platform, then raw): an HDMI screen has none, and Control Centre shows no slider for it. The slider follows `actual_brightness` when something else changes it |
+| The volume, mute | The sound server's default output. A tap on the slider's speaker, or Space, mutes and unmutes; moving the slider while muted brings the sound back |
 | Log Out, Restart, Shut Down | After asking: labwc ends (`SIGTERM`), or systemd-logind reboots or powers off (polkit decides) |
 
 A tile shows what its service says. After a tap it shows what was asked
@@ -258,7 +264,7 @@ only critical notifications show a banner.
 Notification Centre, from a tap on the left of the status bar or Super+N
 (`ToggleNotifications`), lists the last 100, newest first, until they are
 cleared one by one or all at once. A dot by the clock says some have not
-been seen; a moon, that Do Not Disturb is on. The server says it takes
+been seen; a crossed-out bell, that Do Not Disturb is on. The server says it takes
 actions, bodies (plain text), pictures and persistence:
 `image-data`, `image-path`, `app_icon` and `desktop-entry` give the picture,
 `resident` and `transient` are honoured, and `NotificationClosed` and
@@ -274,6 +280,7 @@ actions, bodies (plain text), pictures and persistence:
 | `Network` | `kind` (`wifi`, `ethernet`, `other`, `none`), `strength`, `name`, `wifiEnabled`; `setWifiEnabled` | NetworkManager's primary connection, on the system bus |
 | `Bluetooth` | `powered`, `connected` (how many devices); `setPowered` | BlueZ, on the system bus |
 | `Volume` | `volume` (0 to 1), `muted`; `setVolume`, `setMuted` | The sound server's default output, through libpulse (PipeWire's `pipewire-pulse`, or PulseAudio) |
+| `Brightness` | `available`, `brightness` (0 to 1); `setBrightness`, `rescan` | The backlight in `/sys/class/backlight` (or `MFRUIT_SHELL_BACKLIGHT`), its `actual_brightness` watched for changes; set through systemd-logind's `Session.SetBrightness` on the system bus |
 | `Power` | `hasBattery`, `percentage`, `charging`, `batteryLow`, `batteryCritical`, `underVoltage` | UPower's display device; the kernel's low-voltage alarms (`/sys/class/hwmon/*/in*_lcrit_alarm`, which Raspberry Pi's firmware driver gives) |
 | `Icons` | `url(name)`: an icon from the icon theme (`mFruit`, then what it inherits, then `hicolor`), or none; SVG icons through Qt's SVG icon engine (`qt6-svg-plugins`). The image provider gives each as a square tile of the size asked for, so all icons look alike in their squircles: one that fills its square to the edges fills the tile; one of another shape (a round logo, a sheet of paper, letters) sits smaller in the middle of a light plate, as a Mac does with such icons. An app with no icon gets the first letter of its name on a colour (AppIcon) | The icon themes in `~/.icons` and `icons/` in each XDG data folder, which the shell adds to Qt's search paths itself |
 | `HomeLayout` | The home screen's apps and folders with their page and place; `move`, `makeFolder`, `addToFolder`, `takeOutOfFolder`, `renameFolder`, `commit` (save) | `Apps`, the pinned apps, and `mfruitos/home.json` |

@@ -26,8 +26,9 @@ bring the chosen window forward; Q closes it. Super+Tab opens it with no
 Alt to hold: it stays until a window is chosen.
 .PP
 A tap on the right of the status bar, or Super+S, opens Control Centre:
-Wi-Fi, Bluetooth, Dark Mode, Do Not Disturb, the volume, and Log Out,
-Restart and Shut Down. Dark Mode reaches GTK apps through GSettings and
+Wi-Fi, Bluetooth, Dark Mode, Do Not Disturb, the screen's brightness
+when it has a backlight (set through systemd-logind), the volume, and
+Log Out, Restart and Shut Down. Dark Mode reaches GTK apps through GSettings and
 labwc's title bars through its theme. Bluetooth that rfkill blocks is
 unblocked first, through
 .IR /dev/rfkill .
@@ -164,6 +165,11 @@ signal it.
 .B MFRUIT_SHELL_HWMON
 Look for low-voltage alarms here instead of
 .IR /sys/class/hwmon ,
+for tests.
+.TP
+.B MFRUIT_SHELL_BACKLIGHT
+Look for the screen's backlight here instead of
+.IR /sys/class/backlight ,
 for tests.
 .TP
 .B MFRUIT_RFKILL_DEVICE

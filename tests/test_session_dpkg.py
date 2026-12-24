@@ -1442,9 +1442,9 @@ def test_everyday_apps_are_there_and_start(session, shell, app):
 
 def test_processing_has_a_place_of_its_own(session, shell):
     """htop runs in a terminal, whose window would show in the dock as the
-    terminal. The shell names the window after the app (RESOURCE_NAME), and
-    labwc passes the name on, so it is Processing there, as on the home
-    screen."""
+    terminal. The shell opens it with the app's name as its title and knows
+    it by that, so it is Processing there, as on the home screen, and never
+    the terminal, not even at first."""
     entry, runtime, display = session
     _, log_path = shell
     mark = len(log_path.read_text(errors="replace"))
@@ -1461,10 +1461,12 @@ def test_processing_has_a_place_of_its_own(session, shell):
                                           since(log_path, mark)), 30), since(log_path, mark)[-4000:]
         time.sleep(1)
         grim(runtime, display, OUT / "processing.png")
+        docks = re.findall(r"dock: .*", since(log_path, mark))
+        assert not [line for line in docks if re.search(r"(xterm|zutty)\S*\.desktop \[[^]]*running", line)], docks
+        assert "status bar: front app Processing" in since(log_path, mark)
         # Light or dark, as the shell is: xterm has the file in its environment.
         pid = run("pgrep", "-u", PERSON, "-x", "htop").stdout.split()[0]
         environment = Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
-        assert b"RESOURCE_NAME=htop" in environment
         colours = [e for e in environment if e.startswith(b"XENVIRONMENT=")]
         assert colours == [b"XENVIRONMENT=/usr/share/mfruitos-shell/terminal-light.xresources"], colours
         assert Path(colours[0].split(b"=", 1)[1].decode()).is_file()

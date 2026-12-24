@@ -391,13 +391,16 @@ window is matched to its app by its app ID: the desktop file's name, its
 name.
 
 An app that runs in a terminal (`Terminal=true`, such as htop) would show as
-the terminal. The shell starts it with `RESOURCE_NAME` set to its desktop
-file's name, which X11 terminals (Zutty, xterm) give their window, so it has
-its own place in the dock. It also points `XENVIRONMENT` at
-`terminal-light.xresources` or `terminal-dark.xresources`, for the colours
-of light or dark, for such apps and for terminals themselves, unless the
-person has `~/.Xdefaults` or an `XENVIRONMENT` of their own. A window
-already open keeps the colours it started with.
+the terminal. The shell has the terminal open with the app's name as its
+title (`-T`, which Debian's policy asks of every `x-terminal-emulator`), and
+a terminal's window that appears with the name of such an app is that app's
+for as long as it is open, so it has its own place in the dock. (labwc names
+an X11 window by its class, and Zutty's is always `Zutty`.) The shell also
+points `XENVIRONMENT` at `terminal-light.xresources` or
+`terminal-dark.xresources`, for the colours of light or dark, for such apps
+and for terminals themselves, unless the person has `~/.Xdefaults` or an
+`XENVIRONMENT` of their own. A window already open keeps the colours it
+started with.
 
 To pin other apps, list their desktop files in `~/.config/mfruitos/shell.conf`:
 

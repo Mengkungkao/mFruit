@@ -346,20 +346,24 @@ QProcessEnvironment Apps::appEnvironment(const QProcessEnvironment &shell)
     return env;
 }
 
-// The name of an app's terminal window: its desktop file ID without the
-// characters an X resource name cannot have (Zutty stops at them).
-static QString terminalWindowName(const QString &id)
+static bool isTerminal(const DesktopEntry &entry)
 {
-    QString name = withoutSuffix(id);
-    return name.replace(u'.', u'-').replace(u'*', u'-');
+    return entry.categories.contains(u"TerminalEmulator"_s);
+}
+
+QStringList Apps::launchArguments(const DesktopEntry &entry)
+{
+    const QStringList argv = execArguments(entry);
+    if (argv.isEmpty() || !entry.terminal)
+        return argv;
+    // Debian's policy has every x-terminal-emulator take -T and -e.
+    return QStringList{u"x-terminal-emulator"_s, u"-T"_s, entry.name, u"-e"_s} + argv;
 }
 
 QProcessEnvironment Apps::launchEnvironment(const QProcessEnvironment &shell, const DesktopEntry &entry, bool dark)
 {
     QProcessEnvironment env = appEnvironment(shell);
-    if (entry.terminal)
-        env.insert(u"RESOURCE_NAME"_s, terminalWindowName(entry.id));
-    if ((entry.terminal || entry.categories.contains(u"TerminalEmulator"_s)) && !env.contains(u"XENVIRONMENT"_s)
+    if ((entry.terminal || isTerminal(entry)) && !env.contains(u"XENVIRONMENT"_s)
         && !QFileInfo::exists(env.value(u"HOME"_s, QDir::homePath()) + u"/.Xdefaults"_s)) {
         const QString dir = env.value(u"MFRUIT_SHELL_DIR"_s, u"/usr/share/mfruitos-shell"_s);
         env.insert(u"XENVIRONMENT"_s, dir + (dark ? u"/terminal-dark.xresources"_s : u"/terminal-light.xresources"_s));
@@ -421,8 +425,6 @@ void Apps::scan()
         const QString base = withoutSuffix(e.id);
         add(base, 0, e);
         add(e.startupWMClass, 1, e);
-        if (e.terminal)
-            add(terminalWindowName(e.id), 1, e);
         if (base.count(u'.') >= 2)
             add(base.section(u'.', -1), 2, e);
         const QStringList args = execArguments(e);
@@ -488,6 +490,22 @@ QString Apps::idForAppId(const QString &appId) const
     return find(id) ? id : QString();
 }
 
+QString Apps::appIdInTerminal(const QString &appId, const QString &title) const
+{
+    if (title.isEmpty())
+        return {};
+    const DesktopEntry *terminal = find(idForAppId(appId));
+    if (!terminal || !isTerminal(*terminal))
+        return {};
+    QString id;
+    for (auto it = m_entries.cbegin(); it != m_entries.cend(); ++it) {
+        // Two with the same name: always the same one.
+        if (it->terminal && it->name == title && find(it.key()) && (id.isEmpty() || it.key() < id))
+            id = it.key();
+    }
+    return withoutSuffix(id);
+}
+
 QList<const DesktopEntry *> Apps::shown() const
 {
     QList<const DesktopEntry *> list;
@@ -527,13 +545,11 @@ bool Apps::launch(const QString &id)
         qCWarning(lcApps) << "cannot start" << id << "- no such app";
         return false;
     }
-    QStringList argv = execArguments(*e);
+    const QStringList argv = launchArguments(*e);
     if (argv.isEmpty()) {
         qCWarning(lcApps) << "cannot start" << id << "- its Exec is empty";
         return false;
     }
-    if (e->terminal)
-        argv = QStringList{u"x-terminal-emulator"_s, u"-e"_s} + argv;
     const QString random = QString::number(QRandomGenerator::global()->generate64(), 16);
     const QStringList command = scopeCommand(id, random) + argv;
 

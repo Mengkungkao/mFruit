@@ -25,8 +25,8 @@
 # try the app switcher (Alt+Tab, Super+Tab), Control Centre (all but Wi-Fi,
 # which may carry this SSH connection) and Do Not Disturb, and to pull the
 # HDMI cable out and push it back in. With Dark Mode on it asks you to start
-# Command, Processing and Thonny. It kills the shell twice (SIGTERM,
-# then SIGKILL) and checks that each time the shell has drawn its
+# Command, Processing and Thonny, and whether they open full size. It kills
+# the shell twice (SIGTERM, then SIGKILL) and checks that each time the shell has drawn its
 # background, status bar and dock again within 3 seconds and that the app is
 # still running. Last, it asks you to shut the Pi down from Control Centre
 # and watch the screen. <user> reads the shell's log in the system journal, as
@@ -637,10 +637,22 @@ if ask "Start Processing from search. Is it dark and easy to read: one line for 
 else
 	fail "Processing is not dark, or has no place of its own in the dock"
 fi
-if ask "Start Thonny from search. Is its window dark, the code area and the Shell too? Close all three, then open Control Centre again."; then
+# These three name no window type, so labwc has a rule for each; Command
+# (Zutty) needs a GPU, so only a Pi can show its.
+if ask "Did Command and Processing each open full size, from under the status bar to the bottom edge of the screen, as Chromium did?"; then
+	pass "Command and Processing open maximised"
+else
+	fail "Command or Processing does not open maximised"
+fi
+if ask "Start Thonny from search. Is its window dark, the code area and the Shell too?"; then
 	pass "Thonny starts dark in Dark Mode"
 else
 	fail "Thonny does not start dark in Dark Mode"
+fi
+if ask "Did Thonny open full size too? In it, choose Tools, then Options: is that a smaller window over Thonny? Close Options, then Command, Processing and Thonny, and open Control Centre again."; then
+	pass "Thonny opens maximised, and its dialog at its own size"
+else
+	fail "Thonny does not open maximised, or its dialog does not keep its size"
 fi
 if ask "Tap the moon again. Is everything light again?"; then
 	pass "Dark Mode turns off"

@@ -101,6 +101,7 @@ def test_desktop_file_names_the_window():
 
 def test_tests_run_in_the_build():
     for name, program in (("settings", "tst_settings"), ("wifilogic", "tst_wifilogic"), ("wifi", "tst_wifi"),
+                          ("bluetoothlogic", "tst_bluetoothlogic"), ("bluetooth", "tst_bluetooth"),
                           ("qml", "tst_qml")):
         assert f"add_test(NAME {name} COMMAND {program})" in CMAKE, name
         assert (SETTINGS / "tests" / f"{program}.cpp").exists(), program

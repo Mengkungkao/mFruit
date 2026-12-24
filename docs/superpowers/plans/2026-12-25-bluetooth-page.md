@@ -51,13 +51,13 @@
 
 **Produces** (QML element `Bluetooth`):
 - Properties `available`, `hasAdapter`, `powered`, `summary`, `discovering`, `active`, `busy`, `devices` and `nearby` (`BluetoothDevices` models: roles `path`, `name`, `status`, `connected`, `battery`, `busy`; `count`)
-- `setPowered(bool)`, `pair(path)`, `cancelPairing()`, `answerCode(bool)`, `answerPin(QString)`, `connectDevice(path)`, `disconnectDevice(path)`, `forget(path)`, `device(path) -> map`
+- `setPowered(bool)`, `pair(path)`, `cancelPairing()`, `answerCode()`, `answerPin(QString)`, `connectDevice(path)`, `disconnectDevice(path)`, `forget(path)`, `device(path) -> map`
 - Signals `codeShown(name, code, typed)`, `codeToCompare(name, code)`, `pinNeeded(name, number)`, `questionOver()`, `paired(name)`, `failed(name, what, message)`
 
-- [ ] `MockBluez`: a `QDBusVirtualObject` that owns `org.bluez`: adapters, devices, batteries, discovery, a pairing held open, and calls to the agent
-- [ ] Write `tst_bluetooth`: lists and signals; on, off, blocked; discovery follows the page; pairing with each kind of question; cancelled, refused, timed out; the Review Focus lines; connect, disconnect, forget; run it: fails
-- [ ] Implement; run `ctest -R bluetooth`: passes
-- [ ] Commit
+- [x] `MockBluez`: a `QDBusVirtualObject` that owns `org.bluez`: adapters, devices, batteries, discovery, a pairing held open, and calls to the agent
+- [x] Write `tst_bluetooth`: lists and signals; on, off, blocked; discovery follows the page; pairing with each kind of question; cancelled, refused, timed out; the Review Focus lines; connect, disconnect, forget; run it: fails
+- [x] Implement; run `ctest -R bluetooth`: passes
+- [x] Commit
 
 ### Task 3: The page
 

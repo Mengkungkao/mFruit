@@ -81,6 +81,11 @@ QString pinProblem(const QString &pin, bool number)
     return pin.toUtf8().size() <= 16 ? QString() : u"A PIN has at most 16 characters."_s;
 }
 
+bool nothingToConnect(const QString &error, const QString &message)
+{
+    return error == u"org.bluez.Error.NotAvailable"_s || message.contains(u"profile-unavailable"_s);
+}
+
 QString pairFailure(const QString &name, const QString &error, const QString &message)
 {
     if (error == u"org.bluez.Error.ConnectionAttemptFailed"_s || error == u"org.bluez.Error.AuthenticationTimeout"_s
@@ -103,7 +108,7 @@ QString connectFailure(const QString &name, const QString &error, const QString 
     if (message.contains(u"key-missing"_s))
         return u"“%1” no longer knows this computer. Forget it here, put it in pairing mode and pair it again."_s
             .arg(name);
-    if (error == u"org.bluez.Error.NotAvailable"_s || message.contains(u"profile-unavailable"_s))
+    if (nothingToConnect(error, message))
         return u"“%1” offers nothing that this computer can use."_s.arg(name);
     if (message.contains(u"refused"_s) || message.contains(u"by-remote"_s))
         return u"“%1” turned the connection down. It may be connected to another device."_s.arg(name);

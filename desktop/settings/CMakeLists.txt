@@ -33,6 +33,8 @@ set(settings_sources
     src/systemsettings.h src/systemsettings.cpp
     src/bluetoothlogic.h src/bluetoothlogic.cpp
     src/rfkill.h src/rfkill.cpp
+    src/bluetoothagent.h src/bluetoothagent.cpp
+    src/bluetooth.h src/bluetooth.cpp
 )
 set(settings_qml
     qml/Main.qml
@@ -109,6 +111,13 @@ if(BUILD_TESTING)
     qt_add_executable(tst_bluetoothlogic tests/tst_bluetoothlogic.cpp)
     target_link_libraries(tst_bluetoothlogic PRIVATE mfruitsettings Qt6::Test)
     add_test(NAME bluetoothlogic COMMAND tst_bluetoothlogic)
+    # Bluetooth and its pairing agent against a stand-in for BlueZ on the
+    # same private bus; skipped without it.
+    qt_add_executable(tst_bluetooth tests/tst_bluetooth.cpp tests/mockbus.h tests/mockbus.cpp
+        tests/mockbluez.h tests/mockbluez.cpp)
+    target_include_directories(tst_bluetooth PRIVATE tests)
+    target_link_libraries(tst_bluetooth PRIVATE mfruitsettings Qt6::DBus Qt6::Test)
+    add_test(NAME bluetooth COMMAND tst_bluetooth)
     # The program's command line. --list needs no screen, whatever
     # QT_QPA_PLATFORM says.
     add_test(NAME list COMMAND mfruit-settings --list)

@@ -7,8 +7,9 @@
 // Windows.recent() and does it. Tab, the arrow keys and step() move the
 // choice; Enter or Space, letting go of Alt, or a tap on a card choose;
 // Escape cancels; Q, W or Delete close the chosen window, and so do a swipe
-// up on a card and its close button. Opened without Alt (Super+Tab), it
-// does not choose when Alt is let go.
+// up on a card and its close button. A key held down moves the choice at a
+// steady pace. Opened without Alt (Super+Tab), it does not choose when Alt
+// is let go.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -36,6 +37,25 @@ FocusScope {
         if (count > 0)
             current = ((current + by) % count + count) % count;
     }
+    // The same for a key that may be held down: it repeats 20 to 25 times a
+    // second, too fast to follow, so while it does the choice moves on five
+    // times a second. Presses of their own come slower than that, and each
+    // counts. `at` is the time in milliseconds.
+    function turn(by: int, at: double) {
+        // (Not when the clock was set back in between, as when a Pi gets the
+        // time from the network.)
+        const held = by === _turnedBy && at >= _turnedAt && at - _turnedAt < 100;
+        _turnedBy = by;
+        _turnedAt = at;
+        if (held && at - _movedAt < 200)
+            return;
+        _movedAt = at;
+        step(by);
+    }
+    property int _turnedBy: 0
+    property double _turnedAt: 0
+    property double _movedAt: 0
+
     function choose() {
         if (count > 0)
             chosen(windows[current].id);
@@ -51,6 +71,13 @@ FocusScope {
         return id !== "" ? Apps.entry(id) : {};
     }
 
+    function pressed(by: int, repeated: bool) {
+        if (repeated)
+            turn(by, Date.now());
+        else
+            step(by);
+    }
+
     focus: true
 
     Keys.onPressed: event => {
@@ -58,12 +85,12 @@ FocusScope {
         case Qt.Key_Tab:
         case Qt.Key_Right:
         case Qt.Key_Down:
-            panel.step(1);
+            panel.pressed(1, event.isAutoRepeat);
             break;
         case Qt.Key_Backtab:
         case Qt.Key_Left:
         case Qt.Key_Up:
-            panel.step(-1);
+            panel.pressed(-1, event.isAutoRepeat);
             break;
         case Qt.Key_Return:
         case Qt.Key_Enter:

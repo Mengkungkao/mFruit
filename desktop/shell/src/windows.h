@@ -33,6 +33,7 @@ public:
 
     struct State
     {
+        // The terminal's app, for a terminal opened to run one.
         QString appId;
         QString title;
         bool activated = false;
@@ -63,6 +64,7 @@ protected:
 private:
     State m_state;
     State m_pending;
+    QString m_inTerminal;
     bool m_ready = false;
     int m_id;
     quint64 m_recent = 0;

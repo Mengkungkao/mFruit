@@ -1,0 +1,22 @@
+# While someone types their password, the files the desktop starts from are
+# read into memory, so it comes up as quickly after the computer has started
+# as at any later login. It gives way to everything else, the login screen
+# first of all, and needs no rights: it only reads what anyone may.
+[Unit]
+Description=Read the mFruit OS desktop into memory
+Documentation=man:mfruitos-session(1)
+After=greetd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/mfruitos-session/preload
+IOSchedulingClass=idle
+CPUSchedulingPolicy=idle
+DynamicUser=yes
+ProtectHome=yes
+PrivateNetwork=yes
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=graphical.target

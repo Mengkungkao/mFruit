@@ -9,11 +9,12 @@
 #
 # Install the packages first and reboot once (sudo apt install
 # mfruitos-desktop; sudo reboot), so that mfruitos-boot-to-desktop has made
-# the graphical target the default. Then run this. It checks that the Pi
+# the graphical target the default. Then run this (if you are logged in on
+# the Pi's screen, it waits for you to log out). It checks that the Pi
 # booted to the login screen on VT 1, asks you to log in on the Pi's own
 # screen as <user> and to say what you see, then checks the session: labwc,
-# the session's systemd target and the shell, the splash that shows the
-# wallpaper until the shell draws, and the picture the shell keeps for it. It asks you to arrange the home
+# the session's systemd target and the shell, how long the login took, and how
+# the desktop came in. It asks you to arrange the home
 # screen and to find and start an app with search (the Super key), and times
 # search from the shell's messages against 300 ms. It asks you to open
 # Chromium and the file manager from the dock and close them. It starts an
@@ -23,10 +24,12 @@
 # notification with notify-send and asks you to
 # try the app switcher (Alt+Tab, Super+Tab), Control Centre (all but Wi-Fi,
 # which may carry this SSH connection) and Do Not Disturb, and to pull the
-# HDMI cable out and push it back in. It kills the shell twice (SIGTERM,
+# HDMI cable out and push it back in. With Dark Mode on it asks you to start
+# Command, Processing and Thonny. It kills the shell twice (SIGTERM,
 # then SIGKILL) and checks that each time the shell has drawn its
 # background, status bar and dock again within 3 seconds and that the app is
-# still running. <user> reads the shell's log in the system journal, as
+# still running. Last, it asks you to shut the Pi down from Control Centre
+# and watch the screen. <user> reads the shell's log in the system journal, as
 # Raspberry Pi OS's first user (in the adm group) can.
 #
 # Everything is saved in build/out/device/session-<time>/.
@@ -101,6 +104,19 @@ session_of() {
 }
 
 greeter=$(session_of _greetd)
+# Still logged in from before: the login screen comes back once you log out.
+if [ -z "$greeter" ] && [ -n "$(session_of "$user")" ]; then
+	say "$user is logged in on the Pi's screen. Log out (Control Centre, Log Out) to get the login screen;"
+	say "do not log in again yet. Waiting up to 10 minutes."
+	i=0
+	while [ -z "$greeter" ] && [ $i -lt 300 ]; do
+		sleep 2
+		i=$((i + 1))
+		greeter=$(session_of _greetd)
+	done
+	# cage and the login screen start just after the greeter's session.
+	sleep 3
+fi
 if [ -n "$greeter" ] && on_pi pgrep -u _greetd -f mfruitos-greeter/Main.qml >/dev/null; then
 	pass "the login screen runs as _greetd in cage (session $greeter)"
 else
@@ -179,48 +195,43 @@ fi
 # What greetd's session printed: labwc's output goes to the journal, not the
 # screen.
 on_pi journalctl -b --no-pager -o short-precise -t labwc -t mfruitos-greeter >"$out/greeter-labwc-journal.txt" 2>&1 || true
-# The splash: swaybg shows the wallpaper's picture the shell kept last time,
-# from labwc's start until the shell draws, and the shell stops it. The
-# first session after the upgrade has no picture yet; it makes one.
-on_pi journalctl -b --no-pager -o short-precise --since "@$(($(date +%s) - 1200))" \
-	| grep -E 'greetd.*session opened|mfruitos-splash|mfruit-shell.service|mfruit-shell: background on' \
+# How long that took, from greetd opening the session until the desktop is in
+# place: on the monotonic clock, for the Pi has no clock of its own and the
+# time jumps when it reaches a time server.
+on_pi journalctl -b --no-pager -o short-monotonic \
+	| grep -E 'greetd.*session opened|mfruitos-preload|mfruit-shell.service|mfruit-shell: (background|in place) on' \
 	>"$out/login-timeline.txt" 2>&1 || true
-splash_state=$(on_pi systemctl --user show mfruitos-splash.service -p ActiveState --value || true)
-splash_ran=$(on_pi systemctl --user show mfruitos-splash.service -p ExecMainStartTimestampMonotonic --value || true)
-if [ "$splash_state" = active ]; then
-	fail "the splash still runs after the shell drew (mfruitos-splash.service is active)"
-elif [ "$splash_state" = failed ]; then
-	fail "the splash failed (mfruitos-splash.service)"
-elif [ -z "$splash_ran" ] || [ "$splash_ran" = 0 ]; then
-	say "NOTE: no splash this time: the first session after the upgrade has no picture of the wallpaper yet."
-	say "      Log out and in again, and run this again, to see it."
+took=$(awk -v user="$user" '
+	{ line = $0; sub(/^\[ */, "", line); at = line + 0 }
+	index($0, "greetd:session): session opened for user " user "(") { login = at; done = 0 }
+	/mfruit-shell: in place on/ && login && !done { done = at }
+	END { if (done) printf "%.1f", done - login }' "$out/login-timeline.txt")
+if [ -z "$took" ]; then
+	fail "the shell did not log that the desktop is in place"
+elif awk -v took="$took" 'BEGIN { exit !(took < 4) }'; then
+	pass "the desktop was in place $took s after the login (under 4 s)"
 else
-	pass "the splash ran and the shell stopped it"
-	if ask "After the black, did the wallpaper come up before the status bar and dock?"; then
-		pass "the wallpaper showed before the shell"
-	else
-		fail "no wallpaper before the shell"
-	fi
+	fail "the desktop was in place only $took s after the login (over 4 s)"
 fi
-# How long the shell took from its start to the bar, the dock and the home
-# screen being in place (Entrance).
-on_pi journalctl -b --no-pager -o short-precise --user-unit=mfruit-shell.service \
-	| grep -E 'Started mfruit-shell|mfruit-shell: (background|in place) on' | tail -3 >"$out/entrance.txt" 2>&1 || true
-if grep -q 'in place on' "$out/entrance.txt"; then
-	pass "the bar, the dock and the home screen came into place"
+if [ "$(on_pi systemctl show mfruitos-preload.service -p Result --value || true)" = success ] \
+	&& on_pi systemctl is-enabled --quiet mfruitos-preload.service; then
+	pass "the desktop's files were read into memory beside the login screen"
 else
-	fail "the shell never said the bar, the dock and the home screen are in place"
+	fail "mfruitos-preload.service failed, or is not enabled"
 fi
-if ask "After the wallpaper, did the status bar slide down, the dock slide up and the app icons fade in, all together and smoothly, with nothing popping up or jumping?"; then
-	pass "the desktop came in smoothly"
+if ask "After the black, did the whole desktop fade in at once (the wallpaper, the app icons, the status bar and the dock), while the dock moved up from the bottom, all starting and ending together, smoothly?"; then
+	pass "the desktop came in as one"
 else
-	fail "the desktop did not come in smoothly"
+	fail "the desktop did not come in as one"
 fi
-if on_pi test -s .cache/mfruitos/wallpaper.png; then
-	pass "the shell kept a picture of the wallpaper for the next login"
-else
-	fail "no picture of the wallpaper in ~/.cache/mfruitos/wallpaper.png"
-fi
+# The shell's home screen and search messages, with their times: on from
+# here to the end of the search questions, so that what you do on the
+# desktop from now on is timed, even ahead of the questions.
+on_pi "systemctl --user set-environment \
+	'QT_LOGGING_RULES=mfruit.shell.search.debug=true;mfruit.shell.home.debug=true'" >>"$log" 2>&1 || true
+on_pi systemctl --user restart mfruit-shell.service >>"$log" 2>&1 || true
+sleep 3
+since=$(on_pi date +%s)
 if ask "Does the screen show the mFruit OS desktop background, and no login screen?"; then
 	pass "you see the desktop"
 else
@@ -282,6 +293,21 @@ if on_pi test -e /etc/xdg/autostart/squeekboard.desktop; then
 	else
 		fail "the Keyboard button does not show and hide the on-screen keyboard"
 	fi
+	if ask "With your keyboard plugged in: open Chromium and click in its address bar, then in a page's search box. Did the on-screen keyboard stay away both times?"; then
+		pass "with a keyboard connected, a text field does not open the on-screen keyboard"
+	else
+		fail "the on-screen keyboard opened by itself with a keyboard connected"
+	fi
+	if ask "Click the keyboard icon, then click in Chromium's address bar and type two letters on the on-screen keyboard. Did it stay, and did the letters appear? Click the keyboard icon again: did it go?"; then
+		pass "the on-screen keyboard from the button stays for a text field, and types"
+	else
+		fail "the on-screen keyboard from the button does not stay for a text field, or does not type"
+	fi
+	if ask "Unplug your keyboard (or its USB receiver; leave the mouse), wait 2 seconds, and click in Chromium's address bar. Did the on-screen keyboard come up by itself? Plug the keyboard in again: did it go?"; then
+		pass "with no keyboard connected, a text field opens the on-screen keyboard"
+	else
+		fail "the on-screen keyboard does not follow the keyboard being unplugged and plugged in"
+	fi
 elif ask "There is no on-screen keyboard file (raspi-config's Onscreen Keyboard option is off). Is there NO keyboard icon in the status bar?"; then
 	pass "with the on-screen keyboard off, the status bar shows no keyboard button"
 else
@@ -307,19 +333,17 @@ if on_pi test -e /etc/xdg/autostart/squeekboard.desktop; then
 	else
 		fail "the shell did not log \"keyboard: shown\""
 	fi
+	if grep -qF 'keyboard: opens by itself' "$out/status-bar-journal.txt"; then
+		pass "the shell saw the keyboard unplugged"
+	else
+		fail "the shell did not log \"keyboard: opens by itself\""
+	fi
 fi
 on_pi systemctl --user unset-environment QT_LOGGING_RULES >>"$log" 2>&1 || true
 on_pi systemctl --user restart mfruit-shell.service >>"$log" 2>&1 || true
 sleep 3
 
 say "== The home screen and search"
-# The shell's home screen and search messages, with their times: on for
-# this part only.
-on_pi "systemctl --user set-environment \
-	'QT_LOGGING_RULES=mfruit.shell.search.debug=true;mfruit.shell.home.debug=true'" >>"$log" 2>&1 || true
-on_pi systemctl --user restart mfruit-shell.service >>"$log" 2>&1 || true
-sleep 3
-since=$(on_pi date +%s)
 if ask "Does the home screen show the installed apps as icons, with a Search pill under them?"; then
 	pass "you see the home screen"
 else
@@ -453,6 +477,11 @@ if ask "Bring the dock up from the bottom edge and tap the file manager's icon. 
 else
 	fail "the file manager did not open from the dock"
 fi
+if ask "Does the file manager look like the rest of mFruit OS: a plain bar with one-colour icons (a folder with a plus among them), and a grey side pane with a soft highlight on Home Folder?"; then
+	pass "the file manager has the shell's look"
+else
+	fail "the file manager does not have the shell's look"
+fi
 if ask "Close both with the close button in their title bars. Did both close, and their dots under the dock icons go?"; then
 	pass "Chromium and the file manager closed"
 else
@@ -518,6 +547,11 @@ if ask "Press Alt+Tab quickly a few times. Does each go back to the window used 
 else
 	fail "a quick Alt+Tab does not switch as it should"
 fi
+if ask "Hold Alt and keep Tab held down too for a few seconds. Does the choice move along the cards at a steady pace you can follow, about five a second? Let go of both."; then
+	pass "a held Tab moves along the cards at a steady pace"
+else
+	fail "a held Tab does not move along the cards at a steady pace"
+fi
 if ask "Hold Alt, press Tab until the app search opened is chosen (not the Gallery), press Q, let go. Did that app close?"; then
 	pass "Q in the app switcher closes an app"
 else
@@ -580,6 +614,23 @@ if [ "$told" = "'prefer-dark' 'mFruit-Dark' mFruit-Dark " ]; then
 	pass "GTK apps and labwc are told: $told"
 else
 	fail "GTK apps and labwc are told $told, not 'prefer-dark' 'mFruit-Dark' mFruit-Dark"
+fi
+# Apps started while Dark Mode is on: the shell gives terminals their
+# colours, mfruitos-desktop's plug-in gives Thonny its dark theme.
+if ask "Close Control Centre. Close Command, Processing and Thonny if they are open, then start Command from search. Is its window dark, with text that is easy to read?"; then
+	pass "Command starts dark in Dark Mode"
+else
+	fail "Command does not start dark in Dark Mode"
+fi
+if ask "Start Processing from search. Is it dark and easy to read, with its own icon and a dot in the dock (not Command's)?"; then
+	pass "Processing starts dark and has its own place in the dock"
+else
+	fail "Processing is not dark, or has no place of its own in the dock"
+fi
+if ask "Start Thonny from search. Is its window dark, the code area and the Shell too? Close all three, then open Control Centre again."; then
+	pass "Thonny starts dark in Dark Mode"
+else
+	fail "Thonny does not start dark in Dark Mode"
 fi
 if ask "Tap the moon again. Is everything light again?"; then
 	pass "Dark Mode turns off"
@@ -719,9 +770,18 @@ on_pi systemctl --user stop mfruit-session-probe.service >/dev/null 2>&1 || true
 # the system journal: journalctl --user finds nothing there.
 on_pi journalctl -b --user-unit=mfruit-shell.service --no-pager >"$out/shell-journal.txt" 2>&1 || true
 
+name=$(on_pi hostname)
+say "== Shutting down"
+# Last, as it ends the SSH connection too: everything is saved by now.
+if ask "Last, this turns the Pi off. Open Control Centre, tap Shut Down and confirm, and watch the screen until it goes black. Was there NO text and no blinking cursor on the way (the mFruit OS logo may show)?"; then
+	pass "nothing but the desktop, the logo and black while shutting down"
+else
+	fail "text showed while shutting down (or it was not tried)"
+fi
+
 say "== Result"
 if [ $failed -eq 0 ]; then
-	say "PASS: boot -> login screen -> labwc session with the shell, on $(on_pi hostname)"
+	say "PASS: boot -> login screen -> labwc session with the shell, on $name"
 else
 	say "FAIL: see $log"
 fi

@@ -149,25 +149,6 @@ def test_shell_surfaces_are_layer_surfaces():
     assert "LayerShell.Window.keyboardInteractivity: keyboard" in window
 
 
-def test_bar_dock_and_home_screen_come_in_together():
-    # One Entrance per screen moves all three (tst_entrance); it starts once
-    # each surface has drawn and the icons have their pictures.
-    main = (SHELL / "Main.qml").read_text()
-    ready = main.split("ready: ", 1)[1].split("onDoneChanged", 1)[0]
-    assert re.findall(r"perScreen\.(\w+\.\w+)", ready) == ["background.drawn", "statusBar.drawn", "dock.drawn",
-                                                           "background.loaded", "dock.loaded"]
-    for qml in ("Background.qml", "StatusBar.qml", "Dock.qml"):
-        text = (SHELL / qml).read_text()
-        assert "required property Entrance entrance" in text and "opacity: root.entrance.opacity" in text, qml
-        assert "FirstFrame {" in text, qml
-    assert main.count("entrance: perScreen.entrance") == 3
-    # The bar's window keeps its room from the start: only what is on it moves.
-    assert "y: (root.entrance.place - 1) * height" in (SHELL / "StatusBar.qml").read_text()
-    # The wallpaper is kept for the next session once nothing moves: the grab
-    # would hold up the frames.
-    assert "root.drawn && root.entrance.done" in (SHELL / "Background.qml").read_text()
-
-
 def test_keys_call_the_shells_service():
     # labwc's keybinds (mfruitos-session) name the service, object, interface
     # and method that ShellService exports.
@@ -211,6 +192,40 @@ def test_home_json_folders_name_real_categories():
     assert "QSaveFile" in code
 
 
+def luminance(colour):
+    parts = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    red, green, blue = [p / 12.92 if p <= 0.03928 else ((p + 0.055) / 1.055) ** 2.4 for p in parts]
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def contrast(one, other):
+    light, dark = sorted((luminance(one), luminance(other)), reverse=True)
+    return (light + 0.05) / (dark + 0.05)
+
+
+def test_terminal_colours_read_well():
+    # The files Apps::launchEnvironment names, installed with the shell.
+    assert "install(FILES terminal-light.xresources terminal-dark.xresources" in CMAKE
+    for name in ("light", "dark"):
+        text = (SHELL / f"terminal-{name}.xresources").read_text()
+        values = dict(re.findall(r"^\*(\w+): (\S+)$", text, re.M))
+        assert set(values) == {"bg", "fg", "cr", "border"} | {f"color{i}" for i in range(16)}, name
+        background = values["bg"]
+        assert (luminance(background) > 0.5) == (name == "light")
+        assert contrast(values["fg"], background) >= 7
+        # Text in every colour but black on the background (WCAG AA), and
+        # black text on green and on cyan, htop's header and chosen line.
+        for i in range(1, 16):
+            assert contrast(values[f"color{i}"], background) >= 4.5, (name, i)
+        for i in (2, 6):
+            assert contrast(values["color0"], values[f"color{i}"]) >= 4, (name, i)
+
+
+def test_build_version_is_the_changelogs():
+    version = re.search(r"project\(mfruitos-shell VERSION (\S+)", CMAKE).group(1)
+    assert (PACKAGE / "debian" / "changelog").read_text().startswith(f"mfruitos-shell ({version}) ")
+
+
 def test_qml_tests_run_offscreen_in_the_build():
     for test in ("home", "search", "switcher", "controlcentre", "notifications", "dock", "entrance"):
         assert (SHELL / "tests" / "qml" / f"tst_{test}.qml").exists(), test
@@ -236,6 +251,36 @@ def test_apps_get_the_sessions_qt_settings_back():
     assert '{u"QT_QPA_PLATFORM"_s, u"QT_QPA_PLATFORMTHEME"_s}' in code
 
 
+def test_the_desktop_comes_in_as_one():
+    # One Entrance per screen, for all three surfaces (tst_entrance); it
+    # starts once each has drawn and the icons have their pictures.
+    main = (SHELL / "Main.qml").read_text()
+    ready = main.split("ready: ", 1)[1].split("onDoneChanged", 1)[0]
+    assert re.findall(r"perScreen\.(\w+\.\w+)", ready) == ["background.drawn", "statusBar.drawn", "dock.drawn",
+                                                           "background.loaded", "dock.loaded"]
+    assert main.count("entrance: perScreen.entrance") == 3
+    # The same black over each, so all of the screen is as bright as the rest
+    # at any moment; the dock, which has round, soft edges, is darkened by as
+    # much, and only until it is in place.
+    for qml in ("Background.qml", "StatusBar.qml"):
+        assert re.search(r'color: "black"\s+opacity: root\.entrance\.cover\s+visible: opacity > 0',
+                         (SHELL / qml).read_text()), qml
+    dock = (SHELL / "Dock.qml").read_text()
+    assert "layer.enabled: !root.entrance.done" in dock
+    assert re.search(r'colorizationColor: "black"\s+colorization: root\.entrance\.cover', dock)
+    for qml in ("Background.qml", "StatusBar.qml", "Dock.qml"):
+        assert "FirstFrame {" in (SHELL / qml).read_text(), qml
+    # Only the dock moves as well, up from the bottom edge.
+    assert "(1 - root.entrance.place) * hiddenOffset" in dock
+    for qml in ("Background.qml", "StatusBar.qml"):
+        assert "entrance.place" not in (SHELL / qml).read_text(), qml
+    entrance = (SHELL / "Entrance.qml").read_text()
+    assert len(re.findall(r"^\s+(?:NumberAnimation|Spring|SpringAnimation) \{", entrance, re.M)) == 1
+    # Nothing shows before it: the session no longer puts up a wallpaper of
+    # its own first.
+    assert not (SHELL / "src" / "splash.h").exists()
+
+
 def test_apps_start_in_scopes_of_their_own():
     # So they live on when the shell is restarted, and systemd can tell them
     # apart.
@@ -247,7 +292,7 @@ def test_apps_start_in_scopes_of_their_own():
 def test_package_builds_the_shell_with_cmake():
     control = (PACKAGE / "debian" / "control").read_text()
     assert "Architecture: any" in control and "${shlibs:Depends}" in control
-    for build in ("cmake", "libglib2.0-dev", "libpulse-dev", "qt6-base-dev", "qt6-declarative-dev", "qt6-wayland-dev",
+    for build in ("cmake", "gsettings-desktop-schemas", "libglib2.0-dev", "libpulse-dev", "libudev-dev", "qt6-base-dev", "qt6-declarative-dev", "qt6-wayland-dev",
                   "qt6-wayland-dev-tools", "qml6-module-org-kde-layershell", "qml6-module-qttest"):
         assert re.search(rf"^\s+{re.escape(build)},?$", control.split("\n\n", 1)[0], re.M), build
     rules = (PACKAGE / "debian" / "rules").read_text()

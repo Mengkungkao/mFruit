@@ -1,16 +1,19 @@
-// How one screen's status bar, dock and home screen come in when the shell
-// starts, or the screen comes back: together, over the wallpaper, instead of
-// each popping up when it happens to be drawn.
+// How one screen's desktop comes in when the shell starts, or the screen
+// comes back: all of it at once, out of black. The wallpaper, the home
+// screen, the status bar and the dock fade in while the dock rises from the
+// bottom edge, all on one clock, so they start together and end together.
 //
-// Their surfaces are there from the start, so apps keep their place, but
-// what is on them is out of sight until each has drawn and the icons have
-// their pictures (ready). Then it fades in while the bar comes down and the
-// dock up into place on one spring. Under Reduce Motion it only fades. If
-// something is not ready in time (patience, from the first surface drawn),
-// it all comes in as it is: a bar with a missing picture is better than none.
+// Each is under the same black (cover), so at any moment all of the screen
+// is equally bright. Under it they are drawn from the start: the blur and
+// the icons are on the GPU before anything shows, and apps keep their place.
+// It lifts once each surface has drawn and the icons have their pictures
+// (ready). If something is not ready in time (patience, from the first
+// surface drawn), it all comes in as it is: a dock with a missing picture is
+// better than none. Under Reduce Motion the dock only fades too.
 //
 //     Entrance { id: entrance; started: ...; ready: ... }
-//     Item { opacity: entrance.opacity; y: (entrance.place - 1) * height }
+//     Item { y: (1 - entrance.place) * height }
+//     Rectangle { color: "black"; opacity: entrance.cover; visible: opacity > 0 }
 import QtQuick
 import MFruit
 
@@ -20,19 +23,20 @@ QtObject {
     // One of the surfaces has drawn; all have, and their icons are loaded.
     property bool started: false
     property bool ready: false
-    // The longest to wait for the rest, in milliseconds.
+    // The longest to wait for the rest, and how long coming in takes, in
+    // milliseconds.
     property int patience: 1000
-    // How far in: 0 out of its place, 1 in it.
-    readonly property real place: Theme.reduceMotion ? 1 : moved
-    // Never quite 0 while waiting: too faint to see, but Qt Quick draws it,
-    // so the blur and the icons are on the GPU before anything moves. At 0
-    // it would leave them all to the first frame that shows.
-    readonly property real opacity: Math.max(0.004, faded)
+    readonly property int duration: 700
+
+    // How far in, 0 to 1: the one clock for all that follow.
+    property real progress: 0
+    // Of the dock: 0 below the edge, 1 in its place.
+    readonly property real place: Theme.reduceMotion ? 1 : progress
+    // How much black is over everything.
+    readonly property real cover: 1 - progress
     // In place. It stays so.
     readonly property bool done: _begun && !coming.running
 
-    property real moved: 0
-    property real faded: 0
     property bool _begun: false
 
     function begin() {
@@ -62,21 +66,12 @@ QtObject {
         PauseAnimation {
             duration: 80
         }
-        ParallelAnimation {
-            Spring {
-                target: entrance
-                property: "moved"
-                to: 1
-                preset: Theme.motion.gentle
-                epsilon: 0.001
-            }
-            NumberAnimation {
-                target: entrance
-                property: "faded"
-                to: 1
-                duration: Theme.reduceMotion ? Theme.motion.fade : Theme.motion.slow
-                easing.type: Theme.motion.easeInOut
-            }
+        NumberAnimation {
+            target: entrance
+            property: "progress"
+            to: 1
+            duration: entrance.duration
+            easing.type: Theme.motion.easeInOut
         }
     }
 }

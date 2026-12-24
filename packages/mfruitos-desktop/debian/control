@@ -11,14 +11,16 @@ Package: mfruitos-desktop
 Architecture: all
 Multi-Arch: foreign
 Depends: chromium,
+         dconf-cli,
          gsettings-desktop-schemas,
          libnotify-bin,
-         mfruitos-desktop-theme (>= 0.3),
+         mfruitos-desktop-theme (>= 0.4),
          mfruitos-greeter (>= 0.2),
          mfruitos-session (>= 0.4),
          mfruitos-shell (>= 0.5),
          pcmanfm,
          pipewire-pulse,
+         python3,
          squeekboard,
          upower,
          wireplumber,

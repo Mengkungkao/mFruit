@@ -25,7 +25,8 @@ QtObject {
             // under its status bar.
             property bool first: false
 
-            // The home screen, the status bar and the dock come in together.
+            // The wallpaper, the home screen, the status bar and the dock come
+            // in together.
             property Entrance entrance: Entrance {
                 started: perScreen.background.drawn || perScreen.statusBar.drawn || perScreen.dock.drawn
                 ready: perScreen.background.drawn && perScreen.statusBar.drawn && perScreen.dock.drawn
@@ -259,6 +260,13 @@ QtObject {
         target: Theme
         property: "colorScheme"
         value: Appearance.dark ? Qt.ColorScheme.Dark : Qt.ColorScheme.Light
+    }
+
+    // And for the terminals it starts.
+    property Binding terminalColours: Binding {
+        target: Apps
+        property: "dark"
+        value: Appearance.dark
     }
 
     // The time, kept to the minute by a timer that wakes once a minute.

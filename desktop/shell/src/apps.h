@@ -50,6 +50,8 @@ class Apps : public QObject
     QML_SINGLETON
     // Goes up by one each time the list of apps is read again.
     Q_PROPERTY(int revision READ revision NOTIFY changed)
+    // Dark Mode, for the colours of terminals started from here.
+    Q_PROPERTY(bool dark MEMBER m_dark)
 
 public:
     // The one list, shared by QML and the shell's models.
@@ -64,6 +66,11 @@ public:
     // The desktop file ID of the app a window with this app ID belongs to,
     // or an empty string.
     Q_INVOKABLE QString idForAppId(const QString &appId) const;
+    // The app ID of the app that runs in this terminal window, or an empty
+    // string: launch() has the terminal open it with the app's name as its
+    // title. For a window that has just appeared: what runs in it may give it
+    // another title later.
+    QString appIdInTerminal(const QString &appId, const QString &title) const;
     // name, icon, comment and the rest, for QML; empty if not installed.
     Q_INVOKABLE QVariantMap entry(const QString &id) const;
     // Starts the app. Returns false if it is not installed or cannot start.
@@ -80,6 +87,10 @@ public:
     // The program and its arguments from Exec, with the field codes
     // expanded for an app started with no files.
     static QStringList execArguments(const DesktopEntry &entry);
+    // That, in a terminal for an app that runs in one. The window's title is
+    // the app's name, which tells it from the terminal's own (labwc names a
+    // window by its class, and Zutty's is always Zutty).
+    static QStringList launchArguments(const DesktopEntry &entry);
     // Whether the app is meant for a desktop named in $XDG_CURRENT_DESKTOP.
     static bool showsIn(const DesktopEntry &entry, const QStringList &desktops);
     // The command that starts it: in a systemd scope when a systemd user
@@ -90,6 +101,11 @@ public:
     // launcher changed for the shell alone (QT_QPA_PLATFORM,
     // QT_QPA_PLATFORMTHEME) put back from MFRUIT_SESSION_*.
     static QProcessEnvironment appEnvironment(const QProcessEnvironment &shell);
+    // That, and for terminals, and apps that run in one, the colours of light
+    // or dark (XENVIRONMENT, an X resources file of the shell's), unless the
+    // person has X resources of their own.
+    static QProcessEnvironment launchEnvironment(const QProcessEnvironment &shell, const DesktopEntry &entry,
+                                                 bool dark);
     static QStringList systemLocales();
     // mFruit OS's own menu entries, read after the person's and before the
     // system's: /usr/share/mfruitos/applications, or MFRUIT_OS_APPLICATIONS.
@@ -113,5 +129,6 @@ private:
     QStringList m_desktops;
     QFileSystemWatcher m_watcher;
     QTimer m_rescan;
+    bool m_dark = false;
     int m_revision = 0;
 };

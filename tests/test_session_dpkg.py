@@ -29,7 +29,7 @@ from pathlib import Path
 
 import pytest
 
-from desktoptools import GTK_PROBE, PALETTE_PROBE, css_errors
+from desktoptools import FILE_MANAGER_PROBE, GTK_PROBE, PALETTE_PROBE, css_errors
 from fake_greetd import FakeGreetd
 from qmltools import close_to, read_png
 from statusmocks import StatusMocks
@@ -38,6 +38,7 @@ REPO = Path(__file__).resolve().parent.parent
 OUT = Path(os.environ.get("MFRUITOS_TEST_OUT", "/tmp/session-test")) / "session"
 WINDOW_PROBE = REPO / "tests" / "qml" / "window-probe.qml"
 ICON_PROBE = REPO / "tests" / "qml" / "icon-probe.qml"
+TEXT_FIELD = REPO / "tests" / "gtk" / "text-field.py"
 PACKAGES = ["mfruitos-greeter", "mfruitos-session", "mfruitos-shell", "mfruitos-desktop-theme", "mfruitos-theme",
             "mfruitos-core", "mfruitos-settings"]
 PERSON = "mfruit-test"
@@ -126,7 +127,8 @@ def test_packages_are_installed():
 def test_session_files():
     files = files_of("mfruitos-session")
     for path in ("/usr/bin/mfruitos-session", "/usr/share/wayland-sessions/mfruitos.desktop",
-                 "/usr/lib/systemd/user/mfruitos-session.target", "/usr/lib/systemd/user/mfruitos-splash.service",
+                 "/usr/lib/systemd/user/mfruitos-session.target", "/usr/lib/systemd/system/mfruitos-preload.service",
+                 "/usr/libexec/mfruitos-session/preload",
                  "/usr/share/man/man1/mfruitos-session.1.gz",
                  *(f"/etc/xdg/labwc/{name}" for name in ("rc.xml", "menu.xml", "environment", "autostart",
                                                           "shutdown"))):
@@ -147,6 +149,8 @@ def test_shell_files():
                    for name in ("Main", "ShellWindow", "Background", "Wallpaper", "StatusBar", "Dock", "DockFront",
                                 "HomeScreen", "HomeCell", "FolderIcon", "FolderView", "Search", "SearchPanel")),
                  "/usr/share/mfruitos-shell/sizes.js",
+                 "/usr/share/mfruitos-shell/terminal-light.xresources",
+                 "/usr/share/mfruitos-shell/terminal-dark.xresources",
                  f"{module}/qmldir", f"{module}/libmfruitshell.so", f"{module}/mfruitshell.qmltypes"):
         assert path in files, path
     # The dock's settings are a conffile: a change to them survives an
@@ -394,14 +398,32 @@ def labwc_pid(entry):
     return found[0]
 
 
+def x_display(entry, pid):
+    """The X display labwc listens on for Xwayland, which it starts with the
+    first X11 app: the X socket among its open files. Those are read as the
+    person: root in the container may not look into others' processes."""
+    # find leaves out a file that labwc closes meanwhile, and then fails.
+    found = run("runuser", "-u", entry.pw_name, "--", "find", f"/proc/{pid}/fd", "-lname", "socket:*",
+                "-printf", "%l\\n", check=False)
+    sockets = set(re.findall(r"socket:\[(\d+)\]", found.stdout))
+    assert sockets, found.stderr
+    for line in Path("/proc/net/unix").read_text().splitlines()[1:]:
+        fields = line.split()
+        found = re.fullmatch(r"@?/tmp/\.X11-unix/X(\d+)", fields[7]) if len(fields) > 7 else None
+        if found and fields[6] in sockets:
+            return f":{found.group(1)}"
+    raise AssertionError(f"labwc ({pid}) listens on no X display: is xwayland installed?")
+
+
 def start_shell(entry, runtime, display, status, log_path):
     """mfruit-shell, as its service would run it, with the stand-ins, its
     debug messages, and its Wayland requests in the log. labwc hands its
-    process ID to the service (LABWC_PID), for Dark Mode and Log Out."""
+    process ID to the service (LABWC_PID), for Dark Mode and Log Out, and its
+    X display (DISPLAY), for X11 apps."""
     log = open(log_path, "w")
     process = as_user(entry, runtime, ["mfruit-shell"],
                       {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "1", "QT_QUICK_BACKEND": "software",
-                       "LABWC_PID": labwc_pid(entry),
+                       "LABWC_PID": labwc_pid(entry), "DISPLAY": x_display(entry, labwc_pid(entry)),
                        "QT_LOGGING_RULES": "mfruit.shell.*.debug=true", **status.environment(),
                        **session_bus_environment(runtime)}, log)
     text = lambda: log_path.read_text(errors="replace")  # noqa: E731
@@ -562,35 +584,25 @@ def test_shell_draws_the_desktop(session, shell):
     assert not close_to(beside, TITLE_BAR, 12) and not close_to(beside, PROBE_ICON, 24), beside
 
 
-def test_shell_keeps_the_wallpaper_for_the_splash(session, shell):
-    """Once drawn, the shell keeps a picture of the wallpaper, the size of
-    the screen, in ~/.cache/mfruitos/wallpaper.png: at the next login
-    mfruitos-splash.service shows it with swaybg until the shell draws over
-    it. swaybg draws it here too, as the splash runs it."""
-    entry, runtime, display = session
-    _, log_path = shell
-    picture = Path(entry.pw_dir) / ".cache" / "mfruitos" / "wallpaper.png"
-    assert wait_for(lambda: picture.is_file() and picture.stat().st_size > 0, 10), since(log_path, 0)[-3000:]
-    assert picture.stat().st_uid == entry.pw_uid
-    width, height, kept = read_png(picture)
-    _, _, screen = grim(runtime, display, OUT / "desktop-for-splash.png")
-    assert (width, height) == (len(screen[0]), len(screen))
-    # Beside the dock the desktop shows the wallpaper, as the picture does.
-    dock = dock_height(log_path)
-    x, y = width // 2 - 3 * dock, height - dock // 2
-    assert close_to(kept[y][x], screen[y][x], 3), (kept[y][x], screen[y][x])
-    # swaybg, as the splash runs it, draws the picture on a layer surface.
-    swaybg_log = OUT / "swaybg.log"
-    with open(swaybg_log, "w") as log:
-        swaybg = as_user(entry, runtime, ["swaybg", "--mode", "fill", "--image", str(picture)],
-                         {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "1"}, log)
-        try:
-            assert wait_for(lambda: "wl_surface" in swaybg_log.read_text(errors="replace")
-                            and ".attach(" in swaybg_log.read_text(errors="replace"), 10), swaybg_log.read_text()[-3000:]
-            text = swaybg_log.read_text(errors="replace")
-            assert "get_layer_surface" in text and swaybg.poll() is None, text[-3000:]
-        finally:
-            stop(swaybg)
+def test_preload_covers_what_the_shell_has_open(session, shell):
+    """The files read into memory beside the login screen
+    (mfruitos-preload.service, on from the start) are those the desktop
+    starts from: labwc's program, the shell's module and QML, and most of
+    the libraries either has open (the login screen brings the rest)."""
+    entry, _, _ = session
+    assert Path("/etc/systemd/system/graphical.target.wants/mfruitos-preload.service").is_symlink()
+    listed = {os.path.realpath(line) for line in run("runuser", "-u", "nobody", "--",
+                                                     "/usr/libexec/mfruitos-session/preload", "--list").stdout.splitlines()}
+    for path in ("/usr/bin/labwc", "/usr/lib/qt6/bin/qml", "/usr/share/mfruitos-shell/Main.qml", "/etc/xdg/labwc/rc.xml"):
+        assert os.path.realpath(path) in listed, path
+    open_now = set()
+    for pid in (labwc_pid(entry), shell_pid(entry)):
+        maps = run("runuser", "-u", entry.pw_name, "--", "cat", f"/proc/{pid}/maps").stdout
+        open_now |= set(re.findall(r"\s(/usr/lib/\S+\.so[.\d]*)$", maps, re.M))
+    missing = sorted(open_now - listed)
+    (OUT / "preload-missing.txt").write_text("\n".join(missing) + "\n")
+    assert any(path.endswith("libmfruitshell.so") for path in open_now & listed)
+    assert len(open_now & listed) > 0.5 * len(open_now), missing
 
 
 def home_layouts(log):
@@ -1081,9 +1093,9 @@ def test_control_centre_unblocks_bluetooth_first(session, status, shell, app):
         close_control_centre(session, log_path, start)
 
 
-def gsetting(session, key):
+def gsetting(session, key, schema="org.gnome.desktop.interface"):
     entry, runtime, display = session
-    done = as_person(entry, runtime, display, "gsettings", "get", "org.gnome.desktop.interface", key)
+    done = as_person(entry, runtime, display, "gsettings", "get", schema, key)
     assert done.returncode == 0, done.stderr
     return done.stdout.strip()
 
@@ -1281,6 +1293,13 @@ def test_front_app_name(session, shell, app):
     grim(runtime, display, OUT / "status-bar.png")
 
 
+def keyboard_visible(session):
+    """What squeekboard says on the bus: "b true" or "b false"; nothing when
+    it does not run."""
+    return as_person(*session, "busctl", "--user", "get-property", "sm.puri.OSK0", "/sm/puri/OSK0", "sm.puri.OSK0",
+                     "Visible").stdout.strip()
+
+
 def test_keyboard_button_shows_squeekboard(session, shell, app):
     """The status bar's Keyboard button starts Raspberry Pi's on-screen
     keyboard, squeekboard, and shows it; a second click hides it. The button
@@ -1294,26 +1313,84 @@ def test_keyboard_button_shows_squeekboard(session, shell, app):
     items, height = bar_items(log_path)
     assert "keyboardButton" in items, items
     start = len(log_path.read_text(errors="replace"))
+    click_at(session, middle(items, "keyboardButton"), height // 2)
+    wait_in_log(log_path, start, "keyboard: starting")
+    if not wait_for(lambda: "keyboard: shown" in since(log_path, start), 20):
+        said = [line for line in since(log_path, start).splitlines()
+                if re.search(r"squeekboard|keyboard:|Gtk|GLib|wayland", line, re.I)]
+        pytest.skip("squeekboard did not show on the headless screen: " + " | ".join(said[-8:]))
+    assert keyboard_visible(session) == "b true"
+    time.sleep(1)
+    grim(runtime, display, OUT / "keyboard.png")
+    mark = len(log_path.read_text(errors="replace"))
+    click_at(session, middle(items, "keyboardButton"), height // 2)
+    wait_in_log(log_path, mark, "keyboard: hidden")
+
+
+def test_keyboard_opens_by_itself_only_with_none_connected(session, status, shell, app):
+    """With a keyboard connected (the stand-in's), a text field that is
+    clicked does not bring up squeekboard, and one that the status bar's
+    button brought up stays for the text field. Unplugged, the text field
+    brings it up; plugged in again, it goes. squeekboard follows GNOME's
+    screen-keyboard-enabled, which the shell sets. squeekboard is left
+    running, with a keyboard connected: Settings' text fields, in the tests
+    that follow, must not bring it up either."""
+    entry, runtime, display = session
+    _, log_path = shell
+    size = lambda: len(log_path.read_text(errors="replace"))  # noqa: E731
+    opens_by_itself = lambda: gsetting(session, "screen-keyboard-enabled",  # noqa: E731
+                                       "org.gnome.desktop.a11y.applications")
+    assert wait_for(lambda: opens_by_itself() == "false", 5), opens_by_itself()
+    # Running, but not shown: the button starts it, if no test before did.
+    if keyboard_visible(session) != "b false":
+        items, height = bar_items(log_path)
+        start = size()
+        click_at(session, middle(items, "keyboardButton"), height // 2)
+        wait_in_log(log_path, start, "keyboard: shown", 20)
+        click_at(session, middle(items, "keyboardButton"), height // 2)
+        wait_in_log(log_path, start, "keyboard: hidden")
+    field_log = OUT / "text-field.log"
+    log = open(field_log, "w")
+    field = as_user(entry, runtime, ["python3", "-I", str(TEXT_FIELD)],
+                    {"WAYLAND_DISPLAY": display, "GDK_BACKEND": "wayland", **session_bus_environment(runtime)}, log)
     try:
-        click_at(session, middle(items, "keyboardButton"), height // 2)
-        wait_in_log(log_path, start, "keyboard: starting")
-        if not wait_for(lambda: "keyboard: shown" in since(log_path, start), 20):
-            said = [line for line in since(log_path, start).splitlines()
-                    if re.search(r"squeekboard|keyboard:|Gtk|GLib|wayland", line, re.I)]
-            pytest.skip("squeekboard did not show on the headless screen: " + " | ".join(said[-8:]))
-        visible = as_person(entry, runtime, display, "busctl", "--user", "get-property", "sm.puri.OSK0",
-                            "/sm/puri/OSK0", "sm.puri.OSK0", "Visible")
-        assert visible.stdout.strip() == "b true", (visible.stdout, visible.stderr)
+        assert wait_for(lambda: "FIELD shown" in field_log.read_text(errors="replace"), 20), field_log.read_text()
         time.sleep(1)
-        grim(runtime, display, OUT / "keyboard.png")
-        mark = len(log_path.read_text(errors="replace"))
+        click_at(session, 640, 400)
+        time.sleep(2)
+        assert keyboard_visible(session) == "b false"
+        start = size()
+        status.unplug_keyboard()
+        wait_in_log(log_path, start, "keyboard: opens by itself")
+        assert wait_for(lambda: opens_by_itself() == "true", 5), opens_by_itself()
+        by_itself = wait_for(lambda: "keyboard: shown" in since(log_path, start), 10)
+        if by_itself:
+            time.sleep(1)
+            grim(runtime, display, OUT / "keyboard-text-field.png")
+        start = size()
+        status.plug_in_keyboard()
+        wait_in_log(log_path, start, "keyboard: opens with the button only")
+        assert wait_for(lambda: opens_by_itself() == "false", 5), opens_by_itself()
+        assert wait_for(lambda: keyboard_visible(session) == "b false", 5)
+        if not by_itself:
+            pytest.skip("the text field did not reach squeekboard on the headless screen: "
+                        + field_log.read_text(errors="replace")[-600:])
+        # From the button: it stays when the text field is entered.
+        items, height = bar_items(log_path)
+        start = size()
         click_at(session, middle(items, "keyboardButton"), height // 2)
-        wait_in_log(log_path, mark, "keyboard: hidden")
+        wait_in_log(log_path, start, "keyboard: shown")
+        assert opens_by_itself() == "true"
+        click_at(session, 640, 200)
+        time.sleep(2)
+        assert keyboard_visible(session) == "b true"
+        click_at(session, middle(items, "keyboardButton"), height // 2)
+        wait_in_log(log_path, start, "keyboard: hidden")
+        assert wait_for(lambda: opens_by_itself() == "false", 5), opens_by_itself()
     finally:
-        mark = len(log_path.read_text(errors="replace"))
-        stopped = run("pkill", "-u", PERSON, "-x", "squeekboard", check=False)
-    assert stopped.returncode == 0, "squeekboard was not running"
-    wait_in_log(log_path, mark, "keyboard: gone")
+        status.plug_in_keyboard()
+        stop(field)
+        log.close()
 
 
 def wlr_randr(session, *args):
@@ -1380,6 +1457,44 @@ def test_everyday_apps_are_there_and_start(session, shell, app):
         run("pkill", "-u", PERSON, "-x", "pcmanfm", check=False)
     # Closed, it leaves the dock.
     assert wait_for(lambda: not re.search(r"pcmanfm\.desktop \[running",
+                                          since(log_path, mark).rsplit("dock: ", 1)[-1]), 10), \
+        since(log_path, mark)[-4000:]
+
+
+def test_processing_has_a_place_of_its_own(session, shell):
+    """htop runs in a terminal, whose window would show in the dock as the
+    terminal. The shell opens it with the app's name as its title and knows
+    it by that, so it is Processing there, as on the home screen, and never
+    the terminal, not even at first."""
+    entry, runtime, display = session
+    _, log_path = shell
+    mark = len(log_path.read_text(errors="replace"))
+    try:
+        call_shell(session, "ToggleSearch")
+        wait_in_log(log_path, mark, "search: shown in")
+        typed = as_person(entry, runtime, display, "wtype", "processing")
+        assert typed.returncode == 0, typed.stderr
+        wait_in_log(log_path, mark, 'search: "processing" -> ')
+        entered = as_person(entry, runtime, display, "wtype", "-k", "Return")
+        assert entered.returncode == 0, entered.stderr
+        wait_in_log(log_path, mark, "search: started htop.desktop")
+        assert wait_for(lambda: re.search(r"dock: .*htop\.desktop \[running 1 window\(s\)",
+                                          since(log_path, mark)), 30), since(log_path, mark)[-4000:]
+        time.sleep(1)
+        grim(runtime, display, OUT / "processing.png")
+        docks = re.findall(r"dock: .*", since(log_path, mark))
+        assert not [line for line in docks if re.search(r"(xterm|zutty)\S*\.desktop \[[^]]*running", line)], docks
+        assert "status bar: front app Processing" in since(log_path, mark)
+        # Light or dark, as the shell is: xterm has the file in its environment.
+        pid = run("pgrep", "-u", PERSON, "-x", "htop").stdout.split()[0]
+        # Read as the person: root in the container may not.
+        environment = run("runuser", "-u", PERSON, "--", "cat", f"/proc/{pid}/environ").stdout.split("\0")
+        colours = [e for e in environment if e.startswith("XENVIRONMENT=")]
+        assert colours == ["XENVIRONMENT=/usr/share/mfruitos-shell/terminal-light.xresources"], colours
+        assert Path(colours[0].split("=", 1)[1]).is_file()
+    finally:
+        run("pkill", "-u", PERSON, "-x", "htop", check=False)
+    assert wait_for(lambda: not re.search(r"htop\.desktop \[running",
                                           since(log_path, mark).rsplit("dock: ", 1)[-1]), 10), \
         since(log_path, mark)[-4000:]
 
@@ -1693,6 +1808,29 @@ def test_gtk_apps_get_the_mfruit_theme_by_default(session):
     for part in ("button", "switch", "check", "scale", "row"):
         assert values[part] == "#b94d00", (part, values)
     assert css_errors(output) == [], output
+
+
+def test_the_file_manager_gets_the_shells_look(session):
+    """With the packages' own files, and Debian's GTK and Adwaita icons:
+    PCManFM's window, put together from its widgets' names, has the bar's
+    grey, and pictures in its toolbar in the label's colour (New Folder's
+    comes from the Adwaita icon theme)."""
+    entry, runtime, display = session
+    env = {"PATH": "/usr/bin:/bin", "HOME": entry.pw_dir, "XDG_RUNTIME_DIR": str(runtime),
+           "WAYLAND_DISPLAY": display}
+    result = run("runuser", "-u", entry.pw_name, "--", "env", "-i", *(f"{k}={v}" for k, v in env.items()),
+                 "python3", "-I", str(FILE_MANAGER_PROBE), check=False)
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert css_errors(output) == [], output
+    [probe] = [json.loads(line[6:]) for line in output.splitlines() if line.startswith("PROBE ")]
+    window = probe["pcmanfm"]
+    for part in ("menubar", "toolbar", "sidePane", "statusbar"):
+        assert tuple(round(c * 255) for c in window[part][:3]) == TITLE_BAR, (part, window[part])
+    for button in ("home", "newFolder"):
+        assert "#141312" in window[button], (button, window[button])
+    assert Path("/usr/lib/environment.d/60-mfruitos-desktop.conf").is_file()
+    assert Path("/usr/share/mfruitos/xdg/pcmanfm/default/pcmanfm.conf").is_file()
 
 
 def test_qt_apps_get_the_accent_through_gtk(session):

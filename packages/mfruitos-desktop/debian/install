@@ -2,3 +2,6 @@ NetworkManager/mfruitos-wifi-powersave.conf usr/lib/NetworkManager/conf.d/
 applications/pcmanfm-desktop-pref.desktop usr/share/mfruitos/applications/
 applications/htop.desktop usr/share/mfruitos/applications/
 applications/zutty.desktop usr/share/mfruitos/applications/
+thonny/mfruit_dark_mode.py usr/lib/python3/dist-packages/thonnycontrib/
+environment/60-mfruitos-desktop.conf usr/lib/environment.d/
+xdg/pcmanfm/default/pcmanfm.conf usr/share/mfruitos/xdg/pcmanfm/default/

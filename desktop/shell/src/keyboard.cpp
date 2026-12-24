@@ -1,5 +1,10 @@
-#include "keyboard.h"
+// GLib's headers first: they use "signals" as a name, which Qt's headers make
+// a keyword.
+#include <gio/gio.h>
+
 #include "apps.h"
+#include "keyboard.h"
+#include "keyboarddevices.h"
 #include "logging.h"
 
 #include <QDBusConnection>
@@ -13,6 +18,7 @@
 #include <QFileSystemWatcher>
 #include <QProcess>
 #include <QRandomGenerator>
+#include <QTimer>
 
 using namespace Qt::StringLiterals;
 
@@ -21,6 +27,11 @@ const QString service = u"sm.puri.OSK0"_s;
 const QString path = u"/sm/puri/OSK0"_s;
 const QString interface = u"sm.puri.OSK0"_s;
 const QString properties = u"org.freedesktop.DBus.Properties"_s;
+// Whether squeekboard opens by itself for a text field.
+const char *schemaId = "org.gnome.desktop.a11y.applications";
+const char *opensByItself = "screen-keyboard-enabled";
+constexpr int graceMs = 5000;
+constexpr int startMs = 15000;
 
 // The tests point these at made-up files.
 QString setting(const char *name, const QString &otherwise)
@@ -34,6 +45,21 @@ bool executable(const QString &file)
     const QFileInfo info(file);
     return info.isFile() && info.isExecutable();
 }
+
+GSettings *newSettings()
+{
+    // GSettings aborts on a schema it does not have: look first.
+    GSettingsSchemaSource *source = g_settings_schema_source_get_default();
+    GSettingsSchema *schema = source ? g_settings_schema_source_lookup(source, schemaId, TRUE) : nullptr;
+    const bool usable = schema && g_settings_schema_has_key(schema, opensByItself);
+    if (schema)
+        g_settings_schema_unref(schema);
+    if (usable)
+        return g_settings_new(schemaId);
+    qCWarning(lcControl) << "no GSettings schema" << schemaId
+                         << "(gsettings-desktop-schemas): the on-screen keyboard does not follow the keyboards";
+    return nullptr;
+}
 } // namespace
 
 Keyboard::Keyboard(QObject *parent)
@@ -44,7 +70,24 @@ Keyboard::Keyboard(QObject *parent)
     , m_watcher(new QDBusServiceWatcher(service, QDBusConnection::sessionBus(),
                                         QDBusServiceWatcher::WatchForOwnerChange, this))
     , m_files(new QFileSystemWatcher(this))
+    , m_devices(new KeyboardDevices(this))
+    , m_grace(new QTimer(this))
+    , m_starting(new QTimer(this))
+    , m_settings(newSettings())
 {
+    connect(m_devices, &KeyboardDevices::connectedChanged, this, &Keyboard::keyboardsChanged);
+    bool given = false;
+    const int grace = qEnvironmentVariableIntValue("MFRUIT_SHELL_OSK_GRACE", &given);
+    m_grace->setSingleShot(true);
+    connect(m_grace, &QTimer::timeout, this, &Keyboard::getReady);
+    m_grace->start(given ? grace : graceMs);
+    m_starting->setSingleShot(true);
+    m_starting->setInterval(startMs);
+    connect(m_starting, &QTimer::timeout, this, [this] {
+        qCWarning(lcControl) << "the keyboard did not come up";
+        m_showWhenRunning = false;
+        setAsked(false);
+    });
     connect(m_watcher, &QDBusServiceWatcher::serviceOwnerChanged, this, &Keyboard::ownerChanged);
     QDBusConnection::sessionBus().connect(service, path, properties, u"PropertiesChanged"_s, this,
                                           SLOT(propertiesChanged(QString, QVariantMap, QStringList)));
@@ -68,6 +111,12 @@ Keyboard::Keyboard(QObject *parent)
     });
 }
 
+Keyboard::~Keyboard()
+{
+    if (m_settings)
+        g_object_unref(m_settings);
+}
+
 QStringList Keyboard::startCommand(const QString &sbout, const QString &squeekboard)
 {
     if (executable(sbout))
@@ -84,7 +133,45 @@ void Keyboard::recheck()
         return;
     m_available = available;
     qCDebug(lcControl) << "keyboard:" << (available ? "available" : "unavailable");
+    applyRule();
+    getReady();
     Q_EMIT changed();
+}
+
+void Keyboard::applyRule()
+{
+    // Turned off with raspi-config: the setting is not the shell's to change.
+    if (!m_settings || !m_available)
+        return;
+    auto *settings = static_cast<GSettings *>(m_settings);
+    const bool on = m_asked || !m_devices->connected();
+    if (bool(g_settings_get_boolean(settings, opensByItself)) == on)
+        return;
+    g_settings_set_boolean(settings, opensByItself, on);
+    qCDebug(lcControl) << "keyboard:" << (on ? "opens by itself" : "opens with the button only");
+}
+
+void Keyboard::setAsked(bool asked)
+{
+    m_asked = asked;
+    applyRule();
+}
+
+void Keyboard::keyboardsChanged()
+{
+    applyRule();
+    if (!m_devices->connected())
+        getReady();
+    else if (m_visible && m_asked)
+        setVisible(false);
+    // One that opened by itself goes with the setting. Told to hide as well,
+    // it would not come back for the same text field once unplugged.
+}
+
+void Keyboard::getReady()
+{
+    if (m_available && !m_running && !m_devices->connected() && !m_grace->isActive() && !m_starting->isActive())
+        start(false);
 }
 
 void Keyboard::ownerChanged(const QString &name, const QString &, const QString &newOwner)
@@ -96,8 +183,11 @@ void Keyboard::ownerChanged(const QString &name, const QString &, const QString 
         return;
     m_running = running;
     qCDebug(lcControl) << "keyboard:" << (running ? "running" : "gone");
-    if (!running)
+    m_starting->stop();
+    if (!running) {
         m_visible = false;
+        setAsked(false);
+    }
     Q_EMIT changed();
     if (!running)
         return;
@@ -128,6 +218,8 @@ void Keyboard::visibleRead(bool visible)
         return;
     m_visible = visible;
     qCDebug(lcControl) << "keyboard:" << (visible ? "shown" : "hidden");
+    if (!visible)
+        setAsked(false);
     Q_EMIT changed();
 }
 
@@ -145,29 +237,51 @@ void Keyboard::propertiesChanged(const QString &changedInterface, const QVariant
 void Keyboard::setVisible(bool visible)
 {
     qCDebug(lcControl) << "control centre: keyboard" << (visible ? "show" : "hide");
+    if (!QDBusConnection::sessionBus().isConnected()) {
+        // No answer would ever come: refused, after this call returns, as a
+        // reply would be.
+        QMetaObject::invokeMethod(this, [this] { refused(u"no session bus"_s); }, Qt::QueuedConnection);
+        return;
+    }
     QDBusMessage message = QDBusMessage::createMethodCall(service, path, interface, u"SetVisible"_s);
     message << visible;
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [watcher] {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
         watcher->deleteLater();
         const QDBusPendingReply<> reply = *watcher;
         if (reply.isError())
-            qCWarning(lcControl).noquote() << "the keyboard refused - " << reply.error().message();
+            refused(reply.error().message());
     });
+}
+
+void Keyboard::refused(const QString &why)
+{
+    qCWarning(lcControl).noquote() << "the keyboard refused -" << why;
+    if (!m_visible)
+        setAsked(false);
 }
 
 void Keyboard::toggle()
 {
     recheck();
     if (m_running) {
-        setVisible(!m_visible);
+        const bool show = !m_visible;
+        if (show)
+            setAsked(true);
+        setVisible(show);
+        return;
+    }
+    if (m_starting->isActive()) {
+        // On its way, to be ready or from an earlier press.
+        m_showWhenRunning = true;
+        setAsked(true);
         return;
     }
     if (m_available)
-        start();
+        start(true);
 }
 
-void Keyboard::start()
+void Keyboard::start(bool show)
 {
     const QStringList argv = startCommand(m_sbout, m_squeekboard);
     if (argv.isEmpty())
@@ -180,11 +294,12 @@ void Keyboard::start()
     process.setStandardInputFile(QProcess::nullDevice());
     process.setProcessEnvironment(Apps::appEnvironment(QProcessEnvironment::systemEnvironment()));
     process.setWorkingDirectory(QDir::homePath());
-    m_showWhenRunning = true;
     if (!process.startDetached()) {
-        m_showWhenRunning = false;
         qCWarning(lcControl).noquote() << "cannot start the keyboard -" << process.errorString();
         return;
     }
     qCDebug(lcControl).noquote() << "keyboard: starting" << command.join(u' ');
+    m_starting->start();
+    m_showWhenRunning = show;
+    setAsked(show);
 }

@@ -5,7 +5,8 @@ templates), and a made-up hardware monitor with a low-voltage alarm.
 The test sets the values, the shell logs what it shows (the debug messages
 of mfruit.shell.status), and the test changes the values to see the shell
 follow the signals. A plain file plays /dev/rfkill, to see what Control
-Centre writes to it.
+Centre writes to it. A folder plays udev, with a file for each keyboard
+connected: one at first.
 """
 
 import os
@@ -45,6 +46,7 @@ class StatusMocks:
         self.processes = []
         self.hwmon = self.folder / "hwmon"
         self.rfkill = self.folder / "rfkill"
+        self.keyboards = self.folder / "keyboards"
 
     # The bus and the services ----------------------------------------------
 
@@ -66,6 +68,8 @@ class StatusMocks:
         # The shell writes to it as the person.
         self.rfkill.write_bytes(b"")
         os.chmod(self.rfkill, 0o666)
+        self.keyboards.mkdir(exist_ok=True)
+        self.plug_in_keyboard()
         return self
 
     def stop(self):
@@ -79,7 +83,13 @@ class StatusMocks:
     def environment(self):
         """What the shell needs to see the stand-ins."""
         return {"DBUS_SYSTEM_BUS_ADDRESS": self.address, "MFRUIT_SHELL_HWMON": str(self.hwmon),
-                "MFRUIT_RFKILL_DEVICE": str(self.rfkill)}
+                "MFRUIT_RFKILL_DEVICE": str(self.rfkill), "MFRUIT_SHELL_KEYBOARDS": str(self.keyboards)}
+
+    def plug_in_keyboard(self):
+        (self.keyboards / "usb").touch()
+
+    def unplug_keyboard(self):
+        (self.keyboards / "usb").unlink(missing_ok=True)
 
     def _spawn(self, argv, log=None):
         env = dict(os.environ, DBUS_SYSTEM_BUS_ADDRESS=self.address)

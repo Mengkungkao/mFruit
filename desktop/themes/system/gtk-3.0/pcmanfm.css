@@ -1,0 +1,160 @@
+/* The file manager, PCManFM: its window laid out as the shell's panels are.
+   A plain bar with quiet, one-colour icons, a side pane in the bar's grey
+   with no frames round it, and the files on a clear page. gtk.css imports
+   this after mfruit.css. The names are PCManFM's own (#menubar, #toolbar,
+   #exo-icon-view), so other apps keep their look. The size and the colours
+   are the theme's: what the buttons do and which there are is PCManFM's. */
+
+menubar#menubar {
+  background-color: @mfruit_bar;
+  box-shadow: none;
+  padding: 2px 6px;
+}
+
+menubar#menubar > menuitem {
+  min-height: 20px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  color: @mfruit_secondary_label;
+}
+
+menubar#menubar > menuitem:hover {
+  color: @mfruit_label;
+  background-color: @mfruit_hover;
+  box-shadow: none;
+}
+
+toolbar#toolbar {
+  padding: 4px 10px 8px;
+  border-style: solid;
+  border-width: 0 0 1px;
+  border-color: @mfruit_separator;
+  background-color: @mfruit_bar;
+  background-image: none;
+  -gtk-icon-style: symbolic;
+}
+
+toolbar#toolbar button {
+  min-width: 26px;
+  min-height: 26px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  color: @mfruit_label;
+}
+
+toolbar#toolbar button.flat:hover {
+  background-image: none;
+  background-color: @mfruit_hover;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+toolbar#toolbar button.flat:active,
+toolbar#toolbar button.flat:checked {
+  color: @mfruit_accent;
+  background-image: none;
+  background-color: @mfruit_hover;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+toolbar#toolbar button:disabled {
+  color: alpha(@mfruit_label, 0.3);
+}
+
+/* PCManFM gives New Folder no picture. */
+toolbar#toolbar toolbutton#CrNewFolder > button {
+  background-image: -gtk-icontheme("folder-new-symbolic");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 24px 24px;
+}
+
+toolbar#toolbar separator {
+  background: none;
+  min-width: 10px;
+}
+
+toolbar#toolbar entry {
+  min-height: 28px;
+  margin: 0 2px 0 8px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border-color: transparent;
+  background-color: @mfruit_hover;
+  box-shadow: none;
+}
+
+toolbar#toolbar entry:focus {
+  border-color: @mfruit_accent;
+  background-color: @mfruit_page;
+  box-shadow: 0 0 0 2px @mfruit_selection;
+}
+
+/* The side pane: the places over the folders */
+toolbar#toolbar ~ notebook > stack > paned > box.vertical,
+toolbar#toolbar ~ notebook > stack > paned > box.vertical > scrolledwindow,
+toolbar#toolbar ~ notebook > stack > paned > box.vertical treeview.view {
+  background-color: @mfruit_bar;
+}
+
+toolbar#toolbar ~ notebook > stack > paned > box.vertical > scrolledwindow.frame,
+toolbar#toolbar ~ notebook > stack > paned > box.horizontal > scrolledwindow.frame {
+  border-style: none;
+}
+
+toolbar#toolbar ~ notebook > stack > paned > box.vertical {
+  padding: 8px;
+}
+
+toolbar#toolbar ~ notebook > stack > paned > box.vertical treeview.view {
+  padding: 3px 4px;
+  color: @mfruit_label;
+}
+
+toolbar#toolbar ~ notebook > stack > paned > box.vertical treeview.view:hover {
+  background-color: alpha(@mfruit_label, 0.04);
+}
+
+toolbar#toolbar ~ notebook > stack > paned > box.vertical treeview.view:selected,
+toolbar#toolbar ~ notebook > stack > paned > box.vertical treeview.view:selected:focus {
+  color: @mfruit_label;
+  background-color: @mfruit_selection;
+  border-radius: 7px;
+}
+
+toolbar#toolbar ~ notebook > stack > paned > box.vertical treeview.view.separator {
+  color: @mfruit_separator;
+}
+
+toolbar#toolbar ~ notebook > stack > paned > separator {
+  min-width: 1px;
+  background-color: @mfruit_separator;
+  background-image: none;
+}
+
+/* The files, as icons and as a list */
+#exo-icon-view {
+  background-color: @mfruit_page;
+}
+
+#exo-icon-view:selected {
+  color: @mfruit_accent_label;
+  background-color: @mfruit_accent;
+  border-radius: 6px;
+}
+
+toolbar#toolbar ~ notebook > stack > paned > box.horizontal treeview.view {
+  padding: 3px 6px;
+}
+
+/* How many, and how much room. GtkStatusbar keeps a margin round itself,
+   which would show the window's own colour: it is drawn over. */
+toolbar#toolbar ~ statusbar {
+  margin: -6px -10px;
+  padding: 5px 16px;
+  border-top: 1px solid @mfruit_separator;
+  background-color: @mfruit_bar;
+  color: @mfruit_secondary_label;
+  font-size: 90%;
+}

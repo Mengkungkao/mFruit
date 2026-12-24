@@ -11,6 +11,7 @@ from qmltools import tagged
 
 REPO = Path(__file__).resolve().parent.parent
 GTK_PROBE = REPO / "tests" / "gtk" / "gtk-probe.py"
+FILE_MANAGER_PROBE = REPO / "tests" / "gtk" / "file-manager-probe.py"
 PALETTE_PROBE = REPO / "tests" / "qml" / "palette-probe.qml"
 SYSTEM_THEMES = REPO / "desktop" / "themes" / "system"
 GENERATE = SYSTEM_THEMES / "generate.py"
@@ -47,6 +48,18 @@ def gtk_probe(env, picture, theme=None):
     if theme:
         env["GTK_THEME"] = theme
     result = subprocess.run([sys.executable, "-I", str(GTK_PROBE), str(picture)], env=env,
+                            capture_output=True, text=True, timeout=60)
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    [probe] = tagged(output, "PROBE")
+    return probe, output
+
+
+def file_manager_probe(env, theme):
+    """The style GTK 3 gives the parts of PCManFM's window, and the same
+    parts in a window that is not PCManFM's."""
+    env = dict(env, GDK_BACKEND="wayland", GTK_THEME=theme)
+    result = subprocess.run([sys.executable, "-I", str(FILE_MANAGER_PROBE)], env=env,
                             capture_output=True, text=True, timeout=60)
     output = result.stdout + result.stderr
     assert result.returncode == 0, output

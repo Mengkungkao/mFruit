@@ -7,7 +7,8 @@
 //
 // The tiles follow the shell's sources and ask them for changes: Wi-Fi
 // (NetworkManager), Bluetooth (BlueZ), Dark Mode (Appearance), Do Not
-// Disturb (Notifications), the volume (Volume), and Log Out, Restart and
+// Disturb (Notifications), the screen's brightness when it has a backlight
+// (Brightness), the volume and mute (Volume), and Log Out, Restart and
 // Shut Down (SessionControl), which ask first.
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -29,6 +30,8 @@ ShellWindow {
             return;
         askedAt = Date.now();
         opened = true;
+        // A screen with a backlight may have come or gone since.
+        Brightness.rescan();
         visible = true;
         panel.focusFirst();
     }
@@ -129,6 +132,8 @@ ShellWindow {
         volumeAvailable: Volume.available
         volume: Volume.volume
         muted: Volume.muted
+        brightnessAvailable: Brightness.available
+        brightness: Brightness.brightness
         canLogOut: SessionControl.canLogOut
         canReboot: SessionControl.canReboot
         canPowerOff: SessionControl.canPowerOff
@@ -141,6 +146,7 @@ ShellWindow {
             Notifications.doNotDisturb = on;
         }
         onVolumeMoved: volume => Volume.setVolume(volume)
+        onBrightnessMoved: brightness => Brightness.setBrightness(brightness)
         onMuteRequested: muted => Volume.setMuted(muted)
         onLogOutRequested: root.ask("logOut")
         onRestartRequested: root.ask("restart")

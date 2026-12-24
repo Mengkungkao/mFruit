@@ -94,7 +94,7 @@ ShellWindow {
         spacing: Theme.space.xs
 
         Glyph {
-            name: "moon"
+            name: "bellSlash"
             size: root.glyphSize
             color: Theme.color.label
             visible: Notifications.doNotDisturb

@@ -3,10 +3,7 @@
 // the size the compositor gave it. Qt's own frameSwapped comes on the render
 // thread, where QML must not run, and for every frame.
 //
-//     FirstFrame { window: background; onDrawn: Splash.end() }
-//
-// grabToImage is no sign of it: Qt grabs an item of a window that has not
-// been shown yet, at whatever size it has then.
+//     FirstFrame { id: firstFrame; window: background }
 #pragma once
 
 #include <QMetaObject>

@@ -126,7 +126,8 @@ def test_packages_are_installed():
 def test_session_files():
     files = files_of("mfruitos-session")
     for path in ("/usr/bin/mfruitos-session", "/usr/share/wayland-sessions/mfruitos.desktop",
-                 "/usr/lib/systemd/user/mfruitos-session.target", "/usr/lib/systemd/user/mfruitos-splash.service",
+                 "/usr/lib/systemd/user/mfruitos-session.target", "/usr/lib/systemd/system/mfruitos-preload.service",
+                 "/usr/libexec/mfruitos-session/preload",
                  "/usr/share/man/man1/mfruitos-session.1.gz",
                  *(f"/etc/xdg/labwc/{name}" for name in ("rc.xml", "menu.xml", "environment", "autostart",
                                                           "shutdown"))):
@@ -567,35 +568,25 @@ def test_shell_draws_the_desktop(session, shell):
     assert not close_to(beside, TITLE_BAR, 12) and not close_to(beside, PROBE_ICON, 24), beside
 
 
-def test_shell_keeps_the_wallpaper_for_the_splash(session, shell):
-    """Once drawn, the shell keeps a picture of the wallpaper, the size of
-    the screen, in ~/.cache/mfruitos/wallpaper.png: at the next login
-    mfruitos-splash.service shows it with swaybg until the shell draws over
-    it. swaybg draws it here too, as the splash runs it."""
-    entry, runtime, display = session
-    _, log_path = shell
-    picture = Path(entry.pw_dir) / ".cache" / "mfruitos" / "wallpaper.png"
-    assert wait_for(lambda: picture.is_file() and picture.stat().st_size > 0, 10), since(log_path, 0)[-3000:]
-    assert picture.stat().st_uid == entry.pw_uid
-    width, height, kept = read_png(picture)
-    _, _, screen = grim(runtime, display, OUT / "desktop-for-splash.png")
-    assert (width, height) == (len(screen[0]), len(screen))
-    # Beside the dock the desktop shows the wallpaper, as the picture does.
-    dock = dock_height(log_path)
-    x, y = width // 2 - 3 * dock, height - dock // 2
-    assert close_to(kept[y][x], screen[y][x], 3), (kept[y][x], screen[y][x])
-    # swaybg, as the splash runs it, draws the picture on a layer surface.
-    swaybg_log = OUT / "swaybg.log"
-    with open(swaybg_log, "w") as log:
-        swaybg = as_user(entry, runtime, ["swaybg", "--mode", "fill", "--image", str(picture)],
-                         {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "1"}, log)
-        try:
-            assert wait_for(lambda: "wl_surface" in swaybg_log.read_text(errors="replace")
-                            and ".attach(" in swaybg_log.read_text(errors="replace"), 10), swaybg_log.read_text()[-3000:]
-            text = swaybg_log.read_text(errors="replace")
-            assert "get_layer_surface" in text and swaybg.poll() is None, text[-3000:]
-        finally:
-            stop(swaybg)
+def test_preload_covers_what_the_shell_has_open(session, shell):
+    """The files read into memory beside the login screen
+    (mfruitos-preload.service, on from the start) are those the desktop
+    starts from: labwc's program, the shell's module and QML, and most of
+    the libraries either has open (the login screen brings the rest)."""
+    entry, _, _ = session
+    assert Path("/etc/systemd/system/graphical.target.wants/mfruitos-preload.service").is_symlink()
+    listed = {os.path.realpath(line) for line in run("runuser", "-u", "nobody", "--",
+                                                     "/usr/libexec/mfruitos-session/preload", "--list").stdout.splitlines()}
+    for path in ("/usr/bin/labwc", "/usr/lib/qt6/bin/qml", "/usr/share/mfruitos-shell/Main.qml", "/etc/xdg/labwc/rc.xml"):
+        assert os.path.realpath(path) in listed, path
+    open_now = set()
+    for pid in (labwc_pid(entry), shell_pid(entry)):
+        maps = run("runuser", "-u", entry.pw_name, "--", "cat", f"/proc/{pid}/maps").stdout
+        open_now |= set(re.findall(r"\s(/usr/lib/\S+\.so[.\d]*)$", maps, re.M))
+    missing = sorted(open_now - listed)
+    (OUT / "preload-missing.txt").write_text("\n".join(missing) + "\n")
+    assert any(path.endswith("libmfruitshell.so") for path in open_now & listed)
+    assert len(open_now & listed) > 0.5 * len(open_now), missing
 
 
 def home_layouts(log):

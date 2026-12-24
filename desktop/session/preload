@@ -1,0 +1,68 @@
+#!/bin/sh
+# Reads the files the desktop starts from, so that they are in memory by the
+# time someone has logged in. From an SD card labwc and the shell take about
+# twice as long the first time after the computer starts. Nothing is kept or
+# changed: the kernel holds what has been read for as long as it has memory
+# to spare. mfruitos-preload.service runs it beside the login screen.
+#
+# --list prints the files and reads none. MFRUITOS_PRELOAD_ROOT looks for
+# them under another directory, for tests.
+set -u
+
+root=${MFRUITOS_PRELOAD_ROOT:-}
+
+# What of these is a file.
+files() {
+	for file; do
+		if [ -f "$file" ]; then printf '%s\n' "$file"; fi
+	done
+}
+
+# The programs of the session, and what the shell loads as it starts: Qt's
+# qml tool, the shell's own module, and the parts of Qt for its windows and
+# pictures. The rest of Qt is in memory from the login screen.
+programs() {
+	files "$root"/usr/bin/labwc "$root"/usr/bin/systemctl \
+		"$root"/usr/bin/pipewire "$root"/usr/bin/wireplumber \
+		"$root"/usr/lib/qt6/bin/qml \
+		"$root"/usr/lib/*/qt6/qml/MFruit/Shell/*.so \
+		"$root"/usr/lib/*/qt6/qml/org/kde/layershell/*.so \
+		"$root"/usr/lib/*/qt6/plugins/wayland-shell-integration/*.so \
+		"$root"/usr/lib/*/qt6/plugins/wayland-graphics-integration-client/*.so \
+		"$root"/usr/lib/*/qt6/plugins/iconengines/*.so \
+		"$root"/usr/lib/*/qt6/plugins/imageformats/*.so
+}
+
+# The libraries of the programs named on standard input.
+libraries() {
+	while IFS= read -r program; do
+		ldd "$program" 2>/dev/null
+	done | sed -n 's|.* => \(/[^ ]*\) .*|\1|p'
+}
+
+# The installed apps' icons, in every size: the shell picks one of them. The
+# search goes through the icon folders, as the shell's own does, so those
+# are in memory too.
+icons() {
+	ICONS=$(find "$root"/usr/share/applications -name '*.desktop' -exec sed -n 's/^Icon=//p' {} + 2>/dev/null)
+	export ICONS
+	find "$root"/usr/share/icons "$root"/usr/share/pixmaps \( -type f -o -type l \) 2>/dev/null |
+		awk 'BEGIN { count = split(ENVIRON["ICONS"], names, "\n"); for (i = 1; i <= count; i++) wanted[names[i]] }
+			{ name = $0; sub(/.*\//, "", name); sub(/\.(png|svg|xpm)$/, "", name); if (name in wanted) print }'
+}
+
+list() {
+	programs
+	programs | libraries
+	find "$root"/usr/share/mfruitos-shell "$root"/etc/xdg/labwc "$root"/etc/xdg/mfruitos \
+		"$root"/usr/lib/*/qt6/qml/MFruit "$root"/usr/share/themes/mFruit "$root"/usr/share/themes/mFruit-Dark \
+		"$root"/usr/share/applications -type f 2>/dev/null
+	icons
+}
+
+if [ "${1:-}" = --list ]; then
+	list | awk '!seen[$0]++'
+	exit 0
+fi
+list | awk '!seen[$0]++' | xargs -r -d '\n' cat >/dev/null 2>&1
+exit 0

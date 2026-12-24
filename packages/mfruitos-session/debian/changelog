@@ -1,3 +1,15 @@
+mfruitos-session (0.8) trixie; urgency=medium
+
+  * mfruitos-preload.service: beside the login screen, reads the files the
+    desktop starts from into memory, idle for the processor and the card and
+    without rights, so the first login after the computer starts is as quick
+    as a later one.
+  * Drops mfruitos-splash.service and swaybg, which showed the wallpaper on
+    its own until the shell drew: the shell now brings the whole desktop in
+    at once.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 14:15:00 +1100
+
 mfruitos-session (0.7) trixie; urgency=medium
 
   * mfruitos-session.target wants app-squeekboard@autostart.service: the

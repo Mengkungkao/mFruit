@@ -149,25 +149,6 @@ def test_shell_surfaces_are_layer_surfaces():
     assert "LayerShell.Window.keyboardInteractivity: keyboard" in window
 
 
-def test_bar_dock_and_home_screen_come_in_together():
-    # One Entrance per screen moves all three (tst_entrance); it starts once
-    # each surface has drawn and the icons have their pictures.
-    main = (SHELL / "Main.qml").read_text()
-    ready = main.split("ready: ", 1)[1].split("onDoneChanged", 1)[0]
-    assert re.findall(r"perScreen\.(\w+\.\w+)", ready) == ["background.drawn", "statusBar.drawn", "dock.drawn",
-                                                           "background.loaded", "dock.loaded"]
-    for qml in ("Background.qml", "StatusBar.qml", "Dock.qml"):
-        text = (SHELL / qml).read_text()
-        assert "required property Entrance entrance" in text and "opacity: root.entrance.opacity" in text, qml
-        assert "FirstFrame {" in text, qml
-    assert main.count("entrance: perScreen.entrance") == 3
-    # The bar's window keeps its room from the start: only what is on it moves.
-    assert "y: (root.entrance.place - 1) * height" in (SHELL / "StatusBar.qml").read_text()
-    # The wallpaper is kept for the next session once nothing moves: the grab
-    # would hold up the frames.
-    assert "root.drawn && root.entrance.done" in (SHELL / "Background.qml").read_text()
-
-
 def test_keys_call_the_shells_service():
     # labwc's keybinds (mfruitos-session) name the service, object, interface
     # and method that ShellService exports.
@@ -268,6 +249,36 @@ def test_apps_get_the_sessions_qt_settings_back():
     code = (SHELL / "src" / "apps.cpp").read_text()
     assert 'u"MFRUIT_SESSION_"_s + name' in code
     assert '{u"QT_QPA_PLATFORM"_s, u"QT_QPA_PLATFORMTHEME"_s}' in code
+
+
+def test_the_desktop_comes_in_as_one():
+    # One Entrance per screen, for all three surfaces (tst_entrance); it
+    # starts once each has drawn and the icons have their pictures.
+    main = (SHELL / "Main.qml").read_text()
+    ready = main.split("ready: ", 1)[1].split("onDoneChanged", 1)[0]
+    assert re.findall(r"perScreen\.(\w+\.\w+)", ready) == ["background.drawn", "statusBar.drawn", "dock.drawn",
+                                                           "background.loaded", "dock.loaded"]
+    assert main.count("entrance: perScreen.entrance") == 3
+    # The same black over each, so all of the screen is as bright as the rest
+    # at any moment; the dock, which has round, soft edges, is darkened by as
+    # much, and only until it is in place.
+    for qml in ("Background.qml", "StatusBar.qml"):
+        assert re.search(r'color: "black"\s+opacity: root\.entrance\.cover\s+visible: opacity > 0',
+                         (SHELL / qml).read_text()), qml
+    dock = (SHELL / "Dock.qml").read_text()
+    assert "layer.enabled: !root.entrance.done" in dock
+    assert re.search(r'colorizationColor: "black"\s+colorization: root\.entrance\.cover', dock)
+    for qml in ("Background.qml", "StatusBar.qml", "Dock.qml"):
+        assert "FirstFrame {" in (SHELL / qml).read_text(), qml
+    # Only the dock moves as well, up from the bottom edge.
+    assert "(1 - root.entrance.place) * hiddenOffset" in dock
+    for qml in ("Background.qml", "StatusBar.qml"):
+        assert "entrance.place" not in (SHELL / qml).read_text(), qml
+    entrance = (SHELL / "Entrance.qml").read_text()
+    assert len(re.findall(r"^\s+(?:NumberAnimation|Spring|SpringAnimation) \{", entrance, re.M)) == 1
+    # Nothing shows before it: the session no longer puts up a wallpaper of
+    # its own first.
+    assert not (SHELL / "src" / "splash.h").exists()
 
 
 def test_apps_start_in_scopes_of_their_own():

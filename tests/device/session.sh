@@ -13,8 +13,8 @@
 # the Pi's screen, it waits for you to log out). It checks that the Pi
 # booted to the login screen on VT 1, asks you to log in on the Pi's own
 # screen as <user> and to say what you see, then checks the session: labwc,
-# the session's systemd target and the shell, the splash that shows the
-# wallpaper until the shell draws, and the picture the shell keeps for it. It asks you to arrange the home
+# the session's systemd target and the shell, how long the login took, and how
+# the desktop came in. It asks you to arrange the home
 # screen and to find and start an app with search (the Super key), and times
 # search from the shell's messages against 300 ms. It asks you to open
 # Chromium and the file manager from the dock and close them. It starts an
@@ -195,52 +195,34 @@ fi
 # What greetd's session printed: labwc's output goes to the journal, not the
 # screen.
 on_pi journalctl -b --no-pager -o short-precise -t labwc -t mfruitos-greeter >"$out/greeter-labwc-journal.txt" 2>&1 || true
-# The splash: swaybg shows the wallpaper's picture the shell kept last time,
-# from labwc's start until the shell draws, and the shell stops it. The
-# first session after the upgrade has no picture yet; it makes one.
-on_pi journalctl -b --no-pager -o short-precise --since "@$(($(date +%s) - 1200))" \
-	| grep -E 'greetd.*session opened|mfruitos-splash|mfruit-shell.service|mfruit-shell: background on' \
+# How long that took, from greetd opening the session until the desktop is in
+# place: on the monotonic clock, for the Pi has no clock of its own and the
+# time jumps when it reaches a time server.
+on_pi journalctl -b --no-pager -o short-monotonic \
+	| grep -E 'greetd.*session opened|mfruitos-preload|mfruit-shell.service|mfruit-shell: (background|in place) on' \
 	>"$out/login-timeline.txt" 2>&1 || true
-splash_state=$(on_pi systemctl --user show mfruitos-splash.service -p ActiveState --value || true)
-# Once stopped, systemd soon forgets the unit, start time and all: the
-# journal says whether it ran since greetd opened this session.
-login_at=$(on_pi "journalctl -b -t greetd -o short-unix --no-pager |
-	grep 'greetd:session): session opened for user $user(' | tail -1 | cut -d. -f1" || true)
-splash_log=$(on_pi journalctl -b --since "@${login_at:-0}" --user-unit=mfruitos-splash.service -o cat --no-pager || true)
-echo "$splash_log" >>"$log"
-if [ "$splash_state" = active ]; then
-	fail "the splash still runs after the shell drew (mfruitos-splash.service is active)"
-elif [ "$splash_state" = failed ]; then
-	fail "the splash failed (mfruitos-splash.service)"
-elif [ -z "$login_at" ] || ! echo "$splash_log" | grep -q '^Started mfruitos-splash'; then
-	say "NOTE: no splash this time: the first session after the upgrade has no picture of the wallpaper yet."
-	say "      Log out and in again, and run this again, to see it."
+took=$(awk -v user="$user" '
+	{ line = $0; sub(/^\[ */, "", line); at = line + 0 }
+	index($0, "greetd:session): session opened for user " user "(") { login = at; done = 0 }
+	/mfruit-shell: in place on/ && login && !done { done = at }
+	END { if (done) printf "%.1f", done - login }' "$out/login-timeline.txt")
+if [ -z "$took" ]; then
+	fail "the shell did not log that the desktop is in place"
+elif awk -v took="$took" 'BEGIN { exit !(took < 4) }'; then
+	pass "the desktop was in place $took s after the login (under 4 s)"
 else
-	pass "the splash ran and the shell stopped it"
-	if ask "After the black, did the wallpaper come up before the status bar and dock?"; then
-		pass "the wallpaper showed before the shell"
-	else
-		fail "no wallpaper before the shell"
-	fi
+	fail "the desktop was in place only $took s after the login (over 4 s)"
 fi
-# How long the shell took from its start to the bar, the dock and the home
-# screen being in place (Entrance).
-on_pi journalctl -b --no-pager -o short-precise --user-unit=mfruit-shell.service \
-	| grep -E 'Started mfruit-shell|mfruit-shell: (background|in place) on' | tail -3 >"$out/entrance.txt" 2>&1 || true
-if grep -q 'in place on' "$out/entrance.txt"; then
-	pass "the bar, the dock and the home screen came into place"
+if [ "$(on_pi systemctl show mfruitos-preload.service -p Result --value || true)" = success ] \
+	&& on_pi systemctl is-enabled --quiet mfruitos-preload.service; then
+	pass "the desktop's files were read into memory beside the login screen"
 else
-	fail "the shell never said the bar, the dock and the home screen are in place"
+	fail "mfruitos-preload.service failed, or is not enabled"
 fi
-if ask "After the wallpaper, did the status bar slide down, the dock slide up and the app icons fade in, all together and smoothly, with nothing popping up or jumping?"; then
-	pass "the desktop came in smoothly"
+if ask "After the black, did the whole desktop fade in at once (the wallpaper, the app icons, the status bar and the dock), while the dock moved up from the bottom, all starting and ending together, smoothly?"; then
+	pass "the desktop came in as one"
 else
-	fail "the desktop did not come in smoothly"
-fi
-if on_pi test -s .cache/mfruitos/wallpaper.png; then
-	pass "the shell kept a picture of the wallpaper for the next login"
-else
-	fail "no picture of the wallpaper in ~/.cache/mfruitos/wallpaper.png"
+	fail "the desktop did not come in as one"
 fi
 # The shell's home screen and search messages, with their times: on from
 # here to the end of the search questions, so that what you do on the

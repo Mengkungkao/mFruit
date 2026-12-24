@@ -1,3 +1,15 @@
+mfruitos-shell (0.16) trixie; urgency=medium
+
+  * After login the whole desktop comes in at once, out of black: the
+    wallpaper, the home screen, the status bar and the dock fade in while
+    the dock rises from the bottom edge, all on one clock of 0.7 seconds, so
+    they start together and end together. Before, the wallpaper was there
+    first, the bar slid too, and what slid ended after what faded.
+  * No longer keeps a picture of the wallpaper for the session to show
+    before the shell (mfruitos-session 0.8).
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 14:15:00 +1100
+
 mfruitos-shell (0.15) trixie; urgency=medium
 
   * The on-screen keyboard opens by itself, when a text field is pressed,
@@ -9,7 +21,7 @@ mfruitos-shell (0.15) trixie; urgency=medium
     without a touch screen. raspi-config's Always Off still turns it off.
   * A second click on Keyboard while it is starting no longer starts another.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Sat, 26 Dec 2026 03:00:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 14:10:00 +1100
 
 mfruitos-shell (0.14) trixie; urgency=medium
 
@@ -23,7 +35,7 @@ mfruitos-shell (0.14) trixie; urgency=medium
     Mode is. A person's own ~/.Xdefaults or XENVIRONMENT comes first. A
     window that is already open keeps its colours.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Sat, 26 Dec 2026 02:00:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 14:05:00 +1100
 
 mfruitos-shell (0.13) trixie; urgency=medium
 

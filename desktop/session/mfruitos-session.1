@@ -29,13 +29,10 @@ which starts the systemd user target
 It binds the standard
 .IR graphical\-session.target ,
 and wants
-.IR mfruitos\-splash.service ,
-which shows the picture of the wallpaper the shell kept last time with
-.BR swaybg (1)
-until the shell draws over it, and
 .IR mfruit\-shell.service ,
 the shell
-.RB ( mfruit\-shell (1)).
+.RB ( mfruit\-shell (1)),
+which brings the whole desktop in at once.
 A shell that crashes or is killed is back within a second; apps keep
 running, because labwc holds their windows.
 The target also wants
@@ -68,9 +65,13 @@ add to these, and win where they differ.
 .I /usr/lib/systemd/user/mfruitos\-session.target
 The session, for the systemd user manager.
 .TP
-.I /usr/lib/systemd/user/mfruitos\-splash.service
-The wallpaper's picture until the shell draws, from
-.IR ~/.cache/mfruitos/wallpaper.png .
+.I /usr/lib/systemd/system/mfruitos\-preload.service
+Beside the login screen, reads the files the desktop starts from into
+memory, with
+.IR /usr/libexec/mfruitos\-session/preload ,
+so the first login after the computer starts is as quick as a later one.
+.B preload \-\-list
+prints those files.
 .TP
 .I /usr/share/wayland\-sessions/mfruitos.desktop
 The session, for display managers that list sessions.
@@ -81,7 +82,6 @@ Read the keyboard layout from this file instead of
 .IR /etc/default/keyboard .
 .SH SEE ALSO
 .BR labwc (1),
-.BR swaybg (1),
 .BR labwc\-config (5),
 .BR mfruit\-shell (1),
 .BR mfruitos\-greeter (1),

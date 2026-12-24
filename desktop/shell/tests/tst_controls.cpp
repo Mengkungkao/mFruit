@@ -2,12 +2,12 @@
 // the app switcher (recentOrder): which settings mean dark, the GTK theme
 // for each, labwc's rc.xml with the theme named, and windows by when they
 // were last active. The event that lifts rfkill's block on Bluetooth. The
-// wallpaper's picture kept for the session's splash. And the screen's
-// backlight for Control Centre's brightness: which one, its scale, and
-// what follows a change. The on-screen keyboard: when it can be had, what
-// starts it, what is left when it goes, and that it opens by itself only
-// with no keyboard connected. Which devices are keyboards. The names of the
-// connected Bluetooth devices.
+// screen's backlight for Control Centre's brightness: which one, its scale,
+// and what follows a change. The on-screen keyboard: when it can be had,
+// what starts it, what is left when it goes, and that it opens by itself
+// only with no keyboard connected. Which devices are keyboards. The names of
+// the connected Bluetooth devices.
+
 // GLib's headers first: they use "signals" as a name, which Qt's headers make
 // a keyword.
 #include <gio/gio.h>
@@ -19,13 +19,10 @@
 #include "keyboarddevices.h"
 #include "recency.h"
 #include "rfkill.h"
-#include "splash.h"
 
-#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QImage>
 #include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -255,41 +252,6 @@ private Q_SLOTS:
         QVERIFY2(error.startsWith(missing + u": "_s), qPrintable(error));
         qunsetenv("MFRUIT_RFKILL_DEVICE");
         QCOMPARE(rfkill::devicePath(), u"/dev/rfkill"_s);
-    }
-
-    void splashPicture()
-    {
-        QTemporaryDir dir;
-        qputenv("XDG_CACHE_HOME", dir.path().toUtf8());
-        const QString path = dir.path() + u"/mfruitos/wallpaper.png"_s;
-        QCOMPARE(Splash::picturePath(), path);
-
-        // Written opaque, its folder made.
-        QImage picture(64, 40, QImage::Format_ARGB32_Premultiplied);
-        picture.fill(QColor(30, 120, 240));
-        QVERIFY(Splash::write(picture, path));
-        const QImage saved(path);
-        QCOMPARE(saved.size(), QSize(64, 40));
-        QVERIFY(!saved.hasAlphaChannel());
-        QCOMPARE(saved.pixelColor(10, 10), QColor(30, 120, 240));
-
-        // The same picture again: the file is left as it is.
-        const QDateTime old = QDateTime::currentDateTimeUtc().addDays(-3);
-        QFile file(path);
-        QVERIFY(file.open(QIODevice::ReadWrite));
-        QVERIFY(file.setFileTime(old, QFileDevice::FileModificationTime));
-        file.close();
-        QVERIFY(Splash::write(picture, path));
-        QCOMPARE(QFileInfo(path).lastModified().toUTC().toSecsSinceEpoch(), old.toSecsSinceEpoch());
-
-        // Another picture replaces it.
-        picture.fill(QColor(240, 240, 245));
-        QVERIFY(Splash::write(picture, path));
-        QVERIFY(QFileInfo(path).lastModified().toUTC() > old);
-        QCOMPARE(QImage(path).pixelColor(10, 10), QColor(240, 240, 245));
-
-        QVERIFY(!Splash::write(QImage(), path));
-        qunsetenv("XDG_CACHE_HOME");
     }
 
     void pickPrefersFirmware()

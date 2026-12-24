@@ -25,7 +25,8 @@ QtObject {
             // under its status bar.
             property bool first: false
 
-            // The home screen, the status bar and the dock come in together.
+            // The wallpaper, the home screen, the status bar and the dock come
+            // in together.
             property Entrance entrance: Entrance {
                 started: perScreen.background.drawn || perScreen.statusBar.drawn || perScreen.dock.drawn
                 ready: perScreen.background.drawn && perScreen.statusBar.drawn && perScreen.dock.drawn

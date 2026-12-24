@@ -122,6 +122,19 @@ made for the test and removed after, gets a password prompt for an
 administrator's password. `device/system-pi.sh` is its part that runs on the
 Pi.
 
+`test_settings.py` checks what holds the Settings app (`desktop/settings`)
+together: every QML file in its module, every source built, the pages
+Prompt 06 asks for in its order, the glyphs and hues they use being the
+MFruit module's, the desktop file named for the window's app ID, and the
+package. The app's own tests in C++ and QML run in its package build: the
+catalog, search and the navigator, and the window driven with the keyboard,
+the mouse and a touch swipe, off screen.
+
+`device/settings.sh <user>@<address> [<.deb> ...]` starts Settings on a Pi's
+screen with its debug messages on and asks you to search, open pages and go
+back with the keyboard, the mouse and, on a touch screen, a swipe; it reads
+from the journal what the app did and asks whether it looked right.
+
 `session/run.sh` is the session test. It installs the desktop packages from
 `build/out/` with apt in a container made from the Raspberry Pi OS Lite image
 (`conversion/raspios-image.sh` makes it), so labwc, cage, greetd and Qt are
@@ -129,8 +142,8 @@ the Raspberry Pi's, and runs `test_session_dpkg.py` and `test_greeter.py`
 there: the files, units and defaults the packages install; `mfruitos-session`
 in labwc on wlroots' headless backend, with the shell a layer-shell surface
 on the background layer and a new app's window maximised under the mFruit
-title bar; GTK and Qt apps with the mFruit accent; and the login screen in
-cage. Pictures go to `build/out/session-test/session/`. Last it runs
+title bar; GTK and Qt apps with the mFruit accent; Settings, searched with
+the keyboard, a page slid in and out; and the login screen in cage. Pictures go to `build/out/session-test/session/`. Last it runs
 `test_system_dpkg.py`: it starts a system bus with Raspberry Pi OS's
 configuration, makes an administrator and a user who is not one, and has
 each change the time zone through `mfruitos-system`, with the real polkit and

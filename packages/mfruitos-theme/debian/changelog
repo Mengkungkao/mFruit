@@ -1,3 +1,11 @@
+mfruitos-theme (0.9) trixie; urgency=medium
+
+  * Glyph: chevronLeft (back, in a navigation bar), display, appearance,
+    clock, chip, update and info, for the pages of the Settings app. The
+    Gallery's app icons page shows them with the rest.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 02:20:00 +1100
+
 mfruitos-theme (0.8) trixie; urgency=medium
 
   * Glyph: keyboard and switches, for the status bar's keyboard and Control

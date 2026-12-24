@@ -1,0 +1,247 @@
+// Settings with the mouse, the keyboard and a finger: the list, a page
+// sliding in and out, search, and the keys.
+import QtQuick
+import QtTest
+import MFruit
+import MFruit.Settings
+
+// TestCase draws nothing (it is not visible): the view is beside it.
+Item {
+    id: root
+
+    width: 760
+    height: 640
+
+    SettingsView {
+        id: view
+
+        anchors.fill: parent
+        focus: true
+    }
+
+    Component {
+        id: startAt
+
+        SettingsView {
+            width: 600
+            height: 500
+        }
+    }
+
+    TestCase {
+        name: "Settings"
+        when: windowShown
+
+        function row(name) {
+            const found = findChild(view, name);
+            verify(found !== null, "no " + name);
+            return found;
+        }
+
+        function settle() {
+            tryCompare(view, "settled", true);
+        }
+
+        function type(text) {
+            for (const c of text)
+                keyClick(c);
+        }
+
+        function init() {
+            Theme.reduceMotion = false;
+            view.navigator.home();
+            settle();
+            view.rootPage.searchText = "";
+            view.rootPage.lastRow = null;
+            view.rootPage.flickable.contentY = 0;
+            view.rootPage.searchField.forceActiveFocus();
+        }
+
+        function test_1_the_list() {
+            compare(view.title, "Settings");
+            compare(view.navigator.depth, 1);
+            compare(view.catalog.sections.length, 4);
+            for (const id of ["wifi", "bluetooth", "sound", "display", "appearance", "datetime", "raspberry-pi",
+                              "software-update", "about"])
+                verify(row("page-" + id).visible, id);
+            compare(row("page-raspberry-pi").text, "Raspberry Pi");
+            // The search field has the keyboard at first.
+            verify(view.rootPage.searchField.activeFocus);
+        }
+
+        function test_2_a_tap_slides_a_page_in_and_back_out() {
+            const wifi = row("page-wifi");
+            mouseClick(wifi);
+            compare(view.navigator.depth, 2);
+            compare(view.navigator.currentPage, "wifi");
+            // On its way in from the right.
+            verify(view.topPage.x > 0, view.topPage.x);
+            settle();
+            compare(view.topPage.x, 0);
+            // The list moved a third of the way left, under it.
+            fuzzyCompare(view.rootPage.x, -0.3 * view.width, 1);
+            compare(view.title, "Wi-Fi");
+            compare(findChild(view.topPage, "pageTitle").text, "Wi-Fi");
+            verify(findChild(view.topPage, "item-country") !== null);
+
+            const page = view.topPage;
+            const back = findChild(page, "backButton");
+            verify(back.visible);
+            compare(back.text, "Settings");
+            mouseClick(back);
+            compare(view.navigator.depth, 1);
+            compare(view.topPage, view.rootPage);
+            settle();
+            compare(view.rootPage.x, 0);
+            // The page is gone, and the keyboard is back on its row.
+            tryVerify(() => findChild(view, "pageTitle") === null);
+            verify(wifi.activeFocus);
+        }
+
+        function test_3_search_and_enter_open_a_setting() {
+            type("i2c");
+            compare(view.search.query, "i2c");
+            // The list gives way to what was found.
+            compare(findChild(view, "page-wifi"), null);
+            const result = row("result-raspberry-pi/i2c");
+            verify(result.visible);
+            compare(result.subtitle, "Raspberry Pi");
+            keyClick(Qt.Key_Return);
+            compare(view.navigator.currentPage, "raspberry-pi");
+            compare(view.navigator.currentItem, "i2c");
+            settle();
+            // Lit up on the page.
+            tryCompare(view.topPage, "highlightedItem", "i2c");
+            // Escape goes back to what was found, and then clears it.
+            keyClick(Qt.Key_Escape);
+            compare(view.navigator.depth, 1);
+            settle();
+            compare(view.rootPage.searchText, "i2c");
+            view.rootPage.searchField.forceActiveFocus();
+            keyClick(Qt.Key_Escape);
+            compare(view.rootPage.searchText, "");
+            verify(!view.search.active);
+            verify(row("page-wifi").visible);
+        }
+
+        function test_4_arrows_choose() {
+            type("time");
+            verify(view.search.count >= 3, view.search.count);
+            keyClick(Qt.Key_Down);
+            const first = row("result-datetime/timezone");
+            verify(first.activeFocus);
+            keyClick(Qt.Key_Down);
+            verify(row("result-datetime").activeFocus);
+            keyClick(Qt.Key_Up);
+            keyClick(Qt.Key_Up);
+            verify(view.rootPage.searchField.activeFocus);
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Return);
+            compare(view.navigator.currentPage, "datetime");
+            compare(view.navigator.currentItem, "");
+            settle();
+            // Alt+Left goes back too.
+            keyClick(Qt.Key_Left, Qt.AltModifier);
+            compare(view.navigator.depth, 1);
+            settle();
+            verify(row("result-datetime").activeFocus);
+        }
+
+        function test_5_nothing_found() {
+            type("zebra");
+            compare(view.search.count, 0);
+            verify(row("noResults").visible);
+            verify(!row("results").visible);
+            keyClick(Qt.Key_Return);
+            compare(view.navigator.depth, 1);
+        }
+
+        function test_6_ctrl_f_goes_back_to_search() {
+            mouseClick(row("page-about"));
+            settle();
+            keyClick(Qt.Key_F, Qt.ControlModifier);
+            compare(view.navigator.depth, 1);
+            verify(view.rootPage.searchField.activeFocus);
+        }
+
+        function test_7_the_mouse_back_button() {
+            mouseClick(row("page-sound"));
+            settle();
+            mouseClick(view, view.width / 2, view.height / 2, Qt.BackButton);
+            compare(view.navigator.depth, 1);
+        }
+
+        function test_8_reduce_motion_fades() {
+            Theme.reduceMotion = true;
+            mouseClick(row("page-display"));
+            // No sliding: the page is there at once, and fades in.
+            compare(view.topPage.x, 0);
+            verify(view.topPage.opacity < 1, view.topPage.opacity);
+            settle();
+            keyClick(Qt.Key_Escape);
+            compare(view.navigator.depth, 1);
+            // The list is back where it was at once, the page fading over it.
+            compare(view.rootPage.x, 0);
+            settle();
+            tryVerify(() => findChild(view, "pageTitle") === null);
+        }
+
+        function test_9_a_swipe_from_the_left_edge_goes_back() {
+            mouseClick(row("page-bluetooth"));
+            settle();
+            const page = view.topPage;
+            // In the view's coordinates, which stay put while the page moves.
+            // Qt Quick takes touch moves once a frame: a wait after each.
+            const touch = touchEvent(view);
+            touch.press(0, view, 4, 300).commit();
+            for (let x = 40; x <= 400; x += 40) {
+                touch.move(0, view, x, 300).commit();
+                wait(20);
+            }
+            // The page follows the finger, and the list under it.
+            tryVerify(() => Math.abs(page.slide - 396) < 2, 1000, "slide " + page.slide);
+            fuzzyCompare(view.rootPage.x, -0.3 * (view.width - page.slide), 2);
+            touch.release(0, view, 400, 300).commit();
+            wait(20);
+            compare(view.navigator.depth, 1);
+            settle();
+
+            // A short, slow swipe springs back.
+            mouseClick(row("page-bluetooth"));
+            settle();
+            const again = view.topPage;
+            const brief = touchEvent(view);
+            brief.press(0, view, 4, 300).commit();
+            for (let x = 10; x <= 100; x += 3) {
+                brief.move(0, view, x, 300).commit();
+                wait(20);
+            }
+            brief.release(0, view, 100, 300).commit();
+            wait(20);
+            compare(view.navigator.depth, 2);
+            settle();
+            compare(again.x, 0);
+        }
+
+        function test_10_a_start_page() {
+            const other = createTemporaryObject(startAt, root, { startPath: "about/kernel" });
+            verify(other !== null);
+            compare(other.navigator.depth, 2);
+            compare(other.navigator.currentPage, "about");
+            // There at once, not sliding in.
+            compare(other.topPage.x, 0);
+            compare(other.title, "About");
+            tryCompare(other.topPage, "highlightedItem", "kernel");
+        }
+
+        function test_11_opening_the_page_on_top_lights_up_another_setting() {
+            mouseClick(row("page-raspberry-pi"));
+            settle();
+            const page = view.topPage;
+            view.navigator.open("raspberry-pi", "ssh");
+            compare(view.topPage, page);
+            tryCompare(page, "highlightedItem", "ssh");
+        }
+    }
+}

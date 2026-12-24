@@ -37,6 +37,11 @@ Item {
             stroke: "M5 9 L12 16 L19 9",
             fill: ""
         },
+        // Back, in a navigation bar.
+        chevronLeft: {
+            stroke: "M15 5 L8 12 L15 19",
+            fill: ""
+        },
         checkmark: {
             stroke: "M5 12.5 L10 17.5 L19 7",
             fill: ""
@@ -122,6 +127,39 @@ Item {
                     + "M6 13.5 L18 13.5 A3 3 0 0 1 18 19.5 L6 19.5 A3 3 0 0 1 6 13.5 Z",
             fill: "M16 7.5 A2 2 0 1 1 20 7.5 A2 2 0 1 1 16 7.5 Z "
                   + "M4 16.5 A2 2 0 1 1 8 16.5 A2 2 0 1 1 4 16.5 Z"
+        },
+        // A screen on a stand.
+        display: {
+            stroke: "M4.5 4.5 L19.5 4.5 A1.5 1.5 0 0 1 21 6 L21 15 A1.5 1.5 0 0 1 19.5 16.5 L4.5 16.5 "
+                    + "A1.5 1.5 0 0 1 3 15 L3 6 A1.5 1.5 0 0 1 4.5 4.5 Z M12 16.5 L12 20 M8 20 L16 20",
+            fill: ""
+        },
+        // A circle half light, half dark: light and dark appearance.
+        appearance: {
+            stroke: "M20.5 12 A8.5 8.5 0 1 1 3.5 12 A8.5 8.5 0 1 1 20.5 12 Z",
+            fill: "M12 3.5 A8.5 8.5 0 0 1 12 20.5 Z"
+        },
+        clock: {
+            stroke: "M20.5 12 A8.5 8.5 0 1 1 3.5 12 A8.5 8.5 0 1 1 20.5 12 Z M12 7 L12 12 L15.5 14",
+            fill: ""
+        },
+        // A chip with its pins, for the computer's own hardware.
+        chip: {
+            stroke: "M8.5 7 L15.5 7 A1.5 1.5 0 0 1 17 8.5 L17 15.5 A1.5 1.5 0 0 1 15.5 17 L8.5 17 "
+                    + "A1.5 1.5 0 0 1 7 15.5 L7 8.5 A1.5 1.5 0 0 1 8.5 7 Z "
+                    + "M10 7 L10 4 M14 7 L14 4 M10 17 L10 20 M14 17 L14 20 "
+                    + "M7 10 L4 10 M7 14 L4 14 M17 10 L20 10 M17 14 L20 14",
+            fill: "M10.5 10.5 L13.5 10.5 L13.5 13.5 L10.5 13.5 Z"
+        },
+        // Two arrows round a circle: updating.
+        update: {
+            stroke: "M4.5 12 A7.5 7.5 0 0 1 17.3 6.7 M13.7 6.7 L17.3 6.7 L17.3 3.1 "
+                    + "M19.5 12 A7.5 7.5 0 0 1 6.7 17.3 M10.3 17.3 L6.7 17.3 L6.7 20.9",
+            fill: ""
+        },
+        info: {
+            stroke: "M20.5 12 A8.5 8.5 0 1 1 3.5 12 A8.5 8.5 0 1 1 20.5 12 Z M12 11 L12 16.5",
+            fill: "M13.25 7.75 A1.25 1.25 0 1 1 10.75 7.75 A1.25 1.25 0 1 1 13.25 7.75 Z"
         }
     })
     readonly property var names: Object.keys(paths)

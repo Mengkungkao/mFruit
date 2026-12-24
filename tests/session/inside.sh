@@ -16,7 +16,7 @@ mkdir -p /tmp/debs
 # mfruitos-desktop brings the rest from Raspberry Pi OS's sources: Chromium,
 # PCManFM, PipeWire, UPower, Xwayland.
 for package in mfruitos-theme mfruitos-desktop-theme mfruitos-shell mfruitos-session \
-	mfruitos-greeter mfruitos-desktop mfruitos-core mfruitos-system; do
+	mfruitos-greeter mfruitos-desktop mfruitos-core mfruitos-system mfruitos-settings; do
 	cp /src/build/out/"$package"/*.deb /tmp/debs/
 done
 chmod -R a+rX /tmp/debs
@@ -37,7 +37,8 @@ apt-get install -y -q --no-install-recommends python3-pytest grim fontconfig \
 dbus-uuidgen --ensure
 dpkg-query -W -f '${Package} ${Version}\n' labwc cage greetd qml-qt6 \
 	qml6-module-org-kde-layershell mfruitos-greeter mfruitos-session mfruitos-shell \
-	mfruitos-desktop-theme mfruitos-theme mfruitos-desktop mfruitos-core mfruitos-system polkitd \
+	mfruitos-desktop-theme mfruitos-theme mfruitos-desktop mfruitos-core mfruitos-system \
+	mfruitos-settings polkitd \
 	raspi-config chromium pcmanfm
 
 cd /src

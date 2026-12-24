@@ -1,0 +1,43 @@
+Source: mfruitos-settings
+Section: x11
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake,
+               qml6-module-qtqml-models,
+               qml6-module-qtquick,
+               qml6-module-qtquick-effects,
+               qml6-module-qtquick-shapes,
+               qml6-module-qtquick-templates,
+               qml6-module-qtquick-window,
+               qml6-module-qttest,
+               qt6-base-dev,
+               qt6-declarative-dev,
+               qt6-declarative-dev-tools
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-settings
+Architecture: any
+Depends: mfruitos-theme (>= 0.9),
+         qml6-module-qtquick,
+         qml6-module-qtquick-shapes,
+         qml6-module-qtquick-templates,
+         qml6-module-qtquick-window,
+         qt6-wayland,
+         ${misc:Depends},
+         ${shlibs:Depends}
+Description: mFruit OS Settings
+ Settings for the mFruit OS desktop: a searchable list of pages in groups,
+ drawn in QML with the MFruit design tokens. Choosing a page slides it in
+ from the right; its back button, Escape, the mouse's back button or a
+ swipe from the left edge slide it out again.
+ .
+ The pages are Wi-Fi, Bluetooth, Sound, Display, Appearance, Date & Time,
+ Raspberry Pi (I2C, SPI, the serial port, the camera, SSH, VNC and how it
+ starts), Software Update and About. Search finds them, and the settings on
+ them, by name and by other words for them, as they are typed.
+ .
+ In this version the pages are placeholders: they list the settings they
+ will hold, which do not work yet.

@@ -68,6 +68,12 @@ Item {
             stroke: "M6 16.5 L6 11 A6 6 0 0 1 18 11 L18 16.5 L19.5 18 L4.5 18 Z M10 20.5 L14 20.5",
             fill: ""
         },
+        // The bell with a line through it: notifications held back (Do Not
+        // Disturb).
+        bellSlash: {
+            stroke: "M6 16.5 L6 11 A6 6 0 0 1 18 11 L18 16.5 L19.5 18 L4.5 18 Z M10 20.5 L14 20.5 M3.5 3.5 L20.5 20.5",
+            fill: ""
+        },
         // Wi-Fi with one or two of its three arcs, for a weaker signal: the
         // status bar draws them over a faint full wifi.
         wifi1: {

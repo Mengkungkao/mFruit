@@ -8,8 +8,10 @@
 // checked and emits toggled; when on, the glyph sits on the accent. Slider
 // (72 by 156) is a level from 0 to 1 that fills from the bottom: dragging
 // moves it by the distance dragged, the arrow keys by a tenth, and it emits
-// moved. Over the cached blurred wallpaper, give it the backdrop and its
-// position in it, as for MaterialRect.
+// moved; dragging is true meanwhile. A tap on a slider's glyph, or Space,
+// emits glyphTapped (Control Centre mutes the volume with it). Over the
+// cached blurred wallpaper, give it the backdrop and its position in it, as
+// for MaterialRect.
 import QtQuick
 
 Item {
@@ -31,9 +33,12 @@ Item {
     property point backdropOffset: Qt.point(0, 0)
     readonly property bool isSlider: kind === ControlCentreTile.Slider
     readonly property int unit: 72
+    // A slider is being dragged: whoever sets value from elsewhere waits.
+    readonly property bool dragging: drag.active
 
     signal toggled
     signal moved
+    signal glyphTapped
 
     function toggle() {
         checked = !checked;
@@ -58,7 +63,9 @@ Item {
     Accessible.checked: checked
 
     Keys.onSpacePressed: {
-        if (!isSlider)
+        if (isSlider)
+            glyphTapped();
+        else
             toggle();
     }
     Keys.onUpPressed: {
@@ -157,6 +164,8 @@ Item {
     }
 
     Glyph {
+        id: sliderGlyph
+
         visible: tile.isSlider
         anchors.horizontalCenter: parent.horizontalCenter
         y: tile.height - height - Theme.space.md
@@ -170,7 +179,25 @@ Item {
         onTapped: tile.toggle()
     }
 
+    // A slider's glyph takes taps in a 48-pixel square around it. A drag
+    // that starts there still moves the level.
+    Item {
+        objectName: "glyphArea"
+
+        x: (tile.width - width) / 2
+        y: sliderGlyph.y + (sliderGlyph.height - height) / 2
+        width: 48
+        height: 48
+
+        TapHandler {
+            enabled: tile.isSlider
+            onTapped: tile.glyphTapped()
+        }
+    }
+
     DragHandler {
+        id: drag
+
         property real startValue: 0
 
         enabled: tile.isSlider

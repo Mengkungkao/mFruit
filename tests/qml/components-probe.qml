@@ -231,9 +231,12 @@ Window {
                 const full = { value: level.value, height: find(level, "level").height, tileHeight: level.height };
                 level.setValue(0.5);
                 button.toggle();
+                const area = find(level, "glyphArea");
+                level.glyphTapped();
                 record("tile", {
                     full: full, half: find(level, "level").height, checked: button.checked,
-                    sizes: [button.width, button.height, wide.width, wide.height, level.width, level.height]
+                    sizes: [button.width, button.height, wide.width, wide.height, level.width, level.height],
+                    glyphArea: [area.x, area.y, area.width, area.height], dragging: level.dragging
                 });
                 return 0;
             },
@@ -482,6 +485,7 @@ Window {
         kind: ControlCentreTile.Slider
         glyph: "sun"
         onMoved: probe.count("tileMoved")
+        onGlyphTapped: probe.count("tileGlyphTapped")
     }
 
     AppIcon {

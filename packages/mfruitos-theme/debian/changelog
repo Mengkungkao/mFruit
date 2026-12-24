@@ -1,3 +1,13 @@
+mfruitos-theme (0.7) trixie; urgency=medium
+
+  * Glyph: bellSlash, the bell with a line through it, for Do Not Disturb.
+  * ControlCentreTile, as a level: a tap on its glyph (in a 48-pixel square
+    round it) or Space emits glyphTapped, and dragging says it is being
+    dragged, so a value kept elsewhere can wait for the drag to end.
+    Control Centre mutes the volume with the tap.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 23:30:00 +1100
+
 mfruitos-theme (0.6) trixie; urgency=medium
 
   * AppIcon: an app with neither a picture nor a glyph shows the first

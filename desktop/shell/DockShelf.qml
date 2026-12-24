@@ -99,6 +99,15 @@ Item {
         return Qt.rect(pill.x, top, pill.width, bottom - top);
     }
     readonly property alias count: icons.count
+    // Whether every icon has its picture.
+    readonly property bool loaded: {
+        for (let i = 0; i < icons.count; i++) {
+            const slot = icons.itemAt(i) as DockSlot;
+            if (slot && !slot.loaded)
+                return false;
+        }
+        return true;
+    }
 
     // How far the icons have grown: 0 at rest, 1 with the pointer on the
     // dock. The pointer is kept from the middle of the shelf, and stays

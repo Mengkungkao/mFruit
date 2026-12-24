@@ -35,6 +35,10 @@ Item {
     property bool folderTarget: false
     property bool dragging: false
     property point grab: Qt.point(0, 0)
+    // Whether its icon, or its folder's icons, have their pictures; until
+    // then an icon shows a letter.
+    readonly property bool loaded: folder ? folderIcon.loaded
+                                          : appIcon.source.toString() === "" || appIcon.showsPicture
 
     signal activated
     signal dragStarted(point grab, point at)
@@ -119,6 +123,8 @@ Item {
         }
 
         AppIcon {
+            id: appIcon
+
             width: visual.width
             visible: !cell.folder
             enabled: false
@@ -129,6 +135,8 @@ Item {
         }
 
         FolderIcon {
+            id: folderIcon
+
             width: visual.width
             visible: cell.folder
             size: cell.iconSize

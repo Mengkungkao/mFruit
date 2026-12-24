@@ -12,6 +12,11 @@ import "../../sizes.js" as Sizes
 
 // TestCase draws nothing (it is not visible): the item under test is beside it.
 Item {
+    id: root
+
+    // Whether the home screen was loaded as soon as it was made.
+    property bool loadedAtFirst: true
+
     width: 340
     height: 400
 
@@ -21,6 +26,14 @@ Item {
         anchors.fill: parent
         topInset: 32
         bottomInset: 80
+        Component.onCompleted: root.loadedAtFirst = loaded
+    }
+
+    Component {
+        id: folderIcon
+
+        FolderIcon {
+        }
     }
 
     TestCase {
@@ -86,6 +99,21 @@ Item {
             compare(cell("elm").y, home.cellY(3));
             compare(cell("maple").x, home.cellX(1, 0));
             verify(!HomeLayout.customised);
+        }
+
+        // Until its picture is there an icon shows a letter: the home screen
+        // comes in once every icon has its own (Entrance).
+        function test_1_loaded_once_the_icons_have_pictures() {
+            verify(!root.loadedAtFirst);
+            tryCompare(home, "loaded", true);
+        }
+
+        function test_1_a_folder_is_loaded_once_its_icons_are() {
+            const folder = createTemporaryObject(folderIcon, home, {
+                                                     apps: [{ name: "Alder", iconName: Apps.entry("alder.desktop").icon }]
+                                                 });
+            verify(!folder.loaded);
+            tryCompare(folder, "loaded", true);
         }
 
         function test_2_tap_starts_the_app() {

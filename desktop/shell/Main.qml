@@ -25,8 +25,16 @@ QtObject {
             // under its status bar.
             property bool first: false
 
+            // The home screen, the status bar and the dock come in together.
+            property Entrance entrance: Entrance {
+                started: perScreen.background.drawn || perScreen.statusBar.drawn || perScreen.dock.drawn
+                ready: perScreen.background.drawn && perScreen.statusBar.drawn && perScreen.dock.drawn
+                       && perScreen.background.loaded && perScreen.dock.loaded
+                onDoneChanged: console.info("mfruit-shell: in place on " + perScreen.name)
+            }
             property Background background: Background {
                 screen: perScreen.screen
+                entrance: perScreen.entrance
                 barHeight: perScreen.statusBar.height
                 dockHeight: perScreen.dock.dockHeight
                 showsHome: perScreen.first
@@ -37,6 +45,7 @@ QtObject {
             }
             property StatusBar statusBar: StatusBar {
                 screen: perScreen.screen
+                entrance: perScreen.entrance
                 now: shell.now
                 visible: true
                 // What is open from this bar shows as pressed: this screen's
@@ -61,6 +70,7 @@ QtObject {
             }
             property Dock dock: Dock {
                 screen: perScreen.screen
+                entrance: perScreen.entrance
                 visible: true
             }
             property DockFront dockFront: DockFront {

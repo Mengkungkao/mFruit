@@ -149,6 +149,25 @@ def test_shell_surfaces_are_layer_surfaces():
     assert "LayerShell.Window.keyboardInteractivity: keyboard" in window
 
 
+def test_bar_dock_and_home_screen_come_in_together():
+    # One Entrance per screen moves all three (tst_entrance); it starts once
+    # each surface has drawn and the icons have their pictures.
+    main = (SHELL / "Main.qml").read_text()
+    ready = main.split("ready: ", 1)[1].split("onDoneChanged", 1)[0]
+    assert re.findall(r"perScreen\.(\w+\.\w+)", ready) == ["background.drawn", "statusBar.drawn", "dock.drawn",
+                                                           "background.loaded", "dock.loaded"]
+    for qml in ("Background.qml", "StatusBar.qml", "Dock.qml"):
+        text = (SHELL / qml).read_text()
+        assert "required property Entrance entrance" in text and "opacity: root.entrance.opacity" in text, qml
+        assert "FirstFrame {" in text, qml
+    assert main.count("entrance: perScreen.entrance") == 3
+    # The bar's window keeps its room from the start: only what is on it moves.
+    assert "y: (root.entrance.place - 1) * height" in (SHELL / "StatusBar.qml").read_text()
+    # The wallpaper is kept for the next session once nothing moves: the grab
+    # would hold up the frames.
+    assert "root.drawn && root.entrance.done" in (SHELL / "Background.qml").read_text()
+
+
 def test_keys_call_the_shells_service():
     # labwc's keybinds (mfruitos-session) name the service, object, interface
     # and method that ShellService exports.
@@ -193,7 +212,7 @@ def test_home_json_folders_name_real_categories():
 
 
 def test_qml_tests_run_offscreen_in_the_build():
-    for test in ("home", "search", "switcher", "controlcentre", "notifications", "dock"):
+    for test in ("home", "search", "switcher", "controlcentre", "notifications", "dock", "entrance"):
         assert (SHELL / "tests" / "qml" / f"tst_{test}.qml").exists(), test
     assert "add_test(NAME qml COMMAND tst_qml)" in CMAKE
     assert "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" in CMAKE

@@ -13,6 +13,15 @@ Item {
     // The folder's apps: {desktopId, name, iconName}.
     property var apps: []
     property string label: ""
+    // Whether its apps' icons have their pictures.
+    readonly property bool loaded: {
+        for (let i = 0; i < icons.count; i++) {
+            const icon = icons.itemAt(i) as AppIcon;
+            if (icon && icon.source.toString() !== "" && !icon.showsPicture)
+                return false;
+        }
+        return true;
+    }
 
     implicitWidth: size + 2 * Theme.space.md
     implicitHeight: size + Theme.space.xxs + Theme.type.footnote.lineHeight
@@ -40,6 +49,8 @@ Item {
             spacing: Math.round(root.size * 0.06)
 
             Repeater {
+                id: icons
+
                 model: root.apps.slice(0, 9)
 
                 delegate: AppIcon {

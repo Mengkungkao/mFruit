@@ -16,6 +16,8 @@ StackPage {
     required property Catalog catalog
     required property SettingsSearch search
     required property Navigator navigator
+    // What a page's row shows on the right, by page: { wifi: "Home" }.
+    property var values: ({})
     property alias searchText: field.text
     readonly property alias searchField: field
     readonly property alias flickable: flick
@@ -138,6 +140,7 @@ StackPage {
                             text: modelData.title
                             glyph: modelData.glyph
                             glyphColor: Theme.color[modelData.tint]
+                            value: page.values[modelData.id] ?? ""
                             accessory: ListRow.Chevron
 
                             Keys.onDownPressed: page.move(row, true)

@@ -1,9 +1,15 @@
 // A page of Settings opened from the list: its icon, name and what it is
-// for, and the settings it will hold. In this version the pages are
-// placeholders: they list their settings, which do not work yet.
+// for on a card, and under it the page's own settings (content). Sheets and
+// alerts go in overlay, over the whole page with its bar.
+//
+//     DetailPage {
+//         GroupedList { objectName: "item-wifi"; ListRow { text: "Wi-Fi"; accessory: ListRow.Toggle } }
+//         overlay: [Sheet { id: password }]
+//     }
 //
 // Opened at one of its settings (from search, or mfruit-settings PAGE/ITEM),
-// the page scrolls to it and lights it up for a moment.
+// the page scrolls to the thing named "item-" + that setting's id and
+// lights it up for a moment.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -16,24 +22,49 @@ StackPage {
     property string itemId: ""
     readonly property var info: catalog.page(pageId)
     readonly property alias flickable: flick
+    // The page's settings, under its card.
+    default property alias content: content.data
+    // Over the whole page: its sheets and alerts.
+    property alias overlay: overlayLayer.data
     // The setting lit up, for tests.
     readonly property string highlightedItem: flash.item
 
     signal back()
 
+    // The item called name, among parent's children and theirs.
+    function findItem(parent, name) {
+        for (const child of parent.children) {
+            if (child.objectName === name)
+                return child;
+            const found = findItem(child, name);
+            if (found !== null)
+                return found;
+        }
+        return null;
+    }
+
     // Scrolls to a setting and lights it up.
     function highlight(item) {
         flash.item = "";
+        flash.target = null;
         if (item === "")
             return;
-        for (const row of rows.children) {
-            if (row.objectName === "item-" + item) {
-                reveal(row);
-                flash.item = item;
-                flash.restart();
-                return;
-            }
-        }
+        const target = findItem(content, "item-" + item);
+        if (target === null)
+            return;
+        reveal(target);
+        const at = target.mapToItem(flick.contentItem, 0, 0);
+        flashRect.x = at.x;
+        flashRect.y = at.y;
+        flashRect.width = target.width;
+        flashRect.height = target.height;
+        // A row takes the card's corners at the top and the bottom.
+        const row = target.first !== undefined;
+        flashRect.topLeftRadius = flashRect.topRightRadius = !row || target.first ? Theme.radius.card : 0;
+        flashRect.bottomLeftRadius = flashRect.bottomRightRadius = !row || target.last ? Theme.radius.card : 0;
+        flash.target = target;
+        flash.item = item;
+        flash.restart();
     }
 
     function reveal(item) {
@@ -134,48 +165,16 @@ StackPage {
                     }
                 }
             }
+        }
 
-            GroupedList {
-                width: parent.width
-                header: "On this page"
-                footer: "These settings are not ready yet: they come with a later version of mFruit OS."
+        // The setting asked for, lit up for a moment.
+        Rectangle {
+            id: flashRect
 
-                Column {
-                    id: rows
-
-                    width: parent.width
-
-                    Repeater {
-                        model: page.info.items ?? []
-
-                        ListRow {
-                            id: row
-
-                            required property var modelData
-                            required property int index
-
-                            objectName: "item-" + modelData.id
-                            width: rows.width
-                            text: modelData.title
-                            value: "Not yet"
-                            focusPolicy: Qt.NoFocus
-                            hoverEnabled: false
-
-                            // The setting asked for, lit up for a moment.
-                            Rectangle {
-                                anchors.fill: parent
-                                z: -1
-                                topLeftRadius: row.first ? Theme.radius.card : 0
-                                topRightRadius: row.first ? Theme.radius.card : 0
-                                bottomLeftRadius: row.last ? Theme.radius.card : 0
-                                bottomRightRadius: row.last ? Theme.radius.card : 0
-                                color: Theme.color.accent
-                                opacity: flash.item === row.modelData.id ? flash.level : 0
-                            }
-                        }
-                    }
-                }
-            }
+            z: 1
+            color: Theme.color.accent
+            opacity: flash.level
+            visible: flash.target !== null
         }
     }
 
@@ -184,6 +183,7 @@ StackPage {
         id: flash
 
         property string item: ""
+        property Item target: null
         property real level: 0
 
         function restart() {
@@ -233,5 +233,13 @@ StackPage {
                     page.slide = Math.max(0, centroid.scenePosition.x - centroid.scenePressPosition.x);
             }
         }
+    }
+
+    // Sheets and alerts, over everything else on the page.
+    Item {
+        id: overlayLayer
+
+        anchors.fill: parent
+        z: 3
     }
 }

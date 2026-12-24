@@ -1,0 +1,84 @@
+// For the tests: a private D-Bus bus that plays the system bus, with
+// python-dbusmock's stand-in NetworkManager on it and a stand-in for
+// mfruitos-system, and calls to set them up and see what they were asked.
+//
+// start() sets DBUS_SYSTEM_BUS_ADDRESS, so it must run before anything
+// uses the system bus. Without dbus-daemon or python3-dbusmock, available()
+// is false and the tests that need them skip.
+#pragma once
+
+#include <QDBusConnection>
+#include <QList>
+#include <QObject>
+#include <QProcess>
+#include <QTemporaryDir>
+#include <QVariantList>
+
+class MockBus : public QObject
+{
+    Q_OBJECT
+
+public:
+    explicit MockBus(QObject *parent = nullptr);
+    ~MockBus() override;
+
+    // dbus-daemon and python3 with dbusmock are there.
+    static bool available();
+    // Starts the bus and the stand-ins; false (with why()) if one did not.
+    bool start();
+    // Points the system bus nowhere, so tests without the stand-ins cannot
+    // reach the computer's own services.
+    static void isolate();
+    QString why() const { return m_why; }
+
+    QDBusConnection bus() const;
+
+    // NetworkManager ---------------------------------------------------------
+
+    // Back to a NetworkManager with no devices and no connections.
+    Q_INVOKABLE void reset();
+    Q_INVOKABLE QString addWifiDevice(bool activated = false);
+    // security: 0 open, 0x100 WPA with a password, 0x200 enterprise, 0x400 WPA3 only.
+    Q_INVOKABLE QString addAccessPoint(const QString &name, const QString &ssid, int strength, uint security);
+    Q_INVOKABLE void removeAccessPoint(const QString &path);
+    // A saved connection for an access point's network (it must be in range).
+    Q_INVOKABLE QString addConnection(const QString &name, const QString &ssid);
+    // The device joined to an access point, with the connection.
+    Q_INVOKABLE QString activate(const QString &connection, const QString &accessPoint);
+    // The device's state changed, with NetworkManager's reason.
+    Q_INVOKABLE void deviceState(uint state, uint reason);
+    Q_INVOKABLE void setManagerProperty(const QString &name, const QVariant &value);
+    // From now on AddAndActivateConnection adds the connection, then the
+    // device fails with the reason, before the reply, as a wrong password
+    // does; or it is refused, as polkit refuses.
+    Q_INVOKABLE void failJoins(uint reason);
+    Q_INVOKABLE void refuseJoins();
+    // The arguments of each call of a method on an object, in order.
+    Q_INVOKABLE QVariantList calls(const QString &path, const QString &method) const;
+    // The settings that AddAndActivateConnection was last called with, as
+    // "setting.key=value" lines, sorted.
+    Q_INVOKABLE QStringList lastAddedSettings() const;
+    Q_INVOKABLE QStringList connections() const;
+    Q_INVOKABLE bool wirelessEnabled() const;
+
+    // mfruitos-system --------------------------------------------------------
+
+    // Its settings; Set changes them and sends Changed. A Set of denied
+    // fails with AccessDenied.
+    Q_INVOKABLE void resetSystem(const QString &wifiCountry, bool denySet = false);
+    Q_INVOKABLE QVariantList systemCalls(const QString &method) const;
+
+    // The Wi-Fi device added last.
+    Q_INVOKABLE QString device() const { return m_device; }
+
+private:
+    QVariant mock(const QString &path, const QString &method, const QVariantList &arguments = {}) const;
+    QProcess *spawn(const QStringList &arguments, const QString &log);
+    bool waitForName(const QString &name);
+
+    QTemporaryDir m_dir;
+    QString m_address;
+    QString m_why;
+    QString m_device;
+    QList<QProcess *> m_processes;
+};

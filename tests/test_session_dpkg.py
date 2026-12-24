@@ -1477,7 +1477,7 @@ def test_settings_files():
     assert Path("/usr/bin/mfruit-settings").read_bytes()[:4] == b"\x7fELF"
     assert not [path for path in files if path.endswith(".qml")]
     # --version and --list need no screen.
-    assert run("mfruit-settings", "--version").stdout.strip() == "mfruit-settings 0.1"
+    assert run("mfruit-settings", "--version").stdout.strip() == "mfruit-settings 0.2"
     listed = run("mfruit-settings", "--list").stdout
     assert "raspberry-pi/i2c\tI2C\n" in listed and "about/kernel\tKernel\n" in listed
     wrong = run("mfruit-settings", "raspberry-pi/nothing", check=False,
@@ -1538,6 +1538,66 @@ def test_settings_searches_and_slides_pages_in_and_out(session, shell):
     finally:
         stop(process)
         log.close()
+
+
+def test_settings_wifi_page(session, shell, status):
+    """The Wi-Fi page against the stand-in NetworkManager: it shows the
+    network joined (mFruitNet, the status bar's) and another in range, and
+    Space turns Wi-Fi off and on again, in NetworkManager. Without
+    mfruitos-system on that bus, the country cannot be read."""
+    import dbus
+    entry, runtime, display = session
+    nm = status._mock("org.freedesktop.NetworkManager", "/org/freedesktop")
+    device = "/org/freedesktop/NetworkManager/Devices/mock_wlan0"
+    neighbour = nm.AddAccessPoint(device, "Mock_AP2", "Neighbour", "00:23:F8:7E:12:BC", 2, 2412, 5400,
+                                  dbus.Byte(40), 0)
+    manager = dbus.Interface(status.bus.get_object("org.freedesktop.NetworkManager",
+                                                   "/org/freedesktop/NetworkManager"),
+                             "org.freedesktop.DBus.Properties")
+
+    def wireless():
+        return bool(manager.Get("org.freedesktop.NetworkManager", "WirelessEnabled"))
+
+    assert wireless()
+    log_path = OUT / "settings-wifi.log"
+    log = open(log_path, "w")
+    process = as_user(entry, runtime, ["mfruit-settings", "wifi"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime),
+                       **status.environment()}, log)
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line):
+        assert wait_for(lambda: line in text(), 15), (line, text()[-4000:])
+
+    try:
+        wait_for_line("mfruit.settings: showing wifi")
+        wait_for_line("mfruit.settings: wifi: joined to mFruitNet")
+        wait_for_line("mfruit.settings: wifi: 1 networks: Neighbour")
+        wait_for_line("mfruit.settings: system: not available:")
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-wifi.png")
+        # The keyboard is on Wi-Fi's switch.
+        press(session, "-k", "space")
+        wait_for_line("mfruit.settings: wifi: turning off")
+        assert wait_for(lambda: not wireless(), 10), text()[-4000:]
+        wait_for_line("mfruit.settings: wifi: 0 networks:")
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-wifi-off.png")
+        press(session, "-k", "space")
+        wait_for_line("mfruit.settings: wifi: turning on")
+        assert wait_for(wireless, 10), text()[-4000:]
+        assert process.poll() is None, text()[-4000:]
+        # Nothing went wrong in QML on the way.
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+    finally:
+        stop(process)
+        log.close()
+        if not wireless():
+            manager.Set("org.freedesktop.NetworkManager", "WirelessEnabled", True)
+        nm.RemoveAccessPoint(device, neighbour)
 
 
 def test_shell_comes_back_with_the_screen(session, shell, app):

@@ -160,6 +160,12 @@ Item {
         info: {
             stroke: "M20.5 12 A8.5 8.5 0 1 1 3.5 12 A8.5 8.5 0 1 1 20.5 12 Z M12 11 L12 16.5",
             fill: "M13.25 7.75 A1.25 1.25 0 1 1 10.75 7.75 A1.25 1.25 0 1 1 13.25 7.75 Z"
+        },
+        // A padlock: a network or a thing that needs a password.
+        lock: {
+            stroke: "M8.5 11 L8.5 8 A3.5 3.5 0 0 1 15.5 8 L15.5 11",
+            fill: "M7.5 10.5 L16.5 10.5 A1.5 1.5 0 0 1 18 12 L18 19 A1.5 1.5 0 0 1 16.5 20.5 L7.5 20.5 "
+                  + "A1.5 1.5 0 0 1 6 19 L6 12 A1.5 1.5 0 0 1 7.5 10.5 Z"
         }
     })
     readonly property var names: Object.keys(paths)

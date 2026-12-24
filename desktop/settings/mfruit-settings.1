@@ -20,8 +20,13 @@ Pi page, \(lqhostname\(rq the computer's name on About. Down and Up move
 through what was found, Return opens it, and Escape clears the field.
 Ctrl+F goes back to the list and the search field.
 .PP
-In this version the pages list the settings they will hold; the settings
-themselves do not work yet.
+The Wi-Fi page turns Wi-Fi off and on, joins networks (asking for a
+password when one is needed), forgets networks joined before and sets the
+Wi-Fi country. It asks NetworkManager, and for the country
+.BR mfruitos-system ,
+on the system bus; both ask polkit, which lets an administrator at the
+screen. The other pages list the settings they will hold; those do not
+work yet.
 .SH OPTIONS
 .TP
 .IR page [/ setting ]
@@ -42,6 +47,8 @@ Print the version and exit.
 .TP
 .B QT_LOGGING_RULES
 .B mfruit.settings.debug=true
-logs each page shown and each search, with what it found.
+logs each page shown and each search, with what it found, and what Wi-Fi
+sees and does.
 .SH SEE ALSO
-.BR mfruit-shell (1)
+.BR mfruit-shell (1),
+.BR nmcli (1)

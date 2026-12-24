@@ -21,6 +21,7 @@ FocusScope {
     readonly property alias navigator: navigator
     readonly property alias search: search
     readonly property alias rootPage: rootPage
+    readonly property alias wifi: wifi
     // The page on top, and whether every page is where it is going.
     property StackPage topPage: rootPage
     readonly property bool settled: leavingCount === 0 && topPage !== null && topPage.slide === 0
@@ -32,7 +33,8 @@ FocusScope {
     function push(pageId, itemId) {
         const animate = animated && width > 0;
         const below = topPage;
-        const page = detailComponent.createObject(stack, {
+        const component = pageId === "wifi" ? wifiComponent : placeholderComponent;
+        const page = component.createObject(stack, {
             pageId: pageId,
             itemId: itemId,
             backTitle: below === rootPage ? "Settings" : (below as DetailPage).info.title,
@@ -115,6 +117,14 @@ FocusScope {
         }
     }
 
+    // Wi-Fi, for its page and the value beside it in the list; it scans
+    // while its page is on top.
+    Wifi {
+        id: wifi
+
+        active: (view.topPage as DetailPage)?.pageId === "wifi"
+    }
+
     SettingsSearch {
         id: search
 
@@ -151,13 +161,24 @@ FocusScope {
             search: search
             navigator: navigator
             animated: view.animated
+            values: ({ wifi: wifi.summary })
         }
     }
 
     Component {
-        id: detailComponent
+        id: wifiComponent
 
-        DetailPage {
+        WifiPage {
+            catalog: catalog
+            wifi: wifi
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
+        id: placeholderComponent
+
+        PlaceholderPage {
             catalog: catalog
             onBack: navigator.back()
         }

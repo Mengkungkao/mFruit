@@ -1,3 +1,23 @@
+mfruitos-settings (0.2) trixie; urgency=medium
+
+  * The Wi-Fi page, the first that works: Wi-Fi on and off; the network
+    joined, with its signal; the networks in range, joined with a tap, a
+    password asked for on a sheet when one is needed (again when it did
+    not work), and Other... for a network that does not show its name;
+    the networks joined before, any of which can be forgotten; and the
+    Wi-Fi country, chosen from the tz database's list. Wi-Fi goes through
+    NetworkManager on the system bus, the country through mfruitos-system
+    (raspi-config). Both ask polkit; when it says no, the page says only an
+    administrator can.
+  * The list shows the network joined beside Wi-Fi.
+  * Tests against python-dbusmock's NetworkManager and a stand-in
+    mfruitos-system on a private bus: the Wi-Fi code in C++, the page with
+    the mouse and keyboard in QML.
+  * Depends on mfruitos-theme 0.10 (the lock glyph, Sheet.doneEnabled) and
+    tzdata; recommends mfruitos-system and network-manager.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 18:00:00 +1100
+
 mfruitos-settings (0.1) trixie; urgency=medium
 
   * First release: mfruit-settings, the Settings app, in C++ with its views

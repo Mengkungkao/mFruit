@@ -1487,10 +1487,11 @@ def test_processing_has_a_place_of_its_own(session, shell):
         assert "status bar: front app Processing" in since(log_path, mark)
         # Light or dark, as the shell is: xterm has the file in its environment.
         pid = run("pgrep", "-u", PERSON, "-x", "htop").stdout.split()[0]
-        environment = Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
-        colours = [e for e in environment if e.startswith(b"XENVIRONMENT=")]
-        assert colours == [b"XENVIRONMENT=/usr/share/mfruitos-shell/terminal-light.xresources"], colours
-        assert Path(colours[0].split(b"=", 1)[1].decode()).is_file()
+        # Read as the person: root in the container may not.
+        environment = run("runuser", "-u", PERSON, "--", "cat", f"/proc/{pid}/environ").stdout.split("\0")
+        colours = [e for e in environment if e.startswith("XENVIRONMENT=")]
+        assert colours == ["XENVIRONMENT=/usr/share/mfruitos-shell/terminal-light.xresources"], colours
+        assert Path(colours[0].split("=", 1)[1]).is_file()
     finally:
         run("pkill", "-u", PERSON, "-x", "htop", check=False)
     assert wait_for(lambda: not re.search(r"htop\.desktop \[running",

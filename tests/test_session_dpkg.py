@@ -1167,6 +1167,15 @@ def click_at(session, x, y):
     pointer(session, "click", "left")
 
 
+def press_after_pointer(session, *argv):
+    """Keys after the pointer has been used. The headless seat has no
+    keyboard of its own: wtype brings one, and labwc lets the last one go
+    when wlrctl's pointer comes. A key pressed at once is then already down
+    when the shell gets the new keyboard, and Qt ignores such a key: wait
+    first, with the keyboard there."""
+    press(session, "-s", "300", *argv)
+
+
 def bar_items(log_path):
     """Where the status bar's buttons are, as it last logged them: each
     name's x and width, and the bar's height."""
@@ -1206,7 +1215,7 @@ def test_status_bar_menu_opens_and_switches(session, status, shell, app):
     for line, changed, check in (("status menu: wifi off", "network: wifi off", lambda: not nm_wifi_enabled(status)),
                                  ("status menu: wifi on", "network: wifi on", lambda: nm_wifi_enabled(status))):
         mark = len(log_path.read_text(errors="replace"))
-        press(session, "-k", "space")
+        press_after_pointer(session, "-k", "space")
         wait_in_log(log_path, mark, line)
         wait_in_log(log_path, mark, changed)
         assert wait_for(check, 5), line
@@ -1217,7 +1226,7 @@ def test_status_bar_menu_opens_and_switches(session, status, shell, app):
     time.sleep(0.5)
     grim(runtime, display, OUT / "status-menu-sound.png")
     mark = len(log_path.read_text(errors="replace"))
-    press(session, "-k", "Escape")
+    press_after_pointer(session, "-k", "Escape")
     wait_in_log(log_path, mark, "status menu: closed")
 
 
@@ -1246,6 +1255,8 @@ def test_front_app_name(session, shell, app):
     _, log_path = shell
     assert wait_for(lambda: "status bar: front app Session Probe" in log_path.read_text(errors="replace"), 5), \
         re.findall(r"status bar: front app .*", log_path.read_text(errors="replace"))
+    # The buttons the tests before used have faded back.
+    time.sleep(0.5)
     grim(runtime, display, OUT / "status-bar.png")
 
 

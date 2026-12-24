@@ -1,0 +1,16 @@
+# mFruit OS: Zutty, the terminal, is Command on the home screen, in search and
+# in the dock, with the mFruit icon theme's drawing (Icon=zutty). The shell
+# reads this folder before /usr/share/applications/, so this copy wins over
+# Zutty's own; TryExec leaves it out when Zutty is not installed. A copy in
+# ~/.local/share/applications/ wins over this one.
+[Desktop Entry]
+Type=Application
+Name=Command
+GenericName=Terminal
+Comment=Type commands to the computer
+Icon=zutty
+TryExec=zutty
+Exec=zutty
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=shell;prompt;command;commandline;cmd;terminal;zutty;

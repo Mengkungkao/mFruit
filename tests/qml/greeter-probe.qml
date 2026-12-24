@@ -21,6 +21,12 @@ Window {
     property int step: 0
     property int waited: 0
     property bool started: false
+    property bool done: false
+    // When the indicator began to turn, when greetd had the session ready,
+    // and when the screen had faded to black, in ms.
+    property double welcomedAt: 0
+    property double startedAt: 0
+    property double doneAt: 0
 
     width: 1024
     height: 700
@@ -69,7 +75,13 @@ Window {
             { run: () => { result.afterWrong = { errorText: screen.errorText, field: screen.passwordField.text, state: screen.client.state };
                            type("secret"); },
               until: () => window.started },
-            { run: () => { result.state = screen.client.state; result.welcome = welcome(); }, until: () => true }
+            { run: () => { result.state = screen.client.state; result.welcome = welcome(); }, until: () => window.done },
+            // The indicator turned for welcomeTime at least, then the screen
+            // faded to black, and only then could the greeter quit.
+            { run: () => { result.leave = { turned: Math.round(window.doneAt - window.welcomedAt),
+                                             afterStarted: Math.round(window.doneAt - window.startedAt),
+                                             welcomeTime: screen.welcomeTime, opacity: screen.opacity }; },
+              until: () => true }
         ],
         remember: [
             { run: () => { result.currentUser = screen.currentUser; result.userName = screen.userName; }, until: () => true }
@@ -97,7 +109,18 @@ Window {
         client.socketPath: window.args[1]
         users.passwdFile: window.args[2]
         users.loginDefsFile: window.args[3]
-        onSessionStarted: window.started = true
+        onWelcomingChanged: {
+            if (welcoming)
+                window.welcomedAt = Date.now();
+        }
+        onSessionStarted: {
+            window.startedAt = Date.now();
+            window.started = true;
+        }
+        onDone: {
+            window.doneAt = Date.now();
+            window.done = true;
+        }
     }
 
     Timer {

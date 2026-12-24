@@ -1,16 +1,23 @@
 // The home screen with the mouse: where the icons are, a tap, swipes and
 // the wheel, arranging by press and hold, folders made, opened, renamed and
 // emptied, and the Search pill. tst_qml.cpp gives it eight apps; the screen
-// is small enough for six a page. Reduce Motion is on, so nothing glides.
+// is small enough for six a page (40-pixel icons, three columns and two
+// rows). Reduce Motion is on, so nothing glides.
 import QtQuick
 import QtTest
 import MFruit
 import MFruit.Shell
 import "../.."
+import "../../sizes.js" as Sizes
 
 // TestCase draws nothing (it is not visible): the item under test is beside it.
 Item {
-    width: 400
+    id: root
+
+    // Whether the home screen was loaded as soon as it was made.
+    property bool loadedAtFirst: true
+
+    width: 340
     height: 400
 
     HomeScreen {
@@ -19,6 +26,14 @@ Item {
         anchors.fill: parent
         topInset: 32
         bottomInset: 80
+        Component.onCompleted: root.loadedAtFirst = loaded
+    }
+
+    Component {
+        id: folderIcon
+
+        FolderIcon {
+        }
     }
 
     TestCase {
@@ -63,6 +78,16 @@ Item {
             mouseMove(home, to.x, to.y, -1, Qt.LeftButton);
         }
 
+        // An app's icon is as big here as in the dock: one rule for both.
+        function test_0_icons_as_big_as_in_the_dock() {
+            compare(home.iconSize, Sizes.appIcon(home.width, home.height));
+            compare(home.iconSize, 40);
+            compare(Sizes.appIcon(1920, 1080), 56);
+            compare(Sizes.appIcon(1080, 1920), 56);
+            compare(Sizes.appIcon(1280, 720), 40);
+            compare(Sizes.appIcon(3840, 2160), 72);
+        }
+
         function test_1_icons_fill_pages() {
             compare(home.columns, 3);
             compare(home.rows, 2);
@@ -74,6 +99,21 @@ Item {
             compare(cell("elm").y, home.cellY(3));
             compare(cell("maple").x, home.cellX(1, 0));
             verify(!HomeLayout.customised);
+        }
+
+        // Until its picture is there an icon shows a letter: the home screen
+        // comes in once every icon has its own (Entrance).
+        function test_1_loaded_once_the_icons_have_pictures() {
+            verify(!root.loadedAtFirst);
+            tryCompare(home, "loaded", true);
+        }
+
+        function test_1_a_folder_is_loaded_once_its_icons_are() {
+            const folder = createTemporaryObject(folderIcon, home, {
+                                                     apps: [{ name: "Alder", iconName: Apps.entry("alder.desktop").icon }]
+                                                 });
+            verify(!folder.loaded);
+            tryCompare(folder, "loaded", true);
         }
 
         function test_2_tap_starts_the_app() {

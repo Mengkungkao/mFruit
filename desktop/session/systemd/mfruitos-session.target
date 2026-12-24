@@ -2,6 +2,13 @@
 # autostart starts it once WAYLAND_DISPLAY is known; it binds the standard
 # graphical-session.target, so services that are PartOf that target start
 # and stop with the session. labwc's shutdown stops it.
+#
+# The on-screen keyboard, as raspi-config's Onscreen Keyboard option says:
+# it writes /etc/xdg/autostart/squeekboard.desktop (always on, or only with
+# a touch screen) or removes it (off), and systemd's XDG autostart generator
+# makes app-squeekboard@autostart.service from that file. labwc's autostart
+# runs no XDG autostart files, so the unit is asked for here by name: with
+# no file there is no unit, and nothing starts.
 [Unit]
 Description=mFruit OS desktop session
 Documentation=man:mfruitos-session(1)
@@ -9,3 +16,4 @@ BindsTo=graphical-session.target
 Wants=graphical-session-pre.target
 After=graphical-session-pre.target
 Wants=mfruitos-splash.service mfruit-shell.service
+Wants=app-squeekboard@autostart.service

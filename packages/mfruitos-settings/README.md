@@ -20,7 +20,7 @@ warning allowed, and the window driven with the keyboard, the mouse and a
 finger, off screen, and the Wi-Fi page against python-dbusmock's
 NetworkManager and a stand-in `mfruitos-system` on a private bus (so the
 build needs `dbus-daemon` and `python3-dbusmock`, unless `nocheck`). It
-depends on `mfruitos-theme` 0.8, for the glyphs of its pages and the
+depends on `mfruitos-theme` 0.10, for the glyphs of its pages and the
 sheets' greyed-out Done, on `tzdata` for the list of Wi-Fi countries, and
 on the Qt Quick modules and Wayland platform it uses. It recommends
 `network-manager`, which the Wi-Fi page drives, and `mfruitos-system`, which

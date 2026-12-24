@@ -5,7 +5,7 @@
 #
 #   tests/device/wifi.sh <user>@<address> [<.deb> ...]
 #
-# The .deb files, if given, are installed first (mfruitos-theme 0.8 or
+# The .deb files, if given, are installed first (mfruitos-theme 0.10 or
 # later, mfruitos-settings 0.2 or later and mfruitos-system, for the Wi-Fi
 # country): sudo on the Pi asks for the password of that user; type it when
 # asked.

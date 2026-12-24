@@ -171,13 +171,13 @@ def test_package_builds_settings_with_cmake():
     assert "--buildsystem=cmake --sourcedirectory=settings" in rules
     assert "-DMFRUITOS_QML_IMPORT_PATH=$(CURDIR)" in rules
     assert (PACKAGE / "settings").resolve() == SETTINGS and (PACKAGE / "MFruit").resolve() == THEME
-    # The pages need what mfruitos-theme 0.8 added (the lock glyph, Sheet's
+    # The pages need what mfruitos-theme 0.10 added (the lock glyph, Sheet's
     # doneEnabled): it depends on that version, or a later one the theme's
     # changelog has; and on Wayland, and the tz database's countries.
     changelog = (REPO / "packages" / "mfruitos-theme" / "debian" / "changelog").read_text()
     versions = re.findall(r"^mfruitos-theme \(([^)]+)\)", changelog, re.M)
     needed = re.search(r"mfruitos-theme \(>= ([^)]+)\)", binary).group(1)
-    assert needed in versions and versions.index(needed) <= versions.index("0.8"), needed
+    assert needed in versions and versions.index(needed) <= versions.index("0.10"), needed
     assert re.search(r"^\s+qt6-wayland,?$", binary, re.M)
     assert re.search(r"^\s+tzdata,?$", binary, re.M)
     # Wi-Fi needs NetworkManager and the country mfruitos-system; without

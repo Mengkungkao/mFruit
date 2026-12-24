@@ -17,6 +17,11 @@ Wayland compositor with the mFruit OS configuration in
 The session ends when labwc does: Log Out in Control Centre, or in the menu
 that Super+Escape opens.
 .PP
+On greetd's virtual terminal it first clears the terminal and hides its
+cursor, so nothing shows there until labwc draws, and what labwc and the
+programs it starts print goes to the journal:
+.BR "journalctl \-t labwc" .
+.PP
 labwc runs
 .IR /etc/xdg/labwc/autostart ,
 which starts the systemd user target
@@ -33,6 +38,16 @@ the shell
 .RB ( mfruit\-shell (1)).
 A shell that crashes or is killed is back within a second; apps keep
 running, because labwc holds their windows.
+The target also wants
+.IR app\-squeekboard@autostart.service ,
+the on-screen keyboard
+.RB ( squeekboard ),
+which systemd makes from
+.I /etc/xdg/autostart/squeekboard.desktop
+when
+.BR raspi\-config 's
+Onscreen Keyboard option has written it: always on, or only with a touch
+screen. With the option off there is no unit, and nothing starts.
 .PP
 Pressing and releasing the Super key on its own opens or closes the
 shell's app search; Alt+Tab, Alt+Shift+Tab and Super+Tab open the shell's app switcher;

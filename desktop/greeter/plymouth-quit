@@ -4,14 +4,31 @@
 # screen, plymouth quits but leaves the boot splash on the screen, and the
 # login screen draws over it: no text console shows in between. On a boot to
 # the console it quits as it always does, and the console shows.
-# MFRUITOS_PLYMOUTH and MFRUITOS_SYSTEMCTL name other programs, for tests.
+#
+# greetd puts its virtual terminal back in text mode before it starts the
+# login screen, and again before the session: the console then shows until
+# cage or labwc draws, with the text of the boot from before the splash. So
+# that terminal is cleared and its cursor hidden first, while the splash
+# still hides it: those moments are black.
+#
+# MFRUITOS_PLYMOUTH and MFRUITOS_SYSTEMCTL name other programs,
+# MFRUITOS_GREETD_CONFIG another greetd configuration and MFRUITOS_DEV
+# another directory for the terminal, for tests.
 set -u
 
 plymouth=${MFRUITOS_PLYMOUTH:-plymouth}
 systemctl=${MFRUITOS_SYSTEMCTL:-systemctl}
+config=${MFRUITOS_GREETD_CONFIG:-/etc/greetd/mfruitos.toml}
+dev=${MFRUITOS_DEV:-/dev}
 
 if "$systemctl" list-jobs --no-legend greetd.service 2>/dev/null |
 	grep -Eq '(^|[[:space:]])greetd\.service[[:space:]]+start([[:space:]]|$)'; then
+	# The VT greetd runs on (vt = 1 under [terminal]).
+	vt=$(sed -n 's/^[[:space:]]*vt[[:space:]]*=[[:space:]]*\([0-9][0-9]*\)[[:space:]]*$/\1/p' "$config" 2>/dev/null | head -n 1)
+	if [ -n "$vt" ] && [ -w "$dev/tty$vt" ]; then
+		# Home, clear the screen and what scrolled off it, hide the cursor.
+		printf '\033[H\033[2J\033[3J\033[?25l' 2>/dev/null >"$dev/tty$vt"
+	fi
 	exec "$plymouth" quit --retain-splash
 fi
 exec "$plymouth" quit

@@ -6,12 +6,12 @@ settings, and the shell as a systemd user service.
 
 | File | Installed as |
 |---|---|
-| `mfruitos-session` | `/usr/bin/mfruitos-session`: the session's environment and keyboard layout, then `labwc --merge-config` |
+| `mfruitos-session` | `/usr/bin/mfruitos-session`: the session's environment and keyboard layout, the VT cleared and its cursor hidden, then `labwc --merge-config`, printing to the journal (`journalctl -t labwc`) |
 | `labwc/rc.xml` | `/etc/xdg/labwc/rc.xml`: the mFruit theme and Inter, title bar buttons, apps open maximised, the keys below |
 | `labwc/menu.xml` | `/etc/xdg/labwc/menu.xml`: the window menu, and Log Out |
 | `labwc/environment` | `/etc/xdg/labwc/environment`: Qt apps follow the GTK theme; the Adwaita pointer |
 | `labwc/autostart`, `labwc/shutdown` | `/etc/xdg/labwc/`: start and stop `mfruitos-session.target` |
-| `systemd/mfruitos-session.target` | `/usr/lib/systemd/user/`: binds `graphical-session.target` and wants `mfruitos-splash.service` and `mfruit-shell.service` |
+| `systemd/mfruitos-session.target` | `/usr/lib/systemd/user/`: binds `graphical-session.target` and wants `mfruitos-splash.service`, `mfruit-shell.service` and the on-screen keyboard's `app-squeekboard@autostart.service` |
 | `systemd/mfruitos-splash.service` | `/usr/lib/systemd/user/`: swaybg shows the picture of the wallpaper the shell kept, until the shell draws |
 | `mfruitos.desktop` | `/usr/share/wayland-sessions/`: the session, for display managers that list sessions |
 
@@ -21,7 +21,10 @@ settings, and the shell as a systemd user service.
    session with the systemd user manager and its D-Bus session bus.
 2. `mfruitos-session` sets `XDG_CURRENT_DESKTOP=mFruit:wlroots`, takes the
    keyboard layout from `/etc/default/keyboard` (the file `raspi-config` and
-   Imager write) and runs labwc.
+   Imager write) and runs labwc. greetd gives the session its VT as the
+   terminal, in text mode, and the console shows there until labwc draws:
+   `mfruitos-session` clears it and hides its cursor, and labwc and the
+   programs it starts print to the journal, not onto the screen.
 3. labwc hands `WAYLAND_DISPLAY` and its other variables to systemd and
    D-Bus, then runs `autostart`, which starts `mfruitos-session.target`.
 4. The target pulls in `graphical-session.target`, `mfruitos-splash.service`
@@ -33,6 +36,16 @@ settings, and the shell as a systemd user service.
    splash. Before the first session there is no picture, and no splash. The
    shell draws as layer-shell surfaces, so it stays out of the window stack
    and the window switcher.
+   The target also wants `app-squeekboard@autostart.service`, Raspberry Pi's
+   on-screen keyboard as `raspi-config`'s Onscreen Keyboard option sets it
+   (Display Options, or `raspi-config nonint do_squeekboard S1|S2|S3`): the
+   option writes `/etc/xdg/autostart/squeekboard.desktop` to start it always
+   (`sbout`) or only with a touch screen (`sbtest`), or removes it, and
+   systemd's XDG autostart generator makes the unit from that file. labwc's
+   `autostart` runs no XDG autostart files, so the unit is asked for by
+   name; with the option off there is no unit and nothing starts. The status
+   bar's Keyboard button shows and hides it, and starts it if it isn't
+   running.
 5. Log Out (in Control Centre, or Super+Escape) ends labwc; `shutdown` first stops
    `graphical-session.target`, and the shell with it, then takes
    `QT_QPA_PLATFORMTHEME` back out of systemd (labwc takes back its own

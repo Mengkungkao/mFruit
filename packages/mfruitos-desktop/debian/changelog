@@ -1,3 +1,20 @@
+mfruitos-desktop (0.3) trixie; urgency=medium
+
+  * Depends on squeekboard, Raspberry Pi's on-screen keyboard: the status
+    bar's Keyboard button shows it, and raspi-config's Onscreen Keyboard
+    option starts it with the session (mfruitos-session 0.7).
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 12:00:00 +1100
+
+mfruitos-desktop (0.2) trixie; urgency=medium
+
+  * htop shows as Processing and Zutty as Command on the home screen, in
+    search and in the dock, through copies of their desktop entries in
+    /usr/share/mfruitos/applications/ (each only when its app is
+    installed). Depends on mfruitos-desktop-theme 0.3 for their icons.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 16:00:00 +1100
+
 mfruitos-desktop (0.1) trixie; urgency=medium
 
   * Initial release: the mFruit OS desktop (mfruitos-greeter, -session,

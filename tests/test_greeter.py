@@ -10,6 +10,8 @@ pkgtest` runs them against the installed package.
 """
 
 import os
+import pty
+import socket
 import subprocess
 import tomllib
 from pathlib import Path
@@ -23,6 +25,9 @@ REPO = Path(__file__).resolve().parent.parent
 GREETER = REPO / "desktop" / "greeter"
 PROBE = REPO / "tests" / "qml" / "greeter-probe.qml"
 INSTALLED = Path("/usr/lib/aarch64-linux-gnu/qt6/qml/MFruit/Greeter/qmldir")
+
+# Home, clear the screen and what scrolled off it, hide the cursor.
+CLEAR = "\033[H\033[2J\033[3J\033[?25l"
 
 PASSWD = """\
 root:x:0:0:root:/root:/bin/bash
@@ -110,6 +115,13 @@ def test_lists_people_and_logs_in_after_a_wrong_password(qml, world):
     assert result["state"] == 4  # GreetdClient.Started
     # Until the greeter quits, an indicator turns where the field was.
     assert result["welcome"] == {"welcoming": True, "running": True, "fieldFaded": True, "powerEnabled": False}
+    # It turns for welcomeTime at least, though greetd was ready at once; then
+    # the screen fades to black (200 ms), and only then may the greeter quit.
+    leave = result["leave"]
+    assert leave["welcomeTime"] == 800
+    assert leave["opacity"] == 0
+    assert leave["welcomeTime"] + 100 <= leave["turned"] < 4000, leave
+    assert 0 < leave["afterStarted"] <= leave["turned"], leave
     assert "lastUser=alice" in (home / ".config" / "mfruitos-greeter.conf").read_text()
 
 
@@ -162,9 +174,10 @@ def test_greetd_runs_the_greeter_as_its_own_user():
     assert "[Unit]\nConflicts=getty@tty1.service\nAfter=getty@tty1.service\n" in dropin
 
 
-def plymouth_quit(tmp_path, jobs):
+def plymouth_quit(tmp_path, jobs, config="[terminal]\nvt = 1\n"):
     """What plymouth-quit runs, with a stand-in systemctl whose job list is
-    jobs and a stand-in plymouth that says how it was called."""
+    jobs and a stand-in plymouth that says how it was called. greetd's
+    configuration is config, and tmp_path/dev/tty1 stands for VT 1."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     systemctl = bin_dir / "systemctl"
@@ -174,7 +187,12 @@ def plymouth_quit(tmp_path, jobs):
     plymouth.write_text('#!/bin/sh\necho "plymouth $*"\n')
     for program in (systemctl, plymouth):
         program.chmod(0o755)
-    env = {"PATH": "/usr/bin:/bin", "MFRUITOS_SYSTEMCTL": str(systemctl), "MFRUITOS_PLYMOUTH": str(plymouth)}
+    (tmp_path / "mfruitos.toml").write_text(config)
+    dev = tmp_path / "dev"
+    dev.mkdir(exist_ok=True)
+    (dev / "tty1").write_text("")
+    env = {"PATH": "/usr/bin:/bin", "MFRUITOS_SYSTEMCTL": str(systemctl), "MFRUITOS_PLYMOUTH": str(plymouth),
+           "MFRUITOS_GREETD_CONFIG": str(tmp_path / "mfruitos.toml"), "MFRUITOS_DEV": str(dev)}
     return subprocess.run(["sh", str(GREETER / "plymouth-quit")], env=env, capture_output=True, text=True,
                           check=True).stdout.strip()
 
@@ -189,6 +207,77 @@ def test_boot_splash_stays_until_the_login_screen(tmp_path):
     assert plymouth_quit(tmp_path, "43 greetd.service stop waiting\n") == "plymouth quit"
     dropin = (GREETER / "plymouth" / "plymouth-quit.service.d" / "mfruitos-greeter.conf").read_text()
     assert "[Service]\nExecStart=\nExecStart=-/usr/libexec/mfruitos-greeter/plymouth-quit\n" in dropin
+
+
+def test_the_login_vt_is_cleared_under_the_kept_splash(tmp_path):
+    # greetd puts VT 1 back in text mode before the login screen and the
+    # session: cleared while the splash still hides it, those moments are
+    # black, not the boot's text.
+    tty = tmp_path / "dev" / "tty1"
+    assert plymouth_quit(tmp_path, "42 greetd.service start waiting\n") == "plymouth quit --retain-splash"
+    assert tty.read_text() == CLEAR
+    # The VT is the one greetd's configuration names.
+    assert plymouth_quit(tmp_path, "42 greetd.service start waiting\n", "[terminal]\nvt = 2\n") == \
+        "plymouth quit --retain-splash"
+    assert tty.read_text() == ""
+    # A boot to the console keeps its text.
+    assert plymouth_quit(tmp_path, "") == "plymouth quit"
+    assert tty.read_text() == ""
+
+
+def run_on_a_terminal(argv, env):
+    """Runs argv with a pseudo-terminal as its stdin, stdout and stderr, as
+    greetd runs a session on its VT; what it wrote there."""
+    leader, follower = pty.openpty()
+    try:
+        subprocess.run(argv, env=env, stdin=follower, stdout=follower, stderr=follower, check=True, timeout=30)
+    finally:
+        os.close(follower)
+    out = b""
+    while True:
+        try:
+            chunk = os.read(leader, 4096)
+        except OSError:
+            break
+        if not chunk:
+            break
+        out += chunk
+    os.close(leader)
+    return out.decode().replace("\r\n", "\n")
+
+
+@pytest.fixture
+def journal_socket(tmp_path):
+    """A stand-in for journald's stream socket."""
+    path = tmp_path / "journal.socket"
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    server.bind(str(path))
+    yield path
+    server.close()
+
+
+def stand_ins(tmp_path, *names):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    for name in names:
+        program = bin_dir / name
+        program.write_text(f'#!/bin/sh\necho "{name} $*"\n')
+        program.chmod(0o755)
+    return bin_dir
+
+
+def test_greeter_session_keeps_the_vt_clear(tmp_path, journal_socket):
+    # On greetd's VT: the terminal is cleared and its cursor hidden, and what
+    # cage and the login screen print goes to the journal, not the screen.
+    bin_dir = stand_ins(tmp_path, "cage", "systemd-cat")
+    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "MFRUITOS_KEYBOARD_FILE": "/nonexistent",
+           "MFRUITOS_JOURNAL_SOCKET": str(journal_socket)}
+    out = run_on_a_terminal(["sh", str(GREETER / "greeter-session")], env)
+    assert out == CLEAR + "systemd-cat -t mfruitos-greeter --stderr-priority=warning cage -s -d -- mfruitos-greeter\n"
+    # No journal: still cleared, and cage prints on the terminal.
+    env["MFRUITOS_JOURNAL_SOCKET"] = str(tmp_path / "none")
+    assert run_on_a_terminal(["sh", str(GREETER / "greeter-session")], env) == \
+        CLEAR + "cage -s -d -- mfruitos-greeter\n"
 
 
 def test_greeter_session_uses_the_raspberry_pi_keyboard_layout(tmp_path):

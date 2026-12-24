@@ -5,8 +5,8 @@
 # rest of the session through systemd (mfruitos-session.target). The session
 # ends when labwc does. See mfruitos-session(1).
 #
-# MFRUITOS_KEYBOARD_FILE reads another file than /etc/default/keyboard, for
-# tests.
+# MFRUITOS_KEYBOARD_FILE reads another file than /etc/default/keyboard, and
+# MFRUITOS_JOURNAL_SOCKET names another journal socket, for tests.
 set -eu
 
 export XDG_CURRENT_DESKTOP=mFruit:wlroots
@@ -29,6 +29,18 @@ if [ -n "${XKBOPTIONS:-}" ]; then export XKB_DEFAULT_OPTIONS="$XKBOPTIONS"; fi
 # knows the session bus, which the systemd user manager runs here.
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -S "${XDG_RUNTIME_DIR:-/nonexistent}/bus" ]; then
 	export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+fi
+
+# greetd makes its virtual terminal the session's terminal, in text mode, and
+# the console shows there until labwc draws: clear it and hide its cursor, so
+# that moment is black. What labwc and the programs it starts print goes to
+# the journal (journalctl -t labwc), not onto the screen.
+journal=${MFRUITOS_JOURNAL_SOCKET:-/run/systemd/journal/stdout}
+if [ -t 1 ]; then
+	printf '\033[H\033[2J\033[3J\033[?25l'
+	if [ -S "$journal" ] && command -v systemd-cat >/dev/null 2>&1; then
+		exec systemd-cat -t labwc --stderr-priority=warning labwc --merge-config
+	fi
 fi
 
 # --merge-config: the mFruit OS files in /etc/xdg/labwc/ first, then the

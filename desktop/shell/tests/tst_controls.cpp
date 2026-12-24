@@ -1,17 +1,26 @@
 // The rules behind Control Centre's Dark Mode (Appearance) and the order of
 // the app switcher (recentOrder): which settings mean dark, the GTK theme
 // for each, labwc's rc.xml with the theme named, and windows by when they
-// were last active. The event that lifts rfkill's block on Bluetooth. And
-// the wallpaper's picture kept for the session's splash.
+// were last active. The event that lifts rfkill's block on Bluetooth. The
+// wallpaper's picture kept for the session's splash. And the screen's
+// backlight for Control Centre's brightness: which one, its scale, and
+// what follows a change. The on-screen keyboard: when it can be had, what
+// starts it, and what is left when it goes. The names of the connected
+// Bluetooth devices.
 #include "appearance.h"
+#include "bluetooth.h"
+#include "brightness.h"
+#include "keyboard.h"
 #include "recency.h"
 #include "rfkill.h"
 #include "splash.h"
 
 #include <QDateTime>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -28,7 +37,36 @@ private:
         return out ? *out : QByteArray("(left alone)");
     }
 
+    static void write(const QString &path, const QByteArray &text)
+    {
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        file.write(text + '\n');
+    }
+
+    // A made-up backlight in the class directory: its type, its maximum and
+    // where it is now.
+    static void backlight(const QDir &root, const QString &name, const QByteArray &type, const QByteArray &max,
+                          const QByteArray &now)
+    {
+        QVERIFY(root.mkpath(name));
+        const QDir dir(root.filePath(name));
+        write(dir.filePath(u"type"_s), type);
+        if (!max.isNull())
+            write(dir.filePath(u"max_brightness"_s), max);
+        write(dir.filePath(u"brightness"_s), now);
+        write(dir.filePath(u"actual_brightness"_s), now);
+    }
+
 private Q_SLOTS:
+    void initTestCase()
+    {
+        // No logind here: every SetBrightness is refused.
+        qputenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent/mfruit-test-bus");
+        // No session bus either: no on-screen keyboard runs.
+        qputenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent/mfruit-test-session-bus");
+    }
+
     void dark()
     {
         QVERIFY(Appearance::isDark(u"prefer-dark"_s, u"mFruit"_s));
@@ -170,6 +208,183 @@ private Q_SLOTS:
 
         QVERIFY(!Splash::write(QImage(), path));
         qunsetenv("XDG_CACHE_HOME");
+    }
+
+    void pickPrefersFirmware()
+    {
+        QTemporaryDir dir;
+        const QDir root(dir.path());
+        backlight(root, u"a"_s, "raw", "255", "100");
+        backlight(root, u"b"_s, "firmware", "100", "50");
+        backlight(root, u"c"_s, "platform", "100", "50");
+        QCOMPARE(Brightness::pick(dir.path()), u"b"_s);
+        QVERIFY(QDir(dir.path() + u"/b"_s).removeRecursively());
+        QCOMPARE(Brightness::pick(dir.path()), u"c"_s);
+    }
+
+    void noUsableBacklight()
+    {
+        QTemporaryDir dir;
+        const QDir root(dir.path());
+        QCOMPARE(Brightness::pick(dir.path()), QString());
+        QCOMPARE(Brightness::pick(dir.filePath(u"missing"_s)), QString());
+        backlight(root, u"zero"_s, "raw", "0", "0");
+        backlight(root, u"nomax"_s, "raw", QByteArray(), "10");
+        QCOMPARE(Brightness::pick(dir.path()), QString());
+        qputenv("MFRUIT_SHELL_BACKLIGHT", QFile::encodeName(dir.path()));
+        Brightness brightness;
+        QVERIFY(!brightness.available());
+        qunsetenv("MFRUIT_SHELL_BACKLIGHT");
+    }
+
+    void scale()
+    {
+        // The lowest is 5% of the maximum, never off.
+        QCOMPARE(Brightness::toRaw(0, 255), 13);
+        QCOMPARE(Brightness::toRaw(1, 255), 255);
+        QCOMPARE(Brightness::toRaw(-1, 255), 13);
+        QCOMPARE(Brightness::toRaw(2, 255), 255);
+        QCOMPARE(Brightness::fromRaw(13, 255), 0.0);
+        QCOMPARE(Brightness::fromRaw(255, 255), 1.0);
+        QCOMPARE(Brightness::fromRaw(5, 255), 0.0);
+        QCOMPARE(Brightness::toRaw(0, 1), 1);
+        QCOMPARE(Brightness::fromRaw(1, 1), 1.0);
+    }
+
+    void followsFile()
+    {
+        QTemporaryDir dir;
+        const QDir root(dir.path());
+        backlight(root, u"panel"_s, "raw", "255", "255");
+        qputenv("MFRUIT_SHELL_BACKLIGHT", QFile::encodeName(dir.path()));
+        Brightness brightness;
+        QVERIFY(brightness.available());
+        QCOMPARE(brightness.brightness(), 1.0);
+        write(root.filePath(u"panel/actual_brightness"_s), "13");
+        QTRY_COMPARE(brightness.brightness(), 0.0);
+        qunsetenv("MFRUIT_SHELL_BACKLIGHT");
+    }
+
+    void rescan()
+    {
+        QTemporaryDir dir;
+        const QDir root(dir.path());
+        qputenv("MFRUIT_SHELL_BACKLIGHT", QFile::encodeName(dir.path()));
+        Brightness brightness;
+        QVERIFY(!brightness.available());
+        backlight(root, u"dsi"_s, "raw", "255", "255");
+        brightness.rescan();
+        QVERIFY(brightness.available());
+        QCOMPARE(brightness.brightness(), 1.0);
+        qunsetenv("MFRUIT_SHELL_BACKLIGHT");
+    }
+
+    void refusedGoesBack()
+    {
+        QTemporaryDir dir;
+        const QDir root(dir.path());
+        backlight(root, u"panel"_s, "raw", "255", "255");
+        qputenv("MFRUIT_SHELL_BACKLIGHT", QFile::encodeName(dir.path()));
+        Brightness brightness;
+        brightness.setBrightness(0.5);
+        // Shown as asked at once, then back to the backlight's own value
+        // when logind refuses.
+        QCOMPARE(brightness.brightness(), Brightness::fromRaw(Brightness::toRaw(0.5, 255), 255));
+        QTRY_COMPARE_WITH_TIMEOUT(brightness.brightness(), 1.0, 3000);
+        qunsetenv("MFRUIT_SHELL_BACKLIGHT");
+    }
+
+    void oneCallInFlight()
+    {
+        QTemporaryDir dir;
+        const QDir root(dir.path());
+        backlight(root, u"panel"_s, "raw", "255", "255");
+        qputenv("MFRUIT_SHELL_BACKLIGHT", QFile::encodeName(dir.path()));
+        Brightness brightness;
+        brightness.setBrightness(0.2);
+        brightness.setBrightness(0.4);
+        brightness.setBrightness(0.6);
+        QCOMPARE(brightness.calls(), 1);
+        // The last asked for goes once the first is answered.
+        QTRY_COMPARE(brightness.calls(), 2);
+        QTest::qWait(200);
+        QCOMPARE(brightness.calls(), 2);
+        qunsetenv("MFRUIT_SHELL_BACKLIGHT");
+    }
+
+    void keyboardStartCommand()
+    {
+        QTemporaryDir dir;
+        const QString sbout = dir.filePath(u"sbout"_s);
+        const QString squeekboard = dir.filePath(u"squeekboard"_s);
+        QCOMPARE(Keyboard::startCommand(sbout, squeekboard), QStringList());
+        // Not executable: does not count.
+        write(squeekboard, "#!/bin/sh");
+        QCOMPARE(Keyboard::startCommand(sbout, squeekboard), QStringList());
+        QVERIFY(QFile::setPermissions(squeekboard, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        QCOMPARE(Keyboard::startCommand(sbout, squeekboard), QStringList{squeekboard});
+        // Raspberry Pi's script, which picks the screen, first.
+        write(sbout, "#!/bin/sh");
+        QVERIFY(QFile::setPermissions(sbout, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        QCOMPARE(Keyboard::startCommand(sbout, squeekboard), QStringList{sbout});
+    }
+
+    void keyboardAvailable()
+    {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath(u"autostart"_s));
+        const QString autostart = dir.filePath(u"autostart/squeekboard.desktop"_s);
+        const QString squeekboard = dir.filePath(u"squeekboard"_s);
+        write(squeekboard, "#!/bin/sh");
+        QVERIFY(QFile::setPermissions(squeekboard, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        write(autostart, "[Desktop Entry]\nExec=/usr/bin/sbtest");
+        qputenv("MFRUIT_SHELL_OSK_AUTOSTART", autostart.toUtf8());
+        qputenv("MFRUIT_SHELL_OSK_SBOUT", dir.filePath(u"sbout"_s).toUtf8());
+        qputenv("MFRUIT_SHELL_OSK_SQUEEKBOARD", squeekboard.toUtf8());
+        Keyboard keyboard;
+        QVERIFY(keyboard.available());
+        QVERIFY(!keyboard.running());
+        QVERIFY(!keyboard.visible());
+        QSignalSpy changed(&keyboard, &Keyboard::changed);
+        // raspi-config's Always Off takes the autostart file away.
+        QVERIFY(QFile::remove(autostart));
+        QTRY_VERIFY_WITH_TIMEOUT(!keyboard.available(), 2000);
+        QVERIFY(changed.count() > 0);
+        write(autostart, "[Desktop Entry]\nExec=/usr/bin/sbout");
+        QTRY_VERIFY_WITH_TIMEOUT(keyboard.available(), 2000);
+        // Without squeekboard there is none to show.
+        QVERIFY(QFile::remove(squeekboard));
+        keyboard.recheck();
+        QVERIFY(!keyboard.available());
+        qunsetenv("MFRUIT_SHELL_OSK_AUTOSTART");
+        qunsetenv("MFRUIT_SHELL_OSK_SBOUT");
+        qunsetenv("MFRUIT_SHELL_OSK_SQUEEKBOARD");
+    }
+
+    void keyboardGoneClearsVisible()
+    {
+        Keyboard keyboard;
+        QVERIFY(QMetaObject::invokeMethod(&keyboard, "ownerChanged", Q_ARG(QString, u"sm.puri.OSK0"_s),
+                                          Q_ARG(QString, QString()), Q_ARG(QString, u":1.5"_s)));
+        QVERIFY(keyboard.running());
+        QVERIFY(QMetaObject::invokeMethod(&keyboard, "visibleRead", Q_ARG(bool, true)));
+        QVERIFY(keyboard.visible());
+        QVERIFY(QMetaObject::invokeMethod(&keyboard, "ownerChanged", Q_ARG(QString, u"sm.puri.OSK0"_s),
+                                          Q_ARG(QString, u":1.5"_s), Q_ARG(QString, QString())));
+        QVERIFY(!keyboard.running());
+        QVERIFY(!keyboard.visible());
+    }
+
+    void bluetoothDeviceNames()
+    {
+        QHash<QString, QVariantMap> devices;
+        devices.insert(u"/org/bluez/hci0/dev_AA"_s, {{u"Connected"_s, true}, {u"Alias"_s, u"Keyboard"_s},
+                                                     {u"Name"_s, u"KB-123"_s}});
+        devices.insert(u"/org/bluez/hci0/dev_BB"_s, {{u"Connected"_s, true}, {u"Name"_s, u"Mouse"_s}});
+        devices.insert(u"/org/bluez/hci0/dev_CC"_s, {{u"Connected"_s, false}, {u"Alias"_s, u"Phone"_s}});
+        devices.insert(u"/org/bluez/hci0/dev_DD"_s, {{u"Connected"_s, true}});
+        QCOMPARE(Bluetooth::deviceNames(devices), (QStringList{u"dev_DD"_s, u"Keyboard"_s, u"Mouse"_s}));
+        QCOMPARE(Bluetooth::deviceNames({}), QStringList());
     }
 
     void switcherOrder()

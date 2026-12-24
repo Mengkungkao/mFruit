@@ -73,6 +73,12 @@ Item {
             stroke: "M6 16.5 L6 11 A6 6 0 0 1 18 11 L18 16.5 L19.5 18 L4.5 18 Z M10 20.5 L14 20.5",
             fill: ""
         },
+        // The bell with a line through it: notifications held back (Do Not
+        // Disturb).
+        bellSlash: {
+            stroke: "M6 16.5 L6 11 A6 6 0 0 1 18 11 L18 16.5 L19.5 18 L4.5 18 Z M10 20.5 L14 20.5 M3.5 3.5 L20.5 20.5",
+            fill: ""
+        },
         // Wi-Fi with one or two of its three arcs, for a weaker signal: the
         // status bar draws them over a faint full wifi.
         wifi1: {
@@ -107,6 +113,20 @@ Item {
         bolt: {
             stroke: "",
             fill: "M13.5 2.5 L5 13.5 L11 13.5 L10 21.5 L19 10 L13 10 Z"
+        },
+        // A keyboard: a row of keys, and a space bar between two more.
+        keyboard: {
+            stroke: "M4.5 6 L19.5 6 A2 2 0 0 1 21.5 8 L21.5 16 A2 2 0 0 1 19.5 18 L4.5 18 A2 2 0 0 1 2.5 16 L2.5 8 "
+                    + "A2 2 0 0 1 4.5 6 Z M5.85 10 L6.15 10 M8.85 10 L9.15 10 M11.85 10 L12.15 10 M14.85 10 L15.15 10 "
+                    + "M17.85 10 L18.15 10 M5.85 14 L6.15 14 M9 14 L15 14 M17.85 14 L18.15 14",
+            fill: ""
+        },
+        // Two switches, one on and one off: Control Centre.
+        switches: {
+            stroke: "M6 4.5 L18 4.5 A3 3 0 0 1 18 10.5 L6 10.5 A3 3 0 0 1 6 4.5 Z "
+                    + "M6 13.5 L18 13.5 A3 3 0 0 1 18 19.5 L6 19.5 A3 3 0 0 1 6 13.5 Z",
+            fill: "M16 7.5 A2 2 0 1 1 20 7.5 A2 2 0 1 1 16 7.5 Z "
+                  + "M4 16.5 A2 2 0 1 1 8 16.5 A2 2 0 1 1 4 16.5 Z"
         },
         // A screen on a stand.
         display: {

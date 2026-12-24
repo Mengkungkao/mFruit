@@ -29,7 +29,21 @@ bool fullBleed(const QImage &picture)
             }
         }
     }
-    return opaque >= total * 0.9;
+    if (opaque < total * 0.9)
+        return false;
+    // A round logo drawn to the edges fills that band too, but leaves its
+    // corners empty, where a rounded square (even one rounded to 40 per
+    // cent) is filled: 12 per cent in from each corner, along the diagonal.
+    const int c = qRound(n * 0.12);
+    for (const QPoint &corner : {QPoint(c, c), QPoint(n - 1 - c, c), QPoint(c, n - 1 - c), QPoint(n - 1 - c, n - 1 - c)}) {
+        int alpha = 0;
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx)
+                alpha += qAlpha(small.pixel(corner + QPoint(dx, dy)));
+        if (alpha < 9 * 192)
+            return false;
+    }
+    return true;
 }
 
 QImage tile(const QImage &picture, int side)

@@ -1,3 +1,102 @@
+mfruitos-shell (0.13) trixie; urgency=medium
+
+  * After login the desktop comes in as one: over the wallpaper, the status
+    bar slides down, the dock slides up and the home screen's icons fade in
+    together, once all of them are drawn and the icons have their pictures.
+    Before, each popped up when it was ready, and icons showed a letter
+    until their picture came. Under Reduce Motion they only fade. The same
+    when the shell starts again and when a screen comes back.
+  * The picture of the wallpaper for the next login is taken once the
+    desktop is in place, so it does not hold up what is moving.
+  * The status bar no longer logs three errors when it starts.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 14:00:00 +1100
+
+mfruitos-shell (0.12) trixie; urgency=medium
+
+  * The status bar is taller, sized to the screen (32 to 44 pixels), with
+    larger text and icons. On its left, the name of the app in front, or
+    Home; on its right, a crossed-out bell while Do Not Disturb is on, then
+    Search, the on-screen keyboard, Wi-Fi, Bluetooth, Sound, the low-voltage
+    warning, Battery, a Control Centre button (two switches), and the date
+    and time, which open Notification Centre.
+  * Wi-Fi, Bluetooth, Sound and Battery each open a small menu under their
+    icon, as on a Mac: Wi-Fi on or off and the network in use (or
+    Ethernet); Bluetooth on or off and the devices connected; the volume
+    and Mute; the battery's charge and whether it is charging. With a menu
+    open, moving the pointer onto another of those icons opens that one
+    instead. A click beside the menu, a second click on its icon or Escape
+    closes it.
+  * One thing at a time: a menu, search, the app switcher, Control Centre
+    or Notification Centre. Control Centre and Notification Centre leave the
+    status bar as it is and within reach, so its Control Centre button and
+    its date and time go from one to the other.
+  * The Keyboard button shows and hides Raspberry Pi's on-screen keyboard
+    (squeekboard, over D-Bus), and starts it if it isn't running. It shows
+    when squeekboard is installed and raspi-config's Onscreen Keyboard option
+    is on.
+  * Depends on mfruitos-theme 0.8 for the keyboard and switches glyphs.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 12:00:00 +1100
+
+mfruitos-shell (0.11) trixie; urgency=medium
+
+  * Control Centre laid out as on the Gallery's page: Wi-Fi and Bluetooth as
+    wide tiles on the left, Dark Mode (a moon) and Do Not Disturb (a bell)
+    beside them, then the levels as tall sliders, and Log Out, Restart and
+    Shut Down under the tiles, as wide as they are.
+  * The screen's brightness, as a tall slider with a sun, when the screen
+    has a backlight in /sys/class/backlight (firmware first, then platform,
+    then raw); a screen without one, as on HDMI, shows none. It is set
+    through systemd-logind (Session.SetBrightness), so nothing runs as
+    root, never lower than 5% so the screen does not go dark, and the
+    slider follows the backlight when something else changes it.
+  * The volume's slider mutes: a tap on its speaker, or Space, mutes and
+    unmutes; muted, it shows a crossed-out speaker and no level, and moving
+    it brings the sound back. The Mute tile has gone.
+  * Do Not Disturb shows as a crossed-out bell, in its tile and in the
+    status bar, where it was a moon, which is Dark Mode's now.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 23:45:00 +1100
+
+mfruitos-shell (0.10) trixie; urgency=medium
+
+  * An app's icon is as big on the home screen as in the dock, by one rule
+    (sizes.js): 56 pixels on a 1080-line screen, from 40 to 72 on others.
+    The home screen's icons were 86 pixels there (48 to 88), the dock's 40
+    (32 to 44): the home screen's are smaller and the dock's bigger. The
+    dock still makes its icons smaller when more apps are open than fit.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 21:30:00 +1100
+
+mfruitos-shell (0.9) trixie; urgency=medium
+
+  * The dock reserves no room, so maximised apps reach the bottom of the
+    screen, over it. It sits on the desktop, under the apps' windows, and
+    shows where they leave it room.
+  * A second dock, over the windows, comes forward when the pointer reaches
+    the screen's bottom edge under the dock, or the dock where windows
+    leave it room: in the dock's place over windows, up from below the edge
+    over a maximised one. It goes back a moment after the pointer leaves,
+    or a while after the last touch; under Reduce Motion it only fades. It
+    uses the thick material and casts a small shadow.
+  * Windows.showing says what shows: no window, windows, or a maximised or
+    full-screen one. InputRegion can take no input at all, and a new
+    region counts at once.
+  * The bounce of an app that is starting stops while it cannot be seen.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 17:00:00 +1100
+
+mfruitos-shell (0.8) trixie; urgency=medium
+
+  * App icons: a round logo drawn to the edges of its square, as
+    Chromium's is, now sits on the light plate like other shapes. It was
+    taken for a full-bleed icon, because it fills the middle of each side,
+    and the squircle cut its edges off. A full-bleed icon must now also be
+    filled near its corners.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 16:00:00 +1100
+
 mfruitos-shell (0.7) trixie; urgency=medium
 
   * The dock is redesigned. A smaller frosted shelf: 40-pixel icons on a

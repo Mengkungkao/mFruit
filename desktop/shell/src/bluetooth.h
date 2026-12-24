@@ -1,5 +1,5 @@
 // Bluetooth for the status bar, from BlueZ on the system bus: whether there
-// is an adapter, whether one is on, and how many devices are connected. It
+// is an adapter, whether one is on, and which devices are connected. It
 // reads BlueZ's objects once and follows its InterfacesAdded,
 // InterfacesRemoved and PropertiesChanged signals: nothing is polled.
 // Control Centre turns the adapters on and off through BlueZ. An adapter that
@@ -11,6 +11,7 @@
 #include <QHash>
 #include <QObject>
 #include <QSet>
+#include <QStringList>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
@@ -27,6 +28,8 @@ class Bluetooth : public QObject
     Q_PROPERTY(bool powered READ powered NOTIFY changed)
     // How many devices are connected.
     Q_PROPERTY(int connected READ connected NOTIFY changed)
+    // Their names, for the status bar's Bluetooth menu.
+    Q_PROPERTY(QStringList connectedNames READ connectedNames NOTIFY changed)
 
 public:
     explicit Bluetooth(QObject *parent = nullptr);
@@ -34,9 +37,14 @@ public:
     bool available() const { return m_available; }
     bool powered() const { return m_powered; }
     int connected() const { return m_connected; }
+    QStringList connectedNames() const { return m_connectedNames; }
 
     // Turns every adapter on or off; powered follows when BlueZ says so.
     Q_INVOKABLE void setPowered(bool powered);
+
+    // The connected devices' names, sorted: BlueZ's Alias, else its Name,
+    // else the last part of the object's path.
+    static QStringList deviceNames(const QHash<QString, QVariantMap> &devices);
 
 Q_SIGNALS:
     void changed();
@@ -63,4 +71,5 @@ private:
     bool m_available = false;
     bool m_powered = false;
     int m_connected = 0;
+    QStringList m_connectedNames;
 };

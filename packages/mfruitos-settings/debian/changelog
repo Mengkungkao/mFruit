@@ -13,7 +13,7 @@ mfruitos-settings (0.2) trixie; urgency=medium
   * Tests against python-dbusmock's NetworkManager and a stand-in
     mfruitos-system on a private bus: the Wi-Fi code in C++, the page with
     the mouse and keyboard in QML.
-  * Depends on mfruitos-theme 0.8 (the lock glyph, Sheet.doneEnabled) and
+  * Depends on mfruitos-theme 0.10 (the lock glyph, Sheet.doneEnabled) and
     tzdata; recommends mfruitos-system and network-manager.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 18:00:00 +1100

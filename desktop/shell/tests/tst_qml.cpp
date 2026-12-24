@@ -1,12 +1,13 @@
 // The shell's panels driven with the mouse and the keyboard, off screen:
 // tests/qml/tst_*.qml (Qt Quick Test). The setup gives them apps of their
 // own before Apps first reads any: .desktop files in a temporary folder that
-// XDG_DATA_DIRS names, and a home of their own for the saved layout and
-// state. The apps run `true`, with no systemd scope. No session bus: the
+// XDG_DATA_DIRS names, the first with an icon, and a home of their own for
+// the saved layout and state. The apps run `true`, with no systemd scope. No session bus: the
 // notification server must not take the name from the desktop running the
 // tests.
 #include <QDir>
 #include <QFile>
+#include <QImage>
 #include <QTemporaryDir>
 #include <QtQuickTest>
 
@@ -34,12 +35,18 @@ public Q_SLOTS:
             {"Maple", "Network;"},     {"Oak", "AudioVideo;"},
         };
         QDir().mkpath(root + u"/usr/share/applications"_s);
+        const QString picture = root + u"/usr/share/alder.png"_s;
+        QImage image(128, 128, QImage::Format_ARGB32);
+        image.fill(Qt::darkGreen);
+        if (!image.save(picture))
+            qFatal("cannot write %s", qPrintable(picture));
         for (const auto &[name, categories] : apps) {
             QFile file(root + u"/usr/share/applications/"_s + QString::fromLatin1(name).toLower() + u".desktop"_s);
             if (!file.open(QIODevice::WriteOnly))
                 qFatal("cannot write %s", qPrintable(file.fileName()));
             file.write("[Desktop Entry]\nType=Application\nExec=true\nName=" + QByteArray(name) + "\nCategories="
-                       + QByteArray(categories) + "\n");
+                       + QByteArray(categories) + "\n"
+                       + (qstrcmp(name, "Alder") == 0 ? "Icon=" + picture.toUtf8() + "\n" : QByteArray()));
         }
     }
 

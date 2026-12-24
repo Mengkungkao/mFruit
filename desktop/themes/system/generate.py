@@ -279,6 +279,31 @@ APPS = {
                             "H17.7 A3 3 0 0 1 14.7 45.2 Z"),
 }
 
+# Icons drawn whole, for apps mFruit OS shows under its own names: htop as
+# Processing (a line of activity over a faint grid, on graphite) and Zutty
+# as Command (a prompt and a cursor, on graphite). Original drawings.
+GRAPHITE = ('  <defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">'
+            '<stop offset="0" stop-color="#3a4150"/><stop offset="1" stop-color="#161a21"/></linearGradient>'
+            '{defs}</defs>\n'
+            '  <rect width="64" height="64" rx="14" fill="url(#fill)"/>\n'
+            '  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" fill="none" stroke="#ffffff" '
+            'stroke-opacity="0.1" stroke-width="1.5"/>\n')
+MINT = "#5ff0b8"
+DRAWN_APPS = {
+    "htop": GRAPHITE.format(defs='<linearGradient id="area" x1="0" y1="0" x2="0" y2="1">'
+                                 f'<stop offset="0" stop-color="{MINT}" stop-opacity="0.5"/>'
+                                 f'<stop offset="1" stop-color="{MINT}" stop-opacity="0"/></linearGradient>')
+    + '  <path d="M12 21 H52 M12 31 H52 M12 41 H52" stroke="#ffffff" stroke-opacity="0.09" stroke-width="1"/>\n'
+    + '  <path fill="url(#area)" d="M12 44 L19 37 L25 40 L32 26 L38 33 L44 19 L52 24 V51 H12 Z"/>\n'
+    + f'  <path fill="none" stroke="{MINT}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" '
+    + 'd="M12 44 L19 37 L25 40 L32 26 L38 33 L44 19 L52 24"/>\n'
+    + '  <circle cx="44" cy="19" r="3" fill="#ffffff"/>\n',
+    "zutty": GRAPHITE.format(defs="")
+    + '  <path fill="none" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" '
+    + 'd="M18 21 L29.5 32 L18 43"/>\n'
+    + f'  <rect x="33" y="39.5" width="14" height="4.2" rx="2.1" fill="{MINT}"/>\n',
+}
+
 FOLDER_BACK = "#d9772b"
 FOLDER_FRONT = "#f08a24"
 FOLDER_FRONT_TOP = "#f5a04a"
@@ -403,6 +428,8 @@ def icons(out):
         (devices / f"{name}.svg").write_text(device_svg(shape))
     for name, (top, bottom, back, front) in APPS.items():
         (apps / f"{name}.svg").write_text(app_svg(top, bottom, back, front))
+    for name, body in DRAWN_APPS.items():
+        (apps / f"{name}.svg").write_text(svg(body))
 
 
 # ----------------------------------------------------------------------------

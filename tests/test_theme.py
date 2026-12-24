@@ -326,7 +326,8 @@ def test_squircle_outline(probe):
 def test_glyphs(probe):
     glyphs = probe["glyphs"]
     assert glyphs["drawn"] == glyphs["names"]
-    for name in ("search", "xmark", "chevronRight", "checkmark", "wifi", "bluetooth", "moon", "speaker", "sun", "bell"):
+    for name in ("search", "xmark", "chevronRight", "checkmark", "wifi", "bluetooth", "moon", "speaker", "sun", "bell",
+                 "bellSlash", "keyboard", "switches"):
         assert name in glyphs["names"]
 
 
@@ -416,6 +417,11 @@ def test_control_centre_tiles(probe):
     # 1.5 clamped to 1, then 1 again (no change), then 0.5.
     assert probe["signals"]["tileMoved"] == 2
     assert tile["checked"] and probe["signals"]["tileToggled"] == 1
+    # A slider's glyph takes taps in a 48-pixel square around it, at its foot;
+    # Control Centre mutes the volume with it.
+    assert tile["glyphArea"] == [12, 104, 48, 48]
+    assert probe["signals"]["tileGlyphTapped"] == 1
+    assert tile["dragging"] is False
 
 
 def test_app_icon(probe):

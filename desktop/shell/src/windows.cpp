@@ -96,6 +96,7 @@ Windows::Windows(QObject *parent)
             }
             Q_EMIT dataChanged(index(int(row)), index(int(row)));
             Q_EMIT windowsChanged();
+            updateShowing();
             log();
         });
         connect(handle, &ToplevelHandle::closed, this, [this, handle] { remove(handle); });
@@ -128,7 +129,43 @@ void Windows::add(ToplevelHandle *handle)
     endInsertRows();
     Q_EMIT countChanged();
     Q_EMIT windowsChanged();
+    updateShowing();
     log();
+}
+
+void Windows::updateShowing()
+{
+    QString active;
+    for (const ToplevelHandle *handle : std::as_const(m_windows)) {
+        const ToplevelHandle::State &state = handle->state();
+        if (state.activated && !state.minimized) {
+            active = state.appId;
+            break;
+        }
+    }
+    if (active != m_activeAppId) {
+        m_activeAppId = active;
+        qCDebug(lcWindows).noquote() << "windows: active app" << (active.isEmpty() ? u"none"_s : active);
+        Q_EMIT activeAppIdChanged();
+    }
+
+    Showing showing = NoWindow;
+    for (const ToplevelHandle *handle : std::as_const(m_windows)) {
+        const ToplevelHandle::State &state = handle->state();
+        if (state.minimized)
+            continue;
+        if (state.maximized || state.fullscreen) {
+            showing = Maximised;
+            break;
+        }
+        showing = Windowed;
+    }
+    if (showing == m_showing)
+        return;
+    m_showing = showing;
+    static const char *const said[] = {"windows: none shows", "windows: windows show", "windows: a maximised one shows"};
+    qCDebug(lcWindows) << said[showing];
+    Q_EMIT showingChanged();
 }
 
 void Windows::noteActive(ToplevelHandle *handle)
@@ -149,6 +186,7 @@ void Windows::remove(ToplevelHandle *handle)
         endRemoveRows();
         Q_EMIT countChanged();
         Q_EMIT windowsChanged();
+        updateShowing();
         log();
     }
     handle->deleteLater();

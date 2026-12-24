@@ -50,6 +50,7 @@ and the first screen gets, over everything:
 | `StatusBar.qml`, `StatusBarContent.qml`, `StatusButton.qml` | The status bar: its window, which reads the shell's sources; what it shows, laid out for the screen's size (`sizes.js`); one of its buttons, lit under the pointer and while what it opens is open |
 | `StatusMenu.qml`, `StatusMenuPanel.qml` | A status bar menu's window, and the card it shows under the icon: Wi-Fi, Bluetooth, Sound or Battery |
 | `Dock.qml`, `DockFront.qml`, `DockShelf.qml`, `DockSlot.qml` | The dock: its layer-shell window on the desktop, under the apps; the one in front, over them, which shows only when brought forward; the shelf, which grows the icons under the pointer, shows the app's name, and in front comes forward and goes back; one app in it, with its dot and its bounce |
+| `Entrance.qml` | How a screen's status bar, dock and home screen come in together when the shell starts ("The first picture") |
 | `HomeScreen.qml`, `HomeCell.qml`, `FolderIcon.qml`, `FolderView.qml` | The home screen: its pages, an app or folder on a page, a folder's icon, and an open folder |
 | `sizes.js` | Sizes the surfaces share: an app's icon, the same on the home screen and in the dock; the status bar's height, text and icons |
 | `Search.qml`, `SearchPanel.qml` | The search window, and the field and results it shows |
@@ -152,11 +153,23 @@ labwc is up a second or so before the shell draws. In that second
 wallpaper with swaybg, so the desktop's background is there at once and the
 shell's own lands over it unseen. The shell keeps that picture
 (`Splash`, in `~/.cache/mfruitos/wallpaper.png`): once its background is
-drawn, and again when its size changes or Dark Mode changes the wallpaper
-(`FirstFrame` says when the first frame is on the screen). It is written on
+drawn and the desktop is in place, and again when its size changes or Dark
+Mode changes the wallpaper (`FirstFrame` says when a window's first frame is
+on the screen). It is written on
 another thread, through a temporary file that is synced and renamed, and only
 when it has changed. Once its background is on the screen the shell stops the
 splash through the systemd user manager.
+
+Then the status bar, the dock and the home screen come in together
+(`Entrance.qml`, one for each screen): they fade in while the bar slides down
+from the top edge and the dock up from the bottom one, on the theme's gentle
+spring. Under Reduce Motion they only fade. Their windows are there from the
+start, so apps keep their place, with what is on them too faint to see; that
+puts the blur and the icons on the GPU before anything moves. They wait until
+each window has drawn and every icon has its picture (until then an icon
+shows a letter), but no more than a second after the first has drawn. The
+same happens when the shell starts again and when a screen comes back. The
+log says `in place on <name>` when it is done.
 
 ## The home screen
 

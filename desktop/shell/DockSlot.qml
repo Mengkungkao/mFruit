@@ -31,6 +31,9 @@ Item {
     readonly property bool dividerHere: firstUnpinned && index > 0
     // Where the icon starts in the slot: after the divider, if there is one.
     readonly property int iconLeft: dividerHere ? dividerWidth + spacing : 0
+    // Whether the icon has its picture, if it has one; until then it shows a
+    // letter.
+    readonly property bool loaded: icon.source.toString() === "" || icon.showsPicture
     // How high it is off the shelf, while it bounces.
     property real lift
 

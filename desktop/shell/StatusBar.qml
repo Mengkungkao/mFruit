@@ -4,8 +4,10 @@
 // a dot when notifications have come that nobody has seen, on the right
 // (StatusBarContent). It is as tall as suits the screen (sizes.js), keeps
 // maximised apps below it (its exclusive zone) and sits on the top layer,
-// over them. The values come from the MFruit.Shell singletons, which follow
-// D-Bus signals, the sound server's events and the compositor.
+// over them. It comes down into place when the shell starts (Entrance), but
+// keeps its room from the first. The values come from the MFruit.Shell
+// singletons, which follow D-Bus signals, the sound server's events and the
+// compositor.
 //
 // Wi-Fi, Bluetooth, Sound and Battery ask for their menu (Main.qml opens it
 // under them); the clock asks for Notification Centre, the switches for
@@ -20,6 +22,9 @@ ShellWindow {
     id: root
 
     required property date now
+    // How the bar comes in, and whether its first frame is on the screen.
+    required property Entrance entrance
+    readonly property alias drawn: firstFrame.done
     // What is open from this bar (StatusBarContent.openItem).
     property string openItem: ""
     readonly property alias content: content
@@ -45,65 +50,90 @@ ShellWindow {
         defaultLogLevel: LoggingCategory.Info
     }
 
+    FirstFrame {
+        id: firstFrame
+
+        window: root
+    }
+
     // The wallpaper, blurred once, under the material.
     ShellBackdrop {
         id: blurred
     }
 
-    MaterialRect {
-        anchors.fill: parent
-        radius: 0
-        material: Theme.material.thin
-        backdrop: blurred.texture
+    Item {
+        id: strip
+
+        width: parent.width
+        height: parent.height
+        y: (root.entrance.place - 1) * height
+        opacity: root.entrance.opacity
+
+        MaterialRect {
+            anchors.fill: parent
+            radius: 0
+            material: Theme.material.thin
+            backdrop: blurred.texture
+            backdropOffset: Qt.point(0, strip.y)
+        }
+
+        StatusBarContent {
+            id: content
+
+            readonly property string entryId: Windows.activeAppId === "" ? "" : Apps.idForAppId(Windows.activeAppId)
+
+            anchors.fill: parent
+            textSize: Sizes.statusText(height)
+            glyphSize: Sizes.statusGlyph(height)
+            // The app's name from its desktop file, else its app ID; Home when
+            // no window has the focus.
+            appName: {
+                void Apps.revision;
+                if (Windows.activeAppId === "")
+                    return qsTr("Home");
+                const name = entryId === "" ? "" : Apps.entry(entryId).name;
+                return name ? name : Windows.activeAppId;
+            }
+            now: root.now
+            unreadNotifications: Notifications.unread
+            doNotDisturb: Notifications.doNotDisturb
+            wifiAvailable: Network.available
+            wifiEnabled: Network.wifiEnabled
+            networkKind: Network.kind
+            wifiName: Network.name
+            wifiStrength: Network.strength
+            bluetoothAvailable: Bluetooth.available
+            bluetoothPowered: Bluetooth.powered
+            bluetoothConnected: Bluetooth.connected
+            volumeAvailable: Volume.available
+            volume: Volume.volume
+            muted: Volume.muted
+            underVoltage: Power.underVoltage
+            hasBattery: Power.hasBattery
+            batteryPercentage: Power.percentage
+            batteryLow: Power.batteryLow
+            charging: Power.charging
+            keyboardAvailable: Keyboard.available
+            keyboardVisible: Keyboard.visible
+            openItem: root.openItem
+
+            onMenuRequested: (kind, anchor) => root.menuRequested(kind, anchor)
+            onSearchRequested: root.searchRequested()
+            onKeyboardRequested: root.keyboardRequested()
+            onControlCentreRequested: root.controlCentreRequested()
+            onNotificationsRequested: root.notificationsRequested()
+            onAppNameChanged: root.logFrontApp()
+            onLaidOut: root.logItems()
+        }
     }
 
-    StatusBarContent {
-        id: content
+    // The bar is made before its logging category has its name: what
+    // changes meanwhile is said once it has.
+    property bool canLog: false
 
-        readonly property string entryId: Windows.activeAppId === "" ? "" : Apps.idForAppId(Windows.activeAppId)
-
-        anchors.fill: parent
-        textSize: Sizes.statusText(height)
-        glyphSize: Sizes.statusGlyph(height)
-        // The app's name from its desktop file, else its app ID; Home when
-        // no window has the focus.
-        appName: {
-            void Apps.revision;
-            if (Windows.activeAppId === "")
-                return qsTr("Home");
-            const name = entryId === "" ? "" : Apps.entry(entryId).name;
-            return name ? name : Windows.activeAppId;
-        }
-        now: root.now
-        unreadNotifications: Notifications.unread
-        doNotDisturb: Notifications.doNotDisturb
-        wifiAvailable: Network.available
-        wifiEnabled: Network.wifiEnabled
-        networkKind: Network.kind
-        wifiName: Network.name
-        wifiStrength: Network.strength
-        bluetoothAvailable: Bluetooth.available
-        bluetoothPowered: Bluetooth.powered
-        bluetoothConnected: Bluetooth.connected
-        volumeAvailable: Volume.available
-        volume: Volume.volume
-        muted: Volume.muted
-        underVoltage: Power.underVoltage
-        hasBattery: Power.hasBattery
-        batteryPercentage: Power.percentage
-        batteryLow: Power.batteryLow
-        charging: Power.charging
-        keyboardAvailable: Keyboard.available
-        keyboardVisible: Keyboard.visible
-        openItem: root.openItem
-
-        onMenuRequested: (kind, anchor) => root.menuRequested(kind, anchor)
-        onSearchRequested: root.searchRequested()
-        onKeyboardRequested: root.keyboardRequested()
-        onControlCentreRequested: root.controlCentreRequested()
-        onNotificationsRequested: root.notificationsRequested()
-        onAppNameChanged: console.debug(log, "status bar: front app " + appName)
-        onLaidOut: root.logItems()
+    function logFrontApp() {
+        if (canLog)
+            console.debug(log, "status bar: front app " + content.appName);
     }
 
     // Where each item is, in the screen's coordinates, for the session test,
@@ -112,6 +142,8 @@ ShellWindow {
     property string itemsLine: ""
 
     function logItems() {
+        if (!canLog)
+            return;
         const names = ["searchButton", "keyboardButton", "wifiButton", "bluetoothButton", "soundButton",
                        "batteryButton", "controlCentreButton", "clockButton"];
         const found = [];
@@ -131,5 +163,10 @@ ShellWindow {
         console.debug(log, "status bar: items " + line);
     }
 
-    Component.onCompleted: console.info("mfruit-shell: status bar on " + Screen.name)
+    Component.onCompleted: {
+        console.info("mfruit-shell: status bar on " + Screen.name);
+        canLog = true;
+        logFrontApp();
+        logItems();
+    }
 }

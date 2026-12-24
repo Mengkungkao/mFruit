@@ -2,7 +2,8 @@
 // (DockShelf), a little above the screen's edge, on the bottom layer, over
 // the wallpaper and under the apps' windows. It always shows where they
 // leave it room, and reserves none: maximised apps reach the bottom of the
-// screen, over it. The home screen keeps its icons clear of it.
+// screen, over it. The home screen keeps its icons clear of it. It comes up
+// into place when the shell starts (Entrance).
 //
 // Over the windows, DockFront brings the same shelf forward when the
 // pointer comes to the edge, or onto this dock where windows leave it.
@@ -20,6 +21,12 @@ import "sizes.js" as Sizes
 
 ShellWindow {
     id: root
+
+    // How the dock comes in, whether its first frame is on the screen, and
+    // whether its icons have their pictures.
+    required property Entrance entrance
+    readonly property alias drawn: firstFrame.done
+    readonly property alias loaded: shelf.loaded
 
     readonly property int screenWidth: Screen.width
     readonly property int screenHeight: Screen.height
@@ -48,6 +55,12 @@ ShellWindow {
     width: screenWidth
     height: shelf.implicitHeight
 
+    FirstFrame {
+        id: firstFrame
+
+        window: root
+    }
+
     // The wallpaper, blurred once, under the material.
     ShellBackdrop {
         id: blurred
@@ -56,14 +69,16 @@ ShellWindow {
     DockShelf {
         id: shelf
 
+        y: (1 - root.entrance.place) * hiddenOffset
+        opacity: root.entrance.opacity
         width: parent.width
         height: implicitHeight
         model: DockApps
         iconSize: root.iconSize
         bottomGap: root.gap
         backdrop: blurred.texture
-        // Where the window is on the screen: in the middle, at the bottom.
-        screenPosition: Qt.point((root.screenWidth - root.width) / 2, root.screenHeight - root.height)
+        // Where it is on the screen: in the middle, at the bottom.
+        screenPosition: Qt.point((root.screenWidth - root.width) / 2, root.screenHeight - root.height + y)
 
         onActivated: index => DockApps.activate(index)
         onTouched: root.touched()

@@ -10,6 +10,7 @@
 import QtQuick
 import QtTest
 import MFruit
+import MFruit.Shell
 import "../.."
 
 Item {
@@ -429,8 +430,21 @@ Item {
             verify(shelf.shown);
         }
 
+        // Until its picture is there an icon shows a letter: the dock comes
+        // in once every icon has its own (Entrance).
+        function test_loadedOnceTheIconsHavePictures() {
+            verify(shelf.loaded); // no app here has a picture
+            const picture = Apps.entry("alder.desktop").icon;
+            verify(picture !== "");
+            apps.append({ name: "Alder", iconName: picture, running: false, active: false, launching: false,
+                          firstUnpinned: false });
+            verify(!shelf.loaded);
+            tryCompare(shelf, "loaded", true);
+        }
+
         function test_emptyDock() {
             apps.clear();
+            verify(shelf.loaded);
             compare(shelf.count, 0);
             compare(shelf.dividerIndex, -1);
             // Still a shelf, one icon wide, once the row is laid out again.

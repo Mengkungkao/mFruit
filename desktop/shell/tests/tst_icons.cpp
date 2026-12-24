@@ -63,6 +63,13 @@ private slots:
         QTest::newRow("rounded square") << roundedSquare(128) << true;
         QTest::newRow("rounded square, small") << roundedSquare(16) << true;
         QTest::newRow("round logo") << roundLogo(128) << false;
+        // As Chromium's: a circle that touches the sides.
+        QTest::newRow("round logo to the edges")
+            << drawn(128, [](QPainter &p) { p.drawEllipse(QRectF(0, 0, 128, 128)); }) << false;
+        QTest::newRow("round logo to the edges, small")
+            << drawn(24, [](QPainter &p) { p.drawEllipse(QRectF(0, 0, 24, 24)); }) << false;
+        QTest::newRow("very rounded square")
+            << drawn(128, [](QPainter &p) { p.drawRoundedRect(QRectF(0, 0, 128, 128), 128 * 0.38, 128 * 0.38); }) << true;
         QTest::newRow("square with a margin")
             << drawn(128, [](QPainter &p) { p.drawRect(QRectF(16, 16, 96, 96)); }) << false;
         QTest::newRow("a sheet of paper")

@@ -1,3 +1,13 @@
+mfruitos-shell (0.8) trixie; urgency=medium
+
+  * App icons: a round logo drawn to the edges of its square, as
+    Chromium's is, now sits on the light plate like other shapes. It was
+    taken for a full-bleed icon, because it fills the middle of each side,
+    and the squircle cut its edges off. A full-bleed icon must now also be
+    filled near its corners.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 16:00:00 +1100
+
 mfruitos-shell (0.7) trixie; urgency=medium
 
   * The dock is redesigned. A smaller frosted shelf: 40-pixel icons on a

@@ -8,7 +8,11 @@ home screen, and starts the file manager from search.
 """
 
 import configparser
+import importlib.util
 import re
+import sys
+import types
+import warnings
 from pathlib import Path
 
 import pytest
@@ -17,6 +21,7 @@ REPO = Path(__file__).resolve().parent.parent
 PKG = REPO / "packages" / "mfruitos-desktop"
 CONF = PKG / "NetworkManager" / "mfruitos-wifi-powersave.conf"
 HIDDEN = PKG / "applications" / "pcmanfm-desktop-pref.desktop"
+THONNY = PKG / "thonny" / "mfruit_dark_mode.py"
 
 
 def depends():
@@ -49,6 +54,8 @@ def test_it_brings_the_desktop_its_services_and_apps():
         "libnotify-bin": "",
         # X11 apps, such as Thonny.
         "xwayland": "",
+        # What asks whether Dark Mode is on, for Thonny.
+        "dconf-cli": "",
         # The browser and the file manager.
         "chromium": "",
         "pcmanfm": "",
@@ -79,7 +86,8 @@ def test_it_installs_its_files():
         "NetworkManager/mfruitos-wifi-powersave.conf usr/lib/NetworkManager/conf.d/\n"
         "applications/pcmanfm-desktop-pref.desktop usr/share/mfruitos/applications/\n"
         "applications/htop.desktop usr/share/mfruitos/applications/\n"
-        "applications/zutty.desktop usr/share/mfruitos/applications/\n")
+        "applications/zutty.desktop usr/share/mfruitos/applications/\n"
+        "thonny/mfruit_dark_mode.py usr/lib/python3/dist-packages/thonnycontrib/\n")
 
 
 def test_desktop_preferences_are_hidden():
@@ -111,3 +119,99 @@ def test_apps_shown_under_mfruit_names(name, shown, icon):
     assert "Hidden" not in entry and "NoDisplay" not in entry
     drawn = (REPO / "desktop" / "themes" / "system" / "generate.py").read_text()
     assert f'"{icon}": GRAPHITE' in drawn
+
+
+class FakeWorkbench:
+    """What the plugin uses of Thonny's workbench: its options and themes."""
+
+    def __init__(self, options):
+        self.options = dict(options)
+        self.defaults = {}
+        self.ui_themes = {"Raspberry Pi": ("Enhanced Clam", {"light": True}), "Raspberry Pi Dark": ("Clean Dark", {}),
+                          "Clean Dark": ("Enhanced Clam", {}), "Clean Sepia": ("Enhanced Clam", {})}
+        self.syntax_themes = {"Default Light": (None, {"light": True}), "Default Dark": (None, {}),
+                              "IDLE Classic": ("Default Light", {})}
+
+    def get_option(self, name):
+        return self.options.get(name, self.defaults.get(name))
+
+    def get_usable_ui_theme_names(self):
+        return sorted(self.ui_themes)
+
+    def get_default_ui_theme(self):
+        return "Raspberry Pi"
+
+    def add_ui_theme(self, name, parent, settings, images={}):
+        if name in self.ui_themes:
+            warnings.warn(f"Overwriting theme '{name}'")
+        self.ui_themes[name] = (parent, settings)
+
+    def add_syntax_theme(self, name, parent, settings):
+        if name in self.syntax_themes:
+            warnings.warn(f"Overwriting theme '{name}'")
+        self.syntax_themes[name] = (parent, settings)
+
+
+def thonny_with(monkeypatch, tmp_path, scheme, options):
+    """Loads the plugin into a stand-in for Thonny, with `dconf` answering
+    `scheme` (None: no dconf at all)."""
+    bench = FakeWorkbench(options)
+    thonny = types.ModuleType("thonny")
+    thonny.get_workbench = lambda: bench
+    monkeypatch.setitem(sys.modules, "thonny", thonny)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    if scheme is not None:
+        dconf = bin_dir / "dconf"
+        dconf.write_text("#!/bin/sh\n[ \"$*\" = 'read /org/gnome/desktop/interface/color-scheme' ] || exit 1\n"
+                         f"echo \"{scheme}\"\n")
+        dconf.chmod(0o755)
+    monkeypatch.setenv("PATH", str(bin_dir) if scheme is None else f"{bin_dir}:/usr/bin:/bin")
+    spec = importlib.util.spec_from_file_location("mfruit_dark_mode", THONNY)
+    plugin = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(plugin)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        plugin.load_plugin()
+    return bench
+
+
+CHOSEN = {"view.ui_theme": "Raspberry Pi", "view.syntax_theme": "Default Light"}
+
+
+def test_thonny_is_dark_in_dark_mode(monkeypatch, tmp_path):
+    bench = thonny_with(monkeypatch, tmp_path, "'prefer-dark'", CHOSEN)
+    # Its Raspberry Pi theme draws as Thonny's own dark one, and so does the
+    # code. The person's settings are not touched, so light comes back.
+    assert bench.ui_themes["Raspberry Pi"] == ("Raspberry Pi Dark", {})
+    assert bench.syntax_themes["Default Light"] == ("Default Dark", {})
+    assert bench.options == CHOSEN
+
+
+def test_thonny_is_dark_before_a_theme_was_ever_chosen(monkeypatch, tmp_path):
+    # A new profile: while plug-ins load the option still says "clam", which
+    # is no theme of Thonny's; it takes its default one after them.
+    bench = thonny_with(monkeypatch, tmp_path, "'prefer-dark'",
+                        {"view.ui_theme": "clam", "view.syntax_theme": "Default Light"})
+    assert bench.ui_themes["Raspberry Pi"] == ("Raspberry Pi Dark", {})
+
+
+@pytest.mark.parametrize("scheme", ["'default'", "'prefer-light'", "", None])
+def test_thonny_is_light_otherwise(monkeypatch, tmp_path, scheme):
+    bench = thonny_with(monkeypatch, tmp_path, scheme, CHOSEN)
+    assert bench.ui_themes["Raspberry Pi"] == ("Enhanced Clam", {"light": True})
+    assert bench.syntax_themes["Default Light"] == (None, {"light": True})
+
+
+def test_thonny_keeps_a_theme_the_person_chose(monkeypatch, tmp_path):
+    chosen = {"view.ui_theme": "Clean Sepia", "view.syntax_theme": "IDLE Classic"}
+    bench = thonny_with(monkeypatch, tmp_path, "'prefer-dark'", chosen)
+    assert bench.ui_themes["Clean Sepia"] == ("Enhanced Clam", {})
+    assert bench.ui_themes["Raspberry Pi"] == ("Enhanced Clam", {"light": True})
+    assert bench.syntax_themes["Default Light"] == (None, {"light": True})
+
+
+def test_thonny_plugin_is_installed_where_thonny_looks():
+    install = (PKG / "debian" / "install").read_text()
+    assert "thonny/mfruit_dark_mode.py usr/lib/python3/dist-packages/thonnycontrib/" in install
+    assert "dconf-cli" in depends()

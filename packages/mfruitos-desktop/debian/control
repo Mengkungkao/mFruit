@@ -11,6 +11,7 @@ Package: mfruitos-desktop
 Architecture: all
 Multi-Arch: foreign
 Depends: chromium,
+         dconf-cli,
          gsettings-desktop-schemas,
          libnotify-bin,
          mfruitos-desktop-theme (>= 0.3),

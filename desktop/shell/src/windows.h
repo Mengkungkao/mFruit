@@ -92,6 +92,9 @@ class Windows : public QAbstractListModel
     // Whether the compositor offers the protocol.
     Q_PROPERTY(bool available READ available NOTIFY availableChanged)
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
+    // Whether any window shows: open and not minimised. The dock hides
+    // while one does.
+    Q_PROPERTY(bool showing READ showing NOTIFY showingChanged)
 
 public:
     enum Role {
@@ -109,6 +112,7 @@ public:
     static Windows *create(QQmlEngine *, QJSEngine *);
 
     bool available() const;
+    bool showing() const { return m_showing; }
     int rowCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
@@ -132,12 +136,14 @@ Q_SIGNALS:
     void countChanged();
     // A window opened, closed or changed.
     void windowsChanged();
+    void showingChanged();
 
 private:
     explicit Windows(QObject *parent = nullptr);
     void add(ToplevelHandle *handle);
     void remove(ToplevelHandle *handle);
     void noteActive(ToplevelHandle *handle);
+    void updateShowing();
     qsizetype rowOf(int id) const;
     void log() const;
 
@@ -146,4 +152,5 @@ private:
     QList<ToplevelHandle *> m_windows;
     // Goes up each time the shell sees a window become active.
     quint64 m_clock = 0;
+    bool m_showing = false;
 };

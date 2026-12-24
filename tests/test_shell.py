@@ -104,9 +104,12 @@ def test_shell_surfaces_are_layer_surfaces():
         text = (SHELL / qml).read_text()
         assert text.split("{", 1)[0].rstrip().endswith("ShellWindow"), qml
         assert f'scope: "{scope}"' in text and f"layer: ShellWindow.{layer}" in text, qml
-    # The status bar and the dock keep maximised apps clear of them.
+    # The status bar keeps maximised apps clear of it. The dock reserves
+    # nothing: maximised apps reach the bottom edge, and it hides while an
+    # app's window shows.
     assert "exclusiveZone: height" in (SHELL / "StatusBar.qml").read_text()
-    assert "exclusiveZone: dockHeight" in (SHELL / "Dock.qml").read_text()
+    dock = (SHELL / "Dock.qml").read_text()
+    assert "exclusiveZone: 0" in dock and "autoHide: Windows.showing" in dock
     # Search is over everything and takes the keyboard while it shows; the
     # background takes it only on demand (renaming a folder).
     for qml in ("Search.qml", "Switcher.qml", "ControlCentre.qml", "NotificationCentre.qml"):

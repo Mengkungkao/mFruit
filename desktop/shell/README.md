@@ -17,7 +17,12 @@ The parts of the mFruit OS desktop that are not apps, in QML with the
   places and the shelf to its new width. A tap starts the app, or brings its window forward (the
   next one, if it has several). Its icons are 40 pixels on a 1080-line
   screen, from 32 to 44 on others, and smaller when more apps are open than
-  fit across the screen.
+  fit across the screen. While an app's window shows, the dock hides below
+  the screen's edge and maximised apps reach the bottom of the screen; the
+  pointer at the bottom edge under it, or a finger there, slides it back up
+  over the app, and it slides away again a moment after the pointer leaves
+  (a while after the last touch). Under Reduce Motion it fades instead.
+  On the home screen, with no window showing, it stays.
 
 and the first screen gets, over everything:
 
@@ -36,7 +41,7 @@ and the first screen gets, over everything:
 | `ShellWindow.qml` | A window that is a layer-shell surface: the `org.kde.layershell` attached properties (LayerShellQt) in one place |
 | `Background.qml`, `Wallpaper.qml` | The background window, and the wallpaper it draws: for now a gradient from the theme's background into its accent |
 | `StatusBar.qml` | The status bar |
-| `Dock.qml`, `DockShelf.qml`, `DockSlot.qml` | The dock: its layer-shell window; the shelf, which grows the icons under the pointer and shows the app's name; one app in it, with its dot and its bounce |
+| `Dock.qml`, `DockShelf.qml`, `DockSlot.qml` | The dock: its layer-shell window, which hides the shelf while an app's window shows; the shelf, which grows the icons under the pointer, shows the app's name, and hides and comes back; one app in it, with its dot and its bounce |
 | `HomeScreen.qml`, `HomeCell.qml`, `FolderIcon.qml`, `FolderView.qml` | The home screen: its pages, an app or folder on a page, a folder's icon, and an open folder |
 | `Search.qml`, `SearchPanel.qml` | The search window, and the field and results it shows |
 | `Switcher.qml`, `SwitcherPanel.qml` | The app switcher's window, and its cards |
@@ -66,24 +71,31 @@ normal windows would end up under apps and in Alt+Tab.
 |---|---|---|---|
 | `mfruit-shell-background` | background | every edge | none (-1): it goes under the others |
 | `mfruit-shell-status-bar` | top | top, left, right | its height |
-| `mfruit-shell-dock` | top | bottom (centred) | its height, and the gap under it |
+| `mfruit-shell-dock` | top | bottom (centred) | 0: it reserves nothing, and hides while an app's window shows |
 | `mfruit-shell-search` | overlay | every edge | none (-1); only while search is open |
 | `mfruit-shell-switcher` | overlay | every edge | none (-1); only while the switcher is open |
 | `mfruit-shell-control-centre` | overlay | every edge | none (-1); only while Control Centre is open |
 | `mfruit-shell-notification-centre` | overlay | every edge | none (-1); only while Notification Centre is open |
 | `mfruit-shell-banners` | overlay | top (centred) | 0: under the status bar; only while there are banners |
 
-The top layer is over app windows, and the exclusive zones keep maximised
-apps clear of the bar and the dock. Search, the switcher, Control Centre and
+The top layer is over app windows, and the bar's exclusive zone keeps
+maximised apps clear of it. The dock reserves nothing: maximised apps reach
+the bottom of the screen, and the dock hides while any app's window shows
+(open and not minimised, `Windows.showing`), on every screen. The window
+list says nothing of where windows are, so the dock cannot hide only for
+the windows it would cover. Search, the switcher, Control Centre and
 Notification Centre take the keyboard while they are open (exclusive
 keyboard, so keys go to them), and only then: a panel that is not open has
 no surface at all. The background takes the keyboard on demand while a
 folder is open, to rename it; the bar, the dock and the banners never take
 it. The dock's window is as wide as the screen and has room above the
-shelf, so the icons can grow without the surface changing size, but only
-the shelf (and the grown icons, while the pointer is on them) takes the
-pointer: the rest is outside its input region (`InputRegion`), and taps
-there reach the apps under it. The banners' window is only as wide as what
+shelf and the gap under it, so the icons can grow and the shelf slide
+without the surface changing size, but only the shelf (and the grown icons,
+while the pointer is on them) takes the pointer, and with the shelf hidden
+only a strip two pixels tall along the edge under it: the rest is outside
+its input region (`InputRegion`), and taps there reach the apps under it.
+Over an app the shelf uses the thick material, which shows little of the
+wallpaper's blur (it is not what is under it), and casts a small shadow. The banners' window is only as wide as what
 it shows. A fullscreen app covers the bar and the dock, as it should.
 
 The bar, the dock and the panels show the wallpaper, blurred, under their
@@ -243,7 +255,7 @@ actions, bodies (plain text), pictures and persistence:
 | Type | What it gives QML | Where from |
 |---|---|---|
 | `Apps` | The installed apps, from the desktop files in the XDG data directories (`OnlyShowIn`, `NotShowIn`, `TryExec` and `Hidden` honoured, names in the person's language), and `launch(id)` | The files, watched for changes: `~/.local/share/applications/`, then mFruit OS's `/usr/share/mfruitos/applications/`, then `/usr/share/applications/` and the rest of `XDG_DATA_DIRS`. A file in an earlier folder wins over one of the same name in a later one, so mFruit OS hides an entry with a copy that says `Hidden=true` (as `mfruitos-desktop` does for PCManFM's Desktop Preferences), and a person's own copy brings it back |
-| `Windows` | The open app windows: app ID, title, focused, minimised, maximised; `activate`, `minimize`, `close`; `recent()`, most recently used first, and `activateWindow(id)`, `closeWindow(id)` for the switcher | labwc, through `wlr-foreign-toplevel-management` (version 3) |
+| `Windows` | The open app windows: app ID, title, focused, minimised, maximised; `showing`, whether any is open and not minimised; `activate`, `minimize`, `close`; `recent()`, most recently used first, and `activateWindow(id)`, `closeWindow(id)` for the switcher | labwc, through `wlr-foreign-toplevel-management` (version 3) |
 | `DockApps` | The dock's list: pinned apps first, then the others with windows | `Apps`, `Windows`, and `Dock/pinned` in `mfruitos/shell.conf` |
 | `Network` | `kind` (`wifi`, `ethernet`, `other`, `none`), `strength`, `name`, `wifiEnabled`; `setWifiEnabled` | NetworkManager's primary connection, on the system bus |
 | `Bluetooth` | `powered`, `connected` (how many devices); `setPowered` | BlueZ, on the system bus |

@@ -1,6 +1,7 @@
 #include "windows.h"
 #include "logging.h"
 
+#include <algorithm>
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QJSEngine>
@@ -96,6 +97,7 @@ Windows::Windows(QObject *parent)
             }
             Q_EMIT dataChanged(index(int(row)), index(int(row)));
             Q_EMIT windowsChanged();
+            updateShowing();
             log();
         });
         connect(handle, &ToplevelHandle::closed, this, [this, handle] { remove(handle); });
@@ -128,7 +130,19 @@ void Windows::add(ToplevelHandle *handle)
     endInsertRows();
     Q_EMIT countChanged();
     Q_EMIT windowsChanged();
+    updateShowing();
     log();
+}
+
+void Windows::updateShowing()
+{
+    const bool showing = std::any_of(m_windows.cbegin(), m_windows.cend(),
+                                     [](const ToplevelHandle *handle) { return !handle->state().minimized; });
+    if (showing == m_showing)
+        return;
+    m_showing = showing;
+    qCDebug(lcWindows) << (showing ? "windows: a window shows" : "windows: none shows");
+    Q_EMIT showingChanged();
 }
 
 void Windows::noteActive(ToplevelHandle *handle)
@@ -149,6 +163,7 @@ void Windows::remove(ToplevelHandle *handle)
         endRemoveRows();
         Q_EMIT countChanged();
         Q_EMIT windowsChanged();
+        updateShowing();
         log();
     }
     handle->deleteLater();

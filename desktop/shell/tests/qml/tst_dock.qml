@@ -2,7 +2,9 @@
 // nearest most, and the name of the one under it shows above it; they
 // shrink back when it leaves. A tap starts the app. A divider comes before
 // the first app that is not pinned; a dot under each app that runs; an app
-// that is starting bounces, or under Reduce Motion its dot pulses.
+// that is starting bounces, or under Reduce Motion its dot pulses. With
+// auto-hide, the shelf hides below the edge and the pointer or a finger at
+// the edge brings it back.
 import QtQuick
 import QtTest
 import MFruit
@@ -24,6 +26,7 @@ Item {
         height: implicitHeight
         model: apps
         iconSize: 40
+        bottomGap: 4
     }
 
     TestCase {
@@ -44,6 +47,8 @@ Item {
 
         function init() {
             Theme.reduceMotion = false;
+            shelf.autoHide = false;
+            shelf.touchHold = 3000;
             apps.clear();
             apps.append(app("Alder", false));
             apps.append(app("Birch", true));
@@ -61,6 +66,7 @@ Item {
         // Waits until the shelf and the icons, which slide when apps come
         // and go, are where they belong.
         function settle() {
+            tryVerify(() => Math.abs(shelf.shelfRect.y - shelf.headroom) < 0.01);
             tryVerify(() => Math.abs(shelf.shelfRect.width - (shelf.restWidth + 2 * shelf.padding)) < 0.01
                       && Math.abs(shelf.shelfRect.x + shelf.shelfRect.width / 2 - shelf.width / 2) <= 1);
             for (let i = 0; i < shelf.count; i++) {
@@ -68,6 +74,11 @@ Item {
                 tryVerify(() => Math.abs(s.mapToItem(shelf, s.iconLeft + shelf.iconSize / 2, 0).x
                                          - (shelf.width / 2 + shelf.restCentre(i))) <= 1);
             }
+        }
+
+        function sameRect(a, b) {
+            return Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01 && Math.abs(a.width - b.width) < 0.01
+                && Math.abs(a.height - b.height) < 0.01;
         }
 
         function slot(index) {
@@ -226,6 +237,87 @@ Item {
             verify(name.width > shelf.width / 2);
             compare(name.x, 0);
             shelf.width = Qt.binding(() => shelf.parent.width);
+        }
+
+        // An app's window shows: the shelf slides down out of sight, and
+        // only a thin strip along the edge under it takes the pointer. The
+        // pointer there brings it back; it stays while the pointer is on
+        // it, and goes a moment after it leaves.
+        function test_autoHide() {
+            shelf.autoHide = true;
+            verify(!shelf.shown);
+            tryCompare(shelf, "hidden", true);
+            verify(shelf.shelfRect.y >= shelf.height);
+            compare(shelf.inputRect.height, shelf.revealHeight);
+            compare(shelf.inputRect.y + shelf.inputRect.height, shelf.height);
+            fuzzyCompare(shelf.inputRect.x, shelf.shelfRect.x, 0.01);
+            fuzzyCompare(shelf.inputRect.width, shelf.shelfRect.width, 0.01);
+            // The pointer at the edge, under the shelf.
+            mouseMove(shelf, shelf.width / 2, shelf.height - 1);
+            tryCompare(shelf, "shown", true);
+            verify(!shelf.hidden);
+            tryVerify(() => Math.abs(shelf.shelfRect.y - shelf.headroom) < 0.01);
+            // From the shelf down to the edge takes the pointer, so it can
+            // come up onto the icons without leaving.
+            compare(shelf.inputRect.y + shelf.inputRect.height, shelf.height);
+            verify(shelf.inputRect.y <= shelf.shelfRect.y);
+            const p = iconPoint(2);
+            mouseMove(shelf, p.x, p.y);
+            tryCompare(shelf, "grow", 1);
+            wait(shelf.hideDelay + 200);
+            verify(shelf.shown);
+            // Off it: a moment later it goes.
+            mouseMove(shelf, 5, 5);
+            verify(shelf.shown);
+            tryCompare(shelf, "shown", false, shelf.hideDelay + 1000);
+            tryCompare(shelf, "hidden", true);
+            compare(shelf.grow, 0);
+        }
+
+        // An app opens while the pointer is on the shelf (its icon was just
+        // tapped): the shelf stays until the pointer leaves. The last window
+        // goes: the shelf comes back for good.
+        function test_autoHideWithThePointerOnTheShelf() {
+            const p = iconPoint(1);
+            mouseMove(shelf, p.x, p.y);
+            tryCompare(shelf, "grow", 1);
+            shelf.autoHide = true;
+            verify(shelf.shown);
+            wait(shelf.hideDelay + 200);
+            verify(shelf.shown);
+            mouseMove(shelf, 5, 5);
+            tryCompare(shelf, "hidden", true, shelf.hideDelay + 1500);
+            shelf.autoHide = false;
+            verify(shelf.shown);
+            verify(!shelf.hidden);
+            settle();
+            verify(sameRect(shelf.inputRect, shelf.shelfRect));
+        }
+
+        // Under Reduce Motion the shelf fades where it is, and does not
+        // slide.
+        function test_autoHideUnderReduceMotion() {
+            Theme.reduceMotion = true;
+            shelf.autoHide = true;
+            tryCompare(shelf, "hidden", true);
+            compare(shelf.shelfRect.y, shelf.headroom);
+            mouseMove(shelf, shelf.width / 2, shelf.height - 1);
+            tryCompare(shelf, "hidden", false);
+            compare(shelf.shelfRect.y, shelf.headroom);
+        }
+
+        // A finger at the edge brings the shelf back. There is no hover to
+        // leave, so it goes a while after the touch.
+        function test_touchBringsItBack() {
+            shelf.autoHide = true;
+            shelf.touchHold = 800;
+            tryCompare(shelf, "hidden", true);
+            const touch = touchEvent(shelf);
+            touch.press(0, shelf, shelf.width / 2, shelf.height - 1).commit();
+            touch.release(0, shelf, shelf.width / 2, shelf.height - 1).commit();
+            tryCompare(shelf, "shown", true);
+            tryCompare(shelf, "shown", false, 3000);
+            tryCompare(shelf, "hidden", true);
         }
 
         function test_emptyDock() {

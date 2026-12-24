@@ -42,7 +42,8 @@ what is missing. It suggests `libnotify-bin`, for `notify-send`.
 - `tests/test_session.py`: the service file.
 - `tests/session/run.sh` (CI): in a real labwc on Raspberry Pi OS Lite, the
   three layer-shell surfaces and their exclusive zones, an app maximised
-  between the bar and the dock, the dock showing it running, the status bar
+  from under the bar to the bottom edge with the dock hidden, the dock
+  showing it running, the status bar
   following stand-in NetworkManager, UPower and BlueZ services, PulseAudio
   and a low-voltage alarm, the home screen and search (the Super key, typing
   and Return start an app, timed), `notify-send` showing a banner and

@@ -1132,7 +1132,7 @@ def test_dark_mode_reaches_gtk_labwc_and_the_shell(session, shell, app):
 
 def test_do_not_disturb_holds_banners_back(session, shell, app):
     """Do Not Disturb in Control Centre: a notification makes no banner,
-    unless it is critical; the moon shows in the status bar."""
+    unless it is critical; the crossed-out bell shows in the status bar."""
     entry, runtime, display = session
     _, log_path = shell
     start, _ = open_control_centre(session, log_path)
@@ -1165,6 +1165,141 @@ def test_do_not_disturb_holds_banners_back(session, shell, app):
     press(session, "-k", "Tab", "-k", "Tab", "-k", "Tab", "-k", "space")
     wait_in_log(log_path, start, "notifications: do not disturb off")
     close_control_centre(session, log_path, start)
+
+
+def pointer(session, *argv):
+    """The pointer, as from a mouse (wlrctl, through labwc's virtual
+    pointer): moves are relative."""
+    entry, runtime, display = session
+    done = as_person(entry, runtime, display, "wlrctl", "pointer", *argv)
+    assert done.returncode == 0, done.stderr
+
+
+def click_at(session, x, y):
+    """A click at (x, y): first to the top left corner, where labwc stops
+    the pointer, then there."""
+    pointer(session, "move", "-100000", "-100000")
+    pointer(session, "move", str(x), str(y))
+    pointer(session, "click", "left")
+
+
+def press_after_pointer(session, *argv):
+    """Keys after the pointer has been used. The headless seat has no
+    keyboard of its own: wtype brings one, and labwc lets the last one go
+    when wlrctl's pointer comes. A key pressed at once is then already down
+    when the shell gets the new keyboard, and Qt ignores such a key: wait
+    first, with the keyboard there."""
+    press(session, "-s", "300", *argv)
+
+
+def bar_items(log_path):
+    """Where the status bar's buttons are, as it last logged them: each
+    name's x and width, and the bar's height."""
+    lines = re.findall(r"status bar: items (.*)", log_path.read_text(errors="replace"))
+    assert lines, "the status bar logged no items"
+    words = lines[-1].split()
+    height = int(words[words.index("height") + 1])
+    words = words[:words.index("height")]
+    return {words[i]: (int(words[i + 1]), int(words[i + 2])) for i in range(0, len(words), 3)}, height
+
+
+def middle(items, name):
+    x, width = items[name]
+    return x + width // 2
+
+
+def test_status_bar_menu_opens_and_switches(session, status, shell, app):
+    """A click on the status bar's Wi-Fi icon opens its menu under it, on a
+    surface of its own on the overlay layer that takes the keyboard; Space
+    flips Wi-Fi in the stand-in NetworkManager; the pointer moving along the
+    bar onto Sound's icon opens Sound's menu instead, as on a Mac; Escape
+    closes it."""
+    entry, runtime, display = session
+    _, log_path = shell
+    items, height = bar_items(log_path)
+    for name in ("searchButton", "wifiButton", "bluetoothButton", "soundButton", "batteryButton",
+                 "controlCentreButton", "clockButton"):
+        assert name in items, (name, items)
+    start = len(log_path.read_text(errors="replace"))
+    click_at(session, middle(items, "wifiButton"), height // 2)
+    log = wait_in_log(log_path, start, "status menu: wifi open")
+    assert ("3", "mfruit-shell-menu") in LAYER_SURFACE.findall(log_path.read_text(errors="replace"))
+    assert layer_requests(log_path.read_text(errors="replace"), "set_keyboard_interactivity")["mfruit-shell-menu"] == 1
+    time.sleep(0.5)
+    grim(runtime, display, OUT / "status-menu-wifi.png")
+    assert nm_wifi_enabled(status)
+    for line, changed, check in (("status menu: wifi off", "network: wifi off", lambda: not nm_wifi_enabled(status)),
+                                 ("status menu: wifi on", "network: wifi on", lambda: nm_wifi_enabled(status))):
+        mark = len(log_path.read_text(errors="replace"))
+        press_after_pointer(session, "-k", "space")
+        wait_in_log(log_path, mark, line)
+        wait_in_log(log_path, mark, changed)
+        assert wait_for(check, 5), line
+    # Along the bar, as on a Mac: the pointer onto Sound opens Sound's menu.
+    mark = len(log_path.read_text(errors="replace"))
+    pointer(session, "move", str(middle(items, "soundButton") - middle(items, "wifiButton")), "0")
+    wait_in_log(log_path, mark, "status menu: sound open")
+    time.sleep(0.5)
+    grim(runtime, display, OUT / "status-menu-sound.png")
+    mark = len(log_path.read_text(errors="replace"))
+    press_after_pointer(session, "-k", "Escape")
+    wait_in_log(log_path, mark, "status menu: closed")
+
+
+def test_control_centre_button_and_clock_switch_panels(session, shell, app):
+    """The status bar stays within reach while a panel is open: the Control
+    Centre button opens Control Centre; the clock, clicked while it is open,
+    closes it and opens Notification Centre; the clock again closes that."""
+    _, log_path = shell
+    items, height = bar_items(log_path)
+    start = len(log_path.read_text(errors="replace"))
+    click_at(session, middle(items, "controlCentreButton"), height // 2)
+    wait_in_log(log_path, start, "control centre: open")
+    mark = len(log_path.read_text(errors="replace"))
+    click_at(session, middle(items, "clockButton"), height // 2)
+    log = wait_in_log(log_path, mark, "notifications: centre open")
+    assert "control centre: closed" in log, log[-3000:]
+    mark = len(log_path.read_text(errors="replace"))
+    click_at(session, middle(items, "clockButton"), height // 2)
+    wait_in_log(log_path, mark, "notifications: centre closed")
+
+
+def test_front_app_name(session, shell, app):
+    """The status bar names the app in front on its left, by its desktop
+    entry's name, as a Mac's menu bar does."""
+    entry, runtime, display = session
+    _, log_path = shell
+    assert wait_for(lambda: "status bar: front app Session Probe" in log_path.read_text(errors="replace"), 5), \
+        re.findall(r"status bar: front app .*", log_path.read_text(errors="replace"))
+    # The buttons the tests before used have faded back.
+    time.sleep(0.5)
+    grim(runtime, display, OUT / "status-bar.png")
+
+
+def test_keyboard_button_shows_squeekboard(session, shell, app):
+    """The status bar's Keyboard button starts Raspberry Pi's on-screen
+    keyboard, squeekboard, and shows it; a second click hides it. The button
+    is there because squeekboard is installed (mfruitos-desktop) and its
+    package wrote raspi-config's autostart file."""
+    entry, runtime, display = session
+    _, log_path = shell
+    items, height = bar_items(log_path)
+    assert "keyboardButton" in items, items
+    start = len(log_path.read_text(errors="replace"))
+    click_at(session, middle(items, "keyboardButton"), height // 2)
+    wait_in_log(log_path, start, "keyboard: starting")
+    if not wait_for(lambda: "keyboard: shown" in since(log_path, start), 20):
+        said = [line for line in since(log_path, start).splitlines()
+                if re.search(r"squeekboard|keyboard:|Gtk|GLib|wayland", line, re.I)]
+        pytest.skip("squeekboard did not show on the headless screen: " + " | ".join(said[-8:]))
+    visible = as_person(entry, runtime, display, "busctl", "--user", "get-property", "sm.puri.OSK0", "/sm/puri/OSK0",
+                        "sm.puri.OSK0", "Visible")
+    assert visible.stdout.strip() == "b true", (visible.stdout, visible.stderr)
+    time.sleep(1)
+    grim(runtime, display, OUT / "keyboard.png")
+    mark = len(log_path.read_text(errors="replace"))
+    click_at(session, middle(items, "keyboardButton"), height // 2)
+    wait_in_log(log_path, mark, "keyboard: hidden")
 
 
 def wlr_randr(session, *args):

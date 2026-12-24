@@ -109,6 +109,7 @@ def test_shell_surfaces_are_layer_surfaces():
                               ("StatusBar.qml", "mfruit-shell-status-bar", "TopLayer"),
                               ("Dock.qml", "mfruit-shell-dock", "BottomLayer"),
                               ("DockFront.qml", "mfruit-shell-dock-front", "TopLayer"),
+                              ("StatusMenu.qml", "mfruit-shell-menu", "OverlayLayer"),
                               ("Search.qml", "mfruit-shell-search", "OverlayLayer"),
                               ("Switcher.qml", "mfruit-shell-switcher", "OverlayLayer"),
                               ("ControlCentre.qml", "mfruit-shell-control-centre", "OverlayLayer"),

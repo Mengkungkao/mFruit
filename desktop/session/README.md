@@ -11,7 +11,7 @@ settings, and the shell as a systemd user service.
 | `labwc/menu.xml` | `/etc/xdg/labwc/menu.xml`: the window menu, and Log Out |
 | `labwc/environment` | `/etc/xdg/labwc/environment`: Qt apps follow the GTK theme; the Adwaita pointer |
 | `labwc/autostart`, `labwc/shutdown` | `/etc/xdg/labwc/`: start and stop `mfruitos-session.target` |
-| `systemd/mfruitos-session.target` | `/usr/lib/systemd/user/`: binds `graphical-session.target` and wants `mfruitos-splash.service` and `mfruit-shell.service` |
+| `systemd/mfruitos-session.target` | `/usr/lib/systemd/user/`: binds `graphical-session.target` and wants `mfruitos-splash.service`, `mfruit-shell.service` and the on-screen keyboard's `app-squeekboard@autostart.service` |
 | `systemd/mfruitos-splash.service` | `/usr/lib/systemd/user/`: swaybg shows the picture of the wallpaper the shell kept, until the shell draws |
 | `mfruitos.desktop` | `/usr/share/wayland-sessions/`: the session, for display managers that list sessions |
 
@@ -36,6 +36,16 @@ settings, and the shell as a systemd user service.
    splash. Before the first session there is no picture, and no splash. The
    shell draws as layer-shell surfaces, so it stays out of the window stack
    and the window switcher.
+   The target also wants `app-squeekboard@autostart.service`, Raspberry Pi's
+   on-screen keyboard as `raspi-config`'s Onscreen Keyboard option sets it
+   (Display Options, or `raspi-config nonint do_squeekboard S1|S2|S3`): the
+   option writes `/etc/xdg/autostart/squeekboard.desktop` to start it always
+   (`sbout`) or only with a touch screen (`sbtest`), or removes it, and
+   systemd's XDG autostart generator makes the unit from that file. labwc's
+   `autostart` runs no XDG autostart files, so the unit is asked for by
+   name; with the option off there is no unit and nothing starts. The status
+   bar's Keyboard button shows and hides it, and starts it if it isn't
+   running.
 5. Log Out (in Control Centre, or Super+Escape) ends labwc; `shutdown` first stops
    `graphical-session.target`, and the shell with it, then takes
    `QT_QPA_PLATFORMTHEME` back out of systemd (labwc takes back its own

@@ -124,7 +124,18 @@ def test_session_target_binds_the_graphical_session_and_wants_the_shell():
     target = unit(SESSION / "systemd" / "mfruitos-session.target")["Unit"]
     assert target["BindsTo"] == ["graphical-session.target"]
     assert "graphical-session-pre.target" in target["Wants"] and "graphical-session-pre.target" in target["After"]
-    assert target["Wants"] == ["graphical-session-pre.target", "mfruitos-splash.service", "mfruit-shell.service"]
+    assert target["Wants"] == ["graphical-session-pre.target", "mfruitos-splash.service", "mfruit-shell.service",
+                               "app-squeekboard@autostart.service"]
+
+
+def test_session_target_starts_the_on_screen_keyboard_as_raspi_config_says():
+    """raspi-config's On-screen Keyboard option writes (or removes)
+    /etc/xdg/autostart/squeekboard.desktop; systemd's XDG autostart generator
+    makes app-squeekboard@autostart.service from it. labwc's autostart does
+    not run XDG autostart files, so the session target asks for that unit
+    by name: with no file there is no unit, and nothing starts."""
+    text = (SESSION / "systemd" / "mfruitos-session.target").read_text()
+    assert "raspi-config" in text and "/etc/xdg/autostart/squeekboard.desktop" in text
 
 
 def test_shell_service_restarts_and_stops_with_the_session():

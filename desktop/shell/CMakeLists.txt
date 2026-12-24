@@ -5,7 +5,7 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.10 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.12 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -37,6 +37,9 @@ set(shell_sources
     src/recency.h
     src/notifications.h src/notifications.cpp
     src/appearance.h src/appearance.cpp
+    src/brightness.h src/brightness.cpp
+    src/keyboard.h src/keyboard.cpp
+    src/bluetooth.h src/bluetooth.cpp
     src/sessioncontrol.h src/sessioncontrol.cpp
     src/rfkill.h src/rfkill.cpp
     src/splash.h src/splash.cpp
@@ -59,7 +62,6 @@ qt_add_qml_module(mfruitshell
         src/windows.h src/windows.cpp
         src/dockapps.h src/dockapps.cpp
         src/network.h src/network.cpp
-        src/bluetooth.h src/bluetooth.cpp
         src/power.h src/power.cpp
         src/volume.h src/volume.cpp
         src/shellservice.h src/shellservice.cpp
@@ -88,7 +90,8 @@ install(FILES
     "${QT_QML_OUTPUT_DIRECTORY}/MFruit/Shell/mfruitshell.qmltypes"
     DESTINATION "${module_dir}")
 
-set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml StatusBar.qml Dock.qml DockFront.qml DockShelf.qml
+set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml StatusBar.qml StatusBarContent.qml
+    StatusButton.qml StatusMenu.qml StatusMenuPanel.qml Dock.qml DockFront.qml DockShelf.qml
     DockSlot.qml HomeScreen.qml
     HomeCell.qml FolderIcon.qml FolderView.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
     SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml Banners.qml BannerCard.qml
@@ -117,7 +120,8 @@ if(MFRUITOS_QML_IMPORT_PATH)
     enable_testing()
     # Every QML file but ShellWindow.qml, which alone uses the layer-shell
     # module, whose types Debian's package does not describe.
-    foreach(file Main.qml Background.qml Wallpaper.qml StatusBar.qml Dock.qml DockFront.qml DockShelf.qml DockSlot.qml
+    foreach(file Main.qml Background.qml Wallpaper.qml StatusBar.qml StatusBarContent.qml StatusButton.qml StatusMenu.qml
+                 StatusMenuPanel.qml Dock.qml DockFront.qml DockShelf.qml DockSlot.qml
                  HomeScreen.qml HomeCell.qml
                  FolderIcon.qml FolderView.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
                  SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml Banners.qml

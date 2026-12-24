@@ -1,3 +1,50 @@
+mfruitos-shell (0.12) trixie; urgency=medium
+
+  * The status bar is taller, sized to the screen (32 to 44 pixels), with
+    larger text and icons. On its left, the name of the app in front, or
+    Home; on its right, a crossed-out bell while Do Not Disturb is on, then
+    Search, the on-screen keyboard, Wi-Fi, Bluetooth, Sound, the low-voltage
+    warning, Battery, a Control Centre button (two switches), and the date
+    and time, which open Notification Centre.
+  * Wi-Fi, Bluetooth, Sound and Battery each open a small menu under their
+    icon, as on a Mac: Wi-Fi on or off and the network in use (or
+    Ethernet); Bluetooth on or off and the devices connected; the volume
+    and Mute; the battery's charge and whether it is charging. With a menu
+    open, moving the pointer onto another of those icons opens that one
+    instead. A click beside the menu, a second click on its icon or Escape
+    closes it.
+  * One thing at a time: a menu, search, the app switcher, Control Centre
+    or Notification Centre. Control Centre and Notification Centre leave the
+    status bar as it is and within reach, so its Control Centre button and
+    its date and time go from one to the other.
+  * The Keyboard button shows and hides Raspberry Pi's on-screen keyboard
+    (squeekboard, over D-Bus), and starts it if it isn't running. It shows
+    when squeekboard is installed and raspi-config's Onscreen Keyboard option
+    is on.
+  * Depends on mfruitos-theme 0.8 for the keyboard and switches glyphs.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 12:00:00 +1100
+
+mfruitos-shell (0.11) trixie; urgency=medium
+
+  * Control Centre laid out as on the Gallery's page: Wi-Fi and Bluetooth as
+    wide tiles on the left, Dark Mode (a moon) and Do Not Disturb (a bell)
+    beside them, then the levels as tall sliders, and Log Out, Restart and
+    Shut Down under the tiles, as wide as they are.
+  * The screen's brightness, as a tall slider with a sun, when the screen
+    has a backlight in /sys/class/backlight (firmware first, then platform,
+    then raw); a screen without one, as on HDMI, shows none. It is set
+    through systemd-logind (Session.SetBrightness), so nothing runs as
+    root, never lower than 5% so the screen does not go dark, and the
+    slider follows the backlight when something else changes it.
+  * The volume's slider mutes: a tap on its speaker, or Space, mutes and
+    unmutes; muted, it shows a crossed-out speaker and no level, and moving
+    it brings the sound back. The Mute tile has gone.
+  * Do Not Disturb shows as a crossed-out bell, in its tile and in the
+    status bar, where it was a moon, which is Dark Mode's now.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 23:45:00 +1100
+
 mfruitos-shell (0.10) trixie; urgency=medium
 
   * An app's icon is as big on the home screen as in the dock, by one rule

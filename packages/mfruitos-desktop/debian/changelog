@@ -1,3 +1,11 @@
+mfruitos-desktop (0.3) trixie; urgency=medium
+
+  * Depends on squeekboard, Raspberry Pi's on-screen keyboard: the status
+    bar's Keyboard button shows it, and raspi-config's Onscreen Keyboard
+    option starts it with the session (mfruitos-session 0.7).
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 12:00:00 +1100
+
 mfruitos-desktop (0.2) trixie; urgency=medium
 
   * htop shows as Processing and Zutty as Command on the home screen, in

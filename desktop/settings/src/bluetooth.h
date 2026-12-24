@@ -170,7 +170,8 @@ private:
     // Pairing is over; error is BlueZ's name for what went wrong, or "".
     void endPairing(const QString &error, const QString &message);
     void endQuestion();
-    void connectTo(const QString &path, bool afterPairing);
+    // After pairing, a link that drops is made once more (again).
+    void connectTo(const QString &path, bool afterPairing, bool again = false);
     void setDoing(const QString &path, const QString &doing);
 
     QDBusServiceWatcher *m_watcher;

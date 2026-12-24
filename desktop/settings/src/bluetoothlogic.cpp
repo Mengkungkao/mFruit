@@ -88,7 +88,14 @@ bool nothingToConnect(const QString &error, const QString &message)
 
 bool alreadyConnecting(const QString &error, const QString &message)
 {
-    return error == u"org.bluez.Error.InProgress"_s || message.contains(u"connection-busy"_s);
+    // The kernel's words for it, which BlueZ passes on for a low-energy device.
+    return error == u"org.bluez.Error.InProgress"_s || message.contains(u"connection-busy"_s)
+        || message.contains(u"already in progress"_s);
+}
+
+bool linkDropped(const QString &message)
+{
+    return message.contains(u"by-local"_s);
 }
 
 QString pairFailure(const QString &name, const QString &error, const QString &message)

@@ -93,9 +93,14 @@ private Q_SLOTS:
     void pairedAndNothingToTell_data();
     void pairedAndNothingToTell();
     void pairedButDoesNotConnect();
+    void droppedAfterPairing();
+    void droppedAndBackByItself();
+    void droppedForGood();
+    void droppedAndForgotten();
 
     void connects();
     void connectFails();
+    void connectFailsAtOnce();
     void disconnects();
     void disconnectFails();
     void forgets();
@@ -767,6 +772,7 @@ void TestBluetooth::pairedAndNothingToTell_data()
     // BlueZ is connecting it, as a keyboard does once it is paired.
     QTest::newRow("in progress") << u"org.bluez.Error.InProgress"_s << u"Operation already in progress"_s;
     QTest::newRow("busy") << u"org.bluez.Error.Failed"_s << u"br-connection-busy"_s;
+    QTest::newRow("LE in progress") << u"org.bluez.Error.Failed"_s << u"Operation already in progress"_s;
     QTest::newRow("connected") << u"org.bluez.Error.AlreadyConnected"_s << u"Already Connected"_s;
 }
 
@@ -795,6 +801,69 @@ void TestBluetooth::pairedButDoesNotConnect()
     QTRY_COMPARE(failed.size(), 1);
     QCOMPARE(failed[0].at(1).toString(), u"connect"_s);
     QCOMPARE(names(bluetooth.devices()), QStringList{u"Thing"_s});
+}
+
+// Some keyboards drop the link once they are paired, and BlueZ's Connect fails
+// when it comes just then (seen with a Logi K250).
+void TestBluetooth::droppedAfterPairing()
+{
+    Bluetooth bluetooth;
+    QSignalSpy failed(&bluetooth, &Bluetooth::failed);
+    m_bluez->fail(u"Connect"_s, u"org.bluez.Error.Failed"_s, u"le-connection-abort-by-local"_s);
+    START_PAIRING(bluetooth, u"works"_s);
+    QTRY_COMPARE(m_bluez->calls().filter(u"Connect "_s).size(), 1);
+    m_bluez->fail(u"Connect"_s, {});
+    // It is still connecting, as far as the page is concerned.
+    QTest::qWait(100);
+    QCOMPARE(statuses(bluetooth.devices()), QStringList{u"Connecting…"_s});
+    QTRY_COMPARE(statuses(bluetooth.devices()), QStringList{u"Connected"_s});
+    QVERIFY(!bluetooth.busy());
+    QCOMPARE(m_bluez->calls().filter(u"Connect "_s).size(), 2);
+    QCOMPARE(failed.size(), 0);
+}
+
+void TestBluetooth::droppedAndBackByItself()
+{
+    Bluetooth bluetooth;
+    QSignalSpy failed(&bluetooth, &Bluetooth::failed);
+    m_bluez->fail(u"Connect"_s, u"org.bluez.Error.Failed"_s, u"le-connection-abort-by-local"_s);
+    START_PAIRING(bluetooth, u"works"_s);
+    QTRY_COMPARE(m_bluez->calls().filter(u"Connect "_s).size(), 1);
+    m_bluez->setDevice(m_device, u"Connected"_s, true);
+    QTRY_COMPARE(statuses(bluetooth.devices()), QStringList{u"Connected"_s});
+    QVERIFY(!bluetooth.busy());
+    QCOMPARE(m_bluez->calls().filter(u"Connect "_s).size(), 1);
+    QCOMPARE(failed.size(), 0);
+}
+
+void TestBluetooth::droppedForGood()
+{
+    Bluetooth bluetooth;
+    QSignalSpy failed(&bluetooth, &Bluetooth::failed);
+    m_bluez->fail(u"Connect"_s, u"org.bluez.Error.Failed"_s, u"le-connection-abort-by-local"_s);
+    START_PAIRING(bluetooth, u"works"_s);
+    QTRY_COMPARE(failed.size(), 1);
+    QCOMPARE(failed[0], (QVariantList{u"Thing"_s, u"connect"_s,
+                                      u"“Thing” did not answer. Make sure it is on and nearby."_s}));
+    QVERIFY(!bluetooth.busy());
+    // Tried again once, not for ever.
+    QTest::qWait(2500);
+    QCOMPARE(m_bluez->calls().filter(u"Connect "_s).size(), 2);
+    QCOMPARE(failed.size(), 1);
+}
+
+void TestBluetooth::droppedAndForgotten()
+{
+    Bluetooth bluetooth;
+    QSignalSpy failed(&bluetooth, &Bluetooth::failed);
+    m_bluez->fail(u"Connect"_s, u"org.bluez.Error.Failed"_s, u"le-connection-abort-by-local"_s);
+    START_PAIRING(bluetooth, u"works"_s);
+    QTRY_COMPARE(m_bluez->calls().filter(u"Connect "_s).size(), 1);
+    bluetooth.forget(m_device);
+    QTRY_COMPARE(bluetooth.devices()->rowCount(), 0);
+    QTRY_VERIFY(!bluetooth.busy());
+    QCOMPARE(m_bluez->calls().filter(u"Connect "_s).size(), 1);
+    QCOMPARE(failed.size(), 0);
 }
 
 // Paired devices ------------------------------------------------------------------------
@@ -835,6 +904,21 @@ void TestBluetooth::connectFails()
     QCOMPARE(failed[0], (QVariantList{u"Speaker"_s, u"connect"_s,
                                       u"“Speaker” did not answer. Make sure it is on and nearby."_s}));
     QCOMPARE(statuses(bluetooth.devices()), QStringList{u"Not Connected"_s});
+}
+
+// The person tapped a paired device: they are told at once, and may tap again.
+void TestBluetooth::connectFailsAtOnce()
+{
+    m_bluez->addAdapter();
+    const QString keyboard = m_bluez->addDevice(hci0, u"Keyboard"_s, paired);
+    m_bluez->fail(u"Connect"_s, u"org.bluez.Error.Failed"_s, u"le-connection-abort-by-local"_s);
+    Bluetooth bluetooth;
+    QTRY_COMPARE(bluetooth.devices()->rowCount(), 1);
+    QSignalSpy failed(&bluetooth, &Bluetooth::failed);
+    bluetooth.connectDevice(keyboard);
+    QTRY_COMPARE_WITH_TIMEOUT(failed.size(), 1, 1000);
+    QVERIFY(!bluetooth.busy());
+    QCOMPARE(m_bluez->calls().filter(u"Connect "_s).size(), 1);
 }
 
 void TestBluetooth::disconnects()

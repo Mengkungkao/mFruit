@@ -20,7 +20,7 @@ Homepage: https://github.com/Mengkungkao/mFruit
 
 Package: mfruitos-settings
 Architecture: any
-Depends: mfruitos-theme (>= 0.7),
+Depends: mfruitos-theme (>= 0.9),
          qml6-module-qtquick,
          qml6-module-qtquick-shapes,
          qml6-module-qtquick-templates,

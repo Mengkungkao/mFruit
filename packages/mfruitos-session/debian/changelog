@@ -1,3 +1,22 @@
+mfruitos-session (0.7) trixie; urgency=medium
+
+  * mfruitos-session.target wants app-squeekboard@autostart.service: the
+    on-screen keyboard starts with the session as raspi-config's Onscreen
+    Keyboard option says (always, or only with a touch screen), through the
+    autostart file the option writes and systemd's XDG autostart generator.
+    With the option off there is no unit, and nothing starts.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 12:00:00 +1100
+
+mfruitos-session (0.6) trixie; urgency=medium
+
+  * On greetd's VT, mfruitos-session clears the terminal and hides its
+    cursor before labwc, and labwc and the programs it starts print to the
+    journal (journalctl -t labwc) rather than onto the screen, where the
+    text showed for about a second after logging in, until labwc drew.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 21:00:00 +1100
+
 mfruitos-session (0.5) trixie; urgency=medium
 
   * mfruitos-splash.service: from the start of the session until the shell

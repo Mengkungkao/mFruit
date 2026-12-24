@@ -562,9 +562,15 @@ def test_systemd_units_say_which_apps_run(systemd_session):
         (s.tools / "release").unlink()
     unit("RemoveUnit", "app-gnome-org.example.Hidden-4242.scope")
     s.wait(lambda: s.running() == [])
+
+    def announced():
+        return [sig[2][1]["Running"] for sig in s.signals if sig[1] == "PropertiesChanged"]
+
+    # The property can read [] before its signal has been heard here.
+    s.wait(lambda: announced()[-1:] == [[]])
     # Each change was announced (some together: the units come quicker than
     # mfruitos-core reads them).
-    states = [sig[2][1]["Running"] for sig in s.signals if sig[1] == "PropertiesChanged"]
+    states = announced()
     assert states[0] == ["org.example.Waiter.desktop"] and states[-1] == [], states
     for state in (["org.example.Hidden.desktop", "org.example.Notes.desktop", "org.example.Waiter.desktop"],
                   ["org.example.Hidden.desktop", "org.example.Waiter.desktop"], ["org.example.Hidden.desktop"]):

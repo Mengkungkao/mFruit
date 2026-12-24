@@ -136,11 +136,11 @@ def test_package_builds_settings_with_cmake():
     assert "--buildsystem=cmake --sourcedirectory=settings" in rules
     assert "-DMFRUITOS_QML_IMPORT_PATH=$(CURDIR)" in rules
     assert (PACKAGE / "settings").resolve() == SETTINGS and (PACKAGE / "MFruit").resolve() == THEME
-    # The pages need the glyphs mfruitos-theme 0.7 added (chevronLeft, chip
+    # The pages need the glyphs mfruitos-theme 0.9 added (chevronLeft, chip
     # and the rest): it depends on that version, or a later one the theme's
     # changelog has; and on Wayland.
     changelog = (REPO / "packages" / "mfruitos-theme" / "debian" / "changelog").read_text()
     versions = re.findall(r"^mfruitos-theme \(([^)]+)\)", changelog, re.M)
     needed = re.search(r"mfruitos-theme \(>= ([^)]+)\)", binary).group(1)
-    assert needed in versions and versions.index(needed) <= versions.index("0.7"), needed
+    assert needed in versions and versions.index(needed) <= versions.index("0.9"), needed
     assert re.search(r"^\s+qt6-wayland,?$", binary, re.M)

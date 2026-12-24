@@ -144,8 +144,9 @@ def test_shell_files():
     for path in ("/usr/bin/mfruit-shell", "/usr/lib/systemd/user/mfruit-shell.service", "/etc/xdg/mfruitos/shell.conf",
                  "/etc/xdg/mfruitos/home.json",
                  *(f"/usr/share/mfruitos-shell/{name}.qml"
-                   for name in ("Main", "ShellWindow", "Background", "Wallpaper", "StatusBar", "Dock", "HomeScreen",
-                                "HomeCell", "FolderIcon", "FolderView", "Search", "SearchPanel")),
+                   for name in ("Main", "ShellWindow", "Background", "Wallpaper", "StatusBar", "Dock", "DockFront",
+                                "HomeScreen", "HomeCell", "FolderIcon", "FolderView", "Search", "SearchPanel")),
+                 "/usr/share/mfruitos-shell/sizes.js",
                  f"{module}/qmldir", f"{module}/libmfruitshell.so", f"{module}/mfruitshell.qmltypes"):
         assert path in files, path
     # The dock's settings are a conffile: a change to them survives an
@@ -404,8 +405,9 @@ def start_shell(entry, runtime, display, status, log_path):
                        "QT_LOGGING_RULES": "mfruit.shell.*.debug=true", **status.environment(),
                        **session_bus_environment(runtime)}, log)
     text = lambda: log_path.read_text(errors="replace")  # noqa: E731
+    # In place: the bar, the dock and the home screen have come in.
     assert wait_for(lambda: all(f"{part} on" in text() for part in ("background", "status bar", "dock",
-                                                                     "home screen"))), text()
+                                                                     "home screen", "in place"))), text()
     time.sleep(1)
     return process, log
 
@@ -440,6 +442,8 @@ def shell(session, status):
         log.close()
 
 
+# An error in a QML file: "…/StatusBar.qml:105: TypeError: …".
+QML_ERROR = re.compile(r"\w+\.qml:\d+(?::\d+)?: \w*Error: .*")
 LAYER_SURFACE = re.compile(r'zwlr_layer_shell_v1[@#]\d+\.get_layer_surface\(new id zwlr_layer_surface_v1[@#]\d+, '
                            r'wl_surface[@#]\d+, (?:wl_output[@#]\d+|nil), (\d+), "([^"]*)"\)')
 NEW_LAYER_SURFACE = re.compile(r'get_layer_surface\(new id zwlr_layer_surface_v1[@#](\d+), [^"]*"([^"]*)"\)')
@@ -459,13 +463,25 @@ def zones(log_path):
     return layer_requests(log_path.read_text(errors="replace"), "set_exclusive_zone")
 
 
+def dock_height(log_path):
+    """How far the dock reaches up from the screen's bottom edge, its shelf
+    and the gap under it, as the shell last said."""
+    heights = re.findall(r"mfruit-shell: dock on \S+, (\d+) pixels tall", log_path.read_text(errors="replace"))
+    assert heights, log_path.read_text(errors="replace")[-4000:]
+    return int(heights[-1])
+
+
 def check_surfaces(log):
-    # The background on layer 0 (background) and the status bar and the dock
-    # on layer 2 (top), over maximised apps; on the one headless screen.
-    assert sorted(LAYER_SURFACE.findall(log)) == [("0", "mfruit-shell-background"), ("2", "mfruit-shell-dock"),
+    # The background on layer 0 (background), the dock on layer 1 (bottom),
+    # under apps, and the status bar and the dock in front on layer 2 (top),
+    # over them; on the one headless screen.
+    assert sorted(LAYER_SURFACE.findall(log)) == [("0", "mfruit-shell-background"), ("1", "mfruit-shell-dock"),
+                                                  ("2", "mfruit-shell-dock-front"),
                                                   ("2", "mfruit-shell-status-bar")], log[-4000:]
     # Never an app window: it would sit among apps and in Alt+Tab.
     assert "get_toplevel" not in log
+    # Nothing in the shell's QML went wrong while it started.
+    assert QML_ERROR.findall(log) == []
     for part in ("background", "status bar", "dock", "home screen"):
         assert f"mfruit-shell: {part} on HEADLESS-1" in log, part
     # It is on the session bus, for the Super key and the others, and it is
@@ -488,14 +504,17 @@ def test_shell_surfaces_are_layer_surfaces(shell):
     log = log_path.read_text(errors="replace")
     check_surfaces(log)
     # The background fills the screen and reserves nothing; the status bar
-    # spans the top and the dock sits in the middle of the bottom, each
-    # keeping apps clear of it; none takes the keyboard.
+    # spans the top and keeps apps clear of it; the dock, on the desktop and
+    # in front, sits in the middle of the bottom and reserves nothing, so
+    # maximised apps reach the bottom edge, over the dock on the desktop;
+    # none takes the keyboard.
     assert layer_requests(log, "set_anchor") == {"mfruit-shell-background": 15, "mfruit-shell-status-bar": 13,
-                                                 "mfruit-shell-dock": 2}
+                                                 "mfruit-shell-dock": 2, "mfruit-shell-dock-front": 2}
     reserved = layer_requests(log, "set_exclusive_zone")
     assert reserved["mfruit-shell-background"] == -1, reserved
     assert 24 <= reserved["mfruit-shell-status-bar"] <= 48, reserved
-    assert 40 <= reserved["mfruit-shell-dock"] <= 80, reserved
+    assert reserved["mfruit-shell-dock"] == 0 and reserved["mfruit-shell-dock-front"] == 0, reserved
+    assert 40 <= dock_height(log_path) <= 80
     assert set(layer_requests(log, "set_keyboard_interactivity").values()) == {0}
     assert process.poll() is None, "the shell has quit"
 
@@ -525,8 +544,7 @@ def test_shell_draws_the_desktop(session, shell):
     _, runtime, display = session
     _, log_path = shell
     width, height, rows = grim(runtime, display, OUT / "shell.png")
-    reserved = zones(log_path)
-    bar, dock = reserved["mfruit-shell-status-bar"], reserved["mfruit-shell-dock"]
+    bar, dock = zones(log_path)["mfruit-shell-status-bar"], dock_height(log_path)
     # The status bar: the thin material's plain colour (Qt Quick's software
     # renderer does not blur) with the time on the left, and on the right the
     # orange low-voltage bolt and the red of a low battery.
@@ -558,7 +576,7 @@ def test_shell_keeps_the_wallpaper_for_the_splash(session, shell):
     _, _, screen = grim(runtime, display, OUT / "desktop-for-splash.png")
     assert (width, height) == (len(screen[0]), len(screen))
     # Beside the dock the desktop shows the wallpaper, as the picture does.
-    dock = zones(log_path)["mfruit-shell-dock"]
+    dock = dock_height(log_path)
     x, y = width // 2 - 3 * dock, height - dock // 2
     assert close_to(kept[y][x], screen[y][x], 3), (kept[y][x], screen[y][x])
     # swaybg, as the splash runs it, draws the picture on a layer surface.
@@ -591,8 +609,7 @@ def test_home_screen_shows_the_apps(session, shell):
     # Marker Pen's icon, its letter on its colour for want of a picture,
     # among the wallpaper between the status bar and the dock.
     width, height, rows = grim(runtime, display, OUT / "home.png")
-    reserved = zones(log_path)
-    bar, dock = reserved["mfruit-shell-status-bar"], reserved["mfruit-shell-dock"]
+    bar, dock = zones(log_path)["mfruit-shell-status-bar"], dock_height(log_path)
     assert count(rows, MARKER_ICON, 24, 0, width, bar, height - dock) > 400
 
 
@@ -622,19 +639,21 @@ def app_sizes(log):
 
 
 def clear_of_the_shell(log, reserved):
-    """Whether the app's last size is the screen's less the status bar's,
-    the dock's and labwc's title bar's."""
+    """Whether the app's last size is the screen's less the status bar's and
+    labwc's title bar's: under the status bar and down to the bottom edge,
+    where the dock hides. Without the shell it would have the status bar's
+    room too."""
     (out_w, out_h), sizes = app_sizes(log)
     width, height = sizes[-1]
     free = out_h - reserved["mfruit-shell-status-bar"] - reserved["mfruit-shell-dock"]
-    return out_w - 4 <= width <= out_w and free - 80 < height < free
+    return out_w - 4 <= width <= out_w and free - 80 < height < free - 10
 
 
 def test_apps_open_maximised_with_a_title_bar(shell, app):
     _, log_path = app
     log = log_path.read_text(errors="replace")
-    # As wide as the screen, and as tall as what the status bar and the dock
-    # leave less labwc's title bar, though the app asked for 480 by 320.
+    # As wide as the screen, and as tall as what the status bar leaves less
+    # labwc's title bar, though the app asked for 480 by 320.
     assert clear_of_the_shell(log, zones(shell[1])), (app_sizes(log), zones(shell[1]))
     # labwc draws the title bar (server-side decorations).
     assert re.search(r"zxdg_toplevel_decoration_v1[@#]\d+\.configure\(2\)", log), log[-4000:]
@@ -642,17 +661,56 @@ def test_apps_open_maximised_with_a_title_bar(shell, app):
 
 def test_app_window_has_the_mfruit_title_bar(session, shell, app):
     _, runtime, display = session
+    # With the app's window maximised, the dock is under it, and the one in
+    # front waits below the edge.
+    assert wait_for(lambda: "mfruit-shell: dock hidden on HEADLESS-1" in shell[1].read_text(errors="replace"), 10), \
+        shell[1].read_text(errors="replace")[-4000:]
+    time.sleep(1)
     width, height, rows = grim(runtime, display, OUT / "app.png")
-    reserved = zones(shell[1])
-    bar, dock = reserved["mfruit-shell-status-bar"], reserved["mfruit-shell-dock"]
+    bar = zones(shell[1])["mfruit-shell-status-bar"]
     # The title bar under the status bar, in the theme's colour, then the app
-    # down to the dock's space, and the wallpaper beside the dock.
+    # down to the bottom edge, where the dock was, the middle too.
     assert close_to(rows[bar + 6][width // 5], TITLE_BAR, 8), rows[bar + 6][width // 5]
-    assert close_to(rows[height // 2][width // 2], WINDOW_PROBE_COLOUR, 8), rows[height // 2][width // 2]
-    assert close_to(rows[height - dock - 3][3], WINDOW_PROBE_COLOUR, 8), rows[height - dock - 3][3]
-    assert not close_to(rows[height - 3][3], WINDOW_PROBE_COLOUR, 40), rows[height - 3][3]
+    for x, y in ((width // 2, height // 2), (3, height - 3), (width // 2, height - 3),
+                 (width // 2, height - dock_height(shell[1]) // 2)):
+        assert close_to(rows[y][x], WINDOW_PROBE_COLOUR, 8), (x, y, rows[y][x])
     # The status bar is still drawn over the top.
     assert count(rows, ORANGE, 24, width * 3 // 4, width, 0, bar) > 5
+
+
+def test_dock_stays_under_windows(session, shell, app):
+    """The app's window made a plain window again (the probe's n key): the
+    dock stays on the desktop where the window leaves it room, and under the
+    window where it covers it (t: as tall as the screen). Maximised again
+    (m), the window covers it all."""
+    _, runtime, display = session
+    _, log_path = shell
+    start = len(log_path.read_text(errors="replace"))
+    press(session, "n")
+    wait_in_log(log_path, start, "mfruit-shell: dock behind the windows on HEADLESS-1")
+    time.sleep(1)
+    width, height, rows = grim(runtime, display, OUT / "windowed.png")
+    dock = dock_height(log_path)
+    # The window in the middle, 480 by 320, and under it the dock with the
+    # probe's icon.
+    assert close_to(rows[height // 2][width // 2], WINDOW_PROBE_COLOUR, 8), rows[height // 2][width // 2]
+    assert count(rows, PROBE_ICON, 24, width // 2 - dock, width // 2 + dock, height - dock, height) > 100
+    # As tall as the screen, from where it was: down over the dock, which
+    # stays under it.
+    press(session, "t")
+    seen = []
+
+    def covered():
+        width, height, rows = grim(runtime, display, OUT / "windowed-tall.png")
+        seen[:] = [rows[height - dock // 2][width // 2],
+                   count(rows, PROBE_ICON, 24, width // 2 - dock, width // 2 + dock, height - dock, height)]
+        return close_to(seen[0], WINDOW_PROBE_COLOUR, 8) and seen[1] == 0
+    assert wait_for(covered, 5), seen
+    assert "dock brought forward" not in since(log_path, start)
+    start = len(log_path.read_text(errors="replace"))
+    press(session, "m")
+    wait_in_log(log_path, start, "mfruit-shell: dock hidden on HEADLESS-1")
+    time.sleep(1)
 
 
 def test_dock_shows_the_app_running(shell, app):
@@ -1079,7 +1137,7 @@ def test_dark_mode_reaches_gtk_labwc_and_the_shell(session, shell, app):
 
 def test_do_not_disturb_holds_banners_back(session, shell, app):
     """Do Not Disturb in Control Centre: a notification makes no banner,
-    unless it is critical; the moon shows in the status bar."""
+    unless it is critical; the crossed-out bell shows in the status bar."""
     entry, runtime, display = session
     _, log_path = shell
     start, _ = open_control_centre(session, log_path)
@@ -1114,6 +1172,141 @@ def test_do_not_disturb_holds_banners_back(session, shell, app):
     close_control_centre(session, log_path, start)
 
 
+def pointer(session, *argv):
+    """The pointer, as from a mouse (wlrctl, through labwc's virtual
+    pointer): moves are relative."""
+    entry, runtime, display = session
+    done = as_person(entry, runtime, display, "wlrctl", "pointer", *argv)
+    assert done.returncode == 0, done.stderr
+
+
+def click_at(session, x, y):
+    """A click at (x, y): first to the top left corner, where labwc stops
+    the pointer, then there."""
+    pointer(session, "move", "-100000", "-100000")
+    pointer(session, "move", str(x), str(y))
+    pointer(session, "click", "left")
+
+
+def press_after_pointer(session, *argv):
+    """Keys after the pointer has been used. The headless seat has no
+    keyboard of its own: wtype brings one, and labwc lets the last one go
+    when wlrctl's pointer comes. A key pressed at once is then already down
+    when the shell gets the new keyboard, and Qt ignores such a key: wait
+    first, with the keyboard there."""
+    press(session, "-s", "300", *argv)
+
+
+def bar_items(log_path):
+    """Where the status bar's buttons are, as it last logged them: each
+    name's x and width, and the bar's height."""
+    lines = re.findall(r"status bar: items (.*)", log_path.read_text(errors="replace"))
+    assert lines, "the status bar logged no items"
+    words = lines[-1].split()
+    height = int(words[words.index("height") + 1])
+    words = words[:words.index("height")]
+    return {words[i]: (int(words[i + 1]), int(words[i + 2])) for i in range(0, len(words), 3)}, height
+
+
+def middle(items, name):
+    x, width = items[name]
+    return x + width // 2
+
+
+def test_status_bar_menu_opens_and_switches(session, status, shell, app):
+    """A click on the status bar's Wi-Fi icon opens its menu under it, on a
+    surface of its own on the overlay layer that takes the keyboard; Space
+    flips Wi-Fi in the stand-in NetworkManager; the pointer moving along the
+    bar onto Sound's icon opens Sound's menu instead, as on a Mac; Escape
+    closes it."""
+    entry, runtime, display = session
+    _, log_path = shell
+    items, height = bar_items(log_path)
+    for name in ("searchButton", "wifiButton", "bluetoothButton", "soundButton", "batteryButton",
+                 "controlCentreButton", "clockButton"):
+        assert name in items, (name, items)
+    start = len(log_path.read_text(errors="replace"))
+    click_at(session, middle(items, "wifiButton"), height // 2)
+    log = wait_in_log(log_path, start, "status menu: wifi open")
+    assert ("3", "mfruit-shell-menu") in LAYER_SURFACE.findall(log_path.read_text(errors="replace"))
+    assert layer_requests(log_path.read_text(errors="replace"), "set_keyboard_interactivity")["mfruit-shell-menu"] == 1
+    time.sleep(0.5)
+    grim(runtime, display, OUT / "status-menu-wifi.png")
+    assert nm_wifi_enabled(status)
+    for line, changed, check in (("status menu: wifi off", "network: wifi off", lambda: not nm_wifi_enabled(status)),
+                                 ("status menu: wifi on", "network: wifi on", lambda: nm_wifi_enabled(status))):
+        mark = len(log_path.read_text(errors="replace"))
+        press_after_pointer(session, "-k", "space")
+        wait_in_log(log_path, mark, line)
+        wait_in_log(log_path, mark, changed)
+        assert wait_for(check, 5), line
+    # Along the bar, as on a Mac: the pointer onto Sound opens Sound's menu.
+    mark = len(log_path.read_text(errors="replace"))
+    pointer(session, "move", str(middle(items, "soundButton") - middle(items, "wifiButton")), "0")
+    wait_in_log(log_path, mark, "status menu: sound open")
+    time.sleep(0.5)
+    grim(runtime, display, OUT / "status-menu-sound.png")
+    mark = len(log_path.read_text(errors="replace"))
+    press_after_pointer(session, "-k", "Escape")
+    wait_in_log(log_path, mark, "status menu: closed")
+
+
+def test_control_centre_button_and_clock_switch_panels(session, shell, app):
+    """The status bar stays within reach while a panel is open: the Control
+    Centre button opens Control Centre; the clock, clicked while it is open,
+    closes it and opens Notification Centre; the clock again closes that."""
+    _, log_path = shell
+    items, height = bar_items(log_path)
+    start = len(log_path.read_text(errors="replace"))
+    click_at(session, middle(items, "controlCentreButton"), height // 2)
+    wait_in_log(log_path, start, "control centre: open")
+    mark = len(log_path.read_text(errors="replace"))
+    click_at(session, middle(items, "clockButton"), height // 2)
+    log = wait_in_log(log_path, mark, "notifications: centre open")
+    assert "control centre: closed" in log, log[-3000:]
+    mark = len(log_path.read_text(errors="replace"))
+    click_at(session, middle(items, "clockButton"), height // 2)
+    wait_in_log(log_path, mark, "notifications: centre closed")
+
+
+def test_front_app_name(session, shell, app):
+    """The status bar names the app in front on its left, by its desktop
+    entry's name, as a Mac's menu bar does."""
+    entry, runtime, display = session
+    _, log_path = shell
+    assert wait_for(lambda: "status bar: front app Session Probe" in log_path.read_text(errors="replace"), 5), \
+        re.findall(r"status bar: front app .*", log_path.read_text(errors="replace"))
+    # The buttons the tests before used have faded back.
+    time.sleep(0.5)
+    grim(runtime, display, OUT / "status-bar.png")
+
+
+def test_keyboard_button_shows_squeekboard(session, shell, app):
+    """The status bar's Keyboard button starts Raspberry Pi's on-screen
+    keyboard, squeekboard, and shows it; a second click hides it. The button
+    is there because squeekboard is installed (mfruitos-desktop) and its
+    package wrote raspi-config's autostart file."""
+    entry, runtime, display = session
+    _, log_path = shell
+    items, height = bar_items(log_path)
+    assert "keyboardButton" in items, items
+    start = len(log_path.read_text(errors="replace"))
+    click_at(session, middle(items, "keyboardButton"), height // 2)
+    wait_in_log(log_path, start, "keyboard: starting")
+    if not wait_for(lambda: "keyboard: shown" in since(log_path, start), 20):
+        said = [line for line in since(log_path, start).splitlines()
+                if re.search(r"squeekboard|keyboard:|Gtk|GLib|wayland", line, re.I)]
+        pytest.skip("squeekboard did not show on the headless screen: " + " | ".join(said[-8:]))
+    visible = as_person(entry, runtime, display, "busctl", "--user", "get-property", "sm.puri.OSK0", "/sm/puri/OSK0",
+                        "sm.puri.OSK0", "Visible")
+    assert visible.stdout.strip() == "b true", (visible.stdout, visible.stderr)
+    time.sleep(1)
+    grim(runtime, display, OUT / "keyboard.png")
+    mark = len(log_path.read_text(errors="replace"))
+    click_at(session, middle(items, "keyboardButton"), height // 2)
+    wait_in_log(log_path, mark, "keyboard: hidden")
+
+
 def wlr_randr(session, *args):
     entry, runtime, display = session
     done = as_person(entry, runtime, display, "wlr-randr", *args)
@@ -1145,6 +1338,10 @@ def test_everyday_apps_are_there_and_start(session, shell, app):
     layout = home_layouts(log_path.read_text(errors="replace"))[-1]
     assert "Chromium Web Browser" in layout and "PCMan File Manager" in layout, layout
     assert "Desktop Preferences" not in layout, layout
+    # htop, which Raspberry Pi OS Lite has, is Processing (mfruitos-desktop's
+    # copy of its entry wins over htop's own).
+    if Path("/usr/bin/htop").exists():
+        assert "Processing" in layout and "Htop" not in layout, layout
     assert Path("/usr/lib/NetworkManager/conf.d/mfruitos-wifi-powersave.conf").is_file()
     # Their icons, as the dock and the home screen ask for them: Chromium's
     # PNG from hicolor, the file manager's SVG from the mFruit icon theme
@@ -1339,7 +1536,7 @@ def test_shell_comes_back_with_the_screen(session, shell, app):
     pushed in again: labwc's output turned off and on with wlr-randr. The
     shell takes its surfaces down, draws nothing on the stand-in Qt makes
     for no screen at all, and draws them once more, once, when the screen is
-    back. The app fits between the status bar and the dock again."""
+    back. The app fits under the status bar again."""
     entry, runtime, display = session
     _, log_path = shell
     _, app_log = app
@@ -1360,7 +1557,7 @@ def test_shell_comes_back_with_the_screen(session, shell, app):
     assert shell[0].poll() is None, since(log_path, mark)[-4000:]
     back = len(log_path.read_text(errors="replace"))
     wlr_randr(session, "--output", "HEADLESS-1", "--on")
-    wait_in_log(log_path, back, "mfruit-shell: dock on HEADLESS-1")
+    wait_in_log(log_path, back, "mfruit-shell: in place on HEADLESS-1")
     time.sleep(2)
     # layershellqt warns when a surface is made for Qt's stand-in.
     assert "for placeholder screen" not in since(log_path, mark), since(log_path, mark)[-4000:]
@@ -1368,7 +1565,8 @@ def test_shell_comes_back_with_the_screen(session, shell, app):
     assert shell[0].poll() is None, after[-4000:]
     for part in ("background", "status bar", "dock", "home screen"):
         assert after.count(f"mfruit-shell: {part} on HEADLESS-1") == 1, part
-    assert sorted(LAYER_SURFACE.findall(after)) == [("0", "mfruit-shell-background"), ("2", "mfruit-shell-dock"),
+    assert sorted(LAYER_SURFACE.findall(after)) == [("0", "mfruit-shell-background"), ("1", "mfruit-shell-dock"),
+                                                    ("2", "mfruit-shell-dock-front"),
                                                     ("2", "mfruit-shell-status-bar")], after[-4000:]
     assert wait_for(lambda: clear_of_the_shell(app_log.read_text(errors="replace"), zones(log_path)), 10), \
         app_sizes(app_log.read_text(errors="replace"))
@@ -1388,13 +1586,16 @@ def test_shell_comes_back_and_apps_survive(session, status, shell, app):
     try:
         text = log_path.read_text(errors="replace")
         check_surfaces(text)
-        # It finds the app's window, and shows what the services say now.
+        # It finds the app's window, and shows what the services say now;
+        # with the window showing, the dock hides.
         assert wait_for(lambda: "dock: mfruit-session-probe.desktop [pinned running 1 window(s)"
                         in log_path.read_text(errors="replace"), 10), log_path.read_text(errors="replace")[-4000:]
+        assert wait_for(lambda: "mfruit-shell: dock hidden on HEADLESS-1" in log_path.read_text(errors="replace"),
+                        10), log_path.read_text(errors="replace")[-4000:]
         for line in ("network: wifi strength 20 name mFruitNet", "volume: 40% muted",
                      "power: battery 50 not charging warning level 1 voltage ok"):
             assert line in log_path.read_text(errors="replace"), line
-        # The app ran on, and is clear of the status bar and the dock again.
+        # The app ran on, and is clear of the status bar again.
         assert app_process.poll() is None, app_log.read_text()[-4000:]
         assert wait_for(lambda: clear_of_the_shell(app_log.read_text(errors="replace"), zones(log_path)), 10), \
             app_sizes(app_log.read_text(errors="replace"))

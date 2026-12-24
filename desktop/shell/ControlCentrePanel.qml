@@ -1,11 +1,15 @@
-// Control Centre's tiles: Wi-Fi, Bluetooth, Dark Mode and Do Not Disturb,
-// the volume with a mute button, and Log Out, Restart and Shut Down. It
+// Control Centre's tiles, laid out as on the Gallery's Control Centre page:
+// Wi-Fi and Bluetooth wide on the left, the moon (Dark Mode) and the bell
+// (Do Not Disturb) beside them, then levels as tall as both rows: the
+// screen's brightness, only when it has a backlight, and the volume, whose
+// speaker mutes. Log Out, Restart and Shut Down are under all of it. It
 // shows the values it is given and asks for changes through its signals;
 // ControlCentre.qml connects them to the shell's sources, the tests to
 // their own.
 //
-// Tab goes through the tiles in reading order, Space flips a switch, the
-// arrow keys move the volume, and Space or Enter press a power button.
+// Tab goes through Wi-Fi, Bluetooth, Dark Mode, Do Not Disturb, the levels
+// and the power buttons; Space flips a switch or mutes, the arrow keys move
+// a level, and Space or Enter press a power button.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -26,6 +30,9 @@ Item {
     property bool volumeAvailable: true
     property real volume: 0
     property bool muted: false
+    // The screen has a backlight, and how bright it is, from 0 to 1.
+    property bool brightnessAvailable: false
+    property real brightness: 0
     property bool canLogOut: true
     property bool canReboot: true
     property bool canPowerOff: true
@@ -41,6 +48,7 @@ Item {
     signal darkRequested(bool on)
     signal doNotDisturbRequested(bool on)
     signal volumeMoved(real volume)
+    signal brightnessMoved(real brightness)
     signal muteRequested(bool muted)
     signal logOutRequested
     signal restartRequested
@@ -54,8 +62,11 @@ Item {
         return Qt.point(panel.origin.x + item.x, panel.origin.y + item.y);
     }
 
-    implicitWidth: 4 * unit + 3 * gap
+    implicitWidth: volumeSlider.x + volumeSlider.width
     implicitHeight: power.y + power.height
+
+    // Muted: the volume shows empty, until the source says otherwise.
+    onMutedChanged: volumeSlider.unmuteAsked = false
 
     ControlTile {
         id: wifi
@@ -78,7 +89,7 @@ Item {
         id: bluetooth
         objectName: "bluetoothTile"
 
-        x: wifi.width + panel.gap
+        y: panel.unit + panel.gap
         kind: ControlCentreTile.Wide
         glyph: "bluetooth"
         title: qsTr("Bluetooth")
@@ -96,11 +107,9 @@ Item {
         id: darkMode
         objectName: "darkModeTile"
 
-        y: panel.unit + panel.gap
-        kind: ControlCentreTile.Wide
-        glyph: "sun"
+        x: wifi.width + panel.gap
+        glyph: "moon"
         title: qsTr("Dark Mode")
-        subtitle: panel.dark ? qsTr("On") : qsTr("Off")
         on: panel.dark
         backdrop: panel.backdrop
         backdropOffset: panel.at(darkMode)
@@ -111,92 +120,81 @@ Item {
         id: doNotDisturb
         objectName: "doNotDisturbTile"
 
-        x: darkMode.width + panel.gap
-        y: darkMode.y
-        kind: ControlCentreTile.Wide
-        glyph: "moon"
+        x: darkMode.x
+        y: bluetooth.y
+        glyph: checked ? "bellSlash" : "bell"
         title: qsTr("Do Not Disturb")
-        subtitle: panel.doNotDisturb ? qsTr("On") : qsTr("Off")
         on: panel.doNotDisturb
         backdrop: panel.backdrop
         backdropOffset: panel.at(doNotDisturb)
-        KeyNavigation.tab: volumeSlider
+        KeyNavigation.tab: panel.brightnessAvailable ? brightnessSlider : volumeSlider
         onRequested: wanted => panel.doNotDisturbRequested(wanted)
     }
 
-    // The volume: a slider on a strip as tall as a tile, and a mute button.
-    MaterialRect {
-        id: sound
+    // The levels: dragging sets them, and while one is dragged it does not
+    // follow its source.
+    ControlCentreTile {
+        id: brightnessSlider
+        objectName: "brightnessSlider"
 
-        y: 2 * (panel.unit + panel.gap)
-        width: 3 * panel.unit + 2 * panel.gap
-        height: panel.unit
-        radius: Theme.radius.panel
-        material: Theme.material.regular
+        x: darkMode.x + darkMode.width + panel.gap
+        kind: ControlCentreTile.Slider
+        glyph: "sun"
+        title: qsTr("Brightness")
+        visible: panel.brightnessAvailable
         backdrop: panel.backdrop
-        backdropOffset: panel.at(sound)
-        opacity: panel.volumeAvailable ? 1 : 0.5
+        backdropOffset: panel.at(brightnessSlider)
+        KeyNavigation.tab: volumeSlider
+        onMoved: panel.brightnessMoved(value)
 
-        Label {
-            x: Theme.space.md
-            y: Theme.space.xs
-            textStyle: Theme.type.footnote
-            emphasized: true
-            color: Theme.color.secondaryLabel
-            text: qsTr("Sound")
-        }
-        Slider {
-            id: volumeSlider
-            objectName: "volumeSlider"
-
-            x: Theme.space.sm
-            y: parent.height - height - Theme.space.xxs
-            width: parent.width - 2 * Theme.space.sm
-            from: 0
-            to: 1
-            stepSize: 0.05
-            startGlyph: "speakerLow"
-            endGlyph: "speaker"
-            enabled: panel.volumeAvailable
-            activeFocusOnTab: true
-            KeyNavigation.tab: mute
-            onMoved: panel.volumeMoved(value)
-
-            Accessible.name: qsTr("Volume")
-
-            // Dragging (or an arrow key, which presses it too) sets the value
-            // itself: follow the source otherwise, and keep the value when a
-            // press begins.
-            Binding {
-                target: volumeSlider
-                property: "value"
-                value: panel.volume
-                when: !volumeSlider.pressed
-                restoreMode: Binding.RestoreNone
-            }
+        Binding {
+            target: brightnessSlider
+            property: "value"
+            value: panel.brightness
+            when: !brightnessSlider.dragging
+            restoreMode: Binding.RestoreNone
         }
     }
-    ControlTile {
-        id: mute
-        objectName: "muteTile"
+    ControlCentreTile {
+        id: volumeSlider
+        objectName: "volumeSlider"
 
-        x: sound.width + panel.gap
-        y: sound.y
-        glyph: "speakerSlash"
-        title: qsTr("Mute")
+        // A move while muted has asked for the sound back.
+        property bool unmuteAsked: false
+
+        x: panel.brightnessAvailable ? brightnessSlider.x + brightnessSlider.width + panel.gap : brightnessSlider.x
+        kind: ControlCentreTile.Slider
+        glyph: panel.muted ? "speakerSlash" : "speaker"
+        title: qsTr("Volume")
         enabled: panel.volumeAvailable
-        on: panel.muted
+        opacity: enabled ? 1 : 0.5
         backdrop: panel.backdrop
-        backdropOffset: panel.at(mute)
+        backdropOffset: panel.at(volumeSlider)
         KeyNavigation.tab: logOut
-        onRequested: wanted => panel.muteRequested(wanted)
+        onMoved: {
+            if (panel.muted && !unmuteAsked) {
+                unmuteAsked = true;
+                panel.muteRequested(false);
+            }
+            panel.volumeMoved(value);
+        }
+        // The speaker, or Space: mute, or the sound back.
+        onGlyphTapped: panel.muteRequested(!panel.muted)
+
+        Binding {
+            target: volumeSlider
+            property: "value"
+            value: panel.muted ? 0 : panel.volume
+            when: !volumeSlider.dragging
+            restoreMode: Binding.RestoreNone
+        }
     }
 
     // Log Out, Restart and Shut Down: words, on a strip of their own.
     MaterialRect {
         id: power
 
-        y: 3 * (panel.unit + panel.gap)
+        y: 2 * (panel.unit + panel.gap)
         width: panel.implicitWidth
         height: 52
         radius: Theme.radius.panel

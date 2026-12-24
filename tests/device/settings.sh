@@ -5,7 +5,7 @@
 #
 #   tests/device/settings.sh <user>@<address> [<.deb> ...]
 #
-# The .deb files, if given, are installed first (mfruitos-theme 0.7 or later
+# The .deb files, if given, are installed first (mfruitos-theme 0.9 or later
 # and mfruitos-settings): sudo on the Pi asks for the password of that user;
 # type it when asked. Otherwise mfruitos-settings must be installed already.
 #

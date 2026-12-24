@@ -23,7 +23,8 @@ inline const QColor plateBottom(0xe9, 0xe9, 0xee);
 
 // Whether the picture fills its square to the edges: nearly all of a band
 // just inside each side (leaving out the corners, which a rounded icon
-// leaves clear) is opaque.
+// leaves clear) is opaque, and so is each corner a little way in along the
+// diagonal, which a round logo drawn to the edges leaves clear.
 bool fullBleed(const QImage &picture);
 
 // The picture as a square tile of side pixels, scaled smoothly up or down.

@@ -1,9 +1,10 @@
 // mfruit-shell: on every screen, the background (the wallpaper, under every
-// app), the status bar along the top and the dock along the bottom, each a
-// layer-shell surface; on the first screen the home screen on the background
-// and, over everything, search, the app switcher, Control Centre,
-// Notification Centre and notification banners. Screens that come and go get
-// theirs made and removed.
+// app), the status bar along the top with its menus, and the dock along the
+// bottom, under the apps and, brought forward, over them, each a
+// layer-shell surface; on the first screen the home screen on the
+// background and, over everything, search, the app switcher, Control
+// Centre, Notification Centre and notification banners. Screens that come
+// and go get theirs made and removed.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -12,7 +13,8 @@ import MFruit.Shell
 QtObject {
     id: shell
 
-    // The surfaces of one screen: its background, status bar and dock.
+    // The surfaces of one screen: its background, status bar and its menus,
+    // and dock, on the desktop and in front.
     property Component perScreenComponent: Component {
         QtObject {
             id: perScreen
@@ -23,8 +25,16 @@ QtObject {
             // under its status bar.
             property bool first: false
 
+            // The home screen, the status bar and the dock come in together.
+            property Entrance entrance: Entrance {
+                started: perScreen.background.drawn || perScreen.statusBar.drawn || perScreen.dock.drawn
+                ready: perScreen.background.drawn && perScreen.statusBar.drawn && perScreen.dock.drawn
+                       && perScreen.background.loaded && perScreen.dock.loaded
+                onDoneChanged: console.info("mfruit-shell: in place on " + perScreen.name)
+            }
             property Background background: Background {
                 screen: perScreen.screen
+                entrance: perScreen.entrance
                 barHeight: perScreen.statusBar.height
                 dockHeight: perScreen.dock.dockHeight
                 showsHome: perScreen.first
@@ -35,13 +45,37 @@ QtObject {
             }
             property StatusBar statusBar: StatusBar {
                 screen: perScreen.screen
+                entrance: perScreen.entrance
                 now: shell.now
                 visible: true
+                // What is open from this bar shows as pressed: this screen's
+                // menu, or a panel on the first screen.
+                openItem: perScreen.menu.visible ? perScreen.menu.kind
+                          : perScreen.first && shell.controlCentre.visible ? "controlCentre"
+                          : perScreen.first && shell.notificationCentre.visible ? "notifications" : ""
                 onNotificationsRequested: shell.only(shell.notificationCentre)
                 onControlCentreRequested: shell.only(shell.controlCentre)
+                onSearchRequested: shell.only(shell.search)
+                onKeyboardRequested: {
+                    shell.closeAll(null);
+                    Keyboard.toggle();
+                }
+                onMenuRequested: (kind, anchor) => shell.openMenu(perScreen, kind, anchor)
+            }
+            // The status bar's menus on this screen, one at a time, under its
+            // bar.
+            property StatusMenu menu: StatusMenu {
+                screen: perScreen.screen
+                barHeight: perScreen.statusBar.height
             }
             property Dock dock: Dock {
                 screen: perScreen.screen
+                entrance: perScreen.entrance
+                visible: true
+            }
+            property DockFront dockFront: DockFront {
+                screen: perScreen.screen
+                dock: perScreen.dock
                 visible: true
             }
             property Binding bar: Binding {
@@ -54,8 +88,10 @@ QtObject {
             // The screen has gone: its surfaces come down now, before Qt
             // would move them to whatever screen is left.
             function retire() {
+                menu.close();
                 background.visible = false;
                 statusBar.visible = false;
+                dockFront.visible = false;
                 dock.visible = false;
                 destroy();
             }
@@ -150,22 +186,48 @@ QtObject {
         hasScreen: shell.hasScreen
     }
 
+    // Closes what is open over everything, but `keep`: the panels and every
+    // screen's status bar menu.
+    function closeAll(keep: var) {
+        for (const other of [search, switcher, controlCentre, notificationCentre]) {
+            if (other !== keep && other.visible)
+                other.close();
+        }
+        for (const one of perScreens) {
+            if (one.menu !== keep)
+                one.menu.close();
+        }
+    }
+
     // Opens one of the panels over everything, or closes it if it is open;
-    // the others close.
+    // the others close, and so do the status bar's menus.
     function only(panel: var) {
         if (!hasScreen) {
             console.info("mfruit-shell: no screen to open a panel on");
             return;
         }
         const wasOpen = panel.visible;
-        for (const other of [search, switcher, controlCentre, notificationCentre]) {
-            if (other !== panel && other.visible)
-                other.close();
-        }
+        closeAll(panel);
         if (wasOpen)
             panel.close();
         else
             panel.open();
+    }
+
+    // Opens a status bar menu under its icon on that screen, or closes it if
+    // it is already open there; whatever else is open closes. The anchor is
+    // the icon, in the bar's coordinates: the bar sits at the top left of its
+    // screen, and the menu's surface covers the screen, so they are the
+    // menu's coordinates too.
+    function openMenu(one: var, kind: string, anchor: rect) {
+        if (!hasScreen)
+            return;
+        const wasOpen = one.menu.visible && one.menu.kind === kind;
+        closeAll(one.menu);
+        if (wasOpen)
+            one.menu.close();
+        else
+            one.menu.open(kind, anchor);
     }
 
     property Connections service: Connections {
@@ -177,10 +239,7 @@ QtObject {
         function onSwitchRequested(step: int) {
             if (!shell.hasScreen)
                 return;
-            for (const other of [shell.search, shell.controlCentre, shell.notificationCentre]) {
-                if (other.visible)
-                    other.close();
-            }
+            shell.closeAll(shell.switcher);
             shell.switcher.step(step);
         }
         function onToggleSwitcherRequested() {

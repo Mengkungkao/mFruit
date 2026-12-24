@@ -27,11 +27,23 @@ def cmake_list(pattern):
 
 def test_every_qml_file_is_installed_and_linted():
     files = sorted(p.name for p in SHELL.glob("*.qml"))
-    assert sorted(cmake_list(r"set\(shell_qml ([^)]*)\)")) == files
+    scripts = sorted(p.name for p in SHELL.glob("*.js"))
+    assert sorted(cmake_list(r"set\(shell_qml ([^)]*)\)")) == sorted(files + scripts)
     # Strict lint for all but ShellWindow.qml, which has its own test.
     linted = cmake_list(r"foreach\(file ([^)]*)\)")
     assert sorted(linted + ["ShellWindow.qml"]) == files
     assert "add_test(NAME qmllint-ShellWindow.qml" in CMAKE
+
+
+def test_the_home_screen_and_the_dock_share_one_icon_size():
+    # One rule (sizes.js) for an app's icon on the home screen and in the
+    # dock, so the two match.
+    assert ".pragma library" in (SHELL / "sizes.js").read_text()
+    for name, line in (("Dock.qml", "readonly property int screenIconSize: Sizes.appIcon(screenWidth, screenHeight)"),
+                       ("HomeScreen.qml", "readonly property int iconSize: Sizes.appIcon(width, height)")):
+        qml = (SHELL / name).read_text()
+        assert 'import "sizes.js" as Sizes' in qml, name
+        assert line in qml, name
 
 
 def test_every_source_file_is_built():
@@ -95,7 +107,9 @@ def test_status_sources_poll_nothing():
 def test_shell_surfaces_are_layer_surfaces():
     for qml, scope, layer in (("Background.qml", "mfruit-shell-background", "BackgroundLayer"),
                               ("StatusBar.qml", "mfruit-shell-status-bar", "TopLayer"),
-                              ("Dock.qml", "mfruit-shell-dock", "TopLayer"),
+                              ("Dock.qml", "mfruit-shell-dock", "BottomLayer"),
+                              ("DockFront.qml", "mfruit-shell-dock-front", "TopLayer"),
+                              ("StatusMenu.qml", "mfruit-shell-menu", "OverlayLayer"),
                               ("Search.qml", "mfruit-shell-search", "OverlayLayer"),
                               ("Switcher.qml", "mfruit-shell-switcher", "OverlayLayer"),
                               ("ControlCentre.qml", "mfruit-shell-control-centre", "OverlayLayer"),
@@ -104,9 +118,16 @@ def test_shell_surfaces_are_layer_surfaces():
         text = (SHELL / qml).read_text()
         assert text.split("{", 1)[0].rstrip().endswith("ShellWindow"), qml
         assert f'scope: "{scope}"' in text and f"layer: ShellWindow.{layer}" in text, qml
-    # The status bar and the dock keep maximised apps clear of them.
+    # The status bar keeps maximised apps clear of it. The dock reserves
+    # nothing: maximised apps reach the bottom edge, over the dock on the
+    # desktop. The one in front comes over them when brought forward, and
+    # with no window showing takes no input.
     assert "exclusiveZone: height" in (SHELL / "StatusBar.qml").read_text()
-    assert "exclusiveZone: dockHeight" in (SHELL / "Dock.qml").read_text()
+    for qml in ("Dock.qml", "DockFront.qml"):
+        assert "exclusiveZone: 0" in (SHELL / qml).read_text(), qml
+    front = (SHELL / "DockFront.qml").read_text()
+    assert "front: true" in front and "Windows.showing === Windows.Maximised ? DockShelf.Hide" in front
+    assert "active: shelf.mode !== DockShelf.Rest" in front
     # Search is over everything and takes the keyboard while it shows; the
     # background takes it only on demand (renaming a folder).
     for qml in ("Search.qml", "Switcher.qml", "ControlCentre.qml", "NotificationCentre.qml"):
@@ -120,12 +141,31 @@ def test_shell_surfaces_are_layer_surfaces():
     assert "keyboard: ShellWindow.NoKeyboard" in banners and "visible: hasScreen && list.count > 0" in banners
     background = (SHELL / "Background.qml").read_text()
     assert "ShellWindow.OnDemandKeyboard" in background and "ExclusiveKeyboard" not in background
-    for qml in ("StatusBar.qml", "Dock.qml"):
+    for qml in ("StatusBar.qml", "Dock.qml", "DockFront.qml"):
         assert "keyboard:" not in (SHELL / qml).read_text(), qml
     # ShellWindow's names are LayerShellQt's values.
     window = (SHELL / "ShellWindow.qml").read_text()
     assert "NoKeyboard = 0" in window and "ExclusiveKeyboard = 1" in window and "OnDemandKeyboard = 2" in window
     assert "LayerShell.Window.keyboardInteractivity: keyboard" in window
+
+
+def test_bar_dock_and_home_screen_come_in_together():
+    # One Entrance per screen moves all three (tst_entrance); it starts once
+    # each surface has drawn and the icons have their pictures.
+    main = (SHELL / "Main.qml").read_text()
+    ready = main.split("ready: ", 1)[1].split("onDoneChanged", 1)[0]
+    assert re.findall(r"perScreen\.(\w+\.\w+)", ready) == ["background.drawn", "statusBar.drawn", "dock.drawn",
+                                                           "background.loaded", "dock.loaded"]
+    for qml in ("Background.qml", "StatusBar.qml", "Dock.qml"):
+        text = (SHELL / qml).read_text()
+        assert "required property Entrance entrance" in text and "opacity: root.entrance.opacity" in text, qml
+        assert "FirstFrame {" in text, qml
+    assert main.count("entrance: perScreen.entrance") == 3
+    # The bar's window keeps its room from the start: only what is on it moves.
+    assert "y: (root.entrance.place - 1) * height" in (SHELL / "StatusBar.qml").read_text()
+    # The wallpaper is kept for the next session once nothing moves: the grab
+    # would hold up the frames.
+    assert "root.drawn && root.entrance.done" in (SHELL / "Background.qml").read_text()
 
 
 def test_keys_call_the_shells_service():
@@ -172,7 +212,7 @@ def test_home_json_folders_name_real_categories():
 
 
 def test_qml_tests_run_offscreen_in_the_build():
-    for test in ("home", "search", "switcher", "controlcentre", "notifications", "dock"):
+    for test in ("home", "search", "switcher", "controlcentre", "notifications", "dock", "entrance"):
         assert (SHELL / "tests" / "qml" / f"tst_{test}.qml").exists(), test
     assert "add_test(NAME qml COMMAND tst_qml)" in CMAKE
     assert "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" in CMAKE

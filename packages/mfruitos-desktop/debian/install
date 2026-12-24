@@ -1,2 +1,4 @@
 NetworkManager/mfruitos-wifi-powersave.conf usr/lib/NetworkManager/conf.d/
 applications/pcmanfm-desktop-pref.desktop usr/share/mfruitos/applications/
+applications/htop.desktop usr/share/mfruitos/applications/
+applications/zutty.desktop usr/share/mfruitos/applications/

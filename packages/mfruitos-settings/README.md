@@ -17,7 +17,7 @@ The build is CMake's (`debian/rules`), so the package is
 `Architecture: any`, and it runs the tests: the catalog, search and the
 navigator in C++, the command line, `qmllint` on every QML file with no
 warning allowed, and the window driven with the keyboard, the mouse and a
-finger, off screen. It depends on `mfruitos-theme` 0.7, for the glyphs of
+finger, off screen. It depends on `mfruitos-theme` 0.9, for the glyphs of
 its pages, and the Qt Quick modules and Wayland platform it uses.
 
 ## Tests

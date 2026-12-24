@@ -13,12 +13,13 @@ Multi-Arch: foreign
 Depends: chromium,
          gsettings-desktop-schemas,
          libnotify-bin,
-         mfruitos-desktop-theme (>= 0.2),
+         mfruitos-desktop-theme (>= 0.3),
          mfruitos-greeter (>= 0.2),
          mfruitos-session (>= 0.4),
          mfruitos-shell (>= 0.5),
          pcmanfm,
          pipewire-pulse,
+         squeekboard,
          upower,
          wireplumber,
          xwayland,
@@ -26,8 +27,9 @@ Depends: chromium,
 Description: mFruit OS desktop and its everyday apps
  Installs the whole mFruit OS desktop: the login screen, the session and the
  shell, with the sound, battery and settings services the status bar and
- Control Centre read, and the apps people expect on a Raspberry Pi desktop:
- the Chromium web browser and the PCManFM file manager.
+ Control Centre read, Raspberry Pi's on-screen keyboard (squeekboard), and
+ the apps people expect on a Raspberry Pi desktop: the Chromium web browser
+ and the PCManFM file manager.
  .
  It turns Wi-Fi power saving off in NetworkManager, because with it on,
  access points can drop a Raspberry Pi every few minutes. A connection's own

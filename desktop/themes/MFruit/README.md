@@ -183,7 +183,7 @@ draws the rest.
 | `Alert`, `AlertPanel` | A question in the middle of a dimmed window, and its box alone | `title`, `message`, `buttons` (roles `cancel`, `default`, `destructive`); `open()`; `clicked(index)` |
 | `SearchField` | A text field with a magnifier and a clear button (a `TextField`) | `text`, `placeholderText`; `accepted` |
 | `NotificationBanner` | A notification that slides down from the top | `appName`, `time`, `title`, `body`, `glyph`, `iconSource`, `timeout`, `backdrop`; `show()`, `dismiss()`; `clicked`, `dismissed` |
-| `ControlCentreTile` | A tile of Control Centre: a button, a wide button, or a level | `kind` (`ControlCentreTile.Button`, `Wide`, `Slider`), `glyph`, `title`, `subtitle`, `checked`, `value`, `backdrop`; `toggled`, `moved` |
+| `ControlCentreTile` | A tile of Control Centre: a button, a wide button, or a level | `kind` (`ControlCentreTile.Button`, `Wide`, `Slider`), `glyph`, `title`, `subtitle`, `checked`, `value`, `backdrop`, `dragging`; `toggled`, `moved`, `glyphTapped` (a tap on a level's glyph, or Space) |
 | `ActivityIndicator` | Something under way: a ring of bars that turns | `running`, `size`, `color` |
 
 As with Qt's own controls, a tap on a `Toggle` or a checkable row sets

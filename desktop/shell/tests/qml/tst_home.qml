@@ -1,16 +1,18 @@
 // The home screen with the mouse: where the icons are, a tap, swipes and
 // the wheel, arranging by press and hold, folders made, opened, renamed and
 // emptied, and the Search pill. tst_qml.cpp gives it eight apps; the screen
-// is small enough for six a page. Reduce Motion is on, so nothing glides.
+// is small enough for six a page (40-pixel icons, three columns and two
+// rows). Reduce Motion is on, so nothing glides.
 import QtQuick
 import QtTest
 import MFruit
 import MFruit.Shell
 import "../.."
+import "../../sizes.js" as Sizes
 
 // TestCase draws nothing (it is not visible): the item under test is beside it.
 Item {
-    width: 400
+    width: 340
     height: 400
 
     HomeScreen {
@@ -61,6 +63,16 @@ Item {
             wait(600); // press and hold
             mouseMove(home, (from.x + to.x) / 2, (from.y + to.y) / 2, -1, Qt.LeftButton);
             mouseMove(home, to.x, to.y, -1, Qt.LeftButton);
+        }
+
+        // An app's icon is as big here as in the dock: one rule for both.
+        function test_0_icons_as_big_as_in_the_dock() {
+            compare(home.iconSize, Sizes.appIcon(home.width, home.height));
+            compare(home.iconSize, 40);
+            compare(Sizes.appIcon(1920, 1080), 56);
+            compare(Sizes.appIcon(1080, 1920), 56);
+            compare(Sizes.appIcon(1280, 720), 40);
+            compare(Sizes.appIcon(3840, 2160), 72);
         }
 
         function test_1_icons_fill_pages() {

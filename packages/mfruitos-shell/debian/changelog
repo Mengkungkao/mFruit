@@ -1,3 +1,13 @@
+mfruitos-shell (0.10) trixie; urgency=medium
+
+  * An app's icon is as big on the home screen as in the dock, by one rule
+    (sizes.js): 56 pixels on a 1080-line screen, from 40 to 72 on others.
+    The home screen's icons were 86 pixels there (48 to 88), the dock's 40
+    (32 to 44): the home screen's are smaller and the dock's bigger. The
+    dock still makes its icons smaller when more apps are open than fit.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 21:30:00 +1100
+
 mfruitos-shell (0.9) trixie; urgency=medium
 
   * The dock reserves no room, so maximised apps reach the bottom of the

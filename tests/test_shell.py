@@ -27,11 +27,23 @@ def cmake_list(pattern):
 
 def test_every_qml_file_is_installed_and_linted():
     files = sorted(p.name for p in SHELL.glob("*.qml"))
-    assert sorted(cmake_list(r"set\(shell_qml ([^)]*)\)")) == files
+    scripts = sorted(p.name for p in SHELL.glob("*.js"))
+    assert sorted(cmake_list(r"set\(shell_qml ([^)]*)\)")) == sorted(files + scripts)
     # Strict lint for all but ShellWindow.qml, which has its own test.
     linted = cmake_list(r"foreach\(file ([^)]*)\)")
     assert sorted(linted + ["ShellWindow.qml"]) == files
     assert "add_test(NAME qmllint-ShellWindow.qml" in CMAKE
+
+
+def test_the_home_screen_and_the_dock_share_one_icon_size():
+    # One rule (sizes.js) for an app's icon on the home screen and in the
+    # dock, so the two match.
+    assert ".pragma library" in (SHELL / "sizes.js").read_text()
+    for name, line in (("Dock.qml", "readonly property int screenIconSize: Sizes.appIcon(screenWidth, screenHeight)"),
+                       ("HomeScreen.qml", "readonly property int iconSize: Sizes.appIcon(width, height)")):
+        qml = (SHELL / name).read_text()
+        assert 'import "sizes.js" as Sizes' in qml, name
+        assert line in qml, name
 
 
 def test_every_source_file_is_built():

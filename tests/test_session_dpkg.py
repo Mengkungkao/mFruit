@@ -1285,26 +1285,35 @@ def test_keyboard_button_shows_squeekboard(session, shell, app):
     """The status bar's Keyboard button starts Raspberry Pi's on-screen
     keyboard, squeekboard, and shows it; a second click hides it. The button
     is there because squeekboard is installed (mfruitos-desktop) and its
-    package wrote raspi-config's autostart file."""
+    package wrote raspi-config's autostart file. It is stopped at the end:
+    running, it comes up over half the screen for every text field in the
+    tests after this one, and with Qt 6.8.2 it stays up when the field loses
+    the focus."""
     entry, runtime, display = session
     _, log_path = shell
     items, height = bar_items(log_path)
     assert "keyboardButton" in items, items
     start = len(log_path.read_text(errors="replace"))
-    click_at(session, middle(items, "keyboardButton"), height // 2)
-    wait_in_log(log_path, start, "keyboard: starting")
-    if not wait_for(lambda: "keyboard: shown" in since(log_path, start), 20):
-        said = [line for line in since(log_path, start).splitlines()
-                if re.search(r"squeekboard|keyboard:|Gtk|GLib|wayland", line, re.I)]
-        pytest.skip("squeekboard did not show on the headless screen: " + " | ".join(said[-8:]))
-    visible = as_person(entry, runtime, display, "busctl", "--user", "get-property", "sm.puri.OSK0", "/sm/puri/OSK0",
-                        "sm.puri.OSK0", "Visible")
-    assert visible.stdout.strip() == "b true", (visible.stdout, visible.stderr)
-    time.sleep(1)
-    grim(runtime, display, OUT / "keyboard.png")
-    mark = len(log_path.read_text(errors="replace"))
-    click_at(session, middle(items, "keyboardButton"), height // 2)
-    wait_in_log(log_path, mark, "keyboard: hidden")
+    try:
+        click_at(session, middle(items, "keyboardButton"), height // 2)
+        wait_in_log(log_path, start, "keyboard: starting")
+        if not wait_for(lambda: "keyboard: shown" in since(log_path, start), 20):
+            said = [line for line in since(log_path, start).splitlines()
+                    if re.search(r"squeekboard|keyboard:|Gtk|GLib|wayland", line, re.I)]
+            pytest.skip("squeekboard did not show on the headless screen: " + " | ".join(said[-8:]))
+        visible = as_person(entry, runtime, display, "busctl", "--user", "get-property", "sm.puri.OSK0",
+                            "/sm/puri/OSK0", "sm.puri.OSK0", "Visible")
+        assert visible.stdout.strip() == "b true", (visible.stdout, visible.stderr)
+        time.sleep(1)
+        grim(runtime, display, OUT / "keyboard.png")
+        mark = len(log_path.read_text(errors="replace"))
+        click_at(session, middle(items, "keyboardButton"), height // 2)
+        wait_in_log(log_path, mark, "keyboard: hidden")
+    finally:
+        mark = len(log_path.read_text(errors="replace"))
+        stopped = run("pkill", "-u", PERSON, "-x", "squeekboard", check=False)
+    assert stopped.returncode == 0, "squeekboard was not running"
+    wait_in_log(log_path, mark, "keyboard: gone")
 
 
 def wlr_randr(session, *args):

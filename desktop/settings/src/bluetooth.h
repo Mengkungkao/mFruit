@@ -157,6 +157,8 @@ private:
     // The adapter used: the first that is on, else the first; "" for none.
     QString adapter() const;
     BluetoothLogic::Device deviceAt(const QString &path) const;
+    // Turns every adapter on or off, unblocking the ones rfkill blocks.
+    void turnAdapters(bool powered);
     void setAdapterPowered(const QString &path, bool powered);
     void powerUnblocked();
     // One of the adapters is done, or none is left to do: with that the

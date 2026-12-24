@@ -432,6 +432,15 @@ void Bluetooth::setPowered(bool powered)
     m_unblockWait.stop();
     // Shown at once; what BlueZ says puts it right.
     m_turning = powered;
+    // While BlueZ still does the last change, its answer brings this one.
+    if (m_turnsLeft > 0)
+        update();
+    else
+        turnAdapters(powered);
+}
+
+void Bluetooth::turnAdapters(bool powered)
+{
     const QStringList paths = m_adapters.keys();
     for (const QString &path : paths) {
         if (powered && blocked(m_adapters.value(path)))
@@ -483,7 +492,11 @@ void Bluetooth::setAdapterPowered(const QString &path, bool powered)
              // BlueZ answers before it says that the property changed.
              if (!failedReply(reply) && m_adapters.contains(path))
                  m_adapters[path].insert(u"Powered"_s, powered);
-             turned();
+             // The switch was moved again meanwhile.
+             if (!failedReply(reply) && m_turnsLeft == 0 && m_turning && *m_turning != powered)
+                 turnAdapters(*m_turning);
+             else
+                 turned();
              update();
              if (!failedReply(reply))
                  return;

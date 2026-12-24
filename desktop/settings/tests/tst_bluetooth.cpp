@@ -64,6 +64,7 @@ private Q_SLOTS:
     void bluezRestarts();
 
     void turnOffAndOn();
+    void changeOfMind();
     void turnOnFails();
     void blockedRadio();
     void blockedByASwitch();
@@ -291,6 +292,36 @@ void TestBluetooth::turnOffAndOn()
     m_bluez->setAdapter(hci0, u"Powered"_s, false);
     QTRY_VERIFY(!bluetooth.powered());
     QCOMPARE(bluetooth.summary(), u"Off"_s);
+}
+
+void TestBluetooth::changeOfMind()
+{
+    // Off, and on again before BlueZ has turned it off.
+    m_bluez->addAdapter();
+    Bluetooth bluetooth;
+    QTRY_VERIFY(bluetooth.powered());
+    m_bluez->holdCall(u"Set"_s);
+    bluetooth.setPowered(false);
+    QTRY_COMPARE(m_bluez->calls(), QStringList{u"Set Powered false "_s + hci0});
+    bluetooth.setPowered(true);
+    QVERIFY(bluetooth.powered());
+    m_bluez->release();
+    QTRY_COMPARE(m_bluez->calls(), (QStringList{u"Set Powered false "_s + hci0, u"Set Powered true "_s + hci0}));
+    QTRY_COMPARE(m_bluez->adapterProperty(hci0, u"Powered"_s).toBool(), true);
+    QTest::qWait(50);
+    QVERIFY(bluetooth.powered());
+    // Three times: the last one is what BlueZ already does.
+    m_bluez->clearCalls();
+    m_bluez->holdCall(u"Set"_s);
+    bluetooth.setPowered(false);
+    bluetooth.setPowered(true);
+    bluetooth.setPowered(false);
+    QTRY_COMPARE(m_bluez->calls().size(), 1);
+    m_bluez->release();
+    QTRY_COMPARE(m_bluez->adapterProperty(hci0, u"Powered"_s).toBool(), false);
+    QTest::qWait(50);
+    QCOMPARE(m_bluez->calls(), QStringList{u"Set Powered false "_s + hci0});
+    QVERIFY(!bluetooth.powered());
 }
 
 void TestBluetooth::turnOnFails()

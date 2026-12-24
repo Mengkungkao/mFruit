@@ -380,14 +380,34 @@ def labwc_pid(entry):
     return found[0]
 
 
+def x_display(pid):
+    """The X display labwc listens on for Xwayland, which it starts with the
+    first X11 app: the X socket among its open files."""
+    sockets = set()
+    for fd in Path(f"/proc/{pid}/fd").iterdir():
+        try:
+            found = re.fullmatch(r"socket:\[(\d+)\]", os.readlink(fd))
+        except FileNotFoundError:
+            continue  # closed since
+        if found:
+            sockets.add(found.group(1))
+    for line in Path("/proc/net/unix").read_text().splitlines()[1:]:
+        fields = line.split()
+        found = re.fullmatch(r"@?/tmp/\.X11-unix/X(\d+)", fields[7]) if len(fields) > 7 else None
+        if found and fields[6] in sockets:
+            return f":{found.group(1)}"
+    raise AssertionError(f"labwc ({pid}) listens on no X display: is xwayland installed?")
+
+
 def start_shell(entry, runtime, display, status, log_path):
     """mfruit-shell, as its service would run it, with the stand-ins, its
     debug messages, and its Wayland requests in the log. labwc hands its
-    process ID to the service (LABWC_PID), for Dark Mode and Log Out."""
+    process ID to the service (LABWC_PID), for Dark Mode and Log Out, and its
+    X display (DISPLAY), for X11 apps."""
     log = open(log_path, "w")
     process = as_user(entry, runtime, ["mfruit-shell"],
                       {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "1", "QT_QUICK_BACKEND": "software",
-                       "LABWC_PID": labwc_pid(entry),
+                       "LABWC_PID": labwc_pid(entry), "DISPLAY": x_display(labwc_pid(entry)),
                        "QT_LOGGING_RULES": "mfruit.shell.*.debug=true", **status.environment(),
                        **session_bus_environment(runtime)}, log)
     text = lambda: log_path.read_text(errors="replace")  # noqa: E731

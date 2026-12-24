@@ -96,6 +96,9 @@ class Windows : public QAbstractListModel
     // or a maximised or full-screen one. The dock stays under windows, and
     // waits at the edge under a maximised one.
     Q_PROPERTY(Showing showing READ showing NOTIFY showingChanged)
+    // The app of the window that has the focus, unless it is minimised: the
+    // status bar names it. Empty when none has.
+    Q_PROPERTY(QString activeAppId READ activeAppId NOTIFY activeAppIdChanged)
 
 public:
     enum Role {
@@ -121,6 +124,7 @@ public:
 
     bool available() const;
     Showing showing() const { return m_showing; }
+    QString activeAppId() const { return m_activeAppId; }
     int rowCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
@@ -145,6 +149,7 @@ Q_SIGNALS:
     // A window opened, closed or changed.
     void windowsChanged();
     void showingChanged();
+    void activeAppIdChanged();
 
 private:
     explicit Windows(QObject *parent = nullptr);
@@ -161,4 +166,5 @@ private:
     // Goes up each time the shell sees a window become active.
     quint64 m_clock = 0;
     Showing m_showing = NoWindow;
+    QString m_activeAppId;
 };

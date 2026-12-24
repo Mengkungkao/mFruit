@@ -1,3 +1,13 @@
+mfruitos-session (0.7) trixie; urgency=medium
+
+  * mfruitos-session.target wants app-squeekboard@autostart.service: the
+    on-screen keyboard starts with the session as raspi-config's Onscreen
+    Keyboard option says (always, or only with a touch screen), through the
+    autostart file the option writes and systemd's XDG autostart generator.
+    With the option off there is no unit, and nothing starts.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 12:00:00 +1100
+
 mfruitos-session (0.6) trixie; urgency=medium
 
   * On greetd's VT, mfruitos-session clears the terminal and hides its

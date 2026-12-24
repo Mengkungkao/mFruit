@@ -144,15 +144,35 @@ void Bluetooth::update()
     int connected = 0;
     for (const QVariantMap &device : std::as_const(m_devices))
         connected += device.value(u"Connected"_s).toBool() ? 1 : 0;
+    const QStringList names = deviceNames(m_devices);
     const bool available = !m_adapters.isEmpty();
-    if (available == m_available && powered == m_powered && connected == m_connected)
+    if (available == m_available && powered == m_powered && connected == m_connected && names == m_connectedNames)
         return;
     m_available = available;
     m_powered = powered;
     m_connected = connected;
+    m_connectedNames = names;
     qCDebug(lcStatus).noquote() << "bluetooth:" << (available ? (powered ? u"on"_s : u"off"_s) : u"unavailable"_s)
-                                << "connected" << connected;
+                                << "connected" << connected
+                                << (names.isEmpty() ? QString() : u'(' + names.join(u", "_s) + u')');
     Q_EMIT changed();
+}
+
+QStringList Bluetooth::deviceNames(const QHash<QString, QVariantMap> &devices)
+{
+    QStringList names;
+    for (auto it = devices.cbegin(); it != devices.cend(); ++it) {
+        if (!it->value(u"Connected"_s).toBool())
+            continue;
+        QString name = it->value(u"Alias"_s).toString();
+        if (name.isEmpty())
+            name = it->value(u"Name"_s).toString();
+        if (name.isEmpty())
+            name = it.key().section(u'/', -1);
+        names << name;
+    }
+    names.sort(Qt::CaseInsensitive);
+    return names;
 }
 
 void Bluetooth::setPowered(bool powered)

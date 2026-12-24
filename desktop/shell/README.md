@@ -5,9 +5,13 @@ The parts of the mFruit OS desktop that are not apps, in QML with the
 
 - **the background**: the wallpaper, under every app, and on the first
   screen the **home screen** (below);
-- **the status bar** along the top: the time; Wi-Fi with its signal, or a
-  wired network; Bluetooth; the volume; the battery, if there is one; and an
-  orange bolt when the power supply cannot keep up (low voltage);
+- **the status bar** along the top, as a Mac's menu bar: the name of the
+  app in front on the left; on the right Search, the on-screen keyboard,
+  Wi-Fi with its signal (or a wired network), Bluetooth, the volume, an
+  orange bolt when the power supply cannot keep up (low voltage), the
+  battery if there is one, a Control Centre button, and the date and time.
+  Wi-Fi, Bluetooth, Sound and Battery open small menus under their icons
+  (below);
 - **the dock** along the bottom: a frosted shelf with the pinned apps,
   then, past a thin divider, the other apps that have windows open, with a
   dot under each app that runs. Under the pointer the icons grow, the
@@ -31,22 +35,23 @@ and the first screen gets, over everything:
 
 - **search**, when the Super key is pressed and released on its own;
 - **the app switcher**, on Alt+Tab or Super+Tab: the open windows as cards;
-- **Control Centre**, from the right of the status bar or Super+S: Wi-Fi,
-  Bluetooth, Dark Mode, Do Not Disturb, the volume, and Log Out, Restart and
-  Shut Down;
+- **Control Centre**, from the status bar's Control Centre button or Super+S: Wi-Fi,
+  Bluetooth, Dark Mode, Do Not Disturb, the screen's brightness (when it has
+  a backlight), the volume, and Log Out, Restart and Shut Down;
 - **notifications**: the shell is the session's notification server, and
   shows them as banners under the status bar and in **Notification
-  Centre**, from the left of the status bar or Super+N.
+  Centre**, from the status bar's date and time or Super+N.
 
 | File | What |
 |---|---|
-| `Main.qml` | For every screen (`Application.screens`), the background, the status bar and the dock, kept by the screen's name, made when a screen comes and taken down at once when it goes (below); on the first, search, the switcher, Control Centre, Notification Centre and the banners, one panel open at a time; the clock, which wakes once a minute; Dark Mode for the shell's own theme |
+| `Main.qml` | For every screen (`Application.screens`), the background, the status bar and its menus, and the dock, kept by the screen's name, made when a screen comes and taken down at once when it goes (below); on the first, search, the switcher, Control Centre, Notification Centre and the banners; one menu or panel open at a time; the clock, which wakes once a minute; Dark Mode for the shell's own theme |
 | `ShellWindow.qml` | A window that is a layer-shell surface: the `org.kde.layershell` attached properties (LayerShellQt) in one place |
 | `Background.qml`, `Wallpaper.qml` | The background window, and the wallpaper it draws: for now a gradient from the theme's background into its accent |
-| `StatusBar.qml` | The status bar |
+| `StatusBar.qml`, `StatusBarContent.qml`, `StatusButton.qml` | The status bar: its window, which reads the shell's sources; what it shows, laid out for the screen's size (`sizes.js`); one of its buttons, lit under the pointer and while what it opens is open |
+| `StatusMenu.qml`, `StatusMenuPanel.qml` | A status bar menu's window, and the card it shows under the icon: Wi-Fi, Bluetooth, Sound or Battery |
 | `Dock.qml`, `DockFront.qml`, `DockShelf.qml`, `DockSlot.qml` | The dock: its layer-shell window on the desktop, under the apps; the one in front, over them, which shows only when brought forward; the shelf, which grows the icons under the pointer, shows the app's name, and in front comes forward and goes back; one app in it, with its dot and its bounce |
 | `HomeScreen.qml`, `HomeCell.qml`, `FolderIcon.qml`, `FolderView.qml` | The home screen: its pages, an app or folder on a page, a folder's icon, and an open folder |
-| `sizes.js` | Sizes the surfaces share: an app's icon, the same on the home screen and in the dock |
+| `sizes.js` | Sizes the surfaces share: an app's icon, the same on the home screen and in the dock; the status bar's height, text and icons |
 | `Search.qml`, `SearchPanel.qml` | The search window, and the field and results it shows |
 | `Switcher.qml`, `SwitcherPanel.qml` | The app switcher's window, and its cards |
 | `ControlCentre.qml`, `ControlCentrePanel.qml`, `ControlTile.qml` | Control Centre's window, its tiles and controls, and a tile for a value kept elsewhere (NetworkManager, BlueZ, GSettings) |
@@ -58,7 +63,7 @@ and the first screen gets, over everything:
 | `tests/tst_apps.cpp` | The C++ test: desktop files, `Exec` lines, how windows find their app |
 | `tests/tst_home.cpp` | The C++ test of the home screen's layout (pages, folders, the saved file) and of search's matching |
 | `tests/tst_notifications.cpp` | The C++ test of the notification server: what it says it takes, banner times, replacing, closing and the reasons, actions, Do Not Disturb, pictures (off the bus: the session test sends from `notify-send`) |
-| `tests/tst_controls.cpp` | The C++ test of what Control Centre changes: Dark Mode in GSettings and labwc's `rc.xml`, the switcher's order of windows |
+| `tests/tst_controls.cpp` | The C++ test of what Control Centre changes: Dark Mode in GSettings and labwc's `rc.xml`, the backlight it picks and the brightness it asks logind for, the switcher's order of windows |
 | `tests/tst_qml.cpp`, `tests/qml/` | Qt Quick Test: the home screen, search, the switcher, Control Centre and Notification Centre, driven with taps, drags, the wheel and keys |
 | `shell.conf` | The dock's pinned apps, installed as `/etc/xdg/mfruitos/shell.conf` |
 | `home.json` | The home screen's starting folders, installed as `/etc/xdg/mfruitos/home.json` |
@@ -77,6 +82,7 @@ normal windows would end up under apps and in Alt+Tab.
 | `mfruit-shell-status-bar` | top | top, left, right | its height |
 | `mfruit-shell-dock` | bottom | bottom (centred) | 0: it reserves nothing, and apps' windows go over it |
 | `mfruit-shell-dock-front` | top | bottom (centred) | 0: over the apps, only when brought forward |
+| `mfruit-shell-menu` | overlay | every edge | none (-1); only while a status bar menu is open; one per screen |
 | `mfruit-shell-search` | overlay | every edge | none (-1); only while search is open |
 | `mfruit-shell-switcher` | overlay | every edge | none (-1); only while the switcher is open |
 | `mfruit-shell-control-centre` | overlay | every edge | none (-1); only while Control Centre is open |
@@ -96,10 +102,12 @@ slides up from below the edge. The window list says nothing of where
 windows are, so this is the same on every screen. A surface does not move
 between layers instead: one wholly under a window gets no frame callbacks,
 so Qt stops drawing it and would not send the change. Search, the
-switcher, Control Centre and
-Notification Centre take the keyboard while they are open (exclusive
-keyboard, so keys go to them), and only then: a panel that is not open has
-no surface at all. The background takes the keyboard on demand while a
+switcher, Control Centre, Notification Centre and the status bar's menus
+take the keyboard while they are open (exclusive keyboard, so keys go to
+them), and only then: a panel that is not open has no surface at all. The
+menus, Control Centre and Notification Centre leave the status bar out of
+their input region and draw nothing over it, so the bar stays as it is and
+takes its own clicks while they are open. The background takes the keyboard on demand while a
 folder is open, to rename it; the bar, the dock and the banners never take
 it. The dock's window is as wide as the screen and has room above the
 shelf and the gap under it, so the icons can grow and the shelf slide
@@ -217,10 +225,52 @@ asked to close, as by its own close button).
 Super+Tab (`ToggleSwitcher`) opens it with no Alt to hold, as for a mouse or
 a touch screen: it stays until a window is chosen or it is put away.
 
+## The status bar
+
+The bar's height follows the screen: 3.5% of its shorter side, from 32
+pixels (an 800 by 480 touch screen, or 720 lines) to 44, so 38 on a
+1080-line screen; its text and icons grow with it (`sizes.js`). On the left
+is the name of the app in front, from its desktop file (`Windows.activeAppId`),
+or Home when no window is in front; a long name is cut short before the
+icons. On the right, in order:
+
+| Item | What it shows | A click |
+|---|---|---|
+| A crossed-out bell | Do Not Disturb is on | — |
+| Search | | Opens search, as the Super key does |
+| Keyboard | Only when Raspberry Pi's on-screen keyboard (`squeekboard`) is installed and `raspi-config`'s Onscreen Keyboard option is on (`/etc/xdg/autostart/squeekboard.desktop`); lit while it shows | Shows or hides it (`sm.puri.OSK0`'s `SetVisible` on the session bus), and starts it first if it isn't running (`sbout`, in a systemd scope of its own) |
+| Wi-Fi | Its signal, faint when Wi-Fi is off or not connected; the wired glyph on Ethernet | The Wi-Fi menu: Wi-Fi on or off, and the network in use (or Ethernet, connected) |
+| Bluetooth | Faint when it is off | The Bluetooth menu: Bluetooth on or off, and the devices connected |
+| Sound | The volume, crossed out when muted | The Sound menu: the volume slider and Mute |
+| An orange bolt | The power supply cannot keep up (low voltage) | — |
+| Battery | Only with a battery: its charge, red when low, green while charging | The Battery menu: the charge, charging or on battery, and a warning when low |
+| Two switches | | Opens Control Centre |
+| The date and time | A dot when some notifications have not been seen | Opens Notification Centre |
+
+A menu is a small frosted card under its icon, kept 8 pixels inside the
+screen. While one is open, the pointer moving onto another of those four
+icons opens that one instead, as along a Mac's menu bar; with none open,
+the pointer opens nothing. A click beside the card, a second click on its
+icon, or Escape closes it. The switches in a menu follow their source: if
+Wi-Fi is turned off in Control Centre or with `nmcli`, the menu's switch
+shows it. Joining another network or pairing a device is for the Settings
+app.
+
+Only one thing is open at a time: a menu, search, the app switcher,
+Control Centre or Notification Centre. The bar stays within reach under
+Control Centre and Notification Centre, so the clock opens Notification
+Centre straight from Control Centre, and the Control Centre button the
+other way.
+
 ## Control Centre
 
-A tap on the right of the status bar, or Super+S (`ToggleControlCentre`),
-opens Control Centre at the top right, over everything:
+The status bar's Control Centre button, or Super+S (`ToggleControlCentre`),
+opens Control Centre at the top right, over everything. It is laid out as
+on the Gallery's Control Centre page: Wi-Fi and Bluetooth as wide tiles on
+the left, Dark Mode (a moon) and Do Not Disturb (a bell, crossed out while
+it is on) beside them, then the brightness (a sun) and the volume (a
+speaker) as tall sliders, and Log Out, Restart and Shut Down under the
+tiles. Tab goes through them in that order.
 
 | Control | What it changes |
 |---|---|
@@ -228,7 +278,8 @@ opens Control Centre at the top right, over everything:
 | Bluetooth | `Powered` of each BlueZ adapter. An adapter that rfkill blocks (BlueZ says `off-blocked`, as a Pi's first boot leaves it) is unblocked first, through `/dev/rfkill`, which the person at the screen may write (logind gives them access, not root), then turned on when BlueZ says it is unblocked |
 | Dark Mode | GNOME's `color-scheme` (`prefer-dark` or `default`) and `gtk-theme` (`mFruit` or `mFruit-Dark`) in GSettings, for GTK apps and Qt apps through them; the labwc theme in `~/.config/labwc/rc.xml`, for title bars, then labwc reads its settings again (`SIGHUP` to `$LABWC_PID`); and the shell itself |
 | Do Not Disturb | The notification server: banners only for critical notifications; kept in `~/.local/state/mfruitos/shell.ini` |
-| The volume, mute | The sound server's default output |
+| Brightness | The screen's backlight, through systemd-logind (`SetBrightness` on the person's session, which needs no root), from 5% up so the screen never goes dark. Only when `/sys/class/backlight` has one (firmware, then platform, then raw): an HDMI screen has none, and Control Centre shows no slider for it. The slider follows `actual_brightness` when something else changes it |
+| The volume, mute | The sound server's default output. A tap on the slider's speaker, or Space, mutes and unmutes; moving the slider while muted brings the sound back |
 | Log Out, Restart, Shut Down | After asking: labwc ends (`SIGTERM`), or systemd-logind reboots or powers off (polkit decides) |
 
 A tile shows what its service says. After a tap it shows what was asked
@@ -255,10 +306,10 @@ or is critical. A tap does its default action or puts the banner away; a
 swipe up puts it away; its action buttons do theirs. With Do Not Disturb on,
 only critical notifications show a banner.
 
-Notification Centre, from a tap on the left of the status bar or Super+N
+Notification Centre, from the status bar's date and time or Super+N
 (`ToggleNotifications`), lists the last 100, newest first, until they are
 cleared one by one or all at once. A dot by the clock says some have not
-been seen; a moon, that Do Not Disturb is on. The server says it takes
+been seen; a crossed-out bell, that Do Not Disturb is on. The server says it takes
 actions, bodies (plain text), pictures and persistence:
 `image-data`, `image-path`, `app_icon` and `desktop-entry` give the picture,
 `resident` and `transient` are honoured, and `NotificationClosed` and
@@ -269,11 +320,12 @@ actions, bodies (plain text), pictures and persistence:
 | Type | What it gives QML | Where from |
 |---|---|---|
 | `Apps` | The installed apps, from the desktop files in the XDG data directories (`OnlyShowIn`, `NotShowIn`, `TryExec` and `Hidden` honoured, names in the person's language), and `launch(id)` | The files, watched for changes: `~/.local/share/applications/`, then mFruit OS's `/usr/share/mfruitos/applications/`, then `/usr/share/applications/` and the rest of `XDG_DATA_DIRS`. A file in an earlier folder wins over one of the same name in a later one, so mFruit OS hides an entry with a copy that says `Hidden=true` (as `mfruitos-desktop` does for PCManFM's Desktop Preferences), and a person's own copy brings it back |
-| `Windows` | The open app windows: app ID, title, focused, minimised, maximised; `showing`, what shows of them (none, windows, or a maximised or full-screen one); `activate`, `minimize`, `close`; `recent()`, most recently used first, and `activateWindow(id)`, `closeWindow(id)` for the switcher | labwc, through `wlr-foreign-toplevel-management` (version 3) |
+| `Windows` | The open app windows: app ID, title, focused, minimised, maximised; `showing`, what shows of them (none, windows, or a maximised or full-screen one); `activeAppId`, the app ID of the window in front (empty when none is); `activate`, `minimize`, `close`; `recent()`, most recently used first, and `activateWindow(id)`, `closeWindow(id)` for the switcher | labwc, through `wlr-foreign-toplevel-management` (version 3) |
 | `DockApps` | The dock's list: pinned apps first, then the others with windows | `Apps`, `Windows`, and `Dock/pinned` in `mfruitos/shell.conf` |
 | `Network` | `kind` (`wifi`, `ethernet`, `other`, `none`), `strength`, `name`, `wifiEnabled`; `setWifiEnabled` | NetworkManager's primary connection, on the system bus |
-| `Bluetooth` | `powered`, `connected` (how many devices); `setPowered` | BlueZ, on the system bus |
+| `Bluetooth` | `powered`, `connected` (how many devices), `connectedNames` (their names, sorted); `setPowered` | BlueZ, on the system bus |
 | `Volume` | `volume` (0 to 1), `muted`; `setVolume`, `setMuted` | The sound server's default output, through libpulse (PipeWire's `pipewire-pulse`, or PulseAudio) |
+| `Brightness` | `available`, `brightness` (0 to 1); `setBrightness`, `rescan` | The backlight in `/sys/class/backlight` (or `MFRUIT_SHELL_BACKLIGHT`), its `actual_brightness` watched for changes; set through systemd-logind's `Session.SetBrightness` on the system bus |
 | `Power` | `hasBattery`, `percentage`, `charging`, `batteryLow`, `batteryCritical`, `underVoltage` | UPower's display device; the kernel's low-voltage alarms (`/sys/class/hwmon/*/in*_lcrit_alarm`, which Raspberry Pi's firmware driver gives) |
 | `Icons` | `url(name)`: an icon from the icon theme (`mFruit`, then what it inherits, then `hicolor`), or none; SVG icons through Qt's SVG icon engine (`qt6-svg-plugins`). The image provider gives each as a square tile of the size asked for, so all icons look alike in their squircles: one that fills its square to the edges fills the tile; one of another shape (a round logo, a sheet of paper, letters) sits smaller in the middle of a light plate, as a Mac does with such icons. An app with no icon gets the first letter of its name on a colour (AppIcon) | The icon themes in `~/.icons` and `icons/` in each XDG data folder, which the shell adds to Qt's search paths itself |
 | `HomeLayout` | The home screen's apps and folders with their page and place; `move`, `makeFolder`, `addToFolder`, `takeOutOfFolder`, `renameFolder`, `commit` (save) | `Apps`, the pinned apps, and `mfruitos/home.json` |
@@ -281,13 +333,14 @@ actions, bodies (plain text), pictures and persistence:
 | `ShellService` | `toggleSearchRequested()`, `switchRequested(step)`, `toggleSwitcherRequested()`, `toggleControlCentreRequested()`, `toggleNotificationsRequested()`, when something calls `ToggleSearch`, `NextWindow` or `PreviousWindow`, `ToggleSwitcher`, `ToggleControlCentre`, `ToggleNotifications`; `altHeld()` | `org.mfruitos.Shell` at `/org/mfruitos/Shell` on the session bus |
 | `Appearance` | `dark`; `setDark` | GNOME's `org.gnome.desktop.interface` in GSettings, watched for changes; writes labwc's theme too |
 | `SessionControl` | `canLogOut`, `canReboot`, `canPowerOff`; `logOut`, `reboot`, `powerOff` | labwc (`$LABWC_PID`) and systemd-logind |
+| `Keyboard` | `available` (squeekboard is installed and its autostart file is there), `running`, `visible`; `toggle` | `sm.puri.OSK0` at `/sm/puri/OSK0` on the session bus (its owner watched, its `Visible` followed); the autostart folder, watched for changes |
 | `Notifications` | The notifications, newest first, `count`, `unread`, `doNotDisturb`, and `banners`, the ones showing as banners; `dismiss`, `hideBanner`, `invoke`, `clear`, `markRead` | `org.freedesktop.Notifications` at `/org/freedesktop/Notifications` on the session bus |
 
 Nothing is polled. Each value follows the D-Bus `PropertiesChanged` signals
 of its service, the sound server's events, or the kernel's notification on
 the alarm file; a service that starts or stops later is noticed too. The
-status bar leaves out what is not there, such as Bluetooth that is off or a
-battery on a Pi that has none.
+status bar leaves out what is not there, such as a battery on a Pi that has
+none, or Bluetooth with no adapter.
 
 The dock starts an app as Raspberry Pi OS's desktop would, from its desktop
 file's `Exec`, in a systemd scope of its own in `app.slice`

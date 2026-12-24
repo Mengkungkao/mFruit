@@ -1,13 +1,14 @@
 // Control Centre on its own surface, on the overlay layer over everything,
 // taking the keyboard while it shows: the tiles (ControlCentrePanel) at the
-// top right, under the status bar, over the dimmed screen. A tap on the
-// right of the status bar opens and closes it, and so does Super+S (labwc
-// asks the shell over D-Bus: ShellService). Escape or a tap beside the
-// tiles closes it.
+// top right, under the status bar, over the dimmed screen; the bar stays
+// as it is, within reach. The status bar's Control Centre button opens and
+// closes it, and so does Super+S (labwc asks the shell over D-Bus:
+// ShellService). Escape or a tap beside the tiles closes it.
 //
 // The tiles follow the shell's sources and ask them for changes: Wi-Fi
 // (NetworkManager), Bluetooth (BlueZ), Dark Mode (Appearance), Do Not
-// Disturb (Notifications), the volume (Volume), and Log Out, Restart and
+// Disturb (Notifications), the screen's brightness when it has a backlight
+// (Brightness), the volume and mute (Volume), and Log Out, Restart and
 // Shut Down (SessionControl), which ask first.
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -29,6 +30,8 @@ ShellWindow {
             return;
         askedAt = Date.now();
         opened = true;
+        // A screen with a backlight may have come or gone since.
+        Brightness.rescan();
         visible = true;
         panel.focusFirst();
     }
@@ -86,10 +89,20 @@ ShellWindow {
         active: root.opened
     }
 
-    // Beside the tiles: dimmed, and a tap closes. A MouseArea, not a
-    // TapHandler: a handler would see the taps on the tiles too.
+    // Not over the status bar: the bar stays as it is and takes its own
+    // clicks, so its buttons open another panel or a menu, or close this.
+    InputRegion {
+        window: root
+        rect: Qt.rect(0, root.barHeight, root.width, Math.max(0, root.height - root.barHeight))
+    }
+
+    // Beside the tiles, under the bar: dimmed, and a tap closes. A
+    // MouseArea, not a TapHandler: a handler would see the taps on the tiles
+    // too.
     Rectangle {
-        anchors.fill: parent
+        y: root.barHeight
+        width: parent.width
+        height: parent.height - y
         color: Theme.color.scrim
         opacity: 0.4
 
@@ -129,6 +142,8 @@ ShellWindow {
         volumeAvailable: Volume.available
         volume: Volume.volume
         muted: Volume.muted
+        brightnessAvailable: Brightness.available
+        brightness: Brightness.brightness
         canLogOut: SessionControl.canLogOut
         canReboot: SessionControl.canReboot
         canPowerOff: SessionControl.canPowerOff
@@ -141,6 +156,7 @@ ShellWindow {
             Notifications.doNotDisturb = on;
         }
         onVolumeMoved: volume => Volume.setVolume(volume)
+        onBrightnessMoved: brightness => Brightness.setBrightness(brightness)
         onMuteRequested: muted => Volume.setMuted(muted)
         onLogOutRequested: root.ask("logOut")
         onRestartRequested: root.ask("restart")

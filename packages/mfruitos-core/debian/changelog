@@ -1,0 +1,20 @@
+mfruitos-core (0.1) trixie; urgency=medium
+
+  * First release: org.mfruitos.Core1 on the session bus, started by D-Bus
+    on the first call. A C program on GLib and GIO. Its interfaces are the
+    files in platform/dbus/, compiled into it and installed in
+    /usr/share/dbus-1/interfaces/; the service serves exactly what they say.
+  * org.mfruitos.Core1.Apps: List and Get the installed apps (desktop files,
+    read by the shell's rules); Launch an app, or LaunchUris with files or
+    URLs and an activation token, as a systemd transient service
+    app-mfruit-<ID>@<random>.service in app.slice, or directly where no
+    systemd user manager runs; Running, the apps that run, from systemd's
+    app units, announced as it changes; AppsChanged when desktop files come
+    or go.
+  * org.mfruitos.Core1.Settings: Get, Set, Reset and List the person's
+    settings, kept in ~/.config/mfruitos/settings.conf as GVariant text and
+    written whole and synced on each change, with defaults from
+    /usr/share/mfruitos/settings.d/ and /etc/mfruitos/settings.d/; Changed
+    announces every change, also one made to a file by hand.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 09:00:00 +1100

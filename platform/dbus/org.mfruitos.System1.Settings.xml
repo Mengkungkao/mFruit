@@ -1,0 +1,117 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!--
+  org.mfruitos.System1.Settings: the computer's own settings, which only an
+  administrator may change: its name, its time zone and the Raspberry Pi's
+  interfaces.
+
+  Service: org.mfruitos.System1 on the system bus (mfruitos-system, which
+  runs as root), at the object /org/mfruitos/System1. This file is the
+  interface: mfruitos-system loads it and serves exactly what it says, and
+  D-Bus checks every call against it.
+
+  Anyone may read a setting. Changing one is up to polkit, whose action for
+  each setting is named below: an administrator (a member of the group sudo)
+  at the screen may; anyone else is asked for an administrator's password,
+  and a call that does not allow interactive authorization fails instead.
+
+  Every setting but the time zone is read and changed with Raspberry Pi's
+  own raspi-config (`raspi-config nonint`), so it changes the same files in
+  the same way as on Raspberry Pi OS. A change reads the setting first, runs
+  raspi-config only if the value differs, and reads it back; it fails if the
+  value did not change. The value is checked before raspi-config runs. One
+  change runs at a time; others wait their turn. raspi-config runs as for
+  the person who asked (SUDO_USER), as `sudo raspi-config` would.
+
+  The settings, by name:
+
+    name         type  values                         polkit action, restart
+    hostname     s     1 to 63 letters, digits and    set-hostname, restart
+                       hyphens, not starting or
+                       ending with a hyphen
+    timezone     s     a time zone of the tz          set-timezone
+                       database, "Europe/London"
+    i2c          b     on (true) or off (false)       raspberry-pi, restart
+    spi          b                                    raspberry-pi, restart
+    serial       s     "off", "port" (the serial      raspberry-pi, restart
+                       port on the 40-pin header) or
+                       "console" (with a login shell
+                       on it)
+    camera       b     whether the firmware looks     raspberry-pi, restart
+                       for a camera at boot
+    ssh          b                                    raspberry-pi
+    vnc          b     turning it on can install a    raspberry-pi
+                       VNC server, which takes time
+    wifiCountry  s     a two-letter ISO 3166 code,    raspberry-pi
+                       or "" when none is set (Set
+                       takes upper or lower case,
+                       and cannot set "")
+
+  The polkit actions are org.mfruitos.system1.<action>. Settings marked
+  "restart" take effect after a restart: see RestartNeeded in
+  org.mfruitos.System1.Power. Bluetooth and the serial port can share a
+  UART; turning the serial port on leaves Bluetooth on.
+
+  Errors:
+    org.freedesktop.DBus.Error.InvalidArgs   no such setting, or the value
+                                             has the wrong type or is not
+                                             one the setting takes
+    org.freedesktop.DBus.Error.AccessDenied  polkit said no, or the
+                                             password was wrong or not
+                                             given
+    org.freedesktop.DBus.Error.InteractiveAuthorizationRequired
+                                             a password is needed, and the
+                                             call did not allow asking for
+                                             one, or no one could be asked
+    org.freedesktop.DBus.Error.Failed        raspi-config failed, did not
+                                             finish in 15 minutes, or ran
+                                             but the setting did not change;
+                                             the message says which
+-->
+<node>
+  <interface name="org.mfruitos.System1.Settings">
+    <!--
+      Every setting: values holds those that could be read, errors says why
+      each of the others could not.
+    -->
+    <method name="GetAll">
+      <arg name="values" type="a{sv}" direction="out"/>
+      <arg name="errors" type="a{ss}" direction="out"/>
+    </method>
+
+    <!--
+      One setting's value.
+    -->
+    <method name="Get">
+      <arg name="name" type="s" direction="in"/>
+      <arg name="value" type="v" direction="out"/>
+    </method>
+
+    <!--
+      Changes a setting, as polkit allows. restart_needed is true when the
+      computer must restart for the setting to take effect: when its value
+      now differs from the one it had when the computer started.
+    -->
+    <method name="Set">
+      <arg name="name" type="s" direction="in"/>
+      <arg name="value" type="v" direction="in"/>
+      <arg name="restart_needed" type="b" direction="out"/>
+    </method>
+
+    <!--
+      The time zones to choose from: those of the tz database's
+      zone1970.tab, which has one for each region whose clocks have agreed
+      since 1970, and Etc/UTC; sorted. Set takes any zone of the database.
+    -->
+    <method name="ListTimezones">
+      <arg name="zones" type="as" direction="out"/>
+    </method>
+
+    <!--
+      Settings that Set changed, with their new values.
+    -->
+    <signal name="Changed">
+      <arg name="values" type="a{sv}"/>
+    </signal>
+  </interface>
+</node>

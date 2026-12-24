@@ -5,7 +5,9 @@
 # Raspberry Pi gets. tests/session/inside.sh installs them and runs
 # tests/test_session_dpkg.py and tests/test_greeter.py: the login screen in
 # cage, and the session in labwc with the shell, on a screen with no display
-# (wlroots' headless backend). Pictures go to build/out/session-test/.
+# (wlroots' headless backend); and tests/test_system_dpkg.py, mfruitos-system
+# on a system bus with the real polkit and raspi-config. Pictures go to
+# build/out/session-test/.
 #
 #   make packages && tests/session/run.sh
 #
@@ -18,7 +20,7 @@ top=$(cd "$(dirname "$0")/../.." && pwd)
 work=$top/build/out/session-test
 
 for package in mfruitos-theme mfruitos-desktop-theme mfruitos-shell mfruitos-session \
-	mfruitos-greeter; do
+	mfruitos-greeter mfruitos-desktop mfruitos-core mfruitos-system; do
 	if ! ls "$top/build/out/$package"/*.deb >/dev/null 2>&1; then
 		echo "run.sh: build/out/$package/ has no .deb file: run make packages first" >&2
 		exit 1

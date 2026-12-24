@@ -3,7 +3,8 @@
 # image; tests/session/run.sh starts it as root, with the repository at /src
 # (read-only) and the place for pictures at /out. It installs the built
 # packages with apt, from Raspberry Pi OS's own sources (Debian and
-# archive.raspberrypi.com) for everything else, and runs the tests.
+# archive.raspberrypi.com) for everything else, and runs the tests:
+# tests/test_system_dpkg.py last, as it starts a system bus.
 set -eu
 
 export DEBIAN_FRONTEND=noninteractive PYTHONDONTWRITEBYTECODE=1
@@ -15,7 +16,7 @@ mkdir -p /tmp/debs
 # mfruitos-desktop brings the rest from Raspberry Pi OS's sources: Chromium,
 # PCManFM, PipeWire, UPower, Xwayland.
 for package in mfruitos-theme mfruitos-desktop-theme mfruitos-shell mfruitos-session \
-	mfruitos-greeter mfruitos-desktop; do
+	mfruitos-greeter mfruitos-desktop mfruitos-core mfruitos-system; do
 	cp /src/build/out/"$package"/*.deb /tmp/debs/
 done
 chmod -R a+rX /tmp/debs
@@ -36,8 +37,9 @@ apt-get install -y -q --no-install-recommends python3-pytest grim fontconfig \
 dbus-uuidgen --ensure
 dpkg-query -W -f '${Package} ${Version}\n' labwc cage greetd qml-qt6 \
 	qml6-module-org-kde-layershell mfruitos-greeter mfruitos-session mfruitos-shell \
-	mfruitos-desktop-theme mfruitos-theme mfruitos-desktop chromium pcmanfm
+	mfruitos-desktop-theme mfruitos-theme mfruitos-desktop mfruitos-core mfruitos-system polkitd \
+	raspi-config chromium pcmanfm
 
 cd /src
 MFRUITOS_SESSION_TEST=1 MFRUITOS_TEST_OUT=/out python3 -m pytest -q -rs -p no:cacheprovider \
-	tests/test_session_dpkg.py tests/test_greeter.py
+	tests/test_session_dpkg.py tests/test_greeter.py tests/test_system_dpkg.py

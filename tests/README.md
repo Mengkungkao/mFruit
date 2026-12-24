@@ -74,6 +74,54 @@ with each theme (`gtk/gtk-probe.py`) and reads the palette that Qt's GTK
 platform theme gives a Qt app (`qml/palette-probe.qml`): both must have the
 mFruit accent. `desktoptools.py` holds what it shares with the next one.
 
+`test_core.py` builds `mfruitos-core` (`platform/core`) with CMake, with no
+compiler warnings allowed, and runs its unit tests in C with `ctest`. Then it
+runs the service on a private session bus, where D-Bus starts it on the
+first call, and drives it with `busctl --user`, as on a Pi: the apps from
+desktop files in a home folder, an app started with files and an activation
+token, which run, `AppsChanged` when a desktop file comes, the settings and
+their file, the errors, and introspection matching the interface files. It
+does this once with no systemd, where the service starts apps itself, and
+once with `fakesystemd.py`, a stand-in systemd user manager that records the
+transient units it is asked for, starts their programs and announces units,
+jobs and states as systemd does. `MFRUITOS_CORE_BUILD=<folder>` tests a build
+made elsewhere, such as one with sanitizers. The build container has
+`libglib2.0-dev`, `dbus-daemon`, `python3-gi` and `systemd` (for `busctl`)
+for it.
+
+`device/core.sh <user>@<address> [mfruitos-core.deb]` runs `mfruitos-core`
+on a Pi in a logged-in desktop session, with the real systemd: `busctl --user`
+lists the apps and starts the file manager as a transient service in
+`app.slice`, its window opens (you say whether it did), `Running` follows
+it, a restarted service still knows it runs, and a setting is kept.
+`device/core-pi.sh` is its part that runs on the Pi.
+
+`test_system.py` builds `mfruitos-system` (`platform/system`) with CMake, with
+no compiler warnings allowed, and runs its unit tests in C with `ctest`
+against `platform/system/tests/raspi-config.sh`, a stand-in `raspi-config`
+that keeps its settings in files. Then it runs the service on a private
+system bus with `fakepolkit.py`, a stand-in polkit and logind that answer as
+a test tells them (yes, no, or a password, right or wrong, if the call allows
+asking) and record what they were asked, and drives it with `busctl`: every
+setting read and changed, checked before polkit is asked, the polkit action
+for each, what `raspi-config` was run with and as whom, `RestartNeeded`
+across a restart of the service, one change at a time, restart and shut
+down through logind, a `raspi-config` that fails, is missing or hangs, idle
+exit, and introspection matching the interface files. It also checks the
+D-Bus, systemd and polkit files, and runs the polkit rule in Node.js when
+Node.js is there. `MFRUITOS_SYSTEM_BUILD=<folder>` tests a build made
+elsewhere, such as one with sanitizers.
+
+`device/system.sh <user>@<address> [mfruitos-system.deb]` runs
+`mfruitos-system` on a Pi with the real polkit and `raspi-config`, as an
+administrator who is also logged in at the Pi's screen. Over SSH polkit asks
+for their password before the time zone changes (they type it); from their
+session at the screen it changes with no password, and I2C goes over and
+back, with `RestartNeeded` following. A user who is not an administrator,
+made for the test and removed after, gets a password prompt for an
+administrator's password. `device/system-pi.sh` is its part that runs on the
+Pi.
+
 `session/run.sh` is the session test. It installs the desktop packages from
 `build/out/` with apt in a container made from the Raspberry Pi OS Lite image
 (`conversion/raspios-image.sh` makes it), so labwc, cage, greetd and Qt are
@@ -82,8 +130,14 @@ there: the files, units and defaults the packages install; `mfruitos-session`
 in labwc on wlroots' headless backend, with the shell a layer-shell surface
 on the background layer and a new app's window maximised under the mFruit
 title bar; GTK and Qt apps with the mFruit accent; and the login screen in
-cage. Pictures go to `build/out/session-test/session/`. CI runs it after the
-conversion test; it needs Docker and sudo.
+cage. Pictures go to `build/out/session-test/session/`. Last it runs
+`test_system_dpkg.py`: it starts a system bus with Raspberry Pi OS's
+configuration, makes an administrator and a user who is not one, and has
+each change the time zone through `mfruitos-system`, with the real polkit and
+`raspi-config`, from a terminal with `pkttyagent` in it. The user who is not
+an administrator is asked for an administrator's password: their own is
+refused, the administrator's works. CI runs it after the conversion test; it
+needs Docker and sudo.
 
 `device/session.sh <user>@<address>` checks the same on a real Pi with a
 screen: it booted to the login screen, you log in on the Pi, the session and

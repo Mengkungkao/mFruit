@@ -1,0 +1,65 @@
+/* What mfruitos-system works with: the raspi-config command and its
+ * environment, where the time zone is kept, how long raspi-config may run;
+ * who asked for a change; and the errors, with their D-Bus names. */
+#pragma once
+
+#include <gio/gio.h>
+
+G_BEGIN_DECLS
+
+#define SYSTEM_BUS_NAME "org.mfruitos.System1"
+#define SYSTEM_OBJECT_PATH "/org/mfruitos/System1"
+#define SYSTEM_SETTINGS "org.mfruitos.System1.Settings"
+#define SYSTEM_POWER "org.mfruitos.System1.Power"
+/* The polkit actions, in org.mfruitos.system1.policy. */
+#define SYSTEM_ACTION "org.mfruitos.system1."
+
+/* raspi-config may install a VNC server from the network: allow it time. */
+#define SYSTEM_DEFAULT_TIMEOUT 900
+
+typedef struct {
+  char **raspi_config;  /* the command, as an argv: raspi-config */
+  char **environ;       /* the environment raspi-config runs in */
+  char *localtime;      /* /etc/localtime */
+  char *timezone;       /* /etc/timezone */
+  char *zoneinfo;       /* /usr/share/zoneinfo */
+  char *restart_file;   /* where RestartNeeded is kept, in /run */
+  guint timeout;        /* the seconds raspi-config may run */
+} SystemConfig;
+
+/* The configuration for the environment envp, which tests change with
+ * $MFRUITOS_SYSTEM_RASPI_CONFIG (another raspi-config),
+ * $MFRUITOS_SYSTEM_ROOT (a folder that stands for / for the time zone's
+ * files) and $MFRUITOS_SYSTEM_TIMEOUT (seconds). RestartNeeded is kept in
+ * $RUNTIME_DIRECTORY, which systemd gives, or /run/mfruitos-system. */
+SystemConfig *system_config_new (const char * const *envp);
+void system_config_free (SystemConfig *config);
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (SystemConfig, system_config_free)
+
+/* Who asked for a change: raspi-config runs as for them, as `sudo
+ * raspi-config` would (SUDO_USER). user is NULL for root. */
+typedef struct {
+  guint uid;
+  guint gid;
+  char *user;
+} SystemCaller;
+
+SystemCaller *system_caller_new (guint uid);
+void system_caller_free (SystemCaller *caller);
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (SystemCaller, system_caller_free)
+
+typedef enum {
+  SYSTEM_ERROR_INVALID,          /* org.freedesktop.DBus.Error.InvalidArgs */
+  SYSTEM_ERROR_ACCESS_DENIED,    /* org.freedesktop.DBus.Error.AccessDenied */
+  SYSTEM_ERROR_INTERACTIVE,      /* org.freedesktop.DBus.Error.InteractiveAuthorizationRequired */
+  SYSTEM_ERROR_FAILED,           /* org.freedesktop.DBus.Error.Failed */
+} SystemError;
+
+#define SYSTEM_ERROR (system_error_quark ())
+GQuark system_error_quark (void);
+/* The D-Bus name an error goes out with: that of its code, as above; for
+ * any other error, org.freedesktop.DBus.Error.Failed. (The names are
+ * GDBus's own, so they cannot be registered for this domain too.) */
+const char *system_error_dbus_name (const GError *error);
+
+G_END_DECLS

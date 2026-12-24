@@ -1,0 +1,31 @@
+Source: mfruitos-core
+Section: misc
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake,
+               libglib2.0-dev,
+               pkgconf
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-core
+Architecture: any
+Depends: dbus-user-session | default-dbus-session-bus | dbus-session-bus,
+         ${misc:Depends},
+         ${shlibs:Depends}
+Description: mFruit OS core service: apps and settings on the session bus
+ mfruitos-core serves org.mfruitos.Core1 on the D-Bus session bus, for the
+ mFruit OS desktop, its Settings app and other apps:
+ .
+  - the installed apps, from their desktop files, read as the mFruit OS
+    shell reads them;
+  - starting an app, with files or URLs, as a systemd service of its own;
+  - which apps run, from systemd's units, whoever started them;
+  - the person's settings, with defaults that packages and the
+    administrator give.
+ .
+ D-Bus starts it on the first call. Its interfaces are described in
+ /usr/share/dbus-1/interfaces/org.mfruitos.Core1.Apps.xml and
+ org.mfruitos.Core1.Settings.xml, and busctl calls them from a terminal.

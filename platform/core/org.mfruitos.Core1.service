@@ -1,0 +1,7 @@
+# D-Bus starts mfruitos-core on the first call to org.mfruitos.Core1 on the
+# session bus: through systemd (mfruitos-core.service) where a systemd user
+# manager runs the bus, directly otherwise.
+[D-BUS Service]
+Name=org.mfruitos.Core1
+Exec=/usr/libexec/mfruitos-core
+SystemdService=mfruitos-core.service

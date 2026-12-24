@@ -1,0 +1,22 @@
+mfruitos-system (0.1) trixie; urgency=medium
+
+  * First release: org.mfruitos.System1 on the system bus, started by D-Bus
+    as root on the first call, through mfruitos-system.service; it ends
+    after 30 seconds without a call. A C program on GLib and GIO. Its
+    interfaces are the files in platform/dbus/, compiled into it and
+    installed in /usr/share/dbus-1/interfaces/.
+  * org.mfruitos.System1.Settings: GetAll, Get and Set the hostname, the time
+    zone, I2C, SPI, the serial port, camera detection, SSH, VNC and the
+    Wi-Fi country, through raspi-config nonint (the time zone is read from
+    /etc/localtime); values are checked before raspi-config runs, one change
+    runs at a time, and each is read back. ListTimezones; Changed.
+  * org.mfruitos.System1.Power: Reboot and PowerOff through systemd-logind;
+    RestartNeeded, the changed settings that take effect after a restart,
+    kept in /run/mfruitos-system/.
+  * polkit actions org.mfruitos.system1.set-hostname, set-timezone,
+    raspberry-pi and power (auth_admin_keep; power: yes at the screen), and
+    a rule that lets an administrator (group sudo) at the screen make
+    changes without a password. The system bus policy lets only root own
+    the name.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 18:00:00 +1100

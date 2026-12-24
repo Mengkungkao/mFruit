@@ -1,7 +1,7 @@
 """The mFruit OS desktop packages, installed with apt on Raspberry Pi OS Lite:
-mfruitos-greeter, mfruitos-session, mfruitos-shell, mfruitos-desktop-theme
-and mfruitos-theme, with labwc, cage, greetd and Qt from Raspberry Pi OS's
-own sources.
+mfruitos-greeter, mfruitos-session, mfruitos-shell, mfruitos-desktop-theme,
+mfruitos-theme and mfruitos-core, with labwc, cage, greetd and Qt from
+Raspberry Pi OS's own sources.
 
 tests/session/run.sh runs this in a container made from the official image,
 as root, after tests/session/inside.sh has installed the packages. There is
@@ -38,7 +38,8 @@ REPO = Path(__file__).resolve().parent.parent
 OUT = Path(os.environ.get("MFRUITOS_TEST_OUT", "/tmp/session-test")) / "session"
 WINDOW_PROBE = REPO / "tests" / "qml" / "window-probe.qml"
 ICON_PROBE = REPO / "tests" / "qml" / "icon-probe.qml"
-PACKAGES = ["mfruitos-greeter", "mfruitos-session", "mfruitos-shell", "mfruitos-desktop-theme", "mfruitos-theme"]
+PACKAGES = ["mfruitos-greeter", "mfruitos-session", "mfruitos-shell", "mfruitos-desktop-theme", "mfruitos-theme",
+            "mfruitos-core"]
 PERSON = "mfruit-test"
 # The colours of the MFruit tokens (light) that the pictures should show.
 TITLE_BAR = (0xf5, 0xf4, 0xf2)       # secondaryBackground; the thin material's plain colour too
@@ -153,6 +154,21 @@ def test_shell_files():
     conffiles = Path("/var/lib/dpkg/info/mfruitos-shell.conffiles").read_text().split()
     assert "/etc/xdg/mfruitos/shell.conf" in conffiles
     assert "/etc/xdg/mfruitos/home.json" in conffiles
+
+
+def test_core_files():
+    files = files_of("mfruitos-core")
+    for path in ("/usr/libexec/mfruitos-core",
+                 "/usr/share/dbus-1/interfaces/org.mfruitos.Core1.Apps.xml",
+                 "/usr/share/dbus-1/interfaces/org.mfruitos.Core1.Settings.xml",
+                 "/usr/share/dbus-1/services/org.mfruitos.Core1.service",
+                 "/usr/lib/systemd/user/mfruitos-core.service"):
+        assert path in files, path
+    # A program in C on GLib: no Python.
+    assert Path("/usr/libexec/mfruitos-core").read_bytes()[:4] == b"\x7fELF"
+    depends = run("dpkg-query", "-W", "-f", "${Depends}", "mfruitos-core").stdout
+    assert "libglib2.0-0" in depends and "python" not in depends, depends
+    assert run("/usr/libexec/mfruitos-core", "--version").stdout.strip() == "mfruitos-core 0.1"
 
 
 def test_greeter_files_and_greetd():
@@ -1357,6 +1373,87 @@ def test_everyday_apps_are_there_and_start(session, shell, app):
     assert wait_for(lambda: not re.search(r"pcmanfm\.desktop \[running",
                                           since(log_path, mark).rsplit("dock: ", 1)[-1]), 10), \
         since(log_path, mark)[-4000:]
+
+
+# mfruitos-core ------------------------------------------------------------------
+
+def core(session, *argv):
+    """busctl --user on org.mfruitos.Core1, as the person; the reply."""
+    entry, runtime, display = session
+    done = as_person(entry, runtime, display, "busctl", "--user", "--json=short", *argv[:1], "org.mfruitos.Core1",
+                     "/org/mfruitos/Core1", *argv[1:])
+    assert done.returncode == 0, (argv, done.stderr, (OUT / "session-bus.log").read_text(errors="replace")[-3000:])
+    return json.loads(done.stdout)["data"] if done.stdout.strip() else None
+
+
+def core_running(session):
+    return core(session, "get-property", "org.mfruitos.Core1.Apps", "Running")
+
+
+def test_core_lists_and_starts_apps_with_busctl(session, shell):
+    """mfruitos-core, as installed: D-Bus starts it on the first call (its
+    activation file), and busctl --user lists the apps and starts them. With
+    no systemd here it starts them itself; the device test runs it with
+    systemd. The file manager's window opens in labwc and the dock shows it;
+    Running lists it until it closes."""
+    entry, runtime, display = session
+    _, log_path = shell
+    # What labwc does on a real screen (with systemd): hand the session's
+    # variables to D-Bus, for the services it starts.
+    update = as_person(entry, runtime, display, "dbus-update-activation-environment", f"WAYLAND_DISPLAY={display}",
+                       "XDG_CURRENT_DESKTOP=mFruit:wlroots")
+    assert update.returncode == 0, update.stderr
+    began = time.monotonic()
+    apps = {app["id"]["data"]: app for app in core(session, "call", "org.mfruitos.Core1.Apps", "List")[0]}
+    print(f"first List, with D-Bus starting mfruitos-core: {(time.monotonic() - began) * 1000:.0f} ms")
+
+    # Its log goes to the bus's: with no systemd here, it starts apps itself.
+    def bus_log():
+        return (OUT / "session-bus.log").read_text(errors="replace")
+
+    assert wait_for(lambda: "on the session bus as org.mfruitos.Core1" in bus_log(), 5), bus_log()[-3000:]
+    assert "starting apps directly" in bus_log(), bus_log()[-3000:]
+    names = {app_id: app["name"]["data"] for app_id, app in apps.items()}
+    # The same apps the home screen shows: the test's, the everyday ones,
+    # and not what mFruit OS hides.
+    for app_id, name in (("mfruit-marker.desktop", "Marker Pen"), ("pcmanfm.desktop", "PCMan File Manager"),
+                         ("chromium.desktop", "Chromium Web Browser"),
+                         ("mfruit-session-probe.desktop", "Session Probe")):
+        assert names.get(app_id) == name, (app_id, names)
+    assert "pcmanfm-desktop-pref.desktop" not in names
+    assert apps["mfruit-marker.desktop"]["genericName"]["data"] == "Drawing"
+
+    MARKER.unlink(missing_ok=True)
+    [pid] = core(session, "call", "org.mfruitos.Core1.Apps", "Launch", "s", "mfruit-marker")
+    assert pid > 0 and wait_for(MARKER.exists, 10)
+
+    mark = len(log_path.read_text(errors="replace"))
+    began = time.monotonic()
+    [pid] = core(session, "call", "org.mfruitos.Core1.Apps", "Launch", "s", "pcmanfm.desktop")
+    print(f"Launch pcmanfm: {(time.monotonic() - began) * 1000:.0f} ms")
+    try:
+        assert wait_for(lambda: re.search(r"dock: .*pcmanfm\.desktop \[running 1 window\(s\)",
+                                          since(log_path, mark)), 30), since(log_path, mark)[-4000:]
+        assert core_running(session) == ["pcmanfm.desktop"]
+        app_info = core(session, "call", "org.mfruitos.Core1.Apps", "Get", "s", "pcmanfm")[0]
+        assert app_info["running"]["data"] is True
+        time.sleep(1)
+        grim(runtime, display, OUT / "core-file-manager.png")
+    finally:
+        os.kill(pid, signal.SIGTERM)
+    assert wait_for(lambda: core_running(session) == [], 10)
+
+
+def test_core_keeps_settings(session):
+    entry, runtime, display = session
+    path = Path(entry.pw_dir) / ".config" / "mfruitos" / "settings.conf"
+    assert core(session, "call", "org.mfruitos.Core1.Settings", "Set", "sv", "appearance.accent", "s", "blue") is None
+    assert core(session, "call", "org.mfruitos.Core1.Settings", "Get", "s", "appearance.accent") == [
+        {"type": "s", "data": "blue"}]
+    assert path.read_text() == "[appearance]\naccent='blue'\n"
+    assert path.stat().st_uid == entry.pw_uid
+    assert core(session, "call", "org.mfruitos.Core1.Settings", "Reset", "s", "appearance.accent") is None
+    assert core(session, "call", "org.mfruitos.Core1.Settings", "List") == [{}]
 
 
 def test_shell_comes_back_with_the_screen(session, shell, app):

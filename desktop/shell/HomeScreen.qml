@@ -11,6 +11,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
 import MFruit.Shell
+import "sizes.js" as Sizes
 
 Item {
     id: home
@@ -39,10 +40,10 @@ Item {
     signal searchRequested
     signal launched(string desktopId)
 
-    // The grid. Icons grow with the screen, from 48 to 88 pixels; the cells
-    // spread over the space between the status bar and the Search pill, up
-    // to 8 columns and 7 rows.
-    readonly property int iconSize: Math.max(48, Math.min(88, Math.round(Math.min(width, height) * 0.08)))
+    // The grid. Icons are as big as in the dock (sizes.js): 56 pixels on a
+    // 1080-line screen, from 40 to 72; the cells spread over the space
+    // between the status bar and the Search pill, up to 8 columns and 7 rows.
+    readonly property int iconSize: Sizes.appIcon(width, height)
     readonly property int cellWidth: Math.round(iconSize * 1.9)
     readonly property int cellHeight: iconSize + Theme.space.xxs + Theme.type.footnote.lineHeight + Theme.space.lg
     readonly property int pillHeight: 36

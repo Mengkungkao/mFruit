@@ -15,9 +15,9 @@ The parts of the mFruit OS desktop that are not apps, in QML with the
   starting bounces until its window shows (under Reduce Motion its dot
   pulses instead); when an app comes or goes, the icons slide to their new
   places and the shelf to its new width. A tap starts the app, or brings its window forward (the
-  next one, if it has several). Its icons are 40 pixels on a 1080-line
-  screen, from 32 to 44 on others, and smaller when more apps are open than
-  fit across the screen. The dock sits on the desktop, under the apps'
+  next one, if it has several). Its icons are as big as the home screen's
+  (`sizes.js`): 56 pixels on a 1080-line screen, from 40 to 72 on others,
+  and smaller when more apps are open than fit across the screen. The dock sits on the desktop, under the apps'
   windows, and reserves no room: maximised apps reach the bottom of the
   screen, over it. Where windows leave it room it shows; where one covers
   it, the pointer at the screen's bottom edge under it, or on the dock where
@@ -46,6 +46,7 @@ and the first screen gets, over everything:
 | `StatusBar.qml` | The status bar |
 | `Dock.qml`, `DockFront.qml`, `DockShelf.qml`, `DockSlot.qml` | The dock: its layer-shell window on the desktop, under the apps; the one in front, over them, which shows only when brought forward; the shelf, which grows the icons under the pointer, shows the app's name, and in front comes forward and goes back; one app in it, with its dot and its bounce |
 | `HomeScreen.qml`, `HomeCell.qml`, `FolderIcon.qml`, `FolderView.qml` | The home screen: its pages, an app or folder on a page, a folder's icon, and an open folder |
+| `sizes.js` | Sizes the surfaces share: an app's icon, the same on the home screen and in the dock |
 | `Search.qml`, `SearchPanel.qml` | The search window, and the field and results it shows |
 | `Switcher.qml`, `SwitcherPanel.qml` | The app switcher's window, and its cards |
 | `ControlCentre.qml`, `ControlCentrePanel.qml`, `ControlTile.qml` | Control Centre's window, its tiles and controls, and a tile for a value kept elsewhere (NetworkManager, BlueZ, GSettings) |
@@ -154,7 +155,8 @@ splash through the systemd user manager.
 The home screen is on the first screen's background, so it shows where no
 window covers it: with every window minimised, or after Super+D. It shows
 the installed apps as icons on pages, as many to a page as the screen holds
-(3 to 8 across, 2 to 7 down):
+(3 to 8 across, 2 to 7 down). Its icons are as big as the dock's, 56 pixels
+on a 1080-line screen:
 
 - **swipe** or turn the **wheel** to change pages; the dots under the pages
   go there too;

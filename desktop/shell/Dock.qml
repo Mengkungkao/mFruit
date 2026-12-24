@@ -16,17 +16,18 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
 import MFruit.Shell
+import "sizes.js" as Sizes
 
 ShellWindow {
     id: root
 
     readonly property int screenWidth: Screen.width
     readonly property int screenHeight: Screen.height
-    // Icons grow with the screen: 40 pixels on a 1080-line screen, from 32
-    // to 44. The shelf is a little more, under a twentieth of the screen.
-    // With more apps than fit across nine tenths of the screen, they get
-    // smaller, down to 20.
-    readonly property int screenIconSize: Math.max(32, Math.min(44, Math.round(screenHeight * 0.037)))
+    // Icons are as big as on the home screen (sizes.js): 56 pixels on a
+    // 1080-line screen. The shelf is a little more, about a fourteenth of
+    // the screen. With more apps than fit across nine tenths of the screen,
+    // they get smaller, down to 20.
+    readonly property int screenIconSize: Sizes.appIcon(screenWidth, screenHeight)
     readonly property int iconSize: Math.max(20, Math.min(screenIconSize,
                                                           Math.floor(screenWidth * 0.9 / (DockApps.count * 1.1 + 0.4))))
     // The shelf floats this far above the screen's bottom edge.

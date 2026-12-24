@@ -145,6 +145,7 @@ def test_shell_files():
                  *(f"/usr/share/mfruitos-shell/{name}.qml"
                    for name in ("Main", "ShellWindow", "Background", "Wallpaper", "StatusBar", "Dock", "DockFront",
                                 "HomeScreen", "HomeCell", "FolderIcon", "FolderView", "Search", "SearchPanel")),
+                 "/usr/share/mfruitos-shell/sizes.js",
                  f"{module}/qmldir", f"{module}/libmfruitshell.so", f"{module}/mfruitshell.qmltypes"):
         assert path in files, path
     # The dock's settings are a conffile: a change to them survives an

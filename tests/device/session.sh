@@ -475,6 +475,11 @@ if ask "Bring the dock up from the bottom edge and tap the file manager's icon. 
 else
 	fail "the file manager did not open from the dock"
 fi
+if ask "Does the file manager look like the rest of mFruit OS: a plain bar with one-colour icons (a folder with a plus among them), and a grey side pane with a soft highlight on Home Folder?"; then
+	pass "the file manager has the shell's look"
+else
+	fail "the file manager does not have the shell's look"
+fi
 if ask "Close both with the close button in their title bars. Did both close, and their dots under the dock icons go?"; then
 	pass "Chromium and the file manager closed"
 else

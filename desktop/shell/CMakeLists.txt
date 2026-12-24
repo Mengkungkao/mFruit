@@ -38,6 +38,8 @@ set(shell_sources
     src/notifications.h src/notifications.cpp
     src/appearance.h src/appearance.cpp
     src/brightness.h src/brightness.cpp
+    src/keyboard.h src/keyboard.cpp
+    src/bluetooth.h src/bluetooth.cpp
     src/sessioncontrol.h src/sessioncontrol.cpp
     src/rfkill.h src/rfkill.cpp
     src/splash.h src/splash.cpp
@@ -60,7 +62,6 @@ qt_add_qml_module(mfruitshell
         src/windows.h src/windows.cpp
         src/dockapps.h src/dockapps.cpp
         src/network.h src/network.cpp
-        src/bluetooth.h src/bluetooth.cpp
         src/power.h src/power.cpp
         src/volume.h src/volume.cpp
         src/shellservice.h src/shellservice.cpp

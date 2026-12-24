@@ -135,6 +135,20 @@ void Windows::add(ToplevelHandle *handle)
 
 void Windows::updateShowing()
 {
+    QString active;
+    for (const ToplevelHandle *handle : std::as_const(m_windows)) {
+        const ToplevelHandle::State &state = handle->state();
+        if (state.activated && !state.minimized) {
+            active = state.appId;
+            break;
+        }
+    }
+    if (active != m_activeAppId) {
+        m_activeAppId = active;
+        qCDebug(lcWindows).noquote() << "windows: active app" << (active.isEmpty() ? u"none"_s : active);
+        Q_EMIT activeAppIdChanged();
+    }
+
     Showing showing = NoWindow;
     for (const ToplevelHandle *handle : std::as_const(m_windows)) {
         const ToplevelHandle::State &state = handle->state();

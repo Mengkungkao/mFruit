@@ -4,9 +4,13 @@
 // were last active. The event that lifts rfkill's block on Bluetooth. The
 // wallpaper's picture kept for the session's splash. And the screen's
 // backlight for Control Centre's brightness: which one, its scale, and
-// what follows a change.
+// what follows a change. The on-screen keyboard: when it can be had, what
+// starts it, and what is left when it goes. The names of the connected
+// Bluetooth devices.
 #include "appearance.h"
+#include "bluetooth.h"
 #include "brightness.h"
+#include "keyboard.h"
 #include "recency.h"
 #include "rfkill.h"
 #include "splash.h"
@@ -16,6 +20,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -58,6 +63,8 @@ private Q_SLOTS:
     {
         // No logind here: every SetBrightness is refused.
         qputenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent/mfruit-test-bus");
+        // No session bus either: no on-screen keyboard runs.
+        qputenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent/mfruit-test-session-bus");
     }
 
     void dark()
@@ -303,6 +310,81 @@ private Q_SLOTS:
         QTest::qWait(200);
         QCOMPARE(brightness.calls(), 2);
         qunsetenv("MFRUIT_SHELL_BACKLIGHT");
+    }
+
+    void keyboardStartCommand()
+    {
+        QTemporaryDir dir;
+        const QString sbout = dir.filePath(u"sbout"_s);
+        const QString squeekboard = dir.filePath(u"squeekboard"_s);
+        QCOMPARE(Keyboard::startCommand(sbout, squeekboard), QStringList());
+        // Not executable: does not count.
+        write(squeekboard, "#!/bin/sh");
+        QCOMPARE(Keyboard::startCommand(sbout, squeekboard), QStringList());
+        QVERIFY(QFile::setPermissions(squeekboard, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        QCOMPARE(Keyboard::startCommand(sbout, squeekboard), QStringList{squeekboard});
+        // Raspberry Pi's script, which picks the screen, first.
+        write(sbout, "#!/bin/sh");
+        QVERIFY(QFile::setPermissions(sbout, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        QCOMPARE(Keyboard::startCommand(sbout, squeekboard), QStringList{sbout});
+    }
+
+    void keyboardAvailable()
+    {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath(u"autostart"_s));
+        const QString autostart = dir.filePath(u"autostart/squeekboard.desktop"_s);
+        const QString squeekboard = dir.filePath(u"squeekboard"_s);
+        write(squeekboard, "#!/bin/sh");
+        QVERIFY(QFile::setPermissions(squeekboard, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        write(autostart, "[Desktop Entry]\nExec=/usr/bin/sbtest");
+        qputenv("MFRUIT_SHELL_OSK_AUTOSTART", autostart.toUtf8());
+        qputenv("MFRUIT_SHELL_OSK_SBOUT", dir.filePath(u"sbout"_s).toUtf8());
+        qputenv("MFRUIT_SHELL_OSK_SQUEEKBOARD", squeekboard.toUtf8());
+        Keyboard keyboard;
+        QVERIFY(keyboard.available());
+        QVERIFY(!keyboard.running());
+        QVERIFY(!keyboard.visible());
+        QSignalSpy changed(&keyboard, &Keyboard::changed);
+        // raspi-config's Always Off takes the autostart file away.
+        QVERIFY(QFile::remove(autostart));
+        QTRY_VERIFY_WITH_TIMEOUT(!keyboard.available(), 2000);
+        QVERIFY(changed.count() > 0);
+        write(autostart, "[Desktop Entry]\nExec=/usr/bin/sbout");
+        QTRY_VERIFY_WITH_TIMEOUT(keyboard.available(), 2000);
+        // Without squeekboard there is none to show.
+        QVERIFY(QFile::remove(squeekboard));
+        keyboard.recheck();
+        QVERIFY(!keyboard.available());
+        qunsetenv("MFRUIT_SHELL_OSK_AUTOSTART");
+        qunsetenv("MFRUIT_SHELL_OSK_SBOUT");
+        qunsetenv("MFRUIT_SHELL_OSK_SQUEEKBOARD");
+    }
+
+    void keyboardGoneClearsVisible()
+    {
+        Keyboard keyboard;
+        QVERIFY(QMetaObject::invokeMethod(&keyboard, "ownerChanged", Q_ARG(QString, u"sm.puri.OSK0"_s),
+                                          Q_ARG(QString, QString()), Q_ARG(QString, u":1.5"_s)));
+        QVERIFY(keyboard.running());
+        QVERIFY(QMetaObject::invokeMethod(&keyboard, "visibleRead", Q_ARG(bool, true)));
+        QVERIFY(keyboard.visible());
+        QVERIFY(QMetaObject::invokeMethod(&keyboard, "ownerChanged", Q_ARG(QString, u"sm.puri.OSK0"_s),
+                                          Q_ARG(QString, u":1.5"_s), Q_ARG(QString, QString())));
+        QVERIFY(!keyboard.running());
+        QVERIFY(!keyboard.visible());
+    }
+
+    void bluetoothDeviceNames()
+    {
+        QHash<QString, QVariantMap> devices;
+        devices.insert(u"/org/bluez/hci0/dev_AA"_s, {{u"Connected"_s, true}, {u"Alias"_s, u"Keyboard"_s},
+                                                     {u"Name"_s, u"KB-123"_s}});
+        devices.insert(u"/org/bluez/hci0/dev_BB"_s, {{u"Connected"_s, true}, {u"Name"_s, u"Mouse"_s}});
+        devices.insert(u"/org/bluez/hci0/dev_CC"_s, {{u"Connected"_s, false}, {u"Alias"_s, u"Phone"_s}});
+        devices.insert(u"/org/bluez/hci0/dev_DD"_s, {{u"Connected"_s, true}});
+        QCOMPARE(Bluetooth::deviceNames(devices), (QStringList{u"dev_DD"_s, u"Keyboard"_s, u"Mouse"_s}));
+        QCOMPARE(Bluetooth::deviceNames({}), QStringList());
     }
 
     void switcherOrder()

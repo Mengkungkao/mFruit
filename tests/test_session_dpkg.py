@@ -381,17 +381,15 @@ def labwc_pid(entry):
     return found[0]
 
 
-def x_display(pid):
+def x_display(entry, pid):
     """The X display labwc listens on for Xwayland, which it starts with the
-    first X11 app: the X socket among its open files."""
-    sockets = set()
-    for fd in Path(f"/proc/{pid}/fd").iterdir():
-        try:
-            found = re.fullmatch(r"socket:\[(\d+)\]", os.readlink(fd))
-        except FileNotFoundError:
-            continue  # closed since
-        if found:
-            sockets.add(found.group(1))
+    first X11 app: the X socket among its open files. Those are read as the
+    person: root in the container may not look into others' processes."""
+    # find leaves out a file that labwc closes meanwhile, and then fails.
+    found = run("runuser", "-u", entry.pw_name, "--", "find", f"/proc/{pid}/fd", "-lname", "socket:*",
+                "-printf", "%l\\n", check=False)
+    sockets = set(re.findall(r"socket:\[(\d+)\]", found.stdout))
+    assert sockets, found.stderr
     for line in Path("/proc/net/unix").read_text().splitlines()[1:]:
         fields = line.split()
         found = re.fullmatch(r"@?/tmp/\.X11-unix/X(\d+)", fields[7]) if len(fields) > 7 else None
@@ -408,7 +406,7 @@ def start_shell(entry, runtime, display, status, log_path):
     log = open(log_path, "w")
     process = as_user(entry, runtime, ["mfruit-shell"],
                       {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "1", "QT_QUICK_BACKEND": "software",
-                       "LABWC_PID": labwc_pid(entry), "DISPLAY": x_display(labwc_pid(entry)),
+                       "LABWC_PID": labwc_pid(entry), "DISPLAY": x_display(entry, labwc_pid(entry)),
                        "QT_LOGGING_RULES": "mfruit.shell.*.debug=true", **status.environment(),
                        **session_bus_environment(runtime)}, log)
     text = lambda: log_path.read_text(errors="replace")  # noqa: E731

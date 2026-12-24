@@ -160,11 +160,19 @@ for unit in mfruitos-session.target graphical-session.target mfruit-shell.servic
 	fi
 done
 on_pi systemctl --user status mfruit-shell.service --no-pager >>"$log" 2>&1 || true
-if ask "After the password, did an indicator turn where the password field was, until the login screen went?"; then
-	pass "the login screen showed it was logging in"
+if ask "After the password, did an indicator turn where the password field was for about a second, then the login screen fade to black?"; then
+	pass "the login screen showed it was logging in, then faded to black"
 else
-	fail "no indicator after the password"
+	fail "no indicator after the password, or no fade to black"
 fi
+if ask "From the password to the desktop, was there no text and no blinking cursor on the screen at any point?"; then
+	pass "no text between the login screen and the desktop"
+else
+	fail "text showed between the login screen and the desktop"
+fi
+# What greetd's session printed: labwc's output goes to the journal, not the
+# screen.
+on_pi journalctl -b --no-pager -o short-precise -t labwc -t mfruitos-greeter >"$out/greeter-labwc-journal.txt" 2>&1 || true
 # The splash: swaybg shows the wallpaper's picture the shell kept last time,
 # from labwc's start until the shell draws, and the shell stops it. The
 # first session after the upgrade has no picture yet; it makes one.
@@ -182,7 +190,7 @@ elif [ -z "$splash_ran" ] || [ "$splash_ran" = 0 ]; then
 	say "      Log out and in again, and run this again, to see it."
 else
 	pass "the splash ran and the shell stopped it"
-	if ask "Right after the login screen went, did the wallpaper show at once, before the status bar and dock?"; then
+	if ask "After the black, did the wallpaper come up before the status bar and dock?"; then
 		pass "the wallpaper showed before the shell"
 	else
 		fail "no wallpaper before the shell"

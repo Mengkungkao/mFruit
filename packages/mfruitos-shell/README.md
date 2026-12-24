@@ -3,8 +3,8 @@
 The mFruit OS shell: the background, the status bar, the dock, the home
 screen, search, the app switcher, Control Centre and notifications (the
 session's `org.freedesktop.Notifications` server). Its code
-is in [desktop/shell](../../desktop/shell/README.md); `shell/` here is a link
-to it, and `MFruit/` a link to the MFruit module, which the build's
+is in [desktop/shell](../../desktop/shell/README.md) and `desktop/common`;
+`shell/` and `common/` here are links to them, and `MFruit/` a link to the MFruit module, which the build's
 `qmllint` needs (the package does not install it: `mfruitos-theme` does).
 
 | Installs | What |

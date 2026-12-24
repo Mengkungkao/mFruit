@@ -5,7 +5,7 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.16 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.17 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -29,6 +29,9 @@ set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
 # it set, `ctest` lints every QML file and fails on any warning.
 set(MFRUITOS_QML_IMPORT_PATH "" CACHE PATH "Directory that holds the MFruit QML module, for qmllint")
 
+# What the shell and the login screen share (desktop/common).
+set(common_dir "${CMAKE_CURRENT_SOURCE_DIR}/../common")
+
 # The C++ the module and its tests share.
 set(shell_sources
     src/logging.h src/logging.cpp
@@ -41,7 +44,7 @@ set(shell_sources
     src/appearance.h src/appearance.cpp
     src/brightness.h src/brightness.cpp
     src/keyboard.h src/keyboard.cpp
-    src/keyboarddevices.h src/keyboarddevices.cpp
+    "${common_dir}/keyboarddevices.h" "${common_dir}/keyboarddevices.cpp"
     src/bluetooth.h src/bluetooth.cpp
     src/sessioncontrol.h src/sessioncontrol.cpp
     src/rfkill.h src/rfkill.cpp
@@ -78,7 +81,7 @@ qt_add_qml_module(mfruitshell
 qt6_generate_wayland_protocol_client_sources(mfruitshell
     FILES ${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-foreign-toplevel-management-unstable-v1.xml
 )
-target_include_directories(mfruitshell PRIVATE src)
+target_include_directories(mfruitshell PRIVATE src "${common_dir}")
 target_compile_options(mfruitshell PRIVATE -Wall -Wextra)
 target_compile_definitions(mfruitshell PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING
     MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}")
@@ -113,7 +116,7 @@ if(BUILD_TESTING)
     enable_testing()
     foreach(name apps home notifications controls icons)
         qt_add_executable(tst_${name} tests/tst_${name}.cpp ${shell_sources})
-        target_include_directories(tst_${name} PRIVATE src)
+        target_include_directories(tst_${name} PRIVATE src "${common_dir}")
         target_compile_definitions(tst_${name} PRIVATE MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}")
         target_link_libraries(tst_${name} PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::DBus Qt6::Test PkgConfig::GIO
             PkgConfig::UDEV)

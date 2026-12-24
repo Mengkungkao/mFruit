@@ -1,8 +1,8 @@
 # mfruitos-greeter
 
 The mFruit OS login screen, for greetd. Its code is in
-[desktop/greeter](../../desktop/greeter/README.md); `greeter/` here is a link
-to it.
+[desktop/greeter](../../desktop/greeter/README.md) and `desktop/common`;
+`greeter/` and `common/` here are links to them.
 
 | Installs | What |
 |---|---|
@@ -28,7 +28,8 @@ the graphical target the default again.
 - `tests/test_greeter.py`: the login screen against a stand-in greetd
   (`tests/fake_greetd.py`): the list of people, a wrong password and then the
   right one, the person who logged in last, PAM's messages, the name field
-  when nobody is listed, greetd unreachable; greetd's configuration; the
+  when nobody is listed, greetd unreachable; the on-screen keyboard, with and
+  without a keyboard connected and on a small screen; greetd's configuration; the
   keyboard layout; VT 1 and the text login stopped; `plymouth-quit` with a
   stand-in `systemctl` and `plymouth`. It needs the module built
   (`$MFRUITOS_GREETER_IMPORT`) or installed.

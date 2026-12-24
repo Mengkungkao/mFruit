@@ -4,6 +4,8 @@ Priority: optional
 Maintainer: Mengkungkao <mengkungkao@gmail.com>
 Build-Depends: debhelper-compat (= 13),
                cmake,
+               libudev-dev,
+               pkgconf,
                qml6-module-qtcore,
                qml6-module-qtqml-models,
                qml6-module-qtquick,
@@ -24,11 +26,12 @@ Depends: cage,
          fonts-inter,
          greetd,
          mfruitos-session,
-         mfruitos-theme (>= 0.5),
+         mfruitos-theme (>= 0.8),
          qml-qt6,
          qml6-module-qtcore,
          qml6-module-qtqml-models,
          qml6-module-qtquick,
+         qml6-module-qtquick-shapes,
          qml6-module-qtquick-templates,
          qml6-module-qtquick-window,
          qt6-wayland,
@@ -37,7 +40,8 @@ Depends: cage,
 Description: mFruit OS login screen for greetd
  The mFruit OS login screen: the time and date, the people who can log in,
  a password field, and Restart and Shut Down. It logs in through greetd and
- starts the mFruit OS session (mfruitos-session).
+ starts the mFruit OS session (mfruitos-session). With no keyboard connected,
+ pressing the password field brings up an on-screen keyboard.
  .
  greetd runs it as its own unprivileged user, inside cage, a compositor that
  shows one app on the whole screen and nothing else. The keyboard layout is

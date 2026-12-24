@@ -1862,11 +1862,15 @@ def login_screen(person, tmp_path_factory):
     sockets.chmod(0o755)
     fake = FakeGreetd(sockets / "greetd.sock", {PERSON: "secret"})
     (sockets / "greetd.sock").chmod(0o777)
+    # udev's stand-in: no keyboard is connected.
+    no_keyboards = sockets / "keyboards"
+    no_keyboards.mkdir(mode=0o755)
     OUT.mkdir(parents=True, exist_ok=True)
     log_path = OUT / "greeter.log"
     log = open(log_path, "w")
     process = as_user(greeter, runtime, ["/usr/libexec/mfruitos-greeter/greeter-session"],
-                      {"GREETD_SOCK": str(sockets / "greetd.sock"), **HEADLESS}, log)
+                      {"GREETD_SOCK": str(sockets / "greetd.sock"), "MFRUIT_KEYBOARDS": str(no_keyboards), **HEADLESS},
+                      log)
     try:
         display = wait_for_socket(runtime, process, log_path)
         assert wait_for(lambda: run("pgrep", "-u", "_greetd", "-f", "mfruitos-greeter/Main.qml",
@@ -1891,3 +1895,66 @@ def test_login_screen_shows_in_cage(login_screen):
     assert fake.requests == []
     log = log_path.read_text(errors="replace")
     assert "is not installed" not in log and "is not a type" not in log, log
+
+
+def test_login_screen_keyboard_logs_in(login_screen):
+    """With no keyboard connected, a click on the password field brings up
+    the login screen's own on-screen keyboard, and clicks on its keys log
+    in: under cage, as the greeter's user, with a real pointer."""
+    runtime, display, process, fake, log_path = login_screen
+    greeter = pwd.getpwnam("_greetd")
+    seat = (greeter, runtime, display)
+    width, height, _ = grim(runtime, display, OUT / "login.png")
+
+    # Where ScreenKeyboard.qml puts its keys.
+    gap = 6
+    key_height = round(max(40, min(56, min(width, height) * 0.085)))
+    key = min((width - 16 - 9 * gap) / 10, key_height * 1.6)
+    row = 10 * key + 9 * gap
+    wide = 1.5 * key + gap / 2
+    left = (width - row) / 2
+    top = height - (4 * key_height + 3 * gap + 24) + 12
+    line = lambda number: top + number * (key_height + gap) + key_height / 2  # noqa: E731
+    where = {}
+    for number, (letters, start) in enumerate((("qwertyuiop", left), ("asdfghjkl", left + (key + gap) / 2),
+                                               ("zxcvbnm", left + wide + gap))):
+        for i, letter in enumerate(letters):
+            where[letter] = (start + i * (key + gap) + key / 2, line(number))
+    log_in = (left + row - wide, line(3))
+
+    def click(spot):
+        click_at(seat, round(spot[0]), round(spot[1]))
+        time.sleep(0.2)
+
+    def shown():
+        # The orange Log In key.
+        _, _, rows = grim(runtime, display, OUT / "login-keyboard.png")
+        x, y = round(log_in[0]), round(log_in[1])
+        return count(rows, DARK_ACCENT, 12, x - round(wide) + 8, x + round(wide) - 8, y - 20, y + 20) > 3000
+
+    assert not shown()
+    # The field is 300 wide, in the middle, with the orange Log in button at
+    # its right end; the person's picture is orange too, but not so wide.
+    _, _, rows = grim(runtime, display, OUT / "login.png")
+    button = [y for y, pixels in enumerate(rows) for px in pixels[width // 2 + 100:width // 2 + 160]
+              if close_to(px, DARK_ACCENT, 12)]
+    field_y = round(sum(button) / len(button))
+    for _ in range(3):
+        click((width / 2 - 60, field_y))
+        if wait_for(shown, 3):
+            break
+    assert shown(), log_path.read_text(errors="replace")[-3000:]
+    answers = lambda: [r["response"] for r in fake.requests if r["type"] == "post_auth_message_response"]  # noqa: E731
+    # A click can come before the greeter has the new pointer: a second try.
+    for attempt in range(1, 4):
+        for letter in "secret":
+            click(where[letter])
+        click(log_in)
+        assert wait_for(lambda: len(answers()) >= attempt, 10), (fake.requests, log_path.read_text(errors="replace"))
+        if answers()[-1] == "secret":
+            break
+        time.sleep(2)
+    assert answers()[-1] == "secret", answers()
+    # It lets the login screen go, and never prints what is typed.
+    assert wait_for(lambda: process.poll() is not None, 15)
+    assert fake.requests[-1]["type"] == "start_session" and "secret" not in log_path.read_text(errors="replace")

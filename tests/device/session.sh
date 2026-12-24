@@ -144,6 +144,16 @@ if ask "Watch this boot again if you can: between the boot logo and the login sc
 else
 	fail "text showed between the boot logo and the login screen"
 fi
+if ask "Click the password field: does NO keyboard come up? Then click the small keyboard at the bottom left: did an on-screen keyboard come up, and does its down arrow put it away?"; then
+	pass "with a keyboard connected, only the button opens the login screen's on-screen keyboard"
+else
+	fail "the login screen's on-screen keyboard does not follow its button, or opens by itself with a keyboard connected"
+fi
+if ask "Unplug your keyboard (or its USB receiver; leave the mouse), wait 2 seconds, and click the password field. Did the on-screen keyboard come up, and do its keys type into the field? Clear the field and plug the keyboard in again: did it go?"; then
+	pass "with no keyboard connected, the password field opens the on-screen keyboard"
+else
+	fail "the login screen's on-screen keyboard does not follow the keyboard being unplugged and plugged in"
+fi
 
 say "== Log in"
 say "Log in on the Pi's screen as $user now. Waiting up to 15 minutes."

@@ -83,7 +83,7 @@ class StatusMocks:
     def environment(self):
         """What the shell needs to see the stand-ins."""
         return {"DBUS_SYSTEM_BUS_ADDRESS": self.address, "MFRUIT_SHELL_HWMON": str(self.hwmon),
-                "MFRUIT_RFKILL_DEVICE": str(self.rfkill), "MFRUIT_SHELL_KEYBOARDS": str(self.keyboards)}
+                "MFRUIT_RFKILL_DEVICE": str(self.rfkill), "MFRUIT_KEYBOARDS": str(self.keyboards)}
 
     def plug_in_keyboard(self):
         (self.keyboards / "usb").touch()

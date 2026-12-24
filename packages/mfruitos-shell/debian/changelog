@@ -1,3 +1,11 @@
+mfruitos-shell (0.17) trixie; urgency=medium
+
+  * What tells the connected keyboards is built from desktop/common, which
+    the login screen (mfruitos-greeter 0.5) shares. Nothing changes in use;
+    its debug messages are now mfruit.keyboards.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 15:00:00 +1100
+
 mfruitos-shell (0.16) trixie; urgency=medium
 
   * After login the whole desktop comes in at once, out of black: the

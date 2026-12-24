@@ -87,13 +87,13 @@ private:
             qputenv("MFRUIT_SHELL_OSK_SBOUT", QFile::encodeName(dir.filePath(u"sbout"_s)));
             qputenv("MFRUIT_SHELL_OSK_SQUEEKBOARD", QFile::encodeName(squeekboard));
             qputenv("MFRUIT_SHELL_OSK_GRACE", QByteArray::number(graceMs));
-            qputenv("MFRUIT_SHELL_KEYBOARDS", QFile::encodeName(keyboards));
+            qputenv("MFRUIT_KEYBOARDS", QFile::encodeName(keyboards));
         }
         ~OnScreen()
         {
             for (const char *name : {"MFRUIT_SHELL_OSK_AUTOSTART", "MFRUIT_SHELL_OSK_SBOUT",
                                      "MFRUIT_SHELL_OSK_SQUEEKBOARD", "MFRUIT_SHELL_OSK_GRACE",
-                                     "MFRUIT_SHELL_KEYBOARDS"})
+                                     "MFRUIT_KEYBOARDS"})
                 qunsetenv(name);
         }
         void plugIn() const { write(QDir(keyboards).filePath(u"usb"_s), "a keyboard"); }

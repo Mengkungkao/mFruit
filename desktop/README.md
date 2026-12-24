@@ -7,6 +7,7 @@ The mFruit OS desktop: shell, panels, session and apps, in Qt 6 and QML.
 | [themes/MFruit](themes/MFruit/README.md) | The design tokens and components, as the QML module `MFruit` |
 | [gallery](gallery/README.md) | `mfruit-gallery`, which shows every token and component |
 | [themes/system](themes/system/README.md) | The labwc, GTK 3 and icon themes made from the tokens, for apps not written with `MFruit` |
+| `common` | C++ that more than one of these builds in: the keyboards connected, for the on-screen keyboards of the shell and the greeter |
 | [greeter](greeter/README.md) | The login screen, for greetd |
 | [session](session/README.md) | `mfruitos-session`: labwc with the mFruit OS configuration, and the shell as a systemd user service |
 | [shell](shell/README.md) | `mfruit-shell`: the desktop's own surfaces (background with the home screen, status bar, dock, search, app switcher, Control Centre, notification banners and Notification Centre), as layer-shell surfaces; the session's notification server |

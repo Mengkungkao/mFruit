@@ -1,6 +1,7 @@
 // The keyboards connected to the computer, by USB, by Bluetooth or built in,
-// as udev knows them: for the on-screen keyboard, which opens by itself only
-// when there are none. udev says when a device comes or goes; nothing is
+// as udev knows them: for the on-screen keyboards of the desktop (the shell)
+// and the login screen (the greeter), which open by themselves only when
+// there are none. udev says when a device comes or goes; nothing is
 // polled.
 //
 // A wireless mouse's USB receiver often says it is a keyboard as well, for

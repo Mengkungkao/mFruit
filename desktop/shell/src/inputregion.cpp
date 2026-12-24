@@ -38,8 +38,20 @@ void InputRegion::setRect(const QRectF &rect)
     Q_EMIT rectChanged();
 }
 
+void InputRegion::setActive(bool active)
+{
+    if (m_active == active)
+        return;
+    m_active = active;
+    apply();
+    Q_EMIT activeChanged();
+}
+
 void InputRegion::apply()
 {
-    if (m_window)
-        m_window->setMask(regionFor(m_rect));
+    if (!m_window)
+        return;
+    m_window->setFlag(Qt::WindowTransparentForInput, !m_active);
+    m_window->setMask(regionFor(m_rect));
+    m_window->update();
 }

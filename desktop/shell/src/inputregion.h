@@ -7,7 +7,10 @@
 //     InputRegion { window: dock; rect: shelf.inputRect }
 //
 // On Wayland this is the surface's input region (QWindow::setMask). An
-// empty rect takes the whole window.
+// empty rect takes the whole window; with active false the window takes no
+// input at all (Qt::WindowTransparentForInput). The compositor takes a new
+// region with the window's next frame, so the window draws one at once: the
+// change counts even when nothing on it moves.
 #pragma once
 
 #include <QObject>
@@ -22,6 +25,7 @@ class InputRegion : public QObject
     QML_ELEMENT
     Q_PROPERTY(QQuickWindow *window READ window WRITE setWindow NOTIFY windowChanged)
     Q_PROPERTY(QRectF rect READ rect WRITE setRect NOTIFY rectChanged)
+    Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged)
 
 public:
     explicit InputRegion(QObject *parent = nullptr);
@@ -30,6 +34,8 @@ public:
     void setWindow(QQuickWindow *window);
     QRectF rect() const { return m_rect; }
     void setRect(const QRectF &rect);
+    bool active() const { return m_active; }
+    void setActive(bool active);
 
     // The region for a rect: rounded out to whole pixels; none for an empty
     // rect.
@@ -38,10 +44,12 @@ public:
 Q_SIGNALS:
     void windowChanged();
     void rectChanged();
+    void activeChanged();
 
 private:
     void apply();
 
     QPointer<QQuickWindow> m_window;
     QRectF m_rect;
+    bool m_active = true;
 };

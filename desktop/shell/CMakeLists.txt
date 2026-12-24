@@ -5,7 +5,7 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.8 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.9 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -88,7 +88,7 @@ install(FILES
     "${QT_QML_OUTPUT_DIRECTORY}/MFruit/Shell/mfruitshell.qmltypes"
     DESTINATION "${module_dir}")
 
-set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml StatusBar.qml Dock.qml DockShelf.qml
+set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml StatusBar.qml Dock.qml DockFront.qml DockShelf.qml
     DockSlot.qml HomeScreen.qml
     HomeCell.qml FolderIcon.qml FolderView.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
     SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml Banners.qml BannerCard.qml
@@ -117,7 +117,7 @@ if(MFRUITOS_QML_IMPORT_PATH)
     enable_testing()
     # Every QML file but ShellWindow.qml, which alone uses the layer-shell
     # module, whose types Debian's package does not describe.
-    foreach(file Main.qml Background.qml Wallpaper.qml StatusBar.qml Dock.qml DockShelf.qml DockSlot.qml
+    foreach(file Main.qml Background.qml Wallpaper.qml StatusBar.qml Dock.qml DockFront.qml DockShelf.qml DockSlot.qml
                  HomeScreen.qml HomeCell.qml
                  FolderIcon.qml FolderView.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
                  SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml Banners.qml

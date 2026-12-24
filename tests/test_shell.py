@@ -95,7 +95,8 @@ def test_status_sources_poll_nothing():
 def test_shell_surfaces_are_layer_surfaces():
     for qml, scope, layer in (("Background.qml", "mfruit-shell-background", "BackgroundLayer"),
                               ("StatusBar.qml", "mfruit-shell-status-bar", "TopLayer"),
-                              ("Dock.qml", "mfruit-shell-dock", "TopLayer"),
+                              ("Dock.qml", "mfruit-shell-dock", "BottomLayer"),
+                              ("DockFront.qml", "mfruit-shell-dock-front", "TopLayer"),
                               ("Search.qml", "mfruit-shell-search", "OverlayLayer"),
                               ("Switcher.qml", "mfruit-shell-switcher", "OverlayLayer"),
                               ("ControlCentre.qml", "mfruit-shell-control-centre", "OverlayLayer"),
@@ -104,9 +105,16 @@ def test_shell_surfaces_are_layer_surfaces():
         text = (SHELL / qml).read_text()
         assert text.split("{", 1)[0].rstrip().endswith("ShellWindow"), qml
         assert f'scope: "{scope}"' in text and f"layer: ShellWindow.{layer}" in text, qml
-    # The status bar and the dock keep maximised apps clear of them.
+    # The status bar keeps maximised apps clear of it. The dock reserves
+    # nothing: maximised apps reach the bottom edge, over the dock on the
+    # desktop. The one in front comes over them when brought forward, and
+    # with no window showing takes no input.
     assert "exclusiveZone: height" in (SHELL / "StatusBar.qml").read_text()
-    assert "exclusiveZone: dockHeight" in (SHELL / "Dock.qml").read_text()
+    for qml in ("Dock.qml", "DockFront.qml"):
+        assert "exclusiveZone: 0" in (SHELL / qml).read_text(), qml
+    front = (SHELL / "DockFront.qml").read_text()
+    assert "front: true" in front and "Windows.showing === Windows.Maximised ? DockShelf.Hide" in front
+    assert "active: shelf.mode !== DockShelf.Rest" in front
     # Search is over everything and takes the keyboard while it shows; the
     # background takes it only on demand (renaming a folder).
     for qml in ("Search.qml", "Switcher.qml", "ControlCentre.qml", "NotificationCentre.qml"):
@@ -120,7 +128,7 @@ def test_shell_surfaces_are_layer_surfaces():
     assert "keyboard: ShellWindow.NoKeyboard" in banners and "visible: hasScreen && list.count > 0" in banners
     background = (SHELL / "Background.qml").read_text()
     assert "ShellWindow.OnDemandKeyboard" in background and "ExclusiveKeyboard" not in background
-    for qml in ("StatusBar.qml", "Dock.qml"):
+    for qml in ("StatusBar.qml", "Dock.qml", "DockFront.qml"):
         assert "keyboard:" not in (SHELL / qml).read_text(), qml
     # ShellWindow's names are LayerShellQt's values.
     window = (SHELL / "ShellWindow.qml").read_text()

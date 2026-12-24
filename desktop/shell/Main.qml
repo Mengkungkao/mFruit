@@ -1,9 +1,10 @@
 // mfruit-shell: on every screen, the background (the wallpaper, under every
-// app), the status bar along the top and the dock along the bottom, each a
-// layer-shell surface; on the first screen the home screen on the background
-// and, over everything, search, the app switcher, Control Centre,
-// Notification Centre and notification banners. Screens that come and go get
-// theirs made and removed.
+// app), the status bar along the top and the dock along the bottom, under
+// the apps and, brought forward, over them, each a layer-shell surface; on
+// the first screen the home screen on the background and, over everything,
+// search, the app switcher, Control Centre, Notification Centre and
+// notification banners. Screens that come and go get theirs made and
+// removed.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -12,7 +13,8 @@ import MFruit.Shell
 QtObject {
     id: shell
 
-    // The surfaces of one screen: its background, status bar and dock.
+    // The surfaces of one screen: its background, status bar and dock, on
+    // the desktop and in front.
     property Component perScreenComponent: Component {
         QtObject {
             id: perScreen
@@ -44,6 +46,11 @@ QtObject {
                 screen: perScreen.screen
                 visible: true
             }
+            property DockFront dockFront: DockFront {
+                screen: perScreen.screen
+                dock: perScreen.dock
+                visible: true
+            }
             property Binding bar: Binding {
                 target: shell
                 property: "barHeight"
@@ -56,6 +63,7 @@ QtObject {
             function retire() {
                 background.visible = false;
                 statusBar.visible = false;
+                dockFront.visible = false;
                 dock.visible = false;
                 destroy();
             }

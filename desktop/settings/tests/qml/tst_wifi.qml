@@ -92,8 +92,12 @@ Item {
 
         function test_turn_off_and_on() {
             mockBus.addWifiDevice();
-            mockBus.addAccessPoint("AP1", "Home", 70, psk);
+            const home = mockBus.addAccessPoint("AP1", "Home", 70, psk);
+            mockBus.addAccessPoint("AP2", "Library", 40, open);
+            mockBus.activate(mockBus.addConnection("Con1", "Home"), home);
             const page = start("wifi");
+            tryVerify(() => findChild(page, "known-Home") !== null);
+            tryCompare(find("known-Home"), "value", "Joined");
             const toggle = find("item-wifi");
             tryVerify(() => toggle.enabled);
             verify(toggle.checked);
@@ -103,6 +107,9 @@ Item {
             verify(!toggle.checked);
             tryVerify(() => !find("item-networks").visible);
             compare(view.wifi.summary, "Off");
+            // Known, but not joined while Wi-Fi is off.
+            verify(!find("currentNetwork").visible);
+            compare(find("known-Home").value, "");
             // Space, with the keyboard on it.
             toggle.forceActiveFocus();
             keyClick(Qt.Key_Space);

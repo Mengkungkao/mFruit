@@ -194,7 +194,8 @@ DetailPage {
                 objectName: "searchingRow"
 
                 visible: page.wifi.networks.count === 0
-                text: page.wifi.scanning ? "Looking for networks\u2026" : "No networks found"
+                text: page.wifi.scanning ? "Looking for networks\u2026"
+                    : page.wifi.current !== "" ? "No other networks found" : "No networks found"
                 focusPolicy: Qt.NoFocus
                 hoverEnabled: false
             }
@@ -240,7 +241,7 @@ DetailPage {
 
                 objectName: "known-" + modelData
                 text: modelData
-                value: modelData === page.wifi.current ? "Joined" : ""
+                value: page.wifi.enabled && modelData === page.wifi.current ? "Joined" : ""
                 onClicked: page.askForget(knownRow, knownRow.modelData)
                 Keys.onReturnPressed: page.askForget(knownRow, knownRow.modelData)
                 Keys.onEnterPressed: page.askForget(knownRow, knownRow.modelData)

@@ -1,3 +1,16 @@
+mfruitos-shell (0.15) trixie; urgency=medium
+
+  * The on-screen keyboard opens by itself, when a text field is pressed,
+    only with no keyboard connected (by USB, Bluetooth or built in). With one
+    connected it opens only with the status bar's Keyboard button, and then
+    stays when a text field is entered. Plugging a keyboard in hides it. A
+    mouse's USB receiver that says it is a keyboard too does not count.
+  * With no keyboard connected the on-screen keyboard is kept ready, with or
+    without a touch screen. raspi-config's Always Off still turns it off.
+  * A second click on Keyboard while it is starting no longer starts another.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 26 Dec 2026 03:00:00 +1100
+
 mfruitos-shell (0.14) trixie; urgency=medium
 
   * Alt+Tab held down moves along the windows at a steady pace, five a

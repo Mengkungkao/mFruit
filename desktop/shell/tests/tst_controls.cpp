@@ -5,12 +5,18 @@
 // wallpaper's picture kept for the session's splash. And the screen's
 // backlight for Control Centre's brightness: which one, its scale, and
 // what follows a change. The on-screen keyboard: when it can be had, what
-// starts it, and what is left when it goes. The names of the connected
-// Bluetooth devices.
+// starts it, what is left when it goes, and that it opens by itself only
+// with no keyboard connected. Which devices are keyboards. The names of the
+// connected Bluetooth devices.
+// GLib's headers first: they use "signals" as a name, which Qt's headers make
+// a keyword.
+#include <gio/gio.h>
+
 #include "appearance.h"
 #include "bluetooth.h"
 #include "brightness.h"
 #include "keyboard.h"
+#include "keyboarddevices.h"
 #include "recency.h"
 #include "rfkill.h"
 #include "splash.h"
@@ -20,6 +26,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -31,6 +38,8 @@ class TestControls : public QObject
     Q_OBJECT
 
 private:
+    QTemporaryDir m_runtime;
+
     static QByteArray themed(const QByteArray &rcxml, const QString &theme)
     {
         const std::optional<QByteArray> out = Appearance::withLabwcTheme(rcxml, theme);
@@ -58,9 +67,82 @@ private:
         write(dir.filePath(u"actual_brightness"_s), now);
     }
 
+    // An on-screen keyboard that can be had, in a folder of its own: its
+    // autostart file, a stand-in for squeekboard that notes each start, and
+    // the folder that stands for the keyboards connected.
+    struct OnScreen
+    {
+        QTemporaryDir dir;
+        QString autostart = dir.filePath(u"autostart/squeekboard.desktop"_s);
+        QString starts = dir.filePath(u"starts"_s);
+        QString keyboards = dir.filePath(u"keyboards"_s);
+
+        explicit OnScreen(int graceMs = 60000)
+        {
+            const QDir root(dir.path());
+            root.mkpath(u"autostart"_s);
+            root.mkpath(u"keyboards"_s);
+            const QString squeekboard = dir.filePath(u"squeekboard"_s);
+            write(autostart, "[Desktop Entry]\nExec=/usr/bin/sbtest");
+            write(squeekboard, "#!/bin/sh\necho started >> " + QFile::encodeName(starts));
+            QFile::setPermissions(squeekboard, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+            qputenv("MFRUIT_SHELL_OSK_AUTOSTART", QFile::encodeName(autostart));
+            qputenv("MFRUIT_SHELL_OSK_SBOUT", QFile::encodeName(dir.filePath(u"sbout"_s)));
+            qputenv("MFRUIT_SHELL_OSK_SQUEEKBOARD", QFile::encodeName(squeekboard));
+            qputenv("MFRUIT_SHELL_OSK_GRACE", QByteArray::number(graceMs));
+            qputenv("MFRUIT_SHELL_KEYBOARDS", QFile::encodeName(keyboards));
+        }
+        ~OnScreen()
+        {
+            for (const char *name : {"MFRUIT_SHELL_OSK_AUTOSTART", "MFRUIT_SHELL_OSK_SBOUT",
+                                     "MFRUIT_SHELL_OSK_SQUEEKBOARD", "MFRUIT_SHELL_OSK_GRACE",
+                                     "MFRUIT_SHELL_KEYBOARDS"})
+                qunsetenv(name);
+        }
+        void plugIn() const { write(QDir(keyboards).filePath(u"usb"_s), "a keyboard"); }
+        void unplug() const { QVERIFY(QFile::remove(QDir(keyboards).filePath(u"usb"_s))); }
+        int startCount() const
+        {
+            QFile file(starts);
+            return file.open(QIODevice::ReadOnly) ? int(file.readAll().count("started")) : 0;
+        }
+    };
+
+    // What squeekboard follows: whether it opens by itself for a text field.
+    static bool opensByItself()
+    {
+        return g_settings_get_boolean(a11y(), "screen-keyboard-enabled");
+    }
+    static void setOpensByItself(bool on)
+    {
+        g_settings_set_boolean(a11y(), "screen-keyboard-enabled", on);
+    }
+    static GSettings *a11y()
+    {
+        static GSettings *settings = g_settings_new("org.gnome.desktop.a11y.applications");
+        return settings;
+    }
+
+    // What the bus would say.
+    static void onTheBus(Keyboard &keyboard, bool there)
+    {
+        const QString owner = there ? u":1.5"_s : QString();
+        QVERIFY(QMetaObject::invokeMethod(&keyboard, "ownerChanged", Q_ARG(QString, u"sm.puri.OSK0"_s),
+                                          Q_ARG(QString, there ? QString() : u":1.5"_s), Q_ARG(QString, owner)));
+    }
+    static void shows(Keyboard &keyboard, bool visible)
+    {
+        QVERIFY(QMetaObject::invokeMethod(&keyboard, "visibleRead", Q_ARG(bool, visible)));
+    }
+
 private Q_SLOTS:
     void initTestCase()
     {
+        // Settings of the test's own, in memory: never the person's.
+        qputenv("GSETTINGS_BACKEND", "memory");
+        // Apps start as they are, not through the person's systemd.
+        QVERIFY(m_runtime.isValid());
+        qputenv("XDG_RUNTIME_DIR", QFile::encodeName(m_runtime.path()));
         // No logind here: every SetBrightness is refused.
         qputenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent/mfruit-test-bus");
         // No session bus either: no on-screen keyboard runs.
@@ -373,6 +455,165 @@ private Q_SLOTS:
                                           Q_ARG(QString, u":1.5"_s), Q_ARG(QString, QString())));
         QVERIFY(!keyboard.running());
         QVERIFY(!keyboard.visible());
+    }
+
+    void keyboardDevicesThatCount()
+    {
+        // A USB keyboard has lights for Caps Lock and the others; a mouse's
+        // receiver that says it is a keyboard too has none.
+        QVERIFY(KeyboardDevices::counts(true, "0003", "1f"));
+        QVERIFY(!KeyboardDevices::counts(true, "0003", "0"));
+        QVERIFY(KeyboardDevices::counts(true, "0003", "1 0"));
+        QVERIFY(!KeyboardDevices::counts(true, "0003", QByteArray()));
+        // Bluetooth, and one built in: as udev says.
+        QVERIFY(KeyboardDevices::counts(true, "0005", "0"));
+        QVERIFY(KeyboardDevices::counts(true, "0011", "0"));
+        // Not a keyboard to udev: volume keys, a TV's remote over HDMI.
+        QVERIFY(!KeyboardDevices::counts(false, "0003", "1f"));
+        QVERIFY(!KeyboardDevices::counts(false, "0005", "0"));
+    }
+
+    void keyboardDevicesFollowed()
+    {
+        OnScreen files;
+        KeyboardDevices devices;
+        QVERIFY(!devices.connected());
+        QSignalSpy changed(&devices, &KeyboardDevices::connectedChanged);
+        files.plugIn();
+        QTRY_VERIFY_WITH_TIMEOUT(devices.connected(), 2000);
+        files.unplug();
+        QTRY_VERIFY_WITH_TIMEOUT(!devices.connected(), 2000);
+        QCOMPARE(changed.count(), 2);
+    }
+
+    void keyboardOpensByItselfOnlyWithNoneConnected()
+    {
+        OnScreen files;
+        files.plugIn();
+        setOpensByItself(true);
+        Keyboard keyboard;
+        QVERIFY(!opensByItself());
+        files.unplug();
+        QTRY_VERIFY_WITH_TIMEOUT(opensByItself(), 2000);
+        files.plugIn();
+        QTRY_VERIFY_WITH_TIMEOUT(!opensByItself(), 2000);
+    }
+
+    void keyboardOffLeavesTheSettingAlone()
+    {
+        OnScreen files;
+        files.plugIn();
+        // raspi-config's Always Off.
+        QVERIFY(QFile::remove(files.autostart));
+        setOpensByItself(true);
+        Keyboard keyboard;
+        QVERIFY(!keyboard.available());
+        QTest::qWait(50);
+        QVERIFY(opensByItself());
+        // Turned on again: the rule holds from then.
+        write(files.autostart, "[Desktop Entry]\nExec=/usr/bin/sbout");
+        QTRY_VERIFY_WITH_TIMEOUT(!opensByItself(), 2000);
+    }
+
+    void keyboardFromTheButtonStaysForTextFields()
+    {
+        // squeekboard forgets the button when a text field is entered or
+        // left, and then goes by the setting: on for as long as the one the
+        // button opened shows.
+        OnScreen files;
+        files.plugIn();
+        Keyboard keyboard;
+        onTheBus(keyboard, true);
+        QVERIFY(!opensByItself());
+        keyboard.toggle();
+        QVERIFY(opensByItself());
+        shows(keyboard, true);
+        // With no bus the call is refused, but it shows: that is what counts.
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"the keyboard refused"_s));
+        QTest::qWait(50);
+        QVERIFY(opensByItself());
+        // Gone, by the button or because the text field was left.
+        shows(keyboard, false);
+        QVERIFY(!opensByItself());
+    }
+
+    void keyboardRefusedIsForgotten()
+    {
+        // There is no bus here, so showing it fails.
+        OnScreen files;
+        files.plugIn();
+        Keyboard keyboard;
+        onTheBus(keyboard, true);
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"the keyboard refused"_s));
+        keyboard.toggle();
+        QTRY_VERIFY_WITH_TIMEOUT(!opensByItself(), 2000);
+    }
+
+    void keyboardPluggedInHidesTheButtons()
+    {
+        OnScreen files;
+        Keyboard keyboard;
+        onTheBus(keyboard, true);
+        // With no bus each call is refused, which the log says: one for
+        // showing it, one for hiding it (the test fails without them).
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"the keyboard refused"_s));
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"the keyboard refused"_s));
+        keyboard.toggle();
+        shows(keyboard, true);
+        files.plugIn();
+        QTest::qWait(500);
+        shows(keyboard, false);
+        QVERIFY(!opensByItself());
+    }
+
+    void keyboardPluggedInLeavesTheRestToTheSetting()
+    {
+        // One that opened by itself goes with the setting. Told to hide, it
+        // would not come back for the same text field once unplugged.
+        QTest::failOnWarning(QRegularExpression(u"the keyboard refused"_s));
+        OnScreen files;
+        Keyboard keyboard;
+        onTheBus(keyboard, true);
+        shows(keyboard, true);
+        files.plugIn();
+        QTRY_VERIFY_WITH_TIMEOUT(!opensByItself(), 2000);
+        QTest::qWait(50);
+    }
+
+    void keyboardReadyWhenNoneIsConnected()
+    {
+        // raspi-config's own check starts it only with a touch screen: with
+        // no keyboard connected, the shell does, after the session's time to.
+        OnScreen files(100);
+        Keyboard keyboard;
+        QCOMPARE(files.startCount(), 0);
+        QTRY_COMPARE_WITH_TIMEOUT(files.startCount(), 1, 5000);
+        // It is on its way: the button does not start another.
+        keyboard.toggle();
+        keyboard.toggle();
+        QTest::qWait(300);
+        QCOMPARE(files.startCount(), 1);
+    }
+
+    void keyboardNotStartedWithOneConnected()
+    {
+        OnScreen files(100);
+        files.plugIn();
+        Keyboard keyboard;
+        QTest::qWait(400);
+        QCOMPARE(files.startCount(), 0);
+        // Unplugged: ready for the next text field.
+        files.unplug();
+        QTRY_COMPARE_WITH_TIMEOUT(files.startCount(), 1, 5000);
+    }
+
+    void keyboardAlreadyRunningIsNotStarted()
+    {
+        OnScreen files(100);
+        Keyboard keyboard;
+        onTheBus(keyboard, true);
+        QTest::qWait(400);
+        QCOMPARE(files.startCount(), 0);
     }
 
     void bluetoothDeviceNames()

@@ -5,13 +5,15 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.14 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.15 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse)
-# GSettings, for Dark Mode.
+# GSettings, for Dark Mode and the on-screen keyboard.
 pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
+# udev, for the keyboards connected.
+pkg_check_modules(UDEV REQUIRED IMPORTED_TARGET libudev)
 qt_standard_project_setup(REQUIRES 6.8)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -39,6 +41,7 @@ set(shell_sources
     src/appearance.h src/appearance.cpp
     src/brightness.h src/brightness.cpp
     src/keyboard.h src/keyboard.cpp
+    src/keyboarddevices.h src/keyboarddevices.cpp
     src/bluetooth.h src/bluetooth.cpp
     src/sessioncontrol.h src/sessioncontrol.cpp
     src/rfkill.h src/rfkill.cpp
@@ -81,7 +84,8 @@ target_compile_options(mfruitshell PRIVATE -Wall -Wextra)
 target_compile_definitions(mfruitshell PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING
     MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}")
 target_link_libraries(mfruitshell PRIVATE
-    Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus Qt6::WaylandClient PkgConfig::PULSE PkgConfig::GIO)
+    Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus Qt6::WaylandClient PkgConfig::PULSE PkgConfig::GIO
+    PkgConfig::UDEV)
 
 set(module_dir "${MFRUITOS_QML_DIR}/MFruit/Shell")
 install(TARGETS mfruitshell LIBRARY DESTINATION "${module_dir}")
@@ -112,7 +116,8 @@ if(BUILD_TESTING)
         qt_add_executable(tst_${name} tests/tst_${name}.cpp ${shell_sources})
         target_include_directories(tst_${name} PRIVATE src)
         target_compile_definitions(tst_${name} PRIVATE MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}")
-        target_link_libraries(tst_${name} PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::DBus Qt6::Test PkgConfig::GIO)
+        target_link_libraries(tst_${name} PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::DBus Qt6::Test PkgConfig::GIO
+            PkgConfig::UDEV)
         add_test(NAME ${name} COMMAND tst_${name})
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     endforeach()

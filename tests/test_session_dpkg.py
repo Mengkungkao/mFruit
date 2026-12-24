@@ -38,6 +38,7 @@ REPO = Path(__file__).resolve().parent.parent
 OUT = Path(os.environ.get("MFRUITOS_TEST_OUT", "/tmp/session-test")) / "session"
 WINDOW_PROBE = REPO / "tests" / "qml" / "window-probe.qml"
 ICON_PROBE = REPO / "tests" / "qml" / "icon-probe.qml"
+TEXT_FIELD = REPO / "tests" / "gtk" / "text-field.py"
 PACKAGES = ["mfruitos-greeter", "mfruitos-session", "mfruitos-shell", "mfruitos-desktop-theme", "mfruitos-theme"]
 PERSON = "mfruit-test"
 # The colours of the MFruit tokens (light) that the pictures should show.
@@ -1087,9 +1088,9 @@ def test_control_centre_unblocks_bluetooth_first(session, status, shell, app):
         close_control_centre(session, log_path, start)
 
 
-def gsetting(session, key):
+def gsetting(session, key, schema="org.gnome.desktop.interface"):
     entry, runtime, display = session
-    done = as_person(entry, runtime, display, "gsettings", "get", "org.gnome.desktop.interface", key)
+    done = as_person(entry, runtime, display, "gsettings", "get", schema, key)
     assert done.returncode == 0, done.stderr
     return done.stdout.strip()
 
@@ -1287,6 +1288,13 @@ def test_front_app_name(session, shell, app):
     grim(runtime, display, OUT / "status-bar.png")
 
 
+def keyboard_visible(session):
+    """What squeekboard says on the bus: "b true" or "b false"; nothing when
+    it does not run."""
+    return as_person(*session, "busctl", "--user", "get-property", "sm.puri.OSK0", "/sm/puri/OSK0", "sm.puri.OSK0",
+                     "Visible").stdout.strip()
+
+
 def test_keyboard_button_shows_squeekboard(session, shell, app):
     """The status bar's Keyboard button starts Raspberry Pi's on-screen
     keyboard, squeekboard, and shows it; a second click hides it. The button
@@ -1303,14 +1311,76 @@ def test_keyboard_button_shows_squeekboard(session, shell, app):
         said = [line for line in since(log_path, start).splitlines()
                 if re.search(r"squeekboard|keyboard:|Gtk|GLib|wayland", line, re.I)]
         pytest.skip("squeekboard did not show on the headless screen: " + " | ".join(said[-8:]))
-    visible = as_person(entry, runtime, display, "busctl", "--user", "get-property", "sm.puri.OSK0", "/sm/puri/OSK0",
-                        "sm.puri.OSK0", "Visible")
-    assert visible.stdout.strip() == "b true", (visible.stdout, visible.stderr)
+    assert keyboard_visible(session) == "b true"
     time.sleep(1)
     grim(runtime, display, OUT / "keyboard.png")
     mark = len(log_path.read_text(errors="replace"))
     click_at(session, middle(items, "keyboardButton"), height // 2)
     wait_in_log(log_path, mark, "keyboard: hidden")
+
+
+def test_keyboard_opens_by_itself_only_with_none_connected(session, status, shell, app):
+    """With a keyboard connected (the stand-in's), a text field that is
+    clicked does not bring up squeekboard, and one that the status bar's
+    button brought up stays for the text field. Unplugged, the text field
+    brings it up; plugged in again, it goes. squeekboard follows GNOME's
+    screen-keyboard-enabled, which the shell sets."""
+    entry, runtime, display = session
+    _, log_path = shell
+    size = lambda: len(log_path.read_text(errors="replace"))  # noqa: E731
+    opens_by_itself = lambda: gsetting(session, "screen-keyboard-enabled",  # noqa: E731
+                                       "org.gnome.desktop.a11y.applications")
+    assert wait_for(lambda: opens_by_itself() == "false", 5), opens_by_itself()
+    # Running, but not shown: the button starts it, if no test before did.
+    if keyboard_visible(session) != "b false":
+        items, height = bar_items(log_path)
+        start = size()
+        click_at(session, middle(items, "keyboardButton"), height // 2)
+        wait_in_log(log_path, start, "keyboard: shown", 20)
+        click_at(session, middle(items, "keyboardButton"), height // 2)
+        wait_in_log(log_path, start, "keyboard: hidden")
+    field_log = OUT / "text-field.log"
+    log = open(field_log, "w")
+    field = as_user(entry, runtime, ["python3", "-I", str(TEXT_FIELD)],
+                    {"WAYLAND_DISPLAY": display, "GDK_BACKEND": "wayland", **session_bus_environment(runtime)}, log)
+    try:
+        assert wait_for(lambda: "FIELD shown" in field_log.read_text(errors="replace"), 20), field_log.read_text()
+        time.sleep(1)
+        click_at(session, 640, 400)
+        time.sleep(2)
+        assert keyboard_visible(session) == "b false"
+        start = size()
+        status.unplug_keyboard()
+        wait_in_log(log_path, start, "keyboard: opens by itself")
+        assert wait_for(lambda: opens_by_itself() == "true", 5), opens_by_itself()
+        by_itself = wait_for(lambda: "keyboard: shown" in since(log_path, start), 10)
+        if by_itself:
+            time.sleep(1)
+            grim(runtime, display, OUT / "keyboard-text-field.png")
+        start = size()
+        status.plug_in_keyboard()
+        wait_in_log(log_path, start, "keyboard: opens with the button only")
+        assert wait_for(lambda: opens_by_itself() == "false", 5), opens_by_itself()
+        assert wait_for(lambda: keyboard_visible(session) == "b false", 5)
+        if not by_itself:
+            pytest.skip("the text field did not reach squeekboard on the headless screen: "
+                        + field_log.read_text(errors="replace")[-600:])
+        # From the button: it stays when the text field is entered.
+        items, height = bar_items(log_path)
+        start = size()
+        click_at(session, middle(items, "keyboardButton"), height // 2)
+        wait_in_log(log_path, start, "keyboard: shown")
+        assert opens_by_itself() == "true"
+        click_at(session, 640, 200)
+        time.sleep(2)
+        assert keyboard_visible(session) == "b true"
+        click_at(session, middle(items, "keyboardButton"), height // 2)
+        wait_in_log(log_path, start, "keyboard: hidden")
+        assert wait_for(lambda: opens_by_itself() == "false", 5), opens_by_itself()
+    finally:
+        status.plug_in_keyboard()
+        stop(field)
+        log.close()
 
 
 def wlr_randr(session, *args):

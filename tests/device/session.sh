@@ -311,6 +311,21 @@ if on_pi test -e /etc/xdg/autostart/squeekboard.desktop; then
 	else
 		fail "the Keyboard button does not show and hide the on-screen keyboard"
 	fi
+	if ask "With your keyboard plugged in: open Chromium and click in its address bar, then in a page's search box. Did the on-screen keyboard stay away both times?"; then
+		pass "with a keyboard connected, a text field does not open the on-screen keyboard"
+	else
+		fail "the on-screen keyboard opened by itself with a keyboard connected"
+	fi
+	if ask "Click the keyboard icon, then click in Chromium's address bar and type two letters on the on-screen keyboard. Did it stay, and did the letters appear? Click the keyboard icon again: did it go?"; then
+		pass "the on-screen keyboard from the button stays for a text field, and types"
+	else
+		fail "the on-screen keyboard from the button does not stay for a text field, or does not type"
+	fi
+	if ask "Unplug your keyboard (or its USB receiver; leave the mouse), wait 2 seconds, and click in Chromium's address bar. Did the on-screen keyboard come up by itself? Plug the keyboard in again: did it go?"; then
+		pass "with no keyboard connected, a text field opens the on-screen keyboard"
+	else
+		fail "the on-screen keyboard does not follow the keyboard being unplugged and plugged in"
+	fi
 elif ask "There is no on-screen keyboard file (raspi-config's Onscreen Keyboard option is off). Is there NO keyboard icon in the status bar?"; then
 	pass "with the on-screen keyboard off, the status bar shows no keyboard button"
 else
@@ -335,6 +350,11 @@ if on_pi test -e /etc/xdg/autostart/squeekboard.desktop; then
 		pass "the shell logged: keyboard: shown"
 	else
 		fail "the shell did not log \"keyboard: shown\""
+	fi
+	if grep -qF 'keyboard: opens by itself' "$out/status-bar-journal.txt"; then
+		pass "the shell saw the keyboard unplugged"
+	else
+		fail "the shell did not log \"keyboard: opens by itself\""
 	fi
 fi
 on_pi systemctl --user unset-environment QT_LOGGING_RULES >>"$log" 2>&1 || true

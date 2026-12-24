@@ -4,8 +4,10 @@ Priority: optional
 Maintainer: Mengkungkao <mengkungkao@gmail.com>
 Build-Depends: debhelper-compat (= 13),
                cmake,
+               gsettings-desktop-schemas,
                libglib2.0-dev,
                libpulse-dev,
+               libudev-dev,
                libwayland-dev,
                pkgconf,
                qml6-module-org-kde-layershell,

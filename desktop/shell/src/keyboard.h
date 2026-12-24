@@ -8,14 +8,25 @@
 // (Raspberry Pi's sbout, which picks the screen) and shows it once it is on
 // the bus. Nothing is polled: the bus says when it comes and goes, and the
 // autostart file's folder is watched.
+//
+// It opens by itself, when a text field is pressed, only with no keyboard
+// connected (KeyboardDevices). squeekboard goes by the setting
+// org.gnome.desktop.a11y.applications screen-keyboard-enabled, which this
+// sets: off while a keyboard is connected, on while none is, and on too for
+// as long as the one the button opened shows, because squeekboard forgets the
+// button once a text field is entered or left. With no keyboard connected it
+// is started, not shown, if the session did not (raspi-config's Autodetect
+// starts it only for a touch screen).
 #pragma once
 
 #include <QObject>
 #include <QStringList>
 #include <QtQml/qqmlregistration.h>
 
+class KeyboardDevices;
 class QDBusServiceWatcher;
 class QFileSystemWatcher;
+class QTimer;
 
 class Keyboard : public QObject
 {
@@ -31,6 +42,7 @@ class Keyboard : public QObject
 
 public:
     explicit Keyboard(QObject *parent = nullptr);
+    ~Keyboard() override;
 
     bool available() const { return m_available; }
     bool running() const { return m_running; }
@@ -56,16 +68,33 @@ private Q_SLOTS:
 private:
     void readVisible();
     void setVisible(bool visible);
-    void start();
+    void refused(const QString &why);
+    // Starts it, to show it once it is on the bus or only to have it ready.
+    void start(bool show);
+    void keyboardsChanged();
+    // Has it ready for a text field, when no keyboard is connected.
+    void getReady();
+    // The button asked for it, or that is over.
+    void setAsked(bool asked);
+    void applyRule();
 
     QString m_autostart;
     QString m_sbout;
     QString m_squeekboard;
     QDBusServiceWatcher *m_watcher;
     QFileSystemWatcher *m_files;
+    KeyboardDevices *m_devices;
+    // At first, the session's own start of it has this long.
+    QTimer *m_grace;
+    // Set from its start until it is on the bus, or too long has passed.
+    QTimer *m_starting;
+    // GSettings, null without the schema.
+    void *m_settings = nullptr;
     bool m_available = false;
     bool m_running = false;
     bool m_visible = false;
-    // Started from the button: show it once it is on the bus.
+    // Asked for with the button: from the press until it hides.
+    bool m_asked = false;
+    // The button was pressed before it ran: show it once it is on the bus.
     bool m_showWhenRunning = false;
 };

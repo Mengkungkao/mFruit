@@ -64,7 +64,7 @@ and the first screen gets, over everything:
 | `tests/tst_apps.cpp` | The C++ test: desktop files, `Exec` lines, how windows find their app |
 | `tests/tst_home.cpp` | The C++ test of the home screen's layout (pages, folders, the saved file) and of search's matching |
 | `tests/tst_notifications.cpp` | The C++ test of the notification server: what it says it takes, banner times, replacing, closing and the reasons, actions, Do Not Disturb, pictures (off the bus: the session test sends from `notify-send`) |
-| `tests/tst_controls.cpp` | The C++ test of what Control Centre changes: Dark Mode in GSettings and labwc's `rc.xml`, the backlight it picks and the brightness it asks logind for, the switcher's order of windows |
+| `tests/tst_controls.cpp` | The C++ test of what Control Centre changes: Dark Mode in GSettings and labwc's `rc.xml`, the backlight it picks and the brightness it asks logind for, the switcher's order of windows; and of the on-screen keyboard: when it opens by itself, and which devices count as keyboards |
 | `tests/tst_qml.cpp`, `tests/qml/` | Qt Quick Test: the home screen, search, the switcher, Control Centre and Notification Centre, driven with taps, drags, the wheel and keys |
 | `shell.conf` | The dock's pinned apps, installed as `/etc/xdg/mfruitos/shell.conf` |
 | `home.json` | The home screen's starting folders, installed as `/etc/xdg/mfruitos/home.json` |
@@ -252,7 +252,7 @@ icons. On the right, in order:
 |---|---|---|
 | A crossed-out bell | Do Not Disturb is on | — |
 | Search | | Opens search, as the Super key does |
-| Keyboard | Only when Raspberry Pi's on-screen keyboard (`squeekboard`) is installed and `raspi-config`'s Onscreen Keyboard option is on (`/etc/xdg/autostart/squeekboard.desktop`); lit while it shows | Shows or hides it (`sm.puri.OSK0`'s `SetVisible` on the session bus), and starts it first if it isn't running (`sbout`, in a systemd scope of its own) |
+| Keyboard | Only when Raspberry Pi's on-screen keyboard (`squeekboard`) is installed and `raspi-config`'s Onscreen Keyboard option is on (`/etc/xdg/autostart/squeekboard.desktop`); lit while it shows | Shows or hides it (`sm.puri.OSK0`'s `SetVisible` on the session bus), and starts it first if it isn't running (`sbout`, in a systemd scope of its own). See [The on-screen keyboard](#the-on-screen-keyboard) |
 | Wi-Fi | Its signal, faint when Wi-Fi is off or not connected; the wired glyph on Ethernet | The Wi-Fi menu: Wi-Fi on or off, and the network in use (or Ethernet, connected) |
 | Bluetooth | Faint when it is off | The Bluetooth menu: Bluetooth on or off, and the devices connected |
 | Sound | The volume, crossed out when muted | The Sound menu: the volume slider and Mute |
@@ -275,6 +275,34 @@ Control Centre or Notification Centre. The bar stays within reach under
 Control Centre and Notification Centre, so the clock opens Notification
 Centre straight from Control Centre, and the Control Centre button the
 other way.
+
+### The on-screen keyboard
+
+| Keyboard connected | A text field is pressed | The Keyboard button |
+|---|---|---|
+| Yes | Nothing opens | Opens it. It stays when a text field is entered, and goes with the button or when the text field is left |
+| No | It opens by itself, and goes when the text field is left | Opens and hides it |
+
+Plugging a keyboard in hides one that shows. With `raspi-config`'s Onscreen
+Keyboard option at Always Off there is none, and no button.
+
+squeekboard itself decides when a text field brings it up, by GNOME's
+`org.gnome.desktop.a11y.applications screen-keyboard-enabled`. The shell
+keeps that setting at the rule above. It is on, too, while the keyboard the
+button opened shows, because squeekboard forgets the button as soon as a
+text field is entered or left. With no keyboard connected the shell also
+starts squeekboard, unseen, five seconds after login if the session has not:
+`raspi-config`'s Autodetect starts it only for a touch screen.
+
+A keyboard is an input device that udev calls one (`ID_INPUT_KEYBOARD`). A
+USB one must have lights for Caps Lock and the others as well, which the
+extra "keyboard" of a mouse's USB receiver does not have. So:
+
+- a wireless keyboard's USB receiver counts for as long as it is plugged in,
+  even with the keyboard switched off, because it does not say;
+- a USB keyboard with no such lights at all does not count;
+- an X11 app, such as Thonny or Command, does not tell anyone when a text
+  field is pressed: for those, use the button.
 
 ## Control Centre
 
@@ -347,7 +375,7 @@ actions, bodies (plain text), pictures and persistence:
 | `ShellService` | `toggleSearchRequested()`, `switchRequested(step)`, `toggleSwitcherRequested()`, `toggleControlCentreRequested()`, `toggleNotificationsRequested()`, when something calls `ToggleSearch`, `NextWindow` or `PreviousWindow`, `ToggleSwitcher`, `ToggleControlCentre`, `ToggleNotifications`; `altHeld()` | `org.mfruitos.Shell` at `/org/mfruitos/Shell` on the session bus |
 | `Appearance` | `dark`; `setDark` | GNOME's `org.gnome.desktop.interface` in GSettings, watched for changes; writes labwc's theme too |
 | `SessionControl` | `canLogOut`, `canReboot`, `canPowerOff`; `logOut`, `reboot`, `powerOff` | labwc (`$LABWC_PID`) and systemd-logind |
-| `Keyboard` | `available` (squeekboard is installed and its autostart file is there), `running`, `visible`; `toggle` | `sm.puri.OSK0` at `/sm/puri/OSK0` on the session bus (its owner watched, its `Visible` followed); the autostart folder, watched for changes |
+| `Keyboard` | `available` (squeekboard is installed and its autostart file is there), `running`, `visible`; `toggle` | `sm.puri.OSK0` at `/sm/puri/OSK0` on the session bus (its owner watched, its `Visible` followed); the autostart folder, watched for changes; the keyboards connected, from udev and its events (`KeyboardDevices`); sets GNOME's `screen-keyboard-enabled` in GSettings |
 | `Notifications` | The notifications, newest first, `count`, `unread`, `doNotDisturb`, and `banners`, the ones showing as banners; `dismiss`, `hideBanner`, `invoke`, `clear`, `markRead` | `org.freedesktop.Notifications` at `/org/freedesktop/Notifications` on the session bus |
 
 Nothing is polled. Each value follows the D-Bus `PropertiesChanged` signals

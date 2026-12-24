@@ -281,7 +281,7 @@ def test_apps_start_in_scopes_of_their_own():
 def test_package_builds_the_shell_with_cmake():
     control = (PACKAGE / "debian" / "control").read_text()
     assert "Architecture: any" in control and "${shlibs:Depends}" in control
-    for build in ("cmake", "libglib2.0-dev", "libpulse-dev", "qt6-base-dev", "qt6-declarative-dev", "qt6-wayland-dev",
+    for build in ("cmake", "gsettings-desktop-schemas", "libglib2.0-dev", "libpulse-dev", "libudev-dev", "qt6-base-dev", "qt6-declarative-dev", "qt6-wayland-dev",
                   "qt6-wayland-dev-tools", "qml6-module-org-kde-layershell", "qml6-module-qttest"):
         assert re.search(rf"^\s+{re.escape(build)},?$", control.split("\n\n", 1)[0], re.M), build
     rules = (PACKAGE / "debian" / "rules").read_text()

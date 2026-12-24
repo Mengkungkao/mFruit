@@ -385,7 +385,10 @@ def x_display(pid):
     first X11 app: the X socket among its open files."""
     sockets = set()
     for fd in Path(f"/proc/{pid}/fd").iterdir():
-        found = re.fullmatch(r"socket:\[(\d+)\]", os.readlink(fd))
+        try:
+            found = re.fullmatch(r"socket:\[(\d+)\]", os.readlink(fd))
+        except FileNotFoundError:
+            continue  # closed since
         if found:
             sockets.add(found.group(1))
     for line in Path("/proc/net/unix").read_text().splitlines()[1:]:

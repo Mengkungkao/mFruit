@@ -1,0 +1,13 @@
+// An administrator (a member of the group sudo, as polkit's own default
+// rules name administrators) logged in at the screen changes mFruit OS's
+// system settings without typing a password, as Raspberry Pi OS lets them
+// change the network (org.freedesktop.NetworkManager.rules) and as the
+// first user's sudo needs none. Anyone else, and an administrator logged in
+// from elsewhere (over SSH), is asked for an administrator's password, as
+// org.mfruitos.system1.policy says.
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("org.mfruitos.system1.") == 0 &&
+        subject.local && subject.active && subject.isInGroup("sudo")) {
+        return polkit.Result.YES;
+    }
+});

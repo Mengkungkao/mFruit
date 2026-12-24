@@ -298,7 +298,10 @@ def test_package_builds_the_shell_with_cmake():
     rules = (PACKAGE / "debian" / "rules").read_text()
     assert "--buildsystem=cmake --sourcedirectory=shell" in rules
     assert not (PACKAGE / "Makefile").exists()
-    # The shell's QML needs the MFruit glyphs this version of the theme adds.
+    # The shell's QML needs what mfruitos-theme 0.6 added (AppIcon's letter
+    # for an app with no picture): it depends on that version, or a later
+    # one the theme's changelog has.
     changelog = (REPO / "packages" / "mfruitos-theme" / "debian" / "changelog").read_text()
-    theme = re.match(r"mfruitos-theme \(([^)]+)\)", changelog).group(1)
-    assert f"mfruitos-theme (>= {theme})" in control
+    versions = re.findall(r"^mfruitos-theme \(([^)]+)\)", changelog, re.M)
+    needed = re.search(r"mfruitos-theme \(>= ([^)]+)\)", control).group(1)
+    assert needed in versions and versions.index(needed) <= versions.index("0.6"), needed

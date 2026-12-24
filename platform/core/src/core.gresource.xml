@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The interface files of platform/dbus/, compiled into mfruitos-core:
+     the service serves exactly these. -->
+<gresources>
+  <gresource prefix="/org/mfruitos/core">
+    <file>org.mfruitos.Core1.Apps.xml</file>
+    <file>org.mfruitos.Core1.Settings.xml</file>
+  </gresource>
+</gresources>

@@ -1,0 +1,759 @@
+"""mfruitos-system (platform/system): org.mfruitos.System1 on the system bus.
+
+The service is C, on GLib and GIO. It is built here with CMake as the
+package builds it, and its unit tests (platform/system/tests/: running
+raspi-config, the settings, the time zone, RestartNeeded, the interfaces
+compiled in) run with ctest. Then it runs on a private bus that stands for
+the system bus, started by D-Bus activation on the first call, as on a Pi,
+and is driven with busctl and GDBus. Stand-ins take the place of what it
+calls: raspi-config (platform/system/tests/raspi-config.sh), and polkit and
+systemd-logind (fakepolkit.py), so the tests see whom it asks, what it does
+with polkit's answer, and what it changes.
+
+The task's check, a non-admin user gets a password prompt and an admin
+succeeds, needs the real polkit and two users: tests/test_system_dpkg.py
+runs it in the session test's container, and tests/device/system.sh on a
+Pi.
+
+Needs CMake, a C compiler and GLib's headers (libglib2.0-dev) to build it,
+Python's GObject bindings (python3-gi), dbus-daemon, and busctl (systemd's
+package). $MFRUITOS_SYSTEM_BUILD names a build folder to test instead of
+building one (a build with sanitizers, say).
+"""
+
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import textwrap
+import time
+import xml.etree.ElementTree as ElementTree
+from pathlib import Path
+
+import pytest
+
+gi = pytest.importorskip("gi")
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib  # noqa: E402
+
+REPO = Path(__file__).resolve().parent.parent
+SYSTEM = REPO / "platform" / "system"
+DBUS = REPO / "platform" / "dbus"
+PACKAGE = REPO / "packages" / "mfruitos-system"
+
+NAME = "org.mfruitos.System1"
+PATH = "/org/mfruitos/System1"
+SETTINGS = "org.mfruitos.System1.Settings"
+POWER = "org.mfruitos.System1.Power"
+PI_ACTION = "org.mfruitos.system1.raspberry-pi"
+
+INVALID = "org.freedesktop.DBus.Error.InvalidArgs"
+DENIED = "org.freedesktop.DBus.Error.AccessDenied"
+INTERACTIVE = "org.freedesktop.DBus.Error.InteractiveAuthorizationRequired"
+FAILED = "org.freedesktop.DBus.Error.Failed"
+
+needs_busctl = pytest.mark.skipif(shutil.which("busctl") is None, reason="needs busctl (systemd)")
+
+
+def write(path, text):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(textwrap.dedent(text).lstrip())
+    return path
+
+
+# The build ----------------------------------------------------------------------
+
+@pytest.fixture(scope="session")
+def build(tmp_path_factory):
+    """A build folder of platform/system, with mfruitos-system and the unit
+    tests in it."""
+    given = os.environ.get("MFRUITOS_SYSTEM_BUILD")
+    if given:
+        return Path(given)
+    if shutil.which("cmake") is None:
+        pytest.skip("needs cmake")
+    folder = tmp_path_factory.mktemp("system-build")
+    configure = subprocess.run(["cmake", "-S", str(SYSTEM), "-B", str(folder), "-DCMAKE_BUILD_TYPE=RelWithDebInfo"],
+                               capture_output=True, text=True)
+    assert configure.returncode == 0, configure.stdout + configure.stderr
+    built = subprocess.run(["cmake", "--build", str(folder), "-j", str(os.cpu_count() or 2)], capture_output=True,
+                           text=True)
+    output = built.stdout + built.stderr
+    assert built.returncode == 0, output
+    # It builds with -Wall -Wextra and no warnings.
+    assert "warning:" not in output, output
+    return folder
+
+
+@pytest.fixture(scope="session")
+def program(build):
+    return build / "mfruitos-system"
+
+
+def test_unit_tests_pass(build):
+    result = subprocess.run(["ctest", "--test-dir", str(build), "--output-on-failure"], capture_output=True,
+                            text=True, timeout=300)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "100% tests passed" in result.stdout
+    for name in ("raspi", "settings", "timezone", "restart", "service"):
+        assert f" {name} " in result.stdout, name
+
+
+def test_every_source_file_is_built():
+    cmake = (SYSTEM / "CMakeLists.txt").read_text()
+    listed = set(re.findall(r"\bsrc/(\w+\.[ch])\b", cmake))
+    assert listed | {"main.c"} == {p.name for p in (SYSTEM / "src").glob("*.[ch]")}
+    tests = re.search(r"foreach\(name ([^)]*)\)", cmake).group(1).split()
+    assert sorted(f"test-{t}.c" for t in tests) == sorted(p.name for p in (SYSTEM / "tests").glob("test-*.c"))
+
+
+def test_version_is_the_packages(program):
+    cmake = (SYSTEM / "CMakeLists.txt").read_text()
+    version = re.search(r"project\(mfruitos-system VERSION (\S+) ", cmake).group(1)
+    changelog = (PACKAGE / "debian" / "changelog").read_text().splitlines()[0]
+    assert changelog.startswith(f"mfruitos-system ({version}) "), changelog
+    result = subprocess.run([str(program), "--version"], capture_output=True, text=True, timeout=10)
+    assert result.stdout == f"mfruitos-system {version}\n"
+
+
+# The interface, bus, unit and polkit files ------------------------------------------------
+
+def interfaces():
+    infos = {}
+    for name in (SETTINGS, POWER):
+        node = Gio.DBusNodeInfo.new_for_xml((DBUS / f"{name}.xml").read_text())
+        infos[name] = node.lookup_interface(name)
+        assert infos[name] is not None, name
+    return infos
+
+
+def test_interface_files_name_their_interfaces():
+    infos = interfaces()
+    assert sorted(m.name for m in infos[SETTINGS].methods) == ["Get", "GetAll", "ListTimezones", "Set"]
+    assert sorted(s.name for s in infos[SETTINGS].signals) == ["Changed"]
+    assert sorted(m.name for m in infos[POWER].methods) == ["PowerOff", "Reboot"]
+    assert [(p.name, p.signature) for p in infos[POWER].properties] == [("RestartNeeded", "as")]
+    # The settings the file describes are the service's.
+    text = (DBUS / f"{SETTINGS}.xml").read_text()
+    for setting in ("hostname", "timezone", "i2c", "spi", "serial", "camera", "ssh", "vnc", "wifiCountry"):
+        assert re.search(rf"^    {setting} +[bs] ", text, re.M), setting
+
+
+def test_activation_bus_policy_and_unit_files():
+    activation = GLib.KeyFile()
+    activation.load_from_file(str(SYSTEM / "org.mfruitos.System1.service"), GLib.KeyFileFlags.NONE)
+    assert activation.get_string("D-BUS Service", "Name") == NAME
+    assert activation.get_string("D-BUS Service", "Exec") == "/usr/libexec/mfruitos-system"
+    # A system bus service needs a user to run as, and its unit.
+    assert activation.get_string("D-BUS Service", "User") == "root"
+    assert activation.get_string("D-BUS Service", "SystemdService") == "mfruitos-system.service"
+
+    # Without a policy, it could not own its name on the system bus: root
+    # may, and anyone may call it.
+    policy = ElementTree.parse(SYSTEM / "org.mfruitos.System1.conf").getroot()
+    rules = {(p.get("user") or p.get("context")): [(a.tag, dict(a.attrib)) for a in p] for p in policy}
+    assert ("allow", {"own": NAME}) in rules["root"]
+    assert rules["default"] == [("allow", {"send_destination": NAME})]
+    assert not any("own" in attributes for _, attributes in rules["default"])
+
+    unit = (SYSTEM / "mfruitos-system.service").read_text()
+    for line in ("Type=dbus", f"BusName={NAME}", "ExecStart=/usr/libexec/mfruitos-system",
+                 "RuntimeDirectory=mfruitos-system", "RuntimeDirectoryPreserve=yes"):
+        assert f"\n{line}\n" in unit, line
+    assert "\n[Install]" not in unit  # D-Bus starts it
+
+
+def test_polkit_actions():
+    policy = ElementTree.parse(SYSTEM / "org.mfruitos.system1.policy").getroot()
+    actions = {}
+    for action in policy.iter("action"):
+        defaults = action.find("defaults")
+        actions[action.get("id")] = tuple(defaults.find(k).text for k in ("allow_any", "allow_inactive",
+                                                                          "allow_active"))
+        assert action.find("description").text and action.find("message").text
+    admin = ("auth_admin_keep",) * 3
+    assert actions == {
+        "org.mfruitos.system1.set-hostname": admin,
+        "org.mfruitos.system1.set-timezone": admin,
+        "org.mfruitos.system1.raspberry-pi": admin,
+        # As systemd-logind: anyone at the screen may restart.
+        "org.mfruitos.system1.power": ("auth_admin_keep", "auth_admin_keep", "yes"),
+    }
+    # Every action the service asks for is here.
+    settings = (SYSTEM / "src" / "settings.c").read_text() + (SYSTEM / "src" / "service.c").read_text()
+    asked = {"org.mfruitos.system1." + a for a in re.findall(r'SYSTEM_ACTION "([a-z-]+)"', settings)}
+    asked.add(PI_ACTION)
+    assert asked == set(actions)
+
+
+def test_polkit_rule_lets_administrators_at_the_screen_go_ahead():
+    rule = (SYSTEM / "org.mfruitos.system1.rules").read_text()
+    code = "\n".join(line for line in rule.splitlines() if not line.startswith("//"))
+    assert 'action.id.indexOf("org.mfruitos.system1.") == 0' in code
+    for condition in ("subject.local", "subject.active", 'subject.isInGroup("sudo")'):
+        assert condition in code
+    assert code.count("polkit.Result.YES") == 1 and "polkit.Result.NO" not in code
+    if shutil.which("node"):
+        # The rule as polkit runs it, with a stand-in for polkit.
+        script = """
+            let rules = [];
+            const polkit = {Result: {YES: "yes"}, addRule: (f) => rules.push(f)};
+            %s
+            const ask = (id, local, active, groups) => rules[0]({id: id},
+                {local: local, active: active, isInGroup: (g) => groups.includes(g)});
+            console.log(JSON.stringify([
+                ask("org.mfruitos.system1.raspberry-pi", true, true, ["sudo"]),
+                ask("org.mfruitos.system1.power", true, true, ["sudo", "users"]),
+                ask("org.mfruitos.system1.raspberry-pi", false, true, ["sudo"]),
+                ask("org.mfruitos.system1.raspberry-pi", true, false, ["sudo"]),
+                ask("org.mfruitos.system1.raspberry-pi", true, true, ["users"]),
+                ask("org.freedesktop.login1.reboot", true, true, ["sudo"])]));
+        """ % rule
+        result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+        assert json.loads(result.stdout) == ["yes", "yes", None, None, None, None], result.stderr
+
+
+# The service on a private system bus ------------------------------------------------
+
+BUS_CONFIG = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-BUS Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <listen>unix:path={socket}</listen>
+  <auth>EXTERNAL</auth>
+  <servicedir>{services}</servicedir>
+  <policy context="default">
+    <allow send_destination="*" eavesdrop="true"/>
+    <allow eavesdrop="true"/>
+    <allow own="*"/>
+  </policy>
+</busconfig>
+"""
+# The stand-in's state: a Pi as Raspberry Pi OS leaves it.
+STATE = {"i2c": "1", "spi": "1", "serial_hw": "1", "serial_cons": "0", "camera": "0", "ssh": "0", "vnc": "1",
+         "hostname": "raspberrypi", "wifi_country": ""}
+ZONES = ("Europe/London", "Australia/Sydney", "America/New_York", "Etc/UTC")
+
+
+class SystemBus:
+    """A private bus that stands for the system bus, whose activatable
+    services include mfruitos-system from the build; the raspi-config,
+    polkit and logind stand-ins; and a client that keeps the signals it
+    hears."""
+
+    def __init__(self, root, program, idle=0, raspi_config=True, env=None):
+        self.root = root
+        self.tools = root / "tools"
+        self.state = self.tools / "state"
+        self.sysroot = root / "sysroot"
+        self.run = root / "run"
+        self.socket = root / "bus"
+        self.address = f"unix:path={self.socket}"
+        self.processes = []
+        self.tools.mkdir(parents=True)
+        shutil.copy(SYSTEM / "tests" / "raspi-config.sh", self.tools / "raspi-config")
+        for name, value in STATE.items():
+            write(self.state / name, value + "\n" if value else "")
+        for zone in ZONES:
+            write(self.sysroot / "usr/share/zoneinfo" / zone, "TZif2\n")
+        write(self.sysroot / "usr/share/zoneinfo/zone1970.tab",
+              "#codes\tcoordinates\tTZ\tcomments\n"
+              "GB,GG,IM,JE\t+513030-0000731\tEurope/London\n"
+              "AU\t-3352+15113\tAustralia/Sydney\tNew South Wales (most areas)\n"
+              "US\t+404251-0740023\tAmerica/New_York\tEastern (most areas)\n")
+        (self.sysroot / "etc").mkdir()
+        (self.sysroot / "etc/localtime").symlink_to("/usr/share/zoneinfo/Europe/London")
+        services = root / "services"
+        write(services / f"{NAME}.service", f"""
+            [D-BUS Service]
+            Name={NAME}
+            Exec={program} --debug --idle={idle}
+            """)
+        (root / "bus.conf").write_text(BUS_CONFIG.format(socket=self.socket, services=services))
+        # What D-Bus hands mfruitos-system when it starts it.
+        self.env = {
+            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+            "HOME": str(root),
+            "LANG": "C.UTF-8",
+            "DBUS_SYSTEM_BUS_ADDRESS": self.address,
+            "MFRUITOS_SYSTEM_RASPI_CONFIG": str(self.tools / ("raspi-config" if raspi_config else "missing")),
+            "MFRUITOS_SYSTEM_ROOT": str(self.sysroot),
+            "RUNTIME_DIRECTORY": str(self.run),
+        }
+        self.env.update(env or {})
+        # For a build with sanitizers.
+        self.env.update({k: v for k, v in os.environ.items() if k in ("ASAN_OPTIONS", "UBSAN_OPTIONS")})
+        self.log = root / "bus.log"
+        self.spawn(["dbus-daemon", f"--config-file={root / 'bus.conf'}", "--nofork", "--nopidfile"])
+        self.wait(self.socket.exists)
+        self.connection = self.connect()
+        self.signals = []
+        self.connection.signal_subscribe(None, None, None, PATH, None, Gio.DBusSignalFlags.NONE, self.heard)
+        self.spawn([sys.executable, str(Path(__file__).parent / "fakepolkit.py"), str(root)])
+        self.wait(lambda: self.has_owner("org.freedesktop.PolicyKit1") and self.has_owner("org.freedesktop.login1"))
+
+    def connect(self):
+        return Gio.DBusConnection.new_for_address_sync(
+            self.address, Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT
+            | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, None, None)
+
+    def spawn(self, argv):
+        log = open(self.log, "a")
+        self.processes.append(subprocess.Popen(argv, env=self.env, stdout=log, stderr=log))
+        log.close()
+
+    def heard(self, connection, sender, path, interface, name, parameters):
+        self.signals.append((interface, name, parameters.unpack()))
+
+    def pump(self):
+        while GLib.MainContext.default().iteration(False):
+            pass
+
+    def wait(self, predicate, seconds=10):
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            self.pump()
+            if predicate():
+                return True
+            time.sleep(0.02)
+        raise AssertionError(f"timed out; the bus's log:\n{self.log.read_text()[-4000:]}")
+
+    def has_owner(self, name):
+        reply = self.connection.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                                          "NameHasOwner", GLib.Variant("(s)", (name,)), None,
+                                          Gio.DBusCallFlags.NONE, -1, None)
+        return reply.unpack()[0]
+
+    def owner(self, name):
+        reply = self.connection.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                                          "GetNameOwner", GLib.Variant("(s)", (name,)), None,
+                                          Gio.DBusCallFlags.NONE, -1, None)
+        return reply.unpack()[0]
+
+    def busctl(self, *args, check=True, interactive=True, timeout=30):
+        """busctl --system call on the private bus, its reply as JSON."""
+        result = subprocess.run(["busctl", "--system", "--json=short",
+                                 f"--allow-interactive-authorization={'yes' if interactive else 'no'}",
+                                 "call", NAME, PATH, *args],
+                                env={"PATH": self.env["PATH"], "DBUS_SYSTEM_BUS_ADDRESS": self.address},
+                                capture_output=True, text=True, timeout=timeout)
+        if check:
+            assert result.returncode == 0, (args, result.stderr, self.log.read_text()[-3000:])
+            return json.loads(result.stdout)["data"] if result.stdout.strip() else []
+        return result
+
+    def call(self, interface, method, parameters=None, interactive=False):
+        """The method's reply, unpacked, or the D-Bus error's name and
+        message."""
+        flags = Gio.DBusCallFlags.ALLOW_INTERACTIVE_AUTHORIZATION if interactive else Gio.DBusCallFlags.NONE
+        try:
+            reply = self.connection.call_sync(NAME, PATH, interface, method, parameters, None, flags, 30000, None)
+        except GLib.Error as error:
+            name = Gio.DBusError.get_remote_error(error)
+            return name, error.message.removeprefix(f"GDBus.Error:{name}: ")
+        return reply.unpack()
+
+    def set(self, name, value, interactive=False):
+        return self.call(SETTINGS, "Set", GLib.Variant("(sv)", (name, value)), interactive)
+
+    def stop_service(self):
+        """Ends mfruitos-system, as systemd would, if it runs."""
+        if not self.has_owner(NAME):
+            return
+        pid = self.connection.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                                        "GetConnectionUnixProcessID", GLib.Variant("(s)", (NAME,)), None,
+                                        Gio.DBusCallFlags.NONE, -1, None).unpack()[0]
+        os.kill(pid, signal.SIGTERM)
+        self.wait(lambda: not self.has_owner(NAME))
+
+    def restart_needed(self):
+        reply = self.connection.call_sync(NAME, PATH, "org.freedesktop.DBus.Properties", "Get",
+                                          GLib.Variant("(ss)", (POWER, "RestartNeeded")), None,
+                                          Gio.DBusCallFlags.NONE, -1, None)
+        return reply.unpack()[0]
+
+    def polkit(self, answers, password=None):
+        (self.root / "polkit.json").write_text(json.dumps(answers))
+        if password is None:
+            (self.root / "password").unlink(missing_ok=True)
+        else:
+            (self.root / "password").write_text(password)
+
+    def records(self, name):
+        path = self.root / name
+        records = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+        path.unlink(missing_ok=True)
+        return records
+
+    def stand_in(self, name):
+        path = self.state / name
+        return path.read_text().strip() if path.exists() else None
+
+    def calls(self):
+        """The stand-in's calls since the last time, as (SUDO_USER, the
+        arguments after nonint)."""
+        path = self.tools / "calls"
+        calls = [tuple(line.split(" nonint ", 1)) for line in path.read_text().splitlines()] if path.exists() else []
+        path.unlink(missing_ok=True)
+        return calls
+
+    def close(self):
+        for process in reversed(self.processes):
+            process.terminate()
+            try:
+                process.wait(10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+        # D-Bus started mfruitos-system; it ends when its bus does.
+        time.sleep(0.2)
+
+
+@pytest.fixture(scope="module")
+def bus(tmp_path_factory, program):
+    if shutil.which("dbus-daemon") is None:
+        pytest.skip("needs dbus-daemon")
+    b = SystemBus(tmp_path_factory.mktemp("system"), program)
+    yield b
+    b.close()
+
+
+@pytest.fixture
+def system(bus):
+    """The bus, with polkit saying yes to everything, the stand-in as a
+    fresh Pi just started (no service running, nothing waiting for a
+    restart), and the records emptied."""
+    bus.stop_service()
+    (bus.run / "restart-needed").unlink(missing_ok=True)
+    bus.polkit({a: "yes" for a in ("org.mfruitos.system1.set-hostname", "org.mfruitos.system1.set-timezone",
+                                   PI_ACTION, "org.mfruitos.system1.power")})
+    for path in bus.state.iterdir():
+        path.unlink()
+    for name, value in STATE.items():
+        write(bus.state / name, value + "\n" if value else "")
+    localtime = bus.sysroot / "etc/localtime"
+    localtime.unlink()
+    localtime.symlink_to("/usr/share/zoneinfo/Europe/London")
+    for name in ("polkit.jsonl", "logind.jsonl"):
+        (bus.root / name).unlink(missing_ok=True)
+    (bus.tools / "calls").unlink(missing_ok=True)
+    (bus.tools / "order").unlink(missing_ok=True)
+    bus.signals.clear()
+    return bus
+
+
+def unpack(value):
+    return {k: v["data"] for k, v in value.items()}
+
+
+@needs_busctl
+def test_busctl_reads_every_setting(system):
+    began = time.monotonic()
+    values, errors = system.busctl(SETTINGS, "GetAll")
+    print(f"GetAll, with D-Bus starting the service: {(time.monotonic() - began) * 1000:.0f} ms")
+    assert errors == {}
+    assert unpack(values) == {"hostname": "raspberrypi", "timezone": "Europe/London", "i2c": False, "spi": False,
+                              "serial": "off", "camera": True, "ssh": True, "vnc": False, "wifiCountry": ""}
+    assert system.busctl(SETTINGS, "Get", "s", "i2c") == [{"type": "b", "data": False}]
+    assert system.busctl(SETTINGS, "Get", "s", "hostname") == [{"type": "s", "data": "raspberrypi"}]
+    # Reading asks no one, and changes nothing.
+    assert system.records("polkit.jsonl") == []
+    assert all(call.startswith("get_") for _, call in system.calls())
+
+
+def test_reading_all_is_quick(system):
+    # Each setting is read in a thread of its own: slow raspi-config calls
+    # take no longer together than the slowest alone.
+    for name in ("get_i2c", "get_spi", "get_ssh", "get_hostname"):
+        write(system.state / f"slow-{name}", "0.5")
+    began = time.monotonic()
+    values, errors = system.call(SETTINGS, "GetAll")
+    took = time.monotonic() - began
+    assert errors == {} and values["i2c"] is False
+    assert took < 1.5, took
+
+
+def test_a_setting_that_cannot_be_read(system):
+    write(system.state / "fail-get_vnc", "systemctl: not found")
+    write(system.state / "print-get_spi", "maybe")
+    values, errors = system.call(SETTINGS, "GetAll")
+    assert errors == {"vnc": "raspi-config nonint get_vnc failed with exit status 1: systemctl: not found",
+                      "spi": "raspi-config nonint get_spi printed 'maybe', not 0 or 1"}
+    assert "vnc" not in values and "spi" not in values and values["ssh"] is True
+    assert system.call(SETTINGS, "Get", GLib.Variant("(s)", ("vnc",)))[0] == FAILED
+
+
+def test_reading_errors(system):
+    assert system.call(SETTINGS, "Get", GLib.Variant("(s)", ("boot",))) == (INVALID, "no setting named 'boot'")
+    # D-Bus checks the arguments against the interface file.
+    assert system.call(SETTINGS, "Get", GLib.Variant("(i)", (1,)))[0] == INVALID
+
+
+def test_list_timezones(system):
+    [zones] = system.call(SETTINGS, "ListTimezones")
+    assert zones == ["America/New_York", "Australia/Sydney", "Etc/UTC", "Europe/London"]
+
+
+@needs_busctl
+def test_busctl_changes_a_setting(system):
+    assert system.busctl(SETTINGS, "Set", "sv", "i2c", "b", "true") == [True]
+    assert system.stand_in("i2c") == "0"
+    assert system.busctl(SETTINGS, "Get", "s", "i2c") == [{"type": "b", "data": True}]
+    # raspi-config ran as for the person who asked, as `sudo raspi-config`.
+    me = subprocess.run(["id", "-un"], capture_output=True, text=True).stdout.strip()
+    assert (me, "do_i2c 0") in system.calls()
+    [asked] = system.records("polkit.jsonl")
+    assert asked["action"] == PI_ACTION and asked["subject"][0] == "system-bus-name"
+    # busctl allows interactive authorization: polkit may ask for a password.
+    assert asked["flags"] == 1
+
+
+def test_a_change_is_announced(system):
+    assert system.set("ssh", GLib.Variant("b", False)) == (False,)
+    system.wait(lambda: (SETTINGS, "Changed", ({"ssh": False},)) in system.signals)
+    [asked] = system.records("polkit.jsonl")
+    # polkit is asked about the caller, by its name on the bus, not to ask
+    # for a password, as the call did not allow it.
+    assert asked == {"subject": ["system-bus-name", {"name": system.connection.get_unique_name()}],
+                     "action": PI_ACTION, "flags": 0, "asked": False}
+    # Setting the value it has changes nothing and announces nothing.
+    system.signals.clear()
+    system.calls()
+    assert system.set("ssh", GLib.Variant("b", False)) == (False,)
+    assert not [c for _, c in system.calls() if c.startswith("do_")]
+    system.pump()
+    assert not [s for s in system.signals if s[1] == "Changed"]
+
+
+def test_each_setting_changes(system):
+    for name, value, function, after in (
+            ("hostname", GLib.Variant("s", "kitchen-pi"), "do_hostname kitchen-pi", "kitchen-pi"),
+            ("spi", GLib.Variant("b", True), "do_spi 0", True),
+            ("serial", GLib.Variant("s", "port"), "do_serial_cons 1", "port"),
+            ("camera", GLib.Variant("b", False), "do_camera 1", False),
+            ("vnc", GLib.Variant("b", True), "do_vnc 0", True),
+            ("wifiCountry", GLib.Variant("s", "au"), "do_wifi_country AU", "AU"),
+            ("timezone", GLib.Variant("s", "Australia/Sydney"), "do_change_timezone Australia/Sydney",
+             "Australia/Sydney")):
+        reply = system.set(name, value)
+        assert isinstance(reply, tuple) and len(reply) == 1 and isinstance(reply[0], bool), (name, reply)
+        assert function in [c for _, c in system.calls()], name
+        assert system.call(SETTINGS, "Get", GLib.Variant("(s)", (name,))) == (after,), name
+    assert os.readlink(system.sysroot / "etc/localtime") == "/usr/share/zoneinfo/Australia/Sydney"
+    actions = [r["action"] for r in system.records("polkit.jsonl")]
+    assert actions == ["org.mfruitos.system1.set-hostname"] + [PI_ACTION] * 5 + ["org.mfruitos.system1.set-timezone"]
+
+
+def test_values_are_checked_before_anyone_is_asked(system):
+    for name, value, message in (
+            ("i2c", GLib.Variant("s", "on"), "i2c takes a value of type b, not s"),
+            ("serial", GLib.Variant("s", "on"), "the serial port is \"off\", \"port\" or \"console\", not 'on'"),
+            ("wifiCountry", GLib.Variant("s", "Australia"),
+             "a Wi-Fi country is a two-letter ISO 3166 code, not 'Australia'"),
+            ("hostname", GLib.Variant("s", "pi;reboot"), "'pi;reboot' is not a hostname: use 1 to 63 letters, "
+                                                         "digits and hyphens, not starting or ending with a hyphen"),
+            ("timezone", GLib.Variant("s", "../../etc/passwd"), "'../../etc/passwd' is not a time zone"),
+            ("timezone", GLib.Variant("s", "Mars/Olympus"), "'Mars/Olympus' is not a time zone"),
+            ("boot", GLib.Variant("s", "console"), "no setting named 'boot'")):
+        assert system.set(name, value, interactive=True) == (INVALID, message), name
+    assert system.records("polkit.jsonl") == []
+    assert not [c for _, c in system.calls() if c.startswith("do_")]
+
+
+def test_polkit_decides(system):
+    system.polkit({PI_ACTION: "no"})
+    assert system.set("i2c", GLib.Variant("b", True)) == (DENIED, f"polkit does not allow {PI_ACTION}")
+    assert system.stand_in("i2c") == "1"
+
+    # An action that needs an administrator's password.
+    system.polkit({PI_ACTION: "password"})
+    assert system.set("i2c", GLib.Variant("b", True)) == (
+        INTERACTIVE, f"{PI_ACTION} needs an administrator's password, and the call did not allow asking for it")
+    assert system.stand_in("i2c") == "1"
+    system.polkit({PI_ACTION: "password"}, password="wrong")
+    assert system.set("i2c", GLib.Variant("b", True), interactive=True)[0] == DENIED
+    assert system.stand_in("i2c") == "1"
+    system.polkit({PI_ACTION: "password"}, password="right")
+    assert system.set("i2c", GLib.Variant("b", True), interactive=True) == (True,)
+    assert system.stand_in("i2c") == "0"
+    assert [(r["flags"], r["asked"]) for r in system.records("polkit.jsonl")] == [
+        (0, False), (0, False), (1, True), (1, True)]
+    # Nothing ran raspi-config's do_ functions but the allowed change.
+    assert [c for _, c in system.calls() if c.startswith("do_")] == ["do_i2c 0"]
+
+
+def test_each_action_is_its_own(system):
+    system.polkit({"org.mfruitos.system1.set-timezone": "yes"})
+    assert system.set("timezone", GLib.Variant("s", "Etc/UTC")) == (False,)
+    assert system.set("hostname", GLib.Variant("s", "other"))[0] == DENIED
+    assert system.set("ssh", GLib.Variant("b", False))[0] == DENIED
+
+
+def test_a_failed_change(system):
+    write(system.state / "fail-do_spi", "cannot write /boot/firmware/config.txt")
+    assert system.set("spi", GLib.Variant("b", True)) == (
+        FAILED, "raspi-config nonint do_spi 0 failed with exit status 1: cannot write /boot/firmware/config.txt")
+    write(system.state / "ignore-do_i2c", "")
+    assert system.set("i2c", GLib.Variant("b", True)) == (FAILED, "raspi-config ran, but I2C is still off")
+    system.pump()
+    assert not [s for s in system.signals if s[1] in ("Changed", "PropertiesChanged")]
+    assert system.restart_needed() == []
+    assert "cannot change spi, as " in system.log.read_text()
+
+
+def test_one_change_at_a_time(system):
+    write(system.state / "slow-do_i2c", "0.5")
+    write(system.state / "slow-do_spi", "0.5")
+    env = {"PATH": system.env["PATH"], "DBUS_SYSTEM_BUS_ADDRESS": system.address}
+    calls = [subprocess.Popen(["busctl", "--system", "call", NAME, PATH, SETTINGS, "Set", "sv", name, "b", "true"],
+                              env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+             for name in ("i2c", "spi")]
+    for call in calls:
+        out, err = call.communicate(timeout=30)
+        assert call.returncode == 0 and out == "b true\n", err
+    order = (system.tools / "order").read_text().split("\n")
+    (system.tools / "order").unlink()
+    # Each ended before the other started.
+    assert order[0].split()[0] == "start" and order[1] == "end " + order[0].split()[1], order
+    assert order[2].split()[0] == "start" and order[3] == "end " + order[2].split()[1], order
+
+
+def test_restart_needed(system):
+    assert system.restart_needed() == []
+    assert system.set("i2c", GLib.Variant("b", True)) == (True,)
+    assert system.set("hostname", GLib.Variant("s", "kitchen")) == (True,)
+    assert system.restart_needed() == ["hostname", "i2c"]
+    changed = ("org.freedesktop.DBus.Properties", "PropertiesChanged", (POWER, {"RestartNeeded": ["i2c"]}, []))
+    system.wait(lambda: changed in system.signals)
+    # Settings that take effect at once need no restart.
+    assert system.set("ssh", GLib.Variant("b", False)) == (False,)
+    assert system.set("timezone", GLib.Variant("s", "Etc/UTC")) == (False,)
+    assert system.restart_needed() == ["hostname", "i2c"]
+    # Changed again, still not as it started: still needed.
+    assert system.set("hostname", GLib.Variant("s", "study")) == (True,)
+    # Changed back as it started: no restart needed for it.
+    assert system.set("i2c", GLib.Variant("b", False)) == (False,)
+    assert system.restart_needed() == ["hostname"]
+    assert "i2c" not in (system.run / "restart-needed").read_text()
+    # A new service, after this one ends, knows it too.
+    system.stop_service()
+    assert system.restart_needed() == ["hostname"]
+    assert system.set("hostname", GLib.Variant("s", "raspberrypi")) == (False,)
+    assert system.restart_needed() == []
+
+
+def test_restart_and_shut_down(system):
+    assert system.call(POWER, "Reboot") == ()
+    assert system.call(POWER, "PowerOff") == ()
+    service = system.owner(NAME)
+    # logind is asked by the service, as root, not to ask anyone again.
+    assert system.records("logind.jsonl") == [
+        {"method": "Reboot", "interactive": False, "sender": service},
+        {"method": "PowerOff", "interactive": False, "sender": service}]
+    assert [r["action"] for r in system.records("polkit.jsonl")] == ["org.mfruitos.system1.power"] * 2
+
+    system.polkit({"org.mfruitos.system1.power": "no"})
+    assert system.call(POWER, "Reboot") == (DENIED, "polkit does not allow org.mfruitos.system1.power")
+    assert system.records("logind.jsonl") == []
+
+    system.polkit({"org.mfruitos.system1.power": "yes"})
+    (system.root / "logind-refuses").write_text("Operation denied due to active block inhibitor")
+    try:
+        assert system.call(POWER, "PowerOff") == (
+            FAILED, "systemd-logind refused: Operation denied due to active block inhibitor")
+    finally:
+        (system.root / "logind-refuses").unlink()
+
+
+def test_introspection_is_the_files(system):
+    reply = system.connection.call_sync(NAME, PATH, "org.freedesktop.DBus.Introspectable", "Introspect", None,
+                                        GLib.VariantType("(s)"), Gio.DBusCallFlags.NONE, -1, None)
+    node = Gio.DBusNodeInfo.new_for_xml(reply.unpack()[0])
+    for name, info in interfaces().items():
+        served = node.lookup_interface(name)
+        assert served is not None, name
+        assert sorted(m.name for m in served.methods) == sorted(m.name for m in info.methods)
+        assert sorted(p.name for p in served.properties) == sorted(p.name for p in info.properties)
+
+
+def test_a_second_service_cannot_take_the_name(system, program):
+    system.call(SETTINGS, "Get", GLib.Variant("(s)", ("ssh",)))
+    assert system.has_owner(NAME)
+    result = subprocess.run([str(program), "--idle=0"], env=system.env, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 1 and "cannot own org.mfruitos.System1 on the system bus" in result.stderr
+
+
+# Ending when idle, and what outlives it ------------------------------------------------
+
+@pytest.fixture
+def idle_bus(tmp_path, program):
+    if shutil.which("dbus-daemon") is None:
+        pytest.skip("needs dbus-daemon")
+    b = SystemBus(tmp_path, program, idle=1)
+    b.polkit({PI_ACTION: "yes"})
+    yield b
+    b.close()
+
+
+def test_ends_when_idle_and_keeps_what_needs_a_restart(idle_bus):
+    b = idle_bus
+    assert b.set("spi", GLib.Variant("b", True)) == (True,)
+    first = b.owner(NAME)
+    # No calls for a second: it ends.
+    b.wait(lambda: not b.has_owner(NAME), seconds=10)
+    # D-Bus starts it again for the next call, and it still knows.
+    assert b.restart_needed() == ["spi"]
+    assert b.owner(NAME) != first
+    assert b.set("spi", GLib.Variant("b", False)) == (False,)
+    assert b.restart_needed() == []
+
+
+def test_does_not_end_while_changing(idle_bus):
+    b = idle_bus
+    write(b.state / "slow-do_vnc", "2.5")
+    began = time.monotonic()
+    assert b.set("vnc", GLib.Variant("b", True)) == (False,)
+    assert time.monotonic() - began >= 2.5
+    assert b.call(SETTINGS, "Get", GLib.Variant("(s)", ("vnc",))) == (True,)
+
+
+def test_without_raspi_config(tmp_path, program):
+    if shutil.which("dbus-daemon") is None:
+        pytest.skip("needs dbus-daemon")
+    b = SystemBus(tmp_path, program, raspi_config=False)
+    try:
+        b.polkit({PI_ACTION: "yes"})
+        values, errors = b.call(SETTINGS, "GetAll")
+        # The time zone is not raspi-config's to read.
+        assert values == {"timezone": "Europe/London"}
+        assert set(errors) == {"hostname", "i2c", "spi", "serial", "camera", "ssh", "vnc", "wifiCountry"}
+        assert errors["i2c"] == f"{b.tools / 'missing'} is not installed"
+        assert b.set("i2c", GLib.Variant("b", True)) == (FAILED, f"{b.tools / 'missing'} is not installed")
+    finally:
+        b.close()
+
+
+def test_raspi_config_that_hangs(tmp_path, program):
+    if shutil.which("dbus-daemon") is None:
+        pytest.skip("needs dbus-daemon")
+    b = SystemBus(tmp_path, program, env={"MFRUITOS_SYSTEM_TIMEOUT": "1"})
+    try:
+        b.polkit({PI_ACTION: "yes"})
+        write(b.state / "slow-do_vnc", "30")
+        began = time.monotonic()
+        assert b.set("vnc", GLib.Variant("b", True)) == (
+            FAILED, "raspi-config nonint do_vnc 0 did not finish in 1 seconds")
+        assert time.monotonic() - began < 5
+        # Another change may run.
+        assert b.set("ssh", GLib.Variant("b", False)) == (False,)
+    finally:
+        b.close()
+
+
+def test_stops_on_sigterm(system):
+    assert system.call(SETTINGS, "Get", GLib.Variant("(s)", ("ssh",))) == (True,)
+    system.stop_service()
+    # And D-Bus starts it again on the next call.
+    assert system.call(SETTINGS, "Get", GLib.Variant("(s)", ("ssh",))) == (True,)

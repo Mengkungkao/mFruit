@@ -1,6 +1,6 @@
 # desktop
 
-The mFruit OS desktop: shell, panels and session, in Qt 6 and QML.
+The mFruit OS desktop: shell, panels, session and apps, in Qt 6 and QML.
 
 | Folder | What |
 |---|---|
@@ -10,6 +10,7 @@ The mFruit OS desktop: shell, panels and session, in Qt 6 and QML.
 | [greeter](greeter/README.md) | The login screen, for greetd |
 | [session](session/README.md) | `mfruitos-session`: labwc with the mFruit OS configuration, and the shell as a systemd user service |
 | [shell](shell/README.md) | `mfruit-shell`: the desktop's own surfaces (background with the home screen, status bar, dock, search, app switcher, Control Centre, notification banners and Notification Centre), as layer-shell surfaces; the session's notification server |
+| [settings](settings/README.md) | `mfruit-settings`: the Settings app, a C++ program with QML views |
 
 | Package | Folders |
 |---|---|
@@ -18,6 +19,7 @@ The mFruit OS desktop: shell, panels and session, in Qt 6 and QML.
 | [`mfruitos-greeter`](../packages/mfruitos-greeter/README.md) | `greeter` |
 | [`mfruitos-session`](../packages/mfruitos-session/README.md) | `session` |
 | [`mfruitos-shell`](../packages/mfruitos-shell/README.md) | `shell` |
+| [`mfruitos-settings`](../packages/mfruitos-settings/README.md) | `settings` |
 
 At boot greetd shows the login screen; it starts `mfruitos-session` for the
 person who logs in, and the session starts the shell.

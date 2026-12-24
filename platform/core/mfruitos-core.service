@@ -1,0 +1,16 @@
+# mfruitos-core: org.mfruitos.Core1 on the session bus, for the installed
+# apps, starting them, which run, and the person's settings. D-Bus starts it
+# on the first call (org.mfruitos.Core1.service), so it has no [Install]
+# section. It stops with the desktop session, so the next session starts a
+# fresh one.
+[Unit]
+Description=mFruit OS core services (apps and settings)
+Documentation=file:///usr/share/doc/mfruitos-core/README.md
+PartOf=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=org.mfruitos.Core1
+ExecStart=/usr/libexec/mfruitos-core
+Restart=on-failure
+Slice=session.slice

@@ -1,6 +1,8 @@
 # mFruit OS build container: Debian Trixie arm64 with the Debian packaging tools.
 # Build and use it through the Makefile at the repository root (make shell,
-# make package PKG=<name>).
+# make package PKG=<name>). GLib's headers, dbus-daemon, Python's GLib
+# bindings and systemd (for busctl) are for tests/test_core.py, which builds
+# mfruitos-core and runs it on a private session bus.
 #
 # BUILD_UID and BUILD_GID are the user and group that the Makefile runs the
 # container as. sbuild and mmdebstrap need that user to have a name and a
@@ -18,13 +20,16 @@ RUN apt-get update \
       ca-certificates \
       cmake \
       curl \
+      dbus-daemon \
       debhelper \
       devscripts \
       fakeroot \
+      gir1.2-glib-2.0 \
       git \
       git-buildpackage \
       gnupg \
       iproute2 \
+      libglib2.0-dev \
       liblayershellqtinterface-dev \
       librsvg2-bin \
       lintian \
@@ -32,6 +37,7 @@ RUN apt-get update \
       ninja-build \
       pkgconf \
       python3 \
+      python3-gi \
       python3-pytest \
       python3-venv \
       qt6-base-dev \
@@ -42,6 +48,7 @@ RUN apt-get update \
       sbuild \
       shellcheck \
       sqv \
+      systemd \
       uidmap \
       zstd \
  && rm -rf /var/lib/apt/lists/*

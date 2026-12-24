@@ -1,0 +1,8 @@
+# D-Bus starts mfruitos-system, as root, on the first call to
+# org.mfruitos.System1 on the system bus: through systemd
+# (mfruitos-system.service) where systemd runs the bus, directly otherwise.
+[D-BUS Service]
+Name=org.mfruitos.System1
+Exec=/usr/libexec/mfruitos-system
+User=root
+SystemdService=mfruitos-system.service

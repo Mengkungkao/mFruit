@@ -14,8 +14,9 @@
 //
 // It fills its parent: put it last in the window or page. It covers detent
 // of the parent's height, at most 640 pixels wide. Done calls accept();
-// Cancel, Escape, a tap on the dimmed background or a drag down on the title
-// bar call reject(). With Reduce Motion it fades instead of sliding.
+// while doneEnabled is false it is greyed out and does nothing. Cancel,
+// Escape, a tap on the dimmed background or a drag down on the title bar
+// call reject(). With Reduce Motion it fades instead of sliding.
 import QtQuick
 
 FocusScope {
@@ -24,6 +25,9 @@ FocusScope {
     property string title: ""
     property string cancelText: ""
     property string doneText: ""
+    // Done can be pressed: false greys it out, until what the sheet asks
+    // for is filled in.
+    property bool doneEnabled: true
     // The part of the parent's height it covers, from 0 to 1.
     property real detent: 0.6
     property bool opened: false
@@ -49,6 +53,8 @@ FocusScope {
     }
 
     function accept() {
+        if (!doneEnabled)
+            return;
         close();
         accepted();
     }
@@ -194,13 +200,14 @@ FocusScope {
                 visible: sheet.doneText !== ""
                 textStyle: Theme.type.body
                 emphasized: true
-                color: Theme.color.accent
+                color: sheet.doneEnabled ? Theme.color.accent : Theme.color.tertiaryLabel
                 text: sheet.doneText
 
                 Accessible.role: Accessible.Button
                 Accessible.name: text
 
                 TapHandler {
+                    enabled: sheet.doneEnabled
                     onTapped: sheet.accept()
                 }
             }

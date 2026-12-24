@@ -1,0 +1,245 @@
+// A page of Settings opened from the list: its icon, name and what it is
+// for on a card, and under it the page's own settings (content). Sheets and
+// alerts go in overlay, over the whole page with its bar.
+//
+//     DetailPage {
+//         GroupedList { objectName: "item-wifi"; ListRow { text: "Wi-Fi"; accessory: ListRow.Toggle } }
+//         overlay: [Sheet { id: password }]
+//     }
+//
+// Opened at one of its settings (from search, or mfruit-settings PAGE/ITEM),
+// the page scrolls to the thing named "item-" + that setting's id and
+// lights it up for a moment.
+pragma ComponentBehavior: Bound
+import QtQuick
+import MFruit
+
+StackPage {
+    id: page
+
+    required property Catalog catalog
+    required property string pageId
+    property string itemId: ""
+    readonly property var info: catalog.page(pageId)
+    readonly property alias flickable: flick
+    // The page's settings, under its card.
+    default property alias content: content.data
+    // Over the whole page: its sheets and alerts.
+    property alias overlay: overlayLayer.data
+    // The setting lit up, for tests.
+    readonly property string highlightedItem: flash.item
+
+    signal back()
+
+    // The item called name, among parent's children and theirs.
+    function findItem(parent, name) {
+        for (const child of parent.children) {
+            if (child.objectName === name)
+                return child;
+            const found = findItem(child, name);
+            if (found !== null)
+                return found;
+        }
+        return null;
+    }
+
+    // Scrolls to a setting and lights it up.
+    function highlight(item) {
+        flash.item = "";
+        flash.target = null;
+        if (item === "")
+            return;
+        const target = findItem(content, "item-" + item);
+        if (target === null)
+            return;
+        reveal(target);
+        const at = target.mapToItem(flick.contentItem, 0, 0);
+        flashRect.x = at.x;
+        flashRect.y = at.y;
+        flashRect.width = target.width;
+        flashRect.height = target.height;
+        // A row takes the card's corners at the top and the bottom.
+        const row = target.first !== undefined;
+        flashRect.topLeftRadius = flashRect.topRightRadius = !row || target.first ? Theme.radius.card : 0;
+        flashRect.bottomLeftRadius = flashRect.bottomRightRadius = !row || target.last ? Theme.radius.card : 0;
+        flash.target = target;
+        flash.item = item;
+        flash.restart();
+    }
+
+    function reveal(item) {
+        const top = item.mapToItem(content, 0, 0).y;
+        const bottom = top + item.height;
+        const margin = Theme.space.xxl;
+        if (top - margin < flick.contentY)
+            flick.contentY = Math.max(0, top - margin);
+        else if (bottom + margin > flick.contentY + flick.height)
+            flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, bottom + margin - flick.height));
+    }
+
+    Accessible.role: Accessible.Pane
+    Accessible.name: info.title ?? ""
+
+    // Once laid out: to the setting asked for.
+    Component.onCompleted: Qt.callLater(() => page.highlight(page.itemId))
+
+    NavigationBar {
+        id: bar
+
+        width: parent.width
+        z: 1
+        title: page.info.title ?? ""
+        // The small title once the large one has scrolled under the bar.
+        titleShown: flick.contentY > header.y + header.height - Theme.space.xl
+        lineShown: flick.contentY > 0
+        backTitle: page.backTitle
+        onBack: page.back()
+    }
+
+    Flickable {
+        id: flick
+
+        anchors.fill: parent
+        anchors.topMargin: bar.height
+        contentWidth: width
+        contentHeight: content.height + Theme.space.xxl
+        boundsBehavior: Flickable.StopAtBounds
+        clip: true
+
+        Behavior on contentY {
+            enabled: !Theme.reduceMotion && page.animated
+
+            Spring {
+                preset: Theme.motion.smooth
+            }
+        }
+
+        Column {
+            id: content
+
+            width: Math.min(flick.width - 2 * Theme.space.margin, 680)
+            x: (flick.width - width) / 2
+            spacing: Theme.space.xl
+
+            // The page's icon, name and summary, on a card.
+            Rectangle {
+                id: header
+
+                width: parent.width
+                height: headerColumn.height + 2 * Theme.space.xl
+                radius: Theme.radius.card
+                color: Theme.color.secondaryGroupedBackground
+
+                Column {
+                    id: headerColumn
+
+                    y: Theme.space.xl
+                    x: Theme.space.lg
+                    width: parent.width - 2 * Theme.space.lg
+                    spacing: Theme.space.sm
+
+                    AppIcon {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        size: 64
+                        glyph: page.info.glyph ?? ""
+                        color: Theme.color[page.info.tint ?? "gray"]
+                        enabled: false
+                    }
+                    Label {
+                        objectName: "pageTitle"
+
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        textStyle: Theme.type.title2
+                        wrapMode: Text.Wrap
+                        text: page.info.title ?? ""
+                        Accessible.role: Accessible.Heading
+                    }
+                    Label {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        textStyle: Theme.type.callout
+                        color: Theme.color.secondaryLabel
+                        wrapMode: Text.Wrap
+                        text: page.info.summary ?? ""
+                    }
+                }
+            }
+        }
+
+        // The setting asked for, lit up for a moment.
+        Rectangle {
+            id: flashRect
+
+            z: 1
+            color: Theme.color.accent
+            opacity: flash.level
+            visible: flash.target !== null
+        }
+    }
+
+    // The light on the setting asked for: on at once, then fading.
+    QtObject {
+        id: flash
+
+        property string item: ""
+        property Item target: null
+        property real level: 0
+
+        function restart() {
+            fade.stop();
+            level = 0.22;
+            fade.start();
+        }
+
+        readonly property SequentialAnimation fade: SequentialAnimation {
+            PauseAnimation {
+                duration: 900
+            }
+            NumberAnimation {
+                target: flash
+                property: "level"
+                to: 0
+                duration: 700
+            }
+        }
+    }
+
+    // A swipe from the left edge takes the page back, as on a phone.
+    Item {
+        width: Theme.space.lg
+        height: parent.height
+        z: 2
+
+        DragHandler {
+            id: edgeSwipe
+
+            target: null
+            yAxis.enabled: false
+            acceptedDevices: PointerDevice.TouchScreen
+            grabPermissions: PointerHandler.CanTakeOverFromAnything
+            onActiveChanged: {
+                page.dragging = active;
+                if (active)
+                    return;
+                if (page.slide > page.width / 3 || centroid.velocity.x > 500)
+                    page.back();
+                else
+                    page.slide = 0;
+            }
+            // In the window's coordinates: the strip moves with the page.
+            onCentroidChanged: {
+                if (active)
+                    page.slide = Math.max(0, centroid.scenePosition.x - centroid.scenePressPosition.x);
+            }
+        }
+    }
+
+    // Sheets and alerts, over everything else on the page.
+    Item {
+        id: overlayLayer
+
+        anchors.fill: parent
+        z: 3
+    }
+}

@@ -1,3 +1,19 @@
+mfruitos-theme (0.10) trixie; urgency=medium
+
+  * Glyph: lock, for a Wi-Fi network that needs a password.
+  * Sheet: doneEnabled, false while what the sheet asks for is not filled
+    in: Done is greyed out and does nothing.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 02:30:00 +1100
+
+mfruitos-theme (0.9) trixie; urgency=medium
+
+  * Glyph: chevronLeft (back, in a navigation bar), display, appearance,
+    clock, chip, update and info, for the pages of the Settings app. The
+    Gallery's app icons page shows them with the rest.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 02:20:00 +1100
+
 mfruitos-theme (0.8) trixie; urgency=medium
 
   * Glyph: keyboard and switches, for the status bar's keyboard and Control

@@ -1,7 +1,7 @@
 """The mFruit OS desktop packages, installed with apt on Raspberry Pi OS Lite:
-mfruitos-greeter, mfruitos-session, mfruitos-shell, mfruitos-desktop-theme
-and mfruitos-theme, with labwc, cage, greetd and Qt from Raspberry Pi OS's
-own sources.
+mfruitos-greeter, mfruitos-session, mfruitos-shell, mfruitos-desktop-theme,
+mfruitos-theme, mfruitos-core and mfruitos-settings, with labwc, cage, greetd
+and Qt from Raspberry Pi OS's own sources.
 
 tests/session/run.sh runs this in a container made from the official image,
 as root, after tests/session/inside.sh has installed the packages. There is
@@ -39,7 +39,8 @@ OUT = Path(os.environ.get("MFRUITOS_TEST_OUT", "/tmp/session-test")) / "session"
 WINDOW_PROBE = REPO / "tests" / "qml" / "window-probe.qml"
 ICON_PROBE = REPO / "tests" / "qml" / "icon-probe.qml"
 TEXT_FIELD = REPO / "tests" / "gtk" / "text-field.py"
-PACKAGES = ["mfruitos-greeter", "mfruitos-session", "mfruitos-shell", "mfruitos-desktop-theme", "mfruitos-theme"]
+PACKAGES = ["mfruitos-greeter", "mfruitos-session", "mfruitos-shell", "mfruitos-desktop-theme", "mfruitos-theme",
+            "mfruitos-core", "mfruitos-settings"]
 PERSON = "mfruit-test"
 # The colours of the MFruit tokens (light) that the pictures should show.
 TITLE_BAR = (0xf5, 0xf4, 0xf2)       # secondaryBackground; the thin material's plain colour too
@@ -157,6 +158,21 @@ def test_shell_files():
     conffiles = Path("/var/lib/dpkg/info/mfruitos-shell.conffiles").read_text().split()
     assert "/etc/xdg/mfruitos/shell.conf" in conffiles
     assert "/etc/xdg/mfruitos/home.json" in conffiles
+
+
+def test_core_files():
+    files = files_of("mfruitos-core")
+    for path in ("/usr/libexec/mfruitos-core",
+                 "/usr/share/dbus-1/interfaces/org.mfruitos.Core1.Apps.xml",
+                 "/usr/share/dbus-1/interfaces/org.mfruitos.Core1.Settings.xml",
+                 "/usr/share/dbus-1/services/org.mfruitos.Core1.service",
+                 "/usr/lib/systemd/user/mfruitos-core.service"):
+        assert path in files, path
+    # A program in C on GLib: no Python.
+    assert Path("/usr/libexec/mfruitos-core").read_bytes()[:4] == b"\x7fELF"
+    depends = run("dpkg-query", "-W", "-f", "${Depends}", "mfruitos-core").stdout
+    assert "libglib2.0-0" in depends and "python" not in depends, depends
+    assert run("/usr/libexec/mfruitos-core", "--version").stdout.strip() == "mfruitos-core 0.1"
 
 
 def test_greeter_files_and_greetd():
@@ -1288,7 +1304,10 @@ def test_keyboard_button_shows_squeekboard(session, shell, app):
     """The status bar's Keyboard button starts Raspberry Pi's on-screen
     keyboard, squeekboard, and shows it; a second click hides it. The button
     is there because squeekboard is installed (mfruitos-desktop) and its
-    package wrote raspi-config's autostart file."""
+    package wrote raspi-config's autostart file. It is stopped at the end:
+    running, it comes up over half the screen for every text field in the
+    tests after this one, and with Qt 6.8.2 it stays up when the field loses
+    the focus."""
     entry, runtime, display = session
     _, log_path = shell
     items, height = bar_items(log_path)
@@ -1313,7 +1332,9 @@ def test_keyboard_opens_by_itself_only_with_none_connected(session, status, shel
     clicked does not bring up squeekboard, and one that the status bar's
     button brought up stays for the text field. Unplugged, the text field
     brings it up; plugged in again, it goes. squeekboard follows GNOME's
-    screen-keyboard-enabled, which the shell sets."""
+    screen-keyboard-enabled, which the shell sets. squeekboard is left
+    running, with a keyboard connected: Settings' text fields, in the tests
+    that follow, must not bring it up either."""
     entry, runtime, display = session
     _, log_path = shell
     size = lambda: len(log_path.read_text(errors="replace"))  # noqa: E731
@@ -1475,6 +1496,222 @@ def test_processing_has_a_place_of_its_own(session, shell):
     assert wait_for(lambda: not re.search(r"htop\.desktop \[running",
                                           since(log_path, mark).rsplit("dock: ", 1)[-1]), 10), \
         since(log_path, mark)[-4000:]
+
+
+# mfruitos-core ------------------------------------------------------------------
+
+def core(session, *argv):
+    """busctl --user on org.mfruitos.Core1, as the person; the reply."""
+    entry, runtime, display = session
+    done = as_person(entry, runtime, display, "busctl", "--user", "--json=short", *argv[:1], "org.mfruitos.Core1",
+                     "/org/mfruitos/Core1", *argv[1:])
+    assert done.returncode == 0, (argv, done.stderr, (OUT / "session-bus.log").read_text(errors="replace")[-3000:])
+    return json.loads(done.stdout)["data"] if done.stdout.strip() else None
+
+
+def core_running(session):
+    return core(session, "get-property", "org.mfruitos.Core1.Apps", "Running")
+
+
+def test_core_lists_and_starts_apps_with_busctl(session, shell):
+    """mfruitos-core, as installed: D-Bus starts it on the first call (its
+    activation file), and busctl --user lists the apps and starts them. With
+    no systemd here it starts them itself; the device test runs it with
+    systemd. The file manager's window opens in labwc and the dock shows it;
+    Running lists it until it closes."""
+    entry, runtime, display = session
+    _, log_path = shell
+    # What labwc does on a real screen (with systemd): hand the session's
+    # variables to D-Bus, for the services it starts.
+    update = as_person(entry, runtime, display, "dbus-update-activation-environment", f"WAYLAND_DISPLAY={display}",
+                       "XDG_CURRENT_DESKTOP=mFruit:wlroots")
+    assert update.returncode == 0, update.stderr
+    began = time.monotonic()
+    apps = {app["id"]["data"]: app for app in core(session, "call", "org.mfruitos.Core1.Apps", "List")[0]}
+    print(f"first List, with D-Bus starting mfruitos-core: {(time.monotonic() - began) * 1000:.0f} ms")
+
+    # Its log goes to the bus's: with no systemd here, it starts apps itself.
+    def bus_log():
+        return (OUT / "session-bus.log").read_text(errors="replace")
+
+    assert wait_for(lambda: "on the session bus as org.mfruitos.Core1" in bus_log(), 5), bus_log()[-3000:]
+    assert "starting apps directly" in bus_log(), bus_log()[-3000:]
+    names = {app_id: app["name"]["data"] for app_id, app in apps.items()}
+    # The same apps the home screen shows: the test's, the everyday ones,
+    # and not what mFruit OS hides.
+    for app_id, name in (("mfruit-marker.desktop", "Marker Pen"), ("pcmanfm.desktop", "PCMan File Manager"),
+                         ("chromium.desktop", "Chromium Web Browser"),
+                         ("mfruit-session-probe.desktop", "Session Probe")):
+        assert names.get(app_id) == name, (app_id, names)
+    assert "pcmanfm-desktop-pref.desktop" not in names
+    assert apps["mfruit-marker.desktop"]["genericName"]["data"] == "Drawing"
+
+    MARKER.unlink(missing_ok=True)
+    [pid] = core(session, "call", "org.mfruitos.Core1.Apps", "Launch", "s", "mfruit-marker")
+    assert pid > 0 and wait_for(MARKER.exists, 10)
+
+    mark = len(log_path.read_text(errors="replace"))
+    began = time.monotonic()
+    [pid] = core(session, "call", "org.mfruitos.Core1.Apps", "Launch", "s", "pcmanfm.desktop")
+    print(f"Launch pcmanfm: {(time.monotonic() - began) * 1000:.0f} ms")
+    try:
+        assert wait_for(lambda: re.search(r"dock: .*pcmanfm\.desktop \[running 1 window\(s\)",
+                                          since(log_path, mark)), 30), since(log_path, mark)[-4000:]
+        assert core_running(session) == ["pcmanfm.desktop"]
+        app_info = core(session, "call", "org.mfruitos.Core1.Apps", "Get", "s", "pcmanfm")[0]
+        assert app_info["running"]["data"] is True
+        time.sleep(1)
+        grim(runtime, display, OUT / "core-file-manager.png")
+    finally:
+        os.kill(pid, signal.SIGTERM)
+    assert wait_for(lambda: core_running(session) == [], 10)
+
+
+def test_core_keeps_settings(session):
+    entry, runtime, display = session
+    path = Path(entry.pw_dir) / ".config" / "mfruitos" / "settings.conf"
+    assert core(session, "call", "org.mfruitos.Core1.Settings", "Set", "sv", "appearance.accent", "s", "blue") is None
+    assert core(session, "call", "org.mfruitos.Core1.Settings", "Get", "s", "appearance.accent") == [
+        {"type": "s", "data": "blue"}]
+    assert path.read_text() == "[appearance]\naccent='blue'\n"
+    assert path.stat().st_uid == entry.pw_uid
+    assert core(session, "call", "org.mfruitos.Core1.Settings", "Reset", "s", "appearance.accent") is None
+    assert core(session, "call", "org.mfruitos.Core1.Settings", "List") == [{}]
+
+
+# Settings -------------------------------------------------------------------------
+
+def test_settings_files():
+    files = files_of("mfruitos-settings")
+    for path in ("/usr/bin/mfruit-settings", "/usr/share/applications/org.mfruitos.Settings.desktop",
+                 "/usr/share/icons/hicolor/scalable/apps/org.mfruitos.Settings.svg",
+                 "/usr/share/man/man1/mfruit-settings.1.gz"):
+        assert path in files, path
+    # A C++ program with its QML inside: nothing in /usr/share to load.
+    assert Path("/usr/bin/mfruit-settings").read_bytes()[:4] == b"\x7fELF"
+    assert not [path for path in files if path.endswith(".qml")]
+    # --version and --list need no screen.
+    assert run("mfruit-settings", "--version").stdout.strip() == "mfruit-settings 0.2"
+    listed = run("mfruit-settings", "--list").stdout
+    assert "raspberry-pi/i2c\tI2C\n" in listed and "about/kernel\tKernel\n" in listed
+    wrong = run("mfruit-settings", "raspberry-pi/nothing", check=False,
+                env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
+    assert wrong.returncode == 2 and "see mfruit-settings --list" in wrong.stderr, wrong
+
+
+def test_settings_searches_and_slides_pages_in_and_out(session, shell):
+    """Prompt 06's done-when for the Settings shell, in labwc: the window
+    opens with the search field ready; typing finds a setting, Return slides
+    its page in with the setting picked out, and Escape slides it out to the
+    list again. The dock shows the window as Settings', and the home screen
+    has the app."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    assert "Settings" in home_layouts(shell_log.read_text(errors="replace"))[-1]
+    log_path = OUT / "settings.log"
+    log = open(log_path, "w")
+    mark = len(shell_log.read_text(errors="replace"))
+    process = as_user(entry, runtime, ["mfruit-settings"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime)}, log)
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line):
+        assert wait_for(lambda: line in text(), 10), (line, text()[-4000:])
+
+    try:
+        # Its window, with the keyboard: the dock knows it by its app ID.
+        assert wait_for(lambda: re.search(r"dock: .*org\.mfruitos\.Settings\.desktop \[running 1 window\(s\) active",
+                                          since(shell_log, mark)), 30), since(shell_log, mark)[-4000:] + text()
+        time.sleep(1)
+        width, height, rows = grim(runtime, display, OUT / "settings-list.png")
+        reserved = zones(shell_log)
+        bar, dock = reserved["mfruit-shell-status-bar"], reserved["mfruit-shell-dock"]
+        press(session, "i2c")
+        wait_for_line('mfruit.settings: search "i2c": 1 found: raspberry-pi/i2c')
+        time.sleep(0.5)
+        _, _, rows = grim(runtime, display, OUT / "settings-search.png")
+        # One result, with the Raspberry Pi page's small red icon.
+        found = count(rows, RED, 24, 0, width, bar, height - dock)
+        press(session, "-k", "Return")
+        wait_for_line("mfruit.settings: showing raspberry-pi at i2c")
+        time.sleep(1.5)
+        _, _, rows = grim(runtime, display, OUT / "settings-page.png")
+        # The page, slid in: its large red icon at the top.
+        shown = count(rows, RED, 24, 0, width, bar, height - dock)
+        assert shown > found + 1500, (found, shown)
+        press(session, "-k", "Escape")
+        wait_for_line("mfruit.settings: showing the list")
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-back.png")
+        assert process.poll() is None, text()[-4000:]
+        # Nothing went wrong in QML on the way.
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+    finally:
+        stop(process)
+        log.close()
+
+
+def test_settings_wifi_page(session, shell, status):
+    """The Wi-Fi page against the stand-in NetworkManager: it shows the
+    network joined (mFruitNet, the status bar's) and another in range, and
+    Space turns Wi-Fi off and on again, in NetworkManager. Without
+    mfruitos-system on that bus, the country cannot be read."""
+    import dbus
+    entry, runtime, display = session
+    nm = status._mock("org.freedesktop.NetworkManager", "/org/freedesktop")
+    device = "/org/freedesktop/NetworkManager/Devices/mock_wlan0"
+    neighbour = nm.AddAccessPoint(device, "Mock_AP2", "Neighbour", "00:23:F8:7E:12:BC", 2, 2412, 5400,
+                                  dbus.Byte(40), 0)
+    manager = dbus.Interface(status.bus.get_object("org.freedesktop.NetworkManager",
+                                                   "/org/freedesktop/NetworkManager"),
+                             "org.freedesktop.DBus.Properties")
+
+    def wireless():
+        return bool(manager.Get("org.freedesktop.NetworkManager", "WirelessEnabled"))
+
+    assert wireless()
+    log_path = OUT / "settings-wifi.log"
+    log = open(log_path, "w")
+    process = as_user(entry, runtime, ["mfruit-settings", "wifi"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime),
+                       **status.environment()}, log)
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line):
+        assert wait_for(lambda: line in text(), 15), (line, text()[-4000:])
+
+    try:
+        wait_for_line("mfruit.settings: showing wifi")
+        wait_for_line("mfruit.settings: wifi: joined to mFruitNet")
+        wait_for_line("mfruit.settings: wifi: 1 networks: Neighbour")
+        wait_for_line("mfruit.settings: system: not available:")
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-wifi.png")
+        # The keyboard is on Wi-Fi's switch.
+        press(session, "-k", "space")
+        wait_for_line("mfruit.settings: wifi: turning off")
+        assert wait_for(lambda: not wireless(), 10), text()[-4000:]
+        wait_for_line("mfruit.settings: wifi: 0 networks:")
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-wifi-off.png")
+        press(session, "-k", "space")
+        wait_for_line("mfruit.settings: wifi: turning on")
+        assert wait_for(wireless, 10), text()[-4000:]
+        assert process.poll() is None, text()[-4000:]
+        # Nothing went wrong in QML on the way.
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+    finally:
+        stop(process)
+        log.close()
+        if not wireless():
+            manager.Set("org.freedesktop.NetworkManager", "WirelessEnabled", True)
+        nm.RemoveAccessPoint(device, neighbour)
 
 
 def test_shell_comes_back_with_the_screen(session, shell, app):

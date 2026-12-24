@@ -1,0 +1,200 @@
+# platform/system: mfruitos-system
+
+`mfruitos-system` serves `org.mfruitos.System1` on the D-Bus system bus: the
+computer's own settings, which only an administrator may change (its name,
+its time zone, and the Raspberry Pi's I2C, SPI, serial port, camera
+detection, SSH, VNC and Wi-Fi country), and restarting and shutting down.
+It runs as root, so that the Settings app never does; polkit decides who may
+change what.
+
+| | |
+|---|---|
+| Bus | the system bus |
+| Name | `org.mfruitos.System1` (only root may own it: `org.mfruitos.System1.conf`) |
+| Object | `/org/mfruitos/System1` |
+| Interfaces | [`org.mfruitos.System1.Settings`](../dbus/org.mfruitos.System1.Settings.xml), [`org.mfruitos.System1.Power`](../dbus/org.mfruitos.System1.Power.xml) |
+| Started by | D-Bus, as root, on the first call (`org.mfruitos.System1.service`), through systemd (`mfruitos-system.service`); it ends after 30 seconds without a call |
+
+The interface files in [`platform/dbus/`](../dbus/README.md) are the
+interface, compiled into the program as in `mfruitos-core`: GDBus serves its
+introspection from them and refuses a call whose arguments do not match, and
+the service does not start if its handlers and the files differ. Their
+comments list the settings, their values and the errors.
+
+## From a terminal
+
+```sh
+# Every setting, and one
+busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Settings GetAll
+busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Settings Get s i2c
+
+# Change one; the reply says whether it waits for a restart
+busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Settings Set sv i2c b true
+busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Settings Set sv timezone s Australia/Sydney
+busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Settings Set sv serial s port
+
+# What waits for a restart, and restart
+busctl --system get-property org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Power RestartNeeded
+busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Power Reboot
+
+# What it did: its log
+journalctl -u mfruitos-system
+```
+
+Over SSH, or as a user who is not an administrator, polkit wants a password
+and `busctl` alone cannot ask for one: it fails with "Interactive
+authentication required". Run `pkttyagent` for it, which asks in the
+terminal:
+
+```sh
+sh -c 'pkttyagent --process $$ & sleep 0.5; exec busctl --system call org.mfruitos.System1 \
+    /org/mfruitos/System1 org.mfruitos.System1.Settings Set sv ssh b true'
+```
+
+## Settings
+
+Every setting but the time zone is read and changed with Raspberry Pi's own
+`raspi-config nonint`, so it changes the same files in the same way as on
+Raspberry Pi OS; mFruit OS has no settings tool of its own (the rule in
+[AGENTS.md](../../docs/AGENTS.md)). This replaces the Python wrapper
+`platform/pi/raspi.py` for the desktop ([decisions](../../docs/decisions.md)),
+and keeps its rules:
+
+| Setting | Type | raspi-config | Restart |
+|---|---|---|---|
+| `hostname` | s | `get_hostname`, `do_hostname` | yes |
+| `timezone` | s | read from `/etc/localtime` (else `/etc/timezone`); `do_change_timezone` | no |
+| `i2c` | b | `get_i2c`, `do_i2c` | yes |
+| `spi` | b | `get_spi`, `do_spi` | yes |
+| `serial` | s: `off`, `port`, `console` | `get_serial_hw`, `get_serial_cons`, `do_serial_cons` then `do_serial_hw` | yes |
+| `camera` | b | `get_camera`, `do_camera` (camera_auto_detect) | yes |
+| `ssh` | b | `get_ssh`, `do_ssh` | no |
+| `vnc` | b | `get_vnc`, `do_vnc` (wayvnc under labwc) | no |
+| `wifiCountry` | s | `get_wifi_country`, `do_wifi_country` | no |
+
+- A new value is checked before anyone is asked for a password and before
+  raspi-config runs: the type, then the value. That matters most for the
+  hostname and the time zone, which raspi-config puts into a `sed` command
+  and a path unchecked. A time zone must be a compiled zone file (`TZif`)
+  of `/usr/share/zoneinfo`, not under `posix/` or `right/`.
+- A change reads the setting, runs raspi-config only if the value differs,
+  and reads it back; if it did not change, the call fails and says so.
+- One change runs at a time, in a worker thread; reading runs at once, each
+  setting in its own thread, so `GetAll` takes as long as the slowest.
+- raspi-config gets no input (a dialog fails instead of waiting) and 15
+  minutes (VNC may install a server); then it and what it started are
+  killed. It runs as for the person who asked (`SUDO_USER`, `SUDO_UID`),
+  as `sudo raspi-config` would, with `LC_ALL=C.UTF-8`.
+- A serial port that is off with a console in `cmdline.txt`, as on a fresh
+  Raspberry Pi OS, reads as `off`.
+
+## Who may change what
+
+polkit's actions ([`org.mfruitos.system1.policy`](org.mfruitos.system1.policy)):
+
+| Action | For | By default |
+|---|---|---|
+| `org.mfruitos.system1.set-hostname` | `hostname` | an administrator's password, kept 5 minutes |
+| `org.mfruitos.system1.set-timezone` | `timezone` | the same |
+| `org.mfruitos.system1.raspberry-pi` | the rest of the settings | the same |
+| `org.mfruitos.system1.power` | `Reboot`, `PowerOff` | anyone at the screen; others an administrator's password |
+
+[`org.mfruitos.system1.rules`](org.mfruitos.system1.rules) lets an
+administrator (a member of `sudo`, as polkit's own rules name them) at the
+screen make any of these changes without a password, as Raspberry Pi OS
+lets them change the network and as the first user's `sudo` needs none.
+Anyone else, and an administrator over SSH, is asked for an administrator's
+password by their polkit authentication agent. With no agent, or a call
+that does not allow interactive authorization, the call fails with
+`org.freedesktop.DBus.Error.InteractiveAuthorizationRequired`. An app the
+person starts from the desktop counts as at the screen: `mfruitos-core`
+starts it in their systemd user manager, in no login session, and polkit
+then takes the user's session at the screen (logind's display session).
+
+The service asks polkit about the caller's bus name (`system-bus-name`), so
+polkit sees the calling process itself; root needs no asking. `Reboot` and
+`PowerOff` then go to systemd-logind as root, which ends the session's apps
+first and refuses while an app blocks it (an inhibitor).
+
+`RestartNeeded` lists the settings that take effect after a restart and
+were changed since the computer started, each with the value it started
+with, so that a setting changed back is no longer listed. It is kept in
+`/run/mfruitos-system/restart-needed` (`RuntimeDirectory=`, kept when the
+service ends), so it outlives the service and goes with the restart.
+
+## Code
+
+A C program on GLib and GIO, as mFruit OS's services are (the owner's
+choice, [decisions](../../docs/decisions.md)). It needs nothing but GLib at
+run time, and polkit, raspi-config and logind on the system bus.
+
+| File | What |
+|---|---|
+| `src/main.c` | The program (`/usr/libexec/mfruitos-system`): options, the log, the bus name, ending when idle |
+| `src/config.c` | What it works with (from the environment), who asked, the errors |
+| `src/raspi.c` | Running `raspi-config nonint`, with no input and a time limit |
+| `src/settings.c` | The settings: checking, reading and changing them |
+| `src/timezone.c` | The time zone: reading it, checking names, the zones to choose from |
+| `src/restart.c` | `RestartNeeded` and its file |
+| `src/authority.c` | Asking polkit |
+| `src/service.c` | D-Bus: the interfaces compiled in, the handlers, the signals, the worker threads |
+| `src/system.gresource.xml` | The interface files the build compiles in |
+| `tests/test-*.c` | Unit tests (GLib's test framework), run by `ctest` |
+| `tests/raspi-config.sh` | The stand-in for raspi-config that the tests use |
+| `org.mfruitos.System1.service` | D-Bus activation (`/usr/share/dbus-1/system-services/`), as root |
+| `org.mfruitos.System1.conf` | The system bus's policy (`/usr/share/dbus-1/system.d/`) |
+| `mfruitos-system.service` | The systemd unit: `Type=dbus`, `RuntimeDirectory=mfruitos-system` |
+| `org.mfruitos.system1.policy`, `org.mfruitos.system1.rules` | polkit's actions and rule |
+
+Build it and run its unit tests with CMake (it needs `libglib2.0-dev`):
+
+```sh
+cmake -S platform/system -B build/system && cmake --build build/system && ctest --test-dir build/system
+```
+
+Under systemd its log goes to the journal with each message's priority;
+otherwise each message is a line on stderr. Each change is logged, with who
+asked; `--debug` or `MFRUITOS_SYSTEM_DEBUG=1` logs polkit's answers too.
+`--idle=SECONDS` sets when it ends (0: never). For tests,
+`MFRUITOS_SYSTEM_RASPI_CONFIG` names another raspi-config,
+`MFRUITOS_SYSTEM_ROOT` a folder that stands for `/` for the time zone's
+files, and `MFRUITOS_SYSTEM_TIMEOUT` the seconds raspi-config may take;
+`RUNTIME_DIRECTORY` (from systemd) is where `RestartNeeded` is kept.
+
+## Tests
+
+- `tests/` here: unit tests in C for running raspi-config (with scripts in
+  its place: output, failures, environment, no input, the time limit), the
+  settings against the stand-in, the time zone, `RestartNeeded`, and the
+  interfaces compiled in. The package build runs them too.
+- [`tests/test_system.py`](../../tests/test_system.py): builds this folder
+  (no warnings allowed) and runs the unit tests, checks the bus policy,
+  unit and polkit files, then runs the service on a private bus that stands
+  for the system bus, started by D-Bus activation and driven with `busctl`
+  and GDBus, with the raspi-config stand-in and stand-ins for polkit and
+  logind ([`tests/fakepolkit.py`](../../tests/fakepolkit.py)).
+  `MFRUITOS_SYSTEM_BUILD=<folder>` tests a build made elsewhere, such as one
+  with `-fsanitize=address,undefined`.
+- [`tests/test_system_dpkg.py`](../../tests/test_system_dpkg.py), in the
+  session test (CI): the package installed on Raspberry Pi OS Lite, on a
+  real system bus with the real polkit and raspi-config: a user who is not
+  an administrator is asked for a password (by `pkttyagent`), an
+  administrator succeeds.
+- [`tests/device/system.sh`](../../tests/device/system.sh): on a Pi, with
+  systemd, logind and the real raspi-config: an administrator over SSH
+  types their password, at the screen needs none, I2C goes over and back
+  with `RestartNeeded` following, and a user who is not an administrator is
+  asked for an administrator's password.
+
+## Limits
+
+- Boot options (to the desktop or the console, logging in by itself) are
+  not here yet: raspi-config's `do_boot_behaviour` knows only LightDM, and
+  mFruit OS logs in with greetd. The Raspberry Pi page of Settings needs
+  them.
+- The mFruit OS session has no polkit authentication agent yet, so a user
+  who is not an administrator cannot type the password from the desktop;
+  the Settings app (task 3) or the shell needs one.
+- A change made with raspi-config itself, not through the service, is not
+  in `RestartNeeded`.
+- raspi-config can set a Wi-Fi country but not take it away.

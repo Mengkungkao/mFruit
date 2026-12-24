@@ -1,0 +1,54 @@
+.TH MFRUIT-SETTINGS 1 2026-12-24 "mFruit OS" "mFruit OS"
+.SH NAME
+mfruit-settings \- the mFruit OS Settings app
+.SH SYNOPSIS
+.B mfruit-settings
+.RI [ page [/ setting ]]
+.br
+.B mfruit-settings \-\-list
+.SH DESCRIPTION
+.B mfruit-settings
+opens Settings: a list of pages in groups (Wi-Fi and Bluetooth; Sound,
+Display and Appearance; Date & Time and Raspberry Pi; Software Update and
+About) with a search field at the top. Choosing a page slides it in from the
+right; its back button, Escape, Alt+Left or the mouse's back button slide it
+out again, and on a touch screen so does a swipe from the left edge.
+.PP
+Typing in the search field finds pages and the settings on them by their
+names and by other words for them: \(lqi2c\(rq finds I2C on the Raspberry
+Pi page, \(lqhostname\(rq the computer's name on About. Down and Up move
+through what was found, Return opens it, and Escape clears the field.
+Ctrl+F goes back to the list and the search field.
+.PP
+The Wi-Fi page turns Wi-Fi off and on, joins networks (asking for a
+password when one is needed), forgets networks joined before and sets the
+Wi-Fi country. It asks NetworkManager, and for the country
+.BR mfruitos-system ,
+on the system bus; both ask polkit, which lets an administrator at the
+screen. The other pages list the settings they will hold; those do not
+work yet.
+.SH OPTIONS
+.TP
+.IR page [/ setting ]
+Open a page, or a setting on it, at once: for example
+.B raspberry-pi
+or
+.BR raspberry-pi/i2c .
+.TP
+.B \-\-list
+Print every page and setting that can be opened, with its name, and exit.
+It needs no screen, so it works over SSH.
+.TP
+.B \-\-version
+Print the version and exit.
+.SH EXIT STATUS
+0 when the window is closed; 2 for a page or setting that does not exist.
+.SH ENVIRONMENT
+.TP
+.B QT_LOGGING_RULES
+.B mfruit.settings.debug=true
+logs each page shown and each search, with what it found, and what Wi-Fi
+sees and does.
+.SH SEE ALSO
+.BR mfruit-shell (1),
+.BR nmcli (1)

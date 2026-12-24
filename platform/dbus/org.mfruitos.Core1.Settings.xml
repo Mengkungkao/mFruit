@@ -1,0 +1,87 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!--
+  org.mfruitos.Core1.Settings: the person's mFruit OS settings.
+
+  Service: org.mfruitos.Core1 on the session bus (mfruitos-core), at the
+  object /org/mfruitos/Core1. This file is the interface: mfruitos-core loads
+  it and serves exactly what it says, and D-Bus checks every call against it.
+
+  A setting is a key and a value. A key is two or more words of lower-case
+  letters, digits and dashes, joined by dots, such as "appearance.accent";
+  the words before the last name its group. A value is any D-Bus value but a
+  file descriptor, up to 64 KiB written out.
+
+  Defaults come from files that packages install in
+  /usr/share/mfruitos/settings.d/ and an administrator puts in
+  /etc/mfruitos/settings.d/; a later file wins, and /etc wins over /usr. A
+  setting with a default keeps the default's type. The person's own values
+  are kept in $XDG_CONFIG_HOME/mfruitos/settings.conf (~/.config by
+  default). Every file is a key file, a value written as GVariant text:
+
+    [appearance]
+    accent='blue'
+    reduce-motion=true
+
+  The person's file is replaced whole on each change (written to a
+  temporary file, synced, renamed), so a power cut leaves the old file or the
+  new one. When a file is changed by hand, the service reads it again and
+  announces what changed.
+
+  Errors:
+    org.mfruitos.Core1.Error.NotSet         the key has no value and no
+                                            default
+    org.mfruitos.Core1.Error.WrongType      the value's type is not the
+                                            default's
+    org.freedesktop.DBus.Error.InvalidArgs  the key is not a key, or the
+                                            value is too big or a file
+                                            descriptor
+    org.freedesktop.DBus.Error.Failed       the settings file could not be
+                                            written; nothing changed
+-->
+<node>
+  <interface name="org.mfruitos.Core1.Settings">
+    <!--
+      The value of a setting: the person's, or else the default.
+    -->
+    <method name="Get">
+      <arg name="key" type="s" direction="in"/>
+      <arg name="value" type="v" direction="out"/>
+    </method>
+
+    <!--
+      Sets the person's value of a setting and keeps it. Setting the value
+      it already has changes nothing and announces nothing.
+    -->
+    <method name="Set">
+      <arg name="key" type="s" direction="in"/>
+      <arg name="value" type="v" direction="in"/>
+    </method>
+
+    <!--
+      Forgets the person's value of a setting: the default applies again, or
+      the setting has no value. Resetting a setting the person never set
+      changes nothing.
+    -->
+    <method name="Reset">
+      <arg name="key" type="s" direction="in"/>
+    </method>
+
+    <!--
+      Every setting that has a value, the person's or the default.
+    -->
+    <method name="List">
+      <arg name="settings" type="a{sv}" direction="out"/>
+    </method>
+
+    <!--
+      Settings changed, by Set, Reset or a file: values holds the new value
+      of each setting that has one, removed the keys that no longer have a
+      value.
+    -->
+    <signal name="Changed">
+      <arg name="values" type="a{sv}"/>
+      <arg name="removed" type="as"/>
+    </signal>
+  </interface>
+</node>

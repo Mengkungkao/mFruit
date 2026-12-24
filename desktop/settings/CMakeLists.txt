@@ -1,0 +1,134 @@
+# mfruitos-settings: mfruit-settings, the mFruit OS Settings app. A C++
+# program; its views are the QML module MFruit.Settings, which the build
+# links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
+# Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
+cmake_minimum_required(VERSION 3.25)
+project(mfruitos-settings VERSION 0.2 LANGUAGES CXX)
+
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
+qt_standard_project_setup(REQUIRES 6.8)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+include(GNUInstallDirs)
+
+# The build tree holds the module's qmldir and types, for qmllint and the
+# QML tests.
+set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
+
+# Where qmllint finds the QML modules Settings imports that are not Qt's: the
+# directory that holds MFruit/ (desktop/themes in this repository). With it
+# set, `ctest` lints every QML file, fails on any warning, and runs the QML
+# tests.
+set(MFRUITOS_QML_IMPORT_PATH "" CACHE PATH "Directory that holds the MFruit QML module, for qmllint and tests")
+
+set(settings_sources
+    src/logging.h src/logging.cpp
+    src/catalog.h src/catalog.cpp
+    src/search.h src/search.cpp
+    src/navigator.h src/navigator.cpp
+    src/wifilogic.h src/wifilogic.cpp
+    src/wifi.h src/wifi.cpp
+    src/countries.h src/countries.cpp
+    src/countrylist.h src/countrylist.cpp
+    src/systemsettings.h src/systemsettings.cpp
+)
+set(settings_qml
+    qml/Main.qml
+    qml/SettingsView.qml
+    qml/StackPage.qml
+    qml/NavigationBar.qml
+    qml/RootPage.qml
+    qml/DetailPage.qml
+    qml/PlaceholderPage.qml
+    qml/WifiPage.qml
+    qml/NetworkRow.qml
+    qml/EntryField.qml
+)
+# The QML files sit at the module's top, not in qml/.
+foreach(file ${settings_qml})
+    get_filename_component(name "${file}" NAME)
+    set_source_files_properties("${file}" PROPERTIES QT_RESOURCE_ALIAS "${name}")
+endforeach()
+set_source_files_properties(pages.json PROPERTIES QT_RESOURCE_ALIAS pages.json)
+
+# The module, as a static library that the program and the tests link.
+qt_add_library(mfruitsettings STATIC)
+qt_add_qml_module(mfruitsettings
+    URI MFruit.Settings
+    VERSION 1.0
+    SOURCES ${settings_sources}
+    QML_FILES ${settings_qml}
+    RESOURCES pages.json
+    # SettingsSearch is a QAbstractListModel, which QtQml.Models describes.
+    DEPENDENCIES
+        QtQml.Models
+        QtQuick
+    IMPORT_PATH
+        ${MFRUITOS_QML_IMPORT_PATH}
+)
+target_include_directories(mfruitsettings PUBLIC src)
+target_compile_options(mfruitsettings PRIVATE -Wall -Wextra)
+target_compile_definitions(mfruitsettings PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING)
+target_link_libraries(mfruitsettings PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick)
+
+qt_add_executable(mfruit-settings src/main.cpp)
+target_compile_options(mfruit-settings PRIVATE -Wall -Wextra)
+target_compile_definitions(mfruit-settings PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING
+    MFRUITOS_SETTINGS_VERSION="${PROJECT_VERSION}")
+target_link_libraries(mfruit-settings PRIVATE mfruitsettings mfruitsettingsplugin Qt6::Gui Qt6::Qml)
+
+install(TARGETS mfruit-settings RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install(FILES org.mfruitos.Settings.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+install(FILES org.mfruitos.Settings.svg DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")
+install(FILES mfruit-settings.1 DESTINATION "${CMAKE_INSTALL_MANDIR}/man1")
+
+option(BUILD_TESTING "Build the tests" ON)
+if(BUILD_TESTING)
+    find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
+    enable_testing()
+    # The catalog, search and the navigator, in C++.
+    qt_add_executable(tst_settings tests/tst_settings.cpp)
+    target_link_libraries(tst_settings PRIVATE mfruitsettings Qt6::Test)
+    target_compile_definitions(tst_settings PRIVATE SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME settings COMMAND tst_settings)
+
+    # The Wi-Fi page's own decisions, the countries and the networks model.
+    qt_add_executable(tst_wifilogic tests/tst_wifilogic.cpp)
+    target_link_libraries(tst_wifilogic PRIVATE mfruitsettings Qt6::Test)
+    add_test(NAME wifilogic COMMAND tst_wifilogic)
+    set_tests_properties(settings PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    # Wi-Fi and mfruitos-system's settings against stand-ins on a private
+    # bus (python3-dbusmock); skipped without them.
+    qt_add_executable(tst_wifi tests/tst_wifi.cpp tests/mockbus.h tests/mockbus.cpp)
+    target_include_directories(tst_wifi PRIVATE tests)
+    target_link_libraries(tst_wifi PRIVATE mfruitsettings Qt6::DBus Qt6::Test)
+    add_test(NAME wifi COMMAND tst_wifi)
+    # The program's command line. --list needs no screen, whatever
+    # QT_QPA_PLATFORM says.
+    add_test(NAME list COMMAND mfruit-settings --list)
+    set_tests_properties(list PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=xcb;DISPLAY=:99"
+        PASS_REGULAR_EXPRESSION "raspberry-pi/i2c\tI2C")
+    add_test(NAME unknown-page COMMAND mfruit-settings no-such-page)
+    set_tests_properties(unknown-page PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" WILL_FAIL TRUE)
+endif()
+
+if(MFRUITOS_QML_IMPORT_PATH)
+    enable_testing()
+    add_test(NAME qmllint
+        COMMAND Qt6::qmllint --max-warnings 0 "@${CMAKE_BINARY_DIR}/.rcc/qmllint/mfruitsettings.rsp")
+
+    # The window driven with the keyboard and the mouse, off screen
+    # (Qt Quick Test): tests/qml/tst_*.qml.
+    if(BUILD_TESTING)
+        find_package(Qt6 6.8 REQUIRED COMPONENTS QuickTest)
+        qt_add_executable(tst_qml tests/tst_qml.cpp tests/mockbus.h tests/mockbus.cpp)
+        target_include_directories(tst_qml PRIVATE tests)
+        target_link_libraries(tst_qml PRIVATE mfruitsettings mfruitsettingsplugin Qt6::Core Qt6::DBus Qt6::Qml
+            Qt6::QuickTest)
+        target_compile_definitions(tst_qml PRIVATE
+            QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/qml")
+        add_test(NAME qml COMMAND tst_qml)
+        set_tests_properties(qml PROPERTIES ENVIRONMENT
+            "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QML_IMPORT_PATH=${MFRUITOS_QML_IMPORT_PATH}")
+    endif()
+endif()

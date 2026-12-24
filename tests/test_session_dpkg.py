@@ -1129,6 +1129,10 @@ def test_everyday_apps_are_there_and_start(session, shell, app):
     layout = home_layouts(log_path.read_text(errors="replace"))[-1]
     assert "Chromium Web Browser" in layout and "PCMan File Manager" in layout, layout
     assert "Desktop Preferences" not in layout, layout
+    # htop, which Raspberry Pi OS Lite has, is Processing (mfruitos-desktop's
+    # copy of its entry wins over htop's own).
+    if Path("/usr/bin/htop").exists():
+        assert "Processing" in layout and "Htop" not in layout, layout
     assert Path("/usr/lib/NetworkManager/conf.d/mfruitos-wifi-powersave.conf").is_file()
     # Their icons, as the dock and the home screen ask for them: Chromium's
     # PNG from hicolor, the file manager's SVG from the mFruit icon theme

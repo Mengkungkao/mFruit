@@ -1,0 +1,17 @@
+# mFruit OS: htop, the process viewer, is Processing on the home screen, in
+# search and in the dock, with the mFruit icon theme's drawing (Icon=htop).
+# The shell reads this folder before /usr/share/applications/, so this copy
+# wins over htop's own; TryExec leaves it out when htop is not installed. A
+# copy in ~/.local/share/applications/ wins over this one.
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Processing
+GenericName=Process Viewer
+Comment=See what is running and how busy the computer is
+Icon=htop
+TryExec=htop
+Exec=htop
+Terminal=true
+Categories=System;Monitor;ConsoleOnly;
+Keywords=system;process;task;htop;cpu;memory;activity;

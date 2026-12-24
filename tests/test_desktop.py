@@ -11,6 +11,8 @@ import configparser
 import re
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 PKG = REPO / "packages" / "mfruitos-desktop"
 CONF = PKG / "NetworkManager" / "mfruitos-wifi-powersave.conf"
@@ -37,7 +39,7 @@ def test_it_brings_the_desktop_its_services_and_apps():
         "mfruitos-greeter": ">= 0.2",
         "mfruitos-session": ">= 0.4",
         "mfruitos-shell": ">= 0.5",
-        "mfruitos-desktop-theme": ">= 0.2",
+        "mfruitos-desktop-theme": ">= 0.3",
         # What the shell only recommends, which an image built without
         # recommendations would leave out.
         "pipewire-pulse": "",
@@ -69,10 +71,12 @@ def test_wifi_power_saving_is_off():
     assert dict(parser["connection"]) == {"wifi.powersave": "2"}
 
 
-def test_it_installs_its_two_files():
+def test_it_installs_its_files():
     assert (PKG / "debian" / "install").read_text() == (
         "NetworkManager/mfruitos-wifi-powersave.conf usr/lib/NetworkManager/conf.d/\n"
-        "applications/pcmanfm-desktop-pref.desktop usr/share/mfruitos/applications/\n")
+        "applications/pcmanfm-desktop-pref.desktop usr/share/mfruitos/applications/\n"
+        "applications/htop.desktop usr/share/mfruitos/applications/\n"
+        "applications/zutty.desktop usr/share/mfruitos/applications/\n")
 
 
 def test_desktop_preferences_are_hidden():
@@ -86,3 +90,21 @@ def test_desktop_preferences_are_hidden():
     assert dict(parser["Desktop Entry"]) == {"Type": "Application", "Name": "Desktop Preferences", "Hidden": "true"}
     apps = (REPO / "desktop" / "shell" / "src" / "apps.cpp").read_text()
     assert 'u"/usr/share/mfruitos/applications"_s' in apps
+
+
+@pytest.mark.parametrize("name,shown,icon", [("htop", "Processing", "htop"), ("zutty", "Command", "zutty")])
+def test_apps_shown_under_mfruit_names(name, shown, icon):
+    """htop and Zutty under mFruit OS's names, with the icon theme's
+    drawings: copies of their entries, which the shell reads first, that
+    keep how they start and show only when the app is installed."""
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.optionxform = str
+    parser.read_string((PKG / "applications" / f"{name}.desktop").read_text())
+    entry = parser["Desktop Entry"]
+    assert entry["Type"] == "Application" and entry["Name"] == shown
+    assert entry["Exec"] == name and entry["TryExec"] == name
+    assert entry["Icon"] == icon
+    assert name in entry["Keywords"].split(";"), "its own name still finds it in search"
+    assert "Hidden" not in entry and "NoDisplay" not in entry
+    drawn = (REPO / "desktop" / "themes" / "system" / "generate.py").read_text()
+    assert f'"{icon}": GRAPHITE' in drawn

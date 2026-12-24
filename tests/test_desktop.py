@@ -9,7 +9,10 @@ home screen, and starts the file manager from search.
 
 import configparser
 import importlib.util
+import os
 import re
+import shutil
+import subprocess
 import sys
 import types
 import warnings
@@ -44,7 +47,7 @@ def test_it_brings_the_desktop_its_services_and_apps():
         "mfruitos-greeter": ">= 0.2",
         "mfruitos-session": ">= 0.4",
         "mfruitos-shell": ">= 0.5",
-        "mfruitos-desktop-theme": ">= 0.3",
+        "mfruitos-desktop-theme": ">= 0.4",
         # What the shell only recommends, which an image built without
         # recommendations would leave out.
         "pipewire-pulse": "",
@@ -87,7 +90,36 @@ def test_it_installs_its_files():
         "applications/pcmanfm-desktop-pref.desktop usr/share/mfruitos/applications/\n"
         "applications/htop.desktop usr/share/mfruitos/applications/\n"
         "applications/zutty.desktop usr/share/mfruitos/applications/\n"
-        "thonny/mfruit_dark_mode.py usr/lib/python3/dist-packages/thonnycontrib/\n")
+        "thonny/mfruit_dark_mode.py usr/lib/python3/dist-packages/thonnycontrib/\n"
+        "environment/60-mfruitos-desktop.conf usr/lib/environment.d/\n"
+        "xdg/pcmanfm/default/pcmanfm.conf usr/share/mfruitos/xdg/pcmanfm/default/\n")
+
+
+GENERATOR = Path("/usr/lib/systemd/user-environment-generators/30-systemd-environment-d-generator")
+
+
+@pytest.mark.skipif(not GENERATOR.exists(), reason="needs systemd's environment.d generator")
+@pytest.mark.parametrize("before,after", [(None, "/etc/xdg"), ("/etc/xdg/mine:/etc/xdg", "/etc/xdg/mine:/etc/xdg")])
+def test_the_defaults_folder_comes_last(tmp_path, before, after):
+    """Programs take their settings from the first folder that has them, so
+    ours, the last, changes nothing for them. PCManFM (as Raspberry Pi builds
+    it) reads them all in turn and keeps what it read last, before the
+    person's own file, so for it ours counts over /etc/xdg."""
+    folder = tmp_path / "environment.d"
+    folder.mkdir()
+    shutil.copy(PKG / "environment" / "60-mfruitos-desktop.conf", folder)
+    env = {"XDG_CONFIG_HOME": str(tmp_path), "HOME": str(tmp_path), "PATH": os.environ["PATH"]}
+    if before:
+        env["XDG_CONFIG_DIRS"] = before
+    printed = subprocess.run([GENERATOR], env=env, capture_output=True, text=True, check=True).stdout
+    assert f"XDG_CONFIG_DIRS={after}:/usr/share/mfruitos/xdg" in printed.splitlines(), printed
+
+
+def test_the_file_managers_side_pane_has_room_for_names():
+    """Only what differs from PCManFM's own defaults is in our file."""
+    parser = configparser.ConfigParser()
+    parser.read_string((PKG / "xdg" / "pcmanfm" / "default" / "pcmanfm.conf").read_text())
+    assert {s: dict(parser[s]) for s in parser.sections()} == {"ui": {"splitter_pos": "220"}}
 
 
 def test_desktop_preferences_are_hidden():

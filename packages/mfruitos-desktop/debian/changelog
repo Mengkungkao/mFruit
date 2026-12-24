@@ -1,3 +1,13 @@
+mfruitos-desktop (0.5) trixie; urgency=medium
+
+  * The file manager's side pane starts wide enough for the names in it. The
+    default is in a settings folder of mFruit OS's own,
+    /usr/share/mfruitos/xdg, which environment.d adds after all the others;
+    a width the person has chosen stays.
+  * Depends on mfruitos-desktop-theme 0.4, for the file manager's look.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 26 Dec 2026 03:00:00 +1100
+
 mfruitos-desktop (0.4) trixie; urgency=medium
 
   * Thonny starts dark while Dark Mode is on, through a Thonny plug-in: its

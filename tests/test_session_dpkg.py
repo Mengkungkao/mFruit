@@ -29,7 +29,7 @@ from pathlib import Path
 
 import pytest
 
-from desktoptools import GTK_PROBE, PALETTE_PROBE, css_errors
+from desktoptools import FILE_MANAGER_PROBE, GTK_PROBE, PALETTE_PROBE, css_errors
 from fake_greetd import FakeGreetd
 from qmltools import close_to, read_png
 from statusmocks import StatusMocks
@@ -1489,6 +1489,29 @@ def test_gtk_apps_get_the_mfruit_theme_by_default(session):
     for part in ("button", "switch", "check", "scale", "row"):
         assert values[part] == "#b94d00", (part, values)
     assert css_errors(output) == [], output
+
+
+def test_the_file_manager_gets_the_shells_look(session):
+    """With the packages' own files, and Debian's GTK and Adwaita icons:
+    PCManFM's window, put together from its widgets' names, has the bar's
+    grey, and pictures in its toolbar in the label's colour (New Folder's
+    comes from the Adwaita icon theme)."""
+    entry, runtime, display = session
+    env = {"PATH": "/usr/bin:/bin", "HOME": entry.pw_dir, "XDG_RUNTIME_DIR": str(runtime),
+           "WAYLAND_DISPLAY": display}
+    result = run("runuser", "-u", entry.pw_name, "--", "env", "-i", *(f"{k}={v}" for k, v in env.items()),
+                 "python3", "-I", str(FILE_MANAGER_PROBE), check=False)
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert css_errors(output) == [], output
+    [probe] = [json.loads(line[6:]) for line in output.splitlines() if line.startswith("PROBE ")]
+    window = probe["pcmanfm"]
+    for part in ("menubar", "toolbar", "sidePane", "statusbar"):
+        assert tuple(round(c * 255) for c in window[part][:3]) == TITLE_BAR, (part, window[part])
+    for button in ("home", "newFolder"):
+        assert "#141312" in window[button], (button, window[button])
+    assert Path("/usr/lib/environment.d/60-mfruitos-desktop.conf").is_file()
+    assert Path("/usr/share/mfruitos/xdg/pcmanfm/default/pcmanfm.conf").is_file()
 
 
 def test_qt_apps_get_the_accent_through_gtk(session):

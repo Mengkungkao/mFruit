@@ -56,6 +56,7 @@ def test_it_brings_the_desktop_its_services_and_apps():
         "xwayland": "",
         # What asks whether Dark Mode is on, for Thonny.
         "dconf-cli": "",
+        "python3": "",
         # The browser and the file manager.
         "chromium": "",
         "pcmanfm": "",
@@ -215,3 +216,5 @@ def test_thonny_plugin_is_installed_where_thonny_looks():
     install = (PKG / "debian" / "install").read_text()
     assert "thonny/mfruit_dark_mode.py usr/lib/python3/dist-packages/thonnycontrib/" in install
     assert "dconf-cli" in depends()
+    # Debian's rule for a package with a module in dist-packages (lintian).
+    assert "python3" in depends()

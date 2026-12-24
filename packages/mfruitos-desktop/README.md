@@ -9,7 +9,7 @@ of its own; the rest is what it depends on.
 | `pipewire-pulse`, `wireplumber`, `upower`, `gsettings-desktop-schemas`, `libnotify-bin` | What the shell reads and changes: the sound, the battery, Dark Mode's settings; and `notify-send` |
 | `xwayland` | For apps that only speak X11, such as Thonny |
 | `squeekboard` | Raspberry Pi's on-screen keyboard, for the status bar's Keyboard button |
-| `dconf-cli` | For the Thonny plug-in below to read Dark Mode's setting |
+| `dconf-cli`, `python3` | For the Thonny plug-in below, which reads Dark Mode's setting |
 | `chromium`, `pcmanfm` | The web browser and the file manager, from Raspberry Pi's archive on Raspberry Pi OS |
 
 The shell only recommends the services. The image installs packages without

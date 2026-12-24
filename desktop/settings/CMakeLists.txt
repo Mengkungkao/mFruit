@@ -47,6 +47,8 @@ set(settings_qml
     qml/WifiPage.qml
     qml/NetworkRow.qml
     qml/EntryField.qml
+    qml/BluetoothPage.qml
+    qml/DeviceRow.qml
 )
 # The QML files sit at the module's top, not in qml/.
 foreach(file ${settings_qml})
@@ -136,7 +138,8 @@ if(MFRUITOS_QML_IMPORT_PATH)
     # (Qt Quick Test): tests/qml/tst_*.qml.
     if(BUILD_TESTING)
         find_package(Qt6 6.8 REQUIRED COMPONENTS QuickTest)
-        qt_add_executable(tst_qml tests/tst_qml.cpp tests/mockbus.h tests/mockbus.cpp)
+        qt_add_executable(tst_qml tests/tst_qml.cpp tests/mockbus.h tests/mockbus.cpp
+            tests/mockbluez.h tests/mockbluez.cpp)
         target_include_directories(tst_qml PRIVATE tests)
         target_link_libraries(tst_qml PRIVATE mfruitsettings mfruitsettingsplugin Qt6::Core Qt6::DBus Qt6::Qml
             Qt6::QuickTest)

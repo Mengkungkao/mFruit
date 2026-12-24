@@ -3,11 +3,13 @@
 // in, as in mfruit-settings; MFruit comes from QML_IMPORT_PATH.
 //
 // The system bus is a private one with stand-ins for NetworkManager and
-// mfruitos-system (MockBus), given to the tests as mockBus; without
-// dbus-daemon or python3-dbusmock it is null, the system bus points
-// nowhere, and the tests that need the stand-ins skip. It points nowhere
-// from the start, before the application is made, so that nothing can
-// reach the computer's own NetworkManager.
+// mfruitos-system (MockBus) and for BlueZ (MockBluez), given to the tests as
+// mockBus and mockBluez; without dbus-daemon or python3-dbusmock they are
+// null, the system bus points nowhere, and the tests that need the
+// stand-ins skip. It points nowhere from the start, before the application
+// is made, so that nothing can reach the computer's own NetworkManager or
+// BlueZ.
+#include "mockbluez.h"
 #include "mockbus.h"
 
 #include <QQmlContext>
@@ -32,15 +34,18 @@ public Q_SLOTS:
         m_bus = new MockBus(this);
         if (!m_bus->start())
             qFatal("The stand-in system bus did not start: %s", qPrintable(m_bus->why()));
+        m_bluez = new MockBluez(m_bus->bus(), this);
     }
 
     void qmlEngineAvailable(QQmlEngine *engine)
     {
         engine->rootContext()->setContextProperty(QStringLiteral("mockBus"), m_bus);
+        engine->rootContext()->setContextProperty(QStringLiteral("mockBluez"), m_bluez);
     }
 
 private:
     MockBus *m_bus = nullptr;
+    MockBluez *m_bluez = nullptr;
 };
 
 QUICK_TEST_MAIN_WITH_SETUP(settings, Setup)

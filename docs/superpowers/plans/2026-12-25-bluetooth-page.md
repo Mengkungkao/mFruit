@@ -65,10 +65,10 @@
 
 **Consumes:** `Bluetooth` from Task 2. **Produces:** object names `item-bluetooth`, `item-devices`, `item-nearby`, `device-<name>`, `nearby-<name>`, `codeSheet`, `pinSheet`, `deviceSheet`, `forgetAlert`, `messageAlert`.
 
-- [ ] Write `tst_bluetooth.qml`: the list's value; the switch by mouse and Space; pairing a keyboard with a code; comparing a code with Return and Escape; a PIN; a failure; details, disconnect, forget; no Bluetooth; the device going away; run it: fails
-- [ ] Implement; run `ctest -R "qml|qmllint"`: passes
-- [ ] Look at pictures of the page, light and dark
-- [ ] Commit
+- [x] Write `tst_bluetooth.qml`: the list's value; the switch by mouse and Space; pairing a keyboard with a code; comparing a code with Return and Escape; a PIN; a failure; details, disconnect, forget; no Bluetooth; the device going away; run it: fails
+- [x] Implement; run `ctest -R "qml|qmllint"`: passes
+- [x] Look at pictures of the page, light and dark
+- [x] Commit
 
 ### Task 4: Packages, the session test, the device test, the docs
 

@@ -327,7 +327,7 @@ def test_glyphs(probe):
     glyphs = probe["glyphs"]
     assert glyphs["drawn"] == glyphs["names"]
     for name in ("search", "xmark", "chevronRight", "checkmark", "wifi", "bluetooth", "moon", "speaker", "sun", "bell",
-                 "bellSlash"):
+                 "bellSlash", "keyboard", "switches"):
         assert name in glyphs["names"]
 
 

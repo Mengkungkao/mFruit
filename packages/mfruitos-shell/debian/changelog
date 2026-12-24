@@ -1,3 +1,17 @@
+mfruitos-shell (0.13) trixie; urgency=medium
+
+  * After login the desktop comes in as one: over the wallpaper, the status
+    bar slides down, the dock slides up and the home screen's icons fade in
+    together, once all of them are drawn and the icons have their pictures.
+    Before, each popped up when it was ready, and icons showed a letter
+    until their picture came. Under Reduce Motion they only fade. The same
+    when the shell starts again and when a screen comes back.
+  * The picture of the wallpaper for the next login is taken once the
+    desktop is in place, so it does not hold up what is moving.
+  * The status bar no longer logs three errors when it starts.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 14:00:00 +1100
+
 mfruitos-shell (0.12) trixie; urgency=medium
 
   * The status bar is taller, sized to the screen (32 to 44 pixels), with

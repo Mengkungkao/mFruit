@@ -405,8 +405,9 @@ def start_shell(entry, runtime, display, status, log_path):
                        "QT_LOGGING_RULES": "mfruit.shell.*.debug=true", **status.environment(),
                        **session_bus_environment(runtime)}, log)
     text = lambda: log_path.read_text(errors="replace")  # noqa: E731
+    # In place: the bar, the dock and the home screen have come in.
     assert wait_for(lambda: all(f"{part} on" in text() for part in ("background", "status bar", "dock",
-                                                                     "home screen"))), text()
+                                                                     "home screen", "in place"))), text()
     time.sleep(1)
     return process, log
 
@@ -441,6 +442,8 @@ def shell(session, status):
         log.close()
 
 
+# An error in a QML file: "…/StatusBar.qml:105: TypeError: …".
+QML_ERROR = re.compile(r"\w+\.qml:\d+(?::\d+)?: \w*Error: .*")
 LAYER_SURFACE = re.compile(r'zwlr_layer_shell_v1[@#]\d+\.get_layer_surface\(new id zwlr_layer_surface_v1[@#]\d+, '
                            r'wl_surface[@#]\d+, (?:wl_output[@#]\d+|nil), (\d+), "([^"]*)"\)')
 NEW_LAYER_SURFACE = re.compile(r'get_layer_surface\(new id zwlr_layer_surface_v1[@#](\d+), [^"]*"([^"]*)"\)')
@@ -477,6 +480,8 @@ def check_surfaces(log):
                                                   ("2", "mfruit-shell-status-bar")], log[-4000:]
     # Never an app window: it would sit among apps and in Alt+Tab.
     assert "get_toplevel" not in log
+    # Nothing in the shell's QML went wrong while it started.
+    assert QML_ERROR.findall(log) == []
     for part in ("background", "status bar", "dock", "home screen"):
         assert f"mfruit-shell: {part} on HEADLESS-1" in log, part
     # It is on the session bus, for the Super key and the others, and it is
@@ -1477,7 +1482,7 @@ def test_shell_comes_back_with_the_screen(session, shell, app):
     assert shell[0].poll() is None, since(log_path, mark)[-4000:]
     back = len(log_path.read_text(errors="replace"))
     wlr_randr(session, "--output", "HEADLESS-1", "--on")
-    wait_in_log(log_path, back, "mfruit-shell: dock on HEADLESS-1")
+    wait_in_log(log_path, back, "mfruit-shell: in place on HEADLESS-1")
     time.sleep(2)
     # layershellqt warns when a surface is made for Qt's stand-in.
     assert "for placeholder screen" not in since(log_path, mark), since(log_path, mark)[-4000:]

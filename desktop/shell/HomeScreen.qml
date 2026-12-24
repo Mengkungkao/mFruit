@@ -34,6 +34,15 @@ Item {
     property point pointer: Qt.point(0, 0)
     // The item the dragged app would make a folder with, when dropped.
     property string folderTarget: ""
+    // Whether every icon has its picture.
+    readonly property bool loaded: {
+        for (let i = 0; i < cells.count; i++) {
+            const cell = cells.itemAt(i) as HomeCell;
+            if (cell && !cell.loaded)
+                return false;
+        }
+        return true;
+    }
     // Moves animate once the first layout is in place.
     property bool animate: false
 
@@ -297,6 +306,8 @@ Item {
         }
 
         Repeater {
+            id: cells
+
             model: HomeLayout
 
             delegate: HomeCell {

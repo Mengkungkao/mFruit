@@ -202,6 +202,20 @@ else
 		fail "no wallpaper before the shell"
 	fi
 fi
+# How long the shell took from its start to the bar, the dock and the home
+# screen being in place (Entrance).
+on_pi journalctl -b --no-pager -o short-precise --user-unit=mfruit-shell.service \
+	| grep -E 'Started mfruit-shell|mfruit-shell: (background|in place) on' | tail -3 >"$out/entrance.txt" 2>&1 || true
+if grep -q 'in place on' "$out/entrance.txt"; then
+	pass "the bar, the dock and the home screen came into place"
+else
+	fail "the shell never said the bar, the dock and the home screen are in place"
+fi
+if ask "After the wallpaper, did the status bar slide down, the dock slide up and the app icons fade in, all together and smoothly, with nothing popping up or jumping?"; then
+	pass "the desktop came in smoothly"
+else
+	fail "the desktop did not come in smoothly"
+fi
 if on_pi test -s .cache/mfruitos/wallpaper.png; then
 	pass "the shell kept a picture of the wallpaper for the next login"
 else

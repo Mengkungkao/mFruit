@@ -60,6 +60,8 @@ Item {
     signal keyboardRequested
     signal controlCentreRequested
     signal notificationsRequested
+    // The icons have moved: one came or went, or the bar changed size.
+    signal laidOut
 
     function ask(kind: string, button: Item) {
         const corner = button.mapToItem(bar, 0, 0);
@@ -94,6 +96,9 @@ Item {
         anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
         spacing: 2
+
+        onPositioningComplete: bar.laidOut()
+        onXChanged: bar.laidOut()
 
         Item {
             objectName: "doNotDisturbIndicator"

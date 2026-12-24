@@ -73,6 +73,12 @@ Item {
             target: bar
             signalName: "notificationsRequested"
         }
+        SignalSpy {
+            id: laidOut
+
+            target: bar
+            signalName: "laidOut"
+        }
 
         readonly property var order: ["doNotDisturbIndicator", "searchButton", "keyboardButton", "wifiButton",
             "bluetoothButton", "soundButton", "underVoltageIndicator", "batteryButton", "controlCentreButton",
@@ -248,6 +254,25 @@ Item {
             verify(item("appName").width >= 0);
             const first = item("doNotDisturbIndicator");
             verify(first.mapToItem(bar, 0, 0).x > 16);
+        }
+
+        // The bar says when its icons have moved, so the shell can log where
+        // they are (for the session test, which clicks them): when one comes
+        // or goes, and when the bar changes width.
+        function test_laid_out_when_icons_move() {
+            laidOut.clear();
+            bar.keyboardAvailable = false;
+            tryVerify(() => laidOut.count > 0);
+            laidOut.clear();
+            bar.width = 1000;
+            tryVerify(() => laidOut.count > 0);
+            // Back as init() leaves it, laid out, for the next test: the
+            // width moves the icons at once, the keyboard's button once the
+            // row has placed it.
+            bar.width = 1280;
+            laidOut.clear();
+            bar.keyboardAvailable = true;
+            tryVerify(() => laidOut.count > 0);
         }
 
         function test_unread_dot() {

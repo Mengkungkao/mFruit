@@ -61,9 +61,6 @@ ShellWindow {
         id: content
 
         readonly property string entryId: Windows.activeAppId === "" ? "" : Apps.idForAppId(Windows.activeAppId)
-        // What shows, and so where each item is.
-        readonly property string layoutKey: [width, height, doNotDisturb, keyboardAvailable,
-            wifiAvailable || networkKind !== "none", bluetoothAvailable, volumeAvailable, underVoltage, hasBattery].join()
 
         anchors.fill: parent
         textSize: Sizes.statusText(height)
@@ -106,34 +103,33 @@ ShellWindow {
         onControlCentreRequested: root.controlCentreRequested()
         onNotificationsRequested: root.notificationsRequested()
         onAppNameChanged: console.debug(log, "status bar: front app " + appName)
-        onLayoutKeyChanged: itemsLog.restart()
+        onLaidOut: root.logItems()
     }
 
     // Where each item is, in the screen's coordinates, for the session test,
-    // which clicks them.
-    Timer {
-        id: itemsLog
+    // which clicks them: said when the icons have been laid out, and only
+    // when that changed something.
+    property string itemsLine: ""
 
-        interval: 100
-        onTriggered: {
-            const names = ["searchButton", "keyboardButton", "wifiButton", "bluetoothButton", "soundButton",
-                           "batteryButton", "controlCentreButton", "clockButton"];
-            const found = [];
-            const visit = item => {
-                if (names.indexOf(item.objectName) >= 0 && item.visible) {
-                    const corner = item.mapToItem(content, 0, 0);
-                    found.push(item.objectName + " " + Math.round(corner.x) + " " + Math.round(item.width));
-                }
-                for (let i = 0; i < item.children.length; ++i)
-                    visit(item.children[i]);
-            };
-            visit(content);
-            console.debug(log, "status bar: items " + found.join(" ") + " height " + root.height);
-        }
+    function logItems() {
+        const names = ["searchButton", "keyboardButton", "wifiButton", "bluetoothButton", "soundButton",
+                       "batteryButton", "controlCentreButton", "clockButton"];
+        const found = [];
+        const visit = item => {
+            if (names.indexOf(item.objectName) >= 0 && item.visible) {
+                const corner = item.mapToItem(content, 0, 0);
+                found.push(item.objectName + " " + Math.round(corner.x) + " " + Math.round(item.width));
+            }
+            for (let i = 0; i < item.children.length; ++i)
+                visit(item.children[i]);
+        };
+        visit(content);
+        const line = found.join(" ") + " height " + root.height;
+        if (line === itemsLine)
+            return;
+        itemsLine = line;
+        console.debug(log, "status bar: items " + line);
     }
 
-    Component.onCompleted: {
-        console.info("mfruit-shell: status bar on " + Screen.name);
-        itemsLog.restart();
-    }
+    Component.onCompleted: console.info("mfruit-shell: status bar on " + Screen.name)
 }

@@ -86,8 +86,9 @@ Item {
         }
 
         function test_1_empty() {
-            compare(list.count, 0);
-            verify(!findChild(list, "clearAll").visible);
+            // init() cleared it; the view takes that in when it next lays out.
+            tryCompare(list, "count", 0);
+            tryCompare(findChild(list, "clearAll"), "visible", false);
             list.doNotDisturb = true;
             list.doNotDisturb = false;
         }

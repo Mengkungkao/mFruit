@@ -30,10 +30,12 @@ apt-get install -y -q --no-install-recommends /tmp/debs/*.deb
 # typing in search, Alt+Tab) and wlrctl to move and click the pointer (the
 # status bar's icons); notify-send, as from a terminal; wlr-randr to turn the
 # screen off and on, as a cable pulled out and pushed in; htop, and xterm for
-# it to run in (Zutty, which the image has, wants a GPU).
+# it to run in (Zutty, which the image has, wants a GPU); Tk for Python, for a
+# window like Thonny's.
 apt-get install -y -q --no-install-recommends python3-pytest grim fontconfig \
 	libglib2.0-bin python3-gi gir1.2-gtk-3.0 python3-dbusmock python3-dbus dbus-daemon \
-	pulseaudio pulseaudio-utils wtype wlrctl libnotify-bin wlr-randr htop xterm
+	pulseaudio pulseaudio-utils wtype wlrctl libnotify-bin wlr-randr htop xterm \
+	python3-tk
 # D-Bus wants a machine ID, which the image leaves to the first boot.
 dbus-uuidgen --ensure
 dpkg-query -W -f '${Package} ${Version}\n' labwc cage greetd qml-qt6 \

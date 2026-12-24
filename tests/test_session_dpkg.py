@@ -24,6 +24,7 @@ import re
 import shutil
 import signal
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -33,10 +34,12 @@ from desktoptools import FILE_MANAGER_PROBE, GTK_PROBE, PALETTE_PROBE, css_error
 from fake_greetd import FakeGreetd
 from qmltools import close_to, read_png
 from statusmocks import StatusMocks
+from virtual_mouse import VirtualMouse
 
 REPO = Path(__file__).resolve().parent.parent
 OUT = Path(os.environ.get("MFRUITOS_TEST_OUT", "/tmp/session-test")) / "session"
 WINDOW_PROBE = REPO / "tests" / "qml" / "window-probe.qml"
+THONNY_PROBE = REPO / "tests" / "session" / "thonny_probe.py"
 ICON_PROBE = REPO / "tests" / "qml" / "icon-probe.qml"
 TEXT_FIELD = REPO / "tests" / "gtk" / "text-field.py"
 PACKAGES = ["mfruitos-greeter", "mfruitos-session", "mfruitos-shell", "mfruitos-desktop-theme", "mfruitos-theme",
@@ -47,6 +50,7 @@ TITLE_BAR = (0xf5, 0xf4, 0xf2)       # secondaryBackground; the thin material's 
 WINDOW_PROBE_COLOUR = (0x3c, 0x4f, 0xa2)
 SECOND_PROBE_COLOUR = (0x2f, 0x8f, 0x5b)  # a second window, for the switcher
 ACCENT = (0xb9, 0x4d, 0x00)           # light; a Control Centre tile that is on
+HTOP_HEADER = (0x6a, 0x67, 0x63)      # light; the header of Processing's list
 DARK_ACCENT = (0xff, 0x9a, 0x3c)      # the greeter is dark
 ORANGE = (0xf0, 0x8a, 0x24)           # the low-voltage bolt
 RED = (0xe5, 0x37, 0x2c)              # a low battery
@@ -1480,8 +1484,16 @@ def test_processing_has_a_place_of_its_own(session, shell):
         wait_in_log(log_path, mark, "search: started htop.desktop")
         assert wait_for(lambda: re.search(r"dock: .*htop\.desktop \[running 1 window\(s\)",
                                           since(log_path, mark)), 30), since(log_path, mark)[-4000:]
-        time.sleep(1)
-        grim(runtime, display, OUT / "processing.png")
+        time.sleep(2)
+        width, height, rows = grim(runtime, display, OUT / "processing.png")
+        # In its own layout and colours: the chosen line, the accent all the
+        # way across, right under the grey header.
+        chosen = [y for y in range(height) if count(rows, ACCENT, 12, width // 3, width - 40, y, y + 1) > width // 3]
+        assert chosen, "no orange line"
+        # Maximised, though a terminal names no window type: the line goes
+        # from side to side of the screen.
+        assert count(rows, ACCENT, 12, 0, width, chosen[0], chosen[0] + 1) > width * 9 // 10
+        assert count(rows, HTOP_HEADER, 12, width // 3, width - 40, chosen[0] - 8, chosen[0]) > width, chosen[0]
         docks = re.findall(r"dock: .*", since(log_path, mark))
         assert not [line for line in docks if re.search(r"(xterm|zutty)\S*\.desktop \[[^]]*running", line)], docks
         assert "status bar: front app Processing" in since(log_path, mark)
@@ -1492,6 +1504,7 @@ def test_processing_has_a_place_of_its_own(session, shell):
         colours = [e for e in environment if e.startswith("XENVIRONMENT=")]
         assert colours == ["XENVIRONMENT=/usr/share/mfruitos-shell/terminal-light.xresources"], colours
         assert Path(colours[0].split("=", 1)[1]).is_file()
+        assert "RESOURCE_NAME=htop" in environment
     finally:
         run("pkill", "-u", PERSON, "-x", "htop", check=False)
     assert wait_for(lambda: not re.search(r"htop\.desktop \[running",
@@ -1510,6 +1523,21 @@ def core(session, *argv):
     return json.loads(done.stdout)["data"] if done.stdout.strip() else None
 
 
+def test_an_x11_app_that_names_no_type_opens_maximised_and_its_dialog_does_not(session, shell):
+    """Thonny's main window names no window type and its dialogs say they are
+    dialogs; both have its class. The stand-in is made as Thonny makes them,
+    with Tk."""
+    entry, runtime, display = session
+    x11 = x_display(entry, labwc_pid(entry))
+    sizes = run("runuser", "-u", entry.pw_name, "--", "env", "-i", "PATH=/usr/bin:/bin", f"HOME={entry.pw_dir}",
+                f"XDG_RUNTIME_DIR={runtime}", f"DISPLAY={x11}", "python3", str(THONNY_PROBE), check=False, timeout=60)
+    assert sizes.returncode == 0, sizes.stderr
+    screen, main, dialog = (tuple(map(int, line.split()[1:])) for line in sizes.stdout.splitlines())
+    # labwc's title bar and the status bar take the rest of the height.
+    assert screen[0] - 4 <= main[0] <= screen[0] and main[1] > screen[1] * 8 // 10, sizes.stdout
+    assert dialog == (300, 200), sizes.stdout
+
+
 def core_running(session):
     return core(session, "get-property", "org.mfruitos.Core1.Apps", "Running")
 
@@ -1525,7 +1553,7 @@ def test_core_lists_and_starts_apps_with_busctl(session, shell):
     # What labwc does on a real screen (with systemd): hand the session's
     # variables to D-Bus, for the services it starts.
     update = as_person(entry, runtime, display, "dbus-update-activation-environment", f"WAYLAND_DISPLAY={display}",
-                       "XDG_CURRENT_DESKTOP=mFruit:wlroots")
+                       "XDG_CURRENT_DESKTOP=mFruit:wlroots", f"DISPLAY={x_display(entry, labwc_pid(entry))}")
     assert update.returncode == 0, update.stderr
     began = time.monotonic()
     apps = {app["id"]["data"]: app for app in core(session, "call", "org.mfruitos.Core1.Apps", "List")[0]}
@@ -1565,6 +1593,17 @@ def test_core_lists_and_starts_apps_with_busctl(session, shell):
         grim(runtime, display, OUT / "core-file-manager.png")
     finally:
         os.kill(pid, signal.SIGTERM)
+    assert wait_for(lambda: core_running(session) == [], 10)
+
+    # An app in a terminal: the window has the app's name, so the dock shows
+    # Processing and not the terminal.
+    mark = len(log_path.read_text(errors="replace"))
+    core(session, "call", "org.mfruitos.Core1.Apps", "Launch", "s", "htop")
+    try:
+        assert wait_for(lambda: re.search(r"dock: .*htop\.desktop \[running 1 window\(s\)",
+                                          since(log_path, mark)), 30), since(log_path, mark)[-4000:]
+    finally:
+        run("pkill", "-u", PERSON, "-x", "htop", check=False)
     assert wait_for(lambda: core_running(session) == [], 10)
 
 
@@ -1905,7 +1944,7 @@ def test_qt_apps_get_the_accent_through_gtk(session):
 # The login screen in cage -----------------------------------------------------
 
 @pytest.fixture(scope="module")
-def login_screen(person, tmp_path_factory):
+def login_screen(person):
     """greeter-session as greetd runs it: as _greetd, against a stand-in
     greetd's socket, on a headless screen."""
     greeter = pwd.getpwnam("_greetd")
@@ -1913,15 +1952,20 @@ def login_screen(person, tmp_path_factory):
     runtime.mkdir(parents=True, exist_ok=True)
     os.chown(runtime, greeter.pw_uid, greeter.pw_gid)
     runtime.chmod(0o700)
-    sockets = tmp_path_factory.mktemp("greetd")
+    # Not in pytest's own folder, which only root may enter.
+    sockets = Path(tempfile.mkdtemp(prefix="greetd-", dir="/run"))
     sockets.chmod(0o755)
     fake = FakeGreetd(sockets / "greetd.sock", {PERSON: "secret"})
     (sockets / "greetd.sock").chmod(0o777)
+    # udev's stand-in: no keyboard is connected.
+    no_keyboards = sockets / "keyboards"
+    no_keyboards.mkdir(mode=0o755)
     OUT.mkdir(parents=True, exist_ok=True)
     log_path = OUT / "greeter.log"
     log = open(log_path, "w")
     process = as_user(greeter, runtime, ["/usr/libexec/mfruitos-greeter/greeter-session"],
-                      {"GREETD_SOCK": str(sockets / "greetd.sock"), **HEADLESS}, log)
+                      {"GREETD_SOCK": str(sockets / "greetd.sock"), "MFRUIT_KEYBOARDS": str(no_keyboards), **HEADLESS},
+                      log)
     try:
         display = wait_for_socket(runtime, process, log_path)
         assert wait_for(lambda: run("pgrep", "-u", "_greetd", "-f", "mfruitos-greeter/Main.qml",
@@ -1932,6 +1976,7 @@ def login_screen(person, tmp_path_factory):
         stop(process)
         log.close()
         fake.close()
+        shutil.rmtree(sockets)
 
 
 def test_login_screen_shows_in_cage(login_screen):
@@ -1946,3 +1991,54 @@ def test_login_screen_shows_in_cage(login_screen):
     assert fake.requests == []
     log = log_path.read_text(errors="replace")
     assert "is not installed" not in log and "is not a type" not in log, log
+
+
+def test_login_screen_keyboard_logs_in(login_screen):
+    """With no keyboard connected, a click on the password field brings up
+    the login screen's own on-screen keyboard, and clicks on its keys log
+    in: under cage, as the greeter's user, with a real pointer."""
+    runtime, display, process, fake, log_path = login_screen
+    width, height, _ = grim(runtime, display, OUT / "login.png")
+
+    # Where ScreenKeyboard.qml puts its keys.
+    gap = 6
+    key_height = round(max(40, min(56, min(width, height) * 0.085)))
+    key = min((width - 16 - 9 * gap) / 10, key_height * 1.6)
+    row = 10 * key + 9 * gap
+    wide = 1.5 * key + gap / 2
+    left = (width - row) / 2
+    top = height - (4 * key_height + 3 * gap + 24) + 12
+    line = lambda number: top + number * (key_height + gap) + key_height / 2  # noqa: E731
+    where = {}
+    for number, (letters, start) in enumerate((("qwertyuiop", left), ("asdfghjkl", left + (key + gap) / 2),
+                                               ("zxcvbnm", left + wide + gap))):
+        for i, letter in enumerate(letters):
+            where[letter] = (start + i * (key + gap) + key / 2, line(number))
+    log_in = (left + row - wide, line(3))
+
+    def shown():
+        # The orange Log In key.
+        _, _, rows = grim(runtime, display, OUT / "login-keyboard.png")
+        x, y = round(log_in[0]), round(log_in[1])
+        return count(rows, DARK_ACCENT, 12, x - round(wide) + 8, x + round(wide) - 8, y - 20, y + 20) > 3000
+
+    assert not shown()
+    # The field is 300 wide, in the middle, with the orange Log in button at
+    # its right end; the person's picture is orange too, but not so wide.
+    _, _, rows = grim(runtime, display, OUT / "login.png")
+    button = [y for y, pixels in enumerate(rows) for px in pixels[width // 2 + 100:width // 2 + 160]
+              if close_to(px, DARK_ACCENT, 12)]
+    field_y = round(sum(button) / len(button))
+    answers = lambda: [r["response"] for r in fake.requests if r["type"] == "post_auth_message_response"]  # noqa: E731
+    # wlrctl's clicks do not arrive under cage: see VirtualMouse.
+    with VirtualMouse(runtime / display, width, height) as mouse:
+        mouse.click(width / 2 - 60, field_y)
+        assert wait_for(shown, 5), log_path.read_text(errors="replace")[-3000:]
+        for letter in "secret":
+            mouse.click(*where[letter])
+        mouse.click(*log_in)
+        assert wait_for(answers, 10), (fake.requests, log_path.read_text(errors="replace")[-3000:])
+    assert answers() == ["secret"]
+    # It lets the login screen go, and never prints what is typed.
+    assert wait_for(lambda: process.poll() is not None, 15)
+    assert fake.requests[-1]["type"] == "start_session" and "secret" not in log_path.read_text(errors="replace")

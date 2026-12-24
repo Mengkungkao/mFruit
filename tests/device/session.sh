@@ -25,8 +25,8 @@
 # try the app switcher (Alt+Tab, Super+Tab), Control Centre (all but Wi-Fi,
 # which may carry this SSH connection) and Do Not Disturb, and to pull the
 # HDMI cable out and push it back in. With Dark Mode on it asks you to start
-# Command, Processing and Thonny. It kills the shell twice (SIGTERM,
-# then SIGKILL) and checks that each time the shell has drawn its
+# Command, Processing and Thonny, and whether they open full size. It kills
+# the shell twice (SIGTERM, then SIGKILL) and checks that each time the shell has drawn its
 # background, status bar and dock again within 3 seconds and that the app is
 # still running. Last, it asks you to shut the Pi down from Control Centre
 # and watch the screen. <user> reads the shell's log in the system journal, as
@@ -143,6 +143,16 @@ if ask "Watch this boot again if you can: between the boot logo and the login sc
 	pass "no text showed between the boot logo and the login screen"
 else
 	fail "text showed between the boot logo and the login screen"
+fi
+if ask "Click the password field: does NO keyboard come up? Then click the small keyboard at the bottom left: did an on-screen keyboard come up, and does its down arrow put it away?"; then
+	pass "with a keyboard connected, only the button opens the login screen's on-screen keyboard"
+else
+	fail "the login screen's on-screen keyboard does not follow its button, or opens by itself with a keyboard connected"
+fi
+if ask "Unplug your keyboard (or its USB receiver; leave the mouse), wait 2 seconds, and click the password field. Did the on-screen keyboard come up, and do its keys type into the field? Clear the field and plug the keyboard in again: did it go?"; then
+	pass "with no keyboard connected, the password field opens the on-screen keyboard"
+else
+	fail "the login screen's on-screen keyboard does not follow the keyboard being unplugged and plugged in"
 fi
 
 say "== Log in"
@@ -622,15 +632,27 @@ if ask "Close Control Centre. Close Command, Processing and Thonny if they are o
 else
 	fail "Command does not start dark in Dark Mode"
 fi
-if ask "Start Processing from search. Is it dark and easy to read, with its own icon and a dot in the dock (not Command's)?"; then
+if ask "Start Processing from search. Is it dark and easy to read: one line for each app, its name first, the chosen line orange under a grey header? And has it its own icon and a dot in the dock (not Command's)?"; then
 	pass "Processing starts dark and has its own place in the dock"
 else
 	fail "Processing is not dark, or has no place of its own in the dock"
 fi
-if ask "Start Thonny from search. Is its window dark, the code area and the Shell too? Close all three, then open Control Centre again."; then
+# These three name no window type, so labwc has a rule for each; Command
+# (Zutty) needs a GPU, so only a Pi can show its.
+if ask "Did Command and Processing each open full size, from under the status bar to the bottom edge of the screen, as Chromium did?"; then
+	pass "Command and Processing open maximised"
+else
+	fail "Command or Processing does not open maximised"
+fi
+if ask "Start Thonny from search. Is its window dark, the code area and the Shell too?"; then
 	pass "Thonny starts dark in Dark Mode"
 else
 	fail "Thonny does not start dark in Dark Mode"
+fi
+if ask "Did Thonny open full size too? In it, choose Tools, then Options: is that a smaller window over Thonny? Close Options, then Command, Processing and Thonny, and open Control Centre again."; then
+	pass "Thonny opens maximised, and its dialog at its own size"
+else
+	fail "Thonny does not open maximised, or its dialog does not keep its size"
 fi
 if ask "Tap the moon again. Is everything light again?"; then
 	pass "Dark Mode turns off"

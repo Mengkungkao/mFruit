@@ -8,12 +8,18 @@ home screen, and starts the file manager from search.
 """
 
 import configparser
+import fcntl
 import importlib.util
 import os
+import pty
 import re
+import select
 import shutil
+import struct
 import subprocess
 import sys
+import termios
+import time
 import types
 import warnings
 from pathlib import Path
@@ -94,6 +100,7 @@ def test_it_installs_its_files():
         "applications/pcmanfm-desktop-pref.desktop usr/share/mfruitos/applications/\n"
         "applications/htop.desktop usr/share/mfruitos/applications/\n"
         "applications/zutty.desktop usr/share/mfruitos/applications/\n"
+        "htop/htoprc etc/\n"
         "thonny/mfruit_dark_mode.py usr/lib/python3/dist-packages/thonnycontrib/\n"
         "environment/60-mfruitos-desktop.conf usr/lib/environment.d/\n"
         "xdg/pcmanfm/default/pcmanfm.conf usr/share/mfruitos/xdg/pcmanfm/default/\n")
@@ -124,6 +131,60 @@ def test_the_file_managers_side_pane_has_room_for_names():
     parser = configparser.ConfigParser()
     parser.read_string((PKG / "xdg" / "pcmanfm" / "default" / "pcmanfm.conf").read_text())
     assert {s: dict(parser[s]) for s in parser.sections()} == {"ui": {"splitter_pos": "220"}}
+
+
+def test_processing_is_laid_out_for_people():
+    """htop's settings for whoever has none of their own (/etc/htoprc): one
+    line for each app, its name first, the busiest on top, and only the
+    figures people look for. htop writes the person's own copy when they
+    leave it, which then counts."""
+    lines = (PKG / "htop" / "htoprc").read_text().splitlines()
+    settings = dict(line.split("=", 1) for line in lines if line and not line.startswith("#"))
+    assert len(settings) == len([line for line in lines if line and not line.startswith("#")])
+    # htop reads a file made for a later reader as if it were not there, and
+    # one without a version as if it were from htop 2.
+    assert settings["config_reader_min_version"] == "3" and settings["htop_version"].startswith("3.")
+    screens = {k: v.split() for k, v in settings.items() if k.startswith("screen:")}
+    assert screens == {"screen:Main": ["COMM", "PERCENT_CPU", "PERCENT_MEM", "M_RESIDENT", "TIME", "USER", "PID",
+                                       "Command"]}
+    assert settings[".sort_key"] == "PERCENT_CPU" and settings[".sort_direction"] == "-1"
+    for hidden in ("hide_kernel_threads", "hide_userland_threads"):
+        assert settings[hidden] == "1"
+    # The colours come from the terminal's palette (terminal-*.xresources in
+    # the shell). 6 is htop's default scheme with its grey text in the text
+    # colour; most of the others are unreadable in light or in dark.
+    assert settings["color_scheme"] == "6"
+    for side in ("0", "1"):
+        assert len(settings[f"column_meters_{side}"].split()) == len(settings[f"column_meter_modes_{side}"].split())
+    # The keys along the bottom stay: they take clicks, and one of them quits.
+    assert settings["hide_function_bar"] == "0" and settings["enable_mouse"] == "1"
+
+
+HTOP = shutil.which("htop")
+
+
+@pytest.mark.skipif(HTOP is None, reason="needs htop")
+def test_htop_takes_the_layout(tmp_path):
+    """The real htop, in a terminal of its own, shows our columns."""
+    if not subprocess.run([HTOP, "--version"], capture_output=True, text=True).stdout.startswith("htop 3.4"):
+        pytest.skip("made for Raspberry Pi OS's htop 3.4")
+    rc = tmp_path / "htoprc"
+    shutil.copy(PKG / "htop" / "htoprc", rc)
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.execve(HTOP, [HTOP], {"TERM": "xterm-256color", "HTOPRC": str(rc), "HOME": str(tmp_path), "LANG": "C.UTF-8"})
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 150, 0, 0))
+    seen = b""
+    end = time.monotonic() + 10
+    while time.monotonic() < end and b"Quit" not in seen:
+        if select.select([fd], [], [], 0.2)[0]:
+            seen += os.read(fd, 65536)
+    os.write(fd, b"q")
+    os.waitpid(pid, 0)
+    text = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\(B", " ", seen.decode(errors="replace"))
+    assert re.search(r"COMM\s+CPU%\W+MEM%\s+RES\s+TIME\+\s+USER\s+PID\s+Command", text), text[:2000]
+    # Our columns, and not a tab for each of htop's own screens.
+    assert "[Main]" not in text and "I/O" not in text and "PRI" not in text, text[:2000]
 
 
 def test_desktop_preferences_are_hidden():

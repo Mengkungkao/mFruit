@@ -254,6 +254,17 @@ QtObject {
         }
     }
 
+    // The status bar's keyboard button asked for the on-screen keyboard, and
+    // it will not come: say so where the person is looking.
+    property Connections keyboardWatch: Connections {
+        target: Keyboard
+
+        function onFailed() {
+            Notifications.notify(qsTr("On-Screen Keyboard"), 0, "", qsTr("The on-screen keyboard didn’t open"),
+                                 qsTr("Try its button in the status bar again."), [], {}, -1);
+        }
+    }
+
     // Light or dark, for the shell itself: what Control Centre's Dark Mode
     // and GNOME's interface settings say.
     property Binding colorScheme: Binding {

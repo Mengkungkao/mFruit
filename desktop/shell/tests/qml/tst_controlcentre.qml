@@ -125,7 +125,7 @@ Item {
             // No backlight: no brightness, and the panel a column narrower.
             verify(!tile("brightnessSlider").visible);
             compare(at("volumeSlider"), [252, 0, 72, 156]);
-            compare(tile("volumeSlider").glyph, "speaker");
+            compare(tile("volumeSlider").glyph, "speakerLow");
             compare(panel.implicitWidth, 324);
             compare(tile("logOutButton").parent.parent.y, 168);
             compare(tile("logOutButton").parent.parent.width, 324);
@@ -146,6 +146,13 @@ Item {
             compare(mute.count, 1);
             compare(mute.signalArguments[0][0], true);
             compare(volume.count, 0);
+            // The speaker shows the level, as the status bar's does.
+            panel.volume = 0;
+            compare(slider.glyph, "speakerSlash");
+            panel.volume = 0.8;
+            compare(slider.glyph, "speaker");
+            panel.volume = 0.4;
+            compare(slider.glyph, "speakerLow");
             panel.muted = true;
             compare(slider.glyph, "speakerSlash");
             compare(slider.value, 0);

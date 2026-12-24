@@ -6,7 +6,11 @@
 //
 // Scenarios: login (a wrong password, then the right one), remember (the
 // last user is chosen), note (an info message before the password), nobody
-// (no users to list: the name is typed), unreachable (no greetd).
+// (no users to list: the name is typed), unreachable (no greetd), and for
+// the on-screen keyboard none-connected (the field opens it, and its keys log
+// in), connected (only the button does), keyboard-name (it types a name, then
+// a password) and small (where things are on an 800x480 screen, without it
+// and with it).
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -51,15 +55,62 @@ Window {
 
     readonly property bool idle: screen.client.state === GreetdClient.Idle
 
-    function find(item, name) {
-        if (item.objectName === name)
+    function find(item, name, onlyVisible) {
+        if (item.objectName === name && (item.visible || !onlyVisible))
             return item;
         for (let i = 0; i < item.children.length; i++) {
-            const found = find(item.children[i], name);
+            const found = find(item.children[i], name, onlyVisible);
             if (found)
                 return found;
         }
         return null;
+    }
+
+    // The on-screen keyboard is up.
+    readonly property bool keyboardUp: screen.keyboardUp === 1
+
+    // Clicks the on-screen keyboard's keys that show, by what they type or
+    // are called.
+    function press(...keys) {
+        for (const key of keys) {
+            const button = find(screen, "key " + key, true);
+            if (!button)
+                throw new Error("no key " + key);
+            button.click();
+        }
+    }
+
+    // Every character the keyboard has, on all of its pages.
+    function everyKey() {
+        const found = new Set();
+        const collect = item => {
+            if (item.objectName.startsWith("key ") && item.objectName.length === 5 && item.visible)
+                found.add(item.text);
+            for (const child of item.children)
+                collect(child);
+        };
+        for (const keys of [[], ["shift"], ["shift", "numbers"], ["symbols"], ["letters"]]) {
+            press(...keys);
+            collect(screen);
+        }
+        return Array.from(found).sort().join("");
+    }
+
+    // Where the parts that show begin and end, from the top.
+    function places() {
+        const at = {};
+        for (const name of ["clock", "userRow", "avatar", "userName", "passwordField", "keyboard"]) {
+            const item = find(screen, name, true);
+            if (item && item.opacity > 0)
+                at[name] = [Math.round(item.mapToItem(screen, 0, 0).y), Math.round(item.mapToItem(screen, 0, item.height).y)];
+        }
+        return at;
+    }
+
+    function keyboard() {
+        const button = find(screen, "keyboardButton");
+        return { shown: screen.keyboardShown, button: button.visible, power: find(screen, "powerRow").enabled,
+                 focus: screen.passwordField.activeFocus || screen.nameField.activeFocus };
     }
 
     // Once the password is right: the indicator turns, the field fades, and
@@ -99,6 +150,38 @@ Window {
         unreachable: [
             { run: () => type("secret"), until: () => screen.client.state === GreetdClient.Failed },
             { run: () => { result.message = screen.client.message; result.busy = screen.busy; }, until: () => true }
+        ],
+        "none-connected": [
+            { run: () => { result.start = keyboard(); screen.passwordField.pressed(null); result.pressed = keyboard(); },
+              until: () => keyboardUp },
+            { run: () => { result.keys = everyKey(); type("nope"); },
+              until: () => idle && screen.errorText !== "" },
+            // It stays after a wrong password. Shift is for one letter, twice
+            // for more; a key says the message has been read.
+            { run: () => { result.afterWrong = keyboard();
+                           press("s", "shift", "e", "c", "shift", "shift", "r", "e", "shift", "t", "numbers", "1", "symbols", "#", "letters", "space", "a");
+                           result.typed = screen.passwordField.text; result.error = screen.errorText; }, until: () => true }
+        ],
+        connected: [
+            { run: () => { screen.passwordField.pressed(null); result.pressed = keyboard();
+                           find(screen, "keyboardButton").click(); result.button = keyboard(); },
+              until: () => keyboardUp },
+            { run: () => { press("hide"); result.hidden = keyboard(); }, until: () => screen.keyboardUp === 0 },
+            { run: () => {}, until: () => true }
+        ],
+        small: [
+            { run: () => { window.width = 800; window.height = 480; }, until: () => screen.height === 480 },
+            { run: () => { result.rest = places(); screen.passwordField.pressed(null); },
+              until: () => keyboardUp && find(screen, "clock").opacity === 0 },
+            { run: () => { result.typing = places(); }, until: () => true }
+        ],
+        "keyboard-name": [
+            { run: () => screen.nameField.pressed(null), until: () => keyboardUp },
+            { run: () => { press("a", "l", "i", "c", "e"); result.name = screen.nameField.text;
+                           press("return"); result.onPassword = screen.passwordField.activeFocus;
+                           press("s", "e", "x", "backspace", "c", "r", "e", "t"); result.password = screen.passwordField.text; press("return"); },
+              until: () => window.started },
+            { run: () => { result.shownStill = screen.keyboardShown; }, until: () => true }
         ]
     })
 

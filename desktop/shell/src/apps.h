@@ -103,7 +103,8 @@ public:
     static QProcessEnvironment appEnvironment(const QProcessEnvironment &shell);
     // That, and for terminals, and apps that run in one, the colours of light
     // or dark (XENVIRONMENT, an X resources file of the shell's), unless the
-    // person has X resources of their own.
+    // person has X resources of their own. RESOURCE_NAME is the program that
+    // runs in the terminal, by which the file can give it others.
     static QProcessEnvironment launchEnvironment(const QProcessEnvironment &shell, const DesktopEntry &entry,
                                                  bool dark);
     static QStringList systemLocales();

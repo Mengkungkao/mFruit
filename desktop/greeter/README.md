@@ -6,8 +6,8 @@ field, and Restart and Shut Down, in the MFruit design (dark). It is a
 
 | File | What |
 |---|---|
-| `src/` | The QML module `MFruit.Greeter`, in C++: `GreetdClient` (greetd's JSON protocol on its socket), `UserModel` (the people who can log in, from the password database and `/etc/login.defs`) and `Power` (Restart and Shut Down through systemd-logind) |
-| `qml/LoginScreen.qml`, `qml/PasswordField.qml` | The login screen, also in `MFruit.Greeter` |
+| `src/` | The QML module `MFruit.Greeter`, in C++: `GreetdClient` (greetd's JSON protocol on its socket), `UserModel` (the people who can log in, from the password database and `/etc/login.defs`) `Power` (Restart and Shut Down through systemd-logind) and `Keyboards` (whether a keyboard is connected, from [`desktop/common`](../common/keyboarddevices.h), as the shell has it) |
+| `qml/LoginScreen.qml`, `qml/PasswordField.qml`, `qml/ScreenKeyboard.qml` | The login screen, also in `MFruit.Greeter` |
 | `Main.qml` | The window, run by Qt's `qml` tool; `mfruitos-greeter` starts it |
 | `greeter-session` | What greetd runs as `_greetd`: the keyboard layout from `/etc/default/keyboard`, the VT cleared and its cursor hidden, then `cage -s -d -- mfruitos-greeter`, printing to the journal (`journalctl -t mfruitos-greeter`) |
 | `greetd/` | `/etc/greetd/mfruitos.toml` (VT 1) and the drop-in that makes `greetd.service` read it and stop the text login on tty1 |
@@ -44,6 +44,19 @@ field, and Restart and Shut Down, in the MFruit design (dark). It is a
 
 The person who logged in last comes first next time
 (`/var/lib/greetd/.config/mfruitos-greeter.conf`).
+
+## The on-screen keyboard
+
+`ScreenKeyboard.qml` comes up from the bottom edge when a field is pressed
+and no keyboard is connected, and with the button at the bottom left,
+always; connecting a keyboard hides it. It is the same rule as on the
+desktop, but not the same keyboard: squeekboard needs a compositor with
+panels and input methods, and cage shows one app and nothing else.
+
+It types straight into the field, so it does not follow the keyboard layout:
+it has the 95 characters of a US keyboard, on three pages. A password with
+another character needs a real keyboard. What does not fit above it makes
+room: the clock, and on a small screen the person's picture.
 
 ## Booting to it
 

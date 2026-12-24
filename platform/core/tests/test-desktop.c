@@ -200,7 +200,7 @@ test_entry_fields (Folders *f, gconstpointer data)
   g_assert_no_error (error);
   g_autofree char *lines = lines_of (commands);
   g_autofree char *expected = g_strdup_printf (
-    "x-terminal-emulator|-e|/opt/my app/run|--name|Full|--file|%s|--pct|100%%", path);
+    "x-terminal-emulator|-T|Full|-e|/opt/my app/run|--name|Full|--file|%s|--pct|100%%", path);
   g_assert_cmpstr (lines, ==, expected);
 }
 

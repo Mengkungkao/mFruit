@@ -295,6 +295,7 @@ def probe(qml):
     # The probe asks for a glyph that does not exist, to see the warning.
     assert "Glyph: no glyph named nosuch" in output, output
     assert [w for w in warnings(output) if "no glyph named nosuch" not in w] == [], output
+    assert output.count("no glyph named nosuch") == 2, output
     [result] = tagged(output, "PROBE")
     return result
 
@@ -415,12 +416,16 @@ def test_control_centre_tiles(probe):
     assert tile["full"]["value"] == 1 and tile["full"]["height"] == tile["full"]["tileHeight"]
     assert tile["half"] == 78
     # 1.5 clamped to 1, then 1 again (no change), then 0.5.
-    assert probe["signals"]["tileMoved"] == 2
+    assert probe["signals"]["tileMoved"] == 4
     assert tile["checked"] and probe["signals"]["tileToggled"] == 1
     # A slider's glyph takes taps in a 48-pixel square around it, at its foot;
     # Control Centre mutes the volume with it.
     assert tile["glyphArea"] == [12, 104, 48, 48]
-    assert probe["signals"]["tileGlyphTapped"] == 1
+    # A tap, and a screen reader's.
+    assert probe["signals"]["tileGlyphTapped"] == 2
+    assert abs(tile["reader"]["louder"] - 0.6) < 1e-9 and abs(tile["reader"]["after"] - 0.5) < 1e-9
+    assert tile["reader"]["pressed"] == [False, True, False]
+    assert tile["reader"]["checkable"] == [True, False]
     assert tile["dragging"] is False
 
 

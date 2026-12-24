@@ -45,6 +45,19 @@ Item {
         toggled();
     }
 
+    // The switch, or a slider's glyph.
+    function activate() {
+        if (isSlider)
+            glyphTapped();
+        else
+            toggle();
+    }
+
+    function step(by) {
+        if (isSlider)
+            setValue(value + by);
+    }
+
     // Sets the level as the user does: clamped to 0..1, and moved emitted.
     function setValue(v) {
         const clamped = Math.max(0, Math.min(1, v));
@@ -60,22 +73,17 @@ Item {
 
     Accessible.role: isSlider ? Accessible.Slider : Accessible.CheckBox
     Accessible.name: title !== "" ? title : glyph
+    Accessible.checkable: !isSlider
     Accessible.checked: checked
+    // What a tap, Space and the arrow keys do, for a screen reader.
+    Accessible.onPressAction: activate()
+    Accessible.onToggleAction: activate()
+    Accessible.onIncreaseAction: step(0.1)
+    Accessible.onDecreaseAction: step(-0.1)
 
-    Keys.onSpacePressed: {
-        if (isSlider)
-            glyphTapped();
-        else
-            toggle();
-    }
-    Keys.onUpPressed: {
-        if (isSlider)
-            setValue(value + 0.1);
-    }
-    Keys.onDownPressed: {
-        if (isSlider)
-            setValue(value - 0.1);
-    }
+    Keys.onSpacePressed: activate()
+    Keys.onUpPressed: step(0.1)
+    Keys.onDownPressed: step(-0.1)
 
     MaterialRect {
         anchors.fill: parent

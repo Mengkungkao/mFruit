@@ -3,7 +3,7 @@
 ! them when it starts, so a terminal that is open keeps the colours it has.
 ! The hues are the theme's, made lighter where they need it to read well on the
 ! background (tests/test_shell.py checks their contrast). The names are for
-! any program: Processing (htop in a terminal) asks under its own.
+! any program, but for those at the end.
 *bg: #1c1b1a
 *fg: #f2f0ed
 *cr: #ff9a3c
@@ -24,3 +24,11 @@
 *color13: #c78bff
 *color14: #42c3d9
 *color15: #ffffff
+! Processing's own (RESOURCE_NAME is htop): a chosen line and labels in the
+! accent, a grey header and bars, names in the text colour.
+htop*color2: #a5a19b
+htop*color5: #f2f0ed
+htop*color6: #ff9a3c
+htop*color10: #a5a19b
+htop*color13: #f2f0ed
+htop*color14: #ff9a3c

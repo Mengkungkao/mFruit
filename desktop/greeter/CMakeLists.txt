@@ -2,9 +2,12 @@
 # user list, power, and the login screen), the greeter's main QML file and
 # its launchers. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-greeter VERSION 0.4 LANGUAGES CXX)
+project(mfruitos-greeter VERSION 0.5 LANGUAGES CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick Network DBus)
+find_package(PkgConfig REQUIRED)
+# udev, for the keyboards connected.
+pkg_check_modules(UDEV REQUIRED IMPORTED_TARGET libudev)
 qt_standard_project_setup(REQUIRES 6.8)
 include(GNUInstallDirs)
 
@@ -18,9 +21,13 @@ set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
 # it set, `ctest` lints every QML file and fails on any warning.
 set(MFRUITOS_QML_IMPORT_PATH "" CACHE PATH "Directory that holds the MFruit QML module, for qmllint")
 
+# What the shell and the login screen share (desktop/common).
+set(common_dir "${CMAKE_CURRENT_SOURCE_DIR}/../common")
+
 # The QML files sit at the module's top, not in qml/.
 set_source_files_properties(qml/LoginScreen.qml PROPERTIES QT_RESOURCE_ALIAS LoginScreen.qml)
 set_source_files_properties(qml/PasswordField.qml PROPERTIES QT_RESOURCE_ALIAS PasswordField.qml)
+set_source_files_properties(qml/ScreenKeyboard.qml PROPERTIES QT_RESOURCE_ALIAS ScreenKeyboard.qml)
 
 qt_add_qml_module(mfruitgreeter
     URI MFruit.Greeter
@@ -30,19 +37,23 @@ qt_add_qml_module(mfruitgreeter
         src/greetdclient.h src/greetdclient.cpp
         src/usermodel.h src/usermodel.cpp
         src/power.h src/power.cpp
+        src/keyboards.h
+        "${common_dir}/keyboarddevices.h" "${common_dir}/keyboarddevices.cpp"
     QML_FILES
         qml/LoginScreen.qml
         qml/PasswordField.qml
+        qml/ScreenKeyboard.qml
     # UserModel is a QAbstractListModel, which QtQml.Models describes.
     DEPENDENCIES
         QtQml.Models
     IMPORT_PATH
         ${MFRUITOS_QML_IMPORT_PATH}
 )
-target_include_directories(mfruitgreeter PRIVATE src)
+target_include_directories(mfruitgreeter PRIVATE src "${common_dir}")
 target_compile_options(mfruitgreeter PRIVATE -Wall -Wextra)
 target_compile_definitions(mfruitgreeter PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING)
-target_link_libraries(mfruitgreeter PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Network Qt6::DBus)
+target_link_libraries(mfruitgreeter PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Network Qt6::DBus
+    PkgConfig::UDEV)
 
 set(module_dir "${MFRUITOS_QML_DIR}/MFruit/Greeter")
 install(TARGETS mfruitgreeter LIBRARY DESTINATION "${module_dir}")

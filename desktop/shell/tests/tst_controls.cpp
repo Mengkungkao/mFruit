@@ -27,6 +27,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 
 using namespace Qt::StringLiterals;
 
@@ -87,13 +88,13 @@ private:
             qputenv("MFRUIT_SHELL_OSK_SBOUT", QFile::encodeName(dir.filePath(u"sbout"_s)));
             qputenv("MFRUIT_SHELL_OSK_SQUEEKBOARD", QFile::encodeName(squeekboard));
             qputenv("MFRUIT_SHELL_OSK_GRACE", QByteArray::number(graceMs));
-            qputenv("MFRUIT_SHELL_KEYBOARDS", QFile::encodeName(keyboards));
+            qputenv("MFRUIT_KEYBOARDS", QFile::encodeName(keyboards));
         }
         ~OnScreen()
         {
             for (const char *name : {"MFRUIT_SHELL_OSK_AUTOSTART", "MFRUIT_SHELL_OSK_SBOUT",
                                      "MFRUIT_SHELL_OSK_SQUEEKBOARD", "MFRUIT_SHELL_OSK_GRACE",
-                                     "MFRUIT_SHELL_KEYBOARDS"})
+                                     "MFRUIT_KEYBOARDS"})
                 qunsetenv(name);
         }
         void plugIn() const { write(QDir(keyboards).filePath(u"usb"_s), "a keyboard"); }
@@ -127,6 +128,20 @@ private:
         QVERIFY(QMetaObject::invokeMethod(&keyboard, "ownerChanged", Q_ARG(QString, u"sm.puri.OSK0"_s),
                                           Q_ARG(QString, there ? QString() : u":1.5"_s), Q_ARG(QString, owner)));
     }
+    // The 15 seconds it has to come up are over.
+    static void giveUp(Keyboard &keyboard)
+    {
+        for (QTimer *timer : keyboard.findChildren<QTimer *>()) {
+            if (timer->isActive() && timer->interval() == 15000) {
+                QTest::ignoreMessage(QtWarningMsg, "the keyboard did not come up");
+                timer->setInterval(0);
+                QTRY_VERIFY(!timer->isActive());
+                return;
+            }
+        }
+        QFAIL("it is not waiting for the keyboard");
+    }
+
     static void shows(Keyboard &keyboard, bool visible)
     {
         QVERIFY(QMetaObject::invokeMethod(&keyboard, "visibleRead", Q_ARG(bool, visible)));
@@ -509,6 +524,42 @@ private Q_SLOTS:
         QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"the keyboard refused"_s));
         keyboard.toggle();
         QTRY_VERIFY_WITH_TIMEOUT(!opensByItself(), 2000);
+    }
+
+    void keyboardThatDoesNotOpenSaysSo()
+    {
+        // Asked for with the button, and refused: the person is told, once.
+        {
+            OnScreen files;
+            files.plugIn();
+            Keyboard keyboard;
+            QSignalSpy failed(&keyboard, &Keyboard::failed);
+            onTheBus(keyboard, true);
+            QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"the keyboard refused"_s));
+            keyboard.toggle();
+            QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 1, 2000);
+        }
+        // Started by the button, and never on the bus.
+        {
+            OnScreen files;
+            files.plugIn();
+            Keyboard keyboard;
+            QSignalSpy failed(&keyboard, &Keyboard::failed);
+            keyboard.toggle();
+            QTRY_COMPARE_WITH_TIMEOUT(files.startCount(), 1, 5000);
+            QCOMPARE(failed.count(), 0);
+            giveUp(keyboard);
+            QCOMPARE(failed.count(), 1);
+        }
+        // Started only to be ready, which nobody asked for: the log is enough.
+        {
+            OnScreen files(100);
+            Keyboard keyboard;
+            QSignalSpy failed(&keyboard, &Keyboard::failed);
+            QTRY_COMPARE_WITH_TIMEOUT(files.startCount(), 1, 5000);
+            giveUp(keyboard);
+            QCOMPARE(failed.count(), 0);
+        }
     }
 
     void keyboardPluggedInHidesTheButtons()

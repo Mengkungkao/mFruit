@@ -71,13 +71,19 @@ def world(tmp_path):
     return tmp_path, passwd, defs, home
 
 
-def probe(qml, world, scenario, users=None, notes=None, passwd=None, socket_name="greetd.sock"):
+def probe(qml, world, scenario, users=None, notes=None, passwd=None, socket_name="greetd.sock", keyboards=1):
     tmp, default_passwd, defs, home = world
+    # The stand-in for udev: a file for each keyboard connected.
+    folder = tmp / "keyboards"
+    folder.mkdir()
+    for number in range(keyboards):
+        (folder / str(number)).touch()
     socket = tmp / socket_name
     fake = None
     if users is not None:
         fake = FakeGreetd(socket, users, notes)
-    env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"))
+    env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"),
+               MFRUIT_KEYBOARDS=str(folder))
     try:
         output = run_qml([qml, *module_imports(), str(PROBE), "--", scenario, str(socket),
                           str(passwd or default_passwd), str(defs)], env=env, timeout=60)
@@ -160,6 +166,48 @@ def test_says_so_when_greetd_cannot_be_reached(qml, world):
 
 
 # The files around the greeter.
+
+def test_the_field_opens_the_keyboard_with_none_connected(qml, world):
+    result, requests, _ = probe(qml, world, "none-connected", users={"alice": "secret"}, keyboards=0)
+    # Not before the field is pressed. It covers the buttons in the corners,
+    # and typing on it goes on in the field.
+    assert result["start"] == {"shown": False, "button": True, "power": True, "focus": True}
+    assert result["pressed"] == {"shown": True, "button": False, "power": False, "focus": True}
+    # Any password a US keyboard types: every printable character but the
+    # space, which has its own key.
+    assert result["keys"] == "".join(sorted(set(map(chr, range(0x21, 0x7f))))), result["keys"]
+    assert result["afterWrong"]["shown"]
+    assert result["typed"] == "sEcREt1# a"
+    assert result["error"] == ""
+
+
+def test_only_the_button_opens_the_keyboard_with_one_connected(qml, world):
+    result, _, _ = probe(qml, world, "connected", users={})
+    assert not result["pressed"]["shown"]
+    assert result["button"] == {"shown": True, "button": False, "power": False, "focus": True}
+    assert result["hidden"] == {"shown": False, "button": True, "power": True, "focus": True}
+
+
+def test_nothing_overlaps_on_a_small_screen(qml, world):
+    """Raspberry Pi's 7-inch touch screen, with two people to choose from."""
+    result, _, _ = probe(qml, world, "small", users={}, keyboards=0)
+    for when, order in (("rest", ["clock", "userRow", "avatar", "userName", "passwordField"]),
+                        ("typing", ["userRow", "userName", "passwordField", "keyboard"])):
+        places = result[when]
+        assert list(places) == order, (when, places)
+        edges = [edge for name in order for edge in places[name]]
+        assert edges == sorted(edges) and edges[0] >= 0 and edges[-1] <= 480, (when, places)
+
+
+def test_the_keyboard_logs_in(qml, world):
+    empty = world[0] / "nobody"
+    empty.write_text("root:x:0:0:root:/root:/bin/bash\n")
+    result, requests, _ = probe(qml, world, "keyboard-name", users={"alice": "secret"}, passwd=empty, keyboards=0)
+    assert result["name"] == "alice" and result["onPassword"] and result["password"] == "secret"
+    assert requests[0]["username"] == "alice" and requests[1]["response"] == "secret"
+    # It fades with the rest while the session starts.
+    assert result["shownStill"]
+
 
 def test_greetd_runs_the_greeter_as_its_own_user():
     config = tomllib.loads((GREETER / "greetd" / "mfruitos.toml").read_text())

@@ -11,6 +11,12 @@
 // list, a field asks for the user name. The last person to log in is chosen
 // first next time. Wrong passwords shake the field, or under Reduce Motion
 // only show the message.
+//
+// An on-screen keyboard (ScreenKeyboard) comes up from the bottom edge, over
+// the buttons in the corners: when a field is pressed and no keyboard is
+// connected, or with the button on the left, always. Connecting a keyboard
+// hides it. What does not fit above it makes room: the clock, and on a small
+// screen the person's picture.
 pragma ComponentBehavior: Bound
 import QtCore
 import QtQuick
@@ -44,8 +50,25 @@ FocusScope {
     // The indicator has turned long enough: the screen fades to black.
     readonly property bool leaving: started && !welcomeTimer.running
 
+    property bool keyboardShown: false
+    // How far it is up, 0 to 1; under Reduce Motion it fades in its place.
+    property real keyboardUp: keyboardShown ? 1 : 0
+    // The field that is typed into.
+    readonly property T.TextField typingIn: nameInput.activeFocus ? nameInput : field
+    readonly property real roomAboveKeyboard: height - keyboard.height
+
+    Behavior on keyboardUp {
+        NumberAnimation { duration: Theme.motion.fade; easing.type: Theme.motion.easeInOut }
+    }
+
     signal sessionStarted
     signal done
+
+    // A field is pressed, to type into it.
+    function wantKeyboard() {
+        if (!keyboards.connected)
+            keyboardShown = true;
+    }
 
     // Enter or the round button: start a login with what is typed, or
     // answer greetd's question.
@@ -159,6 +182,15 @@ FocusScope {
         id: powerItem
     }
 
+    Keyboards {
+        id: keyboards
+
+        onConnectedChanged: {
+            if (connected)
+                screen.keyboardShown = false;
+        }
+    }
+
     Settings {
         id: remembered
 
@@ -190,11 +222,15 @@ FocusScope {
     }
 
     Column {
+        id: clockFace
+
+        readonly property bool fits: y + height + Theme.space.xs <= card.raisedY
+
         objectName: "clock"
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.round(parent.height * 0.1)
         spacing: Theme.space.xxs
-        opacity: screen.welcoming ? 0 : 1
+        opacity: screen.welcoming || (screen.keyboardShown && !fits) ? 0 : 1
 
         Behavior on opacity {
             NumberAnimation { duration: Theme.motion.fade; easing.type: Theme.motion.easeOut }
@@ -219,8 +255,15 @@ FocusScope {
     Column {
         id: card
 
-        anchors.centerIn: parent
-        anchors.verticalCenterOffset: Math.round(parent.height * 0.08)
+        // A little under the middle, and under the clock on a small screen.
+        readonly property real restingY: Math.round(Math.max((screen.height - height) / 2 + screen.height * 0.08,
+                                                             clockFace.y + clockFace.height + Theme.space.xs))
+        // Above the keyboard, and no higher than it must be.
+        readonly property real raisedY: Math.max(Theme.space.xs, Math.min(restingY,
+                                                 screen.roomAboveKeyboard - height - Theme.space.xl))
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Math.round(restingY + (raisedY - restingY) * screen.keyboardUp)
         width: field.width
         spacing: Theme.space.md
 
@@ -265,9 +308,13 @@ FocusScope {
 
         Rectangle {
             objectName: "avatar"
+            // With everything under it, it needs this much above the keyboard.
+            readonly property bool fits: screen.roomAboveKeyboard >= 330
+
             anchors.horizontalCenter: parent.horizontalCenter
-            width: 96
-            height: 96
+            width: fits ? 96 : 96 * (1 - screen.keyboardUp)
+            height: width
+            visible: width > 0
             radius: width / 2
             gradient: Gradient {
                 GradientStop { position: 0; color: Theme.color.orange }
@@ -278,6 +325,7 @@ FocusScope {
                 anchors.centerIn: parent
                 font.family: "Inter Display"
                 font.pixelSize: 38
+                scale: parent.width / 96
                 font.weight: Font.DemiBold
                 color: "white"
                 text: userModel.count > 0 ? userModel.initialsAt(screen.currentUser) : "?"
@@ -312,6 +360,7 @@ FocusScope {
             enabled: !screen.busy
             Accessible.name: placeholderText
             KeyNavigation.tab: field
+            onPressed: screen.wantKeyboard()
             onAccepted: field.forceActiveFocus()
 
             background: Rectangle {
@@ -335,6 +384,8 @@ FocusScope {
 
             property real shakeOffset: 0
 
+            objectName: "passwordField"
+
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.horizontalCenterOffset: shakeOffset
             busy: screen.busy
@@ -342,6 +393,7 @@ FocusScope {
             revealed: greetd.state === GreetdClient.Prompting && !greetd.promptSecret
             placeholderText: greetd.state === GreetdClient.Prompting && screen.pendingAnswer === "" && greetd.prompt !== ""
                              ? greetd.prompt.replace(/:\s*$/, "") : qsTr("Password")
+            onPressed: screen.wantKeyboard()
             onTextEdited: screen.errorText = ""
             onSubmitted: screen.submit()
         }
@@ -410,8 +462,8 @@ FocusScope {
         anchors.bottom: parent.bottom
         anchors.margins: Theme.space.xl
         spacing: Theme.space.xs
-        enabled: !screen.welcoming
-        opacity: screen.welcoming ? 0 : 1
+        enabled: !screen.welcoming && !screen.keyboardShown
+        opacity: screen.welcoming || screen.keyboardShown ? 0 : 1
 
         Behavior on opacity {
             NumberAnimation { duration: Theme.motion.fade; easing.type: Theme.motion.easeOut }
@@ -428,6 +480,73 @@ FocusScope {
             visible: powerItem.canPowerOff
             text: qsTr("Shut Down")
             onClicked: powerItem.powerOff()
+        }
+    }
+
+    T.AbstractButton {
+        id: keyboardButton
+
+        objectName: "keyboardButton"
+        anchors.left: parent.left
+        anchors.bottom: parent.bottom
+        anchors.margins: Theme.space.xl
+        width: Theme.space.touchTarget
+        height: width
+        // The field keeps the focus.
+        focusPolicy: Qt.TabFocus
+        enabled: !screen.welcoming
+        visible: !screen.keyboardShown
+        opacity: screen.welcoming ? 0 : 1 - screen.keyboardUp
+        text: qsTr("Keyboard")
+        Accessible.name: text
+        onClicked: {
+            screen.typingIn.forceActiveFocus();
+            screen.keyboardShown = true;
+        }
+
+        contentItem: Item {
+            Glyph {
+                anchors.centerIn: parent
+                name: "keyboard"
+                color: keyboardButton.pressed ? Theme.color.secondaryLabel : Theme.color.label
+            }
+        }
+        background: Rectangle {
+            radius: height / 2
+            color: keyboardButton.hovered || keyboardButton.visualFocus ? Theme.color.tertiaryFill : "transparent"
+            border.width: keyboardButton.visualFocus ? 2 : 0
+            border.color: Theme.color.focusRing
+        }
+    }
+
+    ScreenKeyboard {
+        id: keyboard
+
+        objectName: "keyboard"
+        width: parent.width
+        height: implicitHeight
+        y: Math.round(parent.height - height * (Theme.reduceMotion ? 1 : screen.keyboardUp))
+        opacity: screen.welcoming ? 0 : Theme.reduceMotion ? screen.keyboardUp : 1
+        visible: screen.keyboardUp > 0
+        enabled: screen.keyboardShown && !screen.busy
+        shortSide: Math.min(screen.width, screen.height)
+        target: screen.typingIn
+        returnText: screen.typingIn === nameInput ? qsTr("Next") : qsTr("Log In")
+        onTyped: screen.errorText = ""
+        onReturned: {
+            if (screen.typingIn === nameInput)
+                field.forceActiveFocus();
+            else
+                screen.submit();
+        }
+        onHideRequested: screen.keyboardShown = false
+        onVisibleChanged: {
+            if (!visible)
+                reset();
+        }
+
+        Behavior on opacity {
+            NumberAnimation { duration: Theme.motion.fade; easing.type: Theme.motion.easeOut }
         }
     }
 }

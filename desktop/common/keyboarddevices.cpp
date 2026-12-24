@@ -1,14 +1,15 @@
 #include "keyboarddevices.h"
-#include "logging.h"
 
 #include <QDir>
 #include <QFileSystemWatcher>
+#include <QLoggingCategory>
 #include <QSocketNotifier>
 #include <QTimer>
 
 #include <libudev.h>
 
-using namespace Qt::StringLiterals;
+// QT_LOGGING_RULES="mfruit.keyboards.debug=true" says what it finds.
+Q_LOGGING_CATEGORY(lcKeyboards, "mfruit.keyboards", QtInfoMsg)
 
 namespace {
 // The kernel's BUS_USB (linux/input.h).
@@ -19,7 +20,7 @@ constexpr int settleMs = 150;
 
 KeyboardDevices::KeyboardDevices(QObject *parent)
     : QObject(parent)
-    , m_folder(qEnvironmentVariable("MFRUIT_SHELL_KEYBOARDS"))
+    , m_folder(qEnvironmentVariable("MFRUIT_KEYBOARDS"))
     , m_settle(new QTimer(this))
 {
     m_settle->setSingleShot(true);
@@ -41,12 +42,12 @@ KeyboardDevices::KeyboardDevices(QObject *parent)
                 settle();
             });
         } else {
-            qCWarning(lcControl) << "udev does not say when a keyboard comes or goes";
+            qCWarning(lcKeyboards) << "udev does not say when a keyboard comes or goes";
         }
     }
     // Following before looking, so none is missed in between.
     m_connected = any();
-    qCDebug(lcControl) << "keyboards:" << (m_connected ? "connected" : "none connected");
+    qCDebug(lcKeyboards) << "keyboards:" << (m_connected ? "connected" : "none connected");
 }
 
 KeyboardDevices::~KeyboardDevices()
@@ -96,7 +97,7 @@ bool KeyboardDevices::any() const
             found = counts(udevKeyboard, udev_device_get_sysattr_value(input, "id/bustype"),
                            udev_device_get_sysattr_value(input, "capabilities/led"));
             if (found)
-                qCDebug(lcControl) << "keyboards:" << udev_device_get_sysattr_value(input, "name");
+                qCDebug(lcKeyboards) << "keyboards:" << udev_device_get_sysattr_value(input, "name");
         }
         udev_device_unref(event);
     }
@@ -110,6 +111,6 @@ void KeyboardDevices::look()
     if (connected == m_connected)
         return;
     m_connected = connected;
-    qCDebug(lcControl) << "keyboards:" << (connected ? "connected" : "none connected");
+    qCDebug(lcKeyboards) << "keyboards:" << (connected ? "connected" : "none connected");
     Q_EMIT connectedChanged();
 }

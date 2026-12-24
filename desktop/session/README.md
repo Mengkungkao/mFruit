@@ -73,6 +73,9 @@ run inside the shell's service.
 ## Apps open maximised
 
 A window rule maximises every window of type `normal` when it first maps.
+Some X11 apps name no type for their windows, which labwc then does not count
+as normal: the terminals (Command, and Processing in it) and Thonny have
+rules of their own, by window class, which leave their dialogs alone.
 They stay normal windows: the title bar's middle button or a double click on
 it restores them, and they can be moved and resized. Windows
 with a parent or a fixed size (dialogs) keep their size.
@@ -108,7 +111,7 @@ rule that undoes the maximise:
 
 ```xml
 <windowRules>
-  <windowRule identifier="*" type="normal">
+  <windowRule identifier="*">
     <action name="UnMaximize" />
   </windowRule>
 </windowRules>

@@ -1,0 +1,159 @@
+#!/bin/sh
+# Device test for mfruitos-settings: the Settings app on a Pi's screen, with
+# the owner at it. Over SSH, as the person logged in to the mFruit OS
+# desktop on the Pi:
+#
+#   tests/device/settings.sh <user>@<address> [<.deb> ...]
+#
+# The .deb files, if given, are installed first (mfruitos-theme 0.7 or later
+# and mfruitos-settings): sudo on the Pi asks for the password of that user;
+# type it when asked. Otherwise mfruitos-settings must be installed already.
+#
+# The test starts Settings on the Pi's screen with its debug messages on,
+# asks the owner to search, open pages and go back with the keyboard, the
+# mouse and, on a touch screen, a swipe, and reads what the app did from
+# the journal. The owner answers whether it looked right.
+#
+# The session is saved in build/out/device/.
+set -eu
+
+usage='usage: tests/device/settings.sh <user>@<address> [<.deb> ...]'
+host=${1:?$usage}
+shift
+top=$(cd "$(dirname "$0")/../.." && pwd)
+stamp=$(date +%Y%m%d-%H%M%S)
+log=$top/build/out/device/settings-$stamp.log
+unit=mfruit-settings-device-test
+mkdir -p "$(dirname "$log")"
+
+say() { echo "$*" | tee -a "$log"; }
+
+run() {
+	echo "\$ $*" >>"$log"
+	ssh -t "$host" "$@" 2>&1 | tee -a "$log"
+}
+
+ask() {
+	printf '%s [y/N] ' "$1"
+	read -r answer </dev/tty
+	case $answer in
+	y | Y | yes) say "PASS: $2" ;;
+	*) say "FAIL: not $2" ;;
+	esac
+}
+
+wait_for_owner() {
+	printf '%s\nPress Return here when done. ' "$1"
+	read -r _ </dev/tty
+}
+
+# What the app has logged since it started.
+app_log() {
+	# shellcheck disable=SC2029 # $unit expands here on purpose
+	ssh "$host" "journalctl --user-unit=$unit -b --no-pager -o cat" 2>/dev/null
+}
+
+expect() {
+	if app_log | grep -qF "$1"; then
+		say "PASS: $2"
+	else
+		say "FAIL: $2: the app did not log \"$1\""
+	fi
+}
+
+say "== The Pi"
+# shellcheck disable=SC2016 # expands on the Pi
+run 'tr -d "\0" </proc/device-tree/model; echo; . /etc/os-release; echo "$PRETTY_NAME"; uname -r'
+
+if [ $# -gt 0 ]; then
+	say "== Installing $*"
+	scp -q "$@" "$host:"
+	names=
+	for deb in "$@"; do
+		names="$names ./$(basename "$deb")"
+	done
+	run "sudo apt-get install -y$names"
+fi
+
+# shellcheck disable=SC2016 # expands on the Pi
+if ! version=$(ssh "$host" 'dpkg-query -W -f "\${Version}" mfruitos-settings' 2>/dev/null); then
+	say "FAIL: mfruitos-settings is not installed"
+	exit 1
+fi
+say "PASS: mfruitos-settings $version is installed"
+# shellcheck disable=SC2016 # expands on the Pi
+if ssh "$host" 'pgrep -u "$(id -u)" -x labwc' >/dev/null; then
+	say "PASS: $host is logged in to the desktop"
+else
+	say "FAIL: $host is not logged in to the desktop: log in on the Pi's screen and run this again"
+	exit 1
+fi
+# --list needs no screen.
+if ssh "$host" mfruit-settings --list | grep -q '^raspberry-pi/i2c	I2C$'; then
+	say "PASS: mfruit-settings --list over SSH"
+else
+	say "FAIL: mfruit-settings --list over SSH"
+fi
+
+say "== On the home screen"
+ask "Is Settings (a grey gear) in the Settings folder on the Pi's home screen?" \
+	"the home screen has Settings"
+
+say "== Settings on the screen"
+# In the systemd user manager, which has the session's Wayland display, as
+# an app from the home screen gets.
+# shellcheck disable=SC2029 # $unit expands here on purpose
+ssh "$host" "systemctl --user reset-failed $unit 2>/dev/null; systemd-run --user --quiet --collect --unit=$unit \
+	--setenv=QT_LOGGING_RULES=mfruit.settings.debug=true mfruit-settings" 2>&1 | tee -a "$log"
+sleep 3
+# shellcheck disable=SC2029
+if [ "$(ssh "$host" "systemctl --user is-active $unit")" = active ]; then
+	say "PASS: Settings is running"
+else
+	say "FAIL: Settings is not running"
+	app_log | tail -n 20 | tee -a "$log"
+	exit 1
+fi
+ask "Is the Settings window open, with a list of pages in groups and a search field?" "the list shows"
+
+wait_for_owner "On the Pi, with the keyboard: type i2c, press Return, then press Escape."
+expect 'search "i2c": 1 found: raspberry-pi/i2c' "search finds I2C as it is typed"
+expect "showing raspberry-pi at i2c" "Return opens the Raspberry Pi page at I2C"
+expect "showing the list" "Escape goes back to the list"
+ask "Did the Raspberry Pi page slide in from the right, with I2C picked out, and slide out again?" \
+	"pages slide in and out"
+
+wait_for_owner "On the Pi, with the mouse: click Bluetooth, then the < Settings button at the top left."
+expect "showing bluetooth" "a click opens a page"
+ask "Did Bluetooth's page open, and the back button take you back to the list?" "the back button works"
+
+wait_for_owner "Type something that is not a setting, such as xyzzy, look at the window, then clear the field."
+expect 'search "xyzzy": 0 found' "search finds nothing for nonsense"
+ask 'Did it say No Results for “xyzzy”?' "an empty search says so"
+
+printf 'Does the Pi have a touch screen? [y/N] '
+read -r touch </dev/tty
+case $touch in
+y | Y | yes)
+	wait_for_owner "Tap About, then swipe from the window's left edge to the right."
+	expect "showing about" "a tap opens a page"
+	ask "Did the page follow your finger and go back to the list?" "a swipe from the edge goes back"
+	;;
+*) say "SKIP: no touch screen, so no swipe" ;;
+esac
+
+say "== The app's log"
+app_log | tail -n 30 | tee -a "$log"
+# shellcheck disable=SC2029
+ssh "$host" "systemctl --user stop $unit" 2>/dev/null || true
+if app_log | grep -E '\.qml:[0-9]+' | tee -a "$log" | grep -q .; then
+	say "FAIL: QML warnings in the app's log"
+else
+	say "PASS: no QML warnings"
+fi
+
+if grep -q '^FAIL: ' "$log"; then
+	say "Some checks failed. The session is in $log"
+	exit 1
+fi
+say "All checks passed. The session is in $log"

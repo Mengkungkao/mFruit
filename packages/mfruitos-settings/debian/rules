@@ -1,0 +1,10 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@ --buildsystem=cmake --sourcedirectory=settings
+
+# MFruit/ is a link to the MFruit module, which Settings imports: with it,
+# the build's tests lint every QML file, failing on any warning, and drive
+# the window off screen.
+override_dh_auto_configure:
+	dh_auto_configure -- -DMFRUITOS_QML_IMPORT_PATH=$(CURDIR)

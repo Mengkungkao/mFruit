@@ -1,7 +1,7 @@
 """The mFruit OS desktop packages, installed with apt on Raspberry Pi OS Lite:
 mfruitos-greeter, mfruitos-session, mfruitos-shell, mfruitos-desktop-theme,
-mfruitos-theme and mfruitos-core, with labwc, cage, greetd and Qt from
-Raspberry Pi OS's own sources.
+mfruitos-theme, mfruitos-core and mfruitos-settings, with labwc, cage, greetd
+and Qt from Raspberry Pi OS's own sources.
 
 tests/session/run.sh runs this in a container made from the official image,
 as root, after tests/session/inside.sh has installed the packages. There is
@@ -39,7 +39,7 @@ OUT = Path(os.environ.get("MFRUITOS_TEST_OUT", "/tmp/session-test")) / "session"
 WINDOW_PROBE = REPO / "tests" / "qml" / "window-probe.qml"
 ICON_PROBE = REPO / "tests" / "qml" / "icon-probe.qml"
 PACKAGES = ["mfruitos-greeter", "mfruitos-session", "mfruitos-shell", "mfruitos-desktop-theme", "mfruitos-theme",
-            "mfruitos-core"]
+            "mfruitos-core", "mfruitos-settings"]
 PERSON = "mfruit-test"
 # The colours of the MFruit tokens (light) that the pictures should show.
 TITLE_BAR = (0xf5, 0xf4, 0xf2)       # secondaryBackground; the thin material's plain colour too
@@ -1257,6 +1257,81 @@ def test_core_keeps_settings(session):
     assert path.stat().st_uid == entry.pw_uid
     assert core(session, "call", "org.mfruitos.Core1.Settings", "Reset", "s", "appearance.accent") is None
     assert core(session, "call", "org.mfruitos.Core1.Settings", "List") == [{}]
+
+
+# Settings -------------------------------------------------------------------------
+
+def test_settings_files():
+    files = files_of("mfruitos-settings")
+    for path in ("/usr/bin/mfruit-settings", "/usr/share/applications/org.mfruitos.Settings.desktop",
+                 "/usr/share/icons/hicolor/scalable/apps/org.mfruitos.Settings.svg",
+                 "/usr/share/man/man1/mfruit-settings.1.gz"):
+        assert path in files, path
+    # A C++ program with its QML inside: nothing in /usr/share to load.
+    assert Path("/usr/bin/mfruit-settings").read_bytes()[:4] == b"\x7fELF"
+    assert not [path for path in files if path.endswith(".qml")]
+    # --version and --list need no screen.
+    assert run("mfruit-settings", "--version").stdout.strip() == "mfruit-settings 0.1"
+    listed = run("mfruit-settings", "--list").stdout
+    assert "raspberry-pi/i2c\tI2C\n" in listed and "about/kernel\tKernel\n" in listed
+    wrong = run("mfruit-settings", "raspberry-pi/nothing", check=False,
+                env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
+    assert wrong.returncode == 2 and "see mfruit-settings --list" in wrong.stderr, wrong
+
+
+def test_settings_searches_and_slides_pages_in_and_out(session, shell):
+    """Prompt 06's done-when for the Settings shell, in labwc: the window
+    opens with the search field ready; typing finds a setting, Return slides
+    its page in with the setting picked out, and Escape slides it out to the
+    list again. The dock shows the window as Settings', and the home screen
+    has the app."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    assert "Settings" in home_layouts(shell_log.read_text(errors="replace"))[-1]
+    log_path = OUT / "settings.log"
+    log = open(log_path, "w")
+    mark = len(shell_log.read_text(errors="replace"))
+    process = as_user(entry, runtime, ["mfruit-settings"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime)}, log)
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line):
+        assert wait_for(lambda: line in text(), 10), (line, text()[-4000:])
+
+    try:
+        # Its window, with the keyboard: the dock knows it by its app ID.
+        assert wait_for(lambda: re.search(r"dock: .*org\.mfruitos\.Settings\.desktop \[running 1 window\(s\) active",
+                                          since(shell_log, mark)), 30), since(shell_log, mark)[-4000:] + text()
+        time.sleep(1)
+        width, height, rows = grim(runtime, display, OUT / "settings-list.png")
+        reserved = zones(shell_log)
+        bar, dock = reserved["mfruit-shell-status-bar"], reserved["mfruit-shell-dock"]
+        press(session, "i2c")
+        wait_for_line('mfruit.settings: search "i2c": 1 found: raspberry-pi/i2c')
+        time.sleep(0.5)
+        _, _, rows = grim(runtime, display, OUT / "settings-search.png")
+        # One result, with the Raspberry Pi page's small red icon.
+        found = count(rows, RED, 24, 0, width, bar, height - dock)
+        press(session, "-k", "Return")
+        wait_for_line("mfruit.settings: showing raspberry-pi at i2c")
+        time.sleep(1.5)
+        _, _, rows = grim(runtime, display, OUT / "settings-page.png")
+        # The page, slid in: its large red icon at the top.
+        shown = count(rows, RED, 24, 0, width, bar, height - dock)
+        assert shown > found + 1500, (found, shown)
+        press(session, "-k", "Escape")
+        wait_for_line("mfruit.settings: showing the list")
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-back.png")
+        assert process.poll() is None, text()[-4000:]
+        # Nothing went wrong in QML on the way.
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+    finally:
+        stop(process)
+        log.close()
 
 
 def test_shell_comes_back_with_the_screen(session, shell, app):

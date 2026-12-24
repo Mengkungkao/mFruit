@@ -1,3 +1,11 @@
+mfruitos-theme (0.7) trixie; urgency=medium
+
+  * Glyph: chevronLeft (back, in a navigation bar), display, appearance,
+    clock, chip, update and info, for the pages of the Settings app. The
+    Gallery's app icons page shows them with the rest.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 13:30:00 +1100
+
 mfruitos-theme (0.6) trixie; urgency=medium
 
   * AppIcon: an app with neither a picture nor a glyph shows the first

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+GenericName=System Settings
+Comment=Wi-Fi, Bluetooth, sound, the display, appearance and the Raspberry Pi's own settings
+Exec=mfruit-settings
+Icon=org.mfruitos.Settings
+Terminal=false
+StartupNotify=true
+Categories=Settings;DesktopSettings;HardwareSettings;
+Keywords=preferences;configuration;control panel;wifi;bluetooth;sound;display;appearance;time zone;raspberry pi;raspi-config;i2c;spi;ssh;vnc;

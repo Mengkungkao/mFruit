@@ -632,7 +632,7 @@ if ask "Close Control Centre. Close Command, Processing and Thonny if they are o
 else
 	fail "Command does not start dark in Dark Mode"
 fi
-if ask "Start Processing from search. Is it dark and easy to read, with its own icon and a dot in the dock (not Command's)?"; then
+if ask "Start Processing from search. Is it dark and easy to read: one line for each app, its name first, the chosen line orange under a grey header? And has it its own icon and a dot in the dock (not Command's)?"; then
 	pass "Processing starts dark and has its own place in the dock"
 else
 	fail "Processing is not dark, or has no place of its own in the dock"

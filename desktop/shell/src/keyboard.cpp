@@ -85,8 +85,7 @@ Keyboard::Keyboard(QObject *parent)
     m_starting->setInterval(startMs);
     connect(m_starting, &QTimer::timeout, this, [this] {
         qCWarning(lcControl) << "the keyboard did not come up";
-        m_showWhenRunning = false;
-        setAsked(false);
+        giveUp();
     });
     connect(m_watcher, &QDBusServiceWatcher::serviceOwnerChanged, this, &Keyboard::ownerChanged);
     QDBusConnection::sessionBus().connect(service, path, properties, u"PropertiesChanged"_s, this,
@@ -258,7 +257,16 @@ void Keyboard::refused(const QString &why)
 {
     qCWarning(lcControl).noquote() << "the keyboard refused -" << why;
     if (!m_visible)
-        setAsked(false);
+        giveUp();
+}
+
+void Keyboard::giveUp()
+{
+    const bool asked = m_asked;
+    m_showWhenRunning = false;
+    setAsked(false);
+    if (asked)
+        Q_EMIT failed();
 }
 
 void Keyboard::toggle()
@@ -296,6 +304,8 @@ void Keyboard::start(bool show)
     process.setWorkingDirectory(QDir::homePath());
     if (!process.startDetached()) {
         qCWarning(lcControl).noquote() << "cannot start the keyboard -" << process.errorString();
+        if (show)
+            Q_EMIT failed();
         return;
     }
     qCDebug(lcControl).noquote() << "keyboard: starting" << command.join(u' ');

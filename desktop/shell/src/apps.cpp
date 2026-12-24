@@ -367,6 +367,11 @@ QProcessEnvironment Apps::launchEnvironment(const QProcessEnvironment &shell, co
         && !QFileInfo::exists(env.value(u"HOME"_s, QDir::homePath()) + u"/.Xdefaults"_s)) {
         const QString dir = env.value(u"MFRUIT_SHELL_DIR"_s, u"/usr/share/mfruitos-shell"_s);
         env.insert(u"XENVIRONMENT"_s, dir + (dark ? u"/terminal-dark.xresources"_s : u"/terminal-light.xresources"_s));
+        // The terminal asks for them under this name: Processing (htop) has
+        // colours of its own in those files.
+        const QString program = entry.terminal ? execArguments(entry).value(0) : QString();
+        if (!program.isEmpty())
+            env.insert(u"RESOURCE_NAME"_s, QFileInfo(program).fileName());
     }
     return env;
 }

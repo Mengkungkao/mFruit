@@ -1,6 +1,6 @@
 # mfruitos-desktop
 
-The whole mFruit OS desktop, in one package to install. It holds seven files
+The whole mFruit OS desktop, in one package to install. It holds eight files
 of its own; the rest is what it depends on.
 
 | Brings | What |
@@ -19,6 +19,7 @@ their recommendations, to stay small, so this package names them.
 |---|---|
 | `/usr/share/mfruitos/applications/pcmanfm-desktop-pref.desktop` | Hides PCManFM's Desktop Preferences, for the desktop PCManFM draws with `--desktop`, which mFruit OS does not use. The shell reads this folder after `~/.local/share/applications/` and before `/usr/share/applications/` (see [desktop/shell/README.md](../../desktop/shell/README.md)), so a person's own copy brings it back. |
 | `/usr/share/mfruitos/applications/htop.desktop`, `zutty.desktop` | htop shows as **Processing** and Zutty as **Command**, with the mFruit icon theme's drawings for `htop` and `zutty`. Each has `TryExec`, so it shows only when its app is installed; their old names still find them in search. |
+| `/etc/htoprc` | Processing's layout for whoever has no settings of their own: one line for each app (no threads, nothing of the kernel's), its name first and the busiest on top. htop copies it to `~/.config/htop/htoprc` when it is left for the first time, and its Setup (F2) changes that copy; without the copy this layout is back. Its colours are the terminal's, from the shell (`terminal-*.xresources`). |
 | `/usr/share/mfruitos/xdg/pcmanfm/default/pcmanfm.conf` | The file manager's side pane, 220 pixels wide to start with (its own default is 150). Dragging its edge changes it, and PCManFM keeps that in `~/.config/pcmanfm/`. |
 | `/usr/lib/environment.d/60-mfruitos-desktop.conf` | Adds `/usr/share/mfruitos/xdg` at the end of `XDG_CONFIG_DIRS` for the systemd user manager, which starts the shell and through it the apps. Programs that take their settings from the first folder that has them see no change; PCManFM keeps what it reads last before the person's own file, so for it this folder counts over `/etc/xdg`. |
 | `/usr/lib/python3/dist-packages/thonnycontrib/mfruit_dark_mode.py` | A Thonny plug-in: with Dark Mode on when Thonny starts, its default theme, Raspberry Pi, is drawn as its own Raspberry Pi Dark, and the default code colours as the default dark ones. It changes no settings, so with Dark Mode off Thonny is as before, and a theme the person chose stays. Thonny follows a change of Dark Mode the next time it starts. |

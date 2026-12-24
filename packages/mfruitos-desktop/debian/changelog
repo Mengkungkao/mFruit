@@ -1,3 +1,12 @@
+mfruitos-desktop (0.7) trixie; urgency=medium
+
+  * Processing (htop) has a layout of its own, /etc/htoprc: one line for each
+    app with its name first, the busiest on top, and only the processor, the
+    memory and the time each takes. htop keeps the person's own settings once
+    it has them.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 15:05:00 +1100
+
 mfruitos-desktop (0.5) trixie; urgency=medium
 
   * The file manager's side pane starts wide enough for the names in it. The

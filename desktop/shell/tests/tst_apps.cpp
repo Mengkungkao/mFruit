@@ -181,6 +181,7 @@ private Q_SLOTS:
         // Not in a terminal: nothing changes.
         QProcessEnvironment env = Apps::launchEnvironment(shell, app, false);
         QVERIFY(!env.contains(u"XENVIRONMENT"_s));
+        QVERIFY(!env.contains(u"RESOURCE_NAME"_s));
         app.exec = u"geany %F"_s;
         QCOMPARE(Apps::launchArguments(app), QStringList{u"geany"_s});
 
@@ -189,13 +190,17 @@ private Q_SLOTS:
         app.id = u"htop.desktop"_s;
         app.terminal = true;
         app.name = u"Processing"_s;
-        app.exec = u"htop --tree"_s;
+        app.exec = u"/usr/bin/htop --tree"_s;
         QCOMPARE(Apps::launchArguments(app),
-                 (QStringList{u"x-terminal-emulator"_s, u"-T"_s, u"Processing"_s, u"-e"_s, u"htop"_s, u"--tree"_s}));
-        app.exec.clear();
-        QCOMPARE(Apps::launchArguments(app), QStringList());
+                 (QStringList{u"x-terminal-emulator"_s, u"-T"_s, u"Processing"_s, u"-e"_s, u"/usr/bin/htop"_s, u"--tree"_s}));
         env = Apps::launchEnvironment(shell, app, false);
         QCOMPARE(env.value(u"XENVIRONMENT"_s), u"/opt/shell/terminal-light.xresources"_s);
+        // The terminal asks for its colours under the program's name, so one
+        // can have colours of its own there.
+        QCOMPARE(env.value(u"RESOURCE_NAME"_s), u"htop"_s);
+        app.exec.clear();
+        QCOMPARE(Apps::launchArguments(app), QStringList());
+        QVERIFY(!Apps::launchEnvironment(shell, app, false).contains(u"RESOURCE_NAME"_s));
         env = Apps::launchEnvironment(shell, app, true);
         QCOMPARE(env.value(u"XENVIRONMENT"_s), u"/opt/shell/terminal-dark.xresources"_s);
 
@@ -205,6 +210,7 @@ private Q_SLOTS:
         terminal.categories = {u"System"_s, u"TerminalEmulator"_s};
         env = Apps::launchEnvironment(shell, terminal, true);
         QCOMPARE(env.value(u"XENVIRONMENT"_s), u"/opt/shell/terminal-dark.xresources"_s);
+        QVERIFY(!env.contains(u"RESOURCE_NAME"_s));
 
         // The person's own X resources win.
         shell.insert(u"XENVIRONMENT"_s, u"/home/a/colours"_s);

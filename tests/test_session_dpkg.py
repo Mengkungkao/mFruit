@@ -49,6 +49,7 @@ TITLE_BAR = (0xf5, 0xf4, 0xf2)       # secondaryBackground; the thin material's 
 WINDOW_PROBE_COLOUR = (0x3c, 0x4f, 0xa2)
 SECOND_PROBE_COLOUR = (0x2f, 0x8f, 0x5b)  # a second window, for the switcher
 ACCENT = (0xb9, 0x4d, 0x00)           # light; a Control Centre tile that is on
+HTOP_HEADER = (0x6a, 0x67, 0x63)      # light; the header of Processing's list
 DARK_ACCENT = (0xff, 0x9a, 0x3c)      # the greeter is dark
 ORANGE = (0xf0, 0x8a, 0x24)           # the low-voltage bolt
 RED = (0xe5, 0x37, 0x2c)              # a low battery
@@ -1482,8 +1483,13 @@ def test_processing_has_a_place_of_its_own(session, shell):
         wait_in_log(log_path, mark, "search: started htop.desktop")
         assert wait_for(lambda: re.search(r"dock: .*htop\.desktop \[running 1 window\(s\)",
                                           since(log_path, mark)), 30), since(log_path, mark)[-4000:]
-        time.sleep(1)
-        grim(runtime, display, OUT / "processing.png")
+        time.sleep(2)
+        width, height, rows = grim(runtime, display, OUT / "processing.png")
+        # In its own layout and colours: the chosen line, the accent all the
+        # way across, right under the grey header.
+        chosen = [y for y in range(height) if count(rows, ACCENT, 12, width // 3, width - 40, y, y + 1) > width // 3]
+        assert chosen, "no orange line"
+        assert count(rows, HTOP_HEADER, 12, width // 3, width - 40, chosen[0] - 8, chosen[0]) > width, chosen[0]
         docks = re.findall(r"dock: .*", since(log_path, mark))
         assert not [line for line in docks if re.search(r"(xterm|zutty)\S*\.desktop \[[^]]*running", line)], docks
         assert "status bar: front app Processing" in since(log_path, mark)
@@ -1494,6 +1500,7 @@ def test_processing_has_a_place_of_its_own(session, shell):
         colours = [e for e in environment if e.startswith("XENVIRONMENT=")]
         assert colours == ["XENVIRONMENT=/usr/share/mfruitos-shell/terminal-light.xresources"], colours
         assert Path(colours[0].split("=", 1)[1]).is_file()
+        assert "RESOURCE_NAME=htop" in environment
     finally:
         run("pkill", "-u", PERSON, "-x", "htop", check=False)
     assert wait_for(lambda: not re.search(r"htop\.desktop \[running",
@@ -1527,7 +1534,7 @@ def test_core_lists_and_starts_apps_with_busctl(session, shell):
     # What labwc does on a real screen (with systemd): hand the session's
     # variables to D-Bus, for the services it starts.
     update = as_person(entry, runtime, display, "dbus-update-activation-environment", f"WAYLAND_DISPLAY={display}",
-                       "XDG_CURRENT_DESKTOP=mFruit:wlroots")
+                       "XDG_CURRENT_DESKTOP=mFruit:wlroots", f"DISPLAY={x_display(entry, labwc_pid(entry))}")
     assert update.returncode == 0, update.stderr
     began = time.monotonic()
     apps = {app["id"]["data"]: app for app in core(session, "call", "org.mfruitos.Core1.Apps", "List")[0]}
@@ -1567,6 +1574,17 @@ def test_core_lists_and_starts_apps_with_busctl(session, shell):
         grim(runtime, display, OUT / "core-file-manager.png")
     finally:
         os.kill(pid, signal.SIGTERM)
+    assert wait_for(lambda: core_running(session) == [], 10)
+
+    # An app in a terminal: the window has the app's name, so the dock shows
+    # Processing and not the terminal.
+    mark = len(log_path.read_text(errors="replace"))
+    core(session, "call", "org.mfruitos.Core1.Apps", "Launch", "s", "htop")
+    try:
+        assert wait_for(lambda: re.search(r"dock: .*htop\.desktop \[running 1 window\(s\)",
+                                          since(log_path, mark)), 30), since(log_path, mark)[-4000:]
+    finally:
+        run("pkill", "-u", PERSON, "-x", "htop", check=False)
     assert wait_for(lambda: core_running(session) == [], 10)
 
 

@@ -219,6 +219,18 @@ def test_terminal_colours_read_well():
             assert contrast(values[f"color{i}"], background) >= 4.5, (name, i)
         for i in (2, 6):
             assert contrast(values["color0"], values[f"color{i}"]) >= 4, (name, i)
+        # Processing's own: htop writes labels and bars in cyan and green, and
+        # in black on a band of each. All of it reads as well (WCAG AA), and
+        # its red still stands out from them.
+        own = dict(re.findall(r"^htop\*(\w+): (#[0-9a-f]{6})$", text, re.M))
+        assert set(own) <= set(values) and {"color2", "color5", "color6"} <= set(own), name
+        assert text.count("htop*") == len(own), name
+        used = values | own
+        for i in (*range(1, 7), *range(9, 15)):
+            assert contrast(used[f"color{i}"], background) >= 4.5, (name, i)
+        for i in (2, 6):
+            assert contrast(used["color0"], used[f"color{i}"]) >= 4.5, (name, i)
+        assert len({used[f"color{i}"] for i in (1, 2, 3, 6)}) == 4, name
 
 
 def test_build_version_is_the_changelogs():

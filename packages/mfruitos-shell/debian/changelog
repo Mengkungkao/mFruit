@@ -3,8 +3,15 @@ mfruitos-shell (0.17) trixie; urgency=medium
   * What tells the connected keyboards is built from desktop/common, which
     the login screen (mfruitos-greeter 0.5) shares. Nothing changes in use;
     its debug messages are now mfruit.keyboards.
+  * Processing has colours of its own in the terminal: what is chosen on the
+    accent, under a quiet grey header, in light and dark. Apps in a terminal
+    get their program's name in RESOURCE_NAME for this.
+  * When the status bar's Keyboard button cannot open the on-screen keyboard,
+    a notification says so. Before, nothing happened.
+  * Control Centre's speaker shows the level as the status bar's does, crossed
+    out at 0 too.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 15:00:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 15:05:00 +1100
 
 mfruitos-shell (0.16) trixie; urgency=medium
 

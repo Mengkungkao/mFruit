@@ -59,6 +59,8 @@ public:
 
 Q_SIGNALS:
     void changed();
+    // The button asked for it, and it will not come.
+    void failed();
 
 private Q_SLOTS:
     void ownerChanged(const QString &name, const QString &oldOwner, const QString &newOwner);
@@ -69,6 +71,7 @@ private:
     void readVisible();
     void setVisible(bool visible);
     void refused(const QString &why);
+    void giveUp();
     // Starts it, to show it once it is on the bus or only to have it ready.
     void start(bool show);
     void keyboardsChanged();

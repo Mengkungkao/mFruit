@@ -164,7 +164,8 @@ Item {
 
         x: panel.brightnessAvailable ? brightnessSlider.x + brightnessSlider.width + panel.gap : brightnessSlider.x
         kind: ControlCentreTile.Slider
-        glyph: panel.muted ? "speakerSlash" : "speaker"
+        // As the status bar's, which shows the same level.
+        glyph: panel.muted || panel.volume <= 0.005 ? "speakerSlash" : panel.volume < 0.5 ? "speakerLow" : "speaker"
         title: qsTr("Volume")
         enabled: panel.volumeAvailable
         opacity: enabled ? 1 : 0.5

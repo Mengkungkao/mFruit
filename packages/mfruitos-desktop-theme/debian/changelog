@@ -1,3 +1,11 @@
+mfruitos-desktop-theme (0.3) trixie; urgency=medium
+
+  * The mFruit icon theme draws htop's and Zutty's icons, for Processing
+    and Command: a line of activity over a faint grid, and a prompt with a
+    cursor, each on graphite. Original drawings.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 24 Dec 2026 16:00:00 +1100
+
 mfruitos-desktop-theme (0.2) trixie; urgency=medium
 
   * The mFruit icon theme draws the file manager's icon

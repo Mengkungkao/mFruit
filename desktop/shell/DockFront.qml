@@ -1,0 +1,81 @@
+// The dock over the apps' windows, on one screen: the same shelf as the dock
+// on the desktop (Dock.qml), in the same place, on the top layer. It shows
+// only when brought forward, and its shelf, in the thick material with a
+// shadow, stands off the apps (DockShelf, front).
+//
+// With windows showing, the dock on the desktop stays under them. The
+// pointer at the screen's bottom edge under the dock, or on the dock where
+// windows leave it, brings this one forward, where the dock is; it goes back
+// a moment after the pointer leaves. With a maximised window showing, which
+// covers the dock, the pointer at the edge brings it up from below the
+// edge. A finger does the same and it stays a while. With no window showing
+// it takes no input and stays back: the dock on the desktop is all there is.
+//
+// labwc only tells the shell what windows show, not where (the
+// foreign-toplevel protocol has no geometry), so this is the same on every
+// screen.
+pragma ComponentBehavior: Bound
+import QtQuick
+import MFruit
+import MFruit.Shell
+
+ShellWindow {
+    id: root
+
+    // The dock on the desktop on this screen: its size, its apps, and the
+    // pointer and fingers on it.
+    required property Dock dock
+
+    scope: "mfruit-shell-dock-front"
+    title: "mfruit-shell dock front"
+    layer: ShellWindow.TopLayer
+    edges: ShellWindow.BottomEdge
+    exclusiveZone: 0
+    width: dock.width
+    height: dock.height
+
+    // The wallpaper, blurred once, under the material: once a window has
+    // shown, so the shell starts with one blur less.
+    ShellBackdrop {
+        id: blurred
+
+        active: false
+    }
+
+    DockShelf {
+        id: shelf
+
+        width: parent.width
+        height: implicitHeight
+        front: true
+        mode: Windows.showing === Windows.Maximised ? DockShelf.Hide
+            : Windows.showing === Windows.Windowed ? DockShelf.Behind : DockShelf.Rest
+        held: root.dock.pointerOn
+        model: DockApps
+        iconSize: root.dock.iconSize
+        bottomGap: root.dock.gap
+        backdrop: blurred.texture
+        screenPosition: Qt.point((root.dock.screenWidth - root.width) / 2, root.dock.screenHeight - root.height)
+
+        onActivated: index => DockApps.activate(index)
+        onModeChanged: {
+            blurred.active = true;
+            console.info("mfruit-shell: dock " + ["at rest", "behind the windows", "hidden"][mode] + " on " + Screen.name);
+        }
+        onShownChanged: console.info("mfruit-shell: dock " + (shown ? "brought forward" : "sent back") + " on " + Screen.name)
+    }
+
+    Connections {
+        target: root.dock
+
+        function onTouched() {
+            shelf.reveal(shelf.touchHold);
+        }
+    }
+
+    InputRegion {
+        window: root
+        rect: shelf.inputRect
+        active: shelf.mode !== DockShelf.Rest
+    }
+}

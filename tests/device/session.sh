@@ -17,7 +17,10 @@
 # screen and to find and start an app with search (the Super key), and times
 # search from the shell's messages against 300 ms. It asks you to open
 # Chromium and the file manager from the dock and close them. It starts an
-# app in the session, sends a notification with notify-send and asks you to
+# app in the session. With an app open it asks you about the dock: under a
+# maximised window, and brought up over it from the screen's bottom edge;
+# behind a plain window, and brought forward over it. It sends a
+# notification with notify-send and asks you to
 # try the app switcher (Alt+Tab, Super+Tab), Control Centre (all but Wi-Fi,
 # which may carry this SSH connection) and Do Not Disturb, and to pull the
 # HDMI cable out and push it back in. It kills the shell twice (SIGTERM,
@@ -46,6 +49,9 @@ fail() {
 	failed=1
 }
 
+# SSH hands the Pi's shell one line made of the arguments joined by spaces,
+# and that shell splits it again: an argument with spaces or a ; in it must
+# be quoted inside the string, as in on_pi "notify-send 'Two words' 'More'".
 on_pi() {
 	echo "\$ $*" >>"$log"
 	# shellcheck disable=SC2029 # the arguments are the command to run on the Pi
@@ -160,11 +166,19 @@ for unit in mfruitos-session.target graphical-session.target mfruit-shell.servic
 	fi
 done
 on_pi systemctl --user status mfruit-shell.service --no-pager >>"$log" 2>&1 || true
-if ask "After the password, did an indicator turn where the password field was, until the login screen went?"; then
-	pass "the login screen showed it was logging in"
+if ask "After the password, did an indicator turn where the password field was for about a second, then the login screen fade to black?"; then
+	pass "the login screen showed it was logging in, then faded to black"
 else
-	fail "no indicator after the password"
+	fail "no indicator after the password, or no fade to black"
 fi
+if ask "From the password to the desktop, was there no text and no blinking cursor on the screen at any point?"; then
+	pass "no text between the login screen and the desktop"
+else
+	fail "text showed between the login screen and the desktop"
+fi
+# What greetd's session printed: labwc's output goes to the journal, not the
+# screen.
+on_pi journalctl -b --no-pager -o short-precise -t labwc -t mfruitos-greeter >"$out/greeter-labwc-journal.txt" 2>&1 || true
 # The splash: swaybg shows the wallpaper's picture the shell kept last time,
 # from labwc's start until the shell draws, and the shell stops it. The
 # first session after the upgrade has no picture yet; it makes one.
@@ -182,7 +196,7 @@ elif [ -z "$splash_ran" ] || [ "$splash_ran" = 0 ]; then
 	say "      Log out and in again, and run this again, to see it."
 else
 	pass "the splash ran and the shell stopped it"
-	if ask "Right after the login screen went, did the wallpaper show at once, before the status bar and dock?"; then
+	if ask "After the black, did the wallpaper come up before the status bar and dock?"; then
 		pass "the wallpaper showed before the shell"
 	else
 		fail "no wallpaper before the shell"
@@ -212,8 +226,8 @@ fi
 say "== The home screen and search"
 # The shell's home screen and search messages, with their times: on for
 # this part only.
-on_pi systemctl --user set-environment \
-	"QT_LOGGING_RULES=mfruit.shell.search.debug=true;mfruit.shell.home.debug=true" >>"$log" 2>&1 || true
+on_pi "systemctl --user set-environment \
+	'QT_LOGGING_RULES=mfruit.shell.search.debug=true;mfruit.shell.home.debug=true'" >>"$log" 2>&1 || true
 on_pi systemctl --user restart mfruit-shell.service >>"$log" 2>&1 || true
 sleep 3
 since=$(on_pi date +%s)
@@ -286,12 +300,66 @@ for app in chromium pcmanfm; do
 		fail "$app is not installed (sudo apt install mfruitos-desktop)"
 	fi
 done
-if ask "Tap the Chromium icon in the dock. Did Chromium open maximised, between the status bar and the dock, and show a page?"; then
-	pass "Chromium opened from the dock"
+if ask "Tap the Chromium icon in the dock. Did Chromium open maximised, from under the status bar to the bottom edge of the screen with no strip of wallpaper under it, and show a page?"; then
+	pass "Chromium opened from the dock, maximised to the bottom edge"
 else
-	fail "Chromium did not open from the dock"
+	fail "Chromium did not open from the dock to the bottom edge"
 fi
-if ask "Tap the file manager's icon in the dock. Did it open maximised and show your home folder?"; then
+
+say "== The dock over apps"
+# The dock on the desktop sits under the apps' windows; the one in front
+# comes over them when the pointer or a finger brings it forward. The shell
+# logs each change.
+since=$(on_pi date +%s)
+if ask "Move the pointer up onto Chromium. A moment later, did the dock slide down out of sight, smoothly, leaving Chromium down to the bottom edge?"; then
+	pass "the dock went below the edge under a maximised window"
+else
+	fail "the dock did not go below the edge under a maximised window"
+fi
+if ask "Move the pointer to the very bottom edge of the screen, under the middle. Did the dock slide up over Chromium, smoothly, with a small shadow?"; then
+	pass "the bottom edge brought the dock up over the maximised window"
+else
+	fail "the bottom edge did not bring the dock up over the maximised window"
+fi
+if ask "Move the pointer along the dock's icons, then up onto Chromium. Did the icons grow under it with the app's name, and the dock slide away a moment after the pointer left?"; then
+	pass "the dock in front works and goes after the pointer leaves"
+else
+	fail "the dock in front did not work, or did not go"
+fi
+if ask "Click the middle button in Chromium's title bar, so it is a plain window. If it does not reach the dock, drag it by its title bar down over part of the dock. Is the dock behind Chromium, showing only where Chromium leaves room?"; then
+	pass "the dock stays behind a plain window"
+else
+	fail "the dock is not behind a plain window"
+fi
+if ask "Move the pointer onto the part of the dock you can see, or to the bottom edge under it. Did the whole dock come forward over Chromium, fading in where it is?"; then
+	pass "the pointer brought the dock forward over the plain window"
+else
+	fail "the pointer did not bring the dock forward over the plain window"
+fi
+if ask "Move the pointer up onto Chromium. A moment later, did the dock go back behind Chromium?"; then
+	pass "the dock went back behind the plain window"
+else
+	fail "the dock did not go back behind the plain window"
+fi
+if ask "Through all of this, was the dock smooth: no flicker, no jump, never two docks showing, and no marks left on Chromium?"; then
+	pass "the dock was smooth"
+else
+	fail "the dock flickered, jumped or left marks"
+fi
+if ask "Click the middle button in Chromium's title bar again. Is Chromium maximised to the bottom edge, with the dock out of sight?"; then
+	pass "maximised again, over the dock"
+else
+	fail "maximised again, the dock did not go out of sight"
+fi
+on_pi journalctl -b --user-unit=mfruit-shell.service --since "@$since" --no-pager >"$out/dock-journal.txt" 2>&1 || true
+for line in "dock hidden on" "dock behind the windows on" "dock brought forward on" "dock sent back on"; do
+	if grep -qF "$line" "$out/dock-journal.txt"; then
+		pass "the shell logged: $(grep -F "$line" "$out/dock-journal.txt" | tail -1 | sed 's/.*mfruit-shell: //')"
+	else
+		fail "the shell did not log \"$line\" (see dock-journal.txt)"
+	fi
+done
+if ask "Bring the dock up from the bottom edge and tap the file manager's icon. Did it open maximised and show your home folder?"; then
 	pass "the file manager opened from the dock"
 else
 	fail "the file manager did not open from the dock"
@@ -312,12 +380,12 @@ if [ "$(on_pi systemctl --user is-active mfruit-session-probe.service || true)" 
 else
 	fail "the Gallery did not start in the session"
 fi
-if ask "Did the Gallery open maximised, with the mFruit title bar, between the status bar and the dock?"; then
-	pass "the app opened maximised, clear of the status bar and the dock"
+if ask "Did the Gallery open maximised, with the mFruit title bar, from under the status bar to the bottom edge?"; then
+	pass "the app opened maximised, under the status bar, to the bottom edge"
 else
-	fail "the app did not open maximised between the status bar and the dock"
+	fail "the app did not open maximised under the status bar to the bottom edge"
 fi
-if ask "Does the dock show a grey icon for the Gallery, with a dot under it?"; then
+if ask "Bring the dock up with the pointer at the bottom edge. Does it show an icon for the Gallery, with a dot under it?"; then
 	pass "the dock shows the app running"
 else
 	fail "the dock does not show the app running"
@@ -325,14 +393,14 @@ fi
 
 say "== The app switcher, Control Centre and notifications"
 # Their messages: on for this part only.
-on_pi systemctl --user set-environment "QT_LOGGING_RULES=mfruit.shell.switcher.debug=true;\
-mfruit.shell.controlcentre.debug=true;mfruit.shell.notifications.debug=true" >>"$log" 2>&1 || true
+on_pi "systemctl --user set-environment 'QT_LOGGING_RULES=mfruit.shell.switcher.debug=true;\
+mfruit.shell.controlcentre.debug=true;mfruit.shell.notifications.debug=true'" >>"$log" 2>&1 || true
 on_pi systemctl --user restart mfruit-shell.service >>"$log" 2>&1 || true
 sleep 3
 since=$(on_pi date +%s)
 # The done-when: notify-send from a terminal (here over SSH) shows a banner.
 if on_pi command -v notify-send >/dev/null; then
-	on_pi notify-send "Hello from mFruit OS" "Sent with notify-send from a terminal" >>"$log" 2>&1 || true
+	on_pi "notify-send 'Hello from mFruit OS' 'Sent with notify-send from a terminal'" >>"$log" 2>&1 || true
 	if ask "Did a banner saying \"Hello from mFruit OS\" come down under the status bar, and go after a few seconds?"; then
 		pass "notify-send from a terminal shows a banner"
 	else
@@ -392,17 +460,31 @@ if ask "Tap Dark Mode. Do the status bar, the dock, Control Centre and the Galle
 else
 	fail "Dark Mode does not turn everything dark"
 fi
-scheme=$(on_pi gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null || true)
-theme=$(on_pi gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null || true)
-if [ "$scheme" = "'prefer-dark'" ] && [ "$theme" = "'mFruit-Dark'" ]; then
-	pass "GTK apps are told: color-scheme $scheme, gtk-theme $theme"
+# What GTK apps and labwc are told. The image has no gsettings command
+# (libglib2.0-bin): dconf's reads the same values.
+appearance() {
+	# shellcheck disable=SC2016 # expands on the Pi
+	on_pi 'for key in color-scheme gtk-theme; do
+		gsettings get org.gnome.desktop.interface $key 2>/dev/null ||
+			dconf read /org/gnome/desktop/interface/$key 2>/dev/null || echo "?"
+	done; sed -n "s|.*<name>\(.*\)</name>.*|\1|p" .config/labwc/rc.xml 2>/dev/null | head -1' | tr '\n' ' '
+}
+told=$(appearance)
+if [ "$told" = "'prefer-dark' 'mFruit-Dark' mFruit-Dark " ]; then
+	pass "GTK apps and labwc are told: $told"
 else
-	fail "GSettings has color-scheme ${scheme:-?} and gtk-theme ${theme:-?}, not prefer-dark and mFruit-Dark"
+	fail "GTK apps and labwc are told $told, not 'prefer-dark' 'mFruit-Dark' mFruit-Dark"
 fi
 if ask "Tap Dark Mode again. Is everything light again?"; then
 	pass "Dark Mode turns off"
 else
 	fail "Dark Mode does not turn off"
+fi
+told=$(appearance)
+if [ "$told" = "'default' 'mFruit' mFruit " ]; then
+	pass "GTK apps and labwc are told: $told"
+else
+	fail "GTK apps and labwc are told $told, not 'default' 'mFruit' mFruit"
 fi
 if ask "Tap Do Not Disturb, then press Escape. Is there a moon in the status bar?"; then
 	pass "Do Not Disturb shows in the status bar"
@@ -410,7 +492,7 @@ else
 	fail "Do Not Disturb does not show in the status bar"
 fi
 if on_pi command -v notify-send >/dev/null; then
-	on_pi notify-send "Not now" "Do Not Disturb is on" >>"$log" 2>&1 || true
+	on_pi "notify-send 'Not now' 'Do Not Disturb is on'" >>"$log" 2>&1 || true
 	if ask "Did no banner come down this time?"; then
 		pass "Do Not Disturb holds banners back"
 	else
@@ -448,7 +530,13 @@ else
 	fail "the desktop did not come back as it was"
 fi
 on_pi journalctl -b --user-unit=mfruit-shell.service --since "@$since" --no-pager >"$out/screen-journal.txt" 2>&1 || true
-if grep -q "has gone" "$out/screen-journal.txt" && grep -qE "dock on HDMI" "$out/screen-journal.txt"; then
+# video=HDMI-A-1:...D (or e) in cmdline.txt forces the connector on: the
+# kernel then calls it connected with the cable out, and labwc and the shell
+# see nothing go.
+forced=$(on_pi "grep -oE 'video=HDMI-A-[0-9]:[^ ]*[De]( |$)' /proc/cmdline" | head -1)
+if [ -n "$forced" ] && ! grep -q "has gone" "$out/screen-journal.txt"; then
+	say "SKIP: the screen is forced on ($forced in cmdline.txt), so the shell is not told it went"
+elif grep -q "has gone" "$out/screen-journal.txt" && grep -qE "dock on HDMI" "$out/screen-journal.txt"; then
 	pass "the shell took its surfaces down with the screen and drew them again: $(grep -cE "(background|status bar|dock) on HDMI" "$out/screen-journal.txt") surfaces"
 else
 	fail "the shell's journal does not show the screen going and coming back (see screen-journal.txt)"
@@ -457,6 +545,15 @@ if grep -q "for placeholder screen" "$out/screen-journal.txt"; then
 	fail "the shell drew on Qt's stand-in for no screen"
 fi
 
+# The app must be running to see it survive: start it again if it was
+# closed. The apps you opened (app-*.scope) count as well.
+if [ "$(on_pi systemctl --user is-active mfruit-session-probe.service || true)" != active ]; then
+	say "The Gallery was closed: starting it again for this part"
+	on_pi systemd-run --user --unit=mfruit-session-probe --collect mfruit-gallery >>"$log" 2>&1 || true
+	sleep 5
+fi
+apps() { on_pi "systemctl --user list-units --type=scope --state=running --no-legend --plain 'app-*' | wc -l"; }
+opened=$(apps)
 for signal in TERM KILL; do
 	# On the Pi in one go, so that SSH's delay is not counted: kill the shell,
 	# then wait for systemd to start a new one and for that one to draw its
@@ -497,6 +594,12 @@ EOF
 		pass "the app survived"
 	else
 		fail "the app did not survive the shell's SIG$signal"
+	fi
+	left=$(apps)
+	if [ "$left" -ge "$opened" ]; then
+		pass "the $opened app(s) opened from the shell are all still running"
+	else
+		fail "$((opened - left)) of the $opened app(s) opened from the shell went with the shell's SIG$signal"
 	fi
 	sleep 2
 done

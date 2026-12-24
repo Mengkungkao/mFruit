@@ -17,6 +17,11 @@ Wayland compositor with the mFruit OS configuration in
 The session ends when labwc does: Log Out in Control Centre, or in the menu
 that Super+Escape opens.
 .PP
+On greetd's virtual terminal it first clears the terminal and hides its
+cursor, so nothing shows there until labwc draws, and what labwc and the
+programs it starts print goes to the journal:
+.BR "journalctl \-t labwc" .
+.PP
 labwc runs
 .IR /etc/xdg/labwc/autostart ,
 which starts the systemd user target

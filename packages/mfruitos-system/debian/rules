@@ -1,5 +1,9 @@
 #!/usr/bin/make -f
 
+# It runs as root: every hardening flag, binding symbols at start (bindnow)
+# too.
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
 # system/ is platform/system and dbus/ platform/dbus: the D-Bus interface
 # files, which the build compiles into the program. dh_auto_test runs the
 # unit tests (ctest).

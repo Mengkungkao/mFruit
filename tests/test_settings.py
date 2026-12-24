@@ -187,3 +187,10 @@ def test_package_builds_settings_with_cmake():
     # The D-Bus tests run in the build, against stand-ins.
     for build in ("dbus-daemon <!nocheck>", "python3-dbusmock <!nocheck>", "tzdata <!nocheck>"):
         assert re.search(rf"^\s+{re.escape(build)},?$", source, re.M), build
+
+
+def test_bluetooth_unblocks_the_radio_as_the_shell_does():
+    # One piece of code in two programs, which share no library: a fix to
+    # one must reach the other.
+    for name in ("rfkill.h", "rfkill.cpp"):
+        assert (SETTINGS / "src" / name).read_text() == (REPO / "desktop" / "shell" / "src" / name).read_text(), name

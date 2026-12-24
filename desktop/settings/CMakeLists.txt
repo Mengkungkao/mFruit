@@ -31,6 +31,8 @@ set(settings_sources
     src/countries.h src/countries.cpp
     src/countrylist.h src/countrylist.cpp
     src/systemsettings.h src/systemsettings.cpp
+    src/bluetoothlogic.h src/bluetoothlogic.cpp
+    src/rfkill.h src/rfkill.cpp
 )
 set(settings_qml
     qml/Main.qml
@@ -103,6 +105,10 @@ if(BUILD_TESTING)
     target_include_directories(tst_wifi PRIVATE tests)
     target_link_libraries(tst_wifi PRIVATE mfruitsettings Qt6::DBus Qt6::Test)
     add_test(NAME wifi COMMAND tst_wifi)
+    # The Bluetooth page's own decisions.
+    qt_add_executable(tst_bluetoothlogic tests/tst_bluetoothlogic.cpp)
+    target_link_libraries(tst_bluetoothlogic PRIVATE mfruitsettings Qt6::Test)
+    add_test(NAME bluetoothlogic COMMAND tst_bluetoothlogic)
     # The program's command line. --list needs no screen, whatever
     # QT_QPA_PLATFORM says.
     add_test(NAME list COMMAND mfruit-settings --list)

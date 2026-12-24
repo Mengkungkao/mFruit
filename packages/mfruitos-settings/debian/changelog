@@ -1,3 +1,21 @@
+mfruitos-settings (0.3) trixie; urgency=medium
+
+  * The Bluetooth page works: Bluetooth on and off, with rfkill's block
+    lifted first when there is one; the devices paired, with their
+    batteries, connected with a tap, and each one's details, where it is
+    disconnected or forgotten; and the devices nearby, looked for while the
+    page shows and paired with a tap. A sheet shows the code to type on a
+    keyboard, compares the code a phone shows, or asks for an old device's
+    PIN. A paired device is trusted, so it connects by itself later. It all
+    goes through BlueZ on the system bus.
+  * The list shows the connected device beside Bluetooth.
+  * Tests against a stand-in for BlueZ on a private bus, which holds a
+    pairing open and asks for codes: the Bluetooth code in C++, the page
+    with the mouse and keyboard in QML.
+  * Recommends bluez.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 20:00:00 +1100
+
 mfruitos-settings (0.2) trixie; urgency=medium
 
   * The Wi-Fi page, the first that works: Wi-Fi on and off; the network

@@ -101,12 +101,14 @@ def test_desktop_file_names_the_window():
 
 def test_tests_run_in_the_build():
     for name, program in (("settings", "tst_settings"), ("wifilogic", "tst_wifilogic"), ("wifi", "tst_wifi"),
+                          ("bluetoothlogic", "tst_bluetoothlogic"), ("bluetooth", "tst_bluetooth"),
                           ("qml", "tst_qml")):
         assert f"add_test(NAME {name} COMMAND {program})" in CMAKE, name
         assert (SETTINGS / "tests" / f"{program}.cpp").exists(), program
     assert "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" in CMAKE
     assert (SETTINGS / "tests" / "qml" / "tst_settings.qml").exists()
     assert (SETTINGS / "tests" / "qml" / "tst_wifi.qml").exists()
+    assert (SETTINGS / "tests" / "qml" / "tst_bluetooth.qml").exists()
     # --list prints what can be opened, and an unknown page is an error.
     assert 'PASS_REGULAR_EXPRESSION "raspberry-pi/i2c\\tI2C"' in CMAKE
     assert "add_test(NAME unknown-page COMMAND mfruit-settings no-such-page)" in CMAKE
@@ -180,10 +182,43 @@ def test_package_builds_settings_with_cmake():
     assert needed in versions and versions.index(needed) <= versions.index("0.10"), needed
     assert re.search(r"^\s+qt6-wayland,?$", binary, re.M)
     assert re.search(r"^\s+tzdata,?$", binary, re.M)
-    # Wi-Fi needs NetworkManager and the country mfruitos-system; without
-    # them the page says what is missing.
+    # Wi-Fi needs NetworkManager and the country mfruitos-system, Bluetooth
+    # BlueZ; without them the pages say what is missing.
     recommends = re.search(r"^Recommends: (.*?)\n(?!\s)", binary, re.M | re.S).group(1)
-    assert {"mfruitos-system", "network-manager"} <= {d.strip() for d in recommends.split(",")}
+    assert {"bluez", "mfruitos-system", "network-manager"} <= {d.strip() for d in recommends.split(",")}
     # The D-Bus tests run in the build, against stand-ins.
     for build in ("dbus-daemon <!nocheck>", "python3-dbusmock <!nocheck>", "tzdata <!nocheck>"):
         assert re.search(rf"^\s+{re.escape(build)},?$", source, re.M), build
+
+
+def test_bluetooth_goes_through_bluez():
+    code = (SETTINGS / "src" / "bluetooth.cpp").read_text()
+    assert 'u"org.bluez"_s' in code
+    for method in ("RegisterAgent", "UnregisterAgent", "StartDiscovery", "StopDiscovery", "Pair", "CancelPairing",
+                   "Connect", "Disconnect", "RemoveDevice"):
+        assert f'u"{method}"_s' in code, method
+    # The agent is for the devices paired here, not everyone's.
+    assert "RequestDefaultAgent" not in code
+    # Every method BlueZ may call on it is there.
+    agent = (SETTINGS / "src" / "bluetoothagent.h").read_text()
+    assert 'Q_CLASSINFO("D-Bus Interface", "org.bluez.Agent1")' in agent
+    for method in ("Release", "RequestPinCode", "DisplayPinCode", "RequestPasskey", "DisplayPasskey",
+                   "RequestConfirmation", "RequestAuthorization", "AuthorizeService", "Cancel"):
+        assert re.search(rf"Q_SCRIPTABLE \w+ {method}\(", agent), method
+    # A code is for the screen, never for the log.
+    for name in ("bluetooth.cpp", "bluetoothagent.cpp"):
+        for line in (SETTINGS / "src" / name).read_text().splitlines():
+            if "lcSettings" in line or "<<" in line:
+                assert not re.search(r"\b(code|pin|pincode|passkey)\b", line), line
+    # What search can open on the page is there to be lit up.
+    page = next(page for page in pages() if page["id"] == "bluetooth")
+    page_text = (SETTINGS / "qml" / "BluetoothPage.qml").read_text()
+    for item in page["items"]:
+        assert f'objectName: "item-{item["id"]}"' in page_text, item["id"]
+
+
+def test_bluetooth_unblocks_the_radio_as_the_shell_does():
+    # One piece of code in two programs, which share no library: a fix to
+    # one must reach the other.
+    for name in ("rfkill.h", "rfkill.cpp"):
+        assert (SETTINGS / "src" / name).read_text() == (REPO / "desktop" / "shell" / "src" / name).read_text(), name

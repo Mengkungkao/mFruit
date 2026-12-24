@@ -9,7 +9,8 @@
 #
 # Install the packages first and reboot once (sudo apt install
 # mfruitos-desktop; sudo reboot), so that mfruitos-boot-to-desktop has made
-# the graphical target the default. Then run this. It checks that the Pi
+# the graphical target the default. Then run this (if you are logged in on
+# the Pi's screen, it waits for you to log out). It checks that the Pi
 # booted to the login screen on VT 1, asks you to log in on the Pi's own
 # screen as <user> and to say what you see, then checks the session: labwc,
 # the session's systemd target and the shell, the splash that shows the
@@ -101,6 +102,19 @@ session_of() {
 }
 
 greeter=$(session_of _greetd)
+# Still logged in from before: the login screen comes back once you log out.
+if [ -z "$greeter" ] && [ -n "$(session_of "$user")" ]; then
+	say "$user is logged in on the Pi's screen. Log out (Control Centre, Log Out) to get the login screen;"
+	say "do not log in again yet. Waiting up to 10 minutes."
+	i=0
+	while [ -z "$greeter" ] && [ $i -lt 300 ]; do
+		sleep 2
+		i=$((i + 1))
+		greeter=$(session_of _greetd)
+	done
+	# cage and the login screen start just after the greeter's session.
+	sleep 3
+fi
 if [ -n "$greeter" ] && on_pi pgrep -u _greetd -f mfruitos-greeter/Main.qml >/dev/null; then
 	pass "the login screen runs as _greetd in cage (session $greeter)"
 else
@@ -186,12 +200,17 @@ on_pi journalctl -b --no-pager -o short-precise --since "@$(($(date +%s) - 1200)
 	| grep -E 'greetd.*session opened|mfruitos-splash|mfruit-shell.service|mfruit-shell: background on' \
 	>"$out/login-timeline.txt" 2>&1 || true
 splash_state=$(on_pi systemctl --user show mfruitos-splash.service -p ActiveState --value || true)
-splash_ran=$(on_pi systemctl --user show mfruitos-splash.service -p ExecMainStartTimestampMonotonic --value || true)
+# Once stopped, systemd soon forgets the unit, start time and all: the
+# journal says whether it ran since greetd opened this session.
+login_at=$(on_pi "journalctl -b -t greetd -o short-unix --no-pager |
+	grep 'greetd:session): session opened for user $user(' | tail -1 | cut -d. -f1" || true)
+splash_log=$(on_pi journalctl -b --since "@${login_at:-0}" --user-unit=mfruitos-splash.service -o cat --no-pager || true)
+echo "$splash_log" >>"$log"
 if [ "$splash_state" = active ]; then
 	fail "the splash still runs after the shell drew (mfruitos-splash.service is active)"
 elif [ "$splash_state" = failed ]; then
 	fail "the splash failed (mfruitos-splash.service)"
-elif [ -z "$splash_ran" ] || [ "$splash_ran" = 0 ]; then
+elif [ -z "$login_at" ] || ! echo "$splash_log" | grep -q '^Started mfruitos-splash'; then
 	say "NOTE: no splash this time: the first session after the upgrade has no picture of the wallpaper yet."
 	say "      Log out and in again, and run this again, to see it."
 else
@@ -221,6 +240,14 @@ if on_pi test -s .cache/mfruitos/wallpaper.png; then
 else
 	fail "no picture of the wallpaper in ~/.cache/mfruitos/wallpaper.png"
 fi
+# The shell's home screen and search messages, with their times: on from
+# here to the end of the search questions, so that what you do on the
+# desktop from now on is timed, even ahead of the questions.
+on_pi "systemctl --user set-environment \
+	'QT_LOGGING_RULES=mfruit.shell.search.debug=true;mfruit.shell.home.debug=true'" >>"$log" 2>&1 || true
+on_pi systemctl --user restart mfruit-shell.service >>"$log" 2>&1 || true
+sleep 3
+since=$(on_pi date +%s)
 if ask "Does the screen show the mFruit OS desktop background, and no login screen?"; then
 	pass "you see the desktop"
 else
@@ -313,13 +340,6 @@ on_pi systemctl --user restart mfruit-shell.service >>"$log" 2>&1 || true
 sleep 3
 
 say "== The home screen and search"
-# The shell's home screen and search messages, with their times: on for
-# this part only.
-on_pi "systemctl --user set-environment \
-	'QT_LOGGING_RULES=mfruit.shell.search.debug=true;mfruit.shell.home.debug=true'" >>"$log" 2>&1 || true
-on_pi systemctl --user restart mfruit-shell.service >>"$log" 2>&1 || true
-sleep 3
-since=$(on_pi date +%s)
 if ask "Does the home screen show the installed apps as icons, with a Search pill under them?"; then
 	pass "you see the home screen"
 else

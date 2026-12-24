@@ -12,6 +12,7 @@ import socket
 import subprocess
 import xml.etree.ElementTree as ET
 from configparser import ConfigParser
+from fnmatch import fnmatch
 from pathlib import Path
 
 import pytest
@@ -53,20 +54,23 @@ def test_apps_open_maximised_but_dialogs_do_not():
     assert [a.get("name") for a in rules[0].findall("action")] == ["Maximize"]
 
 
-def test_x11_apps_that_name_no_window_type_open_maximised():
+@pytest.mark.parametrize("window_class", ["Zutty", "XTerm", "UXTerm", "KOI8RXTerm", "Thonny"])
+def test_x11_apps_that_name_no_window_type_open_maximised(window_class):
     """The terminals (Command, and Processing in it) and Thonny set no window
-    type, so for labwc their windows are not "normal" ones. Each has a rule
-    of its own, by its window class, which leaves out its dialogs."""
-    rules = {r.get("identifier"): r for r in rc().find("windowRules").findall("windowRule")}
-    assert set(rules) == {"*", "Zutty", "XTerm", "Thonny"}
-    for name in ("Zutty", "XTerm", "Thonny"):
-        rule = rules[name]
-        assert set(rule.attrib) == {"identifier"}
-        [check] = rule.findall("action")
-        assert check.get("name") == "If"
-        assert check.find("query").attrib == {"type": "dialog"}
-        assert check.find("then") is None
-        assert [a.get("name") for a in check.find("else").findall("action")] == ["Maximize"]
+    type, so for labwc their windows are not "normal" ones. A rule by their
+    window class maximises them, but not their dialogs. Debian's
+    x-terminal-emulator may be any of xterm's wrappers, each with a class of
+    its own."""
+    rules = rc().find("windowRules").findall("windowRule")
+    # labwc matches with globs, in any case (labwc-config(5)).
+    [rule] = [r for r in rules if r.get("identifier") != "*"
+              and fnmatch(window_class.lower(), r.get("identifier").lower())]
+    assert set(rule.attrib) == {"identifier"}
+    [check] = rule.findall("action")
+    assert check.get("name") == "If"
+    assert check.find("query").attrib == {"type": "dialog"}
+    assert check.find("then") is None
+    assert [a.get("name") for a in check.find("else").findall("action")] == ["Maximize"]
 
 
 def test_window_decorations_use_the_mfruit_theme_and_inter():

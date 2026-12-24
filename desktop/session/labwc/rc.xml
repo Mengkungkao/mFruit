@@ -104,9 +104,10 @@
     </windowRule>
     <!--
       An X11 app that names no window type is not "normal" to labwc: the
-      terminals (Zutty is Command and has Processing in it; XTerm) and
-      Thonny. By their window class, then, but not their dialogs. For all
-      X11 windows without a type it would catch dialogs that name none.
+      terminals (Zutty is Command and has Processing in it; xterm's wrappers
+      in Debian are UXTerm and the like) and Thonny. By their window class,
+      then, but not their dialogs. For all X11 windows without a type it
+      would catch dialogs that name none.
     -->
     <windowRule identifier="Zutty">
       <action name="If">
@@ -116,7 +117,7 @@
         </else>
       </action>
     </windowRule>
-    <windowRule identifier="XTerm">
+    <windowRule identifier="*XTerm">
       <action name="If">
         <query type="dialog" />
         <else>

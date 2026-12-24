@@ -15,7 +15,6 @@ Depends: dbus-user-session,
          mfruitos-shell (>= 0.6),
          qt5-gtk-platformtheme,
          qt6-gtk-platformtheme,
-         swaybg,
          xwayland,
          ${misc:Depends}
 Description: mFruit OS desktop session

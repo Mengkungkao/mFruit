@@ -11,8 +11,8 @@ settings, and the shell as a systemd user service.
 | `labwc/menu.xml` | `/etc/xdg/labwc/menu.xml`: the window menu, and Log Out |
 | `labwc/environment` | `/etc/xdg/labwc/environment`: Qt apps follow the GTK theme; the Adwaita pointer |
 | `labwc/autostart`, `labwc/shutdown` | `/etc/xdg/labwc/`: start and stop `mfruitos-session.target` |
-| `systemd/mfruitos-session.target` | `/usr/lib/systemd/user/`: binds `graphical-session.target` and wants `mfruitos-splash.service`, `mfruit-shell.service` and the on-screen keyboard's `app-squeekboard@autostart.service` |
-| `systemd/mfruitos-splash.service` | `/usr/lib/systemd/user/`: swaybg shows the picture of the wallpaper the shell kept, until the shell draws |
+| `systemd/mfruitos-session.target` | `/usr/lib/systemd/user/`: binds `graphical-session.target` and wants `mfruit-shell.service` and the on-screen keyboard's `app-squeekboard@autostart.service` |
+| `systemd/mfruitos-preload.service`, `preload` | `/usr/lib/systemd/system/`, `/usr/libexec/mfruitos-session/`: beside the login screen, reads the files the desktop starts from into memory |
 | `mfruitos.desktop` | `/usr/share/wayland-sessions/`: the session, for display managers that list sessions |
 
 ## How it starts
@@ -27,15 +27,10 @@ settings, and the shell as a systemd user service.
    programs it starts print to the journal, not onto the screen.
 3. labwc hands `WAYLAND_DISPLAY` and its other variables to systemd and
    D-Bus, then runs `autostart`, which starts `mfruitos-session.target`.
-4. The target pulls in `graphical-session.target`, `mfruitos-splash.service`
-   and `mfruit-shell.service`. The splash first: swaybg shows the picture of
-   the wallpaper that the shell kept last time
-   (`~/.cache/mfruitos/wallpaper.png`), a fraction of a second after labwc
-   is up, where the screen stayed black for the second the shell takes to
-   start. The shell's background lands over it, and the shell then stops the
-   splash. Before the first session there is no picture, and no splash. The
-   shell draws as layer-shell surfaces, so it stays out of the window stack
-   and the window switcher.
+4. The target pulls in `graphical-session.target` and `mfruit-shell.service`.
+   The screen stays black, as the login screen left it, until the shell
+   brings the whole desktop in at once. The shell draws as layer-shell
+   surfaces, so it stays out of the window stack and the window switcher.
    The target also wants `app-squeekboard@autostart.service`, Raspberry Pi's
    on-screen keyboard as `raspi-config`'s Onscreen Keyboard option sets it
    (Display Options, or `raspi-config nonint do_squeekboard S1|S2|S3`): the
@@ -50,6 +45,21 @@ settings, and the shell as a systemd user service.
    `graphical-session.target`, and the shell with it, then takes
    `QT_QPA_PLATFORMTHEME` back out of systemd (labwc takes back its own
    variables).
+
+## Ready before the login
+
+Read from an SD card, the desktop takes about twice as long to start the
+first time after the computer has. On a Raspberry Pi 4B on 2026-12-24 and 25,
+from the login to the shell's first picture: 3.6 and 3.9 seconds the first
+time, 2.0 seconds at a later login, with the files still in memory.
+
+So `mfruitos-preload.service` starts with the login screen and reads those
+files while someone types their password: labwc, the shell and what they
+load, and the installed apps' icons (`preload --list` prints them). It gives
+way to everything else (`IOSchedulingClass=idle`, `CPUSchedulingPolicy=idle`)
+and runs as nobody (`DynamicUser=yes`). It keeps nothing: the kernel holds
+what was read for as long as it has memory to spare. On a computer that boots
+to the console it does not run.
 
 ## The shell comes back
 

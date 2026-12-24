@@ -1,4 +1,5 @@
 #include "windows.h"
+#include "apps.h"
 #include "logging.h"
 
 #include <QCoreApplication>
@@ -46,7 +47,13 @@ void ToplevelHandle::zwlr_foreign_toplevel_handle_v1_state(wl_array *state)
 
 void ToplevelHandle::zwlr_foreign_toplevel_handle_v1_done()
 {
+    // A terminal opened for an app is that app's window from the start, and
+    // for as long as it is open.
+    if (!m_ready)
+        m_inTerminal = Apps::instance()->appIdInTerminal(m_pending.appId, m_pending.title);
     m_state = m_pending;
+    if (!m_inTerminal.isEmpty())
+        m_state.appId = m_inTerminal;
     m_ready = true;
     Q_EMIT changed();
 }

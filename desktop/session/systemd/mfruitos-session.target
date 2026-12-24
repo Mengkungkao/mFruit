@@ -15,5 +15,5 @@ Documentation=man:mfruitos-session(1)
 BindsTo=graphical-session.target
 Wants=graphical-session-pre.target
 After=graphical-session-pre.target
-Wants=mfruitos-splash.service mfruit-shell.service
+Wants=mfruit-shell.service
 Wants=app-squeekboard@autostart.service

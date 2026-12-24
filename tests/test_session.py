@@ -124,7 +124,7 @@ def test_session_target_binds_the_graphical_session_and_wants_the_shell():
     target = unit(SESSION / "systemd" / "mfruitos-session.target")["Unit"]
     assert target["BindsTo"] == ["graphical-session.target"]
     assert "graphical-session-pre.target" in target["Wants"] and "graphical-session-pre.target" in target["After"]
-    assert target["Wants"] == ["graphical-session-pre.target", "mfruitos-splash.service", "mfruit-shell.service",
+    assert target["Wants"] == ["graphical-session-pre.target", "mfruit-shell.service",
                                "app-squeekboard@autostart.service"]
 
 
@@ -154,24 +154,65 @@ def test_shell_service_restarts_and_stops_with_the_session():
     assert "Install" not in service
 
 
-def test_splash_shows_the_kept_wallpaper_until_the_shell_draws():
-    """swaybg shows the picture of the wallpaper that the shell keeps
-    (Splash::picturePath, $XDG_CACHE_HOME/mfruitos/wallpaper.png), from
-    before the shell starts; the shell stops it. No picture, no splash."""
-    service = unit(SESSION / "systemd" / "mfruitos-splash.service")
-    assert service["Unit"]["PartOf"] == ["graphical-session.target"]
-    assert service["Unit"]["Requisite"] == ["graphical-session.target"]
-    assert "graphical-session.target" in service["Unit"]["After"]
-    assert service["Unit"]["Before"] == ["mfruit-shell.service"]
-    assert service["Unit"]["ConditionFileNotEmpty"] == ["%C/mfruitos/wallpaper.png"]
-    assert service["Service"]["ExecStart"] == ["/usr/bin/swaybg --mode fill --image %C/mfruitos/wallpaper.png"]
-    assert "Restart" not in service["Service"] and "Install" not in service
-    # The name the shell stops, and the picture it writes.
-    splash = (SHELL / "src" / "splash.h").read_text() + (SHELL / "src" / "splash.cpp").read_text()
-    assert '"mfruitos-splash.service"' in splash
-    assert 'u"/mfruitos/wallpaper.png"_s' in splash and "GenericCacheLocation" in splash
+def test_nothing_shows_before_the_shell():
+    """The screen stays black until the shell brings the whole desktop in at
+    once (Entrance): no wallpaper on its own first."""
+    assert not (SESSION / "systemd" / "mfruitos-splash.service").exists()
     control = (REPO / "packages" / "mfruitos-session" / "debian" / "control").read_text()
-    assert "swaybg," in control
+    assert "swaybg" not in control
+    # An older session would still show it, and this shell not end it.
+    shell = (REPO / "packages" / "mfruitos-shell" / "debian" / "control").read_text()
+    assert "Breaks: mfruitos-session (<< 0.8)" in shell
+
+
+def test_preload_service_stays_out_of_the_way():
+    """Runs beside the login screen, only when the desktop is what the Pi
+    boots to; idle for the processor and the card, and as nobody."""
+    service = unit(SESSION / "systemd" / "mfruitos-preload.service")
+    assert service["Unit"]["After"] == ["greetd.service"]
+    s = service["Service"]
+    assert s["Type"] == ["oneshot"] and s["ExecStart"] == ["/usr/libexec/mfruitos-session/preload"]
+    assert s["IOSchedulingClass"] == ["idle"] and s["CPUSchedulingPolicy"] == ["idle"]
+    assert s["DynamicUser"] == ["yes"]
+    assert service["Install"]["WantedBy"] == ["graphical.target"]
+    makefile = (REPO / "packages" / "mfruitos-session" / "Makefile").read_text()
+    assert "session/systemd/mfruitos-preload.service" in makefile and "session/preload" in makefile
+
+
+def preload(root, *args):
+    return subprocess.run(["sh", str(SESSION / "preload"), *args], capture_output=True, text=True, check=True,
+                          env={"PATH": "/usr/bin:/bin", "MFRUITOS_PRELOAD_ROOT": str(root)})
+
+
+def test_preload_reads_what_the_desktop_starts_from(tmp_path):
+    def put(path, content=b"x"):
+        file = tmp_path / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(content)
+        return str(file)
+
+    program = Path("/bin/true").read_bytes()  # one with libraries, for ldd
+    wanted = [put("usr/bin/labwc", program), put("usr/lib/aarch64-linux-gnu/qt6/qml/MFruit/Shell/libmfruitshell.so", program),
+              put("usr/lib/aarch64-linux-gnu/qt6/qml/QtQuick/Effects/libeffectsplugin.so", program),
+              put("usr/share/mfruitos-shell/Main.qml"), put("etc/xdg/labwc/rc.xml"),
+              put("usr/share/applications/paint.desktop", b"[Desktop Entry]\nName=Paint\nIcon=my paint\n"),
+              put("usr/share/icons/hicolor/48x48/apps/my paint.png"), put("usr/share/pixmaps/my paint.svg")]
+    other = [put("usr/share/icons/hicolor/48x48/apps/unused.png"), put("usr/share/doc/labwc/README")]
+    files = preload(tmp_path, "--list").stdout.splitlines()
+    assert set(wanted) <= set(files), set(wanted) - set(files)
+    assert not set(other) & set(files)
+    # The libraries of the programs, from the system: each once.
+    assert any(re.search(r"/libc\.so\.6$", file) for file in files), files
+    assert len(files) == len(set(files)) and all(Path(file).is_file() for file in files)
+    # And it reads them.
+    done = preload(tmp_path)
+    assert done.stdout == "" and done.stderr == ""
+
+
+def test_preload_does_nothing_where_nothing_is(tmp_path):
+    done = preload(tmp_path, "--list")
+    assert done.stdout == "" and done.stderr == ""
+    assert preload(tmp_path).returncode == 0
 
 
 # mfruitos-session -----------------------------------------------------------

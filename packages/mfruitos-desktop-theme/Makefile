@@ -12,7 +12,7 @@ PYTHON    ?= python3
 
 all: build/share
 
-build/share: system/generate.py system/gtk-3.0/mfruit.css MFruit/Theme.qml
+build/share: system/generate.py system/gtk-3.0/mfruit.css system/gtk-3.0/pcmanfm.css MFruit/Theme.qml
 	rm -rf build
 	$(PYTHON) system/generate.py build --tokens MFruit/Theme.qml
 

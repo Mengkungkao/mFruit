@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from desktoptools import (SYSTEM_THEMES, css_errors, generate, gtk_probe, have_gtk3,
+from desktoptools import (SYSTEM_THEMES, css_errors, file_manager_probe, generate, gtk_probe, have_gtk3,
                           palette_probe, running_wayland)
 from qmltools import MODULE, qml_runtime
 
@@ -67,7 +67,8 @@ def read_themerc(path):
 def test_writes_every_theme_file(built):
     for name in SCHEMES:
         theme = built / "themes" / name
-        for file in ("index.theme", "labwc/themerc", "gtk-3.0/gtk.css", "gtk-3.0/mfruit.css"):
+        for file in ("index.theme", "labwc/themerc", "gtk-3.0/gtk.css", "gtk-3.0/mfruit.css",
+                     "gtk-3.0/pcmanfm.css"):
             assert (theme / file).is_file(), theme / file
     assert (built / "themes/mFruit/gtk-3.0/gtk-dark.css").is_file()
     assert (built / "icons/mFruit/index.theme").is_file()
@@ -106,11 +107,13 @@ def test_gtk_theme_puts_the_accent_over_adwaita(built, name):
     css = (built / "themes" / name / "gtk-3.0" / "gtk.css").read_text()
     adwaita = "gtk-contained-dark.css" if scheme == "dark" else "gtk-contained.css"
     imports = re.findall(r'@import url\("([^"]+)"\);', css)
-    assert imports == [f"resource:///org/gtk/libgtk/theme/Adwaita/{adwaita}", "mfruit.css"]
+    assert imports == [f"resource:///org/gtk/libgtk/theme/Adwaita/{adwaita}", "mfruit.css", "pcmanfm.css"]
     defined = defined_colours(css)
     assert defined["mfruit_accent"] == opaque(TOKENS[scheme]["accent"])
     assert defined["mfruit_accent_label"] == opaque(TOKENS[scheme]["accentLabel"])
     assert defined["theme_selected_bg_color"] == opaque(TOKENS[scheme]["accent"])
+    assert defined["mfruit_page"] == opaque(TOKENS[scheme]["background"])
+    assert defined["mfruit_bar"] == opaque(TOKENS[scheme]["secondaryBackground"])
 
 
 def test_gtk_dark_variant_of_the_light_theme_is_the_dark_theme(built):
@@ -119,10 +122,11 @@ def test_gtk_dark_variant_of_the_light_theme_is_the_dark_theme(built):
     assert dark_variant == dark
 
 
-def test_rules_use_only_colours_the_theme_defines(built):
-    rules = re.sub(r"/\*.*?\*/", "", (SYSTEM_THEMES / "gtk-3.0" / "mfruit.css").read_text(), flags=re.S)
+@pytest.mark.parametrize("sheet", ["mfruit.css", "pcmanfm.css"])
+def test_rules_use_only_colours_the_theme_defines(built, sheet):
+    rules = re.sub(r"/\*.*?\*/", "", (SYSTEM_THEMES / "gtk-3.0" / sheet).read_text(), flags=re.S)
     used = set(re.findall(r"@(\w+)", rules)) - {"import", "define"}
-    assert used, "mfruit.css uses no colours"
+    assert used, f"{sheet} uses no colours"
     for name in SCHEMES:
         defined = defined_colours((built / "themes" / name / "gtk-3.0" / "gtk.css").read_text())
         assert used <= defined.keys(), used - defined.keys()
@@ -150,10 +154,19 @@ def test_icon_theme(built):
                  # htop's and Zutty's, shown as Processing and Command.
                  "htop", "zutty"):
         assert name in names, name
+    # PCManFM's own toolbar pictures, which are small coloured bitmaps: the
+    # ones it has a button for in Raspberry Pi's layout.
+    for name in ("fm-new-symbolic", "fm-icons-symbolic", "fm-details-symbolic"):
+        assert name in names, name
     for svg in svgs:
         root_element = ET.parse(svg).getroot()
         assert root_element.tag == "{http://www.w3.org/2000/svg}svg", svg
-        assert root_element.get("viewBox") == "0 0 64 64", svg
+        if svg.parent.parent.name == "symbolic":
+            # GTK gives these the text's colour by their fill: no strokes.
+            assert svg.stem.endswith("-symbolic") and root_element.get("viewBox") == "0 0 16 16", svg
+            assert "stroke" not in svg.read_text(), svg
+        else:
+            assert root_element.get("viewBox") == "0 0 64 64", svg
 
 
 def schema_dir():
@@ -237,6 +250,39 @@ def test_adwaita_alone_has_no_mfruit_accent(share_env, tmp_path):
     """The probe tells the themes apart."""
     probe, _ = gtk_probe(share_env, tmp_path / "Adwaita.png", theme="Adwaita")
     assert not near(probe["button"], opaque(TOKENS["light"]["accent"]), 40)
+
+
+def shown(values, name):
+    """A colour the probe read, as #rrggbb."""
+    return "#%02x%02x%02x" % tuple(round(c * 255) for c in values[name][:3])
+
+
+@needs_wayland
+@pytest.mark.skipif(not have_gtk3(), reason="needs GTK 3 for Python (python3-gi, gir1.2-gtk-3.0)")
+@pytest.mark.parametrize("name", SCHEMES)
+def test_file_manager_look(share_env, name):
+    """The rules for PCManFM find their widgets: a window put together with
+    its names and nesting (as gtk_style_context_to_string printed them for
+    Raspberry Pi's pcmanfm 1.4.0-1+rpt9) takes the shell's colours, and the
+    same widgets in another app's window do not."""
+    probe, output = file_manager_probe(share_env, theme=name)
+    assert css_errors(output) == [], output
+    colours = TOKENS[SCHEMES[name]]
+    bar, page, accent = (opaque(colours[key]) for key in ("secondaryBackground", "background", "accent"))
+    ours, other = probe["pcmanfm"], probe["other"]
+    assert shown(ours, "toolbar") == shown(ours, "menubar") == bar
+    assert shown(ours, "sidePane") == shown(ours, "statusbar") == bar
+    assert shown(ours, "icons") == page
+    # What is chosen shows: a rule for the page must not hide it.
+    assert shown(ours, "iconsSelected") == accent
+    assert shown(ours, "sidePaneSelected") != bar
+    # The toolbar's pictures are in the label's colour, Home's too, which is an
+    # orange folder elsewhere; and New Folder, which PCManFM gives none, has one.
+    label = opaque(colours["label"])
+    assert label in ours["home"] and label not in other["home"], (ours["home"], other["home"])
+    assert label in ours["newFolder"] and len(other["newFolder"]) == 1, (ours["newFolder"], other["newFolder"])
+    assert ours["frame"] == 0
+    assert shown(other, "sidePaneSelected") == accent
 
 
 def gtk_platform_theme(qml):

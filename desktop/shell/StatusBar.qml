@@ -4,10 +4,10 @@
 // a dot when notifications have come that nobody has seen, on the right
 // (StatusBarContent). It is as tall as suits the screen (sizes.js), keeps
 // maximised apps below it (its exclusive zone) and sits on the top layer,
-// over them. It comes down into place when the shell starts (Entrance), but
-// keeps its room from the first. The values come from the MFruit.Shell
-// singletons, which follow D-Bus signals, the sound server's events and the
-// compositor.
+// over them. It fades in with the rest of the desktop when the shell starts
+// (Entrance), but keeps its room from the first. The values come from the
+// MFruit.Shell singletons, which follow D-Bus signals, the sound server's
+// events and the compositor.
 //
 // Wi-Fi, Bluetooth, Sound and Battery ask for their menu (Main.qml opens it
 // under them); the clock asks for Notification Centre, the switches for
@@ -61,70 +61,68 @@ ShellWindow {
         id: blurred
     }
 
-    Item {
-        id: strip
+    MaterialRect {
+        anchors.fill: parent
+        radius: 0
+        material: Theme.material.thin
+        backdrop: blurred.texture
+    }
 
-        width: parent.width
-        height: parent.height
-        y: (root.entrance.place - 1) * height
-        opacity: root.entrance.opacity
+    StatusBarContent {
+        id: content
 
-        MaterialRect {
-            anchors.fill: parent
-            radius: 0
-            material: Theme.material.thin
-            backdrop: blurred.texture
-            backdropOffset: Qt.point(0, strip.y)
+        readonly property string entryId: Windows.activeAppId === "" ? "" : Apps.idForAppId(Windows.activeAppId)
+
+        anchors.fill: parent
+        textSize: Sizes.statusText(height)
+        glyphSize: Sizes.statusGlyph(height)
+        // The app's name from its desktop file, else its app ID; Home when
+        // no window has the focus.
+        appName: {
+            void Apps.revision;
+            if (Windows.activeAppId === "")
+                return qsTr("Home");
+            const name = entryId === "" ? "" : Apps.entry(entryId).name;
+            return name ? name : Windows.activeAppId;
         }
+        now: root.now
+        unreadNotifications: Notifications.unread
+        doNotDisturb: Notifications.doNotDisturb
+        wifiAvailable: Network.available
+        wifiEnabled: Network.wifiEnabled
+        networkKind: Network.kind
+        wifiName: Network.name
+        wifiStrength: Network.strength
+        bluetoothAvailable: Bluetooth.available
+        bluetoothPowered: Bluetooth.powered
+        bluetoothConnected: Bluetooth.connected
+        volumeAvailable: Volume.available
+        volume: Volume.volume
+        muted: Volume.muted
+        underVoltage: Power.underVoltage
+        hasBattery: Power.hasBattery
+        batteryPercentage: Power.percentage
+        batteryLow: Power.batteryLow
+        charging: Power.charging
+        keyboardAvailable: Keyboard.available
+        keyboardVisible: Keyboard.visible
+        openItem: root.openItem
 
-        StatusBarContent {
-            id: content
+        onMenuRequested: (kind, anchor) => root.menuRequested(kind, anchor)
+        onSearchRequested: root.searchRequested()
+        onKeyboardRequested: root.keyboardRequested()
+        onControlCentreRequested: root.controlCentreRequested()
+        onNotificationsRequested: root.notificationsRequested()
+        onAppNameChanged: root.logFrontApp()
+        onLaidOut: root.logItems()
+    }
 
-            readonly property string entryId: Windows.activeAppId === "" ? "" : Apps.idForAppId(Windows.activeAppId)
-
-            anchors.fill: parent
-            textSize: Sizes.statusText(height)
-            glyphSize: Sizes.statusGlyph(height)
-            // The app's name from its desktop file, else its app ID; Home when
-            // no window has the focus.
-            appName: {
-                void Apps.revision;
-                if (Windows.activeAppId === "")
-                    return qsTr("Home");
-                const name = entryId === "" ? "" : Apps.entry(entryId).name;
-                return name ? name : Windows.activeAppId;
-            }
-            now: root.now
-            unreadNotifications: Notifications.unread
-            doNotDisturb: Notifications.doNotDisturb
-            wifiAvailable: Network.available
-            wifiEnabled: Network.wifiEnabled
-            networkKind: Network.kind
-            wifiName: Network.name
-            wifiStrength: Network.strength
-            bluetoothAvailable: Bluetooth.available
-            bluetoothPowered: Bluetooth.powered
-            bluetoothConnected: Bluetooth.connected
-            volumeAvailable: Volume.available
-            volume: Volume.volume
-            muted: Volume.muted
-            underVoltage: Power.underVoltage
-            hasBattery: Power.hasBattery
-            batteryPercentage: Power.percentage
-            batteryLow: Power.batteryLow
-            charging: Power.charging
-            keyboardAvailable: Keyboard.available
-            keyboardVisible: Keyboard.visible
-            openItem: root.openItem
-
-            onMenuRequested: (kind, anchor) => root.menuRequested(kind, anchor)
-            onSearchRequested: root.searchRequested()
-            onKeyboardRequested: root.keyboardRequested()
-            onControlCentreRequested: root.controlCentreRequested()
-            onNotificationsRequested: root.notificationsRequested()
-            onAppNameChanged: root.logFrontApp()
-            onLaidOut: root.logItems()
-        }
+    // The black it comes out of (Entrance).
+    Rectangle {
+        anchors.fill: parent
+        color: "black"
+        opacity: root.entrance.cover
+        visible: opacity > 0
     }
 
     // The bar is made before its logging category has its name: what

@@ -30,7 +30,8 @@ ShellWindow {
     // Alt+Tab (1) or Alt+Shift+Tab (-1).
     function step(by: int) {
         if (visible) {
-            panel.step(by);
+            // labwc asks again for each repeat of a held Tab.
+            panel.turn(by, Date.now());
             return;
         }
         start(by, false);

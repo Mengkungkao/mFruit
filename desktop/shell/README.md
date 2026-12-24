@@ -50,7 +50,7 @@ and the first screen gets, over everything:
 | `StatusBar.qml`, `StatusBarContent.qml`, `StatusButton.qml` | The status bar: its window, which reads the shell's sources; what it shows, laid out for the screen's size (`sizes.js`); one of its buttons, lit under the pointer and while what it opens is open |
 | `StatusMenu.qml`, `StatusMenuPanel.qml` | A status bar menu's window, and the card it shows under the icon: Wi-Fi, Bluetooth, Sound or Battery |
 | `Dock.qml`, `DockFront.qml`, `DockShelf.qml`, `DockSlot.qml` | The dock: its layer-shell window on the desktop, under the apps; the one in front, over them, which shows only when brought forward; the shelf, which grows the icons under the pointer, shows the app's name, and in front comes forward and goes back; one app in it, with its dot and its bounce |
-| `Entrance.qml` | How a screen's status bar, dock and home screen come in together when the shell starts ("The first picture") |
+| `Entrance.qml` | How a screen's desktop comes in as one when the shell starts ("The first picture") |
 | `HomeScreen.qml`, `HomeCell.qml`, `FolderIcon.qml`, `FolderView.qml` | The home screen: its pages, an app or folder on a page, a folder's icon, and an open folder |
 | `sizes.js` | Sizes the surfaces share: an app's icon, the same on the home screen and in the dock; the status bar's height, text and icons |
 | `Search.qml`, `SearchPanel.qml` | The search window, and the field and results it shows |
@@ -64,7 +64,7 @@ and the first screen gets, over everything:
 | `tests/tst_apps.cpp` | The C++ test: desktop files, `Exec` lines, how windows find their app |
 | `tests/tst_home.cpp` | The C++ test of the home screen's layout (pages, folders, the saved file) and of search's matching |
 | `tests/tst_notifications.cpp` | The C++ test of the notification server: what it says it takes, banner times, replacing, closing and the reasons, actions, Do Not Disturb, pictures (off the bus: the session test sends from `notify-send`) |
-| `tests/tst_controls.cpp` | The C++ test of what Control Centre changes: Dark Mode in GSettings and labwc's `rc.xml`, the backlight it picks and the brightness it asks logind for, the switcher's order of windows |
+| `tests/tst_controls.cpp` | The C++ test of what Control Centre changes: Dark Mode in GSettings and labwc's `rc.xml`, the backlight it picks and the brightness it asks logind for, the switcher's order of windows; and of the on-screen keyboard: when it opens by itself, and which devices count as keyboards |
 | `tests/tst_qml.cpp`, `tests/qml/` | Qt Quick Test: the home screen, search, the switcher, Control Centre and Notification Centre, driven with taps, drags, the wheel and keys |
 | `shell.conf` | The dock's pinned apps, installed as `/etc/xdg/mfruitos/shell.conf` |
 | `home.json` | The home screen's starting folders, installed as `/etc/xdg/mfruitos/home.json` |
@@ -148,28 +148,26 @@ draws again.
 
 ## The first picture
 
-labwc is up a second or so before the shell draws. In that second
-`mfruitos-splash.service` (mfruitos-session) shows a picture of the
-wallpaper with swaybg, so the desktop's background is there at once and the
-shell's own lands over it unseen. The shell keeps that picture
-(`Splash`, in `~/.cache/mfruitos/wallpaper.png`): once its background is
-drawn and the desktop is in place, and again when its size changes or Dark
-Mode changes the wallpaper (`FirstFrame` says when a window's first frame is
-on the screen). It is written on
-another thread, through a temporary file that is synced and renamed, and only
-when it has changed. Once its background is on the screen the shell stops the
-splash through the systemd user manager.
+labwc is up a second or so before the shell draws, and the screen is black,
+as the login screen left it. Then the whole desktop comes in at once
+(`Entrance.qml`, one for each screen): the wallpaper, the home screen, the
+status bar and the dock fade in while the dock rises from the bottom edge.
+One clock of 0.7 seconds drives all of it, so everything starts together and
+ends together. Under Reduce Motion the dock only fades too.
 
-Then the status bar, the dock and the home screen come in together
-(`Entrance.qml`, one for each screen): they fade in while the bar slides down
-from the top edge and the dock up from the bottom one, on the theme's gentle
-spring. Under Reduce Motion they only fade. Their windows are there from the
-start, so apps keep their place, with what is on them too faint to see; that
-puts the blur and the icons on the GPU before anything moves. They wait until
-each window has drawn and every icon has its picture (until then an icon
-shows a letter), but no more than a second after the first has drawn. The
-same happens when the shell starts again and when a screen comes back. The
-log says `in place on <name>` when it is done.
+Their windows are there from the start, so apps keep their place, and each is
+drawn under the same black, so at any moment all of the screen is equally
+bright, and the blur and the icons are on the GPU before anything shows. (The
+dock's own colours are darkened instead: black over its round, soft edge would
+show as a line.) They wait until each window has drawn (`FirstFrame` says when
+its first frame is on the screen) and every icon has its picture (until then
+an icon shows a letter), but no more than a second after the first has drawn.
+The same happens when the shell starts again and when a screen comes back.
+The log says `in place on <name>` when it is done.
+
+How long the screen is black is mostly how long the shell takes to load, and
+mfruitos-session has its files read into memory beside the login screen
+(`mfruitos-preload.service`).
 
 ## The home screen
 
@@ -233,7 +231,8 @@ moment, never show.
 While it is open, Tab and the arrow keys move along, Return, Space or a tap
 on a card chooses, Escape or a tap beside the cards puts it away, and Q, W,
 Delete, a card's close button or a swipe up closes that window (the app is
-asked to close, as by its own close button).
+asked to close, as by its own close button). A key held down moves along
+five windows a second, however fast the keyboard repeats.
 
 Super+Tab (`ToggleSwitcher`) opens it with no Alt to hold, as for a mouse or
 a touch screen: it stays until a window is chosen or it is put away.
@@ -251,7 +250,7 @@ icons. On the right, in order:
 |---|---|---|
 | A crossed-out bell | Do Not Disturb is on | — |
 | Search | | Opens search, as the Super key does |
-| Keyboard | Only when Raspberry Pi's on-screen keyboard (`squeekboard`) is installed and `raspi-config`'s Onscreen Keyboard option is on (`/etc/xdg/autostart/squeekboard.desktop`); lit while it shows | Shows or hides it (`sm.puri.OSK0`'s `SetVisible` on the session bus), and starts it first if it isn't running (`sbout`, in a systemd scope of its own) |
+| Keyboard | Only when Raspberry Pi's on-screen keyboard (`squeekboard`) is installed and `raspi-config`'s Onscreen Keyboard option is on (`/etc/xdg/autostart/squeekboard.desktop`); lit while it shows | Shows or hides it (`sm.puri.OSK0`'s `SetVisible` on the session bus), and starts it first if it isn't running (`sbout`, in a systemd scope of its own). See [The on-screen keyboard](#the-on-screen-keyboard) |
 | Wi-Fi | Its signal, faint when Wi-Fi is off or not connected; the wired glyph on Ethernet | The Wi-Fi menu: Wi-Fi on or off, and the network in use (or Ethernet, connected) |
 | Bluetooth | Faint when it is off | The Bluetooth menu: Bluetooth on or off, and the devices connected |
 | Sound | The volume, crossed out when muted | The Sound menu: the volume slider and Mute |
@@ -274,6 +273,34 @@ Control Centre or Notification Centre. The bar stays within reach under
 Control Centre and Notification Centre, so the clock opens Notification
 Centre straight from Control Centre, and the Control Centre button the
 other way.
+
+### The on-screen keyboard
+
+| Keyboard connected | A text field is pressed | The Keyboard button |
+|---|---|---|
+| Yes | Nothing opens | Opens it. It stays when a text field is entered, and goes with the button or when the text field is left |
+| No | It opens by itself, and goes when the text field is left | Opens and hides it |
+
+Plugging a keyboard in hides one that shows. With `raspi-config`'s Onscreen
+Keyboard option at Always Off there is none, and no button.
+
+squeekboard itself decides when a text field brings it up, by GNOME's
+`org.gnome.desktop.a11y.applications screen-keyboard-enabled`. The shell
+keeps that setting at the rule above. It is on, too, while the keyboard the
+button opened shows, because squeekboard forgets the button as soon as a
+text field is entered or left. With no keyboard connected the shell also
+starts squeekboard, unseen, five seconds after login if the session has not:
+`raspi-config`'s Autodetect starts it only for a touch screen.
+
+A keyboard is an input device that udev calls one (`ID_INPUT_KEYBOARD`). A
+USB one must have lights for Caps Lock and the others as well, which the
+extra "keyboard" of a mouse's USB receiver does not have. So:
+
+- a wireless keyboard's USB receiver counts for as long as it is plugged in,
+  even with the keyboard switched off, because it does not say;
+- a USB keyboard with no such lights at all does not count;
+- an X11 app, such as Thonny or Command, does not tell anyone when a text
+  field is pressed: for those, use the button.
 
 ## Control Centre
 
@@ -346,7 +373,7 @@ actions, bodies (plain text), pictures and persistence:
 | `ShellService` | `toggleSearchRequested()`, `switchRequested(step)`, `toggleSwitcherRequested()`, `toggleControlCentreRequested()`, `toggleNotificationsRequested()`, when something calls `ToggleSearch`, `NextWindow` or `PreviousWindow`, `ToggleSwitcher`, `ToggleControlCentre`, `ToggleNotifications`; `altHeld()` | `org.mfruitos.Shell` at `/org/mfruitos/Shell` on the session bus |
 | `Appearance` | `dark`; `setDark` | GNOME's `org.gnome.desktop.interface` in GSettings, watched for changes; writes labwc's theme too |
 | `SessionControl` | `canLogOut`, `canReboot`, `canPowerOff`; `logOut`, `reboot`, `powerOff` | labwc (`$LABWC_PID`) and systemd-logind |
-| `Keyboard` | `available` (squeekboard is installed and its autostart file is there), `running`, `visible`; `toggle` | `sm.puri.OSK0` at `/sm/puri/OSK0` on the session bus (its owner watched, its `Visible` followed); the autostart folder, watched for changes |
+| `Keyboard` | `available` (squeekboard is installed and its autostart file is there), `running`, `visible`; `toggle` | `sm.puri.OSK0` at `/sm/puri/OSK0` on the session bus (its owner watched, its `Visible` followed); the autostart folder, watched for changes; the keyboards connected, from udev and its events (`KeyboardDevices`); sets GNOME's `screen-keyboard-enabled` in GSettings |
 | `Notifications` | The notifications, newest first, `count`, `unread`, `doNotDisturb`, and `banners`, the ones showing as banners; `dismiss`, `hideBanner`, `invoke`, `clear`, `markRead` | `org.freedesktop.Notifications` at `/org/freedesktop/Notifications` on the session bus |
 
 Nothing is polled. Each value follows the D-Bus `PropertiesChanged` signals
@@ -362,6 +389,18 @@ restarted. Without a systemd user manager it starts the app directly. A
 window is matched to its app by its app ID: the desktop file's name, its
 `StartupWMClass`, the last part of a reverse-DNS name, or the program's
 name.
+
+An app that runs in a terminal (`Terminal=true`, such as htop) would show as
+the terminal. The shell has the terminal open with the app's name as its
+title (`-T`, which Debian's policy asks of every `x-terminal-emulator`), and
+a terminal's window that appears with the name of such an app is that app's
+for as long as it is open, so it has its own place in the dock. (labwc names
+an X11 window by its class, and Zutty's is always `Zutty`.) The shell also
+points `XENVIRONMENT` at `terminal-light.xresources` or
+`terminal-dark.xresources`, for the colours of light or dark, for such apps
+and for terminals themselves, unless the person has `~/.Xdefaults` or an
+`XENVIRONMENT` of their own. A window already open keeps the colours it
+started with.
 
 To pin other apps, list their desktop files in `~/.config/mfruitos/shell.conf`:
 

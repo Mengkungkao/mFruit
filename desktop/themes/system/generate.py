@@ -202,6 +202,12 @@ def gtk_css(p, name):
         "mfruit_link": p["link"],
         "mfruit_focus": p["focus"],
         "mfruit_selection": p["selection"],
+        "mfruit_page": p["page"],
+        "mfruit_bar": p["bar"],
+        "mfruit_label": p["label"],
+        "mfruit_secondary_label": p["secondaryLabel"],
+        "mfruit_separator": p["separator"],
+        "mfruit_hover": p["hover"],
         # Adwaita's own names, which some apps look up.
         "theme_selected_bg_color": p["accent"],
         "theme_selected_fg_color": p["accentLabel"],
@@ -215,13 +221,14 @@ def gtk_css(p, name):
         f"/* {name}: GTK 3 for mFruit OS ({p['scheme']}). Adwaita, with the mFruit",
         "   accent, selection and links. Made by mfruitos-desktop-theme's",
         "   generate.py from the MFruit design tokens: change those, not this",
-        "   file. The rules are in mfruit.css. */",
+        "   file. The rules are in mfruit.css, and those for the file manager in",
+        "   pcmanfm.css. */",
         "",
         f'@import url("{ADWAITA[p["scheme"]]}");',
         "",
     ]
     lines += [f"@define-color {key} {css_rgba(value)};" for key, value in defines.items()]
-    lines += ["", '@import url("mfruit.css");', ""]
+    lines += ["", '@import url("mfruit.css");', '@import url("pcmanfm.css");', ""]
     return "\n".join(lines)
 
 
@@ -316,6 +323,12 @@ def svg(body):
             f"{body}</svg>\n")
 
 
+def symbolic_svg(shape):
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">\n'
+            f'  <path fill="#000000" d="{shape}"/>\n</svg>\n')
+
+
 def folder_svg(name, glyph):
     open_folder = name == "folder-open"
     front_top = 24 if open_folder else 20
@@ -372,13 +385,36 @@ def device_svg(shape):
     return svg(body)
 
 
+# The file manager's toolbar, in one colour on a 16-unit grid: GTK fills them
+# with the text's colour (so no strokes). PCManFM names them fm-new (a new
+# window), fm-icons and fm-details (how the files are shown) and brings small
+# coloured pictures of its own. The rest of its toolbar is Adwaita's.
+SYMBOLIC_ACTIONS = {
+    "fm-new": (
+        "M3 2 H13 A2 2 0 0 1 15 4 V7 H13.5 V6 H2.5 V12 A0.5 0.5 0 0 0 3 12.5 H7 V14 H3 A2 2 0 0 1 1 12 V4 A2 2 0 0 1 3 2 Z "
+        "M11.25 8.5 H12.75 V10.75 H15 V12.25 H12.75 V14.5 H11.25 V12.25 H9 V10.75 H11.25 Z"),
+    "fm-icons": (
+        "M3 2 H6 A1 1 0 0 1 7 3 V6 A1 1 0 0 1 6 7 H3 A1 1 0 0 1 2 6 V3 A1 1 0 0 1 3 2 Z "
+        "M10 2 H13 A1 1 0 0 1 14 3 V6 A1 1 0 0 1 13 7 H10 A1 1 0 0 1 9 6 V3 A1 1 0 0 1 10 2 Z "
+        "M3 9 H6 A1 1 0 0 1 7 10 V13 A1 1 0 0 1 6 14 H3 A1 1 0 0 1 2 13 V10 A1 1 0 0 1 3 9 Z "
+        "M10 9 H13 A1 1 0 0 1 14 10 V13 A1 1 0 0 1 13 14 H10 A1 1 0 0 1 9 13 V10 A1 1 0 0 1 10 9 Z"),
+    "fm-details": (
+        "M2 3 H4 V5 H2 Z "
+        "M6 3.25 H14 V4.75 H6 Z "
+        "M2 7 H4 V9 H2 Z "
+        "M6 7.25 H14 V8.75 H6 Z "
+        "M2 11 H4 V13 H2 Z "
+        "M6 11.25 H14 V12.75 H6 Z"),
+}
+
+
 INDEX_THEME = """\
 [Icon Theme]
 Name=mFruit
 Comment=mFruit OS icons: folders, kinds of file, drives and apps, over Adwaita
 Inherits=Adwaita,hicolor
 Example=folder
-Directories=scalable/places,scalable/mimetypes,scalable/devices,scalable/apps
+Directories=scalable/places,scalable/mimetypes,scalable/devices,scalable/apps,symbolic/actions
 
 [scalable/places]
 Context=Places
@@ -407,6 +443,13 @@ Size=64
 MinSize=16
 MaxSize=512
 Type=Scalable
+
+[symbolic/actions]
+Context=Actions
+Size=16
+MinSize=8
+MaxSize=512
+Type=Scalable
 """
 
 
@@ -416,7 +459,8 @@ def icons(out):
     mimetypes = root / "scalable" / "mimetypes"
     devices = root / "scalable" / "devices"
     apps = root / "scalable" / "apps"
-    for d in (places, mimetypes, devices, apps):
+    actions = root / "symbolic" / "actions"
+    for d in (places, mimetypes, devices, apps, actions):
         d.mkdir(parents=True, exist_ok=True)
     (root / "index.theme").write_text(INDEX_THEME)
     for name, glyph in FOLDER_GLYPHS.items():
@@ -430,6 +474,8 @@ def icons(out):
         (apps / f"{name}.svg").write_text(app_svg(top, bottom, back, front))
     for name, body in DRAWN_APPS.items():
         (apps / f"{name}.svg").write_text(svg(body))
+    for name, shape in SYMBOLIC_ACTIONS.items():
+        (actions / f"{name}-symbolic.svg").write_text(symbolic_svg(shape))
 
 
 # ----------------------------------------------------------------------------
@@ -459,7 +505,8 @@ def generate(out, tokens_path=TOKENS):
         (theme / "index.theme").write_text(INDEX.format(name=name, scheme=scheme))
         (theme / "labwc" / "themerc").write_text(themerc(p, name))
         (theme / "gtk-3.0" / "gtk.css").write_text(gtk_css(p, name))
-        shutil.copyfile(HERE / "gtk-3.0" / "mfruit.css", theme / "gtk-3.0" / "mfruit.css")
+        for sheet in ("mfruit.css", "pcmanfm.css"):
+            shutil.copyfile(HERE / "gtk-3.0" / sheet, theme / "gtk-3.0" / sheet)
     # GTK asks the light theme for gtk-dark.css when an app prefers dark.
     dark = palette(tokens["dark"], "dark")
     (out / "share" / "themes" / "mFruit" / "gtk-3.0" / "gtk-dark.css").write_text(gtk_css(dark, "mFruit"))

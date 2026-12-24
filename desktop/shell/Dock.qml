@@ -2,8 +2,8 @@
 // (DockShelf), a little above the screen's edge, on the bottom layer, over
 // the wallpaper and under the apps' windows. It always shows where they
 // leave it room, and reserves none: maximised apps reach the bottom of the
-// screen, over it. The home screen keeps its icons clear of it. It comes up
-// into place when the shell starts (Entrance).
+// screen, over it. The home screen keeps its icons clear of it. It rises
+// into place as the desktop fades in, when the shell starts (Entrance).
 //
 // Over the windows, DockFront brings the same shelf forward when the
 // pointer comes to the edge, or onto this dock where windows leave it.
@@ -15,6 +15,7 @@
 // lets taps through to the desktop under it.
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Effects
 import MFruit
 import MFruit.Shell
 import "sizes.js" as Sizes
@@ -70,7 +71,15 @@ ShellWindow {
         id: shelf
 
         y: (1 - root.entrance.place) * hiddenOffset
-        opacity: root.entrance.opacity
+        // It comes out of black as the rest does (Entrance), but black over
+        // it would show as a line along its round, soft edge: its own
+        // colours are darkened instead, for as long as that takes.
+        layer.enabled: !root.entrance.done
+        layer.effect: MultiEffect {
+            autoPaddingEnabled: false
+            colorizationColor: "black"
+            colorization: root.entrance.cover
+        }
         width: parent.width
         height: implicitHeight
         model: DockApps

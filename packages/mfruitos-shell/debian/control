@@ -4,8 +4,10 @@ Priority: optional
 Maintainer: Mengkungkao <mengkungkao@gmail.com>
 Build-Depends: debhelper-compat (= 13),
                cmake,
+               gsettings-desktop-schemas,
                libglib2.0-dev,
                libpulse-dev,
+               libudev-dev,
                libwayland-dev,
                pkgconf,
                qml6-module-org-kde-layershell,
@@ -43,6 +45,7 @@ Recommends: gsettings-desktop-schemas,
             upower,
             wireplumber
 Suggests: libnotify-bin
+Breaks: mfruitos-session (<< 0.8)
 Description: mFruit OS shell
  The parts of the mFruit OS desktop that are not apps, drawn in QML with the
  MFruit design tokens: on every screen the desktop background, a status bar

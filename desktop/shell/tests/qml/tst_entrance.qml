@@ -1,7 +1,7 @@
-// How a screen's status bar, dock and home screen come in: out of sight,
-// but drawn, until every surface has drawn and the icons have their
-// pictures; then in together, fading and sliding into place, or under Reduce
-// Motion only fading. If something never gets ready, they come in anyway
+// How a screen's desktop comes in: black, but drawn, until every surface has
+// drawn and the icons have their pictures; then all of it fades in while the
+// dock rises into place, starting together and ending together, or under
+// Reduce Motion only fades. If something never gets ready, it comes in anyway
 // after a while.
 import QtQuick
 import QtTest
@@ -42,28 +42,62 @@ Item {
             entrance.started = true;
             wait(200);
             compare(entrance.place, 0);
+            compare(entrance.cover, 1);
             verify(!entrance.done);
-            // Not seen, but not nothing: at nothing Qt Quick would skip it,
-            // and draw it for the first time as it starts to move.
-            verify(entrance.opacity > 0.001 && entrance.opacity < 0.005, entrance.opacity);
             entrance.ready = true;
             tryCompare(entrance, "done", true);
             compare(entrance.place, 1);
-            compare(entrance.opacity, 1);
+            compare(entrance.cover, 0);
+        }
+
+        // The black over everything, and the dock's rise: whenever one has
+        // moved, both have, and by as much.
+        function test_startsAndEndsTogether() {
+            const entrance = make({ patience: 60000 });
+            const seen = [];
+            entrance.started = true;
+            entrance.ready = true;
+            // Between frames, when everything that follows the clock has.
+            while (!entrance.done && seen.length < 1000) {
+                seen.push([entrance.place, entrance.cover]);
+                wait(15);
+            }
+            seen.push([entrance.place, entrance.cover]);
+            verify(seen.filter(([place]) => place > 0.05 && place < 0.95).length > 5, seen.length);
+            for (const [place, cover] of seen)
+                fuzzyCompare(cover, 1 - place, 0.0001);
+            compare(seen[seen.length - 1], [1, 0]);
+        }
+
+        // Long enough to be seen, short enough not to be waited for.
+        function test_takesTheTimeItSays() {
+            const entrance = make({ patience: 60000 });
+            verify(entrance.duration >= 500 && entrance.duration <= 900, entrance.duration);
+            let first = 0;
+            let last = 0;
+            entrance.placeChanged.connect(() => {
+                last = Date.now();
+                if (first === 0)
+                    first = last;
+            });
+            entrance.started = true;
+            entrance.ready = true;
+            tryCompare(entrance, "done", true);
+            verify(Math.abs(last - first - entrance.duration) < 200, last - first);
         }
 
         function test_movesInOverTime() {
             const entrance = make({ patience: 60000 });
             const places = [];
-            const opacities = [];
+            const shown = [];
             entrance.placeChanged.connect(() => places.push(entrance.place));
-            entrance.opacityChanged.connect(() => opacities.push(entrance.opacity));
+            entrance.coverChanged.connect(() => shown.push(1 - entrance.cover));
             entrance.started = true;
             entrance.ready = true;
             tryCompare(entrance, "done", true);
             // Neither jumps: both pass through values between, always
             // forward.
-            for (const values of [places, opacities]) {
+            for (const values of [places, shown]) {
                 verify(values.some(value => value > 0.05 && value < 0.95), values.join(" "));
                 for (let i = 1; i < values.length; i++)
                     verify(values[i] >= values[i - 1], values.join(" "));
@@ -74,7 +108,7 @@ Item {
             const entrance = make({ patience: 50 });
             entrance.started = true;
             tryCompare(entrance, "done", true);
-            compare(entrance.opacity, 1);
+            compare(entrance.cover, 0);
         }
 
         function test_staysOnceIn() {
@@ -88,21 +122,21 @@ Item {
             wait(150);
             compare(entrance.done, true);
             compare(entrance.place, 1);
-            compare(entrance.opacity, 1);
+            compare(entrance.cover, 0);
         }
 
         function test_onlyFadesUnderReduceMotion() {
             Theme.reduceMotion = true;
             const entrance = make({ patience: 60000 });
             compare(entrance.place, 1);
-            verify(entrance.opacity < 0.005);
-            const opacities = [];
-            entrance.opacityChanged.connect(() => opacities.push(entrance.opacity));
+            compare(entrance.cover, 1);
+            const covers = [];
+            entrance.coverChanged.connect(() => covers.push(entrance.cover));
             entrance.started = true;
             entrance.ready = true;
             tryCompare(entrance, "done", true);
             compare(entrance.place, 1);
-            verify(opacities.some(value => value > 0.05 && value < 0.95), opacities.join(" "));
+            verify(covers.some(value => value > 0.05 && value < 0.95), covers.join(" "));
         }
     }
 }

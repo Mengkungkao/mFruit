@@ -30,9 +30,9 @@ Depends: chromium,
 Description: mFruit OS desktop and its everyday apps
  Installs the whole mFruit OS desktop: the login screen, the session and the
  shell, with the sound (Bluetooth headphones and speakers included), battery
- and settings services the status bar and Control Centre read, Raspberry Pi's on-screen keyboard (squeekboard), and
- the apps people expect on a Raspberry Pi desktop: the Chromium web browser
- and the PCManFM file manager.
+ and settings services the status bar and Control Centre read, Raspberry
+ Pi's on-screen keyboard (squeekboard), and the apps people expect on a
+ Raspberry Pi desktop: the Chromium web browser and the PCManFM file manager.
  .
  It turns Wi-Fi power saving off in NetworkManager, because with it on,
  access points can drop a Raspberry Pi every few minutes. A connection's own

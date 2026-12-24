@@ -45,6 +45,8 @@ QString pinProblem(const QString &pin, bool number);
 // Connect failed because the device has nothing this computer connects to,
 // as many phones: once paired, that is all there is to do.
 bool nothingToConnect(const QString &error, const QString &message);
+// Connect failed because BlueZ is already connecting the device.
+bool alreadyConnecting(const QString &error, const QString &message);
 
 // Why pairing or connecting did not work, for the person; "" when there is
 // nothing to tell them.

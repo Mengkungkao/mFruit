@@ -86,6 +86,11 @@ bool nothingToConnect(const QString &error, const QString &message)
     return error == u"org.bluez.Error.NotAvailable"_s || message.contains(u"profile-unavailable"_s);
 }
 
+bool alreadyConnecting(const QString &error, const QString &message)
+{
+    return error == u"org.bluez.Error.InProgress"_s || message.contains(u"connection-busy"_s);
+}
+
 QString pairFailure(const QString &name, const QString &error, const QString &message)
 {
     if (error == u"org.bluez.Error.ConnectionAttemptFailed"_s || error == u"org.bluez.Error.AuthenticationTimeout"_s
@@ -112,7 +117,7 @@ QString connectFailure(const QString &name, const QString &error, const QString 
         return u"“%1” offers nothing that this computer can use."_s.arg(name);
     if (message.contains(u"refused"_s) || message.contains(u"by-remote"_s))
         return u"“%1” turned the connection down. It may be connected to another device."_s.arg(name);
-    if (message.contains(u"connection-busy"_s))
+    if (alreadyConnecting(error, message))
         return commonFailure(name, u"org.bluez.Error.InProgress"_s);
     if (error == u"org.freedesktop.DBus.Error.NoReply"_s || message.contains(u"timeout"_s)
         || message.contains(u"by-local"_s) || message.contains(u"create-socket"_s)

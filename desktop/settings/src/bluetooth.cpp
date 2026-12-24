@@ -686,8 +686,11 @@ void Bluetooth::connectTo(const QString &path, bool afterPairing)
              const QString error = reply.errorName();
              const QString message = reply.errorMessage();
              qCDebug(lcSettings).noquote() << "bluetooth: BlueZ did not connect" << path << error << message;
-             // A phone, say, is paired for what it will do later.
-             if (afterPairing && BluetoothLogic::nothingToConnect(error, message))
+             // A phone, say, is paired for what it will do later; a keyboard
+             // may be connecting by itself.
+             if (afterPairing
+                 && (BluetoothLogic::nothingToConnect(error, message)
+                     || BluetoothLogic::alreadyConnecting(error, message)))
                  return;
              const QString text = BluetoothLogic::connectFailure(name, error, message);
              if (!text.isEmpty())

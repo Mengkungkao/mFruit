@@ -89,7 +89,8 @@ private Q_SLOTS:
     void onePairingAtATime();
     void bluezRestartsWhilePairing();
     void onlyBluezMayAsk();
-    void phoneWithNothingToConnect();
+    void pairedAndNothingToTell_data();
+    void pairedAndNothingToTell();
     void pairedButDoesNotConnect();
 
     void connects();
@@ -725,12 +726,27 @@ void TestBluetooth::onlyBluezMayAsk()
     QVERIFY(bluetooth.busy());
 }
 
-void TestBluetooth::phoneWithNothingToConnect()
+void TestBluetooth::pairedAndNothingToTell_data()
 {
+    QTest::addColumn<QString>("error");
+    QTest::addColumn<QString>("message");
+    // A phone, say, has nothing for this computer to connect to.
+    QTest::newRow("nothing to connect") << u"org.bluez.Error.Failed"_s << u"br-connection-profile-unavailable"_s;
+    QTest::newRow("not available") << u"org.bluez.Error.NotAvailable"_s << u"Operation currently not available"_s;
+    // BlueZ is connecting it, as a keyboard does once it is paired.
+    QTest::newRow("in progress") << u"org.bluez.Error.InProgress"_s << u"Operation already in progress"_s;
+    QTest::newRow("busy") << u"org.bluez.Error.Failed"_s << u"br-connection-busy"_s;
+    QTest::newRow("connected") << u"org.bluez.Error.AlreadyConnected"_s << u"Already Connected"_s;
+}
+
+void TestBluetooth::pairedAndNothingToTell()
+{
+    QFETCH(QString, error);
+    QFETCH(QString, message);
     Bluetooth bluetooth;
     QSignalSpy paired(&bluetooth, &Bluetooth::paired);
     QSignalSpy failed(&bluetooth, &Bluetooth::failed);
-    m_bluez->fail(u"Connect"_s, u"org.bluez.Error.Failed"_s, u"br-connection-profile-unavailable"_s);
+    m_bluez->fail(u"Connect"_s, error, message);
     START_PAIRING(bluetooth, u"works"_s);
     QTRY_COMPARE(paired.size(), 1);
     QTRY_VERIFY(!bluetooth.busy());

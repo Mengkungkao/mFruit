@@ -39,6 +39,7 @@ from virtual_mouse import VirtualMouse
 REPO = Path(__file__).resolve().parent.parent
 OUT = Path(os.environ.get("MFRUITOS_TEST_OUT", "/tmp/session-test")) / "session"
 WINDOW_PROBE = REPO / "tests" / "qml" / "window-probe.qml"
+THONNY_PROBE = REPO / "tests" / "session" / "thonny_probe.py"
 ICON_PROBE = REPO / "tests" / "qml" / "icon-probe.qml"
 TEXT_FIELD = REPO / "tests" / "gtk" / "text-field.py"
 PACKAGES = ["mfruitos-greeter", "mfruitos-session", "mfruitos-shell", "mfruitos-desktop-theme", "mfruitos-theme",
@@ -1489,6 +1490,9 @@ def test_processing_has_a_place_of_its_own(session, shell):
         # way across, right under the grey header.
         chosen = [y for y in range(height) if count(rows, ACCENT, 12, width // 3, width - 40, y, y + 1) > width // 3]
         assert chosen, "no orange line"
+        # Maximised, though a terminal names no window type: the line goes
+        # from side to side of the screen.
+        assert count(rows, ACCENT, 12, 0, width, chosen[0], chosen[0] + 1) > width * 9 // 10
         assert count(rows, HTOP_HEADER, 12, width // 3, width - 40, chosen[0] - 8, chosen[0]) > width, chosen[0]
         docks = re.findall(r"dock: .*", since(log_path, mark))
         assert not [line for line in docks if re.search(r"(xterm|zutty)\S*\.desktop \[[^]]*running", line)], docks
@@ -1517,6 +1521,21 @@ def core(session, *argv):
                      "/org/mfruitos/Core1", *argv[1:])
     assert done.returncode == 0, (argv, done.stderr, (OUT / "session-bus.log").read_text(errors="replace")[-3000:])
     return json.loads(done.stdout)["data"] if done.stdout.strip() else None
+
+
+def test_an_x11_app_that_names_no_type_opens_maximised_and_its_dialog_does_not(session, shell):
+    """Thonny's main window names no window type and its dialogs say they are
+    dialogs; both have its class. The stand-in is made as Thonny makes them,
+    with Tk."""
+    entry, runtime, display = session
+    x11 = x_display(entry, labwc_pid(entry))
+    sizes = run("runuser", "-u", entry.pw_name, "--", "env", "-i", "PATH=/usr/bin:/bin", f"HOME={entry.pw_dir}",
+                f"XDG_RUNTIME_DIR={runtime}", f"DISPLAY={x11}", "python3", str(THONNY_PROBE), check=False, timeout=60)
+    assert sizes.returncode == 0, sizes.stderr
+    screen, main, dialog = (tuple(map(int, line.split()[1:])) for line in sizes.stdout.splitlines())
+    # labwc's title bar and the status bar take the rest of the height.
+    assert screen[0] - 4 <= main[0] <= screen[0] and main[1] > screen[1] * 8 // 10, sizes.stdout
+    assert dialog == (300, 200), sizes.stdout
 
 
 def core_running(session):

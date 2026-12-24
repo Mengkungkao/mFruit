@@ -1,0 +1,5 @@
+Component: main
+Origin: mFruit OS
+Label: mFruit OS
+Architecture: source
+Description: mFruit OS packages for Raspberry Pi OS Trixie, 64-bit, before release

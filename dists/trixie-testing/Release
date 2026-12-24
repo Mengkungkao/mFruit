@@ -1,0 +1,28 @@
+Origin: mFruit OS
+Label: mFruit OS
+Codename: trixie-testing
+Date: Thu, 24 Dec 2026 23:30:01 UTC
+Architectures: arm64
+Components: main
+Description: mFruit OS packages for Raspberry Pi OS Trixie, 64-bit, before release
+MD5Sum:
+ 89231bc7ddf428b1ec661218bc8a91b1 21921 main/binary-arm64/Packages
+ d1a5ee060f82bb30ba393e9c4e1a1e9c 7942 main/binary-arm64/Packages.gz
+ 69f64d5879a6e5c76e19d037e8a94d90 154 main/binary-arm64/Release
+ a993b7702fa773deb211eecef5b3851f 15618 main/source/Sources
+ 479cb20718431a160ad898107d8782f3 4184 main/source/Sources.gz
+ c1ddb54a7a0be5e73c0fef559f9a6124 155 main/source/Release
+SHA1:
+ d113fec93abc35c28a2dda62b5e54825e9837a7b 21921 main/binary-arm64/Packages
+ e5cbd2ae0b3066af61c797de8c9d780ba95df73d 7942 main/binary-arm64/Packages.gz
+ 340bb55ca534bb31185393486bd1914018ed3d3e 154 main/binary-arm64/Release
+ 256ab8c4b24bb1f2a8b6af5ba96973e275cbe3bf 15618 main/source/Sources
+ 14f726e34a37635c3da8703173e652dfb69c4076 4184 main/source/Sources.gz
+ 8ce842cff29abdfe9264c3716829394419a79f02 155 main/source/Release
+SHA256:
+ 17f9edac01b427ce2fc678458668b708892da39fbe72378ef011bb7697b1a0f3 21921 main/binary-arm64/Packages
+ 77eed2668545c4f795182d175c182e859d18f5459944fa9e7c558faee8ddbc37 7942 main/binary-arm64/Packages.gz
+ 9bdb17258644e3880ec4b9af48fbf543775352eaf5fb72923cde882ffeea373c 154 main/binary-arm64/Release
+ 01b7801e51626291f29dc034322f3fa5ab94bbcb3a3dc04376711feaf33f39ce 15618 main/source/Sources
+ 744de6ab43de993f02b824c4a0b94b5e03cff177c02a81d29716bbd6ab443bd0 4184 main/source/Sources.gz
+ 7c9619e2e7b8df3f4a6907f9f261c556c6d49cef54c745c0d277402d86d3fdb5 155 main/source/Release

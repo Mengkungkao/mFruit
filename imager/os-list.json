@@ -1,0 +1,34 @@
+{
+  "imager": {
+    "devices": [
+      {
+        "name": "Raspberry Pi 4",
+        "tags": [
+          "pi4-64bit"
+        ],
+        "icon": "https://downloads.raspberrypi.com/imager/icons/RPi_4.png",
+        "description": "Raspberry Pi 4 Model B, 400, and Compute Module 4 / 4S",
+        "matching_type": "inclusive",
+        "capabilities": [],
+        "default": true
+      }
+    ]
+  },
+  "os_list": [
+    {
+      "name": "mFruit OS 0.1 (64-bit)",
+      "description": "mFruit OS 0.1 (Acerola): Debian Trixie with the Raspberry Pi kernel and firmware, no desktop. For Raspberry Pi 4.",
+      "icon": "https://mengkungkao.github.io/mFruit/imager/mfruitos.png",
+      "url": "https://github.com/Mengkungkao/mFruit/releases/download/v0.1.0/mfruitos-0.1-pi4-arm64.img.xz",
+      "extract_size": 4580179968,
+      "extract_sha256": "11a555f3a6a36e03ef10306650089349435151da94d55c033a8f6db5dfb954ba",
+      "image_download_size": 912069548,
+      "image_download_sha256": "b09981630668d3db056b250bc86882b8ac78894cfd55184bf7f861892b5d428d",
+      "release_date": "2026-12-20",
+      "init_format": "cloudinit-rpi",
+      "devices": [
+        "pi4-64bit"
+      ]
+    }
+  ]
+}

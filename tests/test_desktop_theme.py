@@ -146,7 +146,9 @@ def test_icon_theme(built):
                  "folder-music", "folder-pictures", "folder-videos", "user-trash",
                  "text-x-generic", "image-x-generic", "drive-removable-media",
                  # PCManFM's icon, which Adwaita no longer draws.
-                 "system-file-manager"):
+                 "system-file-manager",
+                 # htop's and Zutty's, shown as Processing and Command.
+                 "htop", "zutty"):
         assert name in names, name
     for svg in svgs:
         root_element = ET.parse(svg).getroot()

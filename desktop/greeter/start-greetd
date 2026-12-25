@@ -1,0 +1,57 @@
+#!/bin/sh
+# Run by greetd.service in place of greetd (mfruitos-greeter's drop-in):
+# starts greetd with /etc/greetd/mfruitos.toml, which shows the login screen.
+#
+# When someone is to be logged in automatically, greetd logs them in first,
+# without a password: once per boot, so logging out shows the login screen.
+# Who that is comes from the file raspi-config writes for the text login on
+# tty1, so that one choice, made in Settings or with raspi-config, covers the
+# desktop and the console. greetd reads one configuration file and has no
+# option for this, so the two are put together in /run. If anything about it
+# is not right, the login screen shows as it always does.
+#
+# MFRUITOS_GREETD names another greetd, MFRUITOS_GREETD_CONFIG another
+# configuration, MFRUITOS_AUTOLOGIN another file of raspi-config's and
+# MFRUITOS_GREETD_RUN another directory in /run, for tests.
+set -u
+
+greetd=${MFRUITOS_GREETD:-/usr/sbin/greetd}
+config=${MFRUITOS_GREETD_CONFIG:-/etc/greetd/mfruitos.toml}
+autologin=${MFRUITOS_AUTOLOGIN:-/etc/systemd/system/getty@tty1.service.d/autologin.conf}
+run=${MFRUITOS_GREETD_RUN:-/run/mfruitos-greeter}
+
+# Whether $1 is a person who can log in, as the login screen lists them:
+# with a user ID from 1000 to 60000, and a shell.
+can_log_in() {
+	case $1 in
+	'' | -* | *[!A-Za-z0-9._-]*) return 1 ;;
+	esac
+	entry=$(getent passwd "$1") || return 1
+	uid=$(printf '%s\n' "$entry" | cut -d: -f3)
+	[ "$uid" -ge 1000 ] 2>/dev/null && [ "$uid" -le 60000 ] || return 1
+	case $(printf '%s\n' "$entry" | cut -d: -f7) in
+	'' | */nologin | */false) return 1 ;;
+	esac
+}
+
+# The last ExecStart= counts, as an empty one takes back those before it:
+#   ExecStart=-/sbin/agetty --autologin pi --noclear %I $TERM
+user=
+if [ -r "$autologin" ]; then
+	user=$(sed -n 's/^[[:space:]]*ExecStart=//p' "$autologin" | tail -n 1 |
+		sed -n 's/^.*[[:space:]]--autologin[ =]\{1,\}\([^[:space:]]*\).*$/\1/p')
+fi
+if can_log_in "$user" && ! grep -q '^[[:space:]]*\[initial_session\]' "$config"; then
+	if (
+		umask 022
+		mkdir -p "$run" &&
+			{
+				cat "$config" &&
+					printf '\n[initial_session]\ncommand = "mfruitos-session"\nuser = "%s"\n' "$user"
+			} >"$run/greetd.toml"
+	) 2>/dev/null; then
+		config=$run/greetd.toml
+		echo "start-greetd: logging $user in automatically" >&2
+	fi
+fi
+exec "$greetd" --config "$config"

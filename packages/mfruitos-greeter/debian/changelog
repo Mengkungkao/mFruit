@@ -1,3 +1,13 @@
+mfruitos-greeter (0.6) trixie; urgency=medium
+
+  * Automatic login: greetd is started through start-greetd, which has it log
+    in the person whom raspi-config's drop-in for the text login on tty1
+    names, once per boot and without a password; logging out shows the login
+    screen. Settings changes it on its Raspberry Pi page. A Raspberry Pi set
+    to log in automatically to the console now does so to the desktop too.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 26 Dec 2026 03:32:00 +1100
+
 mfruitos-greeter (0.5) trixie; urgency=medium
 
   * An on-screen keyboard, with every character of a US keyboard: it comes

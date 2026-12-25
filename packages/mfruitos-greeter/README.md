@@ -10,6 +10,7 @@ The mFruit OS login screen, for greetd. Its code is in
 | `/usr/share/mfruitos-greeter/Main.qml`, `/usr/bin/mfruitos-greeter` | The login screen's window, and its launcher |
 | `/usr/libexec/mfruitos-greeter/greeter-session` | What greetd runs: the greeter inside cage, with the keyboard layout of `/etc/default/keyboard` |
 | `/etc/greetd/mfruitos.toml`, `/usr/lib/systemd/system/greetd.service.d/mfruitos-greeter.conf` | greetd's configuration for it (on VT 1, where the boot splash is), and the drop-in that makes greetd read that file instead of `/etc/greetd/config.toml` and stop the text login on tty1 (`Conflicts=getty@tty1.service`) |
+| `/usr/libexec/mfruitos-greeter/start-greetd` | What the drop-in runs: greetd, logging in automatically whom raspi-config's drop-in for tty1 names |
 | `/usr/libexec/mfruitos-greeter/plymouth-quit`, `/usr/lib/systemd/system/plymouth-quit.service.d/mfruitos-greeter.conf` | What `plymouth-quit.service` runs instead of `plymouth quit`: with greetd starting, the splash quits with `--retain-splash`, and its last picture stays until the login screen draws |
 | `/usr/lib/systemd/system/mfruitos-boot-to-desktop.service` | Makes the graphical target the default once, after Raspberry Pi's first-boot setup (enabled, not started on installation) |
 
@@ -29,7 +30,7 @@ the graphical target the default again.
   (`tests/fake_greetd.py`): the list of people, a wrong password and then the
   right one, the person who logged in last, PAM's messages, the name field
   when nobody is listed, greetd unreachable; the on-screen keyboard, with and
-  without a keyboard connected and on a small screen; greetd's configuration; the
+  without a keyboard connected and on a small screen; greetd's configuration and automatic login; the
   keyboard layout; VT 1 and the text login stopped; `plymouth-quit` with a
   stand-in `systemctl` and `plymouth`. It needs the module built
   (`$MFRUITOS_GREETER_IMPORT`) or installed.

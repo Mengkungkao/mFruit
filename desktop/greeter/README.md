@@ -10,7 +10,7 @@ field, and Restart and Shut Down, in the MFruit design (dark). It is a
 | `qml/LoginScreen.qml`, `qml/PasswordField.qml`, `qml/ScreenKeyboard.qml` | The login screen, also in `MFruit.Greeter` |
 | `Main.qml` | The window, run by Qt's `qml` tool; `mfruitos-greeter` starts it |
 | `greeter-session` | What greetd runs as `_greetd`: the keyboard layout from `/etc/default/keyboard`, the VT cleared and its cursor hidden, then `cage -s -d -- mfruitos-greeter`, printing to the journal (`journalctl -t mfruitos-greeter`) |
-| `greetd/` | `/etc/greetd/mfruitos.toml` (VT 1) and the drop-in that makes `greetd.service` read it and stop the text login on tty1 |
+| `greetd/`, `start-greetd` | `/etc/greetd/mfruitos.toml` (VT 1) and the drop-in that makes `greetd.service` run `start-greetd`, which starts greetd with it, and stop the text login on tty1 |
 | `plymouth/`, `plymouth-quit` | A drop-in for `plymouth-quit.service` that runs `plymouth-quit`: when greetd is starting, greetd's VT is cleared and its cursor hidden under the splash, and the splash quits with `--retain-splash`, so its last picture stays until greetd starts the login screen |
 | `systemd/mfruitos-boot-to-desktop.service`, `boot-to-desktop` | Make the graphical target the default once, after Raspberry Pi's first-boot setup |
 
@@ -45,6 +45,19 @@ field, and Restart and Shut Down, in the MFruit design (dark). It is a
 The person who logged in last comes first next time
 (`/var/lib/greetd/.config/mfruitos-greeter.conf`).
 
+## Logging in automatically
+
+Settings (the Raspberry Pi page) and `raspi-config` keep who is logged in
+without a password in one file, the drop-in that raspi-config writes for the
+text login on tty1: `/etc/systemd/system/getty@tty1.service.d/autologin.conf`.
+`start-greetd` reads it whenever greetd starts. When it names someone who can
+log in (a user ID from 1000 to 60000 and a shell), greetd gets a
+configuration in `/run/mfruitos-greeter/` that is `mfruitos.toml` with an
+`[initial_session]`: greetd runs `mfruitos-session` as them, once per boot,
+and logging out shows the login screen. In every other case, and if anything
+goes wrong on the way, greetd reads `mfruitos.toml` and the login screen
+shows. An `[initial_session]` of your own in `mfruitos.toml` is left alone.
+
 ## The on-screen keyboard
 
 `ScreenKeyboard.qml` comes up from the bottom edge when a field is pressed
@@ -69,7 +82,8 @@ it, and leaves `/var/lib/mfruitos-greeter/boot-to-desktop`.
 
 After that, `raspi-config`'s console boot option (B1 or B2) stays. Its
 desktop options (B3, B4) ask for lightdm and do nothing; to boot to the
-login screen again run `sudo systemctl set-default graphical.target`.
+login screen again choose Start To on Settings' Raspberry Pi page, or run
+`sudo systemctl set-default graphical.target`.
 
 ## Build and run from here
 

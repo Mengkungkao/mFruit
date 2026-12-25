@@ -72,7 +72,8 @@ def test_files_and_dependencies():
     for package in ("polkitd", "raspi-config", "libglib2.0-0"):
         assert package in depends, depends
     assert "python" not in depends
-    assert run("/usr/libexec/mfruitos-system", "--version").stdout.strip() == "mfruitos-system 0.3"
+    version = run("dpkg-query", "-W", "-f", "${Version}", "mfruitos-system").stdout.strip()
+    assert run("/usr/libexec/mfruitos-system", "--version").stdout.strip() == f"mfruitos-system {version}"
 
 
 @pytest.fixture(scope="module")

@@ -182,7 +182,8 @@ def test_core_files():
     assert Path("/usr/libexec/mfruitos-core").read_bytes()[:4] == b"\x7fELF"
     depends = run("dpkg-query", "-W", "-f", "${Depends}", "mfruitos-core").stdout
     assert "libglib2.0-0" in depends and "python" not in depends, depends
-    assert run("/usr/libexec/mfruitos-core", "--version").stdout.strip() == "mfruitos-core 0.1"
+    version = run("dpkg-query", "-W", "-f", "${Version}", "mfruitos-core").stdout.strip()
+    assert run("/usr/libexec/mfruitos-core", "--version").stdout.strip() == f"mfruitos-core {version}"
 
 
 def test_greeter_files_and_greetd():

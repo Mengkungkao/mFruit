@@ -128,8 +128,9 @@ void PackageKitTransaction::refused(const QDBusMessage &reply)
 
 void PackageKitTransaction::onPackage(uint info, const QString &id, const QString &summary)
 {
+    // The upper half is how urgent the update is, which info says as well.
     if (!m_ended)
-        Q_EMIT package(info, id, summary);
+        Q_EMIT package(info & 0xffff, id, summary);
 }
 
 void PackageKitTransaction::onErrorCode(uint code, const QString &details)

@@ -222,7 +222,7 @@ def test_greetd_runs_the_greeter_as_its_own_user():
     assert "[Unit]\nConflicts=getty@tty1.service\nAfter=getty@tty1.service\n" in dropin
 
 
-PASSWD = """\
+LOGINS = """\
 root:x:0:0:root:/root:/bin/bash
 _greetd:x:990:990::/var/lib/greetd:/usr/sbin/nologin
 ann:x:1000:1000:Ann,,,:/home/ann:/bin/bash
@@ -241,7 +241,7 @@ def start_greetd(tmp_path, autologin=None, config=None, writable=True):
     if autologin is not None:
         dropin.write_text(autologin)
     passwd = tmp_path / "passwd"
-    passwd.write_text(PASSWD)
+    passwd.write_text(LOGINS)
     getent = tmp_path / "bin" / "getent"
     getent.parent.mkdir(exist_ok=True)
     getent.write_text(f'#!/bin/sh\n[ "$1" = passwd ] || exit 9\ngrep "^$2:" {passwd} || exit 2\n')

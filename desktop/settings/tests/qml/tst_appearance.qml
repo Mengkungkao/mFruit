@@ -244,6 +244,18 @@ Item {
             verify(find("mode-dark").activeFocus);
         }
 
+        function test_dark_elsewhere_keeps_the_keyboard() {
+            startPage();
+            keyClick(Qt.Key_Tab);
+            verify(find("accent-orange").activeFocus);
+            // The circles are others in dark: the keyboard goes to the new one.
+            mockLook.setDark(true);
+            tryVerify(() => Theme.dark);
+            tryVerify(() => find("accent-orange").activeFocus);
+            keyClick(Qt.Key_Right);
+            verify(find("accent-red").activeFocus);
+        }
+
         function test_up_and_down() {
             // Two wallpapers beside each other, the third under the first.
             root.width = 480;

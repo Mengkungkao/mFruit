@@ -2,7 +2,8 @@
 
 The mFruit OS Settings app. Its code is in
 [desktop/settings](../../desktop/settings/README.md); `settings/` here is a
-link to it, and `MFruit/` a link to the MFruit module, which the build's
+link to it, `common/` a link to what it shares with the shell, and `MFruit/` a
+link to the MFruit module, which the build's
 `qmllint` and QML tests need (the package does not install it:
 `mfruitos-theme` does).
 
@@ -19,19 +20,22 @@ navigator in C++, the command line, `qmllint` on every QML file with no
 warning allowed, and the window driven with the keyboard, the mouse and a
 finger, off screen, the Wi-Fi and Bluetooth pages against python-dbusmock's
 NetworkManager and stand-ins for `mfruitos-system` and BlueZ on a private bus,
-the Sound page against a PulseAudio of the tests' own, and the Display page
-against a Wayland compositor of the tests' own and the real `kanshi` (so the
+the Sound page against a PulseAudio of the tests' own, the Display page
+against a Wayland compositor of the tests' own and the real `kanshi`, and the
+Appearance page against GNOME's settings in memory (so the
 build needs `dbus-daemon`, `python3-dbusmock`, `pulseaudio`,
 `pulseaudio-utils` and `kanshi`, unless `nocheck`). It
-depends on `mfruitos-theme` 0.10, for the glyphs of its pages and the
-sheets' greyed-out Done, on `tzdata` for the list of Wi-Fi countries, and
+depends on `mfruitos-theme` 0.12, for the accent colours, on `tzdata` for the
+list of Wi-Fi countries, on `qt6-svg-plugins` to show the wallpapers, and
 on the Qt Quick modules and Wayland platform it uses. It recommends
 `network-manager`, which the Wi-Fi page drives, and `mfruitos-system`, which
 sets the Wi-Fi country, `bluez`, which the Bluetooth page drives, and
 `pipewire-pulse`, which the Sound page talks to; without them the pages say
 what is missing. It recommends `mfruitos-session` 0.10 as well, whose
 `mfruitos-displays.service` puts the screens back at login as the Display page
-kept them.
+kept them; `mfruitos-shell` 0.18, which applies what the Appearance page
+chooses, `mfruitos-desktop-theme` 0.5, which has the wallpapers and the themes
+for every accent, and `qt6-image-formats-plugins`, for WebP and TIFF pictures.
 
 ## Tests
 
@@ -52,3 +56,7 @@ kept them.
 - `tests/device/display.sh`: the Display page on a Pi, with you at the screen:
   the scale, a resolution that goes back by itself and one that is kept, a
   rotation, and all of it still there after logging out and in.
+- `tests/device/appearance.sh`: the Appearance page on a Pi, with you at the
+  screen: light and dark, an accent, a drawing and a photo of your own, what
+  the graphics chip draws of them, and all of it still there after logging
+  out and in.

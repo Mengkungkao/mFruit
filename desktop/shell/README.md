@@ -44,14 +44,14 @@ and the first screen gets, over everything:
 
 | File | What |
 |---|---|
-| `Main.qml` | For every screen (`Application.screens`), the background, the status bar and its menus, and the dock, kept by the screen's name, made when a screen comes and taken down at once when it goes (below); on the first, search, the switcher, Control Centre, Notification Centre and the banners; one menu or panel open at a time; the clock, which wakes once a minute; Dark Mode for the shell's own theme |
+| `Main.qml` | For every screen (`Application.screens`), the background, the status bar and its menus, and the dock, kept by the screen's name, made when a screen comes and taken down at once when it goes (below); on the first, search, the switcher, Control Centre, Notification Centre and the banners; one menu or panel open at a time; the clock, which wakes once a minute; Dark Mode and the accent colour for the shell's own theme |
 | `ShellWindow.qml` | A window that is a layer-shell surface: the `org.kde.layershell` attached properties (LayerShellQt) in one place |
-| `Background.qml`, `Wallpaper.qml` | The background window, and the wallpaper it draws: for now a gradient from the theme's background into its accent |
+| `Background.qml`, `Wallpaper.qml` | The background window, and the wallpaper it draws: the picture chosen in Settings, or a gradient from the theme's background into its accent |
 | `StatusBar.qml`, `StatusBarContent.qml`, `StatusButton.qml` | The status bar: its window, which reads the shell's sources; what it shows, laid out for the screen's size (`sizes.js`); one of its buttons, lit under the pointer and while what it opens is open |
 | `StatusMenu.qml`, `StatusMenuPanel.qml` | A status bar menu's window, and the card it shows under the icon: Wi-Fi, Bluetooth, Sound or Battery |
 | `Dock.qml`, `DockFront.qml`, `DockShelf.qml`, `DockSlot.qml` | The dock: its layer-shell window on the desktop, under the apps; the one in front, over them, which shows only when brought forward; the shelf, which grows the icons under the pointer, shows the app's name, and in front comes forward and goes back; one app in it, with its dot and its bounce |
 | `Entrance.qml` | How a screen's desktop comes in as one when the shell starts ("The first picture") |
-| `HomeScreen.qml`, `HomeCell.qml`, `FolderIcon.qml`, `FolderView.qml` | The home screen: its pages, an app or folder on a page, a folder's icon, and an open folder |
+| `HomeScreen.qml`, `HomeCell.qml`, `HomeLabel.qml`, `FolderIcon.qml`, `FolderView.qml` | The home screen: its pages, an app or folder on a page, the name under one, a folder's icon, and an open folder |
 | `sizes.js` | Sizes the surfaces share: an app's icon, the same on the home screen and in the dock; the status bar's height, text and icons |
 | `Search.qml`, `SearchPanel.qml` | The search window, and the field and results it shows |
 | `Switcher.qml`, `SwitcherPanel.qml` | The app switcher's window, and its cards |
@@ -122,10 +122,25 @@ shadow. The banners' window is only as wide as what it shows. A fullscreen
 app covers the bar and the dock, as it should.
 
 The bar, the dock and the panels show the wallpaper, blurred, under their
-material: `BlurredBackdrop` blurs it once (again when Dark Mode changes the
-wallpaper) and keeps the picture; nothing blurs live.
+material: `BlurredBackdrop` blurs it once (again when the wallpaper, the accent
+or Dark Mode changes) and keeps the picture; nothing blurs live.
 Qt Quick's software renderer cannot blur, and draws the material's plain
 colour instead.
+
+## The wallpaper
+
+GNOME's settings say which picture (`org.gnome.desktop.background`:
+`picture-uri` in light, `picture-uri-dark` in dark). Without one, or with one
+that cannot be read, `Wallpaper.qml` draws a gradient from the theme's
+background into the accent. A picture is decoded on another thread, no larger
+than the screen (a quarter of that for the blur), and the one before stays
+until it is there, so a large photo neither stops the shell nor fills the
+memory. It covers the screen, its middle in the middle.
+
+Over a picture the names on the home screen are white with a soft shadow
+(`HomeLabel.qml`; with the software renderer, an outline). A photo is told from
+a drawing by being the same file for light and dark: under the panels it gets
+a veil of the theme's background, so that text on them stays easy to read.
 
 ## Screens coming and going
 
@@ -371,7 +386,7 @@ actions, bodies (plain text), pictures and persistence:
 | `HomeLayout` | The home screen's apps and folders with their page and place; `move`, `makeFolder`, `addToFolder`, `takeOutOfFolder`, `renameFolder`, `commit` (save) | `Apps`, the pinned apps, and `mfruitos/home.json` |
 | `AppSearch` | The apps that match `query`, best first | `Apps` |
 | `ShellService` | `toggleSearchRequested()`, `switchRequested(step)`, `toggleSwitcherRequested()`, `toggleControlCentreRequested()`, `toggleNotificationsRequested()`, when something calls `ToggleSearch`, `NextWindow` or `PreviousWindow`, `ToggleSwitcher`, `ToggleControlCentre`, `ToggleNotifications`; `altHeld()` | `org.mfruitos.Shell` at `/org/mfruitos/Shell` on the session bus |
-| `Appearance` | `dark`; `setDark` | GNOME's `org.gnome.desktop.interface` in GSettings, watched for changes; writes labwc's theme too |
+| `Appearance` | `dark`, `accent`, `wallpaper`, `ownPicture`; `setDark` | GNOME's `org.gnome.desktop.interface` and `org.gnome.desktop.background` in GSettings, watched for changes (`DesktopLook` in `desktop/common`, shared with Settings); names the theme for both in `gtk-theme` and in labwc's `rc.xml` |
 | `SessionControl` | `canLogOut`, `canReboot`, `canPowerOff`; `logOut`, `reboot`, `powerOff` | labwc (`$LABWC_PID`) and systemd-logind |
 | `Keyboard` | `available` (squeekboard is installed and its autostart file is there), `running`, `visible`; `toggle` | `sm.puri.OSK0` at `/sm/puri/OSK0` on the session bus (its owner watched, its `Visible` followed); the autostart folder, watched for changes; the keyboards connected, from udev and its events (`KeyboardDevices`); sets GNOME's `screen-keyboard-enabled` in GSettings |
 | `Notifications` | The notifications, newest first, `count`, `unread`, `doNotDisturb`, and `banners`, the ones showing as banners; `dismiss`, `hideBanner`, `invoke`, `clear`, `markRead` | `org.freedesktop.Notifications` at `/org/freedesktop/Notifications` on the session bus |

@@ -37,6 +37,13 @@ rotation, through the compositor. After a change of resolution, refresh rate
 or rotation it asks whether to keep it; with no answer in 20 seconds, or when
 Settings is closed, the screen goes back to how it was.
 .PP
+The Appearance page chooses light or dark, the accent colour and the
+wallpaper: a gradient into the accent, one of the drawings installed, or a
+picture of one's own, of which Settings keeps a copy. They are kept in GNOME's
+settings (GSettings), and
+.BR mfruit\-shell (1)
+applies them at once.
+.PP
 The other pages list the settings they will hold; those do not work yet.
 .SH OPTIONS
 .TP
@@ -69,6 +76,14 @@ profile for each set of screens;
 .I mfruitos\-displays.service
 puts them back when the session starts. Without the file the compositor
 chooses, so removing it undoes the settings at the next login.
+.TP
+.I ~/.local/share/mfruitos/wallpapers/
+The copy of the person's own picture for the wallpaper.
+.TP
+.IR /usr/share/backgrounds/mfruitos/ NAME \-light.svg ", " NAME \-dark.svg
+The drawings to choose from; the same folder in
+.I ~/.local/share
+is looked in first.
 .SH SEE ALSO
 .BR kanshi (5),
 .BR mfruit\-shell (1),

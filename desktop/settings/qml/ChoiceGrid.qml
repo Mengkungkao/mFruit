@@ -33,13 +33,16 @@ FocusScope {
     // Where it is in its column, for the line under it.
     readonly property bool last: Positioner.isLastItem
 
-    // Tab comes in at the one in use, wherever the arrow keys had gone.
+    // The keyboard's place while it is elsewhere, wherever the arrow keys had
+    // gone: Tab comes in at the one in use. And when the tile it was on has
+    // been replaced.
     function rest() {
-        if (activeFocus)
-            return;
         let at = 0;
         for (let i = 0; i < repeater.count; ++i) {
-            if ((repeater.itemAt(i) as ChoiceTile)?.checked)
+            const tile = repeater.itemAt(i) as ChoiceTile;
+            if (tile?.activeFocus)
+                return;
+            if (tile?.checked)
                 at = i;
         }
         const tile = repeater.itemAt(at);
@@ -90,8 +93,10 @@ FocusScope {
                     if (root.activeFocus)
                         tile.forceActiveFocus(Qt.MouseFocusReason);
                 });
-                root.rest();
+                // Once they are all there.
+                Qt.callLater(root.rest);
             }
+            onItemRemoved: Qt.callLater(root.rest)
         }
     }
 

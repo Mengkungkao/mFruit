@@ -48,8 +48,17 @@ system again. `Theme.color` and `Theme.material` are the set in use;
 ## Colours
 
 Names, not hues: `label`, not "black". Each has a light and a dark value; the
-Gallery shows them all. The accent is mFruit orange, from the logo: in light,
-a deep orange that white text reads on; in dark, a bright one with dark text.
+Gallery shows them all.
+
+The accent is one of nine, chosen with `Theme.accent` by GNOME's name for it:
+blue, teal, green, yellow, orange, red, pink, purple or slate. mFruit orange,
+from the logo, is the one to start with. Each has a deep colour for light, that
+white text reads on, and a bright one for dark, with dark text; so yellow is a
+dark gold in light. An app that follows the person's choice binds
+`Theme.accent` to GNOME's `accent-color` (GSettings), as the shell and Settings
+do. `Theme.accents` lists them in the scheme in use, for a page that offers
+them; `Theme.lightAccents` and `Theme.darkAccents` are both sets
+(`AccentColors.qml`).
 
 | Group | Tokens | Rule |
 |---|---|---|

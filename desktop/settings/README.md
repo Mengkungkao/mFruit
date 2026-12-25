@@ -131,6 +131,27 @@ mfruit-settings --list             # what can be opened (no screen needed)
     `~/.config/kanshi/config` is left alone.
   - The login screen stays at the screen's own resolution, and upright.
 
+- **Appearance**:
+  - **Light and Dark**, on two small pictures of the desktop with the
+    wallpaper and accent in use. It is Control Centre's Dark Mode; the list of
+    pages shows which it is beside Appearance.
+  - **Accent Colour**: the MFruit module's nine.
+  - **Wallpaper**: Accent, a gradient that follows the accent colour; the
+    drawings in `backgrounds/mfruitos/` of the data folders, `NAME-light.*`
+    with `NAME-dark.*`; and Your Picture, once there is one. **Choose a
+    Picture…** opens the desktop's file chooser (GTK's, through Qt's platform
+    theme), in the Pictures folder when there is one.
+  - Settings keeps **its own copy** of a picture, in
+    `~/.local/share/mfruitos/wallpapers/`: turned upright, in sRGB, no larger
+    than the screens need, as a JPEG (a PNG when some of it is transparent).
+    It is made off the window's thread. The next picture takes its place; the
+    person's own file is only read.
+  - Everything applies at once. It is all kept in GNOME's settings
+    (GSettings), and the [shell](../shell/README.md) applies it, so a change
+    made elsewhere, with `gsettings` too, shows here as well.
+  - Each group is one stop for Tab; the arrow keys go along it, and Space or
+    Enter chooses.
+
 The other pages are still **placeholders**: each shows its icon, name and
 what it is for, and lists the settings it will hold, marked "Not yet". They
 come one or two at a time (Prompt 06, task 4), through `org.mfruitos.Core1`,
@@ -156,6 +177,8 @@ system's own services.
 | `src/soundlogic.*` | What Sound decides without the server: which devices to offer and what to call them |
 | `src/displaysettings.*` | `DisplaySettings`: the screens, changing them, the question with its countdown, and what is kept, from the compositor through `wlr-output-management`; and `Screens`, a list model |
 | `src/displaylogic.*` | What Display decides without the compositor: the choices for a screen, what to call it, where the others go when one changes size, `kanshi`'s profiles |
+| `src/appearancesettings.*` | `AppearanceSettings`: how the desktop looks, from GNOME's settings through `DesktopLook` ([desktop/common](../common), shared with the shell), and `Wallpapers`, a list model |
+| `src/ownpicture.*` | The copy of the person's own picture |
 | `protocols/wlr-output-management-unstable-v1.xml` | The Wayland protocol, from wlroots; the build makes C code of it |
 | `src/rfkill.*` | Lifts rfkill's block on Bluetooth; the same code as the shell's |
 | `src/systemsettings.*` | `SystemSettings`: the computer's settings from `mfruitos-system` (`org.mfruitos.System1`), such as the Wi-Fi country |
@@ -175,6 +198,10 @@ system's own services.
 | `qml/SliderRow.qml` | A row with a slider, for a volume |
 | `qml/DisplayPage.qml` | Display: a group for each screen, and the question whether to keep a change |
 | `qml/ChoiceSheet.qml` | A sheet with one setting's choices |
+| `qml/AppearancePage.qml` | Appearance: light and dark, the accent colours, the wallpapers |
+| `qml/ChoiceGrid.qml`, `qml/ChoiceTile.qml` | Choices beside each other, of which one is in use, and one of them |
+| `qml/DesktopPreview.qml` | A small picture of the desktop, or of a wallpaper |
+| `qml/PictureChooser.qml` | The file chooser, loaded when it is first opened |
 | `qml/EntryField.qml` | A field for a name or a password on a sheet |
 | `org.mfruitos.Settings.desktop`, `org.mfruitos.Settings.svg` | The desktop file and the icon |
 | `mfruit-settings.1` | The manual page |
@@ -187,19 +214,20 @@ system's own services.
 | `tests/tst_sound.cpp` | `Sound` against `tests/mocksound.*`, a PulseAudio of the tests' own, in a folder of its own, with outputs and inputs that do nothing |
 | `tests/tst_displaylogic.cpp` | Unit tests: `DisplayLogic` |
 | `tests/tst_display.cpp` | `DisplaySettings` against `tests/mockscreens.*`, a Wayland compositor of the tests' own that has only this protocol and screens that are not there, and a stand-in for systemd; and the real `kanshi` on that compositor, with what Settings kept |
-| `tests/tst_qml.cpp`, `tests/qml/tst_settings.qml`, `tests/qml/tst_wifi.qml`, `tests/qml/tst_bluetooth.qml`, `tests/qml/tst_sound.qml`, `tests/qml/tst_display.qml` | The window with the mouse, the keyboard and a finger, and the Wi-Fi, Bluetooth, Sound and Display pages against the same stand-ins (Qt Quick Test, off screen) |
+| `tests/tst_appearance.cpp` | `AppearanceSettings` and the copy of a picture against `tests/mocklook.*`: GNOME's settings in memory, and folders of the tests' own |
+| `tests/tst_qml.cpp`, `tests/qml/tst_settings.qml`, `tests/qml/tst_wifi.qml`, `tests/qml/tst_bluetooth.qml`, `tests/qml/tst_sound.qml`, `tests/qml/tst_display.qml`, `tests/qml/tst_appearance.qml` | The window with the mouse, the keyboard and a finger, and the Wi-Fi, Bluetooth, Sound, Display and Appearance pages against the same stand-ins (Qt Quick Test, off screen) |
 
 The window's Wayland app ID is `org.mfruitos.Settings`, the desktop file's
 name, so the dock matches its window to its icon.
 
 ## Build and test
 
-It needs Qt 6.8 (as Debian Trixie ships it), libpulse, libwayland (with
+It needs Qt 6.8 (as Debian Trixie ships it), GLib, libpulse, libwayland (with
 `wayland-scanner`) and, for the QML tests and `qmllint`, the folder that holds
 the MFruit module. The D-Bus tests need `dbus-daemon` and `python3-dbusmock`,
 the sound tests `pulseaudio` and `pactl`, one of the screen tests `kanshi`,
 and skip without them; the tests never reach the computer's own system bus,
-its sound or its screens.
+its sound, its screens or its settings.
 
 ```sh
 cmake -S desktop/settings -B build/settings -DMFRUITOS_QML_IMPORT_PATH=$PWD/desktop/themes
@@ -210,5 +238,6 @@ cmake --build build/settings && ctest --test-dir build/settings
 search with what it found, what Wi-Fi sees and does (the networks in
 range by name, the network joined, each join), what Bluetooth does (how
 many devices, never a pairing code), what the sound server says (the
-output and input in use, and how loud) and what the compositor says of each
-screen, as the session and device tests read them.
+output and input in use, and how loud), what the compositor says of each
+screen and what is chosen on Appearance (never the name of a person's
+picture), as the session and device tests read them.

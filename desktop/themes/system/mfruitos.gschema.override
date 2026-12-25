@@ -2,11 +2,17 @@
 # look like unless the person chooses otherwise.
 [org.gnome.desktop.interface]
 gtk-theme='mFruit'
+accent-color='orange'
 icon-theme='mFruit'
 cursor-theme='Adwaita'
 cursor-size=24
 font-name='Inter 11'
 document-font-name='Inter 11'
+
+# The wallpaper: with none, the shell draws its gradient into the accent.
+[org.gnome.desktop.background]
+picture-uri=''
+picture-uri-dark=''
 
 [org.gnome.desktop.wm.preferences]
 button-layout=':minimize,maximize,close'

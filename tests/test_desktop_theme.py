@@ -24,7 +24,12 @@ from desktoptools import (SYSTEM_THEMES, css_errors, file_manager_probe, generat
 from qmltools import MODULE, qml_runtime
 
 OUT = os.environ.get("MFRUITOS_TEST_OUT")
-SCHEMES = {"mFruit": "light", "mFruit-Dark": "dark"}
+# The accents (GNOME's names) and the themes made for them: orange's have no
+# accent in their names.
+ACCENTS = ["blue", "teal", "green", "yellow", "orange", "red", "pink", "purple", "slate"]
+THEMES = {f"mFruit{'' if accent == 'orange' else '-' + accent.capitalize()}{'-Dark' if scheme == 'dark' else ''}":
+          (scheme, accent) for accent in ACCENTS for scheme in ("light", "dark")}
+SCHEMES = {name: scheme for name, (scheme, _) in THEMES.items()}
 
 
 def tokens():
@@ -35,10 +40,21 @@ def tokens():
     for scheme in ("light", "dark"):
         block = text.split(f"readonly property Colors {scheme}Colors: Colors {{", 1)[1].split("\n    }", 1)[0]
         found[scheme] = dict(re.findall(r'^\s*(\w+): "(#[0-9a-fA-F]+)"', block, re.M))
+        block = text.split(f"readonly property list<AccentColors> {scheme}Accents: [", 1)[1].split("]", 1)[0]
+        for line in re.findall(r"AccentColors \{(.*?)\}", block):
+            name = re.search(r'name: "(\w+)"', line).group(1)
+            found[scheme, name] = found[scheme] | dict(re.findall(r'(\w+): "(#[0-9a-fA-F]+)"', line))
     return found
 
 
-TOKENS = tokens()
+# TOKENS[theme name]: what each theme is made of.
+ALL = tokens()
+TOKENS = {name: ALL[key] for name, key in THEMES.items()}
+
+
+def test_themes_are_the_nine_accents():
+    assert len(TOKENS) == 18 and {"mFruit", "mFruit-Dark", "mFruit-Blue", "mFruit-Slate-Dark"} <= set(TOKENS)
+    assert len({colours["accent"] for colours in TOKENS.values()}) == 18
 
 
 def opaque(value):
@@ -65,18 +81,22 @@ def read_themerc(path):
 
 
 def test_writes_every_theme_file(built):
+    assert {p.name for p in (built / "themes").iterdir()} == set(THEMES)
     for name in SCHEMES:
         theme = built / "themes" / name
-        for file in ("index.theme", "labwc/themerc", "gtk-3.0/gtk.css", "gtk-3.0/mfruit.css",
-                     "gtk-3.0/pcmanfm.css"):
+        for file in ("index.theme", "labwc/themerc", "gtk-3.0/gtk.css"):
             assert (theme / file).is_file(), theme / file
-    assert (built / "themes/mFruit/gtk-3.0/gtk-dark.css").is_file()
+        assert (theme / "gtk-3.0/gtk-dark.css").is_file() == (SCHEMES[name] == "light")
+        # What gtk.css takes in is there: the rules are in mFruit alone.
+        for sheet in re.findall(r'@import url\("([^":]+)"\);', (theme / "gtk-3.0/gtk.css").read_text()):
+            assert (theme / "gtk-3.0" / sheet).resolve() == built / "themes/mFruit/gtk-3.0" / Path(sheet).name
+            assert (theme / "gtk-3.0" / sheet).is_file(), sheet
     assert (built / "icons/mFruit/index.theme").is_file()
 
 
 @pytest.mark.parametrize("name", SCHEMES)
 def test_labwc_theme_has_the_token_colours(built, name):
-    colours = TOKENS[SCHEMES[name]]
+    colours = TOKENS[name]
     rc = read_themerc(built / "themes" / name / "labwc" / "themerc")
     assert rc["window.active.title.bg.color"] == opaque(colours["secondaryBackground"])
     assert rc["window.active.label.text.color"] == opaque(colours["label"])
@@ -107,18 +127,20 @@ def test_gtk_theme_puts_the_accent_over_adwaita(built, name):
     css = (built / "themes" / name / "gtk-3.0" / "gtk.css").read_text()
     adwaita = "gtk-contained-dark.css" if scheme == "dark" else "gtk-contained.css"
     imports = re.findall(r'@import url\("([^"]+)"\);', css)
-    assert imports == [f"resource:///org/gtk/libgtk/theme/Adwaita/{adwaita}", "mfruit.css", "pcmanfm.css"]
+    assert imports[0] == f"resource:///org/gtk/libgtk/theme/Adwaita/{adwaita}"
+    assert [Path(sheet).name for sheet in imports[1:]] == ["mfruit.css", "pcmanfm.css"]
     defined = defined_colours(css)
-    assert defined["mfruit_accent"] == opaque(TOKENS[scheme]["accent"])
-    assert defined["mfruit_accent_label"] == opaque(TOKENS[scheme]["accentLabel"])
-    assert defined["theme_selected_bg_color"] == opaque(TOKENS[scheme]["accent"])
-    assert defined["mfruit_page"] == opaque(TOKENS[scheme]["background"])
-    assert defined["mfruit_bar"] == opaque(TOKENS[scheme]["secondaryBackground"])
+    assert defined["mfruit_accent"] == opaque(TOKENS[name]["accent"])
+    assert defined["mfruit_accent_label"] == opaque(TOKENS[name]["accentLabel"])
+    assert defined["theme_selected_bg_color"] == opaque(TOKENS[name]["accent"])
+    assert defined["mfruit_page"] == opaque(TOKENS[name]["background"])
+    assert defined["mfruit_bar"] == opaque(TOKENS[name]["secondaryBackground"])
 
 
-def test_gtk_dark_variant_of_the_light_theme_is_the_dark_theme(built):
-    dark_variant = defined_colours((built / "themes/mFruit/gtk-3.0/gtk-dark.css").read_text())
-    dark = defined_colours((built / "themes/mFruit-Dark/gtk-3.0/gtk.css").read_text())
+@pytest.mark.parametrize("name", [name for name, scheme in SCHEMES.items() if scheme == "light"])
+def test_gtk_dark_variant_of_the_light_theme_is_the_dark_theme(built, name):
+    dark_variant = defined_colours((built / f"themes/{name}/gtk-3.0/gtk-dark.css").read_text())
+    dark = defined_colours((built / f"themes/{name}-Dark/gtk-3.0/gtk.css").read_text())
     assert dark_variant == dark
 
 
@@ -169,6 +191,44 @@ def test_icon_theme(built):
             assert root_element.get("viewBox") == "0 0 64 64", svg
 
 
+BACKGROUNDS = SYSTEM_THEMES / "backgrounds"
+SVG = "{http://www.w3.org/2000/svg}"
+
+
+def test_wallpapers_come_in_light_and_dark():
+    names = {p.name for p in BACKGROUNDS.iterdir()}
+    drawings = sorted({name.rsplit("-", 1)[0] for name in names})
+    assert drawings == ["citrus", "dusk", "hills", "orchard", "stone"]
+    assert names == {f"{name}-{scheme}.svg" for name in drawings for scheme in ("light", "dark")}
+
+
+@pytest.mark.parametrize("file", sorted(BACKGROUNDS.glob("*.svg")), ids=lambda p: p.stem)
+def test_wallpapers_are_drawings_alone(file):
+    root = ET.parse(file).getroot()
+    assert root.tag == f"{SVG}svg"
+    # 16:10, covered from edge to edge by a background first.
+    assert (root.get("width"), root.get("height"), root.get("viewBox")) == ("1920", "1200", "0 0 320 200")
+    first = next(child for child in root if child.tag != f"{SVG}defs")
+    assert first.tag == f"{SVG}rect" and (first.get("width"), first.get("height")) == ("320", "200")
+    # Shapes and gradients only: nothing Qt's SVG Tiny leaves out, no bitmap,
+    # nothing from elsewhere.
+    allowed = {f"{SVG}{tag}" for tag in ("svg", "defs", "linearGradient", "stop", "rect", "circle", "path", "g")}
+    assert {element.tag for element in root.iter()} <= allowed
+    text = file.read_text()
+    assert "href" not in text and text.count("http") == 1 and len(text) < 8000
+
+
+def test_wallpapers_are_light_and_dark(built):
+    """The background of each, on which the home screen's names are read."""
+    def brightness(file):
+        colours = re.findall(r'stop-color="(#[0-9a-f]{6})"', file.read_text())[:2]
+        return sum(sum(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in colours) / (6 * 255)
+
+    for light in BACKGROUNDS.glob("*-light.svg"):
+        dark = light.with_name(light.name.replace("-light", "-dark"))
+        assert brightness(light) > 0.7 and brightness(dark) < 0.3, light.stem
+
+
 def schema_dir():
     for path in (Path("/usr/share/glib-2.0/schemas"),):
         if (path / "org.gnome.desktop.interface.gschema.xml").exists():
@@ -179,18 +239,25 @@ def schema_dir():
 def compile_override(tmp_path, override):
     schemas = schema_dir()
     for name in ("org.gnome.desktop.interface.gschema.xml", "org.gnome.desktop.wm.preferences.gschema.xml",
-                 "org.gnome.desktop.enums.xml"):
+                 "org.gnome.desktop.background.gschema.xml", "org.gnome.desktop.enums.xml"):
         shutil.copy(schemas / name, tmp_path / name)
     (tmp_path / "10_test.gschema.override").write_text(override)
     return subprocess.run(["glib-compile-schemas", "--strict", "--dry-run", str(tmp_path)],
                           capture_output=True, text=True)
 
 
+def without_unknown_keys(override):
+    """The override without accent-color where GNOME's settings are older than
+    version 47, which brought it (Trixie has 48)."""
+    known = "accent-color" in (schema_dir() / "org.gnome.desktop.interface.gschema.xml").read_text()
+    return override if known else re.sub(r"^accent-color=.*\n", "", override, flags=re.M)
+
+
 @pytest.mark.skipif(schema_dir() is None or shutil.which("glib-compile-schemas") is None,
                     reason="needs glib-compile-schemas and gsettings-desktop-schemas")
 def test_gsettings_defaults_are_valid(tmp_path):
     override = (SYSTEM_THEMES / "mfruitos.gschema.override").read_text()
-    result = compile_override(tmp_path, override)
+    result = compile_override(tmp_path, without_unknown_keys(override))
     assert result.returncode == 0, result.stderr
     parsed = ConfigParser()
     parsed.read_string(override)
@@ -198,6 +265,10 @@ def test_gsettings_defaults_are_valid(tmp_path):
     assert interface["gtk-theme"] == "'mFruit'"
     assert interface["icon-theme"] == "'mFruit'"
     assert interface["font-name"] == "'Inter 11'"
+    # Orange as before, and the gradient for a wallpaper.
+    assert interface["accent-color"] == "'orange'"
+    background = parsed["org.gnome.desktop.background"]
+    assert background["picture-uri"] == background["picture-uri-dark"] == "''"
     # --strict does catch a key that does not exist.
     (tmp_path / "bad").mkdir()
     assert compile_override(tmp_path / "bad", "[org.gnome.desktop.interface]\nno-such-key=1\n").returncode != 0
@@ -239,7 +310,7 @@ def test_gtk_widgets_take_the_accent(share_env, tmp_path, name):
     out.mkdir(parents=True, exist_ok=True)
     probe, output = gtk_probe(share_env, out / f"{name}.png", theme=name)
     assert css_errors(output) == [], output
-    accent = opaque(TOKENS[SCHEMES[name]]["accent"])
+    accent = opaque(TOKENS[name]["accent"])
     for part in ("button", "switch", "check", "scale", "row"):
         assert near(probe[part], accent), (part, probe[part], accent)
 
@@ -249,7 +320,7 @@ def test_gtk_widgets_take_the_accent(share_env, tmp_path, name):
 def test_adwaita_alone_has_no_mfruit_accent(share_env, tmp_path):
     """The probe tells the themes apart."""
     probe, _ = gtk_probe(share_env, tmp_path / "Adwaita.png", theme="Adwaita")
-    assert not near(probe["button"], opaque(TOKENS["light"]["accent"]), 40)
+    assert not near(probe["button"], opaque(TOKENS["mFruit"]["accent"]), 40)
 
 
 def shown(values, name):
@@ -267,7 +338,7 @@ def test_file_manager_look(share_env, name):
     same widgets in another app's window do not."""
     probe, output = file_manager_probe(share_env, theme=name)
     assert css_errors(output) == [], output
-    colours = TOKENS[SCHEMES[name]]
+    colours = TOKENS[name]
     bar, page, accent = (opaque(colours[key]) for key in ("secondaryBackground", "background", "accent"))
     ours, other = probe["pcmanfm"], probe["other"]
     assert shown(ours, "toolbar") == shown(ours, "menubar") == bar
@@ -301,6 +372,6 @@ def test_qt_apps_take_the_accent_from_gtk(share_env, name):
     if qml is None or gtk_platform_theme(qml) is None:
         pytest.skip("needs Qt's qml tool and Qt's GTK platform theme")
     probe, output = palette_probe(qml, dict(share_env, GTK_THEME=name))
-    colours = TOKENS[SCHEMES[name]]
+    colours = TOKENS[name]
     assert probe["highlight"] == opaque(colours["accent"]), output
     assert probe["highlightedText"] == opaque(colours["accentLabel"]), output

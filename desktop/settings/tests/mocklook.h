@@ -1,0 +1,46 @@
+// How the desktop looks, for the tests alone: GNOME's settings in memory
+// (from desktop/common/tests/schemas), and folders of the tests' own with
+// two drawings and some pictures, so that nothing reaches the settings or
+// the files of whoever runs the tests.
+#pragma once
+
+#include "desktoplook.h"
+
+#include <QObject>
+#include <QUrl>
+
+class MockLook : public QObject
+{
+    Q_OBJECT
+
+public:
+    // Before the application is made, and before anything reads a setting.
+    // configHome is the tests' XDG_CONFIG_HOME, if they have one already.
+    static void isolate(const QString &configHome = {});
+
+    explicit MockLook(QObject *parent = nullptr);
+
+    // As mFruit OS comes: light, orange, the gradient, no own picture.
+    Q_INVOKABLE void reset();
+
+    // What the settings say, and changing them as another program would.
+    Q_INVOKABLE bool dark() const { return m_look.dark(); }
+    Q_INVOKABLE void setDark(bool dark) { m_look.setDark(dark); }
+    Q_INVOKABLE QString accent() const { return m_look.accent(); }
+    Q_INVOKABLE void setAccent(const QString &accent) { m_look.setAccent(accent); }
+    Q_INVOKABLE QUrl wallpaper(bool dark) const { return m_look.wallpaper(dark); }
+    Q_INVOKABLE void setWallpaper(const QUrl &light, const QUrl &dark) { m_look.setWallpaper(light, dark); }
+
+    // A file of a drawing: "hills-light.svg".
+    Q_INVOKABLE QUrl drawing(const QString &file) const;
+    // A picture of the person's: "photo.png", 400 by 300 and red. text.png
+    // is none.
+    Q_INVOKABLE QUrl picture(const QString &file) const;
+    // Where those are: the person's Pictures folder.
+    QString folder() const;
+    // The copies Settings keeps.
+    Q_INVOKABLE QStringList copies() const;
+
+private:
+    DesktopLook m_look;
+};

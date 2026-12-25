@@ -23,6 +23,23 @@ QtObject {
                                  : colorScheme === Qt.ColorScheme.Dark
     // qmllint enable missing-property
 
+    // The accent colour, by GNOME's name: one of accents. A name that is not
+    // there gives the first choice, orange.
+    property string accent: "orange"
+    // The accents a person can choose, in the scheme in use.
+    readonly property list<AccentColors> accents: dark ? darkAccents : lightAccents
+
+    function accentOf(accents, name) {
+        let fallback = null;
+        for (let i = 0; i < accents.length; ++i) {
+            if (accents[i].name === name)
+                return accents[i];
+            if (accents[i].name === "orange")
+                fallback = accents[i];
+        }
+        return fallback;
+    }
+
     // Reduce Motion. When true, nothing slides or bounces: the spring
     // presets land on their target in one frame and the movement durations
     // are 0. Fades keep their time, so a change still shows.
@@ -43,6 +60,33 @@ QtObject {
         reduced: theme.reduceMotion
     }
 
+    // One line each: mfruitos-desktop-theme's generate.py reads them too. In
+    // light the accents are dark enough for text, so yellow is a dark gold.
+    readonly property list<AccentColors> lightAccents: [
+        AccentColors { name: "blue"; accent: "#1d68e6"; accentLabel: "#ffffff"; selection: "#472f74e8"; focusRing: "#b32f74e8" },
+        AccentColors { name: "teal"; accent: "#117a8c"; accentLabel: "#ffffff"; selection: "#471597ad"; focusRing: "#b31597ad" },
+        AccentColors { name: "green"; accent: "#1e7f34"; accentLabel: "#ffffff"; selection: "#4728a745"; focusRing: "#b328a745" },
+        AccentColors { name: "yellow"; accent: "#8c6900"; accentLabel: "#ffffff"; selection: "#47f5b800"; focusRing: "#b3f5b800" },
+        AccentColors { name: "orange"; accent: "#b94d00"; accentLabel: "#ffffff"; selection: "#47f08a24"; focusRing: "#b3f08a24" },
+        AccentColors { name: "red"; accent: "#d8261b"; accentLabel: "#ffffff"; selection: "#47e5372c"; focusRing: "#b3e5372c" },
+        AccentColors { name: "pink"; accent: "#d61a5a"; accentLabel: "#ffffff"; selection: "#47e84079"; focusRing: "#b3e84079" },
+        AccentColors { name: "purple"; accent: "#9848d5"; accentLabel: "#ffffff"; selection: "#479b4dd6"; focusRing: "#b39b4dd6" },
+        AccentColors { name: "slate"; accent: "#6a6f78"; accentLabel: "#ffffff"; selection: "#477b818c"; focusRing: "#b37b818c" }
+    ]
+    readonly property list<AccentColors> darkAccents: [
+        AccentColors { name: "blue"; accent: "#4d93ff"; accentLabel: "#00102e"; selection: "#5c4d93ff"; focusRing: "#cc4d93ff" },
+        AccentColors { name: "teal"; accent: "#42c3d9"; accentLabel: "#00181d"; selection: "#5c42c3d9"; focusRing: "#cc42c3d9" },
+        AccentColors { name: "green"; accent: "#3ccf6a"; accentLabel: "#00190a"; selection: "#5c3ccf6a"; focusRing: "#cc3ccf6a" },
+        AccentColors { name: "yellow"; accent: "#ffcf33"; accentLabel: "#1c1500"; selection: "#5cffcf33"; focusRing: "#ccffcf33" },
+        AccentColors { name: "orange"; accent: "#ff9a3c"; accentLabel: "#1a0e00"; selection: "#5cff9a3c"; focusRing: "#ccff9a3c" },
+        AccentColors { name: "red"; accent: "#ff554a"; accentLabel: "#210300"; selection: "#5cff554a"; focusRing: "#ccff554a" },
+        AccentColors { name: "pink"; accent: "#ff5f92"; accentLabel: "#24000d"; selection: "#5cff5f92"; focusRing: "#ccff5f92" },
+        AccentColors { name: "purple"; accent: "#c07cff"; accentLabel: "#170028"; selection: "#5cc07cff"; focusRing: "#ccc07cff" },
+        AccentColors { name: "slate"; accent: "#a4a9b3"; accentLabel: "#0f1114"; selection: "#5ca4a9b3"; focusRing: "#cca4a9b3" }
+    ]
+    readonly property AccentColors lightAccent: accentOf(lightAccents, accent)
+    readonly property AccentColors darkAccent: accentOf(darkAccents, accent)
+
     readonly property Colors lightColors: Colors {
         dark: false
 
@@ -58,7 +102,7 @@ QtObject {
         tertiaryLabel: "#943c3a36"
         quaternaryLabel: "#4d3c3a36"
         placeholder: "#943c3a36"
-        link: "#b94d00"
+        link: theme.lightAccent.accent
 
         fill: "#33787570"
         secondaryFill: "#29787570"
@@ -68,8 +112,8 @@ QtObject {
         separator: "#4a3c3a36"
         opaqueSeparator: "#cac8c4"
 
-        accent: "#b94d00"
-        accentLabel: "#ffffff"
+        accent: theme.lightAccent.accent
+        accentLabel: theme.lightAccent.accentLabel
 
         success: "#1a7f37"
         warning: "#9a6100"
@@ -91,8 +135,8 @@ QtObject {
         gray: "#8a8782"
 
         highlight: "#14000000"
-        selection: "#47f08a24"
-        focusRing: "#b3f08a24"
+        selection: theme.lightAccent.selection
+        focusRing: theme.lightAccent.focusRing
         shadow: "#33000000"
         scrim: "#66000000"
     }
@@ -112,7 +156,7 @@ QtObject {
         tertiaryLabel: "#66ebe8e3"
         quaternaryLabel: "#38ebe8e3"
         placeholder: "#66ebe8e3"
-        link: "#ff9a3c"
+        link: theme.darkAccent.accent
 
         fill: "#5c7a7670"
         secondaryFill: "#527a7670"
@@ -122,8 +166,8 @@ QtObject {
         separator: "#99545250"
         opaqueSeparator: "#3a3936"
 
-        accent: "#ff9a3c"
-        accentLabel: "#1a0e00"
+        accent: theme.darkAccent.accent
+        accentLabel: theme.darkAccent.accentLabel
 
         success: "#3ccf6a"
         warning: "#f5c443"
@@ -145,8 +189,8 @@ QtObject {
         gray: "#8e8b86"
 
         highlight: "#1affffff"
-        selection: "#5cff9a3c"
-        focusRing: "#ccff9a3c"
+        selection: theme.darkAccent.selection
+        focusRing: theme.darkAccent.focusRing
         shadow: "#80000000"
         scrim: "#8c000000"
     }

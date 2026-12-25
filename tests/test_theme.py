@@ -24,8 +24,8 @@ import re
 
 import pytest
 
-from qmltools import (GALLERY, MODULE, REPO, THEMES, contrast, parse_colour, qml_runtime, run_qml,
-                      simulate_spring, spring_overshoot, tagged, warnings)
+from qmltools import (GALLERY, MODULE, REPO, THEMES, contrast, over, parse_colour, qml_runtime,
+                      run_qml, simulate_spring, spring_overshoot, tagged, warnings)
 
 
 def qml_files(directory):
@@ -172,12 +172,59 @@ def test_text_colours_are_readable(tokens, scheme):
     assert failures == []
 
 
+# GNOME's names, which GSettings' accent-color takes
+# (org.gnome.desktop.GDesktopAccentColor), in its order.
+ACCENTS = ["blue", "teal", "green", "yellow", "orange", "red", "pink", "purple", "slate"]
+# The tokens an accent sets.
+ACCENT_TOKENS = ["accent", "accentLabel", "link", "selection", "focusRing"]
+
+
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_accent(tokens, scheme):
-    colours = tokens["colors"][scheme]
-    assert contrast(colours["accentLabel"], colours["accent"]) >= 4.5
-    for surface in ("background", "secondaryBackground", "secondaryGroupedBackground"):
-        assert contrast(colours["accent"], colours[surface]) >= 4.5
+def test_accents_are_gnomes(tokens, scheme):
+    assert list(tokens["accents"][scheme]) == ACCENTS
+    for name, colours in tokens["accents"][scheme].items():
+        assert sorted(colours) == sorted(ACCENT_TOKENS), name
+    # Nine colours, not one of them twice.
+    assert len({colours["accent"] for colours in tokens["accents"][scheme].values()}) == len(ACCENTS)
+
+
+@pytest.mark.parametrize("name", ACCENTS)
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_every_accent_is_readable(tokens, scheme, name):
+    accent, colours = tokens["accents"][scheme][name], tokens["colors"][scheme]
+    # Text on it, and it as text (links too) on every background: WCAG AA.
+    assert contrast(accent["accentLabel"], accent["accent"]) >= 4.5
+    for surface in SURFACES:
+        assert contrast(accent["accent"], colours[surface]) >= 4.5, surface
+        assert contrast(accent["link"], colours[surface]) >= 4.5, surface
+    # A ring round what has the keyboard stands out (3:1); selected text can
+    # still be read through the selection.
+    selected = "#" + "".join(f"{round(v * 255):02x}" for v in over(accent["selection"], colours["background"]))
+    assert contrast(colours["label"], selected) >= 7
+    for translucent in ("selection", "focusRing"):
+        assert parse_colour(accent[translucent])[3] < 1
+
+
+def test_the_accent_is_orange_until_another_is_chosen(tokens):
+    assert tokens["accent"] == "orange"
+    for scheme in ("light", "dark"):
+        for token in ACCENT_TOKENS:
+            assert tokens["colors"][scheme][token] == tokens["accents"][scheme]["orange"][token]
+
+
+def test_choosing_an_accent_changes_only_its_colours(qml, tokens):
+    [blue] = tagged(gallery(qml, "--tokens", "--accent", "blue"), "TOKENS")
+    assert blue["accent"] == "blue"
+    for scheme in ("light", "dark"):
+        for token, value in blue["colors"][scheme].items():
+            expected = tokens["accents"][scheme]["blue"] if token in ACCENT_TOKENS else tokens["colors"][scheme]
+            assert value == expected[token], token
+
+
+def test_an_unknown_accent_is_orange(qml, tokens):
+    output = gallery(qml, "--tokens", "--accent", "octarine")
+    [dump] = tagged(output, "TOKENS")
+    assert dump["colors"] == tokens["colors"]
 
 
 def test_light_and_dark_differ_and_labels_step_down(tokens):

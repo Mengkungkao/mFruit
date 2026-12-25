@@ -220,12 +220,16 @@ Item {
 
         function test_output_that_has_gone() {
             startWithOutputs();
+            find("output-Headphones").forceActiveFocus();
             view.sound.chooseOutput("gone");
             const alert = find("messageAlert");
             tryCompare(alert, "opened", true);
             compare(alert.message, "The sound could not be switched. The device may have been unplugged.");
             keyClick(Qt.Key_Escape);
             tryCompare(alert, "opened", false);
+            // The keyboard is where it was.
+            tryCompare(alert, "visible", false);
+            verify(find("output-Headphones").activeFocus);
             compare(view.navigator.depth, 2);
             compare(view.sound.summary, "Headphones");
         }

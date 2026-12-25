@@ -1,5 +1,5 @@
 // A folder on the home screen: a see-through squircle with its first nine
-// apps small inside, three by three, and its name under it.
+// apps small inside, three by three. Its name is HomeCell's to write.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -12,7 +12,6 @@ Item {
     property int size: 60
     // The folder's apps: {desktopId, name, iconName}.
     property var apps: []
-    property string label: ""
     // Whether its apps' icons have their pictures.
     readonly property bool loaded: {
         for (let i = 0; i < icons.count; i++) {
@@ -23,11 +22,8 @@ Item {
         return true;
     }
 
-    implicitWidth: size + 2 * Theme.space.md
-    implicitHeight: size + Theme.space.xxs + Theme.type.footnote.lineHeight
-
-    Accessible.role: Accessible.Button
-    Accessible.name: label
+    implicitWidth: size
+    implicitHeight: size
 
     Item {
         id: icon
@@ -63,16 +59,5 @@ Item {
                 }
             }
         }
-    }
-
-    Label {
-        y: root.size + Theme.space.xxs
-        width: root.width
-        visible: root.label !== ""
-        textStyle: Theme.type.footnote
-        horizontalAlignment: Text.AlignHCenter
-        elide: Text.ElideRight
-        maximumLineCount: 1
-        text: root.label
     }
 }

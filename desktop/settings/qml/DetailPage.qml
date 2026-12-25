@@ -43,6 +43,40 @@ StackPage {
         return null;
     }
 
+    // What the keyboard goes to scrolls into view, as with Tab.
+    readonly property Item keyboardItem: Window.activeFocusItem
+    // The last of the page's settings that had the keyboard.
+    property Item lastSetting: null
+    onKeyboardItemChanged: {
+        if (isSetting(keyboardItem))
+            lastSetting = keyboardItem;
+        Qt.callLater(revealKeyboard);
+    }
+
+    // Whether it is among the page's settings, not its bar or an overlay.
+    function isSetting(item) {
+        for (let above = item?.parent ?? null; above !== null; above = above.parent) {
+            if (above === content)
+                return true;
+        }
+        return false;
+    }
+
+    // For when an alert closes: the keyboard back to where it was.
+    function giveBackKeyboard() {
+        (lastSetting ?? page).forceActiveFocus();
+    }
+
+    function revealKeyboard() {
+        // Not what the mouse went to: that is in view, and would move.
+        // qmllint disable missing-property
+        if (keyboardItem?.visualFocus !== true)
+            return;
+        // qmllint enable missing-property
+        if (isSetting(keyboardItem))
+            reveal(keyboardItem);
+    }
+
     // Scrolls to a setting and lights it up.
     function highlight(item) {
         flash.item = "";

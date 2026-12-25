@@ -1,24 +1,29 @@
-// Light or dark, for the whole desktop: Control Centre's Dark Mode. The
-// choice is GNOME's interface settings in GSettings (dconf), which GTK and
-// Qt apps follow (Qt through its GTK platform theme):
+// How the whole desktop looks: light or dark (Control Centre's Dark Mode), the
+// accent colour and the wallpaper. The choice is in GNOME's settings
+// (DesktopLook, desktop/common), where the Settings app writes it and other
+// apps read it: color-scheme, accent-color and the pictures. The shell draws
+// itself with it, and has the rest follow, here at any change and when it
+// starts:
 //
-//   - color-scheme is "prefer-dark" or "default", for GTK 4, libadwaita and
-//     the shell itself;
-//   - gtk-theme goes between mFruit and mFruit-Dark (mfruitos-desktop-theme),
-//     for GTK 3 and Qt apps; a theme the person chose that is not one of
-//     those is left alone.
+//   - gtk-theme, for GTK 3 and Qt apps: mfruitos-desktop-theme has a theme for
+//     each accent, light and dark (mFruit, mFruit-Dark, mFruit-Blue,
+//     mFruit-Blue-Dark). A theme the person chose that is not one of those is
+//     left alone;
+//   - labwc's title bars and menus, which follow the theme named in the
+//     person's own ~/.config/labwc/rc.xml, which the session merges over
+//     /etc/xdg/labwc/: the shell writes <theme><name> there (and no more), as
+//     Raspberry Pi's own appearance settings do, then asks labwc to read its
+//     settings again (SIGHUP to $LABWC_PID, which is what labwc --reconfigure
+//     does).
 //
-// labwc's title bars and menus follow the theme named in the person's own
-// ~/.config/labwc/rc.xml, which the session merges over /etc/xdg/labwc/: the
-// shell writes <theme><name> there (and no more), as Raspberry Pi's own
-// appearance settings do, then asks labwc to read its settings again
-// (SIGHUP to $LABWC_PID, which is what labwc --reconfigure does).
-//
-// The shell follows GSettings' change signals, so a change made elsewhere
-// (gsettings set ...) reaches it too: nothing is polled.
+// It follows GSettings' change signals, so a change made elsewhere
+// (gsettings set ...) reaches everything too: nothing is polled.
 #pragma once
 
+#include "desktoplook.h"
+
 #include <QObject>
+#include <QUrl>
 #include <QtQml/qqmlregistration.h>
 
 #include <optional>
@@ -31,39 +36,53 @@ class Appearance : public QObject
     // GSettings has GNOME's interface settings (gsettings-desktop-schemas).
     Q_PROPERTY(bool available READ available CONSTANT)
     Q_PROPERTY(bool dark READ dark NOTIFY darkChanged)
+    // By GNOME's name, as Theme.accent takes it.
+    Q_PROPERTY(QString accent READ accent NOTIFY accentChanged)
+    // The picture for light or dark, as it is now; empty for the gradient.
+    Q_PROPERTY(QUrl wallpaper READ wallpaper NOTIFY wallpaperChanged)
+    // The wallpaper is the same picture in light and dark: a photo of the
+    // person's, made for neither, so text on it brings its own contrast.
+    Q_PROPERTY(bool ownPicture READ ownPicture NOTIFY wallpaperChanged)
 
 public:
     explicit Appearance(QObject *parent = nullptr);
-    ~Appearance() override;
 
-    bool available() const { return m_settings != nullptr; }
+    bool available() const { return m_look.available(); }
     bool dark() const { return m_dark; }
+    QString accent() const { return m_accent; }
+    QUrl wallpaper() const { return m_wallpaper; }
+    bool ownPicture() const { return m_ownPicture; }
 
     Q_INVOKABLE void setDark(bool dark);
-    // Reads the settings again; GSettings' changed signal calls it.
-    void read();
 
     // The rules, public for the tests.
-    // Whether these settings mean dark.
-    static bool isDark(const QString &colorScheme, const QString &gtkTheme);
-    // The GTK theme for light or dark: mFruit and mFruit-Dark change places,
-    // any other theme stays.
-    static QString gtkThemeFor(const QString &current, bool dark);
+    // The theme for an accent, in light or dark, by the name
+    // mfruitos-desktop-theme gives it.
+    static QString themeName(const QString &accent, bool dark);
+    // The GTK theme to use when it is current now: one of mFruit OS's gives
+    // way to theme, any other stays.
+    static QString gtkThemeFor(const QString &current, const QString &theme);
     // labwc's rc.xml with its theme named: a new file when there is none
     // (rcxml null), the same file with <theme><name> set otherwise. Nothing
-    // (nullopt) when the file names another theme than mFruit or
-    // mFruit-Dark, or cannot be read as XML: it is left as it is.
+    // (nullopt) when the file names a theme that is not mFruit OS's, or
+    // cannot be read as XML: it is left as it is.
     static std::optional<QByteArray> withLabwcTheme(const QByteArray &rcxml, const QString &theme);
     // ~/.config/labwc/rc.xml, or where $XDG_CONFIG_HOME says.
     static QString labwcConfigPath();
 
 Q_SIGNALS:
     void darkChanged();
+    void accentChanged();
+    void wallpaperChanged();
 
 private:
-    void writeLabwcTheme(bool dark);
+    void read();
+    void applyThemes();
+    void writeLabwcTheme(const QString &theme);
 
-    // GSettings, as an opaque pointer: GLib's headers stay out of this one.
-    void *m_settings = nullptr;
+    DesktopLook m_look;
     bool m_dark = false;
+    QString m_accent = QStringLiteral("orange");
+    QUrl m_wallpaper;
+    bool m_ownPicture = false;
 };

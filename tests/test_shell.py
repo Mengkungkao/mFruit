@@ -213,6 +213,11 @@ def test_terminal_colours_read_well():
         background = values["bg"]
         assert (luminance(background) > 0.5) == (name == "light")
         assert contrast(values["fg"], background) >= 7
+        # The cursor is in the accent, and nothing else is but Processing's
+        # own: another accent takes its place wherever it is (Apps).
+        assert values["cr"] == {"light": "#b94d00", "dark": "#ff9a3c"}[name]
+        assert set(re.findall(rf"^(\S+): {values['cr']}$", text, re.M)) - {"*cr"} \
+            == {"htop*color6", "htop*color14"}, name
         # Text in every colour but black on the background (WCAG AA), and
         # black text on green and on cyan, htop's header and chosen line.
         for i in range(1, 16):
@@ -265,11 +270,16 @@ def test_apps_get_the_sessions_qt_settings_back():
 
 def test_the_desktop_comes_in_as_one():
     # One Entrance per screen, for all three surfaces (tst_entrance); it
-    # starts once each has drawn and the icons have their pictures.
+    # starts once each has drawn and the wallpaper and the icons have their
+    # pictures.
     main = (SHELL / "Main.qml").read_text()
     ready = main.split("ready: ", 1)[1].split("onDoneChanged", 1)[0]
     assert re.findall(r"perScreen\.(\w+\.\w+)", ready) == ["background.drawn", "statusBar.drawn", "dock.drawn",
-                                                           "background.loaded", "dock.loaded"]
+                                                           "background.loaded", "statusBar.loaded", "dock.loaded"]
+    # Each has the wallpaper, the bar and the dock a blurred one.
+    assert "readonly property bool loaded: wallpaper.settled" in (SHELL / "Background.qml").read_text()
+    for qml in ("StatusBar.qml", "Dock.qml"):
+        assert re.search(r"property (?:alias|bool) loaded: .*blurred\.settled", (SHELL / qml).read_text()), qml
     assert main.count("entrance: perScreen.entrance") == 3
     # The same black over each, so all of the screen is as bright as the rest
     # at any moment; the dock, which has round, soft edges, is darkened by as
@@ -304,6 +314,10 @@ def test_apps_start_in_scopes_of_their_own():
 def test_package_builds_the_shell_with_cmake():
     control = (PACKAGE / "debian" / "control").read_text()
     assert "Architecture: any" in control and "${shlibs:Depends}" in control
+    # The accents are mfruitos-theme 0.12's, and an older desktop theme would
+    # leave GTK apps without the theme that the shell names.
+    assert re.search(r"mfruitos-theme \(>= 0\.12\)", control)
+    assert re.search(r"^Breaks:.*?mfruitos-desktop-theme \(<< 0\.5\)", control, re.M | re.S)
     for build in ("cmake", "gsettings-desktop-schemas", "libglib2.0-dev", "libpulse-dev", "libudev-dev", "qt6-base-dev", "qt6-declarative-dev", "qt6-wayland-dev",
                   "qt6-wayland-dev-tools", "qml6-module-org-kde-layershell", "qml6-module-qttest"):
         assert re.search(rf"^\s+{re.escape(build)},?$", control.split("\n\n", 1)[0], re.M), build

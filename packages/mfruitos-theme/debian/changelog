@@ -1,3 +1,14 @@
+mfruitos-theme (0.12) trixie; urgency=medium
+
+  * Nine accent colours, by GNOME's names: blue, teal, green, yellow, orange
+    (as before, and the default), red, pink, purple and slate. Theme.accent
+    chooses one, and Theme.accents, lightAccents and darkAccents list them.
+    Each has its own light and dark version, which can be read as text on
+    every background.
+  * Gallery: --accent NAME, and the accents on the Colours page.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 23:30:00 +1100
+
 mfruitos-theme (0.11) trixie; urgency=medium
 
   * ControlCentreTile: a screen reader can press it and move its level, as a

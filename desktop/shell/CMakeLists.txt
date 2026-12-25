@@ -5,12 +5,12 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.17 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.18 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse)
-# GSettings, for Dark Mode and the on-screen keyboard.
+# GSettings, for how the desktop looks and the on-screen keyboard.
 pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
 # udev, for the keyboards connected.
 pkg_check_modules(UDEV REQUIRED IMPORTED_TARGET libudev)
@@ -29,7 +29,7 @@ set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
 # it set, `ctest` lints every QML file and fails on any warning.
 set(MFRUITOS_QML_IMPORT_PATH "" CACHE PATH "Directory that holds the MFruit QML module, for qmllint")
 
-# What the shell and the login screen share (desktop/common).
+# What the shell shares with the login screen and Settings (desktop/common).
 set(common_dir "${CMAKE_CURRENT_SOURCE_DIR}/../common")
 
 # The C++ the module and its tests share.
@@ -44,6 +44,7 @@ set(shell_sources
     src/appearance.h src/appearance.cpp
     src/brightness.h src/brightness.cpp
     src/keyboard.h src/keyboard.cpp
+    "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
     "${common_dir}/keyboarddevices.h" "${common_dir}/keyboarddevices.cpp"
     src/bluetooth.h src/bluetooth.cpp
     src/sessioncontrol.h src/sessioncontrol.cpp
@@ -96,7 +97,7 @@ install(FILES
     "${QT_QML_OUTPUT_DIRECTORY}/MFruit/Shell/mfruitshell.qmltypes"
     DESTINATION "${module_dir}")
 
-set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml StatusBar.qml StatusBarContent.qml
+set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml HomeLabel.qml StatusBar.qml StatusBarContent.qml
     StatusButton.qml StatusMenu.qml StatusMenuPanel.qml Dock.qml DockFront.qml DockShelf.qml
     DockSlot.qml Entrance.qml HomeScreen.qml
     HomeCell.qml FolderIcon.qml FolderView.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
@@ -114,10 +115,21 @@ option(BUILD_TESTING "Build the tests" ON)
 if(BUILD_TESTING)
     find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
     enable_testing()
+    # GNOME's settings as the tests have them, compiled.
+    pkg_get_variable(COMPILE_SCHEMAS gio-2.0 glib_compile_schemas)
+    set(test_schemas "${CMAKE_BINARY_DIR}/schemas")
+    add_custom_command(OUTPUT "${test_schemas}/gschemas.compiled"
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${test_schemas}"
+        COMMAND "${COMPILE_SCHEMAS}" --strict "--targetdir=${test_schemas}" "${common_dir}/tests/schemas"
+        DEPENDS "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml"
+        VERBATIM)
+    add_custom_target(test-schemas DEPENDS "${test_schemas}/gschemas.compiled")
     foreach(name apps home notifications controls icons)
         qt_add_executable(tst_${name} tests/tst_${name}.cpp ${shell_sources})
         target_include_directories(tst_${name} PRIVATE src "${common_dir}")
-        target_compile_definitions(tst_${name} PRIVATE MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}")
+        target_compile_definitions(tst_${name} PRIVATE MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}"
+            TEST_SCHEMAS="${test_schemas}")
+        add_dependencies(tst_${name} test-schemas)
         target_link_libraries(tst_${name} PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::DBus Qt6::Test PkgConfig::GIO
             PkgConfig::UDEV)
         add_test(NAME ${name} COMMAND tst_${name})
@@ -129,7 +141,8 @@ if(MFRUITOS_QML_IMPORT_PATH)
     enable_testing()
     # Every QML file but ShellWindow.qml, which alone uses the layer-shell
     # module, whose types Debian's package does not describe.
-    foreach(file Main.qml Background.qml Wallpaper.qml StatusBar.qml StatusBarContent.qml StatusButton.qml StatusMenu.qml
+    foreach(file Main.qml Background.qml Wallpaper.qml HomeLabel.qml StatusBar.qml StatusBarContent.qml StatusButton.qml
+                 StatusMenu.qml
                  StatusMenuPanel.qml Dock.qml DockFront.qml DockShelf.qml DockSlot.qml Entrance.qml
                  HomeScreen.qml HomeCell.qml
                  FolderIcon.qml FolderView.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
@@ -151,8 +164,8 @@ if(MFRUITOS_QML_IMPORT_PATH)
         qt_add_executable(tst_qml tests/tst_qml.cpp)
         target_link_libraries(tst_qml PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::QuickTest)
         target_compile_definitions(tst_qml PRIVATE
-            QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/qml")
-        add_dependencies(tst_qml mfruitshell)
+            QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/qml" TEST_SCHEMAS="${test_schemas}")
+        add_dependencies(tst_qml mfruitshell test-schemas)
         add_test(NAME qml COMMAND tst_qml)
         set_tests_properties(qml PROPERTIES ENVIRONMENT
             "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QML_IMPORT_PATH=${QT_QML_OUTPUT_DIRECTORY}:${MFRUITOS_QML_IMPORT_PATH}")

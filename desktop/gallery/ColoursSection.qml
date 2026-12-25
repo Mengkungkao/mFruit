@@ -15,6 +15,53 @@ Column {
                   + "and quaternary, which is for decoration."
     }
 
+    // The accents a person can choose; tap one to see the page in it.
+    Column {
+        width: parent.width
+        spacing: Theme.space.sm
+
+        Label {
+            textStyle: Theme.type.headline
+            text: "Accents"
+        }
+        Row {
+            spacing: Theme.space.md
+
+            Repeater {
+                model: Theme.accents
+
+                Rectangle {
+                    id: swatch
+
+                    required property AccentColors modelData
+                    readonly property bool chosen: Theme.accent === modelData.name
+
+                    width: 40
+                    height: 40
+                    radius: 20
+                    color: "transparent"
+                    border.width: chosen ? 3 : 0
+                    border.color: modelData.accent
+
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: modelData.name
+                    Accessible.checked: chosen
+
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 28
+                        height: 28
+                        radius: 14
+                        color: swatch.modelData.accent
+                    }
+                    TapHandler {
+                        onTapped: Theme.accent = swatch.modelData.name
+                    }
+                }
+            }
+        }
+    }
+
     Repeater {
         model: Tokens.colourGroups
 

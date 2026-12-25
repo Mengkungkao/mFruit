@@ -27,7 +27,7 @@ ShellWindow {
     // whether its icons have their pictures.
     required property Entrance entrance
     readonly property alias drawn: firstFrame.done
-    readonly property alias loaded: shelf.loaded
+    readonly property bool loaded: shelf.loaded && blurred.settled
 
     readonly property int screenWidth: Screen.width
     readonly property int screenHeight: Screen.height

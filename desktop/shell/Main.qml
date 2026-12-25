@@ -30,7 +30,7 @@ QtObject {
             property Entrance entrance: Entrance {
                 started: perScreen.background.drawn || perScreen.statusBar.drawn || perScreen.dock.drawn
                 ready: perScreen.background.drawn && perScreen.statusBar.drawn && perScreen.dock.drawn
-                       && perScreen.background.loaded && perScreen.dock.loaded
+                       && perScreen.background.loaded && perScreen.statusBar.loaded && perScreen.dock.loaded
                 onDoneChanged: console.info("mfruit-shell: in place on " + perScreen.name)
             }
             property Background background: Background {
@@ -273,11 +273,23 @@ QtObject {
         value: Appearance.dark ? Qt.ColorScheme.Dark : Qt.ColorScheme.Light
     }
 
+    // The accent colour, as Settings' Appearance page sets it.
+    property Binding accent: Binding {
+        target: Theme
+        property: "accent"
+        value: Appearance.accent
+    }
+
     // And for the terminals it starts.
     property Binding terminalColours: Binding {
         target: Apps
         property: "dark"
         value: Appearance.dark
+    }
+    property Binding terminalAccent: Binding {
+        target: Apps
+        property: "accent"
+        value: Theme.color.accent
     }
 
     // The time, kept to the minute by a timer that wakes once a minute.

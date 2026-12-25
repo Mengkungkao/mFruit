@@ -26,6 +26,8 @@ Item {
 
     // From the home screen.
     property int iconSize: 60
+    // What the wallpaper is, behind the name.
+    property int backing: HomeLabel.Gradient
     // Where its page and slot put it, in the pages' coordinates.
     property real homeX: 0
     property real homeY: 0
@@ -131,7 +133,6 @@ Item {
             size: cell.iconSize
             source: Icons.url(cell.iconName)
             name: cell.name
-            label: cell.name
         }
 
         FolderIcon {
@@ -141,7 +142,15 @@ Item {
             visible: cell.folder
             size: cell.iconSize
             apps: cell.apps
-            label: cell.name
+        }
+
+        HomeLabel {
+            objectName: "name"
+
+            y: cell.iconSize + Theme.space.xxs
+            width: visual.width
+            backing: cell.backing
+            text: cell.name
         }
     }
 

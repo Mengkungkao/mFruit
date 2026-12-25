@@ -18,8 +18,9 @@ ShellWindow {
     property bool showsHome: false
     // How it comes in.
     required property Entrance entrance
-    // Whether the home screen's icons have their pictures.
-    readonly property bool loaded: !showsHome || (home.item !== null && (home.item as HomeScreen).loaded)
+    // Whether the wallpaper and the home screen's icons have their pictures.
+    readonly property bool loaded: wallpaper.settled
+                                   && (!showsHome || (home.item !== null && (home.item as HomeScreen).loaded))
 
     signal searchRequested
 
@@ -55,6 +56,7 @@ ShellWindow {
         sourceComponent: HomeScreen {
             topInset: root.barHeight
             bottomInset: root.dockHeight
+            backing: wallpaper.backing
             onSearchRequested: root.searchRequested()
             Component.onCompleted: console.info("mfruit-shell: home screen on " + Screen.name)
         }

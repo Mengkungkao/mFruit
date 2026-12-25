@@ -120,7 +120,9 @@ A key is two or more words of `a-z`, `0-9` and `-` joined by dots, such as
 `appearance.accent`. A value is any D-Bus value but a file descriptor, at
 most 64 KiB written out. Every file is a key file; the words before the
 last dot are the group, and the value is GVariant text, with a type where
-the text alone does not say it:
+the text alone does not say it. (The names here are only examples: how the
+desktop looks, dark or light, the accent and the wallpaper, is in GNOME's
+GSettings, where other apps look for it.)
 
 ```ini
 [appearance]

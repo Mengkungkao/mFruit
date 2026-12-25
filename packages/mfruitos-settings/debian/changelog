@@ -1,3 +1,23 @@
+mfruitos-settings (0.7) trixie; urgency=medium
+
+  * The Appearance page works: light or dark, on two small pictures of the
+    desktop; nine accent colours; and the wallpaper, a gradient into the
+    accent, the drawings of mfruitos-desktop-theme 0.5, or a picture of
+    one's own, chosen with the desktop's file chooser. All of it applies at
+    once.
+  * They are kept in GNOME's settings (GSettings), which mfruitos-shell 0.18
+    applies to the whole desktop. Settings itself follows them too.
+  * Settings keeps its own copy of a picture, in
+    ~/.local/share/mfruitos/wallpapers, turned upright and no larger than the
+    screens need, so that it stays when a USB stick goes and a large photo
+    does not slow the computer.
+  * The list shows Light or Dark beside Appearance.
+  * On every page, what the keyboard goes to scrolls into view.
+  * Tests against GNOME's settings in memory and folders of the tests' own.
+  * Sound: after a message the keyboard goes back to where it was.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 23:55:00 +1100
+
 mfruitos-settings (0.6) trixie; urgency=medium
 
   * The Display page works: each screen's resolution, refresh rate, scale and

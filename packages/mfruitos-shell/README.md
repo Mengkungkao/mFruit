@@ -17,12 +17,13 @@ is in [desktop/shell](../../desktop/shell/README.md) and `desktop/common`;
 | `/etc/xdg/mfruitos/home.json` | The home screen's first folders (a conffile) |
 
 The build is CMake's (`debian/rules`), so the package is
-`Architecture: any`. It depends on `mfruitos-theme` 0.4 (for the status
-bar's glyphs, and banners that stay once they slide in), LayerShellQt's QML module (`qml6-module-org-kde-layershell`),
+`Architecture: any`. It depends on `mfruitos-theme` 0.12 (for the accent
+colours), LayerShellQt's QML module (`qml6-module-org-kde-layershell`),
 and the Qt Quick modules and Wayland platform it uses. It recommends what the
 status bar reads that Raspberry Pi OS Lite may not have: UPower and a sound
 server (PipeWire with `pipewire-pulse` and WirePlumber); GNOME's GSettings
-schemas, which Dark Mode sets; and the `mfruitos-desktop-theme` icon theme.
+schemas, which say how the desktop looks; and `mfruitos-desktop-theme`, for its
+icons, its wallpapers and a GTK and labwc theme for each accent.
 NetworkManager and BlueZ come with Raspberry Pi OS; the status bar leaves out
 what is missing. It suggests `libnotify-bin`, for `notify-send`.
 

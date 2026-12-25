@@ -10,6 +10,8 @@
 #include <QJSEngine>
 #include <QProcess>
 #include <QRandomGenerator>
+#include <QRegularExpression>
+#include <QSaveFile>
 #include <QStandardPaths>
 
 using namespace Qt::StringLiterals;
@@ -360,13 +362,41 @@ QStringList Apps::launchArguments(const DesktopEntry &entry)
     return QStringList{u"x-terminal-emulator"_s, u"-T"_s, entry.name, u"-e"_s} + argv;
 }
 
-QProcessEnvironment Apps::launchEnvironment(const QProcessEnvironment &shell, const DesktopEntry &entry, bool dark)
+// The terminals' colours with another accent: a copy of the file in the
+// person's runtime folder, which is empty again after they log out. The file
+// itself when it has that accent, or cannot be read or copied.
+static QString withAccent(const QString &file, const QColor &accent, const QString &runtime)
+{
+    QFile in(file);
+    if (!accent.isValid() || runtime.isEmpty() || !in.open(QIODevice::ReadOnly))
+        return file;
+    QByteArray text = in.readAll();
+    static const QRegularExpression cursor(u"^\\*cr: *(#[0-9a-f]{6})$"_s, QRegularExpression::MultilineOption);
+    const QByteArray own = cursor.match(QString::fromUtf8(text)).captured(1).toUtf8();
+    const QByteArray wanted = accent.name().toUtf8();
+    if (own.isEmpty() || own == wanted)
+        return file;
+    text.replace(own, wanted);
+    const QDir dir(runtime + u"/mfruitos-shell"_s);
+    const QString copy = dir.filePath(QFileInfo(file).completeBaseName() + u'-' + accent.name().mid(1) + u".xresources"_s);
+    dir.mkpath(u"."_s);
+    QSaveFile out(copy);
+    if (!out.open(QIODevice::WriteOnly) || out.write(text) != text.size() || !out.commit()) {
+        qCWarning(lcApps) << "cannot write" << copy << "-" << out.errorString();
+        return file;
+    }
+    return copy;
+}
+
+QProcessEnvironment Apps::launchEnvironment(const QProcessEnvironment &shell, const DesktopEntry &entry, bool dark,
+                                            const QColor &accent)
 {
     QProcessEnvironment env = appEnvironment(shell);
     if ((entry.terminal || isTerminal(entry)) && !env.contains(u"XENVIRONMENT"_s)
         && !QFileInfo::exists(env.value(u"HOME"_s, QDir::homePath()) + u"/.Xdefaults"_s)) {
         const QString dir = env.value(u"MFRUIT_SHELL_DIR"_s, u"/usr/share/mfruitos-shell"_s);
-        env.insert(u"XENVIRONMENT"_s, dir + (dark ? u"/terminal-dark.xresources"_s : u"/terminal-light.xresources"_s));
+        const QString file = dir + (dark ? u"/terminal-dark.xresources"_s : u"/terminal-light.xresources"_s);
+        env.insert(u"XENVIRONMENT"_s, withAccent(file, accent, env.value(u"XDG_RUNTIME_DIR"_s)));
         // The terminal asks for them under this name: Processing (htop) has
         // colours of its own in those files.
         const QString program = entry.terminal ? execArguments(entry).value(0) : QString();
@@ -562,7 +592,7 @@ bool Apps::launch(const QString &id)
     process.setProgram(command.first());
     process.setArguments(command.mid(1));
     process.setStandardInputFile(QProcess::nullDevice());
-    process.setProcessEnvironment(launchEnvironment(QProcessEnvironment::systemEnvironment(), *e, m_dark));
+    process.setProcessEnvironment(launchEnvironment(QProcessEnvironment::systemEnvironment(), *e, m_dark, m_accent));
     const QString dir = e->workingDirectory.isEmpty() ? QDir::homePath() : e->workingDirectory;
     process.setWorkingDirectory(QFileInfo(dir).isDir() ? dir : QDir::homePath());
     qint64 pid = 0;

@@ -12,6 +12,16 @@ QtObject {
         return out;
     }
 
+    function accents(all) {
+        const out = {};
+        for (let i = 0; i < all.length; ++i) {
+            const a = all[i];
+            out[a.name] = { accent: Tokens.hex(a.accent), accentLabel: Tokens.hex(a.accentLabel), link: Tokens.hex(a.accent),
+                            selection: Tokens.hex(a.selection), focusRing: Tokens.hex(a.focusRing) };
+        }
+        return out;
+    }
+
     function materials(set) {
         const out = {};
         for (const m of set.all)
@@ -41,6 +51,8 @@ QtObject {
             };
         return {
             colors: { light: colours(Theme.lightColors), dark: colours(Theme.darkColors) },
+            accent: Theme.accent,
+            accents: { light: accents(Theme.lightAccents), dark: accents(Theme.darkAccents) },
             fontFamily: Theme.fontFamily,
             displayFontFamily: Theme.displayFontFamily,
             type: type,

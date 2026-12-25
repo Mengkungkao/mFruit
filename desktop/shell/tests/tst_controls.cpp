@@ -1,7 +1,7 @@
-// The rules behind Control Centre's Dark Mode (Appearance) and the order of
-// the app switcher (recentOrder): which settings mean dark, the GTK theme
-// for each, labwc's rc.xml with the theme named, and windows by when they
-// were last active. The event that lifts rfkill's block on Bluetooth. The
+// Light and dark, the accent and the wallpaper (Appearance): that the shell
+// follows GNOME's settings and has GTK's theme and labwc's follow them, with
+// labwc's rc.xml with the theme named. The order of the app switcher
+// (recentOrder): windows by when they were last active. The event that lifts rfkill's block on Bluetooth. The
 // screen's backlight for Control Centre's brightness: which one, its scale,
 // and what follows a change. The on-screen keyboard: when it can be had,
 // what starts it, what is left when it goes, and that it opens by itself
@@ -37,6 +37,54 @@ class TestControls : public QObject
 
 private:
     QTemporaryDir m_runtime;
+
+    // GNOME's settings as they are at first, in memory (GSETTINGS_BACKEND),
+    // with a configuration folder of its own for labwc's rc.xml.
+    class Look
+    {
+    public:
+        Look()
+        {
+            qputenv("XDG_CONFIG_HOME", QFile::encodeName(m_config.path()));
+            for (const char *key : {"color-scheme", "accent-color", "gtk-theme"})
+                g_settings_reset(m_interface, key);
+            for (const char *key : {"picture-options", "picture-uri", "picture-uri-dark"})
+                g_settings_reset(m_background, key);
+        }
+        ~Look()
+        {
+            g_object_unref(m_interface);
+            g_object_unref(m_background);
+        }
+        Q_DISABLE_COPY_MOVE(Look)
+
+        QString interface(const char *key) const
+        {
+            gchar *value = g_settings_get_string(m_interface, key);
+            const QString out = QString::fromUtf8(value);
+            g_free(value);
+            return out;
+        }
+        void setInterface(const char *key, const char *value) const
+        {
+            QVERIFY(g_settings_set_string(m_interface, key, value));
+        }
+        void setBackground(const char *key, const char *value) const
+        {
+            QVERIFY(g_settings_set_string(m_background, key, value));
+        }
+        QString rcXml() const { return m_config.filePath(u"labwc/rc.xml"_s); }
+        QByteArray rc() const
+        {
+            QFile file(rcXml());
+            return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        }
+
+    private:
+        QTemporaryDir m_config;
+        GSettings *m_interface = g_settings_new("org.gnome.desktop.interface");
+        GSettings *m_background = g_settings_new("org.gnome.desktop.background");
+    };
 
     static QByteArray themed(const QByteArray &rcxml, const QString &theme)
     {
@@ -159,24 +207,139 @@ private Q_SLOTS:
         qputenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent/mfruit-test-bus");
         // No session bus either: no on-screen keyboard runs.
         qputenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent/mfruit-test-session-bus");
+        // GNOME's settings are the test's own, in memory, and no compositor
+        // is told to read its configuration again.
+        qputenv("GSETTINGS_BACKEND", "memory");
+        qputenv("GSETTINGS_SCHEMA_DIR", TEST_SCHEMAS);
+        qunsetenv("LABWC_PID");
     }
 
-    void dark()
+    // The themes' names, which generate.py (desktop/themes/system) gives them.
+    void themeNames()
     {
-        QVERIFY(Appearance::isDark(u"prefer-dark"_s, u"mFruit"_s));
-        QVERIFY(Appearance::isDark(u"default"_s, u"mFruit-Dark"_s));
-        QVERIFY(!Appearance::isDark(u"default"_s, u"mFruit"_s));
-        QVERIFY(!Appearance::isDark(u"prefer-light"_s, u"Adwaita"_s));
+        QCOMPARE(Appearance::themeName(u"orange"_s, false), u"mFruit"_s);
+        QCOMPARE(Appearance::themeName(u"orange"_s, true), u"mFruit-Dark"_s);
+        QCOMPARE(Appearance::themeName(u"blue"_s, false), u"mFruit-Blue"_s);
+        QCOMPARE(Appearance::themeName(u"slate"_s, true), u"mFruit-Slate-Dark"_s);
+        // Settings with no accent colour, as before GNOME 47: orange.
+        QCOMPARE(Appearance::themeName(QString(), true), u"mFruit-Dark"_s);
     }
 
     void gtkTheme()
     {
-        QCOMPARE(Appearance::gtkThemeFor(u"mFruit"_s, true), u"mFruit-Dark"_s);
-        QCOMPARE(Appearance::gtkThemeFor(u"mFruit-Dark"_s, false), u"mFruit"_s);
-        QCOMPARE(Appearance::gtkThemeFor(u"mFruit"_s, false), u"mFruit"_s);
-        QCOMPARE(Appearance::gtkThemeFor(QString(), true), u"mFruit-Dark"_s);
-        // A theme the person chose stays.
-        QCOMPARE(Appearance::gtkThemeFor(u"Adwaita"_s, true), u"Adwaita"_s);
+        QCOMPARE(Appearance::gtkThemeFor(u"mFruit"_s, u"mFruit-Dark"_s), u"mFruit-Dark"_s);
+        QCOMPARE(Appearance::gtkThemeFor(u"mFruit-Dark"_s, u"mFruit"_s), u"mFruit"_s);
+        QCOMPARE(Appearance::gtkThemeFor(u"mFruit-Blue-Dark"_s, u"mFruit-Pink"_s), u"mFruit-Pink"_s);
+        QCOMPARE(Appearance::gtkThemeFor(QString(), u"mFruit-Dark"_s), u"mFruit-Dark"_s);
+        // A theme the person chose stays, whatever its name begins with.
+        QCOMPARE(Appearance::gtkThemeFor(u"Adwaita"_s, u"mFruit-Dark"_s), u"Adwaita"_s);
+        QCOMPARE(Appearance::gtkThemeFor(u"mFruitier"_s, u"mFruit-Dark"_s), u"mFruitier"_s);
+    }
+
+    void followsDarkMode()
+    {
+        const Look look;
+        Appearance appearance;
+        QVERIFY(appearance.available());
+        QVERIFY(!appearance.dark());
+        QCOMPARE(appearance.accent(), u"orange"_s);
+        // Nothing chosen: nothing written.
+        QVERIFY(!QFile::exists(look.rcXml()));
+
+        QSignalSpy changes(&appearance, &Appearance::darkChanged);
+        appearance.setDark(true);
+        QVERIFY(appearance.dark());
+        QCOMPARE(changes.count(), 1);
+        QCOMPARE(look.interface("color-scheme"), u"prefer-dark"_s);
+        QCOMPARE(look.interface("gtk-theme"), u"mFruit-Dark"_s);
+        QVERIFY(look.rc().contains("<name>mFruit-Dark</name>"));
+
+        // Changed elsewhere, by Settings or gsettings, only GNOME's own
+        // setting: the rest follows.
+        look.setInterface("color-scheme", "default");
+        QTRY_VERIFY(!appearance.dark());
+        QCOMPARE(changes.count(), 2);
+        QCOMPARE(look.interface("gtk-theme"), u"mFruit"_s);
+        QVERIFY(look.rc().contains("<name>mFruit</name>"));
+    }
+
+    void followsTheAccent()
+    {
+        const Look look;
+        Appearance appearance;
+        QSignalSpy changes(&appearance, &Appearance::accentChanged);
+        look.setInterface("accent-color", "blue");
+        QTRY_COMPARE(appearance.accent(), u"blue"_s);
+        QCOMPARE(changes.count(), 1);
+        QCOMPARE(look.interface("gtk-theme"), u"mFruit-Blue"_s);
+        QVERIFY(look.rc().contains("<name>mFruit-Blue</name>"));
+        appearance.setDark(true);
+        QCOMPARE(appearance.accent(), u"blue"_s);
+        QCOMPARE(look.interface("gtk-theme"), u"mFruit-Blue-Dark"_s);
+        QVERIFY(look.rc().contains("<name>mFruit-Blue-Dark</name>"));
+        look.setInterface("accent-color", "orange");
+        QTRY_COMPARE(look.interface("gtk-theme"), u"mFruit-Dark"_s);
+        QVERIFY(look.rc().contains("<name>mFruit-Dark</name>"));
+    }
+
+    void leavesAnotherGtkThemeAlone()
+    {
+        const Look look;
+        look.setInterface("gtk-theme", "Adwaita");
+        Appearance appearance;
+        look.setInterface("accent-color", "green");
+        QTRY_COMPARE(appearance.accent(), u"green"_s);
+        appearance.setDark(true);
+        QCOMPARE(look.interface("gtk-theme"), u"Adwaita"_s);
+        // labwc's is a choice of its own.
+        QVERIFY(look.rc().contains("<name>mFruit-Green-Dark</name>"));
+    }
+
+    void catchesUpWhenItStarts()
+    {
+        // Chosen while the shell did not run.
+        const Look look;
+        look.setInterface("color-scheme", "prefer-dark");
+        look.setInterface("accent-color", "purple");
+        const Appearance appearance;
+        QVERIFY(appearance.dark());
+        QCOMPARE(appearance.accent(), u"purple"_s);
+        QCOMPARE(look.interface("gtk-theme"), u"mFruit-Purple-Dark"_s);
+        QVERIFY(look.rc().contains("<name>mFruit-Purple-Dark</name>"));
+    }
+
+    void followsTheWallpaper()
+    {
+        const Look look;
+        Appearance appearance;
+        QCOMPARE(appearance.wallpaper(), QUrl());
+        QVERIFY(!appearance.ownPicture());
+        QSignalSpy changes(&appearance, &Appearance::wallpaperChanged);
+
+        // A drawing: one picture for light, one for dark.
+        look.setBackground("picture-uri", "file:///usr/share/backgrounds/mfruitos/dusk-light.svg");
+        look.setBackground("picture-uri-dark", "file:///usr/share/backgrounds/mfruitos/dusk-dark.svg");
+        QTRY_COMPARE(appearance.wallpaper(), QUrl(u"file:///usr/share/backgrounds/mfruitos/dusk-light.svg"_s));
+        QVERIFY(!appearance.ownPicture());
+        changes.clear();
+        appearance.setDark(true);
+        QCOMPARE(appearance.wallpaper(), QUrl(u"file:///usr/share/backgrounds/mfruitos/dusk-dark.svg"_s));
+        QCOMPARE(changes.count(), 1);
+
+        // The person's own: the same for both.
+        look.setBackground("picture-uri", "file:///home/a/My%20cat.jpg");
+        look.setBackground("picture-uri-dark", "file:///home/a/My%20cat.jpg");
+        QTRY_COMPARE(appearance.wallpaper(), QUrl(u"file:///home/a/My%20cat.jpg"_s));
+        QCOMPARE(appearance.wallpaper().toLocalFile(), u"/home/a/My cat.jpg"_s);
+        QTRY_VERIFY(appearance.ownPicture());
+
+        // Turned off, or from somewhere that is not a file here: none.
+        look.setBackground("picture-options", "none");
+        QTRY_COMPARE(appearance.wallpaper(), QUrl());
+        QVERIFY(!appearance.ownPicture());
+        look.setBackground("picture-options", "zoom");
+        look.setBackground("picture-uri-dark", "https://example.org/cat.jpg");
+        QTRY_COMPARE(appearance.wallpaper(), QUrl());
     }
 
     void labwcNewFile()
@@ -230,6 +393,9 @@ private Q_SLOTS:
 
     void labwcLeftAlone()
     {
+        // Any of mFruit OS's own changes places with any other.
+        QVERIFY(themed("<labwc_config><theme><name>mFruit-Teal-Dark</name></theme></labwc_config>", u"mFruit"_s)
+                    .contains("<name>mFruit</name>"));
         // Another theme, chosen by the person.
         QCOMPARE(themed("<labwc_config><theme><name>Nightmare</name></theme></labwc_config>", u"mFruit-Dark"_s),
                  QByteArray("(left alone)"));

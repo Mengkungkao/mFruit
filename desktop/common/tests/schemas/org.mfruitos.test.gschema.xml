@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The part of GNOME's settings that DesktopLook uses, as in
+  gsettings-desktop-schemas 48 (Debian Trixie), with mFruit OS's defaults
+  (desktop/themes/system/mfruitos.gschema.override): the tests' own, so that
+  they run the same where the installed ones are older. The session test uses
+  the installed ones.
+-->
+<schemalist>
+  <enum id="org.gnome.desktop.GDesktopColorScheme">
+    <value nick="default" value="0"/>
+    <value nick="prefer-dark" value="1"/>
+    <value nick="prefer-light" value="2"/>
+  </enum>
+  <enum id="org.gnome.desktop.GDesktopAccentColor">
+    <value nick="blue" value="0"/>
+    <value nick="teal" value="1"/>
+    <value nick="green" value="2"/>
+    <value nick="yellow" value="3"/>
+    <value nick="orange" value="4"/>
+    <value nick="red" value="5"/>
+    <value nick="pink" value="6"/>
+    <value nick="purple" value="7"/>
+    <value nick="slate" value="8"/>
+  </enum>
+  <enum id="org.gnome.desktop.GDesktopBackgroundStyle">
+    <value nick="none" value="0"/>
+    <value nick="wallpaper" value="1"/>
+    <value nick="centered" value="2"/>
+    <value nick="scaled" value="3"/>
+    <value nick="stretched" value="4"/>
+    <value nick="zoom" value="5"/>
+    <value nick="spanned" value="6"/>
+  </enum>
+  <schema id="org.gnome.desktop.interface" path="/org/gnome/desktop/interface/">
+    <key name="color-scheme" enum="org.gnome.desktop.GDesktopColorScheme">
+      <default>'default'</default>
+    </key>
+    <key name="accent-color" enum="org.gnome.desktop.GDesktopAccentColor">
+      <default>'orange'</default>
+    </key>
+    <key name="gtk-theme" type="s">
+      <default>'mFruit'</default>
+    </key>
+  </schema>
+  <schema id="org.gnome.desktop.background" path="/org/gnome/desktop/background/">
+    <key name="picture-options" enum="org.gnome.desktop.GDesktopBackgroundStyle">
+      <default>'zoom'</default>
+    </key>
+    <key name="picture-uri" type="s">
+      <default>''</default>
+    </key>
+    <key name="picture-uri-dark" type="s">
+      <default>''</default>
+    </key>
+  </schema>
+</schemalist>

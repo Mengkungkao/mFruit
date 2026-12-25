@@ -8,6 +8,8 @@
 #include <QDir>
 #include <QFile>
 #include <QImage>
+#include <QQmlContext>
+#include <QQmlEngine>
 #include <QTemporaryDir>
 #include <QtQuickTest>
 
@@ -34,6 +36,20 @@ public Q_SLOTS:
             {"Elm", "Office;"},        {"Fir", "Game;"},                   {"Hazel", "Education;"},
             {"Maple", "Network;"},     {"Oak", "AudioVideo;"},
         };
+        // GNOME's settings are the test's own, in memory.
+        qputenv("GSETTINGS_BACKEND", "memory");
+        qputenv("GSETTINGS_SCHEMA_DIR", TEST_SCHEMAS);
+        qunsetenv("LABWC_PID");
+        // Pictures for the wallpaper, and a file that is none.
+        for (const auto &[name, width, colour] : {std::tuple(u"red"_s, 200, Qt::red), {u"large"_s, 1600, Qt::blue}, {u"later"_s, 1200, Qt::blue}}) {
+            QImage picture(width, width / 2, QImage::Format_RGB32);
+            picture.fill(colour);
+            if (!picture.save(root + u'/' + name + u".png"_s))
+                qFatal("cannot write a picture");
+        }
+        QFile text(root + u"/text.png"_s);
+        if (!text.open(QIODevice::WriteOnly) || text.write("No picture.\n") < 0)
+            qFatal("cannot write %s", qPrintable(text.fileName()));
         QDir().mkpath(root + u"/usr/share/applications"_s);
         const QString picture = root + u"/usr/share/alder.png"_s;
         QImage image(128, 128, QImage::Format_ARGB32);
@@ -48,6 +64,11 @@ public Q_SLOTS:
                        + QByteArray(categories) + "\n"
                        + (qstrcmp(name, "Alder") == 0 ? "Icon=" + picture.toUtf8() + "\n" : QByteArray()));
         }
+    }
+
+    void qmlEngineAvailable(QQmlEngine *engine)
+    {
+        engine->rootContext()->setContextProperty(u"pictures"_s, QUrl::fromLocalFile(m_root.path()).toString());
     }
 
 private:

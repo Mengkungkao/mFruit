@@ -1814,6 +1814,9 @@ def test_settings_sound_page(session, shell, status):
     nothing: the arrow keys change the volume, and an output that comes is
     offered, chosen with the keyboard and used."""
     entry, runtime, display = session
+    # The output is every test's: it is put back as it was found.
+    volume = re.search(r"\d+%", pactl(entry, runtime, "get-sink-volume", "null").stdout).group()
+    muted = "yes" in pactl(entry, runtime, "get-sink-mute", "null").stdout
     pactl(entry, runtime, "set-default-sink", "null")
     pactl(entry, runtime, "set-sink-volume", "null", "40%")
     pactl(entry, runtime, "set-sink-mute", "null", "0")
@@ -1861,7 +1864,9 @@ def test_settings_sound_page(session, shell, status):
         log.close()
         if module:
             pactl(entry, runtime, "unload-module", module)
-        pactl(entry, runtime, "set-sink-volume", "null", "40%")
+        pactl(entry, runtime, "set-default-sink", "null")
+        pactl(entry, runtime, "set-sink-volume", "null", volume)
+        pactl(entry, runtime, "set-sink-mute", "null", "1" if muted else "0")
 
 
 

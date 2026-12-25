@@ -123,7 +123,7 @@ main (int argc, char **argv)
   g_autoptr (GOptionContext) context = g_option_context_new (NULL);
   g_option_context_set_summary (context,
                                 "org.mfruitos.System1 on the system bus: the computer's own settings (its name, "
-                                "time zone and Raspberry Pi interfaces, through raspi-config) behind polkit, and "
+                                "time zone and Raspberry Pi interfaces, through raspi-config, and the clock) behind polkit, and "
                                 "restarting and shutting down. D-Bus starts it as root when it is first called.");
   g_option_context_add_main_entries (context, options, NULL);
   g_autoptr (GError) error = NULL;

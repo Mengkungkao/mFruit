@@ -6,8 +6,8 @@ raspi-config, the settings, the time zone, RestartNeeded, the interfaces
 compiled in) run with ctest. Then it runs on a private bus that stands for
 the system bus, started by D-Bus activation on the first call, as on a Pi,
 and is driven with busctl and GDBus. Stand-ins take the place of what it
-calls: raspi-config (platform/system/tests/raspi-config.sh), and polkit and
-systemd-logind (fakepolkit.py), so the tests see whom it asks, what it does
+calls: raspi-config (platform/system/tests/raspi-config.sh), and polkit,
+systemd-logind and systemd-timedated (fakepolkit.py), so the tests see whom it asks, what it does
 with polkit's answer, and what it changes.
 
 The task's check, a non-admin user gets a password prompt and an admin
@@ -49,6 +49,7 @@ PATH = "/org/mfruitos/System1"
 SETTINGS = "org.mfruitos.System1.Settings"
 POWER = "org.mfruitos.System1.Power"
 PI_ACTION = "org.mfruitos.system1.raspberry-pi"
+TIME_ACTION = "org.mfruitos.system1.set-time"
 
 INVALID = "org.freedesktop.DBus.Error.InvalidArgs"
 DENIED = "org.freedesktop.DBus.Error.AccessDenied"
@@ -99,7 +100,7 @@ def test_unit_tests_pass(build):
                             text=True, timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "100% tests passed" in result.stdout
-    for name in ("raspi", "settings", "timezone", "restart", "service"):
+    for name in ("raspi", "settings", "timezone", "clock", "restart", "service"):
         assert f" {name} " in result.stdout, name
 
 
@@ -133,13 +134,13 @@ def interfaces():
 
 def test_interface_files_name_their_interfaces():
     infos = interfaces()
-    assert sorted(m.name for m in infos[SETTINGS].methods) == ["Get", "GetAll", "ListTimezones", "Set"]
+    assert sorted(m.name for m in infos[SETTINGS].methods) == ["Get", "GetAll", "ListTimezones", "Set", "SetTime"]
     assert sorted(s.name for s in infos[SETTINGS].signals) == ["Changed"]
     assert sorted(m.name for m in infos[POWER].methods) == ["PowerOff", "Reboot"]
     assert [(p.name, p.signature) for p in infos[POWER].properties] == [("RestartNeeded", "as")]
     # The settings the file describes are the service's.
     text = (DBUS / f"{SETTINGS}.xml").read_text()
-    for setting in ("hostname", "timezone", "i2c", "spi", "serial", "camera", "ssh", "vnc", "wifiCountry"):
+    for setting in ("hostname", "timezone", "networkTime", "i2c", "spi", "serial", "camera", "ssh", "vnc", "wifiCountry"):
         assert re.search(rf"^    {setting} +[bs] ", text, re.M), setting
 
 
@@ -179,6 +180,7 @@ def test_polkit_actions():
     assert actions == {
         "org.mfruitos.system1.set-hostname": admin,
         "org.mfruitos.system1.set-timezone": admin,
+        "org.mfruitos.system1.set-time": admin,
         "org.mfruitos.system1.raspberry-pi": admin,
         # As systemd-logind: anyone at the screen may restart.
         "org.mfruitos.system1.power": ("auth_admin_keep", "auth_admin_keep", "yes"),
@@ -293,7 +295,7 @@ class SystemBus:
         self.signals = []
         self.connection.signal_subscribe(None, None, None, PATH, None, Gio.DBusSignalFlags.NONE, self.heard)
         self.spawn([sys.executable, str(Path(__file__).parent / "fakepolkit.py"), str(root)])
-        self.wait(lambda: self.has_owner("org.freedesktop.PolicyKit1") and self.has_owner("org.freedesktop.login1"))
+        self.wait(lambda: all(self.has_owner(f"org.freedesktop.{n}") for n in ("PolicyKit1", "login1", "timedate1")))
 
     def connect(self):
         return Gio.DBusConnection.new_for_address_sync(
@@ -428,7 +430,7 @@ def system(bus):
     bus.stop_service()
     (bus.run / "restart-needed").unlink(missing_ok=True)
     bus.polkit({a: "yes" for a in ("org.mfruitos.system1.set-hostname", "org.mfruitos.system1.set-timezone",
-                                   PI_ACTION, "org.mfruitos.system1.power")})
+                                   TIME_ACTION, PI_ACTION, "org.mfruitos.system1.power")})
     for path in bus.state.iterdir():
         path.unlink()
     for name, value in STATE.items():
@@ -436,7 +438,8 @@ def system(bus):
     localtime = bus.sysroot / "etc/localtime"
     localtime.unlink()
     localtime.symlink_to("/usr/share/zoneinfo/Europe/London")
-    for name in ("polkit.jsonl", "logind.jsonl"):
+    for name in ("polkit.jsonl", "logind.jsonl", "timedate.jsonl", "timedate.json", "timedate-refuses",
+                 "timedate-ignores"):
         (bus.root / name).unlink(missing_ok=True)
     (bus.tools / "calls").unlink(missing_ok=True)
     (bus.tools / "order").unlink(missing_ok=True)
@@ -454,7 +457,8 @@ def test_busctl_reads_every_setting(system):
     values, errors = system.busctl(SETTINGS, "GetAll")
     print(f"GetAll, with D-Bus starting the service: {(time.monotonic() - began) * 1000:.0f} ms")
     assert errors == {}
-    assert unpack(values) == {"hostname": "raspberrypi", "timezone": "Europe/London", "i2c": False, "spi": False,
+    assert unpack(values) == {"hostname": "raspberrypi", "timezone": "Europe/London", "networkTime": True,
+                              "i2c": False, "spi": False,
                               "serial": "off", "camera": True, "ssh": True, "vnc": False, "wifiCountry": ""}
     assert system.busctl(SETTINGS, "Get", "s", "i2c") == [{"type": "b", "data": False}]
     assert system.busctl(SETTINGS, "Get", "s", "hostname") == [{"type": "s", "data": "raspberrypi"}]
@@ -644,6 +648,72 @@ def test_restart_needed(system):
     assert system.restart_needed() == []
 
 
+def test_the_clock_sets_itself_or_not(system):
+    get = GLib.Variant("(s)", ("networkTime",))
+    assert system.call(SETTINGS, "Get", get) == (True,)
+    assert system.set("networkTime", GLib.Variant("b", False)) == (False,)
+    assert system.call(SETTINGS, "Get", get) == (False,)
+    system.wait(lambda: (SETTINGS, "Changed", ({"networkTime": False},)) in system.signals)
+    # systemd-timedated is asked by the service, as root, not to ask again.
+    service = system.owner(NAME)
+    assert system.records("timedate.jsonl") == [{"method": "SetNTP", "arguments": [False, False], "sender": service}]
+    assert [r["action"] for r in system.records("polkit.jsonl")] == [TIME_ACTION]
+    # Off already: nothing to do.
+    assert system.set("networkTime", GLib.Variant("b", False)) == (False,)
+    assert system.records("timedate.jsonl") == []
+    assert system.set("networkTime", GLib.Variant("b", True)) == (False,)
+    assert system.call(SETTINGS, "Get", get) == (True,)
+
+    system.polkit({TIME_ACTION: "no"})
+    assert system.set("networkTime", GLib.Variant("b", False)) == (DENIED, f"polkit does not allow {TIME_ACTION}")
+    system.polkit({TIME_ACTION: "yes"})
+    write(system.root / "timedate-ignores", "")
+    assert system.set("networkTime", GLib.Variant("b", False)) == (
+        FAILED, "systemd-timedated answered, but setting the clock from the network is still on")
+    write(system.root / "timedate-refuses", "Unit systemd-timesyncd.service is masked.")
+    assert system.set("networkTime", GLib.Variant("b", False)) == (
+        FAILED, "systemd-timedated refused: Unit systemd-timesyncd.service is masked.")
+
+
+def test_without_a_time_service(system):
+    (system.root / "timedate.json").write_text(json.dumps({"NTP": False, "CanNTP": False}))
+    values, errors = system.call(SETTINGS, "GetAll")
+    assert "networkTime" not in values
+    assert errors == {"networkTime": "no service that sets the clock from the network is installed"}
+
+
+def test_set_the_time(system):
+    noon = 1_800_000_000_000_000  # 15 January 2027, 08:00 UTC, in microseconds
+    time_is = GLib.Variant("(x)", (noon,))
+    # While it sets itself, it cannot be set.
+    assert system.call(SETTINGS, "SetTime", time_is) == (
+        FAILED, "the clock sets itself from the network: turn networkTime off first")
+    (system.root / "timedate.json").write_text(json.dumps({"NTP": False, "CanNTP": True}))
+    system.records("timedate.jsonl")
+    system.records("polkit.jsonl")
+    assert system.call(SETTINGS, "SetTime", time_is) == ()
+    [asked] = system.records("timedate.jsonl")
+    assert asked["method"] == "SetTime" and asked["sender"] == system.owner(NAME)
+    usec, relative, interactive = asked["arguments"]
+    # What passed since the call, such as typing a password, is added.
+    assert 0 <= usec - noon < 5_000_000 and relative is False and interactive is False
+    assert [r["action"] for r in system.records("polkit.jsonl")] == [TIME_ACTION]
+    assert "the clock: 2027-01-15T08:00:0" in system.log.read_text()
+
+    # Checked before anyone is asked, and up to polkit.
+    for wrong in (0, -1, 946_684_799_999_999, 4_102_444_800_000_000):
+        assert system.call(SETTINGS, "SetTime", GLib.Variant("(x)", (wrong,)), interactive=True) == (
+            INVALID, "the time must be from 2000 to 2099")
+    assert system.records("polkit.jsonl") == []
+    system.polkit({TIME_ACTION: "password"})
+    assert system.call(SETTINGS, "SetTime", time_is)[0] == INTERACTIVE
+    assert system.records("timedate.jsonl") == []
+    system.polkit({TIME_ACTION: "yes"})
+    write(system.root / "timedate-refuses", "Failed to set local time: Operation not permitted")
+    assert system.call(SETTINGS, "SetTime", time_is) == (
+        FAILED, "systemd-timedated refused: Failed to set local time: Operation not permitted")
+
+
 def test_restart_and_shut_down(system):
     assert system.call(POWER, "Reboot") == ()
     assert system.call(POWER, "PowerOff") == ()
@@ -726,8 +796,8 @@ def test_without_raspi_config(tmp_path, program):
     try:
         b.polkit({PI_ACTION: "yes"})
         values, errors = b.call(SETTINGS, "GetAll")
-        # The time zone is not raspi-config's to read.
-        assert values == {"timezone": "Europe/London"}
+        # The time zone and the clock are not raspi-config's to read.
+        assert values == {"timezone": "Europe/London", "networkTime": True}
         assert set(errors) == {"hostname", "i2c", "spi", "serial", "camera", "ssh", "vnc", "wifiCountry"}
         assert errors["i2c"] == f"{b.tools / 'missing'} is not installed"
         assert b.set("i2c", GLib.Variant("b", True)) == (FAILED, f"{b.tools / 'missing'} is not installed")

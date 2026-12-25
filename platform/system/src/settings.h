@@ -1,5 +1,6 @@
 /* The settings of org.mfruitos.System1.Settings: what each is, checking a
- * new value, reading it and changing it with raspi-config.
+ * new value, reading it and changing it: with raspi-config, but for whether
+ * the clock sets itself, which is systemd-timedated's (clock.h).
  *
  * Reading and changing block until raspi-config ends: the service calls
  * them in a worker thread. */
@@ -15,6 +16,7 @@ typedef enum {
   SYSTEM_KIND_COUNTRY,   /* the Wi-Fi country */
   SYSTEM_KIND_HOSTNAME,
   SYSTEM_KIND_TIMEZONE,
+  SYSTEM_KIND_NETWORK_TIME,  /* on or off, with systemd-timedated */
 } SystemKind;
 
 typedef struct {
@@ -44,7 +46,7 @@ GVariant *system_setting_read (const SystemConfig *config, const SystemSetting *
 /* Changes the setting to value, which system_setting_check gave, as caller
  * asked: reads it, runs raspi-config if it differs, and reads it back.
  * before and after get the values read. Fails with SYSTEM_ERROR_FAILED if
- * raspi-config fails or the value read back is not value. */
+ * that fails or the value read back is not value. */
 gboolean system_setting_write (const SystemConfig *config, const SystemCaller *caller,
                                const SystemSetting *setting, GVariant *value, GVariant **before,
                                GVariant **after, GError **error);

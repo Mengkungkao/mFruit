@@ -67,11 +67,11 @@ test_table (void)
 {
   gsize n;
   const SystemSetting *settings = system_settings (&n);
-  g_assert_cmpuint (n, ==, 9);
+  g_assert_cmpuint (n, ==, 10);
   g_autoptr (GString) names = g_string_new (NULL);
   for (gsize i = 0; i < n; i++)
     g_string_append_printf (names, "%s%s", i > 0 ? " " : "", settings[i].name);
-  g_assert_cmpstr (names->str, ==, "hostname timezone i2c spi serial camera ssh vnc wifiCountry");
+  g_assert_cmpstr (names->str, ==, "hostname timezone networkTime i2c spi serial camera ssh vnc wifiCountry");
 
   g_assert_null (system_setting_find ("boot"));
   g_assert_null (system_setting_find ("wifi-country"));
@@ -81,6 +81,7 @@ test_table (void)
   } expected[] = {
     { "hostname", "s", "org.mfruitos.system1.set-hostname", TRUE },
     { "timezone", "s", "org.mfruitos.system1.set-timezone", FALSE },
+    { "networkTime", "b", "org.mfruitos.system1.set-time", FALSE },
     { "i2c", "b", "org.mfruitos.system1.raspberry-pi", TRUE },
     { "spi", "b", "org.mfruitos.system1.raspberry-pi", TRUE },
     { "serial", "s", "org.mfruitos.system1.raspberry-pi", TRUE },

@@ -2,8 +2,9 @@
 
 `mfruitos-system` serves `org.mfruitos.System1` on the D-Bus system bus: the
 computer's own settings, which only an administrator may change (its name,
-its time zone, and the Raspberry Pi's I2C, SPI, serial port, camera
-detection, SSH, VNC and Wi-Fi country), and restarting and shutting down.
+its time zone, its clock, and the Raspberry Pi's I2C, SPI, serial port,
+camera detection, SSH, VNC and Wi-Fi country), and restarting and shutting
+down.
 It runs as root, so that the Settings app never does; polkit decides who may
 change what.
 
@@ -33,6 +34,10 @@ busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.Sys
 busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Settings Set sv timezone s Australia/Sydney
 busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Settings Set sv serial s port
 
+# Set the clock by hand (microseconds since 1970, UTC): first stop it setting itself
+busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Settings Set sv networkTime b false
+busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Settings SetTime x "$(date -d '2026-12-26 09:30' +%s)000000"
+
 # What waits for a restart, and restart
 busctl --system get-property org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Power RestartNeeded
 busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Power Reboot
@@ -53,8 +58,8 @@ sh -c 'pkttyagent --process $$ & sleep 0.5; exec busctl --system call org.mfruit
 
 ## Settings
 
-Every setting but the time zone is read and changed with Raspberry Pi's own
-`raspi-config nonint`, so it changes the same files in the same way as on
+Every setting but the time zone and `networkTime` is read and changed with
+Raspberry Pi's own `raspi-config nonint`, so it changes the same files in the same way as on
 Raspberry Pi OS; mFruit OS has no settings tool of its own (the rule in
 [AGENTS.md](../../docs/AGENTS.md)). This replaces the Python wrapper
 `platform/pi/raspi.py` for the desktop ([decisions](../../docs/decisions.md)),
@@ -64,6 +69,7 @@ and keeps its rules:
 |---|---|---|---|
 | `hostname` | s | `get_hostname`, `do_hostname` | yes |
 | `timezone` | s | read from `/etc/localtime` (else `/etc/timezone`); `do_change_timezone` | no |
+| `networkTime` | b | none: systemd-timedated's `NTP` and `SetNTP` | no |
 | `i2c` | b | `get_i2c`, `do_i2c` | yes |
 | `spi` | b | `get_spi`, `do_spi` | yes |
 | `serial` | s: `off`, `port`, `console` | `get_serial_hw`, `get_serial_cons`, `do_serial_cons` then `do_serial_hw` | yes |
@@ -87,6 +93,14 @@ and keeps its rules:
   as `sudo raspi-config` would, with `LC_ALL=C.UTF-8`.
 - A serial port that is off with a console in `cmdline.txt`, as on a fresh
   Raspberry Pi OS, reads as `off`.
+- The clock goes to systemd-timedated, as with `timedatectl`: `networkTime`
+  turns systemd-timesyncd (or another time service it knows) on and off, and
+  `SetTime` sets the time by hand, from 2000 to 2099. timedated refuses that
+  while `networkTime` is on, and the service says so in plain words. Without
+  a time service `networkTime` cannot be read: `GetAll` lists it under its
+  errors, as any setting that cannot be read. A Raspberry Pi 4 has no
+  battery for its clock: it forgets a time set by hand when it is switched
+  off.
 
 ## Who may change what
 
@@ -96,6 +110,7 @@ polkit's actions ([`org.mfruitos.system1.policy`](org.mfruitos.system1.policy)):
 |---|---|---|
 | `org.mfruitos.system1.set-hostname` | `hostname` | an administrator's password, kept 5 minutes |
 | `org.mfruitos.system1.set-timezone` | `timezone` | the same |
+| `org.mfruitos.system1.set-time` | `networkTime`, `SetTime` | the same |
 | `org.mfruitos.system1.raspberry-pi` | the rest of the settings | the same |
 | `org.mfruitos.system1.power` | `Reboot`, `PowerOff` | anyone at the screen; others an administrator's password |
 
@@ -126,7 +141,7 @@ service ends), so it outlives the service and goes with the restart.
 
 A C program on GLib and GIO, as mFruit OS's services are (the owner's
 choice, [decisions](../../docs/decisions.md)). It needs nothing but GLib at
-run time, and polkit, raspi-config and logind on the system bus.
+run time, and polkit, raspi-config, timedated and logind on the system bus.
 
 | File | What |
 |---|---|
@@ -135,6 +150,7 @@ run time, and polkit, raspi-config and logind on the system bus.
 | `src/raspi.c` | Running `raspi-config nonint`, with no input and a time limit |
 | `src/settings.c` | The settings: checking, reading and changing them |
 | `src/timezone.c` | The time zone: reading it, checking names, the zones to choose from |
+| `src/clock.c` | The clock: systemd-timedated's network time and setting the time |
 | `src/restart.c` | `RestartNeeded` and its file |
 | `src/authority.c` | Asking polkit |
 | `src/service.c` | D-Bus: the interfaces compiled in, the handlers, the signals, the worker threads |
@@ -165,14 +181,14 @@ files, and `MFRUITOS_SYSTEM_TIMEOUT` the seconds raspi-config may take;
 
 - `tests/` here: unit tests in C for running raspi-config (with scripts in
   its place: output, failures, environment, no input, the time limit), the
-  settings against the stand-in, the time zone, `RestartNeeded`, and the
-  interfaces compiled in. The package build runs them too.
+  settings against the stand-in, the time zone, the times the clock takes,
+  `RestartNeeded`, and the interfaces compiled in. The package build runs them too.
 - [`tests/test_system.py`](../../tests/test_system.py): builds this folder
   (no warnings allowed) and runs the unit tests, checks the bus policy,
   unit and polkit files, then runs the service on a private bus that stands
   for the system bus, started by D-Bus activation and driven with `busctl`
-  and GDBus, with the raspi-config stand-in and stand-ins for polkit and
-  logind ([`tests/fakepolkit.py`](../../tests/fakepolkit.py)).
+  and GDBus, with the raspi-config stand-in and stand-ins for polkit,
+  timedated and logind ([`tests/fakepolkit.py`](../../tests/fakepolkit.py)).
   `MFRUITOS_SYSTEM_BUILD=<folder>` tests a build made elsewhere, such as one
   with `-fsanitize=address,undefined`.
 - [`tests/test_system_dpkg.py`](../../tests/test_system_dpkg.py), in the

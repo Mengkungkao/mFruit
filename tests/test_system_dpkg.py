@@ -71,7 +71,7 @@ def test_files_and_dependencies():
     for package in ("polkitd", "raspi-config", "libglib2.0-0"):
         assert package in depends, depends
     assert "python" not in depends
-    assert run("/usr/libexec/mfruitos-system", "--version").stdout.strip() == "mfruitos-system 0.1"
+    assert run("/usr/libexec/mfruitos-system", "--version").stdout.strip() == "mfruitos-system 0.2"
 
 
 @pytest.fixture(scope="module")
@@ -221,7 +221,7 @@ def test_anyone_may_read(system_bus):
 
 def test_polkit_knows_the_actions(system_bus):
     actions = run("pkaction").stdout.split()
-    for action in ("set-hostname", "set-timezone", "raspberry-pi", "power"):
+    for action in ("set-hostname", "set-timezone", "set-time", "raspberry-pi", "power"):
         assert f"org.mfruitos.system1.{action}" in actions, actions
     details = run("pkaction", "--action-id", "org.mfruitos.system1.set-timezone", "--verbose").stdout
     assert "implicit any:      auth_admin_keep" in details, details

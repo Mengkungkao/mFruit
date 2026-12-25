@@ -9,7 +9,8 @@ System services the desktop and apps use, over D-Bus with polkit.
   session bus: the installed apps, starting them, which run, and the
   person's settings. C on GLib.
 - [`system/`](system/README.md): `mfruitos-system`, `org.mfruitos.System1`
-  on the system bus: hostname, time zone, Raspberry Pi interfaces (through
+  on the system bus: hostname, time zone, the clock (through
+  systemd-timedated), Raspberry Pi interfaces (through
   `raspi-config nonint`), restart and shut down, each behind polkit. C on
   GLib.
 - [`dbus/`](dbus/README.md): the D-Bus interface files, the services'

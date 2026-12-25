@@ -1,6 +1,6 @@
 /* What mfruitos-system works with: the raspi-config command and its
- * environment, where the time zone is kept, how long raspi-config may run;
- * who asked for a change; and the errors, with their D-Bus names. */
+ * environment, where the time zone is kept, how long raspi-config may run,
+ * and the system bus; who asked for a change; and the errors, with their D-Bus names. */
 #pragma once
 
 #include <gio/gio.h>
@@ -25,6 +25,7 @@ typedef struct {
   char *zoneinfo;       /* /usr/share/zoneinfo */
   char *restart_file;   /* where RestartNeeded is kept, in /run */
   guint timeout;        /* the seconds raspi-config may run */
+  GDBusConnection *bus; /* the system bus; the service sets it, not its own */
 } SystemConfig;
 
 /* The configuration for the environment envp, which tests change with

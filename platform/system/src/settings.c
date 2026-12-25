@@ -1,5 +1,6 @@
 #include "settings.h"
 
+#include "clock.h"
 #include "raspi.h"
 #include "timezone.h"
 
@@ -10,6 +11,8 @@
 static const SystemSetting SETTINGS[] = {
   { "hostname", "the hostname", SYSTEM_KIND_HOSTNAME, NULL, SYSTEM_ACTION "set-hostname", TRUE },
   { "timezone", "the time zone", SYSTEM_KIND_TIMEZONE, NULL, SYSTEM_ACTION "set-timezone", FALSE },
+  { "networkTime", "setting the clock from the network", SYSTEM_KIND_NETWORK_TIME, NULL, SYSTEM_ACTION "set-time",
+    FALSE },
   { "i2c", "I2C", SYSTEM_KIND_FLAG, "i2c", PI, TRUE },
   { "spi", "SPI", SYSTEM_KIND_FLAG, "spi", PI, TRUE },
   { "serial", "the serial port", SYSTEM_KIND_SERIAL, NULL, PI, TRUE },
@@ -38,7 +41,8 @@ system_setting_find (const char *name)
 const GVariantType *
 system_setting_type (const SystemSetting *setting)
 {
-  return setting->kind == SYSTEM_KIND_FLAG ? G_VARIANT_TYPE_BOOLEAN : G_VARIANT_TYPE_STRING;
+  return setting->kind == SYSTEM_KIND_FLAG || setting->kind == SYSTEM_KIND_NETWORK_TIME ? G_VARIANT_TYPE_BOOLEAN
+                                                                                        : G_VARIANT_TYPE_STRING;
 }
 
 char *
@@ -88,7 +92,7 @@ system_setting_check (const SystemConfig *config, const SystemSetting *setting, 
                    g_variant_type_peek_string (type), g_variant_get_type_string (value));
       return NULL;
     }
-  if (setting->kind == SYSTEM_KIND_FLAG)
+  if (g_variant_type_equal (type, G_VARIANT_TYPE_BOOLEAN))
     return g_variant_ref_sink (value);
 
   const char *text = g_variant_get_string (value, NULL);
@@ -130,6 +134,7 @@ system_setting_check (const SystemConfig *config, const SystemSetting *setting, 
         }
       break;
     case SYSTEM_KIND_FLAG:
+    case SYSTEM_KIND_NETWORK_TIME:
       g_assert_not_reached ();
     }
   return g_variant_ref_sink (value);
@@ -227,6 +232,13 @@ system_setting_read (const SystemConfig *config, const SystemSetting *setting, G
     case SYSTEM_KIND_TIMEZONE:
       value = g_variant_new_take_string (system_timezone_read (config));
       break;
+    case SYSTEM_KIND_NETWORK_TIME:
+      {
+        gboolean on;
+        if (system_clock_read_network (config, &on, error))
+          value = g_variant_new_boolean (on);
+        break;
+      }
     }
   return value != NULL ? g_variant_ref_sink (value) : NULL;
 }
@@ -287,6 +299,8 @@ change (const SystemConfig *config, const SystemCaller *caller, const SystemSett
       return run_do (config, caller, "do_hostname", g_variant_get_string (value, NULL), error);
     case SYSTEM_KIND_TIMEZONE:
       return run_do (config, caller, "do_change_timezone", g_variant_get_string (value, NULL), error);
+    case SYSTEM_KIND_NETWORK_TIME:
+      return system_clock_set_network (config, g_variant_get_boolean (value), error);
     }
   g_assert_not_reached ();
 }
@@ -312,8 +326,9 @@ system_setting_write (const SystemConfig *config, const SystemCaller *caller, co
         g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_FAILED, "raspi-config ran, but %s is '%s'", setting->label,
                      shown);
       else
-        g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_FAILED, "raspi-config ran, but %s is %s%s", setting->label,
-                     g_variant_equal (now, was) ? "still " : "", shown);
+        g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_FAILED, "%s, but %s is %s%s",
+                     setting->kind == SYSTEM_KIND_NETWORK_TIME ? "systemd-timedated answered" : "raspi-config ran",
+                     setting->label, g_variant_equal (now, was) ? "still " : "", shown);
       return FALSE;
     }
   if (before != NULL)

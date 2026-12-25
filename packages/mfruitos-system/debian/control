@@ -24,6 +24,8 @@ Description: mFruit OS system service: settings that need an administrator
   - the computer's name, its time zone, and the Raspberry Pi's I2C, SPI,
     serial port, camera detection, SSH, VNC and Wi-Fi country, read and
     changed with Raspberry Pi's own raspi-config;
+  - the clock: whether it sets itself from the network, and the time set
+    by hand;
   - which changed settings wait for a restart;
   - restarting and shutting down.
  .

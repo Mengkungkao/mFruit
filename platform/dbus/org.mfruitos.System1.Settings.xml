@@ -2,8 +2,8 @@
  "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
 <!--
   org.mfruitos.System1.Settings: the computer's own settings, which only an
-  administrator may change: its name, its time zone and the Raspberry Pi's
-  interfaces.
+  administrator may change: its name, its time zone, its clock and the
+  Raspberry Pi's interfaces.
 
   Service: org.mfruitos.System1 on the system bus (mfruitos-system, which
   runs as root), at the object /org/mfruitos/System1. This file is the
@@ -15,9 +15,11 @@
   at the screen may; anyone else is asked for an administrator's password,
   and a call that does not allow interactive authorization fails instead.
 
-  Every setting but the time zone is read and changed with Raspberry Pi's
-  own raspi-config (`raspi-config nonint`), so it changes the same files in
-  the same way as on Raspberry Pi OS. A change reads the setting first, runs
+  Every setting but the time zone and networkTime is read and changed with
+  Raspberry Pi's own raspi-config (`raspi-config nonint`), so it changes the
+  same files in the same way as on Raspberry Pi OS. raspi-config changes the
+  time zone too; whether the clock sets itself, and the time, go to
+  systemd-timedated, as with timedatectl. A change reads the setting first, runs
   raspi-config only if the value differs, and reads it back; it fails if the
   value did not change. The value is checked before raspi-config runs. One
   change runs at a time; others wait their turn. raspi-config runs as for
@@ -31,6 +33,10 @@
                        ending with a hyphen
     timezone     s     a time zone of the tz          set-timezone
                        database, "Europe/London"
+    networkTime  b     whether the clock sets itself  set-time
+                       from the network; cannot be
+                       read when no time service is
+                       installed
     i2c          b     on (true) or off (false)       raspberry-pi, restart
     spi          b                                    raspberry-pi, restart
     serial       s     "off", "port" (the serial      raspberry-pi, restart
@@ -65,8 +71,9 @@
                                              one, or no one could be asked
     org.freedesktop.DBus.Error.Failed        raspi-config failed, did not
                                              finish in 15 minutes, or ran
-                                             but the setting did not change;
-                                             the message says which
+                                             but the setting did not change; or
+                                             systemd-timedated refused; the
+                                             message says which
 -->
 <node>
   <interface name="org.mfruitos.System1.Settings">
@@ -105,6 +112,17 @@
     -->
     <method name="ListTimezones">
       <arg name="zones" type="as" direction="out"/>
+    </method>
+
+    <!--
+      Sets the clock, in microseconds since 1970-01-01 00:00 UTC, from 2000
+      to 2099, when networkTime is off: with it on, this fails. What passes
+      while polkit asks for a password is added. The polkit action is
+      set-time. Without a battery for its clock, as on a Raspberry Pi 4, a
+      computer forgets the time when it is switched off.
+    -->
+    <method name="SetTime">
+      <arg name="time" type="x" direction="in"/>
     </method>
 
     <!--

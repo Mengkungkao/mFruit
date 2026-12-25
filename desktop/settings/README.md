@@ -106,6 +106,31 @@ mfruit-settings --list             # what can be opened (no screen needed)
     changes; an answer from before the last change made here is dropped, so
     that the slider does not jump back while it is moved.
 
+- **Display**:
+  - A group for each screen, by its own name, with its **Resolution**,
+    **Refresh Rate**, **Scale** and **Rotation**. A row opens a sheet with the
+    choices, the one in use with a checkmark; a row with nothing to choose
+    only tells. The list of pages shows the resolution beside Display, or how
+    many screens there are.
+  - The resolutions and rates are the ones the screen reports, its own marked
+    Recommended; the scales, 100% to 300%, the ones that leave the desktop at
+    least 800 × 480 to draw on. A resolution too small for the scale in use
+    lowers the scale.
+  - After a change of resolution, refresh rate or rotation the page **asks
+    whether to keep it**. With no answer in 20 seconds, with Go Back or Escape,
+    and when Settings is closed, the screen goes back to how it was, and
+    nothing of the change was saved. A scale is applied and saved at once.
+  - It goes through the compositor, with `wlr-output-management` (what
+    `wlr-randr` and `kanshi` use too), on a Wayland connection of its own, and
+    follows its events: a screen plugged in appears by itself.
+  - What is kept is written to `~/.config/mfruitos/displays.conf`, a
+    [kanshi](https://git.sr.ht/~emersion/kanshi) profile for each set of
+    screens. `mfruitos-displays.service`
+    ([mfruitos-session](../session/README.md)) puts it back at the next login;
+    Settings asks systemd to reload it. A person's own
+    `~/.config/kanshi/config` is left alone.
+  - The login screen stays at the screen's own resolution, and upright.
+
 The other pages are still **placeholders**: each shows its icon, name and
 what it is for, and lists the settings it will hold, marked "Not yet". They
 come one or two at a time (Prompt 06, task 4), through `org.mfruitos.Core1`,
@@ -129,6 +154,9 @@ system's own services.
 | `src/bluetoothlogic.*` | What Bluetooth decides without BlueZ: a device's name and status, pairing codes and PINs, why something failed |
 | `src/sound.*` | `Sound`: outputs, inputs and their volumes, from the sound server through libpulse, and `SoundDevices`, a list model |
 | `src/soundlogic.*` | What Sound decides without the server: which devices to offer and what to call them |
+| `src/displaysettings.*` | `DisplaySettings`: the screens, changing them, the question with its countdown, and what is kept, from the compositor through `wlr-output-management`; and `Screens`, a list model |
+| `src/displaylogic.*` | What Display decides without the compositor: the choices for a screen, what to call it, where the others go when one changes size, `kanshi`'s profiles |
+| `protocols/wlr-output-management-unstable-v1.xml` | The Wayland protocol, from wlroots; the build makes C code of it |
 | `src/rfkill.*` | Lifts rfkill's block on Bluetooth; the same code as the shell's |
 | `src/systemsettings.*` | `SystemSettings`: the computer's settings from `mfruitos-system` (`org.mfruitos.System1`), such as the Wi-Fi country |
 | `src/countries.*`, `src/countrylist.*` | The countries of the tz database's `iso3166.tab`, and `CountryList` for QML, with its search |
@@ -145,6 +173,8 @@ system's own services.
 | `qml/DeviceRow.qml` | A Bluetooth device in a list: its status, a spinner, the (i) button |
 | `qml/SoundPage.qml` | Sound: the output, the volume, the input |
 | `qml/SliderRow.qml` | A row with a slider, for a volume |
+| `qml/DisplayPage.qml` | Display: a group for each screen, and the question whether to keep a change |
+| `qml/ChoiceSheet.qml` | A sheet with one setting's choices |
 | `qml/EntryField.qml` | A field for a name or a password on a sheet |
 | `org.mfruitos.Settings.desktop`, `org.mfruitos.Settings.svg` | The desktop file and the icon |
 | `mfruit-settings.1` | The manual page |
@@ -155,18 +185,21 @@ system's own services.
 | `tests/tst_bluetooth.cpp` | `Bluetooth` and its agent against `tests/mockbluez.*`, a stand-in for BlueZ on that bus that holds a pairing open and asks the agent for codes, which python-dbusmock's cannot |
 | `tests/tst_soundlogic.cpp` | Unit tests: `SoundLogic` |
 | `tests/tst_sound.cpp` | `Sound` against `tests/mocksound.*`, a PulseAudio of the tests' own, in a folder of its own, with outputs and inputs that do nothing |
-| `tests/tst_qml.cpp`, `tests/qml/tst_settings.qml`, `tests/qml/tst_wifi.qml`, `tests/qml/tst_bluetooth.qml`, `tests/qml/tst_sound.qml` | The window with the mouse, the keyboard and a finger, and the Wi-Fi, Bluetooth and Sound pages against the same stand-ins (Qt Quick Test, off screen) |
+| `tests/tst_displaylogic.cpp` | Unit tests: `DisplayLogic` |
+| `tests/tst_display.cpp` | `DisplaySettings` against `tests/mockscreens.*`, a Wayland compositor of the tests' own that has only this protocol and screens that are not there, and a stand-in for systemd; and the real `kanshi` on that compositor, with what Settings kept |
+| `tests/tst_qml.cpp`, `tests/qml/tst_settings.qml`, `tests/qml/tst_wifi.qml`, `tests/qml/tst_bluetooth.qml`, `tests/qml/tst_sound.qml`, `tests/qml/tst_display.qml` | The window with the mouse, the keyboard and a finger, and the Wi-Fi, Bluetooth, Sound and Display pages against the same stand-ins (Qt Quick Test, off screen) |
 
 The window's Wayland app ID is `org.mfruitos.Settings`, the desktop file's
 name, so the dock matches its window to its icon.
 
 ## Build and test
 
-It needs Qt 6.8 (as Debian Trixie ships it), libpulse and, for the QML tests
-and `qmllint`, the folder that holds the MFruit module. The D-Bus tests need
-`dbus-daemon` and `python3-dbusmock`, the sound tests `pulseaudio` and
-`pactl`, and skip without them; the tests never reach the computer's own
-system bus or its sound.
+It needs Qt 6.8 (as Debian Trixie ships it), libpulse, libwayland (with
+`wayland-scanner`) and, for the QML tests and `qmllint`, the folder that holds
+the MFruit module. The D-Bus tests need `dbus-daemon` and `python3-dbusmock`,
+the sound tests `pulseaudio` and `pactl`, one of the screen tests `kanshi`,
+and skip without them; the tests never reach the computer's own system bus,
+its sound or its screens.
 
 ```sh
 cmake -S desktop/settings -B build/settings -DMFRUITOS_QML_IMPORT_PATH=$PWD/desktop/themes
@@ -176,6 +209,6 @@ cmake --build build/settings && ctest --test-dir build/settings
 `QT_LOGGING_RULES=mfruit.settings.debug=true` logs each page shown, each
 search with what it found, what Wi-Fi sees and does (the networks in
 range by name, the network joined, each join), what Bluetooth does (how
-many devices, never a pairing code) and what the sound server says (the
-output and input in use, and how loud), as the session and device tests read
-them.
+many devices, never a pairing code), what the sound server says (the
+output and input in use, and how loud) and what the compositor says of each
+screen, as the session and device tests read them.

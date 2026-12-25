@@ -102,7 +102,8 @@ def test_desktop_file_names_the_window():
 def test_tests_run_in_the_build():
     for name, program in (("settings", "tst_settings"), ("wifilogic", "tst_wifilogic"), ("wifi", "tst_wifi"),
                           ("bluetoothlogic", "tst_bluetoothlogic"), ("bluetooth", "tst_bluetooth"),
-                          ("soundlogic", "tst_soundlogic"), ("sound", "tst_sound"), ("qml", "tst_qml")):
+                          ("soundlogic", "tst_soundlogic"), ("sound", "tst_sound"),
+                          ("displaylogic", "tst_displaylogic"), ("display", "tst_display"), ("qml", "tst_qml")):
         assert f"add_test(NAME {name} COMMAND {program})" in CMAKE, name
         assert (SETTINGS / "tests" / f"{program}.cpp").exists(), program
     assert "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" in CMAKE
@@ -110,6 +111,7 @@ def test_tests_run_in_the_build():
     assert (SETTINGS / "tests" / "qml" / "tst_wifi.qml").exists()
     assert (SETTINGS / "tests" / "qml" / "tst_bluetooth.qml").exists()
     assert (SETTINGS / "tests" / "qml" / "tst_sound.qml").exists()
+    assert (SETTINGS / "tests" / "qml" / "tst_display.qml").exists()
     # --list prints what can be opened, and an unknown page is an error.
     assert 'PASS_REGULAR_EXPRESSION "raspberry-pi/i2c\\tI2C"' in CMAKE
     assert "add_test(NAME unknown-page COMMAND mfruit-settings no-such-page)" in CMAKE
@@ -126,7 +128,7 @@ def test_nothing_runs_as_root():
     # that ask polkit: NetworkManager, and mfruitos-system for the rest.
     for path in app_files():
         text = path.read_text()
-        for word in ("sudo", "pkexec", "setuid", "QProcess", "nmcli", "wpctl", "pactl", "system(",
+        for word in ("sudo", "pkexec", "setuid", "QProcess", "nmcli", "wpctl", "pactl", "wlr-randr", "system(",
                      "popen"):
             assert word not in text, (path, word)
 
@@ -186,13 +188,20 @@ def test_package_builds_settings_with_cmake():
     assert re.search(r"^\s+tzdata,?$", binary, re.M)
     # Wi-Fi needs NetworkManager and the country mfruitos-system, Bluetooth
     # BlueZ, the sound PipeWire's server for libpulse; without them the
-    # pages say what is missing.
+    # pages say what is missing. The screens are put back at login by
+    # mfruitos-session's mfruitos-displays.service.
     recommends = re.search(r"^Recommends: (.*?)\n(?!\s)", binary, re.M | re.S).group(1)
     assert {"bluez", "mfruitos-system", "network-manager", "pipewire-pulse"} <= {d.strip()
                                                                                  for d in recommends.split(",")}
-    # The D-Bus and sound tests run in the build, against stand-ins.
+    session = re.search(r"mfruitos-session \(>= ([^)]+)\)", recommends).group(1)
+    changelog = (REPO / "packages" / "mfruitos-session" / "debian" / "changelog").read_text()
+    versions = re.findall(r"^mfruitos-session \(([^)]+)\)", changelog, re.M)
+    assert session in versions and versions.index(session) <= versions.index("0.10"), session
+    # The D-Bus, sound and screen tests run in the build, against stand-ins,
+    # and what is kept of the screens against the real kanshi.
     for build in ("dbus-daemon <!nocheck>", "python3-dbusmock <!nocheck>", "tzdata <!nocheck>", "libpulse-dev",
-                  "pkgconf", "pulseaudio <!nocheck>", "pulseaudio-utils <!nocheck>"):
+                  "pkgconf", "pulseaudio <!nocheck>", "pulseaudio-utils <!nocheck>", "libwayland-dev",
+                  "kanshi <!nocheck>"):
         assert re.search(rf"^\s+{re.escape(build)},?$", source, re.M), build
 
 
@@ -250,5 +259,42 @@ def test_sound_goes_through_the_sound_server():
     # What search can open on the page is there to be lit up.
     page = next(page for page in pages() if page["id"] == "sound")
     page_text = (SETTINGS / "qml" / "SoundPage.qml").read_text()
+    for item in page["items"]:
+        assert f'objectName: "item-{item["id"]}"' in page_text, item["id"]
+
+
+def test_display_goes_through_the_compositor():
+    # labwc's own protocol, as wlr-randr and kanshi use it: never xrandr,
+    # and no program started.
+    protocol = SETTINGS / "protocols" / "wlr-output-management-unstable-v1.xml"
+    assert '<protocol name="wlr_output_management_unstable_v1">' in protocol.read_text()
+    assert "set(protocol wlr-output-management-unstable-v1)" in CMAKE and "/protocols/${protocol}.xml" in CMAKE
+    code = (SETTINGS / "src" / "displaysettings.cpp").read_text()
+    for call in ("create_configuration", "enable_head", "disable_head", "apply"):
+        assert f"_{call}(" in code, call
+    # A change that can leave a screen unreadable goes back by itself: the
+    # design's 20 seconds.
+    header = (SETTINGS / "src" / "displaysettings.h").read_text()
+    assert re.search(r"\bm_secondsToAnswer = 20;", header)
+    # What is kept is a file of Settings' own, which mfruitos-session's
+    # service gives to kanshi; a person's ~/.config/kanshi is left alone.
+    unit = (REPO / "desktop" / "session" / "systemd" / "mfruitos-displays.service").read_text()
+    assert "ExecStart=/usr/bin/kanshi --config %E/mfruitos/displays.conf" in unit
+    assert "mfruitos-displays.service" in code and "/mfruitos/displays.conf" in code
+    assert "kanshi/config" not in code
+    # The protocol's file is another project's: its notice goes along.
+    notice = "Copyright © 2019 Purism SPC"
+    assert notice in protocol.read_text()
+    copyright_file = (PACKAGE / "debian" / "copyright").read_text()
+    assert "Files: settings/protocols/wlr-output-management-unstable-v1.xml" in copyright_file
+    assert "Copyright: 2019 Purism SPC" in copyright_file and "License: HPND-sell-variant" in copyright_file
+    # The tests must not reach the screens of the computer they run on.
+    helper = (SETTINGS / "tests" / "mockscreens.cpp").read_text()
+    assert 'qputenv("WAYLAND_DISPLAY"' in helper and 'qputenv("XDG_CONFIG_HOME"' in helper
+    for name in ("tst_display.cpp", "tst_qml.cpp"):
+        assert "MockScreens::isolate();" in (SETTINGS / "tests" / name).read_text(), name
+    # What search can open on the page is there to be lit up.
+    page = next(page for page in pages() if page["id"] == "display")
+    page_text = (SETTINGS / "qml" / "DisplayPage.qml").read_text()
     for item in page["items"]:
         assert f'objectName: "item-{item["id"]}"' in page_text, item["id"]

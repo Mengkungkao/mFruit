@@ -1,4 +1,4 @@
-.TH MFRUIT-SETTINGS 1 2026-12-24 "mFruit OS" "mFruit OS"
+.TH MFRUIT-SETTINGS 1 2026-12-25 "mFruit OS" "mFruit OS"
 .SH NAME
 mfruit-settings \- the mFruit OS Settings app
 .SH SYNOPSIS
@@ -32,6 +32,11 @@ disconnects and forgets devices, through BlueZ. The Sound page chooses the
 output that sound plays on and the microphone that records, and sets their
 volumes, through the sound server.
 .PP
+The Display page sets each screen's resolution, refresh rate, scale and
+rotation, through the compositor. After a change of resolution, refresh rate
+or rotation it asks whether to keep it; with no answer in 20 seconds, or when
+Settings is closed, the screen goes back to how it was.
+.PP
 The other pages list the settings they will hold; those do not work yet.
 .SH OPTIONS
 .TP
@@ -55,6 +60,17 @@ Print the version and exit.
 .B mfruit.settings.debug=true
 logs each page shown and each search, with what it found, and what Wi-Fi
 sees and does.
+.SH FILES
+.TP
+.I ~/.config/mfruitos/displays.conf
+The screens as they were set on the Display page, one
+.BR kanshi (5)
+profile for each set of screens;
+.I mfruitos\-displays.service
+puts them back when the session starts. Without the file the compositor
+chooses, so removing it undoes the settings at the next login.
 .SH SEE ALSO
-.BR mfruit-shell (1),
+.BR kanshi (5),
+.BR mfruit\-shell (1),
+.BR mfruitos\-session (1),
 .BR nmcli (1)

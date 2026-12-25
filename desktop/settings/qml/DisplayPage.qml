@@ -87,6 +87,9 @@ DetailPage {
 
             required property var model
             required property int index
+            // The keyboard starts at the first setting with a choice, on the
+            // first screen.
+            readonly property int first: index === 0 ? model.choices.findIndex(count => count > 1) : -1
 
             objectName: "screen-" + model.name
             width: parent?.width ?? 0
@@ -100,8 +103,7 @@ DetailPage {
                 choices: group.model.choices[0]
                 text: "Resolution"
                 value: group.model.resolution
-                // The keyboard starts here.
-                focus: group.index === 0
+                focus: group.first === 0
             }
             SettingRow {
                 objectName: "item-refresh"
@@ -111,6 +113,7 @@ DetailPage {
                 choices: group.model.choices[1]
                 text: "Refresh Rate"
                 value: group.model.refresh
+                focus: group.first === 1
             }
             SettingRow {
                 objectName: "item-scale"
@@ -120,6 +123,7 @@ DetailPage {
                 choices: group.model.choices[2]
                 text: "Scale"
                 value: group.model.scale
+                focus: group.first === 2
             }
             SettingRow {
                 objectName: "item-rotation"
@@ -129,6 +133,7 @@ DetailPage {
                 choices: group.model.choices[3]
                 text: "Rotation"
                 value: group.model.rotation
+                focus: group.first === 3
             }
         }
     }

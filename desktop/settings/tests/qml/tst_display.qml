@@ -167,6 +167,18 @@ Item {
             tryVerify(() => row("scale").activeFocus);
         }
 
+        function test_keyboard_starts_where_there_is_a_choice() {
+            // One resolution and one rate, as a panel on DSI has.
+            mockScreens.plug("DSI-1", "", ["1280x800@60000!"]);
+            const page = start("display");
+            tryVerify(() => findChild(page, "screen-DSI-1") !== null);
+            tryVerify(() => row("scale", "DSI-1").activeFocus);
+            keyClick(Qt.Key_Tab);
+            verify(row("rotation", "DSI-1").activeFocus);
+            keyClick(Qt.Key_Return);
+            tryCompare(find("choiceSheet"), "opened", true);
+        }
+
         function test_keep_a_resolution() {
             startWithScreens();
             compare(texts(open("resolution")), "1920 \u00d7 1200, 1920 \u00d7 1080 *, 1280 \u00d7 720");

@@ -196,6 +196,8 @@ void TestBluetoothLogic::connectFailures_data()
     QTest::newRow("classic, refused later") << failed << u"br-connection-aborted-by-remote"_s << down;
     QTest::newRow("radio busy") << failed << u"br-connection-busy"_s
                                 << u"Bluetooth is busy. Wait a moment and try again."_s;
+    QTest::newRow("LE in progress") << failed << u"Operation already in progress"_s
+                                    << u"Bluetooth is busy. Wait a moment and try again."_s;
     QTest::newRow("LE already") << failed << u"le-connection-already-connected"_s << QString();
     QTest::newRow("no reply") << u"org.freedesktop.DBus.Error.NoReply"_s << QString() << silent;
     QTest::newRow("key gone") << failed << u"br-connection-key-missing"_s

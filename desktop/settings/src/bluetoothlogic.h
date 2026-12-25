@@ -47,6 +47,9 @@ QString pinProblem(const QString &pin, bool number);
 bool nothingToConnect(const QString &error, const QString &message);
 // Connect failed because BlueZ is already connecting the device.
 bool alreadyConnecting(const QString &error, const QString &message);
+// Connect failed because the link could not be made, or went while it was
+// being made: all that BlueZ says of a low-energy device that is not there.
+bool linkDropped(const QString &message);
 
 // Why pairing or connecting did not work, for the person; "" when there is
 // nothing to tell them.

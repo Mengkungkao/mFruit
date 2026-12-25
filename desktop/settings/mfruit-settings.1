@@ -25,8 +25,14 @@ password when one is needed), forgets networks joined before and sets the
 Wi-Fi country. It asks NetworkManager, and for the country
 .BR mfruitos-system ,
 on the system bus; both ask polkit, which lets an administrator at the
-screen. The other pages list the settings they will hold; those do not
-work yet.
+screen.
+.PP
+The Bluetooth page turns Bluetooth off and on, and pairs, connects,
+disconnects and forgets devices, through BlueZ. The Sound page chooses the
+output that sound plays on and the microphone that records, and sets their
+volumes, through the sound server.
+.PP
+The other pages list the settings they will hold; those do not work yet.
 .SH OPTIONS
 .TP
 .IR page [/ setting ]

@@ -1809,6 +1809,67 @@ def test_settings_bluetooth_page(session, shell, status):
         adapter.RemoveDevice(dbus.ObjectPath(speaker), dbus_interface="org.bluez.Adapter1")
 
 
+def test_settings_sound_page(session, shell, status):
+    """The Sound page against the session's PulseAudio, whose outputs play
+    nothing: the arrow keys change the volume, and an output that comes is
+    offered, chosen with the keyboard and used."""
+    entry, runtime, display = session
+    # The output is every test's: it is put back as it was found.
+    volume = re.search(r"\d+%", pactl(entry, runtime, "get-sink-volume", "null").stdout).group()
+    muted = "yes" in pactl(entry, runtime, "get-sink-mute", "null").stdout
+    pactl(entry, runtime, "set-default-sink", "null")
+    pactl(entry, runtime, "set-sink-volume", "null", "40%")
+    pactl(entry, runtime, "set-sink-mute", "null", "0")
+    log_path = OUT / "settings-sound.log"
+    log = open(log_path, "w")
+    process = as_user(entry, runtime, ["mfruit-settings", "sound"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime),
+                       **status.environment()}, log)
+    module = None
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line):
+        assert wait_for(lambda: line in text(), 15), (line, text()[-4000:])
+
+    try:
+        wait_for_line("mfruit.settings: showing sound")
+        wait_for_line("mfruit.settings: sound: output Null Output 40% (1), input none (0)")
+        time.sleep(1.5)
+        # The keyboard is on the volume.
+        press(session, "-k", "Right")
+        wait_for_line("mfruit.settings: sound: output Null Output 45% (1)")
+        assert " 45% " in pactl(entry, runtime, "get-sink-volume", "null").stdout
+        # A speaker connects.
+        module = pactl(entry, runtime, "load-module", "module-null-sink", "sink_name=jbl",
+                       "sink_properties=\"device.description='JBL Flip 5' device.api=bluez\"").stdout.strip()
+        wait_for_line("mfruit.settings: sound: output Null Output 45% (2)")
+        grim(runtime, display, OUT / "settings-sound.png")
+        # Up from the volume: the last output, then the one before it.
+        for _ in range(2):
+            press(session, "-M", "shift", "-k", "Tab", "-m", "shift")
+        press(session, "-k", "space")
+        wait_for_line("mfruit.settings: sound: choosing output jbl")
+        wait_for_line("mfruit.settings: sound: output JBL Flip 5 100% (2)")
+        assert pactl(entry, runtime, "get-default-sink").stdout.strip() == "jbl"
+        time.sleep(0.5)
+        grim(runtime, display, OUT / "settings-sound-chosen.png")
+        assert process.poll() is None, text()[-4000:]
+        # Nothing went wrong in QML on the way.
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+    finally:
+        stop(process)
+        log.close()
+        if module:
+            pactl(entry, runtime, "unload-module", module)
+        pactl(entry, runtime, "set-default-sink", "null")
+        pactl(entry, runtime, "set-sink-volume", "null", volume)
+        pactl(entry, runtime, "set-sink-mute", "null", "1" if muted else "0")
+
+
+
 def test_shell_comes_back_with_the_screen(session, shell, app):
     """The screen goes and comes back, as when its cable is pulled out and
     pushed in again: labwc's output turned off and on with wlr-randr. The

@@ -1,3 +1,28 @@
+mfruitos-settings (0.5) trixie; urgency=medium
+
+  * The Sound page works: where sound plays (the headphone jack, a screen on
+    HDMI, a USB sound card, a Bluetooth speaker), by names a person knows,
+    how loud, and muting; and the same for the microphones. What is playing
+    moves to the output chosen, and the choice is kept. It all goes through
+    the sound server, with libpulse, as the shell's volume.
+  * The list shows the output in use beside Sound.
+  * Tests against a PulseAudio of the tests' own, with outputs and inputs
+    that do nothing: the sound code in C++, the page with the mouse and
+    keyboard in QML.
+  * Recommends pipewire-pulse.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 23:30:00 +1100
+
+mfruitos-settings (0.4) trixie; urgency=medium
+
+  * Bluetooth: a device that drops its link right after it is paired, as a
+    Logi K250 keyboard did on a Pi, is connected once more after two
+    seconds, instead of showing that it did not answer.
+  * Bluetooth: no failure is shown after pairing when BlueZ is already
+    connecting a low-energy device by itself.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 23:00:00 +1100
+
 mfruitos-settings (0.3) trixie; urgency=medium
 
   * The Bluetooth page works: Bluetooth on and off, with rfkill's block

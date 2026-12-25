@@ -34,6 +34,8 @@ const QString propertiesInterface = u"org.freedesktop.DBus.Properties"_s;
 constexpr int pairTimeout = 120000;
 constexpr int connectTimeout = 60000;
 constexpr int defaultTimeout = 25000;
+// Some keyboards drop the link once they are paired, and are back soon after.
+constexpr int reconnectDelay = 2000;
 // How long BlueZ may take to see that rfkill's block has gone.
 constexpr int unblockTimeout = 3000;
 // BlueZ may not be ready to search right after an adapter turned on.
@@ -683,22 +685,36 @@ void Bluetooth::connectDevice(const QString &path)
         connectTo(path, false);
 }
 
-void Bluetooth::connectTo(const QString &path, bool afterPairing)
+void Bluetooth::connectTo(const QString &path, bool afterPairing, bool again)
 {
     const QString name = deviceAt(path).name;
     const int generation = m_generation;
     // The search stops first: BlueZ takes its calls in order.
     setDoing(path, u"Connecting"_s);
     call(this, path, deviceInterface, u"Connect"_s, {}, connectTimeout,
-         [this, path, name, afterPairing, generation](const QDBusMessage &reply) {
+         [this, path, name, afterPairing, again, generation](const QDBusMessage &reply) {
              if (generation != m_generation)
                  return;
-             setDoing(path, {});
-             if (!failedReply(reply))
+             if (!failedReply(reply)) {
+                 setDoing(path, {});
                  return;
+             }
              const QString error = reply.errorName();
              const QString message = reply.errorMessage();
              qCDebug(lcSettings).noquote() << "bluetooth: BlueZ did not connect" << path << error << message;
+             if (afterPairing && !again && BluetoothLogic::linkDropped(message)) {
+                 QTimer::singleShot(reconnectDelay, this, [this, path, generation] {
+                     if (generation != m_generation)
+                         return;
+                     // It may have been forgotten, or have connected by itself.
+                     if (m_devices.contains(path) && !deviceAt(path).connected)
+                         connectTo(path, true, true);
+                     else
+                         setDoing(path, {});
+                 });
+                 return;
+             }
+             setDoing(path, {});
              // A phone, say, is paired for what it will do later; a keyboard
              // may be connecting by itself.
              if (afterPairing

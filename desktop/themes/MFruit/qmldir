@@ -1,6 +1,7 @@
 module MFruit
 singleton Theme 1.0 Theme.qml
 Colors 1.0 Colors.qml
+AccentColors 1.0 AccentColors.qml
 TypeScale 1.0 TypeScale.qml
 TextStyle 1.0 TextStyle.qml
 Spacing 1.0 Spacing.qml

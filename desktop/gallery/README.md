@@ -28,6 +28,7 @@ Options, after `--` when run with `qml` ([mfruit-gallery(1)](mfruit-gallery.1)):
 | Option | Does |
 |---|---|
 | `--scheme light` or `dark` | Start in this scheme instead of the system's |
+| `--accent NAME` | Start with this accent colour (blue, teal, green, yellow, orange, red, pink, purple or slate) instead of orange |
 | `--reduce-motion` | Start with Reduce Motion on |
 | `--section NAME` | Start at a section |
 | `--fps` | Show the frame rate |

@@ -62,6 +62,8 @@ Window {
             Theme.colorScheme = Qt.ColorScheme.Light;
         else if (args.scheme === "dark")
             Theme.colorScheme = Qt.ColorScheme.Dark;
+        if (args.accent !== "")
+            Theme.accent = args.accent;
         Theme.reduceMotion = args.reduceMotion;
         if (args.section !== "") {
             const wanted = slug(args.section);

@@ -17,6 +17,7 @@ $MFRUITOS_TEST_OUT/session/.
 """
 
 import gzip
+import hashlib
 import json
 import os
 import pwd
@@ -2373,6 +2374,119 @@ def test_settings_datetime_page(session, shell, status, system_service):
         as_person(entry, runtime, display, "gsettings", "reset", "org.gnome.desktop.interface", "clock-format")
     assert gsetting(session, "clock-format") == was_format
     assert wait_for(lambda: bool(re.search(r"[AP]M$", bar_clock(), re.I)) == was_twelve, 5), bar_clock()
+
+
+def small_package(folder, name, version):
+    """A package with nothing in it but a version."""
+    tree = folder / f"{name}-{version}"
+    (tree / "DEBIAN").mkdir(parents=True)
+    (tree / "DEBIAN" / "control").write_text(
+        f"Package: {name}\nVersion: {version}\nArchitecture: all\nMaintainer: Test <test@example.invalid>\n"
+        "Description: a package of the session test\n It has no files.\n")
+    tree.chmod(0o755)
+    deb = folder / f"{name}_{version}_all.deb"
+    run("dpkg-deb", "--root-owner-group", "--build", str(tree), str(deb), check=True)
+    return deb
+
+
+@pytest.fixture
+def package_kit(status, system_service):
+    """The real PackageKit, as root on the bus that plays the system bus, with
+    apt looking only at an archive of the test's own: it has version 2.0 of a
+    package of which 1.0 is installed. The computer's own sources and lists
+    are left alone."""
+    name = "firmware-mfruit-session-test"
+    folder = STATUS_DIR / "apt"
+    shutil.rmtree(folder, ignore_errors=True)
+    archive, lists, parts = folder / "archive", folder / "lists", folder / "sources.list.d"
+    for path in (archive, lists / "partial", parts):
+        path.mkdir(parents=True)
+    run("dpkg", "--install", str(small_package(folder, name, "1.0")), check=True)
+    deb = small_package(archive, name, "2.0")
+    control = run("dpkg-deb", "--field", str(deb), check=True).stdout.rstrip()
+    data = deb.read_bytes()
+    (archive / "Packages").write_text(f"{control}\nFilename: ./{deb.name}\nSize: {len(data)}\n"
+                                      f"SHA256: {hashlib.sha256(data).hexdigest()}\n\n")
+    (folder / "sources.list").write_text(f"deb [trusted=yes] file:{archive} ./\n")
+    config = folder / "apt.conf"
+    config.write_text(f'Dir::Etc::SourceList "{folder}/sources.list";\nDir::Etc::SourceParts "{parts}";\n'
+                      f'Dir::State::Lists "{lists}";\nAPT::Sandbox::User "root";\n')
+    rules = system_service / "polkit.json"
+    allowed = json.loads(rules.read_text())
+    allowed.update({f"org.freedesktop.packagekit.{action}": "yes"
+                    for action in ("system-update", "system-sources-refresh")})
+    rules.write_text(json.dumps(allowed))
+    # Its network monitor asks the kernel, not the stand-in NetworkManager.
+    env = dict(os.environ, DBUS_SYSTEM_BUS_ADDRESS=status.address, APT_CONFIG=str(config),
+               GIO_USE_NETWORK_MONITOR="netlink")
+    with open(OUT / "packagekit.log", "w") as log:
+        process = subprocess.Popen(["/usr/libexec/packagekitd", "--verbose", "--keep-environment"], env=env,
+                                   stdout=log, stderr=log)
+        try:
+            assert wait_for(lambda: status.bus.name_has_owner("org.freedesktop.PackageKit")), \
+                (OUT / "packagekit.log").read_text()[-4000:]
+            yield name
+        finally:
+            process.terminate()
+            process.wait(10)
+            run("dpkg", "--purge", name)
+
+
+def test_settings_software_update_page(session, status, package_kit):
+    """The Software Update page with the keyboard, against the real
+    PackageKit and apt: it finds the new version of a package, installs it,
+    and says that the computer has to restart for it, as for any firmware."""
+    entry, runtime, display = session
+    log_path = OUT / "settings-software-update.log"
+    log = open(log_path, "w")
+    note = Path(runtime) / "mfruit-settings-restart-for-updates"
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line, seconds=60):
+        assert wait_for(lambda: line in text(), seconds), \
+            (line, text()[-4000:], (OUT / "packagekit.log").read_text(errors="replace")[-4000:])
+
+    def installed():
+        return run("dpkg-query", "-W", "-f", "${Version}", package_kit).stdout
+
+    assert installed() == "1.0"
+    process = as_user(entry, runtime, ["mfruit-settings", "software-update"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime),
+                       **status.environment()}, log)
+    try:
+        wait_for_line("mfruit.settings: showing software-update")
+        wait_for_line("mfruit.settings: updates: 1 to install, 0 to remove, 0 held back")
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-software-update.png")
+        assert installed() == "1.0"
+
+        # The keyboard starts on Update Now.
+        press(session, "-k", "Return")
+        wait_for_line("mfruit.settings: updates: installed 1 exit 1")
+        assert installed() == "2.0"
+        wait_for_line("mfruit.settings: updates: SoftwareUpdates::UpToDate")
+        assert note.exists()
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-software-update-done.png")
+
+        # Restart Now is next, and asks first.
+        press(session, "-k", "Tab")
+        press(session, "-k", "Return")
+        time.sleep(1)
+        press(session, "-k", "Return")
+        asked = STATUS_DIR / "system" / "logind.jsonl"
+        assert wait_for(asked.exists), text()[-4000:]
+        assert json.loads(asked.read_text().splitlines()[-1])["method"] == "Reboot"
+
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+    finally:
+        stop(process)
+        log.close()
+        note.unlink(missing_ok=True)
 
 
 def test_shell_comes_back_with_the_screen(session, shell, app):

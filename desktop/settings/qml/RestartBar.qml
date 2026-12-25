@@ -12,8 +12,10 @@ Rectangle {
     required property SystemSettings system
     // As wide as the page's settings above it.
     property real contentWidth: width
+    // Something else that waits for a restart, in a sentence; "" for nothing.
+    property string reason: ""
     readonly property alias row: restartRow
-    readonly property bool shown: system !== null && system.restartNeeded.length > 0
+    readonly property bool shown: system !== null && (reason !== "" || system.restartNeeded.length > 0)
 
     signal asked()
 
@@ -59,7 +61,7 @@ Rectangle {
             glyph: "update"
             glyphColor: Theme.color.orange
             text: restarting ? "Restarting\u2026" : "Restart Now"
-            subtitle: bar.sentence(bar.system?.restartNeeded ?? [])
+            subtitle: bar.reason !== "" ? bar.reason : bar.sentence(bar.system?.restartNeeded ?? [])
             enabled: !restarting
             onClicked: bar.asked()
             Keys.onReturnPressed: click()

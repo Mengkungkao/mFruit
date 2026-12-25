@@ -49,6 +49,7 @@ def test_the_pages_are_the_ones_milestone_0_3_asks_for():
     assert [len(section["pages"]) for section in PAGES["sections"]] == [2, 3, 2, 2]
     items = {page["id"]: [item["id"] for item in page["items"]] for page in pages()}
     assert items["raspberry-pi"] == ["i2c", "spi", "serial", "camera", "ssh", "vnc", "boot", "autologin"]
+    assert items["software-update"] == ["check"]
     assert {"model", "memory", "version", "kernel", "temperature", "throttling"} <= set(items["about"])
     assert {"timezone"} <= set(items["datetime"]) and {"scale"} <= set(items["display"])
     assert {"output"} <= set(items["sound"]) and {"mode", "accent", "wallpaper"} <= set(items["appearance"])
@@ -126,7 +127,8 @@ def test_nothing_runs_as_root():
     # programs started. The pages change the system through D-Bus services
     # that ask polkit: NetworkManager, and mfruitos-system for the rest.
     for path in app_files():
-        text = path.read_text()
+        # What it tells the reader to type in Terminal is only text.
+        text = path.read_text().replace("\\u201Csudo dpkg --configure -a\\u201D", "")
         for word in ("sudo", "pkexec", "setuid", "QProcess", "nmcli", "wpctl", "pactl", "wlr-randr", "system(",
                      "popen"):
             assert word not in text, (path, word)
@@ -398,3 +400,22 @@ def test_enter_does_what_a_tap_does():
             if "onClicked:" in own:
                 line = text.count("\n", 0, row.start()) + 1
                 assert "Keys.onReturnPressed:" in own, f"{path.name}:{line}"
+
+
+def test_updates_go_through_packagekit():
+    # PackageKit runs apt as root, and its polkit rules decide: Settings asks
+    # on the system bus, for signed packages only.
+    source = (SETTINGS / "src" / "softwareupdates.cpp").read_text()
+    assert "flagOnlyTrusted | flagSimulate" in source
+    assert source.count('run(u"UpdatePackages"_s, {QVariant::fromValue(flagOnlyTrusted') == 2
+    control = (REPO / "packages" / "mfruitos-settings" / "debian" / "control").read_text()
+    recommends = control.split("Recommends:")[1].split("Description:")[0]
+    assert "packagekit," in recommends
+    # The tests must not see whether this computer needs a restart.
+    for name in ("tst_updates.cpp", "tst_qml.cpp"):
+        assert "MockPackageKit::isolate(" in (SETTINGS / "tests" / name).read_text(), name
+    # What search can open on the page is there to be lit up.
+    page_text = (SETTINGS / "qml" / "SoftwareUpdatePage.qml").read_text()
+    page = next(page for page in pages() if page["id"] == "software-update")
+    for item in page["items"]:
+        assert f'objectName: "item-{item["id"]}"' in page_text, item["id"]

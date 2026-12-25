@@ -26,6 +26,7 @@ FocusScope {
     readonly property alias sound: sound
     readonly property alias display: display
     readonly property alias appearance: appearance
+    readonly property alias updates: updates
     // The page on top, and whether every page is where it is going.
     property StackPage topPage: rootPage
     readonly property bool settled: leavingCount === 0 && topPage !== null && topPage.slide === 0
@@ -43,7 +44,8 @@ FocusScope {
                         : pageId === "display" ? displayComponent
                         : pageId === "appearance" ? appearanceComponent
                         : pageId === "datetime" ? dateTimeComponent
-                        : pageId === "raspberry-pi" ? raspberryPiComponent : placeholderComponent;
+                        : pageId === "raspberry-pi" ? raspberryPiComponent
+                        : pageId === "software-update" ? softwareUpdateComponent : placeholderComponent;
         const page = component.createObject(stack, {
             pageId: pageId,
             itemId: itemId,
@@ -157,6 +159,14 @@ FocusScope {
         id: appearance
     }
 
+    // The updates, for their page and how many there are in the list. An
+    // installation goes on when its page is left.
+    SoftwareUpdates {
+        id: updates
+
+        active: (view.topPage as DetailPage)?.pageId === "software-update"
+    }
+
     // Settings itself looks so at once, as the shell does.
     Binding {
         target: Theme
@@ -208,7 +218,8 @@ FocusScope {
             navigator: navigator
             animated: view.animated
             values: ({ wifi: wifi.summary, bluetooth: bluetooth.summary, sound: sound.summary,
-                       display: display.summary, appearance: appearance.summary })
+                       display: display.summary, appearance: appearance.summary,
+                       "software-update": updates.summary })
         }
     }
 
@@ -276,6 +287,16 @@ FocusScope {
 
         RaspberryPiPage {
             catalog: catalog
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
+        id: softwareUpdateComponent
+
+        SoftwareUpdatePage {
+            catalog: catalog
+            updates: updates
             onBack: navigator.back()
         }
     }

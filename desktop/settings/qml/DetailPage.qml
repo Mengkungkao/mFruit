@@ -31,6 +31,8 @@ StackPage {
     property alias overlay: overlayLayer.data
     // The computer's settings, on a page where some wait for a restart.
     property SystemSettings restartSystem: null
+    // Why the page itself wants one, in a sentence; "" when it does not.
+    property string restartReason: ""
     // For tests.
     readonly property alias restartBar: restartBar
     readonly property alias restartAlert: restartAlert
@@ -285,6 +287,7 @@ StackPage {
         anchors.bottom: parent.bottom
         contentWidth: content.width
         system: page.restartSystem
+        reason: page.restartReason
         onAsked: restartAlert.open()
     }
 

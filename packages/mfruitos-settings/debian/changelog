@@ -1,3 +1,16 @@
+mfruitos-settings (0.10) trixie; urgency=medium
+
+  * The Software Update page works: it lists the updates there are, with what
+    installing them adds and removes and how much there is to download, and
+    installs them, with how far it is. An installation goes on when Settings
+    is closed. Restart Now, after an update of the kernel, the firmware or
+    the desktop.
+  * PackageKit does it, with apt (recommends packagekit). Automatic updates
+    are off the list of settings: mFruit OS installs nothing by itself.
+  * How many updates there are, in the list of pages.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 26 Dec 2026 04:05:00 +1100
+
 mfruitos-settings (0.9) trixie; urgency=medium
 
   * The Raspberry Pi page works: I2C, SPI, the serial port and the camera; SSH

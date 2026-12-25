@@ -180,11 +180,23 @@ mfruit-settings --list             # what can be opened (no screen needed)
   - All of it through `mfruitos-system`, which runs raspi-config; what it
     cannot read is greyed out.
 
-The other pages are still **placeholders**: each shows its icon, name and
-what it is for, and lists the settings it will hold, marked "Not yet". They
-come one or two at a time (Prompt 06, task 4), through `org.mfruitos.Core1`,
-`org.mfruitos.System1` ([platform/](../../platform/README.md)) and the
-system's own services.
+- **Software Update**:
+  - Opening it looks for updates, from every archive apt knows, and lists what
+    installing them does: what is updated or added, what has to be removed,
+    and how much there is to download.
+  - **Update Now** installs all of it, with how far it is, and asks first if
+    something is removed. **Stop** is there while it downloads. It goes on
+    when Settings is closed, and is picked up again.
+  - PackageKit does it, with apt: only signed packages, and configuration
+    files that were changed here are kept. Its own rules let the person at the
+    screen install updates without a password.
+  - After an update of the kernel, the firmware or the desktop, the bar with
+    **Restart Now** comes up.
+  - The list of pages shows how many updates the daily check of
+    `mfruitos-update` found.
+
+The last page, About, is still a **placeholder**: it shows its icon, name and
+what it is for, and lists what it will hold, marked "Not yet".
 
 ## Files
 
@@ -212,6 +224,9 @@ system's own services.
 | `src/systemsettings.*` | `SystemSettings`: the computer's settings from `mfruitos-system` (`org.mfruitos.System1`), such as the Wi-Fi country, the time zone and the Raspberry Pi's interfaces, its clock, what waits for a restart, and restarting |
 | `src/timezones.*` | `TimeZones`: the places of the tz database, with their countries, the search and the time there |
 | `src/clockstate.*` | `ClockState`: whether the kernel says the clock was set from the network, and whether the computer has a clock of its own |
+| `src/softwareupdates.*` | `SoftwareUpdates`: finding updates and installing them, through PackageKit |
+| `src/packagekit.*` | `PackageKitTransaction`: one question to PackageKit or one installation, on the system bus |
+| `src/updatelogic.*` | What Software Update decides without PackageKit: names and versions, which updates want a restart, sizes, and what an error means |
 | `src/countries.*`, `src/countrylist.*` | The countries of the tz database's `iso3166.tab`, and `CountryList` for QML, with its search |
 | `qml/Main.qml` | The window |
 | `qml/SettingsView.qml` | Everything in it: the stack of pages, the keys |
@@ -235,6 +250,9 @@ system's own services.
 | `qml/DateTimePage.qml` | Date & Time, with its time zone, date and time sheets |
 | `qml/RaspberryPiPage.qml` | Raspberry Pi: the interfaces, remote access and how it starts |
 | `qml/RestartBar.qml` | The bar with Restart Now, while a change waits for a restart |
+| `qml/SoftwareUpdatePage.qml` | Software Update: what there is, installing it, and how far it is |
+| `qml/ProgressRow.qml` | A row with a bar, or a spinner while how far it is is not known |
+| `qml/InfoRow.qml` | A row that only tells something |
 | `qml/NumberColumn.qml` | A number with a button above and one below it, for a date or a time |
 | `qml/EntryField.qml` | A field for a name or a password on a sheet |
 | `org.mfruitos.Settings.desktop`, `org.mfruitos.Settings.svg` | The desktop file and the icon |
@@ -252,6 +270,8 @@ system's own services.
 | `tests/tst_clock.cpp` | `WallClock`: 12 and 24 hours in many regions, waking when the clock is set, and a time zone that is replaced |
 | `tests/tst_datetime.cpp` | The time zones and their search, `ClockState`, and setting the clock through the stand-in for `mfruitos-system` |
 | `tests/tst_system.cpp` | What waits for a restart, and restarting, through the stand-in for `mfruitos-system` |
+| `tests/tst_updatelogic.cpp` | Unit tests: `updatelogic` |
+| `tests/tst_updates.cpp` | `SoftwareUpdates` against `tests/mockpackagekit.*`, a stand-in for PackageKit that installs nothing and goes step by step as the test says |
 | `tests/tst_qml.cpp`, `tests/qml/tst_*.qml` | The window with the mouse, the keyboard and a finger, and each page that works against the same stand-ins (Qt Quick Test, off screen) |
 
 The window's Wayland app ID is `org.mfruitos.Settings`, the desktop file's
@@ -274,7 +294,8 @@ cmake --build build/settings && ctest --test-dir build/settings
 `QT_LOGGING_RULES=mfruit.settings.debug=true` logs each page shown, each
 search with what it found, what Wi-Fi sees and does (the networks in
 range by name, the network joined, each join), what Bluetooth does (how
-many devices, never a pairing code), what the sound server says (the
+many devices, never a pairing code), what PackageKit found and how an
+installation ended, what the sound server says (the
 output and input in use, and how loud), what the compositor says of each
 screen and what is chosen on Appearance (never the name of a person's
 picture), as the session and device tests read them.

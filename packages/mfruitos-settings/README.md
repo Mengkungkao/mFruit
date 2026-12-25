@@ -23,16 +23,19 @@ NetworkManager and stand-ins for `mfruitos-system` and BlueZ on a private bus,
 the Sound page against a PulseAudio of the tests' own, the Display page
 against a Wayland compositor of the tests' own and the real `kanshi`, and the
 Appearance page against GNOME's settings in memory, the Date & Time page
-against both, and the Raspberry Pi page against `mfruitos-system`'s (so the
+against both, the Raspberry Pi page against `mfruitos-system`'s, and the
+Software Update page against a stand-in for PackageKit (so the
 build needs `dbus-daemon`, `python3-dbusmock`, `pulseaudio`,
 `pulseaudio-utils` and `kanshi`, unless `nocheck`). It
 depends on `mfruitos-theme` 0.12, for the accent colours, on `tzdata` for the
 lists of Wi-Fi countries and time zones, on `qt6-svg-plugins` to show the wallpapers, and
 on the Qt Quick modules and Wayland platform it uses. It recommends
 `network-manager`, which the Wi-Fi page drives, and `mfruitos-system`, which
-sets the Wi-Fi country, the time zone, the clock, the Raspberry Pi's interfaces and how it starts (0.3), `mfruitos-greeter` 0.6, which logs in automatically, `bluez`, which the Bluetooth page drives, and
-`pipewire-pulse`, which the Sound page talks to; without them the pages say
-what is missing. It recommends `mfruitos-session` 0.10 as well, whose
+sets the Wi-Fi country, the time zone, the clock, the Raspberry Pi's
+interfaces and how it starts (0.3), `mfruitos-greeter` 0.6, which logs in
+automatically, `bluez`, which the Bluetooth page drives, `packagekit`, which
+finds and installs updates, and `pipewire-pulse`, which the Sound page talks
+to; without them the pages say what is missing. It recommends `mfruitos-session` 0.10 as well, whose
 `mfruitos-displays.service` puts the screens back at login as the Display page
 kept them; `mfruitos-shell` 0.19, which applies what the Appearance page
 chooses and writes the time as the Date & Time page says, `mfruitos-desktop-theme` 0.5, which has the wallpapers and the themes
@@ -66,3 +69,5 @@ for every accent, and `qt6-image-formats-plugins`, for WebP and TIFF pictures.
   by the network, with the status bar following.
 - `tests/device/raspberry-pi.sh`: the Raspberry Pi page on a Pi, with you at
   the screen: I2C, VNC and automatic login, and a restart from the page.
+- `tests/device/software-update.sh`: the Software Update page on a Pi, with
+  you at the screen: it installs every update there is, and restarts.

@@ -121,8 +121,7 @@
                     "summary": "Updates for mFruit OS and the apps installed with it.",
                     "keywords": ["upgrade", "apt", "packages", "updates"],
                     "items": [
-                        { "id": "check", "title": "Check for Updates", "keywords": ["upgrade", "apt"] },
-                        { "id": "automatic", "title": "Automatic Updates", "keywords": ["daily", "schedule"] }
+                        { "id": "check", "title": "Check for Updates", "keywords": ["upgrade", "apt", "install updates"] }
                     ]
                 },
                 {

@@ -6,6 +6,9 @@ cmake_minimum_required(VERSION 3.25)
 project(mfruitos-settings VERSION 0.4 LANGUAGES CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
+# The sound server's client library, for the Sound page.
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse)
 qt_standard_project_setup(REQUIRES 6.8)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -35,6 +38,8 @@ set(settings_sources
     src/rfkill.h src/rfkill.cpp
     src/bluetoothagent.h src/bluetoothagent.cpp
     src/bluetooth.h src/bluetooth.cpp
+    src/soundlogic.h src/soundlogic.cpp
+    src/sound.h src/sound.cpp
 )
 set(settings_qml
     qml/Main.qml
@@ -75,7 +80,7 @@ qt_add_qml_module(mfruitsettings
 target_include_directories(mfruitsettings PUBLIC src)
 target_compile_options(mfruitsettings PRIVATE -Wall -Wextra)
 target_compile_definitions(mfruitsettings PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING)
-target_link_libraries(mfruitsettings PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick)
+target_link_libraries(mfruitsettings PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick PRIVATE PkgConfig::PULSE)
 
 qt_add_executable(mfruit-settings src/main.cpp)
 target_compile_options(mfruit-settings PRIVATE -Wall -Wextra)
@@ -120,6 +125,15 @@ if(BUILD_TESTING)
     target_include_directories(tst_bluetooth PRIVATE tests)
     target_link_libraries(tst_bluetooth PRIVATE mfruitsettings Qt6::DBus Qt6::Test)
     add_test(NAME bluetooth COMMAND tst_bluetooth)
+    # The Sound page's own decisions.
+    qt_add_executable(tst_soundlogic tests/tst_soundlogic.cpp)
+    target_link_libraries(tst_soundlogic PRIVATE mfruitsettings Qt6::Test)
+    add_test(NAME soundlogic COMMAND tst_soundlogic)
+    # The sound against a PulseAudio of the test's own; skipped without it.
+    qt_add_executable(tst_sound tests/tst_sound.cpp tests/mocksound.h tests/mocksound.cpp)
+    target_include_directories(tst_sound PRIVATE tests)
+    target_link_libraries(tst_sound PRIVATE mfruitsettings Qt6::Test)
+    add_test(NAME sound COMMAND tst_sound)
     # The program's command line. --list needs no screen, whatever
     # QT_QPA_PLATFORM says.
     add_test(NAME list COMMAND mfruit-settings --list)

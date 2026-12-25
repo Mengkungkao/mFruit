@@ -1,4 +1,5 @@
 #include "appearancesettings.h"
+#include "logging.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -168,11 +169,13 @@ QString AppearanceSettings::ownFolder()
 
 void AppearanceSettings::setDark(bool dark)
 {
+    qCDebug(lcSettings) << "appearance: choosing" << (dark ? "dark" : "light");
     tell(m_look.setDark(dark));
 }
 
 void AppearanceSettings::setAccent(const QString &accent)
 {
+    qCDebug(lcSettings).noquote() << "appearance: choosing accent" << accent;
     tell(m_look.setAccent(accent));
 }
 
@@ -183,6 +186,7 @@ void AppearanceSettings::chooseWallpaper(const QString &id)
             continue;
         // It is chosen after a picture that is still being copied.
         m_dropped = m_busy;
+        qCDebug(lcSettings).noquote() << "appearance: choosing wallpaper" << id;
         tell(m_look.setWallpaper(choice.light, choice.dark));
         return;
     }
@@ -214,10 +218,12 @@ void AppearanceSettings::finishPicture()
     if (!kept.file.isEmpty()) {
         const QUrl copy = QUrl::fromLocalFile(kept.file);
         const bool used = !m_dropped && m_look.setWallpaper(copy, copy);
-        if (used)
+        if (used) {
+            qCDebug(lcSettings).noquote() << "appearance: choosing picture" << kept.file;
             OwnPicture::removeOthers(ownFolder(), kept.file);
-        else
+        } else {
             QFile::remove(kept.file);
+        }
         tell(used || m_dropped);
     }
     refresh();
@@ -228,8 +234,10 @@ void AppearanceSettings::finishPicture()
 
 void AppearanceSettings::tell(bool done)
 {
-    if (!done)
-        Q_EMIT failed(u"The desktop's settings did not take the change."_s);
+    if (done)
+        return;
+    qCWarning(lcSettings) << "appearance: GNOME's settings did not take it";
+    Q_EMIT failed(u"The desktop's settings did not take the change."_s);
 }
 
 void AppearanceSettings::refresh()

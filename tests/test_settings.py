@@ -103,7 +103,8 @@ def test_tests_run_in_the_build():
     for name, program in (("settings", "tst_settings"), ("wifilogic", "tst_wifilogic"), ("wifi", "tst_wifi"),
                           ("bluetoothlogic", "tst_bluetoothlogic"), ("bluetooth", "tst_bluetooth"),
                           ("soundlogic", "tst_soundlogic"), ("sound", "tst_sound"),
-                          ("displaylogic", "tst_displaylogic"), ("display", "tst_display"), ("qml", "tst_qml")):
+                          ("displaylogic", "tst_displaylogic"), ("display", "tst_display"),
+                          ("appearance", "tst_appearance"), ("qml", "tst_qml")):
         assert f"add_test(NAME {name} COMMAND {program})" in CMAKE, name
         assert (SETTINGS / "tests" / f"{program}.cpp").exists(), program
     assert "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" in CMAKE
@@ -112,6 +113,7 @@ def test_tests_run_in_the_build():
     assert (SETTINGS / "tests" / "qml" / "tst_bluetooth.qml").exists()
     assert (SETTINGS / "tests" / "qml" / "tst_sound.qml").exists()
     assert (SETTINGS / "tests" / "qml" / "tst_display.qml").exists()
+    assert (SETTINGS / "tests" / "qml" / "tst_appearance.qml").exists()
     # --list prints what can be opened, and an unknown page is an error.
     assert 'PASS_REGULAR_EXPRESSION "raspberry-pi/i2c\\tI2C"' in CMAKE
     assert "add_test(NAME unknown-page COMMAND mfruit-settings no-such-page)" in CMAKE
@@ -177,15 +179,17 @@ def test_package_builds_settings_with_cmake():
     assert "--buildsystem=cmake --sourcedirectory=settings" in rules
     assert "-DMFRUITOS_QML_IMPORT_PATH=$(CURDIR)" in rules
     assert (PACKAGE / "settings").resolve() == SETTINGS and (PACKAGE / "MFruit").resolve() == THEME
-    # The pages need what mfruitos-theme 0.10 added (the lock glyph, Sheet's
-    # doneEnabled): it depends on that version, or a later one the theme's
-    # changelog has; and on Wayland, and the tz database's countries.
+    assert (PACKAGE / "common").resolve() == REPO / "desktop" / "common"
+    # The Appearance page needs what mfruitos-theme 0.12 added (the accents):
+    # it depends on that version, or a later one the theme's changelog has;
+    # and on Wayland, the tz database's countries, the file chooser's module
+    # and what reads the wallpapers.
     changelog = (REPO / "packages" / "mfruitos-theme" / "debian" / "changelog").read_text()
     versions = re.findall(r"^mfruitos-theme \(([^)]+)\)", changelog, re.M)
     needed = re.search(r"mfruitos-theme \(>= ([^)]+)\)", binary).group(1)
-    assert needed in versions and versions.index(needed) <= versions.index("0.10"), needed
-    assert re.search(r"^\s+qt6-wayland,?$", binary, re.M)
-    assert re.search(r"^\s+tzdata,?$", binary, re.M)
+    assert needed in versions and versions.index(needed) <= versions.index("0.12"), needed
+    for need in ("qt6-wayland", "tzdata", "qml6-module-qtquick-dialogs", "qt6-svg-plugins"):
+        assert re.search(rf"^\s+{need},?$", binary, re.M), need
     # Wi-Fi needs NetworkManager and the country mfruitos-system, Bluetooth
     # BlueZ, the sound PipeWire's server for libpulse; without them the
     # pages say what is missing. The screens are put back at login by
@@ -197,11 +201,17 @@ def test_package_builds_settings_with_cmake():
     changelog = (REPO / "packages" / "mfruitos-session" / "debian" / "changelog").read_text()
     versions = re.findall(r"^mfruitos-session \(([^)]+)\)", changelog, re.M)
     assert session in versions and versions.index(session) <= versions.index("0.10"), session
+    # The shell of 0.18 is what applies the look, and mfruitos-desktop-theme
+    # 0.5 has the wallpapers and the themes for every accent.
+    for package, version in (("mfruitos-shell", "0.18"), ("mfruitos-desktop-theme", "0.5")):
+        assert f"{package} (>= {version})" in recommends, package
+        changelog = (REPO / "packages" / package / "debian" / "changelog").read_text()
+        assert f"{package} ({version})" in changelog, package
     # The D-Bus, sound and screen tests run in the build, against stand-ins,
     # and what is kept of the screens against the real kanshi.
     for build in ("dbus-daemon <!nocheck>", "python3-dbusmock <!nocheck>", "tzdata <!nocheck>", "libpulse-dev",
                   "pkgconf", "pulseaudio <!nocheck>", "pulseaudio-utils <!nocheck>", "libwayland-dev",
-                  "kanshi <!nocheck>"):
+                  "kanshi <!nocheck>", "libglib2.0-dev", "qml6-module-qtquick-dialogs", "qt6-svg-plugins <!nocheck>"):
         assert re.search(rf"^\s+{re.escape(build)},?$", source, re.M), build
 
 
@@ -296,5 +306,38 @@ def test_display_goes_through_the_compositor():
     # What search can open on the page is there to be lit up.
     page = next(page for page in pages() if page["id"] == "display")
     page_text = (SETTINGS / "qml" / "DisplayPage.qml").read_text()
+    for item in page["items"]:
+        assert f'objectName: "item-{item["id"]}"' in page_text, item["id"]
+
+
+def test_appearance_goes_through_gnomes_settings():
+    # One piece of code for the shell and Settings: they read and write the
+    # same keys, and Settings only writes what the person chooses. The
+    # themes are the shell's to apply.
+    look = (REPO / "desktop" / "common" / "desktoplook.cpp").read_text()
+    for key in ("color-scheme", "accent-color", "picture-uri", "picture-uri-dark"):
+        assert f'"{key}"' in look, key
+    for cmake in (CMAKE, (REPO / "desktop" / "shell" / "CMakeLists.txt").read_text()):
+        assert '"${common_dir}/desktoplook.cpp"' in cmake
+    code = (SETTINGS / "src" / "appearancesettings.cpp").read_text()
+    for path in app_files():
+        for word in ("setGtkTheme", "gtk-theme"):
+            assert word not in path.read_text(), (path, word)
+    # The wallpapers are where mfruitos-desktop-theme puts them.
+    assert 'u"backgrounds/mfruitos"_s' in code
+    makefile = (REPO / "packages" / "mfruitos-desktop-theme" / "Makefile").read_text()
+    assert "/backgrounds/mfruitos" in makefile
+    # The file chooser's module is loaded only when it is opened.
+    users = [path.name for path in (SETTINGS / "qml").glob("*.qml") if "import QtQuick.Dialogs" in path.read_text()]
+    assert users == ["PictureChooser.qml"]
+    page_text = (SETTINGS / "qml" / "AppearancePage.qml").read_text()
+    assert 'Qt.createComponent("MFruit.Settings", "PictureChooser")' in page_text
+    # The tests must not reach the settings of whoever runs them.
+    helper = (SETTINGS / "tests" / "mocklook.cpp").read_text()
+    assert 'qputenv("GSETTINGS_BACKEND", "memory")' in helper and 'qputenv("XDG_DATA_HOME"' in helper
+    for name in ("tst_appearance.cpp", "tst_qml.cpp"):
+        assert "MockLook::isolate(" in (SETTINGS / "tests" / name).read_text(), name
+    # What search can open on the page is there to be lit up.
+    page = next(page for page in pages() if page["id"] == "appearance")
     for item in page["items"]:
         assert f'objectName: "item-{item["id"]}"' in page_text, item["id"]

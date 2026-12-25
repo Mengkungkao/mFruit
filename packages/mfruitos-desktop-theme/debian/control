@@ -21,8 +21,9 @@ Description: mFruit OS look for labwc, GTK and Qt apps, and icons
  menus and the window switcher of the labwc compositor; GTK 3 apps, through
  a theme that puts the mFruit accent, selection and links on Adwaita; Qt
  apps, through Qt's GTK platform theme; and an icon theme with original
- folder, file and drive icons over Adwaita. Light and dark, with the colours
- of the mFruit OS design tokens.
+ folder, file and drive icons over Adwaita. Light and dark, in nine accent
+ colours, those of the mFruit OS design tokens. And five wallpapers, each
+ light and dark.
  .
  It makes them the default for GTK (GSettings: the mFruit theme and icons,
  the Adwaita pointer, Inter) and makes Inter the sans-serif font.

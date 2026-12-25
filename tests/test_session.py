@@ -181,7 +181,8 @@ def test_nothing_shows_before_the_shell():
     assert "swaybg" not in control
     # An older session would still show it, and this shell not end it.
     shell = (REPO / "packages" / "mfruitos-shell" / "debian" / "control").read_text()
-    assert "Breaks: mfruitos-session (<< 0.8)" in shell
+    breaks = re.search(r"^Breaks:(.*?)(?=^\S)", shell, re.M | re.S).group(1)
+    assert "mfruitos-session (<< 0.8)" in breaks
 
 
 def test_displays_service_puts_back_what_settings_saved():

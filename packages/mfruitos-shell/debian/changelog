@@ -1,3 +1,20 @@
+mfruitos-shell (0.18) trixie; urgency=medium
+
+  * The accent colour and the wallpaper follow GNOME's settings (GSettings:
+    accent-color, picture-uri and picture-uri-dark), as Dark Mode does,
+    whoever changes them: Settings' Appearance page, or gsettings. The dock,
+    the home screen, the panels and the terminal take the accent, and so do
+    GTK apps and labwc's title bars, with the themes of
+    mfruitos-desktop-theme 0.5.
+  * A picture for the wallpaper is decoded off the window's thread and no
+    larger than the screen, and the one before stays until it is there.
+    Without one, or with one that cannot be read, the wallpaper is the
+    gradient into the accent, as before.
+  * Over a picture the names on the home screen are white with a soft
+    shadow, and the panels' blur is a little calmer over a photo.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 23:30:00 +1100
+
 mfruitos-shell (0.17) trixie; urgency=medium
 
   * What tells the connected keyboards is built from desktop/common, which

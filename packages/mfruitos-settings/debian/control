@@ -6,6 +6,7 @@ Build-Depends: debhelper-compat (= 13),
                cmake,
                dbus-daemon <!nocheck>,
                kanshi <!nocheck>,
+               libglib2.0-dev,
                libpulse-dev,
                libwayland-dev,
                pkgconf,
@@ -14,6 +15,7 @@ Build-Depends: debhelper-compat (= 13),
                python3-dbusmock <!nocheck>,
                qml6-module-qtqml-models,
                qml6-module-qtquick,
+               qml6-module-qtquick-dialogs,
                qml6-module-qtquick-effects,
                qml6-module-qtquick-shapes,
                qml6-module-qtquick-templates,
@@ -22,6 +24,7 @@ Build-Depends: debhelper-compat (= 13),
                qt6-base-dev,
                qt6-declarative-dev,
                qt6-declarative-dev-tools,
+               qt6-svg-plugins <!nocheck>,
                tzdata <!nocheck>
 Standards-Version: 4.7.2
 Rules-Requires-Root: no
@@ -29,20 +32,26 @@ Homepage: https://github.com/Mengkungkao/mFruit
 
 Package: mfruitos-settings
 Architecture: any
-Depends: mfruitos-theme (>= 0.10),
+Depends: mfruitos-theme (>= 0.12),
          qml6-module-qtquick,
+         qml6-module-qtquick-dialogs,
          qml6-module-qtquick-shapes,
          qml6-module-qtquick-templates,
          qml6-module-qtquick-window,
+         qt6-svg-plugins,
          qt6-wayland,
          tzdata,
          ${misc:Depends},
          ${shlibs:Depends}
 Recommends: bluez,
+            gsettings-desktop-schemas,
+            mfruitos-desktop-theme (>= 0.5),
             mfruitos-session (>= 0.10),
+            mfruitos-shell (>= 0.18),
             mfruitos-system,
             network-manager,
-            pipewire-pulse
+            pipewire-pulse,
+            qt6-image-formats-plugins
 Description: mFruit OS Settings
  Settings for the mFruit OS desktop: a searchable list of pages in groups,
  drawn in QML with the MFruit design tokens. Choosing a page slides it in
@@ -63,5 +72,7 @@ Description: mFruit OS Settings
  records, and sets how loud, through the sound server (PipeWire's
  pipewire-pulse). The Display page sets each screen's resolution, refresh
  rate, scale and rotation through the compositor, and goes back by itself
- when nobody says to keep a change. The other pages are still placeholders:
- they list the settings they will hold.
+ when nobody says to keep a change. The Appearance page chooses light or
+ dark, the accent colour and the wallpaper, in GNOME's settings, which the
+ shell applies. The other pages are still placeholders: they list the
+ settings they will hold.

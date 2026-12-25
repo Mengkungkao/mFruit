@@ -102,13 +102,14 @@ def test_desktop_file_names_the_window():
 def test_tests_run_in_the_build():
     for name, program in (("settings", "tst_settings"), ("wifilogic", "tst_wifilogic"), ("wifi", "tst_wifi"),
                           ("bluetoothlogic", "tst_bluetoothlogic"), ("bluetooth", "tst_bluetooth"),
-                          ("qml", "tst_qml")):
+                          ("soundlogic", "tst_soundlogic"), ("sound", "tst_sound"), ("qml", "tst_qml")):
         assert f"add_test(NAME {name} COMMAND {program})" in CMAKE, name
         assert (SETTINGS / "tests" / f"{program}.cpp").exists(), program
     assert "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" in CMAKE
     assert (SETTINGS / "tests" / "qml" / "tst_settings.qml").exists()
     assert (SETTINGS / "tests" / "qml" / "tst_wifi.qml").exists()
     assert (SETTINGS / "tests" / "qml" / "tst_bluetooth.qml").exists()
+    assert (SETTINGS / "tests" / "qml" / "tst_sound.qml").exists()
     # --list prints what can be opened, and an unknown page is an error.
     assert 'PASS_REGULAR_EXPRESSION "raspberry-pi/i2c\\tI2C"' in CMAKE
     assert "add_test(NAME unknown-page COMMAND mfruit-settings no-such-page)" in CMAKE
@@ -125,7 +126,8 @@ def test_nothing_runs_as_root():
     # that ask polkit: NetworkManager, and mfruitos-system for the rest.
     for path in app_files():
         text = path.read_text()
-        for word in ("sudo", "pkexec", "setuid", "QProcess", "nmcli", "system(", "popen"):
+        for word in ("sudo", "pkexec", "setuid", "QProcess", "nmcli", "wpctl", "pactl", "system(",
+                     "popen"):
             assert word not in text, (path, word)
 
 
@@ -183,11 +185,14 @@ def test_package_builds_settings_with_cmake():
     assert re.search(r"^\s+qt6-wayland,?$", binary, re.M)
     assert re.search(r"^\s+tzdata,?$", binary, re.M)
     # Wi-Fi needs NetworkManager and the country mfruitos-system, Bluetooth
-    # BlueZ; without them the pages say what is missing.
+    # BlueZ, the sound PipeWire's server for libpulse; without them the
+    # pages say what is missing.
     recommends = re.search(r"^Recommends: (.*?)\n(?!\s)", binary, re.M | re.S).group(1)
-    assert {"bluez", "mfruitos-system", "network-manager"} <= {d.strip() for d in recommends.split(",")}
-    # The D-Bus tests run in the build, against stand-ins.
-    for build in ("dbus-daemon <!nocheck>", "python3-dbusmock <!nocheck>", "tzdata <!nocheck>"):
+    assert {"bluez", "mfruitos-system", "network-manager", "pipewire-pulse"} <= {d.strip()
+                                                                                 for d in recommends.split(",")}
+    # The D-Bus and sound tests run in the build, against stand-ins.
+    for build in ("dbus-daemon <!nocheck>", "python3-dbusmock <!nocheck>", "tzdata <!nocheck>", "libpulse-dev",
+                  "pkgconf", "pulseaudio <!nocheck>", "pulseaudio-utils <!nocheck>"):
         assert re.search(rf"^\s+{re.escape(build)},?$", source, re.M), build
 
 
@@ -222,3 +227,28 @@ def test_bluetooth_unblocks_the_radio_as_the_shell_does():
     # one must reach the other.
     for name in ("rfkill.h", "rfkill.cpp"):
         assert (SETTINGS / "src" / name).read_text() == (REPO / "desktop" / "shell" / "src" / name).read_text(), name
+
+
+def test_sound_goes_through_the_sound_server():
+    # libpulse, as the shell's volume: the two show the same output's.
+    code = (SETTINGS / "src" / "sound.cpp").read_text()
+    shell = (REPO / "desktop" / "shell" / "src" / "volume.cpp").read_text()
+    for text in (code, shell):
+        assert "#include <pulse/pulseaudio.h>" in text
+        # Waits for the session's sound server and never starts one.
+        assert "PA_CONTEXT_NOFAIL | PA_CONTEXT_NOAUTOSPAWN" in text
+        assert "pa_context_subscribe" in text
+    for call in ("set_default_sink", "set_default_source", "set_sink_volume_by_name", "set_sink_mute_by_name",
+                 "set_source_volume_by_name", "set_source_mute_by_name"):
+        assert f"pa_context_{call}(" in code, call
+    # The tests must not reach the sound of the computer they run on: they
+    # point libpulse nowhere before the application is made.
+    helper = (SETTINGS / "tests" / "mocksound.cpp").read_text()
+    assert 'qputenv("PULSE_SERVER", "unix:/nonexistent/mfruit-tests")' in helper
+    for name in ("tst_sound.cpp", "tst_qml.cpp"):
+        assert "MockSound::isolate();" in (SETTINGS / "tests" / name).read_text(), name
+    # What search can open on the page is there to be lit up.
+    page = next(page for page in pages() if page["id"] == "sound")
+    page_text = (SETTINGS / "qml" / "SoundPage.qml").read_text()
+    for item in page["items"]:
+        assert f'objectName: "item-{item["id"]}"' in page_text, item["id"]

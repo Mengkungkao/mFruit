@@ -17,15 +17,18 @@ The build is CMake's (`debian/rules`), so the package is
 `Architecture: any`, and it runs the tests: the catalog, search and the
 navigator in C++, the command line, `qmllint` on every QML file with no
 warning allowed, and the window driven with the keyboard, the mouse and a
-finger, off screen, and the Wi-Fi and Bluetooth pages against python-dbusmock's
-NetworkManager and stand-ins for `mfruitos-system` and BlueZ on a private bus
-(so the build needs `dbus-daemon` and `python3-dbusmock`, unless `nocheck`). It
+finger, off screen, the Wi-Fi and Bluetooth pages against python-dbusmock's
+NetworkManager and stand-ins for `mfruitos-system` and BlueZ on a private bus,
+and the Sound page against a PulseAudio of the tests' own (so the build needs
+`dbus-daemon`, `python3-dbusmock`, `pulseaudio` and `pulseaudio-utils`, unless
+`nocheck`). It
 depends on `mfruitos-theme` 0.10, for the glyphs of its pages and the
 sheets' greyed-out Done, on `tzdata` for the list of Wi-Fi countries, and
 on the Qt Quick modules and Wayland platform it uses. It recommends
 `network-manager`, which the Wi-Fi page drives, and `mfruitos-system`, which
-sets the Wi-Fi country, and `bluez`, which the Bluetooth page drives; without
-them the pages say what is missing.
+sets the Wi-Fi country, `bluez`, which the Bluetooth page drives, and
+`pipewire-pulse`, which the Sound page talks to; without them the pages say
+what is missing.
 
 ## Tests
 
@@ -41,3 +44,5 @@ them the pages say what is missing.
 - `tests/device/bluetooth.sh`: the Bluetooth page on a Pi, with you at the
   screen: Bluetooth off and on, pairing a real keyboard, disconnecting,
   connecting and forgetting it, and sound on Bluetooth headphones.
+- `tests/device/sound.sh`: the Sound page on a Pi, with you at the screen:
+  choosing an output and hearing it there, the volume and muting.

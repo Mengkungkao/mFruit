@@ -243,9 +243,9 @@ void TestDisplay::goesBackByItself()
     QTRY_VERIFY_WITH_TIMEOUT(!display.asking(), 3000);
     QTRY_COMPARE(m_server.state(hdmi1), u"1920x1080@60000 at 0,0 scale 1 transform 0"_s);
     QCOMPARE(m_server.saved(), QString());
-    // And another can be tried.
-    display.choose(hdmi1, u"rotation"_s, u"2"_s);
-    QTRY_VERIFY(display.asking());
+    // And another can be tried, once the compositor has answered: the screen
+    // is back a moment before that, and a choice made meanwhile is left out.
+    QTRY_VERIFY((display.choose(hdmi1, u"rotation"_s, u"2"_s), display.asking()));
 }
 
 void TestDisplay::goesBackWhenAsked()
@@ -320,6 +320,8 @@ void TestDisplay::outdatedIsAskedAgain()
     m_server.outdate(2);
     display.choose(hdmi1, u"scale"_s, u"1.5"_s);
     QTRY_COMPARE(m_server.state(hdmi1), u"1920x1080@60000 at 0,0 scale 1.5 transform 0"_s);
+    // Saved, so the compositor's answer has come.
+    QTRY_VERIFY(m_server.saved().contains(u" scale 1.5 "_s));
     // Always too late: it gives up, and says so.
     m_server.outdate(1000);
     display.choose(hdmi1, u"scale"_s, u"2"_s);

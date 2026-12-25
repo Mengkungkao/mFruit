@@ -131,7 +131,8 @@ def test_packages_are_installed():
 def test_session_files():
     files = files_of("mfruitos-session")
     for path in ("/usr/bin/mfruitos-session", "/usr/share/wayland-sessions/mfruitos.desktop",
-                 "/usr/lib/systemd/user/mfruitos-session.target", "/usr/lib/systemd/system/mfruitos-preload.service",
+                 "/usr/lib/systemd/user/mfruitos-session.target", "/usr/lib/systemd/user/mfruitos-displays.service",
+                 "/usr/lib/systemd/system/mfruitos-preload.service",
                  "/usr/libexec/mfruitos-session/preload",
                  "/usr/share/man/man1/mfruitos-session.1.gz",
                  *(f"/etc/xdg/labwc/{name}" for name in ("rc.xml", "menu.xml", "environment", "autostart",
@@ -218,7 +219,8 @@ def test_user_units_load(person):
     entry, runtime = person
     user = run("runuser", "-u", entry.pw_name, "--", "env", f"XDG_RUNTIME_DIR={runtime}", f"HOME={entry.pw_dir}",
                "systemd-analyze", "--user", "verify", "--man=no", "/usr/lib/systemd/user/mfruitos-session.target",
-               "/usr/lib/systemd/user/mfruit-shell.service", check=False)
+               "/usr/lib/systemd/user/mfruit-shell.service", "/usr/lib/systemd/user/mfruitos-displays.service",
+               check=False)
     assert user.returncode == 0, user.stdout + user.stderr
 
 
@@ -1401,6 +1403,7 @@ def wlr_randr(session, *args):
     entry, runtime, display = session
     done = as_person(entry, runtime, display, "wlr-randr", *args)
     assert done.returncode == 0, done.stdout + done.stderr
+    return done.stdout
 
 
 def icon_probe(session):
@@ -1868,6 +1871,108 @@ def test_settings_sound_page(session, shell, status):
         pactl(entry, runtime, "set-sink-volume", "null", volume)
         pactl(entry, runtime, "set-sink-mute", "null", "1" if muted else "0")
 
+
+def test_settings_display_page(session, shell, status):
+    """The Display page against labwc, on the session's screen, with the
+    keyboard: a scale is set and kept at once; a rotation goes back by itself
+    when nobody answers, and is kept when somebody does; and what was kept is
+    put back by kanshi, as mfruitos-displays.service runs it at login."""
+    entry, runtime, display = session
+    kept = Path(entry.pw_dir) / ".config" / "mfruitos" / "displays.conf"
+    assert not kept.exists()
+    log_path = OUT / "settings-display.log"
+    log = open(log_path, "w")
+    process = as_user(entry, runtime, ["mfruit-settings", "display"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime),
+                       **status.environment()}, log)
+    kanshi = kanshi_log = None
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line, times=1, seconds=15):
+        assert wait_for(lambda: text().count(line) >= times, seconds), (line, times, text()[-4000:])
+
+    def screen():
+        """The screen's scale and rotation, as labwc says."""
+        said = wlr_randr(session)
+        return (float(re.search(r"Scale: ([\d.]+)", said).group(1)),
+                re.search(r"Transform: (\S+)", said).group(1))
+
+    def choose_the_next():
+        """Opens the row the keyboard is on and takes the choice after the
+        one in use."""
+        for key in ("Return", "Down", "Return"):
+            press(session, "-k", key)
+            time.sleep(0.6)
+
+    try:
+        assert screen() == (1.0, "normal")
+        wait_for_line("mfruit.settings: showing display")
+        wait_for_line("mfruit.settings: display: HEADLESS-1 1280 × 720 ")
+        time.sleep(1.5)
+        # The one resolution and rate of this screen leave nothing to choose:
+        # the keyboard is on the scale.
+        choose_the_next()
+        wait_for_line("mfruit.settings: display: scale of HEADLESS-1 to 1.25")
+        wait_for_line(f"mfruit.settings: display: saved in {kept}")
+        assert screen() == (1.25, "normal")
+        assert "asking" not in text()
+        first = kept.read_text()
+        assert "scale 1.25" in first and "HEADLESS-1" in first, first
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-display.png")
+
+        # The rotation, with nobody to answer.
+        press(session, "-k", "Tab")
+        choose_the_next()
+        wait_for_line("mfruit.settings: display: asking about rotation")
+        assert screen() == (1.25, "90")
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-display-asking.png")
+        assert kept.read_text() == first
+        wait_for_line("mfruit.settings: display: back to how it was", seconds=30)
+        assert screen() == (1.25, "normal") and kept.read_text() == first
+
+        # Once more, and kept.
+        time.sleep(1)
+        choose_the_next()
+        wait_for_line("mfruit.settings: display: asking about rotation", 2)
+        time.sleep(1.5)
+        press(session, "-k", "Return")
+        wait_for_line("mfruit.settings: display: kept")
+        wait_for_line("mfruit.settings: display: saved in", 2)
+        second = kept.read_text()
+        assert "scale 1.25" in second and "transform 90" in second, second
+        assert process.poll() is None, text()[-4000:]
+        # Closed, it leaves what was kept.
+        stop(process)
+        assert screen() == (1.25, "90")
+        # Nothing went wrong in QML on the way.
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+
+        # The next login: the screen as labwc has it by itself, then kanshi.
+        wlr_randr(session, "--output", "HEADLESS-1", "--scale", "1", "--transform", "normal")
+        assert screen() == (1.0, "normal")
+        kanshi_log = open(OUT / "kanshi.log", "w")
+        kanshi = as_user(entry, runtime, ["kanshi", "--config", str(kept)], {"WAYLAND_DISPLAY": display}, kanshi_log)
+        assert wait_for(lambda: screen() == (1.25, "90"), 10), \
+            (screen(), second, (OUT / "kanshi.log").read_text(errors="replace")[-2000:])
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-display-restored.png")
+        assert shell[0].poll() is None
+    finally:
+        # The screen is every test's: it is put back as it was found.
+        for started in (process, kanshi):
+            if started:
+                stop(started)
+        log.close()
+        if kanshi_log:
+            kanshi_log.close()
+        kept.unlink(missing_ok=True)
+        wlr_randr(session, "--output", "HEADLESS-1", "--scale", "1", "--transform", "normal")
+        time.sleep(2)
 
 
 def test_shell_comes_back_with_the_screen(session, shell, app):

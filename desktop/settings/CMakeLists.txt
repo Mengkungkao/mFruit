@@ -3,12 +3,16 @@
 # links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
 # Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-settings VERSION 0.5 LANGUAGES CXX)
+project(mfruitos-settings VERSION 0.6 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 # The sound server's client library, for the Sound page.
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse)
+# The compositor's, for the Display page, and its scanner, which makes C code
+# of a protocol.
+pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
+pkg_get_variable(WAYLAND_SCANNER wayland-scanner wayland_scanner)
 qt_standard_project_setup(REQUIRES 6.8)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -40,6 +44,8 @@ set(settings_sources
     src/bluetooth.h src/bluetooth.cpp
     src/soundlogic.h src/soundlogic.cpp
     src/sound.h src/sound.cpp
+    src/displaylogic.h src/displaylogic.cpp
+    src/displaysettings.h src/displaysettings.cpp
 )
 set(settings_qml
     qml/Main.qml
@@ -56,6 +62,8 @@ set(settings_qml
     qml/DeviceRow.qml
     qml/SoundPage.qml
     qml/SliderRow.qml
+    qml/DisplayPage.qml
+    qml/ChoiceSheet.qml
 )
 # The QML files sit at the module's top, not in qml/.
 foreach(file ${settings_qml})
@@ -63,6 +71,27 @@ foreach(file ${settings_qml})
     set_source_files_properties("${file}" PROPERTIES QT_RESOURCE_ALIAS "${name}")
 endforeach()
 set_source_files_properties(pages.json PROPERTIES QT_RESOURCE_ALIAS pages.json)
+
+# wlr-output-management, with which the compositor sets the screens: a header
+# for the client (and one for the tests' compositor), and what both share.
+set(protocol wlr-output-management-unstable-v1)
+set(protocol_xml "${CMAKE_CURRENT_SOURCE_DIR}/protocols/${protocol}.xml")
+foreach(part "client-header;client-protocol.h" "server-header;server-protocol.h" "private-code;protocol.c")
+    list(GET part 0 what)
+    list(GET part 1 suffix)
+    add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/protocols/${protocol}-${suffix}"
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/protocols"
+        COMMAND "${WAYLAND_SCANNER}" ${what} "${protocol_xml}"
+            "${CMAKE_CURRENT_BINARY_DIR}/protocols/${protocol}-${suffix}"
+        DEPENDS "${protocol_xml}"
+        VERBATIM)
+endforeach()
+add_library(outputprotocol STATIC
+    "${CMAKE_CURRENT_BINARY_DIR}/protocols/${protocol}-protocol.c"
+    "${CMAKE_CURRENT_BINARY_DIR}/protocols/${protocol}-client-protocol.h"
+    "${CMAKE_CURRENT_BINARY_DIR}/protocols/${protocol}-server-protocol.h")
+target_include_directories(outputprotocol PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/protocols")
+target_link_libraries(outputprotocol PUBLIC PkgConfig::WAYLAND_CLIENT)
 
 # The module, as a static library that the program and the tests link.
 qt_add_library(mfruitsettings STATIC)
@@ -82,7 +111,8 @@ qt_add_qml_module(mfruitsettings
 target_include_directories(mfruitsettings PUBLIC src)
 target_compile_options(mfruitsettings PRIVATE -Wall -Wextra)
 target_compile_definitions(mfruitsettings PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING)
-target_link_libraries(mfruitsettings PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick PRIVATE PkgConfig::PULSE)
+target_link_libraries(mfruitsettings PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick
+    PRIVATE PkgConfig::PULSE outputprotocol)
 
 qt_add_executable(mfruit-settings src/main.cpp)
 target_compile_options(mfruit-settings PRIVATE -Wall -Wextra)
@@ -136,6 +166,18 @@ if(BUILD_TESTING)
     target_include_directories(tst_sound PRIVATE tests)
     target_link_libraries(tst_sound PRIVATE mfruitsettings Qt6::Test)
     add_test(NAME sound COMMAND tst_sound)
+    # The Display page's own decisions.
+    qt_add_executable(tst_displaylogic tests/tst_displaylogic.cpp)
+    target_link_libraries(tst_displaylogic PRIVATE mfruitsettings Qt6::Test)
+    add_test(NAME displaylogic COMMAND tst_displaylogic)
+    # The screens against a compositor of the test's own, and kanshi, which
+    # puts them back at login; that part is skipped without it.
+    pkg_check_modules(WAYLAND_SERVER REQUIRED IMPORTED_TARGET wayland-server)
+    qt_add_executable(tst_display tests/tst_display.cpp tests/mockscreens.h tests/mockscreens.cpp)
+    target_include_directories(tst_display PRIVATE tests)
+    target_link_libraries(tst_display PRIVATE mfruitsettings outputprotocol PkgConfig::WAYLAND_SERVER Qt6::DBus
+        Qt6::Test)
+    add_test(NAME display COMMAND tst_display)
     # The program's command line. --list needs no screen, whatever
     # QT_QPA_PLATFORM says.
     add_test(NAME list COMMAND mfruit-settings --list)
@@ -155,10 +197,11 @@ if(MFRUITOS_QML_IMPORT_PATH)
     if(BUILD_TESTING)
         find_package(Qt6 6.8 REQUIRED COMPONENTS QuickTest)
         qt_add_executable(tst_qml tests/tst_qml.cpp tests/mockbus.h tests/mockbus.cpp
-            tests/mockbluez.h tests/mockbluez.cpp tests/mocksound.h tests/mocksound.cpp)
+            tests/mockbluez.h tests/mockbluez.cpp tests/mocksound.h tests/mocksound.cpp
+            tests/mockscreens.h tests/mockscreens.cpp)
         target_include_directories(tst_qml PRIVATE tests)
-        target_link_libraries(tst_qml PRIVATE mfruitsettings mfruitsettingsplugin Qt6::Core Qt6::DBus Qt6::Qml
-            Qt6::QuickTest)
+        target_link_libraries(tst_qml PRIVATE mfruitsettings mfruitsettingsplugin outputprotocol
+            PkgConfig::WAYLAND_SERVER Qt6::Core Qt6::DBus Qt6::Qml Qt6::QuickTest)
         target_compile_definitions(tst_qml PRIVATE
             QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/qml")
         add_test(NAME qml COMMAND tst_qml)

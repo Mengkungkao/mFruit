@@ -9,6 +9,8 @@
 # makes app-squeekboard@autostart.service from that file. labwc's autostart
 # runs no XDG autostart files, so the unit is asked for here by name: with
 # no file there is no unit, and nothing starts.
+#
+# The screens as Settings set them: mfruitos-displays.service.
 [Unit]
 Description=mFruit OS desktop session
 Documentation=man:mfruitos-session(1)
@@ -17,3 +19,4 @@ Wants=graphical-session-pre.target
 After=graphical-session-pre.target
 Wants=mfruit-shell.service
 Wants=app-squeekboard@autostart.service
+Wants=mfruitos-displays.service

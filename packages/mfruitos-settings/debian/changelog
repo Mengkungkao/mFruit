@@ -1,3 +1,20 @@
+mfruitos-settings (0.6) trixie; urgency=medium
+
+  * The Display page works: each screen's resolution, refresh rate, scale and
+    rotation, from what the screen says it can show, with the scales that
+    leave room for the desktop. After a change of resolution, refresh rate or
+    rotation it asks whether to keep it, and with no answer in 20 seconds, or
+    with Settings closed, the screen goes back to how it was.
+  * It goes through the compositor (wlr-output-management), and what is kept
+    is in ~/.config/mfruitos/displays.conf, which mfruitos-session 0.10 gives
+    to kanshi when the session starts.
+  * The list shows the screen's resolution beside Display.
+  * Tests against a Wayland compositor of the tests' own, with screens that
+    are not there, and against the real kanshi.
+  * Recommends mfruitos-session (>= 0.10).
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 23:50:00 +1100
+
 mfruitos-settings (0.5) trixie; urgency=medium
 
   * The Sound page works: where sound plays (the headphone jack, a screen on

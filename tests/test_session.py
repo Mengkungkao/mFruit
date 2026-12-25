@@ -144,7 +144,7 @@ def test_session_target_binds_the_graphical_session_and_wants_the_shell():
     assert target["BindsTo"] == ["graphical-session.target"]
     assert "graphical-session-pre.target" in target["Wants"] and "graphical-session-pre.target" in target["After"]
     assert target["Wants"] == ["graphical-session-pre.target", "mfruit-shell.service",
-                               "app-squeekboard@autostart.service"]
+                               "app-squeekboard@autostart.service", "mfruitos-displays.service"]
 
 
 def test_session_target_starts_the_on_screen_keyboard_as_raspi_config_says():
@@ -182,6 +182,31 @@ def test_nothing_shows_before_the_shell():
     # An older session would still show it, and this shell not end it.
     shell = (REPO / "packages" / "mfruitos-shell" / "debian" / "control").read_text()
     assert "Breaks: mfruitos-session (<< 0.8)" in shell
+
+
+def test_displays_service_puts_back_what_settings_saved():
+    """kanshi, on the file that Settings' Display page writes: with no file it
+    does not start, and Settings reloads it, or starts it, after saving."""
+    service = unit(SESSION / "systemd" / "mfruitos-displays.service")
+    u, s = service["Unit"], service["Service"]
+    # %E is ~/.config for the user manager.
+    config = "%E/mfruitos/displays.conf"
+    assert u["ConditionPathExists"] == [config]
+    assert s["ExecStart"] == [f"/usr/bin/kanshi --config {config}"]
+    # kanshi reads its file again on SIGHUP.
+    assert s["ExecReload"] == ["/bin/kill -HUP $MAINPID"]
+    # It lives and dies with the session, and the shell starts after it.
+    assert u["PartOf"] == u["Requisite"] == u["After"] == ["graphical-session.target"]
+    assert u["Before"] == ["mfruit-shell.service"]
+    assert s["Restart"] == ["on-failure"]
+    # The same file and the same service as in Settings.
+    package = REPO / "packages" / "mfruitos-session"
+    settings = (REPO / "desktop" / "settings" / "src" / "displaysettings.cpp").read_text()
+    assert 'QStandardPaths::GenericConfigLocation) + u"/mfruitos/displays.conf"_s' in settings
+    assert 'u"mfruitos-displays.service"_s' in settings and 'u"ReloadOrRestartUnit"_s' in settings
+    assert "session/systemd/mfruitos-displays.service" in (package / "Makefile").read_text()
+    control = (package / "debian" / "control").read_text()
+    assert re.search(r"^\s+kanshi,$", control, re.M)
 
 
 def test_preload_service_stays_out_of_the_way():

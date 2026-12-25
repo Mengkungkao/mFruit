@@ -5,7 +5,9 @@ Maintainer: Mengkungkao <mengkungkao@gmail.com>
 Build-Depends: debhelper-compat (= 13),
                cmake,
                dbus-daemon <!nocheck>,
+               kanshi <!nocheck>,
                libpulse-dev,
+               libwayland-dev,
                pkgconf,
                pulseaudio <!nocheck>,
                pulseaudio-utils <!nocheck>,
@@ -37,6 +39,7 @@ Depends: mfruitos-theme (>= 0.10),
          ${misc:Depends},
          ${shlibs:Depends}
 Recommends: bluez,
+            mfruitos-session (>= 0.10),
             mfruitos-system,
             network-manager,
             pipewire-pulse
@@ -58,5 +61,7 @@ Description: mFruit OS Settings
  Bluetooth on and off and pairs, connects, disconnects and forgets devices,
  through BlueZ. The Sound page chooses where sound plays and which microphone
  records, and sets how loud, through the sound server (PipeWire's
- pipewire-pulse). The other pages are still placeholders: they list the
- settings they will hold.
+ pipewire-pulse). The Display page sets each screen's resolution, refresh
+ rate, scale and rotation through the compositor, and goes back by itself
+ when nobody says to keep a change. The other pages are still placeholders:
+ they list the settings they will hold.

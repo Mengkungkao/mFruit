@@ -2409,8 +2409,14 @@ def package_kit(status, system_service):
     deb = small_package(archive, name, "2.0")
     control = run("dpkg-deb", "--field", str(deb), check=True).stdout.rstrip()
     data = deb.read_bytes()
-    (archive / "Packages").write_text(f"{control}\nFilename: ./{deb.name}\nSize: {len(data)}\n"
-                                      f"SHA256: {hashlib.sha256(data).hexdigest()}\n\n")
+    packages = (f"{control}\nFilename: ./{deb.name}\nSize: {len(data)}\n"
+                f"SHA256: {hashlib.sha256(data).hexdigest()}\n\n").encode()
+    (archive / "Packages").write_bytes(packages)
+    # Without one, apt looks for files that are not there, and PackageKit
+    # calls the whole refresh a failure.
+    date = time.strftime("%a, %d %b %Y %H:%M:%S UTC", time.gmtime())
+    (archive / "Release").write_text(f"Origin: the session test\nDate: {date}\nSHA256:\n"
+                                     f" {hashlib.sha256(packages).hexdigest()} {len(packages)} Packages\n")
     (folder / "sources.list").write_text(f"deb [trusted=yes] file:{archive} ./\n")
     config = folder / "apt.conf"
     config.write_text(f'Dir::Etc::SourceList "{folder}/sources.list";\nDir::Etc::SourceParts "{parts}";\n'

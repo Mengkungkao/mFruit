@@ -228,8 +228,12 @@ void MockPackageKit::end(QString path, const QString &method, uint code, const Q
         return;
     }
     if (method == u"GetUpdates"_s) {
-        for (const Package &package : std::as_const(m_updates))
-            emitPackage(path, package);
+        // As the real one: how urgent an update is comes twice, the second
+        // time in the upper half of the number.
+        for (const Package &package : std::as_const(m_updates)) {
+            const uint urgency = package.info == 9 ? 0 : package.info;
+            emitPackage(path, {package.info | (urgency << 16), package.id, package.summary});
+        }
     } else if (method == u"simulate"_s) {
         for (const Package &package : std::as_const(m_updates)) {
             if (package.info != 9)

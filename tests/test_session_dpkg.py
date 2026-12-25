@@ -23,9 +23,11 @@ import pwd
 import re
 import shutil
 import signal
+import struct
 import subprocess
 import tempfile
 import time
+import zlib
 from pathlib import Path
 
 import pytest
@@ -151,8 +153,9 @@ def test_shell_files():
     for path in ("/usr/bin/mfruit-shell", "/usr/lib/systemd/user/mfruit-shell.service", "/etc/xdg/mfruitos/shell.conf",
                  "/etc/xdg/mfruitos/home.json",
                  *(f"/usr/share/mfruitos-shell/{name}.qml"
-                   for name in ("Main", "ShellWindow", "Background", "Wallpaper", "StatusBar", "Dock", "DockFront",
-                                "HomeScreen", "HomeCell", "FolderIcon", "FolderView", "Search", "SearchPanel")),
+                   for name in ("Main", "ShellWindow", "Background", "Wallpaper", "HomeLabel", "StatusBar", "Dock",
+                                "DockFront", "HomeScreen", "HomeCell", "FolderIcon", "FolderView", "Search",
+                                "SearchPanel")),
                  "/usr/share/mfruitos-shell/sizes.js",
                  "/usr/share/mfruitos-shell/terminal-light.xresources",
                  "/usr/share/mfruitos-shell/terminal-dark.xresources",
@@ -231,6 +234,18 @@ def test_gtk_defaults_come_from_gsettings():
     assert get("org.gnome.desktop.interface", "icon-theme") == "'mFruit'"
     assert get("org.gnome.desktop.interface", "cursor-theme") == "'Adwaita'"
     assert get("org.gnome.desktop.interface", "font-name") == "'Inter 11'"
+    # What Settings' Appearance page starts from: the orange accent, and no
+    # picture, for the shell's gradient.
+    assert get("org.gnome.desktop.interface", "accent-color") == "'orange'"
+    assert get("org.gnome.desktop.background", "picture-uri") == "''"
+    assert get("org.gnome.desktop.background", "picture-uri-dark") == "''"
+
+
+def test_wallpapers_are_installed():
+    folder = Path("/usr/share/backgrounds/mfruitos")
+    names = {path.name for path in folder.iterdir()}
+    assert names == {f"{name}-{scheme}.svg" for name in ("citrus", "dusk", "hills", "orchard", "stone")
+                     for scheme in ("light", "dark")}
 
 
 def test_inter_is_the_sans_serif_font():
@@ -242,7 +257,9 @@ def test_labwc_knows_every_theme_key():
     if not manual.exists():
         pytest.skip("labwc-theme(5) is not installed")
     text = gzip.decompress(manual.read_bytes()).decode().replace("\\-", "-").replace("\\&", "")
-    for theme in ("mFruit", "mFruit-Dark"):
+    themes = [path.name for path in Path("/usr/share/themes").glob("mFruit*")]
+    assert len(themes) == 18 and {"mFruit", "mFruit-Dark", "mFruit-Blue", "mFruit-Blue-Dark"} <= set(themes), themes
+    for theme in themes:
         for line in Path(f"/usr/share/themes/{theme}/labwc/themerc").read_text().splitlines():
             if line.strip() and not line.startswith("#"):
                 key = line.split(":", 1)[0]
@@ -1973,6 +1990,152 @@ def test_settings_display_page(session, shell, status):
         kept.unlink(missing_ok=True)
         wlr_randr(session, "--output", "HEADLESS-1", "--scale", "1", "--transform", "normal")
         time.sleep(2)
+
+
+def plain_png(path, width, height, colour):
+    """A picture of one colour."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    row = b"\0" + bytes(colour) * width
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+                     + chunk(b"IDAT", zlib.compress(row * height)) + chunk(b"IEND", b""))
+
+
+def test_settings_appearance_page(session, shell):
+    """The Appearance page with the keyboard, and what it changes: GNOME's
+    settings, and through the shell the GTK theme, labwc's theme and the
+    wallpaper on the screen. Dark, a blue accent, light again, a drawing, and
+    a picture of the person's own through the desktop's file chooser (GTK's),
+    of which Settings keeps a copy."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    labwc_rc = Path(entry.pw_dir) / ".config" / "labwc" / "rc.xml"
+    copies = Path(entry.pw_dir) / ".local" / "share" / "mfruitos" / "wallpapers"
+    picture = Path(entry.pw_dir) / "Green.PNG"
+    green = (30, 120, 60)
+    background = "org.gnome.desktop.background"
+    log_path = OUT / "settings-appearance.log"
+    log = open(log_path, "w")
+    mark = len(shell_log.read_text(errors="replace"))
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line, seconds=15):
+        assert wait_for(lambda: line in text(), seconds), (line, text()[-4000:], since(shell_log, mark)[-3000:])
+
+    def key(*names):
+        for name in names:
+            press(session, *(("-M", "shift", "-k", "Tab", "-m", "shift") if name == "Backtab" else ("-k", name)))
+            time.sleep(0.15)
+
+    def look():
+        """Light or dark, the accent, GTK's theme and labwc's."""
+        rc = re.search(r"<name>(mFruit[^<]*)</name>", labwc_rc.read_text()) if labwc_rc.exists() else None
+        return (gsetting(session, "color-scheme").strip("'"), gsetting(session, "accent-color").strip("'"),
+                gsetting(session, "gtk-theme").strip("'"), rc.group(1) if rc else "mFruit")
+
+    def wallpaper(name):
+        """The screen with every window out of the way (Super+D), and back."""
+        press(session, "-M", "logo", "-k", "d", "-m", "logo")
+        time.sleep(1.5)
+        width, height, rows = grim(runtime, display, OUT / f"wallpaper-{name}.png")
+        back = len(shell_log.read_text(errors="replace"))
+        press(session, "-M", "logo", "-k", "d", "-m", "logo")
+        if process.poll() is None:
+            # Settings has the keyboard again.
+            assert wait_for(lambda: re.search(r"dock: .*org\.mfruitos\.Settings\.desktop \[running 1 window\(s\) active",
+                                              since(shell_log, back)), 10), since(shell_log, back)[-3000:]
+        time.sleep(1)
+        # At the left edge, clear of the home screen's icons.
+        return rows[height // 2][4]
+
+    as_found = ("default", "orange", "mFruit", "mFruit")
+    assert look() == as_found and gsetting(session, "picture-uri", background) == "''"
+    assert not copies.exists()
+    plain_png(picture, 1600, 1200, green)
+    os.chown(picture, entry.pw_uid, entry.pw_gid)
+    process = as_user(entry, runtime, ["mfruit-settings", "appearance"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_QPA_PLATFORMTHEME": "gtk3", "QT_LOGGING_RULES": "mfruit.settings.debug=true",
+                       **session_bus_environment(runtime)}, log)
+    try:
+        wait_for_line("mfruit.settings: showing appearance")
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-appearance.png")
+        found = wallpaper("as-found")
+
+        # Dark, on the first group, where the keyboard starts.
+        key("Right", "space")
+        wait_for_line("mfruit.settings: appearance: choosing dark")
+        assert wait_for(lambda: look() == ("prefer-dark", "orange", "mFruit-Dark", "mFruit-Dark"), 5), look()
+        # The accent: from orange four to the left.
+        key("Tab", "Left", "Left", "Left", "Left", "Return")
+        wait_for_line("mfruit.settings: appearance: choosing accent blue")
+        assert wait_for(lambda: look() == ("prefer-dark", "blue", "mFruit-Blue-Dark", "mFruit-Blue-Dark"), 5), look()
+        assert "appearance: accent blue" in since(shell_log, mark)
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-appearance-dark-blue.png")
+        key("Backtab", "Left", "space")
+        assert wait_for(lambda: look() == ("default", "blue", "mFruit-Blue", "mFruit-Blue"), 5), look()
+
+        # A drawing: Citrus is the first after the gradient.
+        before = wallpaper("accent-blue")
+        key("Tab", "Tab", "Right", "Return")
+        wait_for_line("mfruit.settings: appearance: choosing wallpaper citrus")
+        folder = "file:///usr/share/backgrounds/mfruitos"
+        assert wait_for(lambda: gsetting(session, "picture-uri", background) == f"'{folder}/citrus-light.svg'", 5)
+        assert gsetting(session, "picture-uri-dark", background) == f"'{folder}/citrus-dark.svg'"
+        wait_in_log(shell_log, mark, "appearance: wallpaper /usr/share/backgrounds/mfruitos/citrus-light.svg")
+        time.sleep(1)
+        citrus = wallpaper("citrus")
+        # Its warm sky (#ffe9cf to #ffd3a1), where the gradient was bluish.
+        assert citrus[0] > 235 and citrus[0] - citrus[2] > 35, (before, citrus)
+        assert before[2] >= before[0], (before, citrus)
+
+        # One's own picture, through GTK's file chooser: "/" opens its field
+        # for a name.
+        key("Tab", "Return")
+        time.sleep(3)
+        grim(runtime, display, OUT / "settings-appearance-chooser.png")
+        press(session, "/")
+        time.sleep(1)
+        press(session, str(picture)[1:])
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-appearance-chooser-named.png")
+        key("Return")
+        wait_for_line(f"mfruit.settings: appearance: choosing picture {copies}/picture-", 20)
+        [copy] = list(copies.iterdir())
+        assert copy.suffix == ".jpg" and copy.stat().st_uid == entry.pw_uid, copy
+        assert wait_for(lambda: gsetting(session, "picture-uri", background) == f"'file://{copy}'", 5)
+        assert gsetting(session, "picture-uri-dark", background) == f"'file://{copy}'"
+        # It stays when the original is gone.
+        picture.unlink()
+        wait_in_log(shell_log, mark, f"appearance: wallpaper {copy}")
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-appearance-picture.png")
+        own = wallpaper("picture")
+        assert close_to(own, green, 12), own
+        assert process.poll() is None, text()[-4000:]
+        # Nothing went wrong in QML on the way, here or in the shell.
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+        assert not re.search(r"\.qml:\d+", since(shell_log, mark)), since(shell_log, mark)[-4000:]
+        labwc = (OUT / "labwc.log").read_text(errors="replace")
+        assert not re.search(r"rc\.xml.*(error|invalid|unknown)", labwc, re.I), labwc[-3000:]
+    finally:
+        # The look is every test's: it is put back as it was found.
+        stop(process)
+        log.close()
+        picture.unlink(missing_ok=True)
+        for schema, name in (("org.gnome.desktop.interface", "color-scheme"),
+                             ("org.gnome.desktop.interface", "accent-color"),
+                             (background, "picture-uri"), (background, "picture-uri-dark")):
+            as_person(entry, runtime, display, "gsettings", "reset", schema, name)
+        wait_for(lambda: look() == as_found, 10)
+        shutil.rmtree(copies, ignore_errors=True)
+    assert look() == as_found and gsetting(session, "picture-uri", background) == "''"
+    time.sleep(1)
+    assert close_to(wallpaper("put-back"), found, 2) and shell[0].poll() is None
 
 
 def test_shell_comes_back_with_the_screen(session, shell, app):

@@ -868,6 +868,14 @@ def press(session, *argv):
     assert done.returncode == 0, done.stderr
 
 
+def press_return_in_gtk(session):
+    """Return, for a GTK window. On Wayland GTK 3 finds no binding for the
+    last key of a keyboard (gdkkeys-wayland.c: keycode < max_keycode), and
+    wtype brings one with only the keys it presses. So Shift comes after it,
+    which does nothing. Real keyboards end far beyond Return."""
+    press(session, "-k", "Return", "-k", "Shift_L")
+
+
 def call_shell(session, method):
     """What labwc's keybinds run."""
     entry, runtime, display = session
@@ -2103,7 +2111,7 @@ def test_settings_appearance_page(session, shell):
         press(session, str(picture)[1:])
         time.sleep(1)
         grim(runtime, display, OUT / "settings-appearance-chooser-named.png")
-        key("Return")
+        press_return_in_gtk(session)
         wait_for_line(f"mfruit.settings: appearance: choosing picture {copies}/picture-", 20)
         [copy] = list(copies.iterdir())
         assert copy.suffix == ".jpg" and copy.stat().st_uid == entry.pw_uid, copy

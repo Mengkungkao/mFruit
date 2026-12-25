@@ -156,7 +156,7 @@ DetailPage {
 
         title: "Sound"
         buttons: [{ text: "OK", role: "default" }]
-        onClicked: page.forceActiveFocus()
+        onClicked: page.giveBackKeyboard()
         Keys.onEscapePressed: choose(0)
     }
 }

@@ -14,6 +14,7 @@ mfruitos-settings (0.7) trixie; urgency=medium
   * The list shows Light or Dark beside Appearance.
   * On every page, what the keyboard goes to scrolls into view.
   * Tests against GNOME's settings in memory and folders of the tests' own.
+  * Sound: after a message the keyboard goes back to where it was.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Fri, 25 Dec 2026 23:55:00 +1100
 

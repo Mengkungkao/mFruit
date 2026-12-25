@@ -217,6 +217,21 @@ Item {
             tryCompare(find("choosePicture"), "enabled", true);
         }
 
+        // After a message the keyboard is where it was.
+        function test_keyboard_after_a_message_data() {
+            return [{ tag: "choosePicture" }, { tag: "accent-red" }, { tag: "mode-dark" }];
+        }
+
+        function test_keyboard_after_a_message(data) {
+            const page = startPage();
+            find(data.tag).forceActiveFocus();
+            view.appearance.choosePicture(mockLook.picture("text.png"));
+            tryVerify(() => page.messageAlert.opened);
+            keyClick(Qt.Key_Return);
+            tryVerify(() => !page.messageAlert.visible);
+            verify(find(data.tag).activeFocus);
+        }
+
         function test_keyboard() {
             startPage();
             // It starts at light or dark, on the one in use; the arrow keys

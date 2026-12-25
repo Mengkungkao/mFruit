@@ -1,0 +1,253 @@
+// The Display page with the mouse and the keyboard, against the tests' own
+// compositor (mockScreens of tst_qml.cpp): the resolution in the list, the
+// screens and their settings, choosing one, and the question whether to keep
+// it, answered, left alone and walked away from.
+import QtQuick
+import QtTest
+import MFruit
+import MFruit.Settings
+
+Item {
+    id: root
+
+    width: 760
+    height: 900
+
+    Component {
+        id: settings
+
+        SettingsView {
+            anchors.fill: parent
+            focus: true
+        }
+    }
+
+    TestCase {
+        name: "Display"
+        when: windowShown
+
+        property SettingsView view: null
+
+        function find(name, parent) {
+            const found = findChild(parent ?? view, name);
+            verify(found !== null, "no " + name);
+            return found;
+        }
+
+        // Settings, opened at path.
+        function start(path) {
+            view = createTemporaryObject(settings, root, { startPath: path });
+            verify(view !== null);
+            tryCompare(view, "settled", true);
+            return view.topPage;
+        }
+
+        function plugDell() {
+            mockScreens.plug("HDMI-A-1", "Dell Inc.|DELL U2415|7MT0",
+                             ["1920x1080@60000", "1920x1200@59950!", "1920x1080@50000", "1280x720@60000"]);
+        }
+
+        // The page with one screen, or two.
+        function startWithScreens(two) {
+            plugDell();
+            if (two)
+                mockScreens.plug("HDMI-A-2", "", ["1280x1024@60020!"]);
+            const page = start("display");
+            tryCompare(view.display.screens, "count", two ? 2 : 1);
+            tryVerify(() => findChild(page, "screen-HDMI-A-1") !== null);
+            // The rows can be tapped once each screen has its place.
+            const first = find("screen-HDMI-A-1");
+            tryVerify(() => first.height > row("rotation").y && row("rotation").y > 0);
+            if (two)
+                tryVerify(() => find("screen-HDMI-A-2").y > first.y + first.height);
+            return page;
+        }
+
+        function row(setting, screen) {
+            return find("item-" + setting, find("screen-" + (screen ?? "HDMI-A-1")));
+        }
+
+        // Opens a setting's sheet and gives its choices, by their text.
+        function open(setting) {
+            const sheet = find("choiceSheet");
+            // The one before has gone, and takes no more taps.
+            tryCompare(sheet, "visible", false);
+            mouseClick(row(setting));
+            tryCompare(sheet, "opened", true);
+            const list = find("choiceList");
+            tryVerify(() => list.count > 0);
+            // A tap counts where the sheet comes to rest.
+            tryVerify(() => Math.abs(sheet.panel.y - sheet.panel.restY) < 0.5);
+            list.forceLayout();
+            return list;
+        }
+
+        function texts(list) {
+            const all = [];
+            for (let i = 0; i < list.count; ++i)
+                all.push(list.model[i].text + (list.model[i].current ? " *" : ""));
+            return all.join(", ");
+        }
+
+        function choose(setting, text) {
+            const list = open(setting);
+            const index = list.model.findIndex(choice => choice.text === text);
+            verify(index >= 0, text);
+            list.positionViewAtIndex(index, ListView.Contain);
+            mouseClick(list.itemAtIndex(index));
+            tryCompare(find("choiceSheet"), "opened", false);
+        }
+
+        function init() {
+            Theme.reduceMotion = true;
+            mockScreens.reset();
+        }
+
+        function cleanup() {
+            Theme.reduceMotion = false;
+            compare(mockScreens.mistakes(), "");
+        }
+
+        function test_in_the_list_and_on_the_page() {
+            plugDell();
+            start("");
+            tryCompare(find("page-display"), "value", "1920 \u00d7 1080");
+            mouseClick(find("page-display"));
+            tryCompare(view, "settled", true);
+            tryVerify(() => findChild(view.topPage, "screen-HDMI-A-1") !== null);
+            compare(find("screen-HDMI-A-1").header, "DELL U2415");
+            compare(row("resolution").value, "1920 \u00d7 1080");
+            compare(row("refresh").value, "60 Hz");
+            compare(row("scale").value, "100%");
+            compare(row("rotation").value, "Standard");
+            verify(!find("noScreen").visible);
+        }
+
+        function test_two_screens() {
+            startWithScreens(true);
+            compare(find("page-display").value, "2 screens");
+            compare(find("screen-HDMI-A-2").header, "HDMI 2");
+            compare(row("resolution", "HDMI-A-2").value, "1280 \u00d7 1024");
+            // Only one resolution: nothing opens, and Tab goes past it.
+            compare(row("resolution", "HDMI-A-2").accessory, ListRow.None);
+            mouseClick(row("resolution", "HDMI-A-2"));
+            verify(!find("choiceSheet").opened);
+            compare(row("scale", "HDMI-A-2").accessory, ListRow.Chevron);
+        }
+
+        function test_choose_a_scale() {
+            startWithScreens();
+            compare(texts(open("scale")), "100% *, 125%, 150%, 175%, 200%");
+            compare(find("choiceSheet").title, "Scale");
+            keyClick(Qt.Key_Escape);
+            tryCompare(find("choiceSheet"), "opened", false);
+            verify(row("scale").activeFocus);
+            compare(mockScreens.applied(), 0);
+            choose("scale", "150%");
+            tryCompare(row("scale"), "value", "150%");
+            // It is kept, and nothing is asked.
+            tryVerify(() => mockScreens.saved().includes(" scale 1.5 "));
+            verify(!find("keepAlert").opened);
+        }
+
+        function test_keyboard() {
+            startWithScreens();
+            // The first row has the keyboard.
+            tryVerify(() => row("resolution").activeFocus);
+            keyClick(Qt.Key_Tab);
+            verify(row("refresh").activeFocus);
+            keyClick(Qt.Key_Tab);
+            verify(row("scale").activeFocus);
+            keyClick(Qt.Key_Return);
+            tryCompare(find("choiceSheet"), "opened", true);
+            // It starts on the one in use.
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Return);
+            tryCompare(row("scale"), "value", "125%");
+            tryVerify(() => row("scale").activeFocus);
+        }
+
+        function test_keep_a_resolution() {
+            startWithScreens();
+            compare(texts(open("resolution")), "1920 \u00d7 1200, 1920 \u00d7 1080 *, 1280 \u00d7 720");
+            keyClick(Qt.Key_Escape);
+            choose("resolution", "1280 \u00d7 720");
+            const alert = find("keepAlert");
+            tryCompare(alert, "opened", true);
+            compare(alert.title, "Keep This Resolution?");
+            compare(alert.message, "The screen goes back to how it was in 20 seconds.");
+            compare(alert.buttons.map(b => b.text).join(), "Go Back,Keep");
+            compare(mockScreens.saved(), "");
+            // The Enter that chose it, still held down, is no answer.
+            keyClick(Qt.Key_Return);
+            verify(alert.opened);
+            tryCompare(alert, "message", "The screen goes back to how it was in 19 seconds.", 2000);
+            keyClick(Qt.Key_Return);
+            tryCompare(alert, "opened", false);
+            tryVerify(() => mockScreens.saved().includes(" mode 1280x720@60.000Hz "));
+            compare(row("resolution").value, "1280 \u00d7 720");
+            verify(row("resolution").activeFocus);
+        }
+
+        function test_go_back() {
+            startWithScreens();
+            choose("rotation", "90\u00b0");
+            const alert = find("keepAlert");
+            tryCompare(alert, "opened", true);
+            compare(alert.title, "Keep This Rotation?");
+            compare(row("rotation").value, "90\u00b0");
+            // Escape answers the question and does not leave the page.
+            keyClick(Qt.Key_Escape);
+            tryCompare(alert, "opened", false);
+            tryCompare(row("rotation"), "value", "Standard");
+            compare(view.navigator.depth, 2);
+            compare(mockScreens.saved(), "");
+        }
+
+        function test_no_answer() {
+            startWithScreens();
+            view.display.secondsToAnswer = 2;
+            choose("refresh", "50 Hz");
+            const alert = find("keepAlert");
+            tryCompare(alert, "opened", true);
+            compare(alert.title, "Keep This Refresh Rate?");
+            tryCompare(alert, "message", "The screen goes back to how it was in 1 second.", 2000);
+            tryCompare(alert, "opened", false, 2000);
+            tryCompare(row("refresh"), "value", "60 Hz");
+            compare(mockScreens.saved(), "");
+        }
+
+        function test_refused() {
+            startWithScreens();
+            mockScreens.refuse(1);
+            choose("resolution", "1280 \u00d7 720");
+            const alert = find("messageAlert");
+            tryCompare(alert, "opened", true);
+            compare(alert.message, "The screen did not accept that setting. It stays as it was.");
+            keyClick(Qt.Key_Return);
+            tryCompare(alert, "opened", false);
+            compare(row("resolution").value, "1920 \u00d7 1080");
+        }
+
+        function test_opened_at_a_setting() {
+            plugDell();
+            // The screens come after the page: it goes there all the same.
+            const page = start("display/rotation");
+            tryCompare(page, "highlightedItem", "rotation");
+        }
+
+        function test_no_screen_and_no_compositor() {
+            start("display");
+            tryCompare(view.display, "available", true);
+            tryVerify(() => find("noScreen").visible);
+            compare(find("noScreens").footer, "");
+            compare(find("page-display").value, "");
+            mockScreens.stop();
+            tryCompare(view.display, "available", false);
+            compare(find("noScreens").footer, "The desktop does not let Settings change the screens.");
+            // Escape still leaves the page.
+            keyClick(Qt.Key_Escape);
+            tryCompare(view.navigator, "depth", 1);
+        }
+    }
+}

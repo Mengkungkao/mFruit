@@ -9,9 +9,12 @@
 // stand-ins skip. It points nowhere from the start, before the application
 // is made, so that nothing can reach the computer's own NetworkManager or
 // BlueZ. The sound server is one of the tests' own too (MockSound, given as
-// mockSound), or nowhere without pulseaudio.
+// mockSound), or nowhere without pulseaudio. So is the compositor that sets
+// the screens (MockScreens, given as mockScreens), and the folder that what
+// is kept is saved in.
 #include "mockbluez.h"
 #include "mockbus.h"
+#include "mockscreens.h"
 #include "mocksound.h"
 
 #include <QQmlContext>
@@ -30,6 +33,7 @@ public:
     {
         MockBus::isolate();
         MockSound::isolate();
+        MockScreens::isolate();
     }
 
 public Q_SLOTS:
@@ -40,6 +44,9 @@ public Q_SLOTS:
             if (!m_sound->start())
                 qFatal("The tests' sound server did not start: %s", qPrintable(m_sound->why()));
         }
+        m_screens = new MockScreens(this);
+        if (!m_screens->start())
+            qFatal("The tests' compositor did not start: %s", qPrintable(m_screens->why()));
         if (!MockBus::available())
             return;
         m_bus = new MockBus(this);
@@ -53,12 +60,14 @@ public Q_SLOTS:
         engine->rootContext()->setContextProperty(QStringLiteral("mockBus"), m_bus);
         engine->rootContext()->setContextProperty(QStringLiteral("mockBluez"), m_bluez);
         engine->rootContext()->setContextProperty(QStringLiteral("mockSound"), m_sound);
+        engine->rootContext()->setContextProperty(QStringLiteral("mockScreens"), m_screens);
     }
 
 private:
     MockBus *m_bus = nullptr;
     MockBluez *m_bluez = nullptr;
     MockSound *m_sound = nullptr;
+    MockScreens *m_screens = nullptr;
 };
 
 QUICK_TEST_MAIN_WITH_SETUP(settings, Setup)

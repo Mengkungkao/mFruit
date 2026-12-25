@@ -24,6 +24,7 @@ FocusScope {
     readonly property alias wifi: wifi
     readonly property alias bluetooth: bluetooth
     readonly property alias sound: sound
+    readonly property alias display: display
     // The page on top, and whether every page is where it is going.
     property StackPage topPage: rootPage
     readonly property bool settled: leavingCount === 0 && topPage !== null && topPage.slide === 0
@@ -37,7 +38,8 @@ FocusScope {
         const below = topPage;
         const component = pageId === "wifi" ? wifiComponent
                         : pageId === "bluetooth" ? bluetoothComponent
-                        : pageId === "sound" ? soundComponent : placeholderComponent;
+                        : pageId === "sound" ? soundComponent
+                        : pageId === "display" ? displayComponent : placeholderComponent;
         const page = component.createObject(stack, {
             pageId: pageId,
             itemId: itemId,
@@ -141,6 +143,11 @@ FocusScope {
         id: sound
     }
 
+    // The screens, for their page and the resolution in the list.
+    DisplaySettings {
+        id: display
+    }
+
     SettingsSearch {
         id: search
 
@@ -177,7 +184,8 @@ FocusScope {
             search: search
             navigator: navigator
             animated: view.animated
-            values: ({ wifi: wifi.summary, bluetooth: bluetooth.summary, sound: sound.summary })
+            values: ({ wifi: wifi.summary, bluetooth: bluetooth.summary, sound: sound.summary,
+                       display: display.summary })
         }
     }
 
@@ -207,6 +215,16 @@ FocusScope {
         SoundPage {
             catalog: catalog
             sound: sound
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
+        id: displayComponent
+
+        DisplayPage {
+            catalog: catalog
+            display: display
             onBack: navigator.back()
         }
     }

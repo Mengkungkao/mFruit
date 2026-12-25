@@ -19,6 +19,8 @@ Item {
     // Kept free at the top and the bottom: the status bar and the dock.
     property int topInset: 0
     property int bottomInset: 0
+    // What the wallpaper is, behind the names and the Search pill.
+    property int backing: HomeLabel.Gradient
     // Arranging: icons jiggle and can be dragged.
     property bool editing: false
     readonly property int currentPage: pager.page
@@ -316,6 +318,7 @@ Item {
                 width: home.stepX
                 height: home.stepY
                 iconSize: home.iconSize
+                backing: home.backing
                 homeX: home.cellX(cell.page, cell.slot)
                 homeY: home.cellY(cell.slot)
                 editing: home.editing
@@ -377,7 +380,11 @@ Item {
         height: home.pillHeight
         width: (dots ? pageDots.width : searchLabel.width) + 2 * Theme.space.md
         radius: height / 2
-        color: Theme.color.secondaryFill
+        // On a photo, which may be light or dark there: white on a shade.
+        color: onPhoto ? "#59000000" : Theme.color.secondaryFill
+
+        readonly property bool onPhoto: home.backing === HomeLabel.Photo
+        readonly property color textColor: onPhoto ? "#ffffff" : Theme.color.secondaryLabel
 
         Accessible.role: Accessible.Button
         Accessible.name: qsTr("Search")
@@ -409,12 +416,12 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 name: "search"
                 size: 16
-                color: Theme.color.secondaryLabel
+                color: pill.textColor
             }
             Label {
                 anchors.verticalCenter: parent.verticalCenter
                 textStyle: Theme.type.subheadline
-                color: Theme.color.secondaryLabel
+                color: pill.textColor
                 text: qsTr("Search")
             }
         }
@@ -453,7 +460,8 @@ Item {
                         width: 7
                         height: 7
                         radius: 3.5
-                        color: dot.index === pager.page ? Theme.color.label : Theme.color.tertiaryLabel
+                        color: pill.onPhoto ? (dot.index === pager.page ? "#ffffff" : "#80ffffff")
+                                            : dot.index === pager.page ? Theme.color.label : Theme.color.tertiaryLabel
                     }
 
                     TapHandler {

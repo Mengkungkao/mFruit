@@ -9,6 +9,7 @@
 // stops or restarts.
 #pragma once
 
+#include <QColor>
 #include <QFileSystemWatcher>
 #include <QHash>
 #include <QObject>
@@ -52,6 +53,8 @@ class Apps : public QObject
     Q_PROPERTY(int revision READ revision NOTIFY changed)
     // Dark Mode, for the colours of terminals started from here.
     Q_PROPERTY(bool dark MEMBER m_dark)
+    // The accent colour, for the terminals' cursor.
+    Q_PROPERTY(QColor accent MEMBER m_accent)
 
 public:
     // The one list, shared by QML and the shell's models.
@@ -104,9 +107,11 @@ public:
     // That, and for terminals, and apps that run in one, the colours of light
     // or dark (XENVIRONMENT, an X resources file of the shell's), unless the
     // person has X resources of their own. RESOURCE_NAME is the program that
-    // runs in the terminal, by which the file can give it others.
+    // runs in the terminal, by which the file can give it others. An accent
+    // other than the files' own (their cursor's colour) takes its place, in a
+    // copy in $XDG_RUNTIME_DIR.
     static QProcessEnvironment launchEnvironment(const QProcessEnvironment &shell, const DesktopEntry &entry,
-                                                 bool dark);
+                                                 bool dark, const QColor &accent = {});
     static QStringList systemLocales();
     // mFruit OS's own menu entries, read after the person's and before the
     // system's: /usr/share/mfruitos/applications, or MFRUIT_OS_APPLICATIONS.
@@ -131,5 +136,6 @@ private:
     QFileSystemWatcher m_watcher;
     QTimer m_rescan;
     bool m_dark = false;
+    QColor m_accent;
     int m_revision = 0;
 };

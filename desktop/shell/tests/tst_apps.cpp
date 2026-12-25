@@ -225,6 +225,46 @@ private Q_SLOTS:
                  u"/usr/share/mfruitos-shell/terminal-light.xresources"_s);
     }
 
+    // With another accent than orange, a terminal has the same colours with
+    // that accent for the cursor and Processing's chosen line.
+    void terminalsTakeTheAccent()
+    {
+        QTemporaryDir home;
+        QTemporaryDir files;
+        QTemporaryDir runtime;
+        write(files.filePath(u"terminal-light.xresources"_s),
+              "! The cursor.\n*bg: #ffffff\n*cr: #b94d00\n*color1: #e3291d\nhtop*color6: #b94d00\n");
+        QProcessEnvironment shell;
+        shell.insert(u"HOME"_s, home.path());
+        shell.insert(u"XDG_RUNTIME_DIR"_s, runtime.path());
+        shell.insert(u"MFRUIT_SHELL_DIR"_s, files.path());
+        DesktopEntry terminal;
+        terminal.id = u"zutty.desktop"_s;
+        terminal.categories = {u"System"_s, u"TerminalEmulator"_s};
+        const auto colours = [&](const QColor &accent) {
+            return Apps::launchEnvironment(shell, terminal, false, accent).value(u"XENVIRONMENT"_s);
+        };
+        const QString plain = files.filePath(u"terminal-light.xresources"_s);
+
+        QString path = colours(QColor(u"#1d68e6"_s));
+        QVERIFY2(path.startsWith(runtime.path() + u'/'), qPrintable(path));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), QByteArray("! The cursor.\n*bg: #ffffff\n*cr: #1d68e6\n*color1: #e3291d\nhtop*color6: #1d68e6\n"));
+        file.close();
+        // Another accent has a file of its own: a terminal that is starting
+        // reads the one it was given.
+        QVERIFY(colours(QColor(u"#d61a5a"_s)) != path);
+        QCOMPARE(colours(QColor(u"#1d68e6"_s)), path);
+        // Orange, or none said, is the file as it is.
+        QCOMPARE(colours(QColor(u"#b94d00"_s)), plain);
+        QCOMPARE(colours(QColor()), plain);
+        // Nowhere to write it: as it is, too.
+        shell.insert(u"XDG_RUNTIME_DIR"_s, u"/nonexistent"_s);
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"cannot write"_s));
+        QCOMPARE(colours(QColor(u"#1d68e6"_s)), plain);
+    }
+
     void findsInstalledApps()
     {
         Apps *apps = Apps::instance();

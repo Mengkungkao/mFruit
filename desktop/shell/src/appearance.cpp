@@ -1,7 +1,3 @@
-// GLib's headers first: they use "signals" as a name, which Qt's headers make
-// a keyword.
-#include <gio/gio.h>
-
 #include "appearance.h"
 #include "logging.h"
 #include "sessioncontrol.h"
@@ -9,6 +5,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QXmlStreamReader>
@@ -20,33 +17,13 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-const char *schemaId = "org.gnome.desktop.interface";
-const QString lightTheme = u"mFruit"_s;
-const QString darkTheme = u"mFruit-Dark"_s;
+const QString plainTheme = u"mFruit"_s;
 
-GSettings *gsettings(void *settings)
-{
-    return static_cast<GSettings *>(settings);
-}
-
-QString getString(void *settings, const char *key)
-{
-    gchar *value = g_settings_get_string(gsettings(settings), key);
-    const QString out = QString::fromUtf8(value);
-    g_free(value);
-    return out;
-}
-
-void onChanged(GSettings *, gchar *key, gpointer self)
-{
-    const QByteArray name(key);
-    if (name == "color-scheme" || name == "gtk-theme")
-        static_cast<Appearance *>(self)->read();
-}
-
+// One of mfruitos-desktop-theme's.
 bool ours(const QString &theme)
 {
-    return theme == lightTheme || theme == darkTheme;
+    static const QRegularExpression name(u"^mFruit(-[A-Z][a-z]+)?(-Dark)?$"_s);
+    return name.match(theme).hasMatch();
 }
 
 } // namespace
@@ -54,75 +31,83 @@ bool ours(const QString &theme)
 Appearance::Appearance(QObject *parent)
     : QObject(parent)
 {
-    // GSettings aborts on a schema it does not have: look first.
-    GSettingsSchemaSource *source = g_settings_schema_source_get_default();
-    GSettingsSchema *schema = source ? g_settings_schema_source_lookup(source, schemaId, TRUE) : nullptr;
-    const bool usable = schema && g_settings_schema_has_key(schema, "color-scheme")
-                        && g_settings_schema_has_key(schema, "gtk-theme");
-    if (schema)
-        g_settings_schema_unref(schema);
-    if (!usable) {
-        qCWarning(lcControl) << "no GSettings schema" << schemaId
-                             << "(gsettings-desktop-schemas): Dark Mode reaches the shell only";
+    if (!m_look.available()) {
+        qCWarning(lcControl) << "no GNOME settings (gsettings-desktop-schemas): Dark Mode reaches the shell only";
         return;
     }
-    GSettings *settings = g_settings_new(schemaId);
-    g_signal_connect(settings, "changed", G_CALLBACK(onChanged), this);
-    m_settings = settings;
+    connect(&m_look, &DesktopLook::changed, this, &Appearance::read);
     read();
+    // What was chosen while the shell did not run.
+    applyThemes();
 }
 
-Appearance::~Appearance()
+QString Appearance::themeName(const QString &accent, bool dark)
 {
-    if (m_settings) {
-        g_signal_handlers_disconnect_by_data(gsettings(m_settings), this);
-        g_object_unref(gsettings(m_settings));
-    }
+    QString name = plainTheme;
+    if (!accent.isEmpty() && accent != u"orange"_s)
+        name += u'-' + accent.at(0).toUpper() + accent.mid(1);
+    return dark ? name + u"-Dark"_s : name;
 }
 
-bool Appearance::isDark(const QString &colorScheme, const QString &gtkTheme)
+QString Appearance::gtkThemeFor(const QString &current, const QString &theme)
 {
-    return colorScheme == u"prefer-dark"_s || gtkTheme == darkTheme;
-}
-
-QString Appearance::gtkThemeFor(const QString &current, bool dark)
-{
-    if (!current.isEmpty() && !ours(current))
-        return current;
-    return dark ? darkTheme : lightTheme;
+    return current.isEmpty() || ours(current) ? theme : current;
 }
 
 void Appearance::read()
 {
-    if (!m_settings)
-        return;
-    const bool dark = isDark(getString(m_settings, "color-scheme"), getString(m_settings, "gtk-theme"));
-    if (dark == m_dark)
-        return;
+    const bool dark = m_look.dark();
+    const QString accent = m_look.accent().isEmpty() ? u"orange"_s : m_look.accent();
+    const QUrl wallpaper = m_look.wallpaper(dark);
+    const bool ownPicture = !wallpaper.isEmpty() && m_look.wallpaper(!dark) == wallpaper;
+    const bool darkChange = dark != m_dark;
+    const bool accentChange = accent != m_accent;
+    const bool wallpaperChange = wallpaper != m_wallpaper || ownPicture != m_ownPicture;
+    // All of them before any is announced.
     m_dark = dark;
-    qCDebug(lcControl) << "appearance:" << (dark ? "dark" : "light");
-    Q_EMIT darkChanged();
+    m_accent = accent;
+    m_wallpaper = wallpaper;
+    m_ownPicture = ownPicture;
+    if (darkChange) {
+        qCDebug(lcControl) << "appearance:" << (dark ? "dark" : "light");
+        Q_EMIT darkChanged();
+    }
+    if (accentChange) {
+        qCDebug(lcControl).noquote() << "appearance: accent" << accent;
+        Q_EMIT accentChanged();
+    }
+    if (wallpaperChange) {
+        qCDebug(lcControl).noquote() << "appearance: wallpaper"
+                                     << (wallpaper.isEmpty() ? u"none"_s : wallpaper.toLocalFile());
+        Q_EMIT wallpaperChanged();
+    }
+    if (darkChange || accentChange)
+        applyThemes();
 }
 
 void Appearance::setDark(bool dark)
 {
     qCDebug(lcControl) << "control centre: dark mode" << (dark ? "on" : "off");
-    if (m_settings) {
-        GSettings *settings = gsettings(m_settings);
-        g_settings_set_string(settings, "color-scheme", dark ? "prefer-dark" : "default");
-        const QString current = getString(m_settings, "gtk-theme");
-        const QString theme = gtkThemeFor(current, dark);
-        if (theme != current)
-            g_settings_set_string(settings, "gtk-theme", theme.toUtf8().constData());
-        // The values reach dconf, and so other apps, once GLib's loop runs:
-        // read() follows from the changed signal.
-        read();
+    if (m_look.available()) {
+        // read() follows from what GSettings announces.
+        m_look.setDark(dark);
     } else if (dark != m_dark) {
         m_dark = dark;
         qCDebug(lcControl) << "appearance:" << (dark ? "dark" : "light");
         Q_EMIT darkChanged();
+        applyThemes();
     }
-    writeLabwcTheme(dark);
+}
+
+void Appearance::applyThemes()
+{
+    const QString theme = themeName(m_accent, m_dark);
+    if (m_look.available()) {
+        const QString current = m_look.gtkTheme();
+        if (const QString next = gtkThemeFor(current, theme); next != current)
+            m_look.setGtkTheme(next);
+    }
+    writeLabwcTheme(theme);
 }
 
 QString Appearance::labwcConfigPath()
@@ -134,7 +119,7 @@ std::optional<QByteArray> Appearance::withLabwcTheme(const QByteArray &rcxml, co
 {
     if (rcxml.isNull()) {
         return u"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-               "<!-- Written by the mFruit OS shell for Control Centre's Dark Mode. Settings added here\n"
+               "<!-- Written by the mFruit OS shell for Dark Mode and the accent colour. Settings added here\n"
                "     win over the mFruit OS ones in /etc/xdg/labwc/rc.xml. -->\n"
                "<labwc_config>\n"
                "  <theme>\n"
@@ -291,7 +276,7 @@ std::optional<QByteArray> Appearance::withLabwcTheme(const QByteArray &rcxml, co
     return out;
 }
 
-void Appearance::writeLabwcTheme(bool dark)
+void Appearance::writeLabwcTheme(const QString &theme)
 {
     const QString path = labwcConfigPath();
     QByteArray current;
@@ -307,21 +292,24 @@ void Appearance::writeLabwcTheme(bool dark)
     // An empty file is as good as none.
     if (current.trimmed().isEmpty())
         current = QByteArray();
-    const QString theme = dark ? darkTheme : lightTheme;
+    // With no file, labwc has the session's own (/etc/xdg/labwc/rc.xml), which
+    // names the plain theme.
+    if (current.isNull() && theme == plainTheme)
+        return;
     const std::optional<QByteArray> next = withLabwcTheme(current, theme);
     if (!next) {
         qCDebug(lcControl) << "appearance: leaving" << path << "as it is: it names another theme or is not XML";
         return;
     }
-    if (*next != current || current.isNull()) {
-        QDir().mkpath(QFileInfo(path).absolutePath());
-        QSaveFile out(path);
-        if (!out.open(QIODevice::WriteOnly) || out.write(*next) != next->size() || !out.commit()) {
-            qCWarning(lcControl) << "cannot write" << path << "-" << out.errorString();
-            return;
-        }
-        qCDebug(lcControl) << "appearance: labwc theme" << theme << "in" << path;
+    if (*next == current)
+        return;
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QSaveFile out(path);
+    if (!out.open(QIODevice::WriteOnly) || out.write(*next) != next->size() || !out.commit()) {
+        qCWarning(lcControl) << "cannot write" << path << "-" << out.errorString();
+        return;
     }
+    qCDebug(lcControl) << "appearance: labwc theme" << theme << "in" << path;
     // labwc reads its settings again.
     SessionControl::signalCompositor(SIGHUP);
 }

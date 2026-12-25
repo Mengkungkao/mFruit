@@ -25,6 +25,8 @@ ShellWindow {
     // How the bar comes in, and whether its first frame is on the screen.
     required property Entrance entrance
     readonly property alias drawn: firstFrame.done
+    // The wallpaper behind it has its picture.
+    readonly property alias loaded: blurred.settled
     // What is open from this bar (StatusBarContent.openItem).
     property string openItem: ""
     readonly property alias content: content

@@ -1,3 +1,14 @@
+mfruitos-shell (0.19) trixie; urgency=medium
+
+  * The clock follows at once when the time or the time zone is changed: it
+    waited for the next minute. The kernel's timer wakes it, once a minute
+    and when the clock is set; nothing is polled.
+  * The time is in 12 or 24 hours as GNOME's setting clock-format says, once
+    it was chosen (Settings' Date & Time page sets it), in the status bar
+    and in Notification Centre. Until then it is the region's, as before.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 26 Dec 2026 02:32:00 +1100
+
 mfruitos-shell (0.18) trixie; urgency=medium
 
   * The accent colour and the wallpaper follow GNOME's settings (GSettings:

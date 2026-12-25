@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  The part of GNOME's settings that DesktopLook uses, as in
+  The part of GNOME's settings that DesktopLook and WallClock use, as in
   gsettings-desktop-schemas 48 (Debian Trixie), with mFruit OS's defaults
   (desktop/themes/system/mfruitos.gschema.override): the tests' own, so that
   they run the same where the installed ones are older. The session test uses
@@ -23,6 +23,10 @@
     <value nick="purple" value="7"/>
     <value nick="slate" value="8"/>
   </enum>
+  <enum id="org.gnome.desktop.GDesktopClockFormat">
+    <value nick="24h" value="0"/>
+    <value nick="12h" value="1"/>
+  </enum>
   <enum id="org.gnome.desktop.GDesktopBackgroundStyle">
     <value nick="none" value="0"/>
     <value nick="wallpaper" value="1"/>
@@ -38,6 +42,9 @@
     </key>
     <key name="accent-color" enum="org.gnome.desktop.GDesktopAccentColor">
       <default>'orange'</default>
+    </key>
+    <key name="clock-format" enum="org.gnome.desktop.GDesktopClockFormat">
+      <default>'24h'</default>
     </key>
     <key name="gtk-theme" type="s">
       <default>'mFruit'</default>

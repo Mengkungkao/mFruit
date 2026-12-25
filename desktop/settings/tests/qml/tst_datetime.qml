@@ -304,7 +304,8 @@ Item {
                 row.forceActiveFocus(Qt.TabFocusReason);
                 keyClick(Qt.Key_Return);
                 tryVerify(() => sheet.opened, 5000, name);
-                keyClick(Qt.Key_Escape);
+                // Escape clears a search field first, so not with that.
+                sheet.reject();
                 tryVerify(() => !sheet.opened, 5000, name);
                 verify(row.activeFocus, name);
             }

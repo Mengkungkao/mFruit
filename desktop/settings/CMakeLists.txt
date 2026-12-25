@@ -9,6 +9,8 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 # The sound server's client library, for the Sound page.
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse)
+# GSettings, for the Appearance page.
+pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
 # The compositor's, for the Display page, and its scanner, which makes C code
 # of a protocol.
 pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
@@ -28,6 +30,9 @@ set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
 # tests.
 set(MFRUITOS_QML_IMPORT_PATH "" CACHE PATH "Directory that holds the MFruit QML module, for qmllint and tests")
 
+# What Settings shares with the shell (desktop/common).
+set(common_dir "${CMAKE_CURRENT_SOURCE_DIR}/../common")
+
 set(settings_sources
     src/logging.h src/logging.cpp
     src/catalog.h src/catalog.cpp
@@ -46,6 +51,9 @@ set(settings_sources
     src/sound.h src/sound.cpp
     src/displaylogic.h src/displaylogic.cpp
     src/displaysettings.h src/displaysettings.cpp
+    src/ownpicture.h src/ownpicture.cpp
+    src/appearancesettings.h src/appearancesettings.cpp
+    "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
 )
 set(settings_qml
     qml/Main.qml
@@ -108,11 +116,11 @@ qt_add_qml_module(mfruitsettings
     IMPORT_PATH
         ${MFRUITOS_QML_IMPORT_PATH}
 )
-target_include_directories(mfruitsettings PUBLIC src)
+target_include_directories(mfruitsettings PUBLIC src "${common_dir}")
 target_compile_options(mfruitsettings PRIVATE -Wall -Wextra)
 target_compile_definitions(mfruitsettings PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING)
 target_link_libraries(mfruitsettings PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick
-    PRIVATE PkgConfig::PULSE outputprotocol)
+    PRIVATE PkgConfig::PULSE PkgConfig::GIO outputprotocol)
 
 qt_add_executable(mfruit-settings src/main.cpp)
 target_compile_options(mfruit-settings PRIVATE -Wall -Wextra)
@@ -178,6 +186,23 @@ if(BUILD_TESTING)
     target_link_libraries(tst_display PRIVATE mfruitsettings outputprotocol PkgConfig::WAYLAND_SERVER Qt6::DBus
         Qt6::Test)
     add_test(NAME display COMMAND tst_display)
+    # GNOME's settings as the tests have them, compiled.
+    pkg_get_variable(COMPILE_SCHEMAS gio-2.0 glib_compile_schemas)
+    set(test_schemas "${CMAKE_BINARY_DIR}/schemas")
+    add_custom_command(OUTPUT "${test_schemas}/gschemas.compiled"
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${test_schemas}"
+        COMMAND "${COMPILE_SCHEMAS}" --strict "--targetdir=${test_schemas}" "${common_dir}/tests/schemas"
+        DEPENDS "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml"
+        VERBATIM)
+    add_custom_target(test-schemas DEPENDS "${test_schemas}/gschemas.compiled")
+    # How the desktop looks, in those settings, and the copy of a picture.
+    qt_add_executable(tst_appearance tests/tst_appearance.cpp tests/mocklook.h tests/mocklook.cpp)
+    target_include_directories(tst_appearance PRIVATE tests)
+    target_compile_definitions(tst_appearance PRIVATE TEST_SCHEMAS="${test_schemas}")
+    target_link_libraries(tst_appearance PRIVATE mfruitsettings Qt6::Gui Qt6::Test)
+    add_dependencies(tst_appearance test-schemas)
+    add_test(NAME appearance COMMAND tst_appearance)
+    set_tests_properties(appearance PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     # The program's command line. --list needs no screen, whatever
     # QT_QPA_PLATFORM says.
     add_test(NAME list COMMAND mfruit-settings --list)

@@ -1,0 +1,89 @@
+#include "mocklook.h"
+
+#include <QDir>
+#include <QFile>
+
+using namespace Qt::StringLiterals;
+
+namespace {
+// Lives as long as the program: the data folders are in it.
+QTemporaryDir &dataFolders()
+{
+    static QTemporaryDir dir;
+    return dir;
+}
+
+QString drawings()
+{
+    return dataFolders().path() + u"/share/backgrounds/mfruitos"_s;
+}
+
+QString own()
+{
+    return dataFolders().path() + u"/home/mfruitos/wallpapers"_s;
+}
+
+void write(const QString &file, const QByteArray &text)
+{
+    QFile out(file);
+    if (!out.open(QIODevice::WriteOnly) || out.write(text) != text.size())
+        qFatal("cannot write %s", qPrintable(file));
+}
+} // namespace
+
+void MockLook::isolate()
+{
+    qputenv("GSETTINGS_BACKEND", "memory");
+    qputenv("GSETTINGS_SCHEMA_DIR", TEST_SCHEMAS);
+    if (!dataFolders().isValid())
+        qFatal("no temporary folder");
+    qputenv("XDG_DATA_HOME", (dataFolders().path() + u"/home"_s).toUtf8());
+    qputenv("XDG_DATA_DIRS", (dataFolders().path() + u"/share"_s).toUtf8());
+    QDir().mkpath(drawings());
+    for (const char *name : {"hills", "citrus"}) {
+        for (const auto &[scheme, colour] : {std::pair("light", "#00ff00"), {"dark", "#003300"}}) {
+            write(drawings() + u'/' + QLatin1StringView(name) + u'-' + QLatin1StringView(scheme) + u".svg"_s,
+                  QByteArray("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1600\" height=\"1000\">"
+                             "<rect width=\"1600\" height=\"1000\" fill=\"")
+                      + colour + "\"/></svg>\n");
+        }
+    }
+    // One without its dark half is not offered, nor is anything else there.
+    write(drawings() + u"/half-light.svg"_s, "<svg xmlns=\"http://www.w3.org/2000/svg\"/>\n");
+    write(drawings() + u"/README"_s, "Drawings.\n");
+}
+
+MockLook::MockLook(QObject *parent)
+    : QObject(parent)
+{
+    if (!m_look.available())
+        qFatal("the tests' settings are not there");
+    QImage photo(400, 300, QImage::Format_RGB32);
+    photo.fill(Qt::red);
+    if (!photo.save(m_pictures.filePath(u"photo.png"_s)))
+        qFatal("cannot write a picture");
+    write(m_pictures.filePath(u"text.png"_s), "No picture.\n");
+}
+
+void MockLook::reset()
+{
+    m_look.setDark(false);
+    m_look.setAccent(u"orange"_s);
+    m_look.setWallpaper({}, {});
+    QDir(own()).removeRecursively();
+}
+
+QUrl MockLook::drawing(const QString &file) const
+{
+    return QUrl::fromLocalFile(drawings() + u'/' + file);
+}
+
+QUrl MockLook::picture(const QString &file) const
+{
+    return QUrl::fromLocalFile(m_pictures.filePath(file));
+}
+
+QStringList MockLook::copies() const
+{
+    return QDir(own()).entryList(QDir::Files | QDir::Hidden, QDir::Name);
+}

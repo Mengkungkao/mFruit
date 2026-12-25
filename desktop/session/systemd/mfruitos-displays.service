@@ -1,0 +1,22 @@
+# The screens' resolution, refresh rate, scale and rotation, as they were set
+# in Settings: put back when the session starts and when a screen is plugged
+# in, by kanshi. Settings (Display) writes the file, then reloads this, or
+# starts it when it is the first setting ever saved; with no file it does not
+# start, and labwc's own choice stays. A person's own kanshi, with
+# ~/.config/kanshi/config, is another matter: this reads nothing of it.
+[Unit]
+Description=mFruit OS screen settings
+Documentation=man:kanshi(1) man:mfruit-settings(1)
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+# The shell draws on screens that are as they should be.
+Before=mfruit-shell.service
+ConditionPathExists=%E/mfruitos/displays.conf
+
+[Service]
+ExecStart=/usr/bin/kanshi --config %E/mfruitos/displays.conf
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=1
+Slice=session.slice

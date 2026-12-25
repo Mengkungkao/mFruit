@@ -11,7 +11,8 @@ settings, and the shell as a systemd user service.
 | `labwc/menu.xml` | `/etc/xdg/labwc/menu.xml`: the window menu, and Log Out |
 | `labwc/environment` | `/etc/xdg/labwc/environment`: Qt apps follow the GTK theme; the Adwaita pointer |
 | `labwc/autostart`, `labwc/shutdown` | `/etc/xdg/labwc/`: start and stop `mfruitos-session.target` |
-| `systemd/mfruitos-session.target` | `/usr/lib/systemd/user/`: binds `graphical-session.target` and wants `mfruit-shell.service` and the on-screen keyboard's `app-squeekboard@autostart.service` |
+| `systemd/mfruitos-session.target` | `/usr/lib/systemd/user/`: binds `graphical-session.target` and wants `mfruit-shell.service`, the on-screen keyboard's `app-squeekboard@autostart.service` and `mfruitos-displays.service` |
+| `systemd/mfruitos-displays.service` | `/usr/lib/systemd/user/`: puts the screens back as Settings set them, with `kanshi` |
 | `systemd/mfruitos-preload.service`, `preload` | `/usr/lib/systemd/system/`, `/usr/libexec/mfruitos-session/`: beside the login screen, reads the files the desktop starts from into memory |
 | `mfruitos.desktop` | `/usr/share/wayland-sessions/`: the session, for display managers that list sessions |
 
@@ -45,6 +46,21 @@ settings, and the shell as a systemd user service.
    `graphical-session.target`, and the shell with it, then takes
    `QT_QPA_PLATFORMTHEME` back out of systemd (labwc takes back its own
    variables).
+
+## The screens as they were set
+
+labwc starts each screen at its own preferred resolution, at 100% and
+upright, and keeps nothing. Settings' Display page has labwc change them and
+writes what is kept to `~/.config/mfruitos/displays.conf`: a
+[kanshi](https://git.sr.ht/~emersion/kanshi) profile for each set of screens
+that was ever set up. `mfruitos-displays.service` runs `kanshi` on that file,
+so the settings are there again at the next login and when a screen is
+plugged in. Without the file it does not start (`ConditionPathExists`), and
+Settings starts it with the first setting it saves. Remove the file to go
+back to labwc's own choice.
+
+A person's own `~/.config/kanshi/config` is neither read nor changed. Do not
+run a second `kanshi` beside this one: they would both set the screens.
 
 ## Ready before the login
 

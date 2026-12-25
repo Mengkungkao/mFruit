@@ -1,5 +1,6 @@
 # Installs the mFruit OS desktop session: mfruitos-session, its labwc
-# configuration in /etc/xdg/labwc/, its systemd user target, its
+# configuration in /etc/xdg/labwc/, its systemd user target and the service
+# that puts the screens back as Settings set them, its
 # wayland-sessions entry, and the service that reads the desktop into memory
 # beside the login screen. session/ is a link to desktop/session;
 # build/package.sh copies what it points to into the source package.
@@ -22,6 +23,7 @@ install:
 	install -m 0644 session/labwc/rc.xml session/labwc/menu.xml session/labwc/environment $(LABWC_DIR)/
 	install -m 0644 session/labwc/autostart session/labwc/shutdown $(LABWC_DIR)/
 	install -m 0644 session/systemd/mfruitos-session.target $(USER_UNITS)/
+	install -m 0644 session/systemd/mfruitos-displays.service $(USER_UNITS)/
 	install -m 0644 session/systemd/mfruitos-preload.service $(UNITS)/
 	install -m 0644 session/mfruitos.desktop $(SESSIONS)/
 

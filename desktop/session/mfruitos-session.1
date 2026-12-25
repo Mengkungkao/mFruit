@@ -46,6 +46,15 @@ when
 Onscreen Keyboard option has written it: always on, or only with a touch
 screen. With the option off there is no unit, and nothing starts.
 .PP
+The screens' resolution, refresh rate, scale and rotation, as they were set
+in Settings
+.RB ( mfruit\-settings (1)),
+are put back when the session starts and when a screen is plugged in:
+.I mfruitos\-displays.service
+runs
+.BR kanshi (1)
+on the file that Settings writes.
+.PP
 Pressing and releasing the Super key on its own opens or closes the
 shell's app search; Alt+Tab, Alt+Shift+Tab and Super+Tab open the shell's app switcher;
 Super+S opens Control Centre and Super+N Notification Centre; Super+D shows
@@ -65,6 +74,11 @@ add to these, and win where they differ.
 .I /usr/lib/systemd/user/mfruitos\-session.target
 The session, for the systemd user manager.
 .TP
+.I ~/.config/mfruitos/displays.conf
+The screens as they were set in Settings, for
+.BR kanshi (5).
+Without it labwc chooses: each screen's own resolution, at 100% and upright.
+.TP
 .I /usr/lib/systemd/system/mfruitos\-preload.service
 Beside the login screen, reads the files the desktop starts from into
 memory, with
@@ -81,6 +95,7 @@ The session, for display managers that list sessions.
 Read the keyboard layout from this file instead of
 .IR /etc/default/keyboard .
 .SH SEE ALSO
+.BR kanshi (1),
 .BR labwc (1),
 .BR labwc\-config (5),
 .BR mfruit\-shell (1),

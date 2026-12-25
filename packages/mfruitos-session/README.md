@@ -10,10 +10,12 @@ to it.
 | `/usr/bin/mfruitos-session` | What greetd runs at login: the environment and keyboard layout, then `labwc --merge-config` |
 | `/etc/xdg/labwc/rc.xml`, `menu.xml`, `environment`, `autostart`, `shutdown` | labwc's configuration for mFruit OS (conffiles) |
 | `/usr/lib/systemd/user/mfruitos-session.target` | Binds `graphical-session.target` and wants `mfruit-shell.service` |
+| `/usr/lib/systemd/user/mfruitos-displays.service` | Puts the screens back as Settings set them, with `kanshi` |
 | `/usr/share/wayland-sessions/mfruitos.desktop` | The session, for display managers that list sessions |
 
 It depends on labwc, Xwayland (for X11 apps), `dbus-user-session` (the
-session bus that labwc hands its variables to), the shell (`mfruitos-shell`),
+session bus that labwc hands its variables to), `kanshi` (which puts the
+screens back as Settings set them), the shell (`mfruitos-shell`),
 the themes (`mfruitos-desktop-theme`) and Qt's GTK platform themes, for Qt 5
 and Qt 6 apps.
 

@@ -131,7 +131,8 @@ def test_packages_are_installed():
 def test_session_files():
     files = files_of("mfruitos-session")
     for path in ("/usr/bin/mfruitos-session", "/usr/share/wayland-sessions/mfruitos.desktop",
-                 "/usr/lib/systemd/user/mfruitos-session.target", "/usr/lib/systemd/system/mfruitos-preload.service",
+                 "/usr/lib/systemd/user/mfruitos-session.target", "/usr/lib/systemd/user/mfruitos-displays.service",
+                 "/usr/lib/systemd/system/mfruitos-preload.service",
                  "/usr/libexec/mfruitos-session/preload",
                  "/usr/share/man/man1/mfruitos-session.1.gz",
                  *(f"/etc/xdg/labwc/{name}" for name in ("rc.xml", "menu.xml", "environment", "autostart",
@@ -218,7 +219,8 @@ def test_user_units_load(person):
     entry, runtime = person
     user = run("runuser", "-u", entry.pw_name, "--", "env", f"XDG_RUNTIME_DIR={runtime}", f"HOME={entry.pw_dir}",
                "systemd-analyze", "--user", "verify", "--man=no", "/usr/lib/systemd/user/mfruitos-session.target",
-               "/usr/lib/systemd/user/mfruit-shell.service", check=False)
+               "/usr/lib/systemd/user/mfruit-shell.service", "/usr/lib/systemd/user/mfruitos-displays.service",
+               check=False)
     assert user.returncode == 0, user.stdout + user.stderr
 
 

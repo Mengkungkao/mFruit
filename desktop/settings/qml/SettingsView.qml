@@ -41,7 +41,8 @@ FocusScope {
                         : pageId === "bluetooth" ? bluetoothComponent
                         : pageId === "sound" ? soundComponent
                         : pageId === "display" ? displayComponent
-                        : pageId === "appearance" ? appearanceComponent : placeholderComponent;
+                        : pageId === "appearance" ? appearanceComponent
+                        : pageId === "datetime" ? dateTimeComponent : placeholderComponent;
         const page = component.createObject(stack, {
             pageId: pageId,
             itemId: itemId,
@@ -256,6 +257,15 @@ FocusScope {
         AppearancePage {
             catalog: catalog
             appearance: appearance
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
+        id: dateTimeComponent
+
+        DateTimePage {
+            catalog: catalog
             onBack: navigator.back()
         }
     }

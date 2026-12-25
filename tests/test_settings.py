@@ -195,15 +195,16 @@ def test_package_builds_settings_with_cmake():
     # pages say what is missing. The screens are put back at login by
     # mfruitos-session's mfruitos-displays.service.
     recommends = re.search(r"^Recommends: (.*?)\n(?!\s)", binary, re.M | re.S).group(1)
-    assert {"bluez", "mfruitos-system", "network-manager", "pipewire-pulse"} <= {d.strip()
-                                                                                 for d in recommends.split(",")}
+    assert {"bluez", "network-manager", "pipewire-pulse"} <= {d.strip() for d in recommends.split(",")}
     session = re.search(r"mfruitos-session \(>= ([^)]+)\)", recommends).group(1)
     changelog = (REPO / "packages" / "mfruitos-session" / "debian" / "changelog").read_text()
     versions = re.findall(r"^mfruitos-session \(([^)]+)\)", changelog, re.M)
     assert session in versions and versions.index(session) <= versions.index("0.10"), session
-    # The shell of 0.18 is what applies the look, and mfruitos-desktop-theme
-    # 0.5 has the wallpapers and the themes for every accent.
-    for package, version in (("mfruitos-shell", "0.18"), ("mfruitos-desktop-theme", "0.5")):
+    # The shell of 0.19 applies the look and writes the time as chosen,
+    # mfruitos-desktop-theme 0.5 has the wallpapers and the themes for every
+    # accent, and mfruitos-system 0.2 the clock.
+    for package, version in (("mfruitos-shell", "0.19"), ("mfruitos-desktop-theme", "0.5"),
+                             ("mfruitos-system", "0.2")):
         assert f"{package} (>= {version})" in recommends, package
         changelog = (REPO / "packages" / package / "debian" / "changelog").read_text()
         assert f"{package} ({version})" in changelog, package
@@ -339,5 +340,27 @@ def test_appearance_goes_through_gnomes_settings():
         assert "MockLook::isolate(" in (SETTINGS / "tests" / name).read_text(), name
     # What search can open on the page is there to be lit up.
     page = next(page for page in pages() if page["id"] == "appearance")
+    for item in page["items"]:
+        assert f'objectName: "item-{item["id"]}"' in page_text, item["id"]
+
+
+def test_date_and_time_go_through_the_system_service():
+    # The time zone and the clock are the computer's: mfruitos-system changes
+    # them, and polkit decides. 12 or 24 hours is GNOME's setting, in one
+    # piece of code for the shell and Settings.
+    page_text = (SETTINGS / "qml" / "DateTimePage.qml").read_text()
+    for call in ('system.set("timezone"', 'system.set("networkTime"', "system.setTime("):
+        assert call in page_text, call
+    system = (SETTINGS / "src" / "systemsettings.cpp").read_text()
+    interface = (REPO / "platform" / "dbus" / "org.mfruitos.System1.Settings.xml").read_text()
+    assert 'u"SetTime"_s' in system and '<method name="SetTime">' in interface
+    for path in app_files():
+        assert "org.freedesktop.timedate1" not in path.read_text(), path
+    clock = (REPO / "desktop" / "common" / "wallclock.cpp").read_text()
+    assert '"clock-format"' in clock
+    for cmake in (CMAKE, (REPO / "desktop" / "shell" / "CMakeLists.txt").read_text()):
+        assert '"${common_dir}/wallclock.cpp"' in cmake
+    # What search can open on the page is there to be lit up.
+    page = next(page for page in pages() if page["id"] == "datetime")
     for item in page["items"]:
         assert f'objectName: "item-{item["id"]}"' in page_text, item["id"]

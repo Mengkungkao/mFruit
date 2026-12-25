@@ -47,8 +47,8 @@ Recommends: bluez,
             gsettings-desktop-schemas,
             mfruitos-desktop-theme (>= 0.5),
             mfruitos-session (>= 0.10),
-            mfruitos-shell (>= 0.18),
-            mfruitos-system,
+            mfruitos-shell (>= 0.19),
+            mfruitos-system (>= 0.2),
             network-manager,
             pipewire-pulse,
             qt6-image-formats-plugins
@@ -74,5 +74,7 @@ Description: mFruit OS Settings
  rate, scale and rotation through the compositor, and goes back by itself
  when nobody says to keep a change. The Appearance page chooses light or
  dark, the accent colour and the wallpaper, in GNOME's settings, which the
- shell applies. The other pages are still placeholders: they list the
+ shell applies. The Date & Time page sets the time zone and whether the clock
+ sets itself from the network, or the date and time by hand, through
+ mfruitos-system, and chooses 12 or 24 hours. The other pages are still placeholders: they list the
  settings they will hold.

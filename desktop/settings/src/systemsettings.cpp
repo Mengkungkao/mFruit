@@ -62,8 +62,10 @@ void SystemSettings::refresh()
             return;
         QVariantMap values;
         const QVariantMap read = toMap(reply.arguments().at(0));
-        for (auto it = read.cbegin(); it != read.cend(); ++it)
+        for (auto it = read.cbegin(); it != read.cend(); ++it) {
             values.insert(it.key(), plain(it.value()));
+            qCDebug(lcSettings).noquote() << "system:" << it.key() << plain(it.value()).toString();
+        }
         if (values != m_values) {
             m_values = values;
             Q_EMIT valuesChanged();
@@ -86,16 +88,7 @@ void SystemSettings::set(const QString &name, const QVariant &value)
         setBusy(name, false);
         const QDBusPendingReply<bool> reply = *watcher;
         if (reply.isError()) {
-            const QString error = reply.error().name();
-            const bool denied = error == u"org.freedesktop.DBus.Error.AccessDenied"_s
-                                || error == u"org.freedesktop.DBus.Error.InteractiveAuthorizationRequired"_s;
-            const QString message = denied ? u"Only an administrator can change this."_s
-                                    : error == u"org.freedesktop.DBus.Error.ServiceUnknown"_s
-                                        ? u"mFruit OS's system service is not installed."_s
-                                        : reply.error().message();
-            qCWarning(lcSettings).noquote() << "system: could not set" << name << "to" << value.toString() << "-"
-                                            << reply.error().message();
-            Q_EMIT failed(name, message, denied);
+            onRefused(name, reply.error());
             return;
         }
         // The service sends Changed too; this is in case the signal is
@@ -108,6 +101,41 @@ void SystemSettings::set(const QString &name, const QVariant &value)
                                       << (reply.value() ? "(restart needed)" : "");
         Q_EMIT done(name, reply.value());
     });
+}
+
+void SystemSettings::setTime(const QDateTime &time)
+{
+    const QString name = u"time"_s;
+    QDBusMessage message = QDBusMessage::createMethodCall(service, path, interface, u"SetTime"_s);
+    message << qlonglong(time.toMSecsSinceEpoch() * 1000);
+    message.setInteractiveAuthorizationAllowed(true);
+    setBusy(name, true);
+    // Long enough to type a password in.
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message, 5 * 60 * 1000), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, name] {
+        watcher->deleteLater();
+        setBusy(name, false);
+        const QDBusPendingReply<> reply = *watcher;
+        if (reply.isError()) {
+            onRefused(name, reply.error());
+            return;
+        }
+        qCDebug(lcSettings) << "system: set the clock";
+        Q_EMIT done(name, false);
+    });
+}
+
+void SystemSettings::onRefused(const QString &name, const QDBusError &error)
+{
+    const QString kind = error.name();
+    const bool denied = kind == u"org.freedesktop.DBus.Error.AccessDenied"_s
+                        || kind == u"org.freedesktop.DBus.Error.InteractiveAuthorizationRequired"_s;
+    const QString message = denied ? u"Only an administrator can change this."_s
+                            : kind == u"org.freedesktop.DBus.Error.ServiceUnknown"_s
+                                ? u"mFruit OS's system service is not installed."_s
+                                : error.message();
+    qCWarning(lcSettings).noquote() << "system: could not set" << name << "-" << error.message();
+    Q_EMIT failed(name, message, denied);
 }
 
 void SystemSettings::onChanged(const QVariantMap &values)

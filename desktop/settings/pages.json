@@ -83,11 +83,11 @@
                     "title": "Date & Time",
                     "glyph": "clock",
                     "tint": "teal",
-                    "summary": "The time zone, and whether the clock sets itself from the network.",
+                    "summary": "The time zone, how the time is written, and whether the clock sets itself.",
                     "keywords": ["clock", "date", "time"],
                     "items": [
                         { "id": "timezone", "title": "Time Zone", "keywords": ["timezone", "city", "region", "utc"] },
-                        { "id": "automatic", "title": "Set Automatically", "keywords": ["network time", "ntp", "sync"] },
+                        { "id": "automatic", "title": "Set Automatically", "keywords": ["network time", "ntp", "sync", "set the clock", "by hand"] },
                         { "id": "format", "title": "24-Hour Time", "keywords": ["clock format", "am", "pm"] }
                     ]
                 },

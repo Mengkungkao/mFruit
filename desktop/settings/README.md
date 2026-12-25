@@ -152,6 +152,21 @@ mfruit-settings --list             # what can be opened (no screen needed)
   - Each group is one stop for Tab; the arrow keys go along it, and Space or
     Enter chooses.
 
+- **Date & Time**:
+  - The time and date now, following a change of the clock or the time zone
+    at once (`WallClock`, [desktop/common](../common), shared with the shell).
+  - **Time Zone**: the places of the tz database with their countries, to
+    search by either, each with the time there now. `mfruitos-system` changes
+    it, and it takes effect at once.
+  - **24-Hour Time**: GNOME's setting `clock-format`, which the shell and
+    other apps follow. Until it is touched, the time is written as the region
+    does.
+  - **Set Automatically**: whether the clock sets itself from the network,
+    and under it whether it has been: the kernel's word, as `timedatectl`
+    gives it. With it off, **Date** and **Time** set the clock by hand, and
+    the page says so when the computer has no clock that runs while it is
+    off.
+
 The other pages are still **placeholders**: each shows its icon, name and
 what it is for, and lists the settings it will hold, marked "Not yet". They
 come one or two at a time (Prompt 06, task 4), through `org.mfruitos.Core1`,
@@ -181,7 +196,9 @@ system's own services.
 | `src/ownpicture.*` | The copy of the person's own picture |
 | `protocols/wlr-output-management-unstable-v1.xml` | The Wayland protocol, from wlroots; the build makes C code of it |
 | `src/rfkill.*` | Lifts rfkill's block on Bluetooth; the same code as the shell's |
-| `src/systemsettings.*` | `SystemSettings`: the computer's settings from `mfruitos-system` (`org.mfruitos.System1`), such as the Wi-Fi country |
+| `src/systemsettings.*` | `SystemSettings`: the computer's settings from `mfruitos-system` (`org.mfruitos.System1`), such as the Wi-Fi country and the time zone, and its clock |
+| `src/timezones.*` | `TimeZones`: the places of the tz database, with their countries, the search and the time there |
+| `src/clockstate.*` | `ClockState`: whether the kernel says the clock was set from the network, and whether the computer has a clock of its own |
 | `src/countries.*`, `src/countrylist.*` | The countries of the tz database's `iso3166.tab`, and `CountryList` for QML, with its search |
 | `qml/Main.qml` | The window |
 | `qml/SettingsView.qml` | Everything in it: the stack of pages, the keys |
@@ -202,12 +219,14 @@ system's own services.
 | `qml/ChoiceGrid.qml`, `qml/ChoiceTile.qml` | Choices beside each other, of which one is in use, and one of them |
 | `qml/DesktopPreview.qml` | A small picture of the desktop, or of a wallpaper |
 | `qml/PictureChooser.qml` | The file chooser, loaded when it is first opened |
+| `qml/DateTimePage.qml` | Date & Time, with its time zone, date and time sheets |
+| `qml/NumberColumn.qml` | A number with a button above and one below it, for a date or a time |
 | `qml/EntryField.qml` | A field for a name or a password on a sheet |
 | `org.mfruitos.Settings.desktop`, `org.mfruitos.Settings.svg` | The desktop file and the icon |
 | `mfruit-settings.1` | The manual page |
 | `tests/tst_settings.cpp` | Unit tests (Qt Test): the catalog, search, the navigator |
 | `tests/tst_wifilogic.cpp` | Unit tests: `WifiLogic`, the countries, the networks model changing row by row |
-| `tests/tst_wifi.cpp` | `Wifi` and `SystemSettings` against the stand-ins (`tests/mockbus.*`): python-dbusmock's NetworkManager and a `mfruitos-system` that keeps the Wi-Fi country, on a private bus that plays the system bus |
+| `tests/tst_wifi.cpp` | `Wifi` and `SystemSettings` against the stand-ins (`tests/mockbus.*`): python-dbusmock's NetworkManager and a `mfruitos-system` that keeps the settings it is given, on a private bus that plays the system bus |
 | `tests/tst_bluetoothlogic.cpp` | Unit tests: `BluetoothLogic` |
 | `tests/tst_bluetooth.cpp` | `Bluetooth` and its agent against `tests/mockbluez.*`, a stand-in for BlueZ on that bus that holds a pairing open and asks the agent for codes, which python-dbusmock's cannot |
 | `tests/tst_soundlogic.cpp` | Unit tests: `SoundLogic` |
@@ -215,7 +234,9 @@ system's own services.
 | `tests/tst_displaylogic.cpp` | Unit tests: `DisplayLogic` |
 | `tests/tst_display.cpp` | `DisplaySettings` against `tests/mockscreens.*`, a Wayland compositor of the tests' own that has only this protocol and screens that are not there, and a stand-in for systemd; and the real `kanshi` on that compositor, with what Settings kept |
 | `tests/tst_appearance.cpp` | `AppearanceSettings` and the copy of a picture against `tests/mocklook.*`: GNOME's settings in memory, and folders of the tests' own |
-| `tests/tst_qml.cpp`, `tests/qml/tst_settings.qml`, `tests/qml/tst_wifi.qml`, `tests/qml/tst_bluetooth.qml`, `tests/qml/tst_sound.qml`, `tests/qml/tst_display.qml`, `tests/qml/tst_appearance.qml` | The window with the mouse, the keyboard and a finger, and the Wi-Fi, Bluetooth, Sound, Display and Appearance pages against the same stand-ins (Qt Quick Test, off screen) |
+| `tests/tst_clock.cpp` | `WallClock`: 12 and 24 hours in many regions, waking when the clock is set, and a time zone that is replaced |
+| `tests/tst_datetime.cpp` | The time zones and their search, `ClockState`, and setting the clock through the stand-in for `mfruitos-system` |
+| `tests/tst_qml.cpp`, `tests/qml/tst_*.qml` | The window with the mouse, the keyboard and a finger, and each page that works against the same stand-ins (Qt Quick Test, off screen) |
 
 The window's Wayland app ID is `org.mfruitos.Settings`, the desktop file's
 name, so the dock matches its window to its icon.

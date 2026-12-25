@@ -28,6 +28,7 @@ import subprocess
 import tempfile
 import time
 import zlib
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -2144,6 +2145,141 @@ def test_settings_appearance_page(session, shell):
     assert look() == as_found and gsetting(session, "picture-uri", background) == "''"
     time.sleep(1)
     assert close_to(wallpaper("put-back"), found, 2) and shell[0].poll() is None
+
+
+@pytest.fixture
+def system_service(status):
+    """The real mfruitos-system, as root on the bus that plays the system
+    bus, with the image's raspi-config and stand-ins for polkit (which says
+    yes) and systemd-timedated, whose calls are in the folder's
+    timedate.jsonl. The time zone is put back as it was."""
+    folder = STATUS_DIR / "system"
+    folder.mkdir(exist_ok=True)
+    actions = ("set-hostname", "set-timezone", "set-time", "raspberry-pi", "power")
+    (folder / "polkit.json").write_text(json.dumps({f"org.mfruitos.system1.{action}": "yes" for action in actions}))
+    localtime, timezone = Path("/etc/localtime"), Path("/etc/timezone")
+    was_link = os.readlink(localtime) if localtime.is_symlink() else None
+    was_zone = timezone.read_text() if timezone.exists() else None
+    env = dict(os.environ, DBUS_SYSTEM_BUS_ADDRESS=status.address)
+    processes = []
+    with open(OUT / "system-service.log", "w") as log:
+        try:
+            for name, argv in (("org.freedesktop.timedate1", ["python3", str(REPO / "tests" / "fakepolkit.py"), str(folder)]),
+                               ("org.mfruitos.System1", ["/usr/libexec/mfruitos-system", "--idle=0", "--debug"])):
+                processes.append(subprocess.Popen(argv, env=env, stdout=log, stderr=log))
+                assert wait_for(lambda name=name: status.bus.name_has_owner(name)), name
+            yield folder
+        finally:
+            for process in reversed(processes):
+                process.terminate()
+                process.wait(10)
+            if was_link is not None and os.readlink(localtime) != was_link:
+                # As timedated puts one in place: never without a zone.
+                new = Path("/etc/.localtime.new")
+                new.symlink_to(was_link)
+                new.rename(localtime)
+            if was_zone is not None:
+                timezone.write_text(was_zone)
+
+
+def test_settings_datetime_page(session, shell, status, system_service):
+    """The Date & Time page with the keyboard, against the real
+    mfruitos-system: another time zone, which the image's raspi-config sets
+    and the status bar shows at once; 12 or 24 hours; and the clock by hand,
+    as far as systemd-timedated, whose stand-in sets no clock."""
+    from zoneinfo import ZoneInfo
+
+    entry, runtime, display = session
+    _, shell_log = shell
+    log_path = OUT / "settings-datetime.log"
+    log = open(log_path, "w")
+    mark = len(shell_log.read_text(errors="replace"))
+    calls = system_service / "timedate.jsonl"
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line, seconds=15):
+        assert wait_for(lambda: line in text(), seconds), (line, text()[-4000:])
+
+    def bar_clock():
+        """The status bar's clock, as it was last logged."""
+        return re.findall(r"status bar: clock (.*)", shell_log.read_text(errors="replace"))[-1].strip()
+
+    def shows(zone, twelve):
+        """Whether it is the time in zone, now or a minute ago."""
+        now = datetime.now(ZoneInfo(zone))
+        times = [now, now - timedelta(minutes=1)]
+        form = "%I:%M" if twelve else "%H:%M"
+        wanted = [time.strftime(form).lstrip("0" if twelve else "") for time in times]
+        found = re.search(r"  (\d+:\d+)(.?[AP]M)?$", bar_clock(), re.I)
+        return bool(found) and found.group(1) in wanted and bool(found.group(2)) == twelve
+
+    def timedated():
+        return [json.loads(line) for line in calls.read_text().splitlines()] if calls.exists() else []
+
+    was_format = gsetting(session, "clock-format")
+    was_twelve = bool(re.search(r"[AP]M$", bar_clock(), re.I))
+    process = as_user(entry, runtime, ["mfruit-settings", "datetime"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime),
+                       **status.environment()}, log)
+    try:
+        wait_for_line("mfruit.settings: showing datetime")
+        wait_for_line("mfruit.settings: system: networkTime true")
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-datetime.png")
+
+        # The keyboard starts on the time zone.
+        press(session, "-k", "Return")
+        time.sleep(1)
+        press(session, "india")
+        time.sleep(0.7)
+        grim(runtime, display, OUT / "settings-datetime-zones.png")
+        press(session, "-k", "Return")
+        wait_for_line("mfruit.settings: system: set timezone to Asia/Kolkata", 60)
+        assert os.readlink("/etc/localtime").endswith("/zoneinfo/Asia/Kolkata"), os.readlink("/etc/localtime")
+        # The status bar: at once, not at the next minute.
+        assert wait_for(lambda: shows("Asia/Kolkata", was_twelve), 5), bar_clock()
+
+        # The other of 12 and 24 hours.
+        press(session, "-k", "Tab")
+        press(session, "-k", "space")
+        assert wait_for(lambda: shows("Asia/Kolkata", not was_twelve), 5), bar_clock()
+        assert gsetting(session, "clock-format") == ("'24h'" if was_twelve else "'12h'")
+
+        # By hand: the time an hour on.
+        press(session, "-k", "Tab")
+        press(session, "-k", "space")
+        wait_for_line("mfruit.settings: system: set networkTime to false")
+        assert timedated()[-1]["method"] == "SetNTP" and timedated()[-1]["arguments"] == [False, False]
+        time.sleep(0.7)
+        press(session, "-k", "Tab")
+        press(session, "-k", "Tab")
+        press(session, "-k", "Return")
+        time.sleep(1)
+        press(session, "-k", "Up")
+        time.sleep(0.5)
+        grim(runtime, display, OUT / "settings-datetime-time.png")
+        asked = datetime.now(ZoneInfo("Asia/Kolkata"))
+        press(session, "-k", "Return")
+        wait_for_line("mfruit.settings: system: set the clock")
+        assert timedated()[-1]["method"] == "SetTime", timedated()
+        by_hand = datetime.fromtimestamp(timedated()[-1]["arguments"][0] / 1e6, ZoneInfo("Asia/Kolkata"))
+        assert by_hand.hour == (asked.hour + 1) % 24 and by_hand.date() == asked.date(), (asked, by_hand)
+        time.sleep(0.5)
+        grim(runtime, display, OUT / "settings-datetime-by-hand.png")
+
+        assert process.poll() is None, text()[-4000:]
+        # Nothing went wrong in QML on the way, here or in the shell.
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+        assert not re.search(r"\.qml:\d+", since(shell_log, mark)), since(shell_log, mark)[-4000:]
+    finally:
+        stop(process)
+        log.close()
+        as_person(entry, runtime, display, "gsettings", "reset", "org.gnome.desktop.interface", "clock-format")
+    assert gsetting(session, "clock-format") == was_format
+    assert wait_for(lambda: bool(re.search(r"[AP]M$", bar_clock(), re.I)) == was_twelve, 5), bar_clock()
 
 
 def test_shell_comes_back_with_the_screen(session, shell, app):

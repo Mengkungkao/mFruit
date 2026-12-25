@@ -1,7 +1,8 @@
 // The computer's own settings, which only an administrator may change, from
 // mfruitos-system (org.mfruitos.System1 on the system bus): the Wi-Fi
-// country here; the computer's name, the time zone and the Raspberry Pi's
-// interfaces on later pages. D-Bus starts the service on the first call.
+// country, the time zone and the clock; the computer's name and the
+// Raspberry Pi's interfaces on later pages. D-Bus starts the service on the
+// first call.
 //
 //     SystemSettings { id: system }
 //     ... system.values.wifiCountry, system.set("wifiCountry", "AU")
@@ -11,6 +12,8 @@
 // administrator's password.
 #pragma once
 
+#include <QDBusError>
+#include <QDateTime>
 #include <QObject>
 #include <QStringList>
 #include <QVariantMap>
@@ -41,6 +44,9 @@ public:
     Q_INVOKABLE void refresh();
     // Changes a setting; values follows when the service says it changed.
     Q_INVOKABLE void set(const QString &name, const QVariant &value);
+    // Sets the clock, when networkTime is off; busy, done and failed call
+    // this "time".
+    Q_INVOKABLE void setTime(const QDateTime &time);
 
 Q_SIGNALS:
     void availableChanged();
@@ -56,6 +62,7 @@ private Q_SLOTS:
 
 private:
     void setBusy(const QString &name, bool busy);
+    void onRefused(const QString &name, const QDBusError &error);
 
     bool m_available = false;
     bool m_missing = false;

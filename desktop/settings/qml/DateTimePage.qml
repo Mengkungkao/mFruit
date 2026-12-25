@@ -149,6 +149,7 @@ DetailPage {
             }
             accessory: ListRow.Chevron
             onClicked: page.openZones(zoneRow)
+            Keys.onReturnPressed: click()
         }
         ListRow {
             objectName: "item-format"
@@ -203,6 +204,7 @@ DetailPage {
             value: page.clock.now.toLocaleDateString(Qt.locale(), Locale.ShortFormat)
             accessory: ListRow.Chevron
             onClicked: page.openDate(dateRow)
+            Keys.onReturnPressed: click()
         }
         ListRow {
             id: timeRow
@@ -213,6 +215,7 @@ DetailPage {
             value: Qt.formatTime(page.clock.now, page.clock.timeFormat)
             accessory: ListRow.Chevron
             onClicked: page.openTime(timeRow)
+            Keys.onReturnPressed: click()
         }
     }
 

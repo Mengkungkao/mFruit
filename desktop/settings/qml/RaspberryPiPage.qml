@@ -126,6 +126,7 @@ DetailPage {
             enabled: page.system.available && page.value("serial") !== undefined
             accessory: ListRow.Chevron
             onClicked: page.choose(serialRow, "serial", "Serial Port", page.serialChoices)
+            Keys.onReturnPressed: click()
         }
         Switch {
             objectName: "item-camera"
@@ -187,6 +188,7 @@ DetailPage {
             enabled: page.system.available && page.value("bootTo") !== undefined
             accessory: ListRow.Chevron
             onClicked: page.choose(bootRow, "bootTo", "Start To", page.bootChoices)
+            Keys.onReturnPressed: click()
         }
         ListRow {
             id: autologinRow

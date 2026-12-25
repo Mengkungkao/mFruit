@@ -62,6 +62,7 @@ Rectangle {
             subtitle: bar.sentence(bar.system?.restartNeeded ?? [])
             enabled: !restarting
             onClicked: bar.asked()
+            Keys.onReturnPressed: click()
         }
     }
 }

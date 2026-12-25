@@ -252,6 +252,20 @@ Item {
             }
             keyClick(Qt.Key_Tab);
             verify(page.restartBar.row.activeFocus);
+            keyClick(Qt.Key_Return);
+            tryVerify(() => page.restartAlert.opened);
+            keyClick(Qt.Key_Escape);
+            tryVerify(() => !page.restartAlert.opened);
+            // Enter opens what a tap opens.
+            for (const name of ["serial", "boot"]) {
+                const row = find("item-" + name);
+                row.forceActiveFocus(Qt.TabFocusReason);
+                keyClick(Qt.Key_Return);
+                tryVerify(() => page.choiceSheet.opened, 5000, name);
+                keyClick(Qt.Key_Escape);
+                tryVerify(() => !page.choiceSheet.opened, 5000, name);
+                verify(row.activeFocus, name);
+            }
         }
 
         // What this version of mfruitos-system or this computer cannot read

@@ -100,7 +100,7 @@ def test_unit_tests_pass(build):
                             text=True, timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "100% tests passed" in result.stdout
-    for name in ("raspi", "settings", "timezone", "clock", "restart", "service"):
+    for name in ("raspi", "settings", "timezone", "clock", "boot", "restart", "service"):
         assert f" {name} " in result.stdout, name
 
 
@@ -140,7 +140,8 @@ def test_interface_files_name_their_interfaces():
     assert [(p.name, p.signature) for p in infos[POWER].properties] == [("RestartNeeded", "as")]
     # The settings the file describes are the service's.
     text = (DBUS / f"{SETTINGS}.xml").read_text()
-    for setting in ("hostname", "timezone", "networkTime", "i2c", "spi", "serial", "camera", "ssh", "vnc", "wifiCountry"):
+    for setting in ("hostname", "timezone", "networkTime", "i2c", "spi", "serial", "camera", "ssh", "vnc", "bootTo",
+                    "autologin", "wifiCountry"):
         assert re.search(rf"^    {setting} +[bs] ", text, re.M), setting
 
 
@@ -266,7 +267,13 @@ class SystemBus:
               "GB,GG,IM,JE\t+513030-0000731\tEurope/London\n"
               "AU\t-3352+15113\tAustralia/Sydney\tNew South Wales (most areas)\n"
               "US\t+404251-0740023\tAmerica/New_York\tEastern (most areas)\n")
-        (self.sysroot / "etc").mkdir()
+        write(self.sysroot / "etc/passwd", """
+            root:x:0:0:root:/root:/bin/bash
+            _greetd:x:990:990::/var/lib/greetd:/usr/sbin/nologin
+            ann:x:1000:1000:Ann,,,:/home/ann:/bin/bash
+            """)
+        # The VNC server is installed.
+        write(self.sysroot / "usr/bin/wayvnc", "")
         (self.sysroot / "etc/localtime").symlink_to("/usr/share/zoneinfo/Europe/London")
         services = root / "services"
         write(services / f"{NAME}.service", f"""
@@ -283,6 +290,7 @@ class SystemBus:
             "DBUS_SYSTEM_BUS_ADDRESS": self.address,
             "MFRUITOS_SYSTEM_RASPI_CONFIG": str(self.tools / ("raspi-config" if raspi_config else "missing")),
             "MFRUITOS_SYSTEM_ROOT": str(self.sysroot),
+            "MFRUITOS_SYSTEM_APT_GET": str(self.tools / "no-apt-get"),
             "RUNTIME_DIRECTORY": str(self.run),
         }
         self.env.update(env or {})
@@ -295,7 +303,8 @@ class SystemBus:
         self.signals = []
         self.connection.signal_subscribe(None, None, None, PATH, None, Gio.DBusSignalFlags.NONE, self.heard)
         self.spawn([sys.executable, str(Path(__file__).parent / "fakepolkit.py"), str(root)])
-        self.wait(lambda: all(self.has_owner(f"org.freedesktop.{n}") for n in ("PolicyKit1", "login1", "timedate1")))
+        self.wait(lambda: all(self.has_owner(f"org.freedesktop.{n}") for n in ("PolicyKit1", "login1", "timedate1",
+                                                                           "systemd1")))
 
     def connect(self):
         return Gio.DBusConnection.new_for_address_sync(
@@ -438,8 +447,9 @@ def system(bus):
     localtime = bus.sysroot / "etc/localtime"
     localtime.unlink()
     localtime.symlink_to("/usr/share/zoneinfo/Europe/London")
+    shutil.rmtree(bus.sysroot / "etc/systemd", ignore_errors=True)
     for name in ("polkit.jsonl", "logind.jsonl", "timedate.jsonl", "timedate.json", "timedate-refuses",
-                 "timedate-ignores"):
+                 "timedate-ignores", "systemd.jsonl", "default-target", "systemd-refuses"):
         (bus.root / name).unlink(missing_ok=True)
     (bus.tools / "calls").unlink(missing_ok=True)
     (bus.tools / "order").unlink(missing_ok=True)
@@ -459,7 +469,8 @@ def test_busctl_reads_every_setting(system):
     assert errors == {}
     assert unpack(values) == {"hostname": "raspberrypi", "timezone": "Europe/London", "networkTime": True,
                               "i2c": False, "spi": False,
-                              "serial": "off", "camera": True, "ssh": True, "vnc": False, "wifiCountry": ""}
+                              "serial": "off", "camera": True, "ssh": True, "vnc": False,
+                              "bootTo": "desktop", "autologin": "", "wifiCountry": ""}
     assert system.busctl(SETTINGS, "Get", "s", "i2c") == [{"type": "b", "data": False}]
     assert system.busctl(SETTINGS, "Get", "s", "hostname") == [{"type": "s", "data": "raspberrypi"}]
     # Reading asks no one, and changes nothing.
@@ -550,6 +561,44 @@ def test_each_setting_changes(system):
     assert actions == ["org.mfruitos.system1.set-hostname"] + [PI_ACTION] * 5 + ["org.mfruitos.system1.set-timezone"]
 
 
+def test_what_the_computer_starts_to(system):
+    system.call(SETTINGS, "Get", GLib.Variant("(s)", ("bootTo",)))
+    system.signals.clear()
+    # It matters at the next start: nothing asks for a restart now.
+    assert system.set("bootTo", GLib.Variant("s", "console")) == (False,)
+    [asked] = system.records("systemd.jsonl")
+    assert (asked["method"], asked["arguments"]) == ("SetDefaultTarget", ["multi-user.target", True])
+    assert [r["action"] for r in system.records("polkit.jsonl")] == [PI_ACTION]
+    assert system.call(SETTINGS, "Get", GLib.Variant("(s)", ("bootTo",))) == ("console",)
+    system.wait(lambda: (SETTINGS, "Changed", ({"bootTo": "console"},)) in system.signals)
+    assert system.restart_needed() == []
+    assert system.set("bootTo", GLib.Variant("s", "desktop")) == (False,)
+    assert (system.root / "default-target").read_text() == "graphical.target\n"
+
+    (system.root / "systemd-refuses").write_text("Read-only file system")
+    assert system.set("bootTo", GLib.Variant("s", "console")) == (FAILED, "systemd refused: Read-only file system")
+    # Another target, set by hand, is neither: it cannot be read, and the
+    # others can.
+    (system.root / "default-target").write_text("rescue.target\n")
+    values, errors = system.call(SETTINGS, "GetAll")
+    assert errors == {"bootTo": "the computer starts to rescue.target, neither the desktop nor the console"}
+    assert values["ssh"] is True
+
+
+def test_automatic_login(system):
+    dropin = system.sysroot / "etc/systemd/system/getty@tty1.service.d/autologin.conf"
+    assert system.set("autologin", GLib.Variant("s", "ann")) == (False,)
+    assert "--autologin ann " in dropin.read_text()
+    assert ("ann", "do_autologin 1") in system.calls()
+    assert [r["action"] for r in system.records("polkit.jsonl")] == [PI_ACTION]
+    assert system.call(SETTINGS, "Get", GLib.Variant("(s)", ("autologin",))) == ("ann",)
+    assert system.restart_needed() == []
+    for name in ("root", "_greetd", "nobody-here", "ann\n"):
+        assert system.set("autologin", GLib.Variant("s", name)) == (INVALID, f"'{name}' is not a person who can log in")
+    assert system.set("autologin", GLib.Variant("s", "")) == (False,)
+    assert not dropin.exists()
+
+
 def test_values_are_checked_before_anyone_is_asked(system):
     for name, value, message in (
             ("i2c", GLib.Variant("s", "on"), "i2c takes a value of type b, not s"),
@@ -558,6 +607,8 @@ def test_values_are_checked_before_anyone_is_asked(system):
              "a Wi-Fi country is a two-letter ISO 3166 code, not 'Australia'"),
             ("hostname", GLib.Variant("s", "pi;reboot"), "'pi;reboot' is not a hostname: use 1 to 63 letters, "
                                                          "digits and hyphens, not starting or ending with a hyphen"),
+            ("bootTo", GLib.Variant("s", "B4"),
+             "the computer starts to the \"desktop\" or the \"console\", not 'B4'"),
             ("timezone", GLib.Variant("s", "../../etc/passwd"), "'../../etc/passwd' is not a time zone"),
             ("timezone", GLib.Variant("s", "Mars/Olympus"), "'Mars/Olympus' is not a time zone"),
             ("boot", GLib.Variant("s", "console"), "no setting named 'boot'")):
@@ -796,8 +847,9 @@ def test_without_raspi_config(tmp_path, program):
     try:
         b.polkit({PI_ACTION: "yes"})
         values, errors = b.call(SETTINGS, "GetAll")
-        # The time zone and the clock are not raspi-config's to read.
-        assert values == {"timezone": "Europe/London", "networkTime": True}
+        # The time zone, the clock and how it starts are not raspi-config's
+        # to read.
+        assert values == {"timezone": "Europe/London", "networkTime": True, "bootTo": "desktop", "autologin": ""}
         assert set(errors) == {"hostname", "i2c", "spi", "serial", "camera", "ssh", "vnc", "wifiCountry"}
         assert errors["i2c"] == f"{b.tools / 'missing'} is not installed"
         assert b.set("i2c", GLib.Variant("b", True)) == (FAILED, f"{b.tools / 'missing'} is not installed")

@@ -11,7 +11,8 @@
 # state/print-<function>, and take as many seconds as it holds with
 # state/slow-<function>, noting when it starts and ends in order.
 # do_change_timezone links $MFRUITOS_SYSTEM_ROOT/etc/localtime to the zone,
-# as tzdata does.
+# as tzdata does; do_autologin writes the drop-in of getty@tty1.service there,
+# for SUDO_USER, or takes it away, as raspi-config does.
 set -eu
 here=$(dirname "$0")
 state=$here/state
@@ -50,6 +51,24 @@ do_change_timezone)
 	[ -f "$root/usr/share/zoneinfo/$1" ] || exit 1
 	echo "$1" >"$root/etc/timezone"
 	ln -sfn "/usr/share/zoneinfo/$1" "$root/etc/localtime"
+	;;
+do_autologin)
+	if [ -z "${SUDO_USER:-}" ]; then
+		echo "Can't configure autologin: USER unset" >&2
+		exit 0
+	fi
+	dropin="${MFRUITOS_SYSTEM_ROOT:?}/etc/systemd/system/getty@tty1.service.d"
+	if [ "$1" -eq 1 ] || [ "$1" -eq 3 ]; then
+		mkdir -p "$dropin"
+		# shellcheck disable=SC2016
+		printf '[Service]\nExecStart=\nExecStart=-/sbin/agetty --autologin %s --noclear %%I $TERM\n' \
+			"$SUDO_USER" >"$dropin/autologin.conf"
+	elif [ -f "$dropin/autologin.conf" ]; then
+		rm -f "$dropin/autologin.conf"
+		rmdir --ignore-fail-on-non-empty "$dropin"
+	fi
+	# The real one also looks for LightDM's configuration, and goes on.
+	echo "sed: can't read /etc/lightdm/lightdm.conf: No such file or directory" >&2
 	;;
 do_*)
 	echo "$1" >"$state/${function#do_}"

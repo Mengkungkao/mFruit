@@ -1,5 +1,6 @@
 #include "settings.h"
 
+#include "boot.h"
 #include "clock.h"
 #include "raspi.h"
 #include "timezone.h"
@@ -18,7 +19,9 @@ static const SystemSetting SETTINGS[] = {
   { "serial", "the serial port", SYSTEM_KIND_SERIAL, NULL, PI, TRUE },
   { "camera", "camera detection", SYSTEM_KIND_FLAG, "camera", PI, TRUE },
   { "ssh", "SSH", SYSTEM_KIND_FLAG, "ssh", PI, FALSE },
-  { "vnc", "VNC", SYSTEM_KIND_FLAG, "vnc", PI, FALSE },
+  { "vnc", "VNC", SYSTEM_KIND_VNC, "vnc", PI, FALSE },
+  { "bootTo", "what the computer starts to", SYSTEM_KIND_BOOT_TO, NULL, PI, FALSE },
+  { "autologin", "automatic login", SYSTEM_KIND_AUTOLOGIN, NULL, PI, FALSE },
   { "wifiCountry", "the Wi-Fi country", SYSTEM_KIND_COUNTRY, NULL, PI, FALSE },
 };
 
@@ -41,8 +44,15 @@ system_setting_find (const char *name)
 const GVariantType *
 system_setting_type (const SystemSetting *setting)
 {
-  return setting->kind == SYSTEM_KIND_FLAG || setting->kind == SYSTEM_KIND_NETWORK_TIME ? G_VARIANT_TYPE_BOOLEAN
-                                                                                        : G_VARIANT_TYPE_STRING;
+  switch (setting->kind)
+    {
+    case SYSTEM_KIND_FLAG:
+    case SYSTEM_KIND_VNC:
+    case SYSTEM_KIND_NETWORK_TIME:
+      return G_VARIANT_TYPE_BOOLEAN;
+    default:
+      return G_VARIANT_TYPE_STRING;
+    }
 }
 
 char *
@@ -106,6 +116,21 @@ system_setting_check (const SystemConfig *config, const SystemSetting *setting, 
           return NULL;
         }
       break;
+    case SYSTEM_KIND_BOOT_TO:
+      if (!g_str_equal (text, "desktop") && !g_str_equal (text, "console"))
+        {
+          g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_INVALID,
+                       "the computer starts to the \"desktop\" or the \"console\", not '%s'", text);
+          return NULL;
+        }
+      break;
+    case SYSTEM_KIND_AUTOLOGIN:
+      if (*text != '\0' && !system_boot_person (config, text))
+        {
+          g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_INVALID, "'%s' is not a person who can log in", text);
+          return NULL;
+        }
+      break;
     case SYSTEM_KIND_COUNTRY:
       {
         g_autofree char *code = g_ascii_strup (text, -1);
@@ -134,6 +159,7 @@ system_setting_check (const SystemConfig *config, const SystemSetting *setting, 
         }
       break;
     case SYSTEM_KIND_FLAG:
+    case SYSTEM_KIND_VNC:
     case SYSTEM_KIND_NETWORK_TIME:
       g_assert_not_reached ();
     }
@@ -202,6 +228,7 @@ system_setting_read (const SystemConfig *config, const SystemSetting *setting, G
   switch (setting->kind)
     {
     case SYSTEM_KIND_FLAG:
+    case SYSTEM_KIND_VNC:
       {
         gboolean on;
         if (flag (config, setting->function, &on, error))
@@ -215,6 +242,16 @@ system_setting_read (const SystemConfig *config, const SystemSetting *setting, G
           value = g_variant_new_string (mode);
         break;
       }
+    case SYSTEM_KIND_BOOT_TO:
+      {
+        const char *to = system_boot_read_to (config, error);
+        if (to != NULL)
+          value = g_variant_new_string (to);
+        break;
+      }
+    case SYSTEM_KIND_AUTOLOGIN:
+      value = g_variant_new_take_string (system_boot_read_autologin (config));
+      break;
     case SYSTEM_KIND_COUNTRY:
       {
         char *code = read_country (config, error);
@@ -266,8 +303,26 @@ change (const SystemConfig *config, const SystemCaller *caller, const SystemSett
 {
   switch (setting->kind)
     {
+    case SYSTEM_KIND_VNC:
+      /* raspi-config turns wayvnc on under labwc, but does not install it:
+       * without it, it fails and does not say why. */
+      if (g_variant_get_boolean (value) && !g_file_test (config->wayvnc, G_FILE_TEST_EXISTS))
+        {
+          g_autoptr (GError) failed = NULL;
+          if (!system_raspi_install (config, "wayvnc", &failed))
+            {
+              g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_FAILED,
+                           "VNC needs the package wayvnc, which could not be installed: %s", failed->message);
+              return FALSE;
+            }
+        }
+      return set_flag (config, caller, setting->function, g_variant_get_boolean (value), error);
     case SYSTEM_KIND_FLAG:
       return set_flag (config, caller, setting->function, g_variant_get_boolean (value), error);
+    case SYSTEM_KIND_BOOT_TO:
+      return system_boot_set_to (config, g_variant_get_string (value, NULL), error);
+    case SYSTEM_KIND_AUTOLOGIN:
+      return system_boot_set_autologin (config, g_variant_get_string (value, NULL), error);
     case SYSTEM_KIND_SERIAL:
       {
         /* As raspi-config's own menu does: the console first, then the
@@ -327,7 +382,9 @@ system_setting_write (const SystemConfig *config, const SystemCaller *caller, co
                      shown);
       else
         g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_FAILED, "%s, but %s is %s%s",
-                     setting->kind == SYSTEM_KIND_NETWORK_TIME ? "systemd-timedated answered" : "raspi-config ran",
+                     setting->kind == SYSTEM_KIND_NETWORK_TIME ? "systemd-timedated answered"
+                     : setting->kind == SYSTEM_KIND_BOOT_TO    ? "systemd answered"
+                                                               : "raspi-config ran",
                      setting->label, g_variant_equal (now, was) ? "still " : "", shown);
       return FALSE;
     }

@@ -1,6 +1,7 @@
 /* The settings of org.mfruitos.System1.Settings: what each is, checking a
  * new value, reading it and changing it: with raspi-config, but for whether
- * the clock sets itself, which is systemd-timedated's (clock.h).
+ * the clock sets itself, which is systemd-timedated's (clock.h), and what
+ * the computer starts to, which is systemd's (boot.h).
  *
  * Reading and changing block until raspi-config ends: the service calls
  * them in a worker thread. */
@@ -12,7 +13,10 @@ G_BEGIN_DECLS
 
 typedef enum {
   SYSTEM_KIND_FLAG,      /* on or off: get_<function>, do_<function> 0|1 */
+  SYSTEM_KIND_VNC,       /* on or off; on installs the server if it is missing */
   SYSTEM_KIND_SERIAL,    /* off, port or console */
+  SYSTEM_KIND_BOOT_TO,   /* desktop or console, with systemd */
+  SYSTEM_KIND_AUTOLOGIN, /* a person's name, or "" */
   SYSTEM_KIND_COUNTRY,   /* the Wi-Fi country */
   SYSTEM_KIND_HOSTNAME,
   SYSTEM_KIND_TIMEZONE,

@@ -24,6 +24,10 @@ gboolean system_raspi_run (const SystemConfig *config, const SystemCaller *calle
 /* A get_* function's answer: on (0) or off (1). */
 gboolean system_raspi_flag (const SystemConfig *config, const char *function, gboolean *on, GError **error);
 
+/* Installs package with `apt-get install`, as raspi-config itself does for a
+ * VNC server. */
+gboolean system_raspi_install (const SystemConfig *config, const char *package, GError **error);
+
 /* "raspi-config nonint <args> failed with exit status <status>: <detail>". */
 char *system_raspi_failure (const char * const *args, int status, const char *detail);
 

@@ -141,10 +141,31 @@ fixture_set_up (Fixture *fixture, gconstpointer data)
   fixture_zone (fixture, "Europe/London");
   fixture_zone (fixture, "Australia/Sydney");
   fixture_zone (fixture, "Etc/UTC");
+  g_autofree char *passwd = g_build_filename (etc, "passwd", NULL);
+  write_file (passwd, "root:x:0:0:root:/root:/bin/bash\n"
+                      "_greetd:x:990:990::/var/lib/greetd:/usr/sbin/nologin\n"
+                      "ann:x:1000:1000:Ann,,,:/home/ann:/bin/bash\n"
+                      "bob.b-2:x:1001:1001::/home/bob:/usr/bin/zsh\n"
+                      "guest:x:1002:1002::/home/guest:/usr/sbin/nologin\n"
+                      "old:x:1003:1003::/home/old:/bin/false\n"
+                      "nobody:x:65534:65534:nobody:/nonexistent:/bin/sh\n");
   g_autofree char *localtime = g_build_filename (etc, "localtime", NULL);
   g_assert_cmpint (symlink ("/usr/share/zoneinfo/Europe/London", localtime), ==, 0);
 
+  /* A desktop has wayvnc; apt-get's stand-in installs it when it is
+   * missing, and notes how it was called. */
+  g_autofree char *wayvnc = g_build_filename (fixture->root, "usr/bin/wayvnc", NULL);
+  write_file (wayvnc, "");
+  g_autofree char *apt_get = fixture_path (fixture, "apt-get");
+  write_file (apt_get, "#!/bin/sh\n"
+                       "here=$(dirname \"$0\")\n"
+                       "echo \"${DEBIAN_FRONTEND:-} $*\" >>\"$here/apt-calls\"\n"
+                       "if [ -e \"$here/apt-fails\" ]; then cat \"$here/apt-fails\" >&2; exit 100; fi\n"
+                       ": >\"$MFRUITOS_SYSTEM_ROOT/usr/bin/wayvnc\"\n");
+  g_assert_cmpint (g_chmod (apt_get, 0755), ==, 0);
+
   fixture->envp = g_get_environ ();
+  fixture->envp = g_environ_setenv (fixture->envp, "MFRUITOS_SYSTEM_APT_GET", apt_get, TRUE);
   fixture->envp = g_environ_setenv (fixture->envp, "MFRUITOS_SYSTEM_RASPI_CONFIG", fixture->command, TRUE);
   fixture->envp = g_environ_setenv (fixture->envp, "MFRUITOS_SYSTEM_ROOT", fixture->root, TRUE);
   g_autofree char *runtime = fixture_path (fixture, "run");

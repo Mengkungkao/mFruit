@@ -2,8 +2,8 @@
  "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
 <!--
   org.mfruitos.System1.Settings: the computer's own settings, which only an
-  administrator may change: its name, its time zone, its clock and the
-  Raspberry Pi's interfaces.
+  administrator may change: its name, its time zone, its clock, the
+  Raspberry Pi's interfaces and how it starts.
 
   Service: org.mfruitos.System1 on the system bus (mfruitos-system, which
   runs as root), at the object /org/mfruitos/System1. This file is the
@@ -15,11 +15,13 @@
   at the screen may; anyone else is asked for an administrator's password,
   and a call that does not allow interactive authorization fails instead.
 
-  Every setting but the time zone and networkTime is read and changed with
-  Raspberry Pi's own raspi-config (`raspi-config nonint`), so it changes the
-  same files in the same way as on Raspberry Pi OS. raspi-config changes the
-  time zone too; whether the clock sets itself, and the time, go to
-  systemd-timedated, as with timedatectl. A change reads the setting first, runs
+  Every setting but the time zone, networkTime and bootTo is read and
+  changed with Raspberry Pi's own raspi-config (`raspi-config nonint`), so it
+  changes the same files in the same way as on Raspberry Pi OS. raspi-config
+  changes the time zone too; whether the clock sets itself, and the time, go
+  to systemd-timedated, as with timedatectl; what the computer starts to goes
+  to systemd, as with `systemctl set-default`, since raspi-config knows no
+  desktop but LightDM's. A change reads the setting first, runs
   raspi-config only if the value differs, and reads it back; it fails if the
   value did not change. The value is checked before raspi-config runs. One
   change runs at a time; others wait their turn. raspi-config runs as for
@@ -46,8 +48,17 @@
     camera       b     whether the firmware looks     raspberry-pi, restart
                        for a camera at boot
     ssh          b                                    raspberry-pi
-    vnc          b     turning it on can install a    raspberry-pi
-                       VNC server, which takes time
+    vnc          b     turning it on installs the     raspberry-pi
+                       VNC server, wayvnc, if it is
+                       missing, which takes time
+    bootTo       s     "desktop" (the login screen)   raspberry-pi
+                       or "console" (a text login)
+    autologin    s     the name of the person logged  raspberry-pi
+                       in without a password when
+                       the computer starts, on the
+                       desktop and on the console,
+                       or "" for nobody; someone who
+                       can log in, not root
     wifiCountry  s     a two-letter ISO 3166 code,    raspberry-pi
                        or "" when none is set (Set
                        takes upper or lower case,
@@ -55,7 +66,8 @@
 
   The polkit actions are org.mfruitos.system1.<action>. Settings marked
   "restart" take effect after a restart: see RestartNeeded in
-  org.mfruitos.System1.Power. Bluetooth and the serial port can share a
+  org.mfruitos.System1.Power. bootTo and autologin matter the next time the
+  computer starts, and do not ask for a restart. Bluetooth and the serial port can share a
   UART; turning the serial port on leaves Bluetooth on.
 
   Errors:
@@ -72,8 +84,8 @@
     org.freedesktop.DBus.Error.Failed        raspi-config failed, did not
                                              finish in 15 minutes, or ran
                                              but the setting did not change; or
-                                             systemd-timedated refused; the
-                                             message says which
+                                             systemd-timedated or systemd
+                                             refused; the message says which
 -->
 <node>
   <interface name="org.mfruitos.System1.Settings">

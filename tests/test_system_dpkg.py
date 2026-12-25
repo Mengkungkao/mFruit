@@ -29,6 +29,7 @@ import signal
 import subprocess
 import textwrap
 import time
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -71,7 +72,7 @@ def test_files_and_dependencies():
     for package in ("polkitd", "raspi-config", "libglib2.0-0"):
         assert package in depends, depends
     assert "python" not in depends
-    assert run("/usr/libexec/mfruitos-system", "--version").stdout.strip() == "mfruitos-system 0.2"
+    assert run("/usr/libexec/mfruitos-system", "--version").stdout.strip() == "mfruitos-system 0.3"
 
 
 @pytest.fixture(scope="module")
@@ -287,3 +288,25 @@ def test_root_needs_no_password_and_restart_needed(system_bus):
     restart = run("busctl", "--system", "--json=short", "get-property", NAME, PATH, POWER, "RestartNeeded").stdout
     assert json.loads(restart)["data"] == []
     assert "\ndtparam=i2c_arm=on" not in Path("/boot/firmware/config.txt").read_text()
+
+
+def test_automatic_login_with_the_real_raspi_config(system_bus):
+    # raspi-config writes the text login's drop-in for the person named, not
+    # for whoever asked, and the login screen reads the same file.
+    dropin = Path("/etc/systemd/system/getty@tty1.service.d/autologin.conf")
+    assert not dropin.exists()
+    assert busctl(SETTINGS, "Get", "s", "autologin")[0]["data"] == ""
+    try:
+        assert busctl(SETTINGS, "Set", "sv", "autologin", "s", PERSON) == [False]
+        assert f"--autologin {PERSON} " in dropin.read_text(), dropin.read_text()
+        assert busctl(SETTINGS, "Get", "s", "autologin")[0]["data"] == PERSON
+        shown = subprocess.run(["/usr/libexec/mfruitos-greeter/start-greetd"], capture_output=True, text=True, timeout=30,
+                               env={"PATH": os.environ["PATH"], "MFRUITOS_GREETD": "/bin/echo"})
+        assert shown.stdout.split() == ["--config", "/run/mfruitos-greeter/greetd.toml"], shown
+        config = tomllib.loads(Path("/run/mfruitos-greeter/greetd.toml").read_text())
+        assert config["initial_session"] == {"command": "mfruitos-session", "user": PERSON}
+        refused = busctl(SETTINGS, "Set", "sv", "autologin", "s", "root", check=False)
+        assert refused.returncode != 0 and "is not a person who can log in" in refused.stderr, refused.stderr
+    finally:
+        assert busctl(SETTINGS, "Set", "sv", "autologin", "s", "") == [False]
+    assert not dropin.exists()

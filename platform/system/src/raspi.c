@@ -52,42 +52,26 @@ text_of (GBytes *bytes)
   return g_utf8_make_valid (data != NULL ? data : "", (gssize) size);
 }
 
-gboolean
-system_raspi_run (const SystemConfig *config, const SystemCaller *caller, const char * const *args, int *status,
-                  char **out, GError **error)
+/* Runs argv, whose name in messages is call, with no input, in environ:
+ * its exit status, and what it wrote. Fails when it cannot be run or does not
+ * end in time. */
+static gboolean
+run (const SystemConfig *config, const char * const *argv, const char *call, char **environ, int *status, char **out,
+     char **errors, GError **error)
 {
-  g_autoptr (GPtrArray) argv = g_ptr_array_new ();
-  for (char **word = config->raspi_config; *word != NULL; word++)
-    g_ptr_array_add (argv, *word);
-  g_ptr_array_add (argv, "nonint");
-  for (const char * const *arg = args; *arg != NULL; arg++)
-    g_ptr_array_add (argv, (char *) *arg);
-  g_ptr_array_add (argv, NULL);
-
-  g_auto (GStrv) environ = g_strdupv (config->environ);
-  if (caller != NULL && caller->user != NULL)
-    {
-      g_autofree char *uid = g_strdup_printf ("%u", caller->uid);
-      g_autofree char *gid = g_strdup_printf ("%u", caller->gid);
-      environ = g_environ_setenv (environ, "SUDO_USER", caller->user, TRUE);
-      environ = g_environ_setenv (environ, "SUDO_UID", uid, TRUE);
-      environ = g_environ_setenv (environ, "SUDO_GID", gid, TRUE);
-    }
   g_autoptr (GSubprocessLauncher) launcher = g_subprocess_launcher_new (
       G_SUBPROCESS_FLAGS_STDIN_PIPE | G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_PIPE);
   g_subprocess_launcher_set_environ (launcher, environ);
   g_subprocess_launcher_set_child_setup (launcher, new_session, NULL, NULL);
 
   g_autoptr (GError) local = NULL;
-  g_autoptr (GSubprocess) process = g_subprocess_launcher_spawnv (launcher, (const char * const *) argv->pdata,
-                                                                  &local);
+  g_autoptr (GSubprocess) process = g_subprocess_launcher_spawnv (launcher, argv, &local);
   if (process == NULL)
     {
       if (g_error_matches (local, G_SPAWN_ERROR, G_SPAWN_ERROR_NOENT))
-        g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_FAILED, "%s is not installed", config->raspi_config[0]);
+        g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_FAILED, "%s is not installed", argv[0]);
       else
-        g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_FAILED, "cannot run %s: %s", config->raspi_config[0],
-                     local->message);
+        g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_FAILED, "cannot run %s: %s", argv[0], local->message);
       return FALSE;
     }
 
@@ -126,30 +110,59 @@ system_raspi_run (const SystemConfig *config, const SystemCaller *caller, const 
   g_object_unref (waiting.result);
   g_object_unref (waiting.cancellable);
 
-  g_autofree char *call = g_strjoinv (" ", (char **) args);
   if (waiting.timed_out)
     {
-      g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_FAILED, "raspi-config nonint %s did not finish in %u seconds",
-                   call, config->timeout);
+      g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_FAILED, "%s did not finish in %u seconds", call, config->timeout);
       return FALSE;
     }
   if (!read)
     {
-      g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_FAILED, "raspi-config nonint %s: %s", call, local->message);
+      g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_FAILED, "%s: %s", call, local->message);
       return FALSE;
     }
   if (!g_subprocess_get_if_exited (process))
     {
-      g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_FAILED, "raspi-config nonint %s was killed by signal %d", call,
+      g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_FAILED, "%s was killed by signal %d", call,
                    g_subprocess_get_term_sig (process));
       return FALSE;
     }
+  *status = g_subprocess_get_exit_status (process);
+  *out = text_of (stdout_bytes);
+  *errors = text_of (stderr_bytes);
+  return TRUE;
+}
 
-  int code = g_subprocess_get_exit_status (process);
-  g_autofree char *output = text_of (stdout_bytes);
+gboolean
+system_raspi_run (const SystemConfig *config, const SystemCaller *caller, const char * const *args, int *status,
+                  char **out, GError **error)
+{
+  g_autoptr (GPtrArray) argv = g_ptr_array_new ();
+  for (char **word = config->raspi_config; *word != NULL; word++)
+    g_ptr_array_add (argv, *word);
+  g_ptr_array_add (argv, "nonint");
+  for (const char * const *arg = args; *arg != NULL; arg++)
+    g_ptr_array_add (argv, (char *) *arg);
+  g_ptr_array_add (argv, NULL);
+
+  g_auto (GStrv) environ = g_strdupv (config->environ);
+  if (caller != NULL && caller->user != NULL)
+    {
+      g_autofree char *uid = g_strdup_printf ("%u", caller->uid);
+      g_autofree char *gid = g_strdup_printf ("%u", caller->gid);
+      environ = g_environ_setenv (environ, "SUDO_USER", caller->user, TRUE);
+      environ = g_environ_setenv (environ, "SUDO_UID", uid, TRUE);
+      environ = g_environ_setenv (environ, "SUDO_GID", gid, TRUE);
+    }
+
+  g_autofree char *words = g_strjoinv (" ", (char **) args);
+  g_autofree char *call = g_strconcat ("raspi-config nonint ", words, NULL);
+  int code;
+  g_autofree char *output = NULL;
+  g_autofree char *errors = NULL;
+  if (!run (config, (const char * const *) argv->pdata, call, environ, &code, &output, &errors, error))
+    return FALSE;
   if (code != 0 && status == NULL)
     {
-      g_autofree char *errors = text_of (stderr_bytes);
       const char *detail = *g_strstrip (errors) != '\0' ? errors : g_strstrip (output);
       g_autofree char *message = system_raspi_failure (args, code, detail);
       g_set_error_literal (error, SYSTEM_ERROR, SYSTEM_ERROR_FAILED, message);
@@ -160,6 +173,24 @@ system_raspi_run (const SystemConfig *config, const SystemCaller *caller, const 
   if (out != NULL)
     *out = g_steal_pointer (&output);
   return TRUE;
+}
+
+gboolean
+system_raspi_install (const SystemConfig *config, const char *package, GError **error)
+{
+  /* Another apt may be at work, such as the daily update: wait for it. */
+  const char *const argv[] = { config->apt_get, "-y", "-o", "DPkg::Lock::Timeout=120", "install", package, NULL };
+  g_auto (GStrv) environ = g_environ_setenv (g_strdupv (config->environ), "DEBIAN_FRONTEND", "noninteractive", TRUE);
+  int code;
+  g_autofree char *output = NULL;
+  g_autofree char *errors = NULL;
+  g_autoptr (GError) failed = NULL;
+  if (run (config, argv, "apt-get install", environ, &code, &output, &errors, &failed) && code == 0)
+    return TRUE;
+  const char *detail = failed != NULL ? failed->message
+                       : *g_strstrip (errors) != '\0' ? errors : "apt-get failed";
+  g_set_error_literal (error, SYSTEM_ERROR, SYSTEM_ERROR_FAILED, detail);
+  return FALSE;
 }
 
 gboolean

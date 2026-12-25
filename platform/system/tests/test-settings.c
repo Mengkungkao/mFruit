@@ -67,11 +67,11 @@ test_table (void)
 {
   gsize n;
   const SystemSetting *settings = system_settings (&n);
-  g_assert_cmpuint (n, ==, 10);
+  g_assert_cmpuint (n, ==, 12);
   g_autoptr (GString) names = g_string_new (NULL);
   for (gsize i = 0; i < n; i++)
     g_string_append_printf (names, "%s%s", i > 0 ? " " : "", settings[i].name);
-  g_assert_cmpstr (names->str, ==, "hostname timezone networkTime i2c spi serial camera ssh vnc wifiCountry");
+  g_assert_cmpstr (names->str, ==, "hostname timezone networkTime i2c spi serial camera ssh vnc bootTo autologin wifiCountry");
 
   g_assert_null (system_setting_find ("boot"));
   g_assert_null (system_setting_find ("wifi-country"));
@@ -88,6 +88,10 @@ test_table (void)
     { "camera", "b", "org.mfruitos.system1.raspberry-pi", TRUE },
     { "ssh", "b", "org.mfruitos.system1.raspberry-pi", FALSE },
     { "vnc", "b", "org.mfruitos.system1.raspberry-pi", FALSE },
+    /* They matter the next time the computer starts: nothing to restart
+     * for now. */
+    { "bootTo", "s", "org.mfruitos.system1.raspberry-pi", FALSE },
+    { "autologin", "s", "org.mfruitos.system1.raspberry-pi", FALSE },
     { "wifiCountry", "s", "org.mfruitos.system1.raspberry-pi", FALSE },
   };
   for (gsize i = 0; i < G_N_ELEMENTS (expected); i++)
@@ -173,6 +177,24 @@ test_checking (Fixture *fixture, gconstpointer data)
 
   assert_checks (fixture, "timezone", "'Australia/Sydney'", "ok 'Australia/Sydney'");
   assert_checks (fixture, "timezone", "'Mars/Olympus'", "'Mars/Olympus' is not a time zone");
+
+  assert_checks (fixture, "bootTo", "'desktop'", "ok 'desktop'");
+  assert_checks (fixture, "bootTo", "'console'", "ok 'console'");
+  assert_checks (fixture, "bootTo", "'B2'", "the computer starts to the \"desktop\" or the \"console\", not 'B2'");
+
+  /* Nobody, or a person who can log in: not a system account, root, one
+   * without a shell, or anything that is not a name. */
+  assert_checks (fixture, "autologin", "''", "ok ''");
+  assert_checks (fixture, "autologin", "'ann'", "ok 'ann'");
+  assert_checks (fixture, "autologin", "'bob.b-2'", "ok 'bob.b-2'");
+  const char *nobody[] = { "root", "_greetd", "guest", "nologin", "old", "zed", "ann --login-program /bin/sh", "ann\\n",
+                           "-a", "0", NULL };
+  for (const char * const *name = nobody; *name; name++)
+    {
+      g_autofree char *given = g_strdup_printf ("'%s'", *name);
+      g_autofree char *got = check (fixture, "autologin", given);
+      g_assert_true (g_str_has_suffix (got, "is not a person who can log in"));
+    }
 }
 
 static void
@@ -181,7 +203,8 @@ test_reading (Fixture *fixture, gconstpointer data)
   const char *expected[][2] = {
     { "hostname", "raspberrypi" }, { "timezone", "Europe/London" }, { "i2c", "off" }, { "spi", "off" },
     /* A console in cmdline.txt with the port off is off. */
-    { "serial", "off" }, { "camera", "on" }, { "ssh", "on" }, { "vnc", "off" }, { "wifiCountry", "not set" },
+    { "serial", "off" }, { "camera", "on" }, { "ssh", "on" }, { "vnc", "off" },
+    { "autologin", "not set" }, { "wifiCountry", "not set" },
   };
   for (gsize i = 0; i < G_N_ELEMENTS (expected); i++)
     {
@@ -265,6 +288,44 @@ test_changing_runs_as_the_caller (Fixture *fixture, gconstpointer data)
 }
 
 static void
+test_turning_vnc_on_installs_the_server (Fixture *fixture, gconstpointer data)
+{
+  g_autofree char *wayvnc = fixture_path (fixture, "root/usr/bin/wayvnc");
+  g_autofree char *apt_calls = fixture_path (fixture, "apt-calls");
+  /* Installed: apt-get is not needed. */
+  g_autofree char *on = change (fixture, NULL, "vnc", "true");
+  g_assert_cmpstr (on, ==, "off -> on");
+  g_autofree char *off = change (fixture, NULL, "vnc", "false");
+  g_assert_cmpstr (off, ==, "on -> off");
+  g_assert_false (g_file_test (apt_calls, G_FILE_TEST_EXISTS));
+
+  /* Missing: turning VNC off needs no server; on installs it first. */
+  g_unlink (wayvnc);
+  fixture_forget_calls (fixture);
+  g_autofree char *still = change (fixture, NULL, "vnc", "false");
+  g_assert_cmpstr (still, ==, "off -> off");
+  g_assert_false (g_file_test (apt_calls, G_FILE_TEST_EXISTS));
+  g_autofree char *installed = change (fixture, NULL, "vnc", "true");
+  g_assert_cmpstr (installed, ==, "off -> on");
+  g_autofree char *apt = read_file (apt_calls);
+  g_assert_cmpstr (apt, ==, "noninteractive -y -o DPkg::Lock::Timeout=120 install wayvnc\n");
+  g_autofree char *done = changes (fixture);
+  g_assert_cmpstr (done, ==, "do_vnc 0");
+
+  /* apt-get fails, without a network, say: VNC stays off. */
+  fixture_state (fixture, "vnc", "1\n");
+  g_unlink (wayvnc);
+  g_autofree char *fails = fixture_path (fixture, "apt-fails");
+  write_file (fails, "E: Unable to locate package wayvnc\n");
+  fixture_forget_calls (fixture);
+  g_autofree char *failed = change (fixture, NULL, "vnc", "true");
+  g_assert_cmpstr (failed, ==, "VNC needs the package wayvnc, which could not be installed: "
+                               "E: Unable to locate package wayvnc");
+  g_autofree char *none = changes (fixture);
+  g_assert_cmpstr (none, ==, "");
+}
+
+static void
 test_changing_the_serial_port (Fixture *fixture, gconstpointer data)
 {
   /* As raspi-config's menu does: the console, then the port. */
@@ -301,8 +362,11 @@ test_changing_strings (Fixture *fixture, gconstpointer data)
   g_assert_cmpstr (name, ==, "raspberrypi -> kitchen-pi");
   g_autofree char *zone = change (fixture, NULL, "timezone", "'Australia/Sydney'");
   g_assert_cmpstr (zone, ==, "Europe/London -> Australia/Sydney");
+  g_autofree char *who = change (fixture, NULL, "autologin", "'ann'");
+  g_assert_cmpstr (who, ==, "not set -> ann");
   g_autofree char *done = changes (fixture);
-  g_assert_cmpstr (done, ==, "do_wifi_country AU; do_hostname kitchen-pi; do_change_timezone Australia/Sydney");
+  g_assert_cmpstr (done, ==, "do_wifi_country AU; do_hostname kitchen-pi; do_change_timezone Australia/Sydney; "
+                             "do_autologin 1");
   g_autofree char *etc_timezone = g_build_filename (fixture->root, "etc", "timezone", NULL);
   g_autofree char *written = read_file (etc_timezone);
   g_assert_cmpstr (written, ==, "Australia/Sydney\n");
@@ -359,6 +423,7 @@ main (int argc, char **argv)
   ADD ("/settings/reading-fails", test_reading_fails);
   ADD ("/settings/changing-a-flag", test_changing_a_flag);
   ADD ("/settings/changing-runs-as-the-caller", test_changing_runs_as_the_caller);
+  ADD ("/settings/turning-vnc-on-installs-the-server", test_turning_vnc_on_installs_the_server);
   ADD ("/settings/changing-the-serial-port", test_changing_the_serial_port);
   ADD ("/settings/changing-strings", test_changing_strings);
   ADD ("/settings/changing-fails", test_changing_fails);

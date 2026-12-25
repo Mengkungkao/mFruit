@@ -3,8 +3,8 @@
 `mfruitos-system` serves `org.mfruitos.System1` on the D-Bus system bus: the
 computer's own settings, which only an administrator may change (its name,
 its time zone, its clock, and the Raspberry Pi's I2C, SPI, serial port,
-camera detection, SSH, VNC and Wi-Fi country), and restarting and shutting
-down.
+camera detection, SSH, VNC, Wi-Fi country and how it starts), and restarting
+and shutting down.
 It runs as root, so that the Settings app never does; polkit decides who may
 change what.
 
@@ -58,7 +58,7 @@ sh -c 'pkttyagent --process $$ & sleep 0.5; exec busctl --system call org.mfruit
 
 ## Settings
 
-Every setting but the time zone and `networkTime` is read and changed with
+Every setting but the time zone, `networkTime` and `bootTo` is read and changed with
 Raspberry Pi's own `raspi-config nonint`, so it changes the same files in the same way as on
 Raspberry Pi OS; mFruit OS has no settings tool of its own (the rule in
 [AGENTS.md](../../docs/AGENTS.md)). This replaces the Python wrapper
@@ -75,7 +75,9 @@ and keeps its rules:
 | `serial` | s: `off`, `port`, `console` | `get_serial_hw`, `get_serial_cons`, `do_serial_cons` then `do_serial_hw` | yes |
 | `camera` | b | `get_camera`, `do_camera` (camera_auto_detect) | yes |
 | `ssh` | b | `get_ssh`, `do_ssh` | no |
-| `vnc` | b | `get_vnc`, `do_vnc` (wayvnc under labwc) | no |
+| `vnc` | b | `get_vnc`, `do_vnc` (wayvnc under labwc; `apt-get install wayvnc` first when it is missing) | no |
+| `bootTo` | s: `desktop`, `console` | none: systemd's `GetDefaultTarget` and `SetDefaultTarget` | at the next start |
+| `autologin` | s: a person's name, or empty | read from `/etc/systemd/system/getty@tty1.service.d/autologin.conf`; `do_autologin` | at the next start |
 | `wifiCountry` | s | `get_wifi_country`, `do_wifi_country` | no |
 
 - A new value is checked before anyone is asked for a password and before
@@ -93,6 +95,17 @@ and keeps its rules:
   as `sudo raspi-config` would, with `LC_ALL=C.UTF-8`.
 - A serial port that is off with a console in `cmdline.txt`, as on a fresh
   Raspberry Pi OS, reads as `off`.
+- raspi-config's boot options (`do_boot_target`, `do_boot_behaviour`) know no
+  desktop but LightDM's and fail without it, so `bootTo` asks systemd for the
+  default target, as `systemctl set-default` does. `do_autologin` writes the
+  text login's drop-in for whoever it runs for, so it runs with the person to
+  be logged in as `SUDO_USER`; mFruit OS's login screen reads the same file
+  (`start-greetd` in [desktop/greeter](../../desktop/greeter/README.md)).
+  Only a person who can log in is taken: a user ID from 1000 to 60000 and a
+  shell, as the login screen lists them.
+- raspi-config turns wayvnc on under labwc but does not install it. Raspberry
+  Pi's package of it turns itself on when it is installed, so the desktop does
+  not depend on it: it is installed when someone turns VNC on.
 - The clock goes to systemd-timedated, as with `timedatectl`: `networkTime`
   turns systemd-timesyncd (or another time service it knows) on and off, and
   `SetTime` sets the time by hand, from 2000 to 2099. timedated refuses that

@@ -195,11 +195,15 @@ def test_greeter_files_and_greetd():
                  "/usr/lib/systemd/system/mfruitos-boot-to-desktop.service",
                  "/usr/lib/aarch64-linux-gnu/qt6/qml/MFruit/Greeter/qmldir"):
         assert path in files, path
-    # The drop-in runs the greetd that greetd's package installs, with our file.
+    # The drop-in runs start-greetd, which becomes the greetd that greetd's
+    # package installs, with our file.
     dropin = Path("/usr/lib/systemd/system/greetd.service.d/mfruitos-greeter.conf").read_text()
     [command] = [line.split("=", 1)[1] for line in dropin.splitlines() if line.startswith("ExecStart=/")]
-    program, option, config = command.split()
-    assert os.access(program, os.X_OK) and option == "--config" and Path(config).is_file()
+    assert command == "/usr/libexec/mfruitos-greeter/start-greetd" and os.access(command, os.X_OK)
+    starter = Path(command).read_text()
+    [program] = re.findall(r"^greetd=\$\{MFRUITOS_GREETD:-(.*)\}$", starter, re.M)
+    [config] = re.findall(r"^config=\$\{MFRUITOS_GREETD_CONFIG:-(.*)\}$", starter, re.M)
+    assert os.access(program, os.X_OK) and Path(config).is_file()
     # greetd's package made its user, and the greeter runs as it.
     pwd.getpwnam("_greetd")
     assert 'user = "_greetd"' in Path(config).read_text()

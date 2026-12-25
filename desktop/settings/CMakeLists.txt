@@ -3,7 +3,7 @@
 # links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
 # Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-settings VERSION 0.10 LANGUAGES C CXX)
+project(mfruitos-settings VERSION 0.11 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 # The sound server's client library, for the Sound page.
@@ -58,6 +58,8 @@ set(settings_sources
     src/updatelogic.h src/updatelogic.cpp
     src/packagekit.h src/packagekit.cpp
     src/softwareupdates.h src/softwareupdates.cpp
+    src/computerlogic.h src/computerlogic.cpp
+    src/computerinfo.h src/computerinfo.cpp
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
     "${common_dir}/wallclock.h" "${common_dir}/wallclock.cpp"
@@ -69,7 +71,7 @@ set(settings_qml
     qml/NavigationBar.qml
     qml/RootPage.qml
     qml/DetailPage.qml
-    qml/PlaceholderPage.qml
+    qml/AboutPage.qml
     qml/WifiPage.qml
     qml/NetworkRow.qml
     qml/EntryField.qml
@@ -245,8 +247,13 @@ if(BUILD_TESTING)
     target_include_directories(tst_updates PRIVATE tests)
     target_link_libraries(tst_updates PRIVATE mfruitsettings Qt6::DBus Qt6::Test)
     add_test(NAME updates COMMAND tst_updates)
-    # What waits for a restart, and restarting, against the same stand-in;
-    # skipped without it.
+    # What the About page says, of a computer whose files are the test's own.
+    qt_add_executable(tst_computer tests/tst_computer.cpp tests/mockcomputer.h)
+    target_include_directories(tst_computer PRIVATE tests)
+    target_link_libraries(tst_computer PRIVATE mfruitsettings Qt6::Test)
+    add_test(NAME computer COMMAND tst_computer)
+    # What waits for a restart, restarting, and what the firmware says about
+    # power and heat, against the same stand-in; skipped without it.
     qt_add_executable(tst_system tests/tst_system.cpp tests/mockbus.h tests/mockbus.cpp)
     target_include_directories(tst_system PRIVATE tests)
     target_link_libraries(tst_system PRIVATE mfruitsettings Qt6::DBus Qt6::Test)
@@ -272,7 +279,7 @@ if(MFRUITOS_QML_IMPORT_PATH)
         qt_add_executable(tst_qml tests/tst_qml.cpp tests/mockbus.h tests/mockbus.cpp
             tests/mockbluez.h tests/mockbluez.cpp tests/mocksound.h tests/mocksound.cpp
             tests/mockscreens.h tests/mockscreens.cpp tests/mocklook.h tests/mocklook.cpp
-            tests/mockpackagekit.h tests/mockpackagekit.cpp)
+            tests/mockpackagekit.h tests/mockpackagekit.cpp tests/mockcomputer.h)
         target_include_directories(tst_qml PRIVATE tests)
         add_dependencies(tst_qml test-schemas)
         target_link_libraries(tst_qml PRIVATE mfruitsettings mfruitsettingsplugin outputprotocol

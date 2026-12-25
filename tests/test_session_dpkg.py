@@ -2153,8 +2153,9 @@ def test_settings_appearance_page(session, shell):
 def system_service(status):
     """The real mfruitos-system, as root on the bus that plays the system
     bus, with the image's raspi-config and stand-ins for polkit (which says
-    yes) and systemd-timedated, whose calls are in the folder's
-    timedate.jsonl. The time zone is put back as it was."""
+    yes), systemd-timedated, whose calls are in the folder's timedate.jsonl,
+    and vcgencmd, which prints the folder's file throttled. The time zone and
+    the computer's name are put back as they were."""
     folder = STATUS_DIR / "system"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir()
@@ -2173,7 +2174,13 @@ def system_service(status):
     localtime, timezone = Path("/etc/localtime"), Path("/etc/timezone")
     was_link = os.readlink(localtime) if localtime.is_symlink() else None
     was_zone = timezone.read_text() if timezone.exists() else None
-    env = dict(os.environ, DBUS_SYSTEM_BUS_ADDRESS=status.address)
+    hostname = Path("/etc/hostname")
+    was_name = hostname.read_text()
+    (folder / "throttled").write_text("throttled=0x0\n")
+    vcgencmd = folder / "vcgencmd"
+    vcgencmd.write_text(f'#!/bin/sh\n[ "$*" = get_throttled ] && cat {folder / "throttled"}\n')
+    vcgencmd.chmod(0o755)
+    env = dict(os.environ, DBUS_SYSTEM_BUS_ADDRESS=status.address, MFRUITOS_SYSTEM_VCGENCMD=str(vcgencmd))
     processes = []
     with open(OUT / "system-service.log", "w") as log:
         try:
@@ -2194,6 +2201,8 @@ def system_service(status):
                 new.rename(localtime)
             if was_zone is not None:
                 timezone.write_text(was_zone)
+            if hostname.read_text() != was_name:
+                hostname.write_text(was_name)
 
 
 def test_settings_raspberry_pi_page(session, status, system_service):
@@ -2274,6 +2283,60 @@ def test_settings_raspberry_pi_page(session, status, system_service):
         log.close()
         config.write_text(was_config)
         dropin.unlink(missing_ok=True)
+
+
+def test_settings_about_page(session, status, system_service):
+    """The About page with the keyboard, against the real mfruitos-system:
+    what the kernel says of this computer, what the firmware's stand-in says
+    of its power supply, and a new name, which the image's raspi-config
+    writes to /etc/hostname and which waits for a restart."""
+    entry, runtime, display = session
+    log_path = OUT / "settings-about.log"
+    log = open(log_path, "w")
+    was_name = Path("/etc/hostname").read_text().strip()
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line, seconds=15):
+        assert wait_for(lambda: line in text(), seconds), (line, text()[-4000:])
+
+    process = as_user(entry, runtime, ["mfruit-settings", "about"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime),
+                       **status.environment()}, log)
+    try:
+        wait_for_line("mfruit.settings: showing about")
+        wait_for_line(f"mfruit.settings: system: hostname {was_name}", 30)
+        wait_for_line("mfruit.settings: system: the firmware's flags: 0x0")
+        computer = re.search(r"mfruit\.settings: computer: .*", text()).group()
+        print(computer)
+        assert re.search(r" \d+ [GM]B ", computer), computer
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-about.png")
+
+        # A weak power supply, while the page is open.
+        (system_service / "throttled").write_text("throttled=0x50005\n")
+        wait_for_line("mfruit.settings: system: the firmware's flags: 0x50005")
+
+        # The keyboard starts on Name; what is typed takes the old one's place.
+        press(session, "-k", "Return")
+        time.sleep(1)
+        press(session, "kitchen")
+        time.sleep(0.5)
+        grim(runtime, display, OUT / "settings-about-name.png")
+        press(session, "-k", "Return")
+        wait_for_line("mfruit.settings: system: set hostname to kitchen (restart needed)", 60)
+        wait_for_line("mfruit.settings: system: waiting for a restart: hostname")
+        assert Path("/etc/hostname").read_text().strip() == "kitchen"
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-about-restart.png")
+
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+    finally:
+        stop(process)
+        log.close()
 
 
 def test_settings_datetime_page(session, shell, status, system_service):

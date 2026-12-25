@@ -195,8 +195,14 @@ mfruit-settings --list             # what can be opened (no screen needed)
   - The list of pages shows how many updates the daily check of
     `mfruitos-update` found.
 
-The last page, About, is still a **placeholder**: it shows its icon, name and
-what it is for, and lists what it will hold, marked "Not yet".
+- **About**: what computer this is.
+  - **Name** can be changed, through `mfruitos-system` as an administrator
+    may; it waits for a restart.
+  - The model, the memory on the board, the version of mFruit OS and the
+    kernel.
+  - The processor's **temperature**, and **Throttling**: whether a weak power
+    supply or heat slows the computer down, now or earlier, with what helps.
+    Both are looked at every three seconds.
 
 ## Files
 
@@ -227,6 +233,8 @@ what it is for, and lists what it will hold, marked "Not yet".
 | `src/softwareupdates.*` | `SoftwareUpdates`: finding updates and installing them, through PackageKit |
 | `src/packagekit.*` | `PackageKitTransaction`: one question to PackageKit or one installation, on the system bus |
 | `src/updatelogic.*` | What Software Update decides without PackageKit: names and versions, which updates want a restart, sizes, and what an error means |
+| `src/computerinfo.*` | `ComputerInfo`: the model, the memory, the version, the kernel and the temperature, from the kernel's files and os-release |
+| `src/computerlogic.*` | What About makes of them: the memory as it is sold, the firmware's flags in words, what a name may be |
 | `src/countries.*`, `src/countrylist.*` | The countries of the tz database's `iso3166.tab`, and `CountryList` for QML, with its search |
 | `qml/Main.qml` | The window |
 | `qml/SettingsView.qml` | Everything in it: the stack of pages, the keys |
@@ -234,7 +242,6 @@ what it is for, and lists what it will hold, marked "Not yet".
 | `qml/NavigationBar.qml` | The bar with the back button and the title |
 | `qml/RootPage.qml` | The list and search |
 | `qml/DetailPage.qml` | A page's frame: its card, its settings, its sheets and alerts, the setting lit up, the swipe back |
-| `qml/PlaceholderPage.qml` | A page whose settings do not work yet |
 | `qml/WifiPage.qml` | Wi-Fi, with its password, Other Network and country sheets |
 | `qml/NetworkRow.qml` | A network in a list: checkmark, spinner, lock, signal |
 | `qml/BluetoothPage.qml` | Bluetooth, with its details, code and PIN sheets |
@@ -251,6 +258,7 @@ what it is for, and lists what it will hold, marked "Not yet".
 | `qml/RaspberryPiPage.qml` | Raspberry Pi: the interfaces, remote access and how it starts |
 | `qml/RestartBar.qml` | The bar with Restart Now, while a change waits for a restart |
 | `qml/SoftwareUpdatePage.qml` | Software Update: what there is, installing it, and how far it is |
+| `qml/AboutPage.qml` | About, with its name sheet |
 | `qml/ProgressRow.qml` | A row with a bar, or a spinner while how far it is is not known |
 | `qml/InfoRow.qml` | A row that only tells something |
 | `qml/NumberColumn.qml` | A number with a button above and one below it, for a date or a time |
@@ -269,10 +277,11 @@ what it is for, and lists what it will hold, marked "Not yet".
 | `tests/tst_appearance.cpp` | `AppearanceSettings` and the copy of a picture against `tests/mocklook.*`: GNOME's settings in memory, and folders of the tests' own |
 | `tests/tst_clock.cpp` | `WallClock`: 12 and 24 hours in many regions, waking when the clock is set, and a time zone that is replaced |
 | `tests/tst_datetime.cpp` | The time zones and their search, `ClockState`, and setting the clock through the stand-in for `mfruitos-system` |
-| `tests/tst_system.cpp` | What waits for a restart, and restarting, through the stand-in for `mfruitos-system` |
+| `tests/tst_computer.cpp` | `computerlogic`, and `ComputerInfo` against `tests/mockcomputer.h`, files that stand for a Raspberry Pi 4's |
+| `tests/tst_system.cpp` | What waits for a restart, restarting, and the firmware's flags, through the stand-in for `mfruitos-system` |
 | `tests/tst_updatelogic.cpp` | Unit tests: `updatelogic` |
 | `tests/tst_updates.cpp` | `SoftwareUpdates` against `tests/mockpackagekit.*`, a stand-in for PackageKit that installs nothing and goes step by step as the test says |
-| `tests/tst_qml.cpp`, `tests/qml/tst_*.qml` | The window with the mouse, the keyboard and a finger, and each page that works against the same stand-ins (Qt Quick Test, off screen) |
+| `tests/tst_qml.cpp`, `tests/qml/tst_*.qml` | The window with the mouse, the keyboard and a finger, and each page against the same stand-ins (Qt Quick Test, off screen) |
 
 The window's Wayland app ID is `org.mfruitos.Settings`, the desktop file's
 name, so the dock matches its window to its icon.

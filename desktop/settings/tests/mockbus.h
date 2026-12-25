@@ -73,6 +73,9 @@ public:
     // What waits for a restart: hostname, i2c, spi, serial and camera, once
     // Set gave them another value than configureSystem did.
     Q_INVOKABLE void refuseRestart();
+    // What the firmware says about power and heat from now on: 0 after
+    // configureSystem; -1 for a computer that is not a Raspberry Pi.
+    Q_INVOKABLE void setThrottled(int flags);
     // As if it were not installed, until the next configureSystem or
     // resetSystem.
     Q_INVOKABLE void removeSystem();

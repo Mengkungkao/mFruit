@@ -49,7 +49,7 @@ Recommends: bluez,
             mfruitos-greeter (>= 0.6),
             mfruitos-session (>= 0.10),
             mfruitos-shell (>= 0.19),
-            mfruitos-system (>= 0.3),
+            mfruitos-system (>= 0.4),
             network-manager,
             packagekit,
             pipewire-pulse,
@@ -81,5 +81,6 @@ Description: mFruit OS Settings
  mfruitos-system, and chooses 12 or 24 hours. The Raspberry Pi page turns the
  interfaces, SSH and VNC on and off and says how the computer starts, through
  mfruitos-system, and restarts it when a change needs that. The Software
- Update page finds updates and installs them, through PackageKit. About is
- still a placeholder: it lists what it will hold.
+ Update page finds updates and installs them, through PackageKit. The About
+ page has the computer's name, model, memory, system and temperature, and
+ whether a weak power supply or heat slows it down.

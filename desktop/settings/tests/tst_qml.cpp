@@ -12,9 +12,11 @@
 // mockSound), or nowhere without pulseaudio. So is the compositor that sets
 // the screens (MockScreens, given as mockScreens), and the folder that what
 // is kept is saved in. And so are GNOME's settings and the folders with the
-// wallpapers (MockLook, given as mockLook).
+// wallpapers (MockLook, given as mockLook), and the files that say what
+// computer this is (MockComputer, given as mockComputer).
 #include "mockbluez.h"
 #include "mockbus.h"
+#include "mockcomputer.h"
 #include "mocklook.h"
 #include "mockpackagekit.h"
 #include "mockscreens.h"
@@ -70,6 +72,7 @@ public Q_SLOTS:
         engine->rootContext()->setContextProperty(QStringLiteral("mockSound"), m_sound);
         engine->rootContext()->setContextProperty(QStringLiteral("mockScreens"), m_screens);
         engine->rootContext()->setContextProperty(QStringLiteral("mockLook"), m_look);
+        engine->rootContext()->setContextProperty(QStringLiteral("mockComputer"), &m_computer);
     }
 
 private:
@@ -79,6 +82,7 @@ private:
     MockSound *m_sound = nullptr;
     MockScreens *m_screens = nullptr;
     MockLook *m_look = nullptr;
+    MockComputer m_computer;
 };
 
 QUICK_TEST_MAIN_WITH_SETUP(settings, Setup)

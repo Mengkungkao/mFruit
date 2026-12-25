@@ -45,7 +45,7 @@ FocusScope {
                         : pageId === "appearance" ? appearanceComponent
                         : pageId === "datetime" ? dateTimeComponent
                         : pageId === "raspberry-pi" ? raspberryPiComponent
-                        : pageId === "software-update" ? softwareUpdateComponent : placeholderComponent;
+                        : pageId === "software-update" ? softwareUpdateComponent : aboutComponent;
         const page = component.createObject(stack, {
             pageId: pageId,
             itemId: itemId,
@@ -302,9 +302,9 @@ FocusScope {
     }
 
     Component {
-        id: placeholderComponent
+        id: aboutComponent
 
-        PlaceholderPage {
+        AboutPage {
             catalog: catalog
             onBack: navigator.back()
         }

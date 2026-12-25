@@ -357,13 +357,22 @@ void MockBus::configureSystem(const QVariantMap &values, bool denySet)
     mock(system1Path, u"AddMethod"_s,
          {testInterface, u"Configure"_s, u"a{sv}b"_s, QString(),
           u"self.values = dict(args[0])\nself.started = dict(args[0])\nself.deny = bool(args[1])\n"
-           "self.refuse = False\n"
+           "self.refuse = False\nself.throttled = 0\n"
            "self.waiting = (lambda me: lambda: dbus.Array(sorted(\n"
            "    n for n in ('hostname', 'i2c', 'spi', 'serial', 'camera') if me.values.get(n) != me.started.get(n)),\n"
            "    signature='s'))(self)"_s});
     mock(system1Path, u"AddMethod"_s,
          {testInterface, u"RefuseRestart"_s, QString(), QString(), u"self.refuse = True"_s});
-    // Its Power interface: what waits for a restart, and restarting.
+    mock(system1Path, u"AddMethod"_s,
+         {testInterface, u"SetThrottled"_s, u"i"_s, QString(), u"self.throttled = int(args[0])"_s});
+    // Its Power interface: what waits for a restart, restarting, and what the
+    // firmware says.
+    mock(system1Path, u"AddMethod"_s,
+         {u"org.mfruitos.System1.Power"_s, u"GetThrottled"_s, QString(), u"u"_s,
+          u"if self.throttled < 0:\n"
+           "    raise dbus.exceptions.DBusException('vcgencmd is not installed', "
+           "name='org.freedesktop.DBus.Error.Failed')\n"
+           "ret = dbus.UInt32(self.throttled)"_s});
     mock(system1Path, u"AddMethod"_s,
          {u"org.freedesktop.DBus.Properties"_s, u"Get"_s, u"ss"_s, u"v"_s, u"ret = self.waiting()"_s});
     mock(system1Path, u"AddMethod"_s,
@@ -396,6 +405,15 @@ void MockBus::configureSystem(const QVariantMap &values, bool denySet)
 void MockBus::refuseRestart()
 {
     bus().call(QDBusMessage::createMethodCall(system1, system1Path, testInterface, u"RefuseRestart"_s));
+}
+
+void MockBus::setThrottled(int flags)
+{
+    QDBusMessage message = QDBusMessage::createMethodCall(system1, system1Path, testInterface, u"SetThrottled"_s);
+    message << flags;
+    const QDBusMessage reply = bus().call(message);
+    if (reply.type() != QDBusMessage::ReplyMessage)
+        qWarning("mock SetThrottled: %s", qPrintable(reply.errorMessage()));
 }
 
 QVariantList MockBus::systemCalls(const QString &method) const

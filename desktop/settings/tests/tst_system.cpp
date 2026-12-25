@@ -1,6 +1,6 @@
 // mfruitos-system's settings for the pages (SystemSettings) against a
-// stand-in on a private bus: what waits for a restart, restarting, and who
-// is logged in. Changing a setting is tested with the Wi-Fi country
+// stand-in on a private bus: what waits for a restart, restarting, what the
+// firmware says about power and heat, and who is logged in. Changing a setting is tested with the Wi-Fi country
 // (tst_wifi) and the clock (tst_datetime).
 #include "mockbus.h"
 #include "systemsettings.h"
@@ -85,6 +85,27 @@ private Q_SLOTS:
         QTRY_COMPARE(failed.count(), 1);
         QCOMPARE(failed[0], QVariantList({u"restart"_s, u"Operation inhibited by \"Backup\""_s, false}));
         QCOMPARE(system.busy(), QStringList());
+    }
+
+    void powerAndHeat()
+    {
+        SystemSettings system;
+        QCOMPARE(system.throttled(), -1);
+        QSignalSpy changed(&system, &SystemSettings::throttledChanged);
+        system.readThrottled();
+        QTRY_COMPARE(system.throttled(), 0);
+        m_mock->setThrottled(0x50005);
+        // Asked twice at once, it is one question.
+        const qsizetype asked = m_mock->systemCalls(u"GetThrottled"_s).size();
+        system.readThrottled();
+        system.readThrottled();
+        QTRY_COMPARE(system.throttled(), 0x50005);
+        QCOMPARE(m_mock->systemCalls(u"GetThrottled"_s).size(), asked + 1);
+        // Not a Raspberry Pi.
+        m_mock->setThrottled(-1);
+        system.readThrottled();
+        QTRY_COMPARE(system.throttled(), -1);
+        QCOMPARE(changed.count(), 3);
     }
 
     void whoIsLoggedIn()

@@ -1,3 +1,14 @@
+mfruitos-settings (0.11) trixie; urgency=medium
+
+  * The About page works: this computer's name, which can be changed; its
+    model and memory; the version of mFruit OS and the kernel; the
+    processor's temperature; and whether a weak power supply or heat slows it
+    down, now or earlier, with what helps. It is the last of the pages: there
+    are no placeholders any more.
+  * mfruitos-system 0.4 changes the name and asks the firmware.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 26 Dec 2026 04:15:00 +1100
+
 mfruitos-settings (0.10) trixie; urgency=medium
 
   * The Software Update page works: it lists the updates there are, with what

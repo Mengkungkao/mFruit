@@ -117,6 +117,28 @@ void SystemSettings::setRestartNeeded(const QStringList &names)
     Q_EMIT restartNeededChanged();
 }
 
+void SystemSettings::readThrottled()
+{
+    // One at a time: the answer may take longer than the next look.
+    if (m_askingThrottled)
+        return;
+    m_askingThrottled = true;
+    const QDBusMessage message = QDBusMessage::createMethodCall(service, path, power, u"GetThrottled"_s);
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+        watcher->deleteLater();
+        m_askingThrottled = false;
+        const QDBusPendingReply<uint> reply = *watcher;
+        const int flags = reply.isError() ? -1 : int(reply.value() & 0x7fffffff);
+        if (flags == m_throttled)
+            return;
+        m_throttled = flags;
+        qCDebug(lcSettings).noquote() << "system: the firmware's flags:"
+                                      << (flags < 0 ? reply.error().message() : u"0x"_s + QString::number(flags, 16));
+        Q_EMIT throttledChanged();
+    });
+}
+
 void SystemSettings::restart()
 {
     const QString name = u"restart"_s;

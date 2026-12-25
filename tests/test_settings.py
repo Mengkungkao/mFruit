@@ -201,9 +201,9 @@ def test_package_builds_settings_with_cmake():
     assert session in versions and versions.index(session) <= versions.index("0.10"), session
     # The shell of 0.19 applies the look and writes the time as chosen,
     # mfruitos-desktop-theme 0.5 has the wallpapers and the themes for every
-    # accent, and mfruitos-system 0.3 the clock and how the Pi starts.
+    # accent, and mfruitos-system 0.4 the clock, how the Pi starts and the firmware.
     for package, version in (("mfruitos-shell", "0.19"), ("mfruitos-desktop-theme", "0.5"),
-                             ("mfruitos-system", "0.3")):
+                             ("mfruitos-system", "0.4")):
         assert f"{package} (>= {version})" in recommends, package
         changelog = (REPO / "packages" / package / "debian" / "changelog").read_text()
         assert f"{package} ({version})" in changelog, package
@@ -400,6 +400,34 @@ def test_enter_does_what_a_tap_does():
             if "onClicked:" in own:
                 line = text.count("\n", 0, row.start()) + 1
                 assert "Keys.onReturnPressed:" in own, f"{path.name}:{line}"
+
+
+def test_about_reads_files_and_asks_the_system_service():
+    # The firmware is asked by mfruitos-system, with Raspberry Pi's vcgencmd;
+    # the rest is in the kernel's files, for any computer.
+    page_text = (SETTINGS / "qml" / "AboutPage.qml").read_text()
+    page = next(page for page in pages() if page["id"] == "about")
+    assert [item["id"] for item in page["items"]] == ["name", "model", "memory", "version", "kernel", "temperature",
+                                                      "throttling"]
+    for item in page["items"]:
+        assert f'objectName: "item-{item["id"]}"' in page_text, item["id"]
+    sources = "".join(path.read_text() for path in (SETTINGS / "src").glob("computer*"))
+    for path in ("proc/device-tree/model", "proc/meminfo", "etc/os-release", "sys/class/thermal"):
+        assert path in sources, path
+    assert "/dev/" not in sources
+    recommends = (REPO / "packages" / "mfruitos-settings" / "debian" / "control").read_text().split("Recommends:")[1]
+    assert "mfruitos-system (>= 0.4)," in recommends
+
+
+def test_every_page_works():
+    view = (SETTINGS / "qml" / "SettingsView.qml").read_text()
+    for page in pages():
+        assert f'pageId === "{page["id"]}"' in view or page["id"] == "about", page["id"]
+    assert not list((SETTINGS / "qml").glob("Placeholder*"))
+    for path in (SETTINGS / "README.md", SETTINGS / "mfruit-settings.1",
+                 REPO / "packages" / "mfruitos-settings" / "debian" / "control"):
+        text = path.read_text()
+        assert "does not work yet" not in text and "a placeholder" not in text, path
 
 
 def test_updates_go_through_packagekit():

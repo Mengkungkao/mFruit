@@ -20,14 +20,22 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 TOKENS = HERE.parent / "MFruit" / "Theme.qml"
 
-THEMES = {"mFruit": "light", "mFruit-Dark": "dark"}
+# The accent whose themes have the plain names, mFruit and mFruit-Dark. Every
+# other accent has its own: mFruit-Blue and mFruit-Blue-Dark. The shell puts
+# the same names together (Appearance::themeName).
+DEFAULT_ACCENT = "orange"
+
+
+def theme_name(accent, scheme):
+    return "mFruit" + ("" if accent == DEFAULT_ACCENT else f"-{accent.capitalize()}") + ("-Dark" if scheme == "dark" else "")
 
 
 # Tokens ---------------------------------------------------------------------
 
 def read_tokens(path):
-    """{'light': {name: (r, g, b, a)}, 'dark': {...}} from Theme.qml's two
-    Colors blocks. Qt writes colours as #rrggbb or #aarrggbb."""
+    """{'light': {accent: {name: (r, g, b, a)}}, 'dark': {...}} from Theme.qml:
+    the two Colors blocks, each with the colours of every accent in its
+    scheme's list. Qt writes colours as #rrggbb or #aarrggbb."""
     text = Path(path).read_text()
     tokens = {}
     for scheme in ("light", "dark"):
@@ -42,8 +50,24 @@ def read_tokens(path):
         colours = {}
         for name, value in re.findall(r'^\s*(\w+):\s*"(#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?)"', block, re.M):
             colours[name] = parse(value)
-        tokens[scheme] = colours
+        tokens[scheme] = {name: {**colours, **accent, "link": accent["accent"]}
+                          for name, accent in read_accents(text, scheme, path).items()}
+    if DEFAULT_ACCENT not in tokens["light"] or list(tokens["light"]) != list(tokens["dark"]):
+        raise SystemExit(f"generate.py: light and dark have different accents in {path}")
     return tokens
+
+
+def read_accents(text, scheme, path):
+    """{accent: {name: (r, g, b, a)}} from the list of AccentColors of one
+    scheme."""
+    listed = re.search(r"readonly property list<AccentColors> %sAccents: \[(.*?)\]" % scheme, text, re.S)
+    if not listed:
+        raise SystemExit(f"generate.py: no {scheme}Accents list in {path}")
+    accents = {}
+    for item in re.findall(r"AccentColors \{(.*?)\}", listed.group(1), re.S):
+        name = re.search(r'\bname: "(\w+)"', item).group(1)
+        accents[name] = {key: parse(value) for key, value in re.findall(r'(\w+): "(#[0-9a-fA-F]+)"', item)}
+    return accents
 
 
 def parse(value):
@@ -194,6 +218,8 @@ ADWAITA = {
 
 
 def gtk_css(p, name):
+    # The rules are the same for every accent: they are in mFruit's folder.
+    rules = "" if name == theme_name(DEFAULT_ACCENT, "light") else "../../mFruit/gtk-3.0/"
     defines = {
         "mfruit_accent": p["accent"],
         "mfruit_accent_label": p["accentLabel"],
@@ -228,7 +254,7 @@ def gtk_css(p, name):
         "",
     ]
     lines += [f"@define-color {key} {css_rgba(value)};" for key, value in defines.items()]
-    lines += ["", '@import url("mfruit.css");', '@import url("pcmanfm.css");', ""]
+    lines += ["", f'@import url("{rules}mfruit.css");', f'@import url("{rules}pcmanfm.css");', ""]
     return "\n".join(lines)
 
 
@@ -497,19 +523,23 @@ CursorTheme=Adwaita
 def generate(out, tokens_path=TOKENS):
     out = Path(out)
     tokens = read_tokens(tokens_path)
-    for name, scheme in THEMES.items():
-        p = palette(tokens[scheme], scheme)
-        theme = out / "share" / "themes" / name
-        (theme / "labwc").mkdir(parents=True, exist_ok=True)
-        (theme / "gtk-3.0").mkdir(parents=True, exist_ok=True)
-        (theme / "index.theme").write_text(INDEX.format(name=name, scheme=scheme))
-        (theme / "labwc" / "themerc").write_text(themerc(p, name))
-        (theme / "gtk-3.0" / "gtk.css").write_text(gtk_css(p, name))
-        for sheet in ("mfruit.css", "pcmanfm.css"):
-            shutil.copyfile(HERE / "gtk-3.0" / sheet, theme / "gtk-3.0" / sheet)
-    # GTK asks the light theme for gtk-dark.css when an app prefers dark.
-    dark = palette(tokens["dark"], "dark")
-    (out / "share" / "themes" / "mFruit" / "gtk-3.0" / "gtk-dark.css").write_text(gtk_css(dark, "mFruit"))
+    for scheme, accents in tokens.items():
+        for accent, colours in accents.items():
+            name = theme_name(accent, scheme)
+            p = palette(colours, scheme)
+            theme = out / "share" / "themes" / name
+            (theme / "labwc").mkdir(parents=True, exist_ok=True)
+            (theme / "gtk-3.0").mkdir(parents=True, exist_ok=True)
+            (theme / "index.theme").write_text(INDEX.format(name=name, scheme=f"{scheme}, {accent}"))
+            (theme / "labwc" / "themerc").write_text(themerc(p, name))
+            (theme / "gtk-3.0" / "gtk.css").write_text(gtk_css(p, name))
+            if scheme == "light":
+                # GTK asks a light theme for gtk-dark.css when an app prefers dark.
+                dark = palette(tokens["dark"][accent], "dark")
+                (theme / "gtk-3.0" / "gtk-dark.css").write_text(gtk_css(dark, name))
+    for sheet in ("mfruit.css", "pcmanfm.css"):
+        shutil.copyfile(HERE / "gtk-3.0" / sheet,
+                        out / "share" / "themes" / theme_name(DEFAULT_ACCENT, "light") / "gtk-3.0" / sheet)
     icons(out)
 
 

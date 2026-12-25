@@ -3,8 +3,8 @@
 `mfruitos-system` serves `org.mfruitos.System1` on the D-Bus system bus: the
 computer's own settings, which only an administrator may change (its name,
 its time zone, its clock, and the Raspberry Pi's I2C, SPI, serial port,
-camera detection, SSH, VNC, Wi-Fi country and how it starts), and restarting
-and shutting down.
+camera detection, SSH, VNC, Wi-Fi country and how it starts), restarting and
+shutting down, and what the firmware says about power and heat.
 It runs as root, so that the Settings app never does; polkit decides who may
 change what.
 
@@ -41,6 +41,9 @@ busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.Sys
 # What waits for a restart, and restart
 busctl --system get-property org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Power RestartNeeded
 busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Power Reboot
+
+# Whether the power supply or heat slows it down: the flags of vcgencmd get_throttled
+busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Power GetThrottled
 
 # What it did: its log
 journalctl -u mfruitos-system
@@ -150,6 +153,11 @@ with, so that a setting changed back is no longer listed. It is kept in
 `/run/mfruitos-system/restart-needed` (`RuntimeDirectory=`, kept when the
 service ends), so it outlives the service and goes with the restart.
 
+`GetThrottled` gives the flags of `vcgencmd get_throttled` as they are; the
+interface file says what each means. The kernel's own files no longer have
+them: `get_throttled` in sysfs went after Linux 6.6, and `rpi_volt` only knows
+the voltage. It fails on a computer that is not a Raspberry Pi.
+
 ## Code
 
 A C program on GLib and GIO, as mFruit OS's services are (the owner's
@@ -164,6 +172,7 @@ run time, and polkit, raspi-config, timedated and logind on the system bus.
 | `src/settings.c` | The settings: checking, reading and changing them |
 | `src/timezone.c` | The time zone: reading it, checking names, the zones to choose from |
 | `src/clock.c` | The clock: systemd-timedated's network time and setting the time |
+| `src/firmware.c` | What the firmware says about power and heat: `vcgencmd get_throttled` |
 | `src/restart.c` | `RestartNeeded` and its file |
 | `src/authority.c` | Asking polkit |
 | `src/service.c` | D-Bus: the interfaces compiled in, the handlers, the signals, the worker threads |

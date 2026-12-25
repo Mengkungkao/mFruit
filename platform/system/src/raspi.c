@@ -52,12 +52,9 @@ text_of (GBytes *bytes)
   return g_utf8_make_valid (data != NULL ? data : "", (gssize) size);
 }
 
-/* Runs argv, whose name in messages is call, with no input, in environ:
- * its exit status, and what it wrote. Fails when it cannot be run or does not
- * end in time. */
-static gboolean
-run (const SystemConfig *config, const char * const *argv, const char *call, char **environ, int *status, char **out,
-     char **errors, GError **error)
+gboolean
+system_run (const char * const *argv, const char *call, char **environ, guint timeout, int *status, char **out,
+            char **errors, GError **error)
 {
   g_autoptr (GSubprocessLauncher) launcher = g_subprocess_launcher_new (
       G_SUBPROCESS_FLAGS_STDIN_PIPE | G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_PIPE);
@@ -77,13 +74,13 @@ run (const SystemConfig *config, const char * const *argv, const char *call, cha
 
   /* No input: where raspi-config would show a whiptail dialog, the dialog
    * fails instead of waiting. The output is read on a main context of this
-   * thread's own, which also times raspi-config. */
+   * thread's own, which also times the program. */
   GMainContext *context = g_main_context_new ();
   g_main_context_push_thread_default (context);
   Waiting waiting = { NULL, g_cancellable_new (), FALSE };
   g_autoptr (GBytes) nothing = g_bytes_new_static ("", 0);
   g_subprocess_communicate_async (process, nothing, waiting.cancellable, communicated, &waiting);
-  GSource *timer = g_timeout_source_new (config->timeout * 1000);
+  GSource *timer = g_timeout_source_new (timeout * 1000);
   g_source_set_callback (timer, too_long, &waiting, NULL);
   g_source_attach (timer, context);
   while (waiting.result == NULL)
@@ -106,13 +103,16 @@ run (const SystemConfig *config, const char * const *argv, const char *call, cha
   if (!read)
     g_subprocess_wait (process, NULL, NULL);
   g_main_context_pop_thread_default (context);
-  g_main_context_unref (context);
+  /* The result holds sources of the context, and GLib's own threads may
+   * still hold the context: with ours the last of the two to go, no thread
+   * frees it while another takes a source out of it, which hangs. */
   g_object_unref (waiting.result);
   g_object_unref (waiting.cancellable);
+  g_main_context_unref (context);
 
   if (waiting.timed_out)
     {
-      g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_FAILED, "%s did not finish in %u seconds", call, config->timeout);
+      g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_FAILED, "%s did not finish in %u seconds", call, timeout);
       return FALSE;
     }
   if (!read)
@@ -159,7 +159,7 @@ system_raspi_run (const SystemConfig *config, const SystemCaller *caller, const 
   int code;
   g_autofree char *output = NULL;
   g_autofree char *errors = NULL;
-  if (!run (config, (const char * const *) argv->pdata, call, environ, &code, &output, &errors, error))
+  if (!system_run ((const char * const *) argv->pdata, call, environ, config->timeout, &code, &output, &errors, error))
     return FALSE;
   if (code != 0 && status == NULL)
     {
@@ -185,7 +185,7 @@ system_raspi_install (const SystemConfig *config, const char *package, GError **
   g_autofree char *output = NULL;
   g_autofree char *errors = NULL;
   g_autoptr (GError) failed = NULL;
-  if (run (config, argv, "apt-get install", environ, &code, &output, &errors, &failed) && code == 0)
+  if (system_run (argv, "apt-get install", environ, config->timeout, &code, &output, &errors, &failed) && code == 0)
     return TRUE;
   const char *detail = failed != NULL ? failed->message
                        : *g_strstrip (errors) != '\0' ? errors : "apt-get failed";

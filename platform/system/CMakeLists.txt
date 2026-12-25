@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 # The version is the package's (debian/changelog); tests/test_system.py
 # checks that they agree.
-project(mfruitos-system VERSION 0.3 LANGUAGES C)
+project(mfruitos-system VERSION 0.4 LANGUAGES C)
 
 include(GNUInstallDirs)
 find_package(PkgConfig REQUIRED)
@@ -33,6 +33,7 @@ add_library(system STATIC
     src/timezone.c src/timezone.h
     src/clock.c src/clock.h
     src/boot.c src/boot.h
+    src/firmware.c src/firmware.h
     src/settings.c src/settings.h
     src/restart.c src/restart.h
     src/authority.c src/authority.h
@@ -59,7 +60,7 @@ install(FILES org.mfruitos.system1.rules DESTINATION ${CMAKE_INSTALL_DATADIR}/po
 option(BUILD_TESTING "Build the unit tests" ON)
 if(BUILD_TESTING)
     enable_testing()
-    foreach(name raspi settings timezone clock boot restart service)
+    foreach(name raspi settings timezone clock boot firmware restart service)
         add_executable(test-${name} tests/test-${name}.c)
         target_link_libraries(test-${name} PRIVATE system)
         add_test(NAME ${name} COMMAND test-${name})

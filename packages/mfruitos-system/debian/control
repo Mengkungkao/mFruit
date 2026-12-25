@@ -17,6 +17,7 @@ Depends: dbus-system-bus | default-dbus-system-bus,
          raspi-config,
          ${misc:Depends},
          ${shlibs:Depends}
+Recommends: raspi-utils
 Description: mFruit OS system service: settings that need an administrator
  mfruitos-system serves org.mfruitos.System1 on the D-Bus system bus, for
  the mFruit OS Settings app:
@@ -29,6 +30,8 @@ Description: mFruit OS system service: settings that need an administrator
   - the clock: whether it sets itself from the network, and the time set
     by hand;
   - which changed settings wait for a restart;
+  - whether the power supply or heat slows the computer down, as Raspberry
+    Pi's vcgencmd says;
   - restarting and shutting down.
  .
  Changes are up to polkit: an administrator at the screen may make them;

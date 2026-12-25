@@ -100,7 +100,7 @@ def test_unit_tests_pass(build):
                             text=True, timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "100% tests passed" in result.stdout
-    for name in ("raspi", "settings", "timezone", "clock", "boot", "restart", "service"):
+    for name in ("raspi", "settings", "timezone", "clock", "boot", "firmware", "restart", "service"):
         assert f" {name} " in result.stdout, name
 
 
@@ -136,7 +136,7 @@ def test_interface_files_name_their_interfaces():
     infos = interfaces()
     assert sorted(m.name for m in infos[SETTINGS].methods) == ["Get", "GetAll", "ListTimezones", "Set", "SetTime"]
     assert sorted(s.name for s in infos[SETTINGS].signals) == ["Changed"]
-    assert sorted(m.name for m in infos[POWER].methods) == ["PowerOff", "Reboot"]
+    assert sorted(m.name for m in infos[POWER].methods) == ["GetThrottled", "PowerOff", "Reboot"]
     assert [(p.name, p.signature) for p in infos[POWER].properties] == [("RestartNeeded", "as")]
     # The settings the file describes are the service's.
     text = (DBUS / f"{SETTINGS}.xml").read_text()
@@ -258,6 +258,11 @@ class SystemBus:
         self.processes = []
         self.tools.mkdir(parents=True)
         shutil.copy(SYSTEM / "tests" / "raspi-config.sh", self.tools / "raspi-config")
+        write(self.tools / "vcgencmd", """
+            #!/bin/sh
+            [ "$*" = get_throttled ] || exit 2
+            cat "$(dirname "$0")/throttled"
+            """).chmod(0o755)
         for name, value in STATE.items():
             write(self.state / name, value + "\n" if value else "")
         for zone in ZONES:
@@ -291,6 +296,7 @@ class SystemBus:
             "MFRUITOS_SYSTEM_RASPI_CONFIG": str(self.tools / ("raspi-config" if raspi_config else "missing")),
             "MFRUITOS_SYSTEM_ROOT": str(self.sysroot),
             "MFRUITOS_SYSTEM_APT_GET": str(self.tools / "no-apt-get"),
+            "MFRUITOS_SYSTEM_VCGENCMD": str(self.tools / "vcgencmd"),
             "RUNTIME_DIRECTORY": str(self.run),
         }
         self.env.update(env or {})
@@ -786,6 +792,22 @@ def test_restart_and_shut_down(system):
             FAILED, "systemd-logind refused: Operation denied due to active block inhibitor")
     finally:
         (system.root / "logind-refuses").unlink()
+
+
+def test_what_the_firmware_says_about_power_and_heat(system):
+    """GetThrottled is vcgencmd's answer, for anyone: it changes nothing, so
+    polkit is not asked."""
+    says = system.tools / "throttled"
+    says.write_text("throttled=0x0\n")
+    assert system.call(POWER, "GetThrottled") == (0,)
+    says.write_text("throttled=0x50005\n")
+    assert system.call(POWER, "GetThrottled") == (0x50005,)
+    assert system.records("polkit.jsonl") == []
+    # Not a Raspberry Pi.
+    says.unlink()
+    name, message = system.call(POWER, "GetThrottled")
+    assert name == FAILED
+    assert message.startswith("vcgencmd get_throttled failed with exit status 1: "), message
 
 
 def test_introspection_is_the_files(system):

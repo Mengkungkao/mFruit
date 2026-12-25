@@ -2,6 +2,7 @@
 
 #include "authority.h"
 #include "clock.h"
+#include "firmware.h"
 #include "resources.h"
 #include "restart.h"
 #include "settings.h"
@@ -549,6 +550,42 @@ power_off (SystemService *service, GVariant *parameters, GDBusMethodInvocation *
   power (service, invocation, "PowerOff");
 }
 
+static void
+throttled_thread (GTask *task, gpointer source, gpointer data, GCancellable *cancellable)
+{
+  Call *call = data;
+  GError *error = NULL;
+  guint32 flags;
+  if (system_firmware_throttled (call->service->config, &flags, &error))
+    g_task_return_int (task, flags);
+  else
+    g_task_return_error (task, error);
+}
+
+static void
+got_throttled (GObject *source, GAsyncResult *result, gpointer data)
+{
+  Call *call = data;
+  g_autoptr (GError) error = NULL;
+  gssize flags = g_task_propagate_int (G_TASK (result), &error);
+  if (error == NULL)
+    reply (call->service, call->invocation, g_variant_new ("(u)", (guint32) flags));
+  else
+    reply_error (call->service, call->invocation, error);
+  call_free (call);
+}
+
+/* It only reads, so polkit is not asked. */
+static void
+get_throttled (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation)
+{
+  Call *call = call_new (service, invocation);
+  GTask *task = g_task_new (NULL, NULL, got_throttled, call);
+  g_task_set_task_data (task, call, NULL);
+  g_task_run_in_thread (task, throttled_thread);
+  g_object_unref (task);
+}
+
 /* D-Bus ------------------------------------------------------------------------------ */
 
 typedef void (*Handler) (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation);
@@ -565,6 +602,7 @@ static const struct {
   { SYSTEM_SETTINGS, "SetTime", set_time },
   { SYSTEM_POWER, "Reboot", reboot },
   { SYSTEM_POWER, "PowerOff", power_off },
+  { SYSTEM_POWER, "GetThrottled", get_throttled },
 };
 
 static const struct {

@@ -64,9 +64,17 @@ Item {
             return Qt.colorEqual(a, b);
         }
 
+        // Off screen no compositor gives the window the keyboard back when
+        // the file chooser's window has gone.
+        function takeKeyboard() {
+            root.Window.window.requestActivate();
+            tryVerify(() => root.Window.window.activeFocusItem !== null);
+        }
+
         function init() {
             Theme.reduceMotion = true;
             mockLook.reset();
+            takeKeyboard();
             root.width = 760;
         }
 
@@ -194,7 +202,8 @@ Item {
             tryVerify(() => !page.chooser.visible);
             compare(mockLook.wallpaper(false), "");
             compare(mockLook.copies().length, 0);
-            tryVerify(() => find("choosePicture").activeFocus);
+            takeKeyboard();
+            verify(find("choosePicture").activeFocus);
         }
 
         function test_a_file_that_is_no_picture() {

@@ -2,6 +2,8 @@
 
 #include <QDir>
 #include <QFile>
+#include <QImage>
+#include <QTemporaryDir>
 
 using namespace Qt::StringLiterals;
 
@@ -23,6 +25,11 @@ QString own()
     return dataFolders().path() + u"/home/mfruitos/wallpapers"_s;
 }
 
+QString pictures()
+{
+    return dataFolders().path() + u"/Pictures"_s;
+}
+
 void write(const QString &file, const QByteArray &text)
 {
     QFile out(file);
@@ -31,7 +38,7 @@ void write(const QString &file, const QByteArray &text)
 }
 } // namespace
 
-void MockLook::isolate()
+void MockLook::isolate(const QString &configHome)
 {
     qputenv("GSETTINGS_BACKEND", "memory");
     qputenv("GSETTINGS_SCHEMA_DIR", TEST_SCHEMAS);
@@ -39,6 +46,15 @@ void MockLook::isolate()
         qFatal("no temporary folder");
     qputenv("XDG_DATA_HOME", (dataFolders().path() + u"/home"_s).toUtf8());
     qputenv("XDG_DATA_DIRS", (dataFolders().path() + u"/share"_s).toUtf8());
+    // The person's Pictures folder, as xdg-user-dirs notes it.
+    QString config = configHome;
+    if (config.isEmpty()) {
+        config = dataFolders().path() + u"/config"_s;
+        qputenv("XDG_CONFIG_HOME", config.toUtf8());
+    }
+    QDir().mkpath(config);
+    QDir().mkpath(pictures());
+    write(config + u"/user-dirs.dirs"_s, "XDG_PICTURES_DIR=\"" + pictures().toUtf8() + "\"\n");
     QDir().mkpath(drawings());
     for (const char *name : {"hills", "citrus"}) {
         for (const auto &[scheme, colour] : {std::pair("light", "#00ff00"), {"dark", "#003300"}}) {
@@ -60,9 +76,9 @@ MockLook::MockLook(QObject *parent)
         qFatal("the tests' settings are not there");
     QImage photo(400, 300, QImage::Format_RGB32);
     photo.fill(Qt::red);
-    if (!photo.save(m_pictures.filePath(u"photo.png"_s)))
+    if (!photo.save(folder() + u"/photo.png"_s))
         qFatal("cannot write a picture");
-    write(m_pictures.filePath(u"text.png"_s), "No picture.\n");
+    write(folder() + u"/text.png"_s, "No picture.\n");
 }
 
 void MockLook::reset()
@@ -80,7 +96,12 @@ QUrl MockLook::drawing(const QString &file) const
 
 QUrl MockLook::picture(const QString &file) const
 {
-    return QUrl::fromLocalFile(m_pictures.filePath(file));
+    return QUrl::fromLocalFile(folder() + u'/' + file);
+}
+
+QString MockLook::folder() const
+{
+    return pictures();
 }
 
 QStringList MockLook::copies() const

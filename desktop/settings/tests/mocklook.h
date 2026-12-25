@@ -6,9 +6,7 @@
 
 #include "desktoplook.h"
 
-#include <QImage>
 #include <QObject>
-#include <QTemporaryDir>
 #include <QUrl>
 
 class MockLook : public QObject
@@ -17,7 +15,8 @@ class MockLook : public QObject
 
 public:
     // Before the application is made, and before anything reads a setting.
-    static void isolate();
+    // configHome is the tests' XDG_CONFIG_HOME, if they have one already.
+    static void isolate(const QString &configHome = {});
 
     explicit MockLook(QObject *parent = nullptr);
 
@@ -37,11 +36,11 @@ public:
     // A picture of the person's: "photo.png", 400 by 300 and red. text.png
     // is none.
     Q_INVOKABLE QUrl picture(const QString &file) const;
-    QString folder() const { return m_pictures.path(); }
+    // Where those are: the person's Pictures folder.
+    QString folder() const;
     // The copies Settings keeps.
     Q_INVOKABLE QStringList copies() const;
 
 private:
     DesktopLook m_look;
-    QTemporaryDir m_pictures;
 };

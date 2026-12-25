@@ -12,6 +12,7 @@
 #include <QImageReader>
 #include <QImageWriter>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
@@ -287,10 +288,8 @@ void TestAppearance::theFileChooser()
     for (const QString &pattern : {u"*.jpg"_s, u"*.JPG"_s, u"*.jpeg"_s, u"*.png"_s, u"*.PNG"_s})
         QVERIFY2(filter.contains(pattern), qPrintable(pattern));
     QVERIFY(!filter.contains(u"pdf"_s));
-    // The first of Pictures, Downloads and the home folder that is there.
-    const QUrl folder = settings.startFolder();
-    QVERIFY(folder.isLocalFile());
-    QVERIFY(QFileInfo(folder.toLocalFile()).isDir());
+    // It starts in the person's Pictures folder.
+    QCOMPARE(settings.startFolder(), QUrl::fromLocalFile(m_look.folder()));
 }
 
 void TestAppearance::keepsItsSize()

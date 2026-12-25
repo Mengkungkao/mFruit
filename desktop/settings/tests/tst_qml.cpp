@@ -11,9 +11,11 @@
 // BlueZ. The sound server is one of the tests' own too (MockSound, given as
 // mockSound), or nowhere without pulseaudio. So is the compositor that sets
 // the screens (MockScreens, given as mockScreens), and the folder that what
-// is kept is saved in.
+// is kept is saved in. And so are GNOME's settings and the folders with the
+// wallpapers (MockLook, given as mockLook).
 #include "mockbluez.h"
 #include "mockbus.h"
+#include "mocklook.h"
 #include "mockscreens.h"
 #include "mocksound.h"
 
@@ -34,6 +36,7 @@ public:
         MockBus::isolate();
         MockSound::isolate();
         MockScreens::isolate();
+        MockLook::isolate(qEnvironmentVariable("XDG_CONFIG_HOME"));
     }
 
 public Q_SLOTS:
@@ -44,6 +47,7 @@ public Q_SLOTS:
             if (!m_sound->start())
                 qFatal("The tests' sound server did not start: %s", qPrintable(m_sound->why()));
         }
+        m_look = new MockLook(this);
         m_screens = new MockScreens(this);
         if (!m_screens->start())
             qFatal("The tests' compositor did not start: %s", qPrintable(m_screens->why()));
@@ -61,6 +65,7 @@ public Q_SLOTS:
         engine->rootContext()->setContextProperty(QStringLiteral("mockBluez"), m_bluez);
         engine->rootContext()->setContextProperty(QStringLiteral("mockSound"), m_sound);
         engine->rootContext()->setContextProperty(QStringLiteral("mockScreens"), m_screens);
+        engine->rootContext()->setContextProperty(QStringLiteral("mockLook"), m_look);
     }
 
 private:
@@ -68,6 +73,7 @@ private:
     MockBluez *m_bluez = nullptr;
     MockSound *m_sound = nullptr;
     MockScreens *m_screens = nullptr;
+    MockLook *m_look = nullptr;
 };
 
 QUICK_TEST_MAIN_WITH_SETUP(settings, Setup)

@@ -72,6 +72,11 @@ set(settings_qml
     qml/SliderRow.qml
     qml/DisplayPage.qml
     qml/ChoiceSheet.qml
+    qml/AppearancePage.qml
+    qml/ChoiceGrid.qml
+    qml/ChoiceTile.qml
+    qml/DesktopPreview.qml
+    qml/PictureChooser.qml
 )
 # The QML files sit at the module's top, not in qml/.
 foreach(file ${settings_qml})
@@ -223,12 +228,13 @@ if(MFRUITOS_QML_IMPORT_PATH)
         find_package(Qt6 6.8 REQUIRED COMPONENTS QuickTest)
         qt_add_executable(tst_qml tests/tst_qml.cpp tests/mockbus.h tests/mockbus.cpp
             tests/mockbluez.h tests/mockbluez.cpp tests/mocksound.h tests/mocksound.cpp
-            tests/mockscreens.h tests/mockscreens.cpp)
+            tests/mockscreens.h tests/mockscreens.cpp tests/mocklook.h tests/mocklook.cpp)
         target_include_directories(tst_qml PRIVATE tests)
+        add_dependencies(tst_qml test-schemas)
         target_link_libraries(tst_qml PRIVATE mfruitsettings mfruitsettingsplugin outputprotocol
             PkgConfig::WAYLAND_SERVER Qt6::Core Qt6::DBus Qt6::Qml Qt6::QuickTest)
         target_compile_definitions(tst_qml PRIVATE
-            QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/qml")
+            QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/qml" TEST_SCHEMAS="${test_schemas}")
         add_test(NAME qml COMMAND tst_qml)
         set_tests_properties(qml PROPERTIES ENVIRONMENT
             "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QML_IMPORT_PATH=${MFRUITOS_QML_IMPORT_PATH}")

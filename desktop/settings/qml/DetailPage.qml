@@ -43,6 +43,24 @@ StackPage {
         return null;
     }
 
+    // What the keyboard goes to scrolls into view, as with Tab.
+    readonly property Item keyboardItem: Window.activeFocusItem
+    onKeyboardItemChanged: Qt.callLater(revealKeyboard)
+
+    function revealKeyboard() {
+        // Not what the mouse went to: that is in view, and would move.
+        // qmllint disable missing-property
+        if (keyboardItem?.visualFocus !== true)
+            return;
+        // qmllint enable missing-property
+        for (let item = keyboardItem.parent; item !== null; item = item.parent) {
+            if (item === content) {
+                reveal(keyboardItem);
+                return;
+            }
+        }
+    }
+
     // Scrolls to a setting and lights it up.
     function highlight(item) {
         flash.item = "";

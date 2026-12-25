@@ -25,6 +25,7 @@ FocusScope {
     readonly property alias bluetooth: bluetooth
     readonly property alias sound: sound
     readonly property alias display: display
+    readonly property alias appearance: appearance
     // The page on top, and whether every page is where it is going.
     property StackPage topPage: rootPage
     readonly property bool settled: leavingCount === 0 && topPage !== null && topPage.slide === 0
@@ -39,7 +40,8 @@ FocusScope {
         const component = pageId === "wifi" ? wifiComponent
                         : pageId === "bluetooth" ? bluetoothComponent
                         : pageId === "sound" ? soundComponent
-                        : pageId === "display" ? displayComponent : placeholderComponent;
+                        : pageId === "display" ? displayComponent
+                        : pageId === "appearance" ? appearanceComponent : placeholderComponent;
         const page = component.createObject(stack, {
             pageId: pageId,
             itemId: itemId,
@@ -148,6 +150,25 @@ FocusScope {
         id: display
     }
 
+    // How the desktop looks, for its page and light or dark in the list.
+    AppearanceSettings {
+        id: appearance
+    }
+
+    // Settings itself looks so at once, as the shell does.
+    Binding {
+        target: Theme
+        property: "colorScheme"
+        value: appearance.dark ? Qt.ColorScheme.Dark : Qt.ColorScheme.Light
+        when: appearance.available
+    }
+    Binding {
+        target: Theme
+        property: "accent"
+        value: appearance.accent
+        when: appearance.accent !== ""
+    }
+
     SettingsSearch {
         id: search
 
@@ -185,7 +206,7 @@ FocusScope {
             navigator: navigator
             animated: view.animated
             values: ({ wifi: wifi.summary, bluetooth: bluetooth.summary, sound: sound.summary,
-                       display: display.summary })
+                       display: display.summary, appearance: appearance.summary })
         }
     }
 
@@ -225,6 +246,16 @@ FocusScope {
         DisplayPage {
             catalog: catalog
             display: display
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
+        id: appearanceComponent
+
+        AppearancePage {
+            catalog: catalog
+            appearance: appearance
             onBack: navigator.back()
         }
     }

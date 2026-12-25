@@ -3,7 +3,7 @@
 # links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
 # Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-settings VERSION 0.8 LANGUAGES C CXX)
+project(mfruitos-settings VERSION 0.9 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 # The sound server's client library, for the Sound page.
@@ -83,6 +83,8 @@ set(settings_qml
     qml/PictureChooser.qml
     qml/DateTimePage.qml
     qml/NumberColumn.qml
+    qml/RaspberryPiPage.qml
+    qml/RestartBar.qml
 )
 # The QML files sit at the module's top, not in qml/.
 foreach(file ${settings_qml})
@@ -226,6 +228,12 @@ if(BUILD_TESTING)
     target_include_directories(tst_datetime PRIVATE tests)
     target_link_libraries(tst_datetime PRIVATE mfruitsettings Qt6::DBus Qt6::Test)
     add_test(NAME datetime COMMAND tst_datetime)
+    # What waits for a restart, and restarting, against the same stand-in;
+    # skipped without it.
+    qt_add_executable(tst_system tests/tst_system.cpp tests/mockbus.h tests/mockbus.cpp)
+    target_include_directories(tst_system PRIVATE tests)
+    target_link_libraries(tst_system PRIVATE mfruitsettings Qt6::DBus Qt6::Test)
+    add_test(NAME system COMMAND tst_system)
     # The program's command line. --list needs no screen, whatever
     # QT_QPA_PLATFORM says.
     add_test(NAME list COMMAND mfruit-settings --list)

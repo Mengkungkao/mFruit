@@ -69,6 +69,10 @@ public:
     // The same with these settings, by name, and SetTime, which denied
     // refuses too.
     Q_INVOKABLE void configureSystem(const QVariantMap &values, bool denySet = false);
+    // Restart, which refused by logind (an app blocks it, say) fails.
+    // What waits for a restart: hostname, i2c, spi, serial and camera, once
+    // Set gave them another value than configureSystem did.
+    Q_INVOKABLE void refuseRestart();
     // As if it were not installed, until the next configureSystem or
     // resetSystem.
     Q_INVOKABLE void removeSystem();

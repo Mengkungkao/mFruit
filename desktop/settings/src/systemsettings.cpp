@@ -8,12 +8,17 @@
 #include <QDBusPendingReply>
 #include <QDBusVariant>
 
+#include <pwd.h>
+#include <unistd.h>
+
 using namespace Qt::StringLiterals;
 
 namespace {
 const QString service = u"org.mfruitos.System1"_s;
 const QString path = u"/org/mfruitos/System1"_s;
 const QString interface = u"org.mfruitos.System1.Settings"_s;
+const QString power = u"org.mfruitos.System1.Power"_s;
+const QString properties = u"org.freedesktop.DBus.Properties"_s;
 
 QVariantMap toMap(const QVariant &value)
 {
@@ -39,6 +44,8 @@ SystemSettings::SystemSettings(QObject *parent)
 {
     QDBusConnection::systemBus().connect(service, path, interface, u"Changed"_s, this,
                                          SLOT(onChanged(QVariantMap)));
+    QDBusConnection::systemBus().connect(service, path, properties, u"PropertiesChanged"_s, this,
+                                         SLOT(onPropertiesChanged(QString,QVariantMap,QStringList)));
     refresh();
 }
 
@@ -70,6 +77,61 @@ void SystemSettings::refresh()
             m_values = values;
             Q_EMIT valuesChanged();
         }
+    });
+    readRestartNeeded();
+}
+
+QString SystemSettings::userName()
+{
+    const passwd *entry = getpwuid(getuid());
+    return entry ? QString::fromLocal8Bit(entry->pw_name) : QString();
+}
+
+void SystemSettings::readRestartNeeded()
+{
+    QDBusMessage message = QDBusMessage::createMethodCall(service, path, properties, u"Get"_s);
+    message << power << u"RestartNeeded"_s;
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+        watcher->deleteLater();
+        const QDBusPendingReply<QDBusVariant> reply = *watcher;
+        if (!reply.isError())
+            setRestartNeeded(reply.value().variant().toStringList());
+    });
+}
+
+void SystemSettings::onPropertiesChanged(const QString &interface, const QVariantMap &changed, const QStringList &)
+{
+    const auto needed = changed.constFind(u"RestartNeeded"_s);
+    if (interface == power && needed != changed.cend())
+        setRestartNeeded(plain(*needed).toStringList());
+}
+
+void SystemSettings::setRestartNeeded(const QStringList &names)
+{
+    if (names == m_restartNeeded)
+        return;
+    m_restartNeeded = names;
+    qCDebug(lcSettings).noquote() << "system: waiting for a restart:"
+                                  << (names.isEmpty() ? u"nothing"_s : names.join(u", "_s));
+    Q_EMIT restartNeededChanged();
+}
+
+void SystemSettings::restart()
+{
+    const QString name = u"restart"_s;
+    QDBusMessage message = QDBusMessage::createMethodCall(service, path, power, u"Reboot"_s);
+    message.setInteractiveAuthorizationAllowed(true);
+    setBusy(name, true);
+    qCDebug(lcSettings) << "system: restarting the computer";
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message, 5 * 60 * 1000), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, name] {
+        watcher->deleteLater();
+        const QDBusPendingReply<> reply = *watcher;
+        if (!reply.isError())
+            return;
+        setBusy(name, false);
+        onRefused(name, reply.error());
     });
 }
 
@@ -134,7 +196,7 @@ void SystemSettings::onRefused(const QString &name, const QDBusError &error)
                             : kind == u"org.freedesktop.DBus.Error.ServiceUnknown"_s
                                 ? u"mFruit OS's system service is not installed."_s
                                 : error.message();
-    qCWarning(lcSettings).noquote() << "system: could not set" << name << "-" << error.message();
+    qCWarning(lcSettings).noquote() << "system: refused:" << name << "-" << error.message();
     Q_EMIT failed(name, message, denied);
 }
 

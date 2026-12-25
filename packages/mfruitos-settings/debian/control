@@ -46,9 +46,10 @@ Depends: mfruitos-theme (>= 0.12),
 Recommends: bluez,
             gsettings-desktop-schemas,
             mfruitos-desktop-theme (>= 0.5),
+            mfruitos-greeter (>= 0.6),
             mfruitos-session (>= 0.10),
             mfruitos-shell (>= 0.19),
-            mfruitos-system (>= 0.2),
+            mfruitos-system (>= 0.3),
             network-manager,
             pipewire-pulse,
             qt6-image-formats-plugins
@@ -76,5 +77,7 @@ Description: mFruit OS Settings
  dark, the accent colour and the wallpaper, in GNOME's settings, which the
  shell applies. The Date & Time page sets the time zone and whether the clock
  sets itself from the network, or the date and time by hand, through
- mfruitos-system, and chooses 12 or 24 hours. The other pages are still
- placeholders: they list the settings they will hold.
+ mfruitos-system, and chooses 12 or 24 hours. The Raspberry Pi page turns the
+ interfaces, SSH and VNC on and off and says how the computer starts, through
+ mfruitos-system, and restarts it when a change needs that. The other pages
+ are still placeholders: they list the settings they will hold.

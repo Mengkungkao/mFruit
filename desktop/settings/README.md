@@ -167,6 +167,19 @@ mfruit-settings --list             # what can be opened (no screen needed)
     the page says so when the computer has no clock that runs while it is
     off.
 
+- **Raspberry Pi**:
+  - **I2C**, **SPI**, the **Serial Port** (off, on, or with a login console)
+    and the **Camera**, which take effect after a restart, and **SSH** and
+    **VNC**, which work at once and say how to reach this computer. The first
+    time, turning VNC on installs wayvnc, which takes a few minutes.
+  - **Start To**: the desktop or a text console. **Log In Automatically**: the
+    person using Settings, without a password, on either.
+  - While something waits for a restart, a bar at the bottom of the page says
+    what, with **Restart Now** (`RestartBar`, which any page can have:
+    `DetailPage`'s `restartSystem`).
+  - All of it through `mfruitos-system`, which runs raspi-config; what it
+    cannot read is greyed out.
+
 The other pages are still **placeholders**: each shows its icon, name and
 what it is for, and lists the settings it will hold, marked "Not yet". They
 come one or two at a time (Prompt 06, task 4), through `org.mfruitos.Core1`,
@@ -196,7 +209,7 @@ system's own services.
 | `src/ownpicture.*` | The copy of the person's own picture |
 | `protocols/wlr-output-management-unstable-v1.xml` | The Wayland protocol, from wlroots; the build makes C code of it |
 | `src/rfkill.*` | Lifts rfkill's block on Bluetooth; the same code as the shell's |
-| `src/systemsettings.*` | `SystemSettings`: the computer's settings from `mfruitos-system` (`org.mfruitos.System1`), such as the Wi-Fi country and the time zone, and its clock |
+| `src/systemsettings.*` | `SystemSettings`: the computer's settings from `mfruitos-system` (`org.mfruitos.System1`), such as the Wi-Fi country, the time zone and the Raspberry Pi's interfaces, its clock, what waits for a restart, and restarting |
 | `src/timezones.*` | `TimeZones`: the places of the tz database, with their countries, the search and the time there |
 | `src/clockstate.*` | `ClockState`: whether the kernel says the clock was set from the network, and whether the computer has a clock of its own |
 | `src/countries.*`, `src/countrylist.*` | The countries of the tz database's `iso3166.tab`, and `CountryList` for QML, with its search |
@@ -220,6 +233,8 @@ system's own services.
 | `qml/DesktopPreview.qml` | A small picture of the desktop, or of a wallpaper |
 | `qml/PictureChooser.qml` | The file chooser, loaded when it is first opened |
 | `qml/DateTimePage.qml` | Date & Time, with its time zone, date and time sheets |
+| `qml/RaspberryPiPage.qml` | Raspberry Pi: the interfaces, remote access and how it starts |
+| `qml/RestartBar.qml` | The bar with Restart Now, while a change waits for a restart |
 | `qml/NumberColumn.qml` | A number with a button above and one below it, for a date or a time |
 | `qml/EntryField.qml` | A field for a name or a password on a sheet |
 | `org.mfruitos.Settings.desktop`, `org.mfruitos.Settings.svg` | The desktop file and the icon |
@@ -236,6 +251,7 @@ system's own services.
 | `tests/tst_appearance.cpp` | `AppearanceSettings` and the copy of a picture against `tests/mocklook.*`: GNOME's settings in memory, and folders of the tests' own |
 | `tests/tst_clock.cpp` | `WallClock`: 12 and 24 hours in many regions, waking when the clock is set, and a time zone that is replaced |
 | `tests/tst_datetime.cpp` | The time zones and their search, `ClockState`, and setting the clock through the stand-in for `mfruitos-system` |
+| `tests/tst_system.cpp` | What waits for a restart, and restarting, through the stand-in for `mfruitos-system` |
 | `tests/tst_qml.cpp`, `tests/qml/tst_*.qml` | The window with the mouse, the keyboard and a finger, and each page that works against the same stand-ins (Qt Quick Test, off screen) |
 
 The window's Wayland app ID is `org.mfruitos.Settings`, the desktop file's

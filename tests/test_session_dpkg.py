@@ -188,6 +188,7 @@ def test_greeter_files_and_greetd():
     files = files_of("mfruitos-greeter")
     for path in ("/usr/bin/mfruitos-greeter", "/usr/share/mfruitos-greeter/Main.qml",
                  "/usr/libexec/mfruitos-greeter/greeter-session", "/usr/libexec/mfruitos-greeter/boot-to-desktop",
+                 "/usr/libexec/mfruitos-greeter/start-greetd",
                  "/usr/libexec/mfruitos-greeter/plymouth-quit",
                  "/etc/greetd/mfruitos.toml", "/usr/lib/systemd/system/greetd.service.d/mfruitos-greeter.conf",
                  "/usr/lib/systemd/system/plymouth-quit.service.d/mfruitos-greeter.conf",
@@ -2154,9 +2155,20 @@ def system_service(status):
     yes) and systemd-timedated, whose calls are in the folder's
     timedate.jsonl. The time zone is put back as it was."""
     folder = STATUS_DIR / "system"
-    folder.mkdir(exist_ok=True)
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir()
+    # Nothing waits for a restart from an earlier test.
+    waiting = Path("/run/mfruitos-system/restart-needed")
+    waiting.unlink(missing_ok=True)
     actions = ("set-hostname", "set-timezone", "set-time", "raspberry-pi", "power")
     (folder / "polkit.json").write_text(json.dumps({f"org.mfruitos.system1.{action}": "yes" for action in actions}))
+    # The container's root file system has no boot partition; raspi-config
+    # writes the interfaces to config.txt there.
+    firmware = Path("/boot/firmware")
+    firmware.mkdir(parents=True, exist_ok=True)
+    for name in ("config.txt", "cmdline.txt"):
+        if not (firmware / name).exists():
+            shutil.copy(REPO / "tests" / "fixtures" / "pi-gen-trixie" / name, firmware / name)
     localtime, timezone = Path("/etc/localtime"), Path("/etc/timezone")
     was_link = os.readlink(localtime) if localtime.is_symlink() else None
     was_zone = timezone.read_text() if timezone.exists() else None
@@ -2173,6 +2185,7 @@ def system_service(status):
             for process in reversed(processes):
                 process.terminate()
                 process.wait(10)
+            waiting.unlink(missing_ok=True)
             if was_link is not None and os.readlink(localtime) != was_link:
                 # As timedated puts one in place: never without a zone.
                 new = Path("/etc/.localtime.new")
@@ -2180,6 +2193,86 @@ def system_service(status):
                 new.rename(localtime)
             if was_zone is not None:
                 timezone.write_text(was_zone)
+
+
+def test_settings_raspberry_pi_page(session, status, system_service):
+    """The Raspberry Pi page with the keyboard, against the real
+    mfruitos-system: I2C, which the image's raspi-config writes to
+    config.txt; automatic login, which it writes for the text login and the
+    login screen reads; the console, as far as systemd, a stand-in; and
+    Restart Now, as far as systemd-logind, another."""
+    entry, runtime, display = session
+    log_path = OUT / "settings-raspberry-pi.log"
+    log = open(log_path, "w")
+    config = Path("/boot/firmware/config.txt")
+    was_config = config.read_text()
+    dropin = Path("/etc/systemd/system/getty@tty1.service.d/autologin.conf")
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line, seconds=15):
+        assert wait_for(lambda: line in text(), seconds), (line, text()[-4000:])
+
+    process = as_user(entry, runtime, ["mfruit-settings", "raspberry-pi"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime),
+                       **status.environment()}, log)
+    try:
+        wait_for_line("mfruit.settings: showing raspberry-pi")
+        wait_for_line("mfruit.settings: system: bootTo desktop", 30)
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-raspberry-pi.png")
+        # The rows that the keyboard stops at: what can be read here, without
+        # systemd or the firmware.
+        rows = [name for name in ("i2c", "spi", "serial", "camera", "ssh", "vnc", "bootTo", "autologin")
+                if f"mfruit.settings: system: {name} " in text()]
+        print(f"readable here: {rows}")
+        assert rows[0] == "i2c" and rows[-2:] == ["bootTo", "autologin"]
+
+        # The keyboard starts on I2C.
+        press(session, "-k", "space")
+        wait_for_line("mfruit.settings: system: set i2c to true (restart needed)", 60)
+        wait_for_line("mfruit.settings: system: waiting for a restart: i2c")
+        assert "\ndtparam=i2c_arm=on" in config.read_text(), config.read_text()
+
+        for _ in rows[2:]:
+            press(session, "-k", "Tab")
+        press(session, "-k", "Return")
+        time.sleep(1)
+        press(session, "-k", "Down")
+        time.sleep(0.3)
+        grim(runtime, display, OUT / "settings-raspberry-pi-start.png")
+        press(session, "-k", "Return")
+        wait_for_line("mfruit.settings: system: set bootTo to console", 60)
+        assert (system_service / "default-target").read_text().strip() == "multi-user.target"
+
+        time.sleep(0.5)
+        press(session, "-k", "Tab")
+        press(session, "-k", "space")
+        wait_for_line(f"mfruit.settings: system: set autologin to {entry.pw_name}", 60)
+        assert f"--autologin {entry.pw_name} " in dropin.read_text()
+        time.sleep(0.7)
+        grim(runtime, display, OUT / "settings-raspberry-pi-restart.png")
+
+        # Restart Now is next, and asks first.
+        press(session, "-k", "Tab")
+        press(session, "-k", "Return")
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-raspberry-pi-alert.png")
+        asked = system_service / "logind.jsonl"
+        assert not asked.exists()
+        press(session, "-k", "Return")
+        assert wait_for(asked.exists), text()[-4000:]
+        assert json.loads(asked.read_text().splitlines()[-1])["method"] == "Reboot"
+
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+    finally:
+        stop(process)
+        log.close()
+        config.write_text(was_config)
+        dropin.unlink(missing_ok=True)
 
 
 def test_settings_datetime_page(session, shell, status, system_service):

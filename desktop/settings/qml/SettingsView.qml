@@ -42,7 +42,8 @@ FocusScope {
                         : pageId === "sound" ? soundComponent
                         : pageId === "display" ? displayComponent
                         : pageId === "appearance" ? appearanceComponent
-                        : pageId === "datetime" ? dateTimeComponent : placeholderComponent;
+                        : pageId === "datetime" ? dateTimeComponent
+                        : pageId === "raspberry-pi" ? raspberryPiComponent : placeholderComponent;
         const page = component.createObject(stack, {
             pageId: pageId,
             itemId: itemId,
@@ -265,6 +266,15 @@ FocusScope {
         id: dateTimeComponent
 
         DateTimePage {
+            catalog: catalog
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
+        id: raspberryPiComponent
+
+        RaspberryPiPage {
             catalog: catalog
             onBack: navigator.back()
         }

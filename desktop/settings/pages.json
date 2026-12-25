@@ -105,7 +105,8 @@
                         { "id": "camera", "title": "Camera", "keywords": ["libcamera", "picamera", "csi"] },
                         { "id": "ssh", "title": "SSH", "keywords": ["remote", "secure shell", "terminal", "login"] },
                         { "id": "vnc", "title": "VNC", "keywords": ["remote desktop", "screen sharing", "wayvnc"] },
-                        { "id": "boot", "title": "Boot", "keywords": ["start", "desktop", "console", "log in automatically"] }
+                        { "id": "boot", "title": "Start To", "keywords": ["boot", "startup", "desktop", "console", "command line"] },
+                        { "id": "autologin", "title": "Log In Automatically", "keywords": ["boot", "autologin", "password", "start"] }
                     ]
                 }
             ]

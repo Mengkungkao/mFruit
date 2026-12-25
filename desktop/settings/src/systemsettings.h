@@ -1,8 +1,8 @@
 // The computer's own settings, which only an administrator may change, from
 // mfruitos-system (org.mfruitos.System1 on the system bus): the Wi-Fi
-// country, the time zone and the clock; the computer's name and the
-// Raspberry Pi's interfaces on later pages. D-Bus starts the service on the
-// first call.
+// country, the time zone and the clock, the Raspberry Pi's interfaces and
+// how it starts; and what waits for a restart, and restarting. D-Bus starts
+// the service on the first call.
 //
 //     SystemSettings { id: system }
 //     ... system.values.wifiCountry, system.set("wifiCountry", "AU")
@@ -31,6 +31,11 @@ class SystemSettings : public QObject
     Q_PROPERTY(QVariantMap values READ values NOTIFY valuesChanged)
     // The settings being changed now.
     Q_PROPERTY(QStringList busy READ busy NOTIFY busyChanged)
+    // The settings changed since the computer started that wait for a
+    // restart, by name.
+    Q_PROPERTY(QStringList restartNeeded READ restartNeeded NOTIFY restartNeededChanged)
+    // The name of the person using Settings, as they log in.
+    Q_PROPERTY(QString userName READ userName CONSTANT)
 
 public:
     explicit SystemSettings(QObject *parent = nullptr);
@@ -39,6 +44,8 @@ public:
     bool missing() const { return m_missing; }
     QVariantMap values() const { return m_values; }
     QStringList busy() const { return m_busy; }
+    QStringList restartNeeded() const { return m_restartNeeded; }
+    static QString userName();
 
     // Reads every setting again.
     Q_INVOKABLE void refresh();
@@ -47,11 +54,15 @@ public:
     // Sets the clock, when networkTime is off; busy, done and failed call
     // this "time".
     Q_INVOKABLE void setTime(const QDateTime &time);
+    // Restarts the computer; busy and failed call this "restart". It stays
+    // busy until the session ends.
+    Q_INVOKABLE void restart();
 
 Q_SIGNALS:
     void availableChanged();
     void valuesChanged();
     void busyChanged();
+    void restartNeededChanged();
     // A change was made; restartNeeded when it waits for a restart.
     void done(const QString &name, bool restartNeeded);
     // A change was not made: message says why; denied when polkit said no.
@@ -59,13 +70,17 @@ Q_SIGNALS:
 
 private Q_SLOTS:
     void onChanged(const QVariantMap &values);
+    void onPropertiesChanged(const QString &interface, const QVariantMap &changed, const QStringList &invalidated);
 
 private:
     void setBusy(const QString &name, bool busy);
     void onRefused(const QString &name, const QDBusError &error);
+    void readRestartNeeded();
+    void setRestartNeeded(const QStringList &names);
 
     bool m_available = false;
     bool m_missing = false;
     QVariantMap m_values;
     QStringList m_busy;
+    QStringList m_restartNeeded;
 };

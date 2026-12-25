@@ -356,7 +356,21 @@ void MockBus::configureSystem(const QVariantMap &values, bool denySet)
     mock(system1Path, u"ClearCalls"_s);
     mock(system1Path, u"AddMethod"_s,
          {testInterface, u"Configure"_s, u"a{sv}b"_s, QString(),
-          u"self.values = dict(args[0])\nself.deny = bool(args[1])"_s});
+          u"self.values = dict(args[0])\nself.started = dict(args[0])\nself.deny = bool(args[1])\n"
+           "self.refuse = False\n"
+           "self.waiting = (lambda me: lambda: dbus.Array(sorted(\n"
+           "    n for n in ('hostname', 'i2c', 'spi', 'serial', 'camera') if me.values.get(n) != me.started.get(n)),\n"
+           "    signature='s'))(self)"_s});
+    mock(system1Path, u"AddMethod"_s,
+         {testInterface, u"RefuseRestart"_s, QString(), QString(), u"self.refuse = True"_s});
+    // Its Power interface: what waits for a restart, and restarting.
+    mock(system1Path, u"AddMethod"_s,
+         {u"org.freedesktop.DBus.Properties"_s, u"Get"_s, u"ss"_s, u"v"_s, u"ret = self.waiting()"_s});
+    mock(system1Path, u"AddMethod"_s,
+         {u"org.mfruitos.System1.Power"_s, u"Reboot"_s, QString(), QString(),
+          u"if self.refuse:\n"
+           "    raise dbus.exceptions.DBusException('Operation inhibited by \"Backup\"', "
+           "name='org.freedesktop.DBus.Error.Failed')"_s});
     mock(system1Path, u"AddMethod"_s,
          {settings, u"GetAll"_s, QString(), u"a{sv}a{ss}"_s,
           u"ret = (dbus.Dictionary(self.values, signature='sv'), dbus.Dictionary({}, signature='ss'))"_s});
@@ -366,13 +380,22 @@ void MockBus::configureSystem(const QVariantMap &values, bool denySet)
               + u"self.values[args[0]] = args[1]\n"
                 "self.EmitSignal('org.mfruitos.System1.Settings', 'Changed', 'a{sv}', "
                 "[dbus.Dictionary({args[0]: args[1]}, signature='sv')])\n"
-                "ret = False"_s});
+                "self.EmitSignal('org.freedesktop.DBus.Properties', 'PropertiesChanged', 'sa{sv}as', "
+                "['org.mfruitos.System1.Power', "
+                "dbus.Dictionary({'RestartNeeded': self.waiting()}, signature='sv'), "
+                "dbus.Array([], signature='s')])\n"
+                "ret = args[0] in self.waiting()"_s});
     mock(system1Path, u"AddMethod"_s, {settings, u"SetTime"_s, u"x"_s, QString(), deny + u"pass"_s});
     QDBusMessage configure = QDBusMessage::createMethodCall(system1, system1Path, testInterface, u"Configure"_s);
     configure << values << denySet;
     const QDBusMessage reply = bus().call(configure);
     if (reply.type() != QDBusMessage::ReplyMessage)
         qWarning("mock Configure: %s", qPrintable(reply.errorMessage()));
+}
+
+void MockBus::refuseRestart()
+{
+    bus().call(QDBusMessage::createMethodCall(system1, system1Path, testInterface, u"RefuseRestart"_s));
 }
 
 QVariantList MockBus::systemCalls(const QString &method) const

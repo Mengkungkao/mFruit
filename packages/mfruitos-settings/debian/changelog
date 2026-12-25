@@ -1,3 +1,15 @@
+mfruitos-settings (0.9) trixie; urgency=medium
+
+  * The Raspberry Pi page works: I2C, SPI, the serial port and the camera; SSH
+    and VNC, with how to reach this computer; and how it starts: to the
+    desktop or a console, and logging in automatically.
+  * Restart Now, in a bar at the bottom of the page, while a change waits for
+    a restart.
+  * mfruitos-system 0.3 changes them, with raspi-config, as an administrator
+    may; mfruitos-greeter 0.6 logs in automatically.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 26 Dec 2026 03:35:00 +1100
+
 mfruitos-settings (0.8) trixie; urgency=medium
 
   * The Date & Time page works: the time zone, from a list to search by city

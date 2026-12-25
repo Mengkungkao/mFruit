@@ -48,7 +48,7 @@ def test_the_pages_are_the_ones_milestone_0_3_asks_for():
                                                 "raspberry-pi", "software-update", "about"]
     assert [len(section["pages"]) for section in PAGES["sections"]] == [2, 3, 2, 2]
     items = {page["id"]: [item["id"] for item in page["items"]] for page in pages()}
-    assert items["raspberry-pi"] == ["i2c", "spi", "serial", "camera", "ssh", "vnc", "boot"]
+    assert items["raspberry-pi"] == ["i2c", "spi", "serial", "camera", "ssh", "vnc", "boot", "autologin"]
     assert {"model", "memory", "version", "kernel", "temperature", "throttling"} <= set(items["about"])
     assert {"timezone"} <= set(items["datetime"]) and {"scale"} <= set(items["display"])
     assert {"output"} <= set(items["sound"]) and {"mode", "accent", "wallpaper"} <= set(items["appearance"])
@@ -104,16 +104,13 @@ def test_tests_run_in_the_build():
                           ("bluetoothlogic", "tst_bluetoothlogic"), ("bluetooth", "tst_bluetooth"),
                           ("soundlogic", "tst_soundlogic"), ("sound", "tst_sound"),
                           ("displaylogic", "tst_displaylogic"), ("display", "tst_display"),
-                          ("appearance", "tst_appearance"), ("qml", "tst_qml")):
+                          ("appearance", "tst_appearance"), ("clock", "tst_clock"), ("datetime", "tst_datetime"),
+                          ("system", "tst_system"), ("qml", "tst_qml")):
         assert f"add_test(NAME {name} COMMAND {program})" in CMAKE, name
         assert (SETTINGS / "tests" / f"{program}.cpp").exists(), program
     assert "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" in CMAKE
-    assert (SETTINGS / "tests" / "qml" / "tst_settings.qml").exists()
-    assert (SETTINGS / "tests" / "qml" / "tst_wifi.qml").exists()
-    assert (SETTINGS / "tests" / "qml" / "tst_bluetooth.qml").exists()
-    assert (SETTINGS / "tests" / "qml" / "tst_sound.qml").exists()
-    assert (SETTINGS / "tests" / "qml" / "tst_display.qml").exists()
-    assert (SETTINGS / "tests" / "qml" / "tst_appearance.qml").exists()
+    for name in ("settings", "wifi", "bluetooth", "sound", "display", "appearance", "datetime", "raspberrypi"):
+        assert (SETTINGS / "tests" / "qml" / f"tst_{name}.qml").exists(), name
     # --list prints what can be opened, and an unknown page is an error.
     assert 'PASS_REGULAR_EXPRESSION "raspberry-pi/i2c\\tI2C"' in CMAKE
     assert "add_test(NAME unknown-page COMMAND mfruit-settings no-such-page)" in CMAKE
@@ -202,9 +199,9 @@ def test_package_builds_settings_with_cmake():
     assert session in versions and versions.index(session) <= versions.index("0.10"), session
     # The shell of 0.19 applies the look and writes the time as chosen,
     # mfruitos-desktop-theme 0.5 has the wallpapers and the themes for every
-    # accent, and mfruitos-system 0.2 the clock.
+    # accent, and mfruitos-system 0.3 the clock and how the Pi starts.
     for package, version in (("mfruitos-shell", "0.19"), ("mfruitos-desktop-theme", "0.5"),
-                             ("mfruitos-system", "0.2")):
+                             ("mfruitos-system", "0.3")):
         assert f"{package} (>= {version})" in recommends, package
         changelog = (REPO / "packages" / package / "debian" / "changelog").read_text()
         assert f"{package} ({version})" in changelog, package
@@ -362,5 +359,27 @@ def test_date_and_time_go_through_the_system_service():
         assert '"${common_dir}/wallclock.cpp"' in cmake
     # What search can open on the page is there to be lit up.
     page = next(page for page in pages() if page["id"] == "datetime")
+    for item in page["items"]:
+        assert f'objectName: "item-{item["id"]}"' in page_text, item["id"]
+
+
+def test_the_raspberry_pi_page_goes_through_the_system_service():
+    # raspi-config runs as root, so mfruitos-system runs it, and polkit
+    # decides. Every setting the page changes is one of the service's.
+    page_text = (SETTINGS / "qml" / "RaspberryPiPage.qml").read_text()
+    interface = (REPO / "platform" / "dbus" / "org.mfruitos.System1.Settings.xml").read_text()
+    names = set(re.findall(r'setting: "(\w+)"', page_text)) | set(re.findall(r'(?:page\.choose\(\w+, |page\.change\()"(\w+)"',
+                                                                              page_text))
+    assert names == {"i2c", "spi", "serial", "camera", "ssh", "vnc", "bootTo", "autologin"}
+    for name in names:
+        assert re.search(rf"^    {name} +[bs] ", interface, re.M), name
+    # An interface waits for a restart, which the page offers.
+    assert "restartSystem: systemSettings" in page_text
+    system = (SETTINGS / "src" / "systemsettings.cpp").read_text()
+    power = (REPO / "platform" / "dbus" / "org.mfruitos.System1.Power.xml").read_text()
+    assert 'u"Reboot"_s' in system and '<method name="Reboot"/>' in power
+    assert 'u"RestartNeeded"_s' in system and '<property name="RestartNeeded"' in power
+    # What search can open on the page is there to be lit up.
+    page = next(page for page in pages() if page["id"] == "raspberry-pi")
     for item in page["items"]:
         assert f'objectName: "item-{item["id"]}"' in page_text, item["id"]

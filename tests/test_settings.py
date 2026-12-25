@@ -364,3 +364,18 @@ def test_date_and_time_go_through_the_system_service():
     page = next(page for page in pages() if page["id"] == "datetime")
     for item in page["items"]:
         assert f'objectName: "item-{item["id"]}"' in page_text, item["id"]
+
+
+def test_enter_does_what_a_tap_does():
+    # Qt presses a button with Space only. A row that opens or does something
+    # says that Enter does it too; a switch keeps to Space.
+    for path in sorted((SETTINGS / "qml").glob("*.qml")):
+        text = path.read_text()
+        for row in re.finditer(r"^( *)(?:\w+: )?\w*Row \{\n", text, re.M):
+            indent = row.group(1)
+            block = text[row.end():text.index(f"\n{indent}}}", row.end() - 1)]
+            # Its own lines, without those of the items in it.
+            own = re.sub(rf"^{indent} {{5,}}.*$", "", block, flags=re.M)
+            if "onClicked:" in own:
+                line = text.count("\n", 0, row.start()) + 1
+                assert "Keys.onReturnPressed:" in own, f"{path.name}:{line}"

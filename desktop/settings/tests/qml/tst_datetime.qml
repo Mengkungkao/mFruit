@@ -295,6 +295,21 @@ Item {
                             - today.getHours() * 60 - today.getMinutes()) <= 1);
         }
 
+        // With the keyboard alone: Enter opens what a tap opens.
+        function test_enter() {
+            const page = startPage({ timezone: "Europe/London", networkTime: false });
+            for (const [name, sheet] of [["timezone", page.zoneSheet], ["date", page.dateSheet],
+                                         ["time", page.timeSheet]]) {
+                const row = find("item-" + name);
+                row.forceActiveFocus(Qt.TabFocusReason);
+                keyClick(Qt.Key_Return);
+                tryVerify(() => sheet.opened, 5000, name);
+                keyClick(Qt.Key_Escape);
+                tryVerify(() => !sheet.opened, 5000, name);
+                verify(row.activeFocus, name);
+            }
+        }
+
         function test_time_refused() {
             const page = startPage({ timezone: "Europe/London", networkTime: false }, true);
             mouseClick(find("item-time"));

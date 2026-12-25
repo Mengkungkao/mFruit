@@ -34,6 +34,7 @@ private Q_SLOTS:
     void choosesAnOutput();
     void choosesOneThatHasGone();
     void volume();
+    void volumeDoesNotJumpBack();
     void mute();
     void inputs();
     void serverRestarts();
@@ -183,6 +184,36 @@ void TestSound::volume()
     // Changed elsewhere, as with the volume keys.
     m_server.setVolume(u"jack"_s, 55);
     QTRY_COMPARE(SoundLogic::percent(sound.volume()), 55);
+}
+
+// An arrow key held down: each step starts where the last one ended, though
+// the server is still telling of the ones before.
+void TestSound::volumeDoesNotJumpBack()
+{
+    m_server.addOutput(u"jack"_s, u"Headphones"_s);
+    Sound sound;
+    QTRY_VERIFY(sound.hasOutput());
+    QStringList jumps;
+    int wanted = 100;
+    connect(&sound, &Sound::changed, this, [&] {
+        if (SoundLogic::percent(sound.volume()) != wanted)
+            jumps << u"%1 for %2"_s.arg(SoundLogic::percent(sound.volume())).arg(wanted);
+    });
+    for (wanted = 98; wanted > 20; wanted -= 2) {
+        sound.setVolume(wanted / 100.0);
+        QCOMPARE(SoundLogic::percent(sound.volume()), wanted);
+        QTest::qWait(3);
+    }
+    wanted += 2;
+    QTest::qWait(300);
+    QCOMPARE(jumps, QStringList());
+    QCOMPARE(m_server.volume(u"jack"_s), wanted);
+    // And it follows the server again.
+    wanted = 77;
+    m_server.setVolume(u"jack"_s, 77);
+    QTRY_COMPARE(SoundLogic::percent(sound.volume()), 77);
+    sound.setMuted(true);
+    QVERIFY(sound.muted());
 }
 
 void TestSound::mute()

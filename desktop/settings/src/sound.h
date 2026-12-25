@@ -50,6 +50,9 @@ private:
 // What the server says, read in one go.
 struct SoundState {
     bool available = false;
+    // How many volumes and mutes had been set from here when it was read, or
+    // -1 while the server had not answered them all.
+    int changes = -1;
     QString output;
     QString input;
     QList<SoundLogic::Info> outputs;
@@ -97,8 +100,9 @@ public:
     // the choice.
     Q_INVOKABLE void chooseOutput(const QString &id);
     Q_INVOKABLE void chooseInput(const QString &id);
-    // From 0 to 1 (100%), on every channel; volume follows when the server
-    // says so.
+    // From 0 to 1 (100%), on every channel. volume and muted are what was
+    // asked for at once; what the server says of the time before is not
+    // heeded, so that a slider does not jump back while it is moved.
     Q_INVOKABLE void setVolume(double volume);
     Q_INVOKABLE void setMuted(bool muted);
     Q_INVOKABLE void setInputVolume(double volume);
@@ -108,6 +112,7 @@ public:
     void contextChanged();
     void read();
     void readDone();
+    void changeDone();
     SoundState next;
 
 Q_SIGNALS:
@@ -119,15 +124,23 @@ private:
     void connectToServer();
     void reconnect();
     void set(const SoundState &state);
-    // Runs what with libpulse's lock held, if the server is there.
+    // Runs what with libpulse's lock held, if the server is there: it asks
+    // the server something and gives the operation, or null.
     template<typename What>
     void ask(What what);
+    // The same for a volume or mute, which calls changeDone when it is done.
+    template<typename What>
+    void change(What what);
 
     pa_threaded_mainloop *m_loop = nullptr;
     pa_context *m_context = nullptr;
-    // Being read, and changed meanwhile: libpulse's thread only.
+    // Being read, and changed meanwhile; libpulse's thread, or its lock.
     bool m_reading = false;
     bool m_again = false;
+    // Volumes and mutes that the server has not answered yet; likewise.
+    int m_changing = 0;
+    // How many there have been: set in this object's thread, with the lock.
+    int m_changes = 0;
 
     SoundDevices *m_outputs;
     SoundDevices *m_inputs;

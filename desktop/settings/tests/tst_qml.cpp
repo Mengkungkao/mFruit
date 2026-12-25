@@ -8,9 +8,11 @@
 // null, the system bus points nowhere, and the tests that need the
 // stand-ins skip. It points nowhere from the start, before the application
 // is made, so that nothing can reach the computer's own NetworkManager or
-// BlueZ.
+// BlueZ. The sound server is one of the tests' own too (MockSound, given as
+// mockSound), or nowhere without pulseaudio.
 #include "mockbluez.h"
 #include "mockbus.h"
+#include "mocksound.h"
 
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -24,11 +26,20 @@ class Setup : public QObject
     Q_OBJECT
 
 public:
-    Setup() { MockBus::isolate(); }
+    Setup()
+    {
+        MockBus::isolate();
+        MockSound::isolate();
+    }
 
 public Q_SLOTS:
     void applicationAvailable()
     {
+        if (MockSound::available()) {
+            m_sound = new MockSound(this);
+            if (!m_sound->start())
+                qFatal("The tests' sound server did not start: %s", qPrintable(m_sound->why()));
+        }
         if (!MockBus::available())
             return;
         m_bus = new MockBus(this);
@@ -41,11 +52,13 @@ public Q_SLOTS:
     {
         engine->rootContext()->setContextProperty(QStringLiteral("mockBus"), m_bus);
         engine->rootContext()->setContextProperty(QStringLiteral("mockBluez"), m_bluez);
+        engine->rootContext()->setContextProperty(QStringLiteral("mockSound"), m_sound);
     }
 
 private:
     MockBus *m_bus = nullptr;
     MockBluez *m_bluez = nullptr;
+    MockSound *m_sound = nullptr;
 };
 
 QUICK_TEST_MAIN_WITH_SETUP(settings, Setup)

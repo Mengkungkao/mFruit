@@ -115,11 +115,16 @@ void onChosen(pa_context *, int success, void *self)
     }, Qt::QueuedConnection);
 }
 
+void onChanged(pa_context *, int, void *self)
+{
+    static_cast<Sound *>(self)->changeDone();
+}
+
 pa_cvolume levels(int channels, double volume)
 {
     pa_cvolume levels;
     pa_cvolume_set(&levels, unsigned(qBound(1, channels, int(PA_CHANNELS_MAX))),
-                   pa_volume_t(qRound(qBound(0.0, volume, 1.0) * PA_VOLUME_NORM)));
+                   pa_volume_t(qRound(volume * PA_VOLUME_NORM)));
     return levels;
 }
 
@@ -242,6 +247,7 @@ void Sound::connectToServer()
 {
     m_reading = false;
     m_again = false;
+    m_changing = 0;
     pa_proplist *properties = pa_proplist_new();
     pa_proplist_sets(properties, PA_PROP_APPLICATION_NAME, "Settings");
     pa_proplist_sets(properties, PA_PROP_APPLICATION_ID, "org.mfruitos.Settings");
@@ -300,6 +306,7 @@ void Sound::read()
     m_reading = true;
     next = {};
     next.available = true;
+    next.changes = m_changing > 0 ? -1 : m_changes;
     done(pa_context_get_server_info(m_context, onServer, this));
     done(pa_context_get_card_info_list(m_context, onCard, this));
     done(pa_context_get_sink_info_list(m_context, onSink, this));
@@ -317,8 +324,18 @@ void Sound::readDone()
         read();
 }
 
+void Sound::changeDone()
+{
+    if (--m_changing == 0)
+        read();
+}
+
 void Sound::set(const SoundState &state)
 {
+    // Read before the last volume or mute was set: changeDone has it read
+    // again.
+    if (state.available && state.changes != m_changes)
+        return;
     m_available = state.available;
     m_output = inUse(state.outputs, state.output);
     m_input = inUse(state.inputs, state.input);
@@ -367,14 +384,28 @@ void Sound::chooseInput(const QString &id)
     });
 }
 
+template<typename What>
+void Sound::change(What what)
+{
+    ask([&](pa_context *context) {
+        pa_operation *operation = what(context);
+        if (operation) {
+            ++m_changing;
+            ++m_changes;
+        }
+        return operation;
+    });
+    Q_EMIT changed();
+}
+
 void Sound::setVolume(double volume)
 {
     if (!hasOutput())
         return;
-    const pa_cvolume wanted = levels(m_output.channels, volume);
-    ask([&](pa_context *context) {
-        return pa_context_set_sink_volume_by_name(context, m_output.id.toUtf8().constData(), &wanted, nullptr,
-                                                  nullptr);
+    m_output.volume = qBound(0.0, volume, 1.0);
+    const pa_cvolume wanted = levels(m_output.channels, m_output.volume);
+    change([&](pa_context *context) {
+        return pa_context_set_sink_volume_by_name(context, m_output.id.toUtf8().constData(), &wanted, onChanged, this);
     });
 }
 
@@ -382,8 +413,9 @@ void Sound::setMuted(bool muted)
 {
     if (!hasOutput())
         return;
-    ask([&](pa_context *context) {
-        return pa_context_set_sink_mute_by_name(context, m_output.id.toUtf8().constData(), muted, nullptr, nullptr);
+    m_output.muted = muted;
+    change([&](pa_context *context) {
+        return pa_context_set_sink_mute_by_name(context, m_output.id.toUtf8().constData(), muted, onChanged, this);
     });
 }
 
@@ -391,10 +423,10 @@ void Sound::setInputVolume(double volume)
 {
     if (!hasInput())
         return;
-    const pa_cvolume wanted = levels(m_input.channels, volume);
-    ask([&](pa_context *context) {
-        return pa_context_set_source_volume_by_name(context, m_input.id.toUtf8().constData(), &wanted, nullptr,
-                                                    nullptr);
+    m_input.volume = qBound(0.0, volume, 1.0);
+    const pa_cvolume wanted = levels(m_input.channels, m_input.volume);
+    change([&](pa_context *context) {
+        return pa_context_set_source_volume_by_name(context, m_input.id.toUtf8().constData(), &wanted, onChanged, this);
     });
 }
 
@@ -402,7 +434,8 @@ void Sound::setInputMuted(bool muted)
 {
     if (!hasInput())
         return;
-    ask([&](pa_context *context) {
-        return pa_context_set_source_mute_by_name(context, m_input.id.toUtf8().constData(), muted, nullptr, nullptr);
+    m_input.muted = muted;
+    change([&](pa_context *context) {
+        return pa_context_set_source_mute_by_name(context, m_input.id.toUtf8().constData(), muted, onChanged, this);
     });
 }

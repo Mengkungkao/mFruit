@@ -218,8 +218,90 @@ def test_greetd_runs_the_greeter_as_its_own_user():
     # VT 1, the boot splash's, in place of the text login on tty1.
     assert config["terminal"]["vt"] == 1
     dropin = (GREETER / "greetd" / "greetd.service.d" / "mfruitos-greeter.conf").read_text()
-    assert "ExecStart=\nExecStart=/usr/sbin/greetd --config /etc/greetd/mfruitos.toml" in dropin
+    assert "[Service]\nExecStart=\nExecStart=/usr/libexec/mfruitos-greeter/start-greetd\n" in dropin
     assert "[Unit]\nConflicts=getty@tty1.service\nAfter=getty@tty1.service\n" in dropin
+
+
+LOGINS = """\
+root:x:0:0:root:/root:/bin/bash
+_greetd:x:990:990::/var/lib/greetd:/usr/sbin/nologin
+ann:x:1000:1000:Ann,,,:/home/ann:/bin/bash
+guest:x:1002:1002::/home/guest:/usr/sbin/nologin
+"""
+
+
+def start_greetd(tmp_path, autologin=None, config=None, writable=True):
+    """The configuration start-greetd starts greetd with, and its path:
+    greetd is a stand-in that says how it was called. autologin is what
+    raspi-config's drop-in for tty1 holds, or None for no file."""
+    ours = tmp_path / "mfruitos.toml"
+    ours.write_text((GREETER / "greetd" / "mfruitos.toml").read_text() if config is None else config)
+    dropin = tmp_path / "autologin.conf"
+    dropin.unlink(missing_ok=True)
+    if autologin is not None:
+        dropin.write_text(autologin)
+    passwd = tmp_path / "passwd"
+    passwd.write_text(LOGINS)
+    getent = tmp_path / "bin" / "getent"
+    getent.parent.mkdir(exist_ok=True)
+    getent.write_text(f'#!/bin/sh\n[ "$1" = passwd ] || exit 9\ngrep "^$2:" {passwd} || exit 2\n')
+    greetd = tmp_path / "bin" / "greetd"
+    greetd.write_text('#!/bin/sh\necho "$@"\n')
+    for program in (getent, greetd):
+        program.chmod(0o755)
+    run = tmp_path / "run" if writable else tmp_path / "passwd" / "run"
+    env = {"PATH": f"{getent.parent}:/usr/bin:/bin", "MFRUITOS_GREETD": str(greetd),
+           "MFRUITOS_GREETD_CONFIG": str(ours), "MFRUITOS_AUTOLOGIN": str(dropin), "MFRUITOS_GREETD_RUN": str(run)}
+    result = subprocess.run(["sh", str(GREETER / "start-greetd")], env=env, capture_output=True, text=True,
+                            check=True)
+    option, path = result.stdout.split()
+    assert option == "--config"
+    return Path(path), tomllib.loads(Path(path).read_text())
+
+
+def autologin_for(user):
+    """raspi-config's drop-in, as its do_autologin writes it."""
+    return f"[Service]\nExecStart=\nExecStart=-/sbin/agetty --autologin {user} --noclear %I $TERM\n"
+
+
+def test_greetd_shows_the_login_screen_unless_someone_logs_in_automatically(tmp_path):
+    path, config = start_greetd(tmp_path)
+    assert path == tmp_path / "mfruitos.toml" and "initial_session" not in config
+
+    # Chosen with raspi-config or in Settings: greetd logs them in once per
+    # boot; logging out shows the login screen.
+    path, config = start_greetd(tmp_path, autologin_for("ann"))
+    assert path != tmp_path / "mfruitos.toml"
+    assert config["initial_session"] == {"command": "mfruitos-session", "user": "ann"}
+    assert config["default_session"] == {"command": "/usr/libexec/mfruitos-greeter/greeter-session",
+                                         "user": "_greetd"}
+    assert config["terminal"]["vt"] == 1
+    # Only root reads and changes it, as the file it comes from.
+    assert (path.stat().st_mode & 0o022) == 0
+
+    # Turned off again: what an earlier start wrote is not used.
+    path, config = start_greetd(tmp_path, "[Service]\nExecStart=\nExecStart=-/sbin/agetty --noclear %I $TERM\n")
+    assert path == tmp_path / "mfruitos.toml"
+
+
+def test_automatic_login_is_only_for_someone_who_can_log_in(tmp_path):
+    # Gone, root, a system account, without a shell, not a name at all.
+    for user in ("zed", "root", "_greetd", "guest", "", "-a", 'ann"', "ann.*", "a\\n"):
+        path, config = start_greetd(tmp_path, autologin_for(user))
+        assert path == tmp_path / "mfruitos.toml" and "initial_session" not in config, user
+    # A line that is commented out, or taken back.
+    for text in ("[Service]\n#ExecStart=-/sbin/agetty --autologin ann %I\n",
+                 autologin_for("ann") + "ExecStart=\nExecStart=-/sbin/agetty --noclear %I $TERM\n"):
+        assert start_greetd(tmp_path, text)[0] == tmp_path / "mfruitos.toml", text
+
+
+def test_greetd_starts_whatever_happens(tmp_path):
+    # A configuration that has an automatic login of its own is left as it is.
+    own = '[terminal]\nvt = 1\n[default_session]\ncommand = "x"\n[initial_session]\ncommand = "y"\nuser = "z"\n'
+    path, config = start_greetd(tmp_path, autologin_for("ann"), config=own)
+    assert path == tmp_path / "mfruitos.toml" and config["initial_session"]["user"] == "z"
+    # /run cannot be written: the login screen.
+    assert start_greetd(tmp_path, autologin_for("ann"), writable=False)[0] == tmp_path / "mfruitos.toml"
 
 
 def plymouth_quit(tmp_path, jobs, config="[terminal]\nvt = 1\n"):

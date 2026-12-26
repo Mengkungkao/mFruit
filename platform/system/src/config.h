@@ -1,6 +1,7 @@
 /* What mfruitos-system works with: the raspi-config command and its
- * environment, where the time zone is kept, how long raspi-config may run;
- * who asked for a change; and the errors, with their D-Bus names. */
+ * environment, where the time zone is kept, how long raspi-config may run,
+ * who can log in and who is logged in automatically, the VNC server, and
+ * the system bus; who asked for a change; and the errors, with their D-Bus names. */
 #pragma once
 
 #include <gio/gio.h>
@@ -23,14 +24,21 @@ typedef struct {
   char *localtime;      /* /etc/localtime */
   char *timezone;       /* /etc/timezone */
   char *zoneinfo;       /* /usr/share/zoneinfo */
+  char *passwd;         /* /etc/passwd */
+  char *autologin;      /* the drop-in of getty@tty1.service that logs someone in */
+  char *wayvnc;         /* the VNC server: /usr/bin/wayvnc */
+  char *apt_get;        /* apt-get */
+  char *vcgencmd;       /* vcgencmd, which asks the firmware */
   char *restart_file;   /* where RestartNeeded is kept, in /run */
   guint timeout;        /* the seconds raspi-config may run */
+  GDBusConnection *bus; /* the system bus; the service sets it, not its own */
 } SystemConfig;
 
 /* The configuration for the environment envp, which tests change with
  * $MFRUITOS_SYSTEM_RASPI_CONFIG (another raspi-config),
- * $MFRUITOS_SYSTEM_ROOT (a folder that stands for / for the time zone's
- * files) and $MFRUITOS_SYSTEM_TIMEOUT (seconds). RestartNeeded is kept in
+ * $MFRUITOS_SYSTEM_APT_GET (another apt-get), $MFRUITOS_SYSTEM_VCGENCMD
+ * (another vcgencmd), $MFRUITOS_SYSTEM_ROOT (a folder that stands for / for
+ * the files above) and $MFRUITOS_SYSTEM_TIMEOUT (seconds). RestartNeeded is kept in
  * $RUNTIME_DIRECTORY, which systemd gives, or /run/mfruitos-system. */
 SystemConfig *system_config_new (const char * const *envp);
 void system_config_free (SystemConfig *config);

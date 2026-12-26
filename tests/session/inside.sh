@@ -31,17 +31,18 @@ apt-get install -y -q --no-install-recommends /tmp/debs/*.deb
 # status bar's icons); notify-send, as from a terminal; wlr-randr to turn the
 # screen off and on, as a cable pulled out and pushed in; htop, and xterm for
 # it to run in (Zutty, which the image has, wants a GPU); Tk for Python, for a
-# window like Thonny's.
+# window like Thonny's; PackageKit, which Settings recommends, for its
+# Software Update page.
 apt-get install -y -q --no-install-recommends python3-pytest grim fontconfig \
 	libglib2.0-bin python3-gi gir1.2-gtk-3.0 python3-dbusmock python3-dbus dbus-daemon \
 	pulseaudio pulseaudio-utils wtype wlrctl libnotify-bin wlr-randr htop xterm \
-	python3-tk
+	python3-tk packagekit
 # D-Bus wants a machine ID, which the image leaves to the first boot.
 dbus-uuidgen --ensure
 dpkg-query -W -f '${Package} ${Version}\n' labwc cage greetd qml-qt6 \
 	qml6-module-org-kde-layershell mfruitos-greeter mfruitos-session mfruitos-shell \
 	mfruitos-desktop-theme mfruitos-theme mfruitos-desktop mfruitos-core mfruitos-system \
-	mfruitos-settings polkitd \
+	mfruitos-settings polkitd packagekit \
 	raspi-config chromium pcmanfm
 
 cd /src

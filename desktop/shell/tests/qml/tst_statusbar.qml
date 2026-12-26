@@ -291,8 +291,18 @@ Item {
         function test_clock_text() {
             const text = item("clockLabel").text;
             verify(text.indexOf(Qt.formatDate(bar.now, "ddd d MMM")) === 0, text);
-            const time = Qt.formatTime(bar.now, Qt.locale().timeFormat(Locale.ShortFormat).replace(/[:.]ss?/, ""));
+            const time = Qt.formatTime(bar.now, bar.timeFormat);
             verify(text.endsWith(time), text);
+        }
+
+        // 12 or 24 hours, as the person chose in Settings, at once.
+        function test_clock_format() {
+            const regional = bar.timeFormat;
+            bar.timeFormat = "h:mm AP";
+            verify(item("clockLabel").text.endsWith("  11:58 PM"), item("clockLabel").text);
+            bar.timeFormat = "HH:mm";
+            verify(item("clockLabel").text.endsWith("  23:58"), item("clockLabel").text);
+            bar.timeFormat = regional;
         }
     }
 }

@@ -45,7 +45,8 @@ test_handlers_must_match_the_interface_files (void)
   g_assert_no_error (error);
 
   const char *wrong[] = { SYSTEM_SETTINGS ".GetAll", SYSTEM_SETTINGS ".Get", SYSTEM_SETTINGS ".Set",
-                          SYSTEM_SETTINGS ".ListTimezones", SYSTEM_POWER ".Reboot", SYSTEM_POWER ".Suspend", NULL };
+                          SYSTEM_SETTINGS ".ListTimezones", SYSTEM_SETTINGS ".SetTime",
+                          SYSTEM_POWER ".Reboot", SYSTEM_POWER ".Suspend", NULL };
   g_assert_false (system_check_handlers (infos, wrong, (const char * const *) properties, &error));
   g_assert_nonnull (strstr (error->message, "no handler for the method org.mfruitos.System1.Power.PowerOff"));
   g_assert_nonnull (strstr (error->message, "a handler for org.mfruitos.System1.Power.Suspend"));

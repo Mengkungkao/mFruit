@@ -1,0 +1,82 @@
+#include "gnomesettings.h"
+
+namespace GnomeSettings {
+
+namespace {
+
+// Whether the key takes this value: GSettings only warns about one that is
+// not among a key's choices.
+bool takes(GSettings *settings, const char *key, GVariant *value)
+{
+    GSettingsSchema *schema = nullptr;
+    g_object_get(settings, "settings-schema", &schema, nullptr);
+    GSettingsSchemaKey *schemaKey = g_settings_schema_get_key(schema, key);
+    const bool ok = g_settings_schema_key_range_check(schemaKey, value);
+    g_settings_schema_key_unref(schemaKey);
+    g_settings_schema_unref(schema);
+    return ok;
+}
+
+} // namespace
+
+GSettings *gsettings(void *settings)
+{
+    return static_cast<GSettings *>(settings);
+}
+
+GSettings *open(const char *schemaId, std::initializer_list<const char *> keys)
+{
+    GSettingsSchemaSource *source = g_settings_schema_source_get_default();
+    GSettingsSchema *schema = source ? g_settings_schema_source_lookup(source, schemaId, TRUE) : nullptr;
+    if (!schema)
+        return nullptr;
+    bool usable = true;
+    for (const char *key : keys)
+        usable = usable && g_settings_schema_has_key(schema, key);
+    g_settings_schema_unref(schema);
+    return usable ? g_settings_new(schemaId) : nullptr;
+}
+
+bool hasKey(void *settings, const char *key)
+{
+    if (!settings)
+        return false;
+    GSettingsSchema *schema = nullptr;
+    g_object_get(gsettings(settings), "settings-schema", &schema, nullptr);
+    const bool has = schema && g_settings_schema_has_key(schema, key);
+    if (schema)
+        g_settings_schema_unref(schema);
+    return has;
+}
+
+QString getString(void *settings, const char *key)
+{
+    if (!hasKey(settings, key))
+        return {};
+    gchar *value = g_settings_get_string(gsettings(settings), key);
+    const QString out = QString::fromUtf8(value);
+    g_free(value);
+    return out;
+}
+
+bool isChosen(void *settings, const char *key)
+{
+    if (!hasKey(settings, key))
+        return false;
+    GVariant *value = g_settings_get_user_value(gsettings(settings), key);
+    if (value)
+        g_variant_unref(value);
+    return value != nullptr;
+}
+
+bool setString(void *settings, const char *key, const QString &text)
+{
+    if (!hasKey(settings, key))
+        return false;
+    GVariant *value = g_variant_ref_sink(g_variant_new_string(text.toUtf8().constData()));
+    const bool ok = takes(gsettings(settings), key, value) && g_settings_set_value(gsettings(settings), key, value);
+    g_variant_unref(value);
+    return ok;
+}
+
+} // namespace GnomeSettings

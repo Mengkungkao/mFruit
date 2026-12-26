@@ -25,6 +25,9 @@ Item {
 
     property string appName: ""
     property date now: new Date()
+    // How the time is written (Qt.formatTime): hours and minutes.
+    property string timeFormat: "HH:mm"
+    readonly property alias clockText: clockLabel.text
     property int unreadNotifications: 0
     property int textSize: 13
     property int glyphSize: 16
@@ -336,7 +339,7 @@ Item {
                 lineHeight: bar.textSize + 4
                 emphasized: true
                 text: Qt.formatDate(bar.now, "ddd d MMM") + "  "
-                      + Qt.formatTime(bar.now, Qt.locale().timeFormat(Locale.ShortFormat).replace(/[:.]ss?/, ""))
+                      + Qt.formatTime(bar.now, bar.timeFormat)
             }
 
             // Notifications nobody has seen yet.

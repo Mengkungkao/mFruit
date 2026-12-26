@@ -1,8 +1,9 @@
 <!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
  "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
 <!--
-  org.mfruitos.System1.Power: restarting and shutting down the computer, and
-  whether a changed setting waits for a restart.
+  org.mfruitos.System1.Power: restarting and shutting down the computer,
+  whether a changed setting waits for a restart, and whether the power supply
+  or heat slows the computer down.
 
   Service: org.mfruitos.System1 on the system bus (mfruitos-system), at the
   object /org/mfruitos/System1. This file is the interface: mfruitos-system
@@ -23,7 +24,8 @@
                                              a password is needed, and the
                                              call did not allow asking for
                                              one, or no one could be asked
-    org.freedesktop.DBus.Error.Failed        logind refused; the message
+    org.freedesktop.DBus.Error.Failed        logind refused, or the firmware
+                                             could not be asked; the message
                                              says why
 -->
 <node>
@@ -37,6 +39,23 @@
       Shuts the computer down.
     -->
     <method name="PowerOff"/>
+
+    <!--
+      What a Raspberry Pi's firmware says about its power supply and its
+      heat, as `vcgencmd get_throttled` does. It changes nothing, so anyone
+      may ask. Fails on a computer that is not a Raspberry Pi.
+
+      @flags: the firmware's flags; 0 when all is well. Now:
+                0x00001  the voltage is too low (a weak power supply)
+                0x00002  the processor's speed is capped
+                0x00004  the processor is throttled
+                0x00008  the soft temperature limit holds it back
+              Since the computer started, now or earlier, the same four:
+                0x10000, 0x20000, 0x40000 and 0x80000.
+    -->
+    <method name="GetThrottled">
+      <arg name="flags" type="u" direction="out"/>
+    </method>
 
     <!--
       The settings of org.mfruitos.System1.Settings that take effect after a

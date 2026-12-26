@@ -136,9 +136,7 @@ bool MockBus::start()
     }
     spawn({u"python3"_s, u"-m"_s, u"dbusmock"_s, u"--system"_s, u"--template"_s, u"networkmanager"_s},
           u"networkmanager.log"_s);
-    spawn({u"python3"_s, u"-m"_s, u"dbusmock"_s, u"--system"_s, system1, system1Path,
-           u"org.mfruitos.System1.Settings"_s},
-          u"system1.log"_s);
+    startSystem();
     if (!waitForName(nm) || !waitForName(system1)) {
         m_why = u"the stand-ins did not start"_s;
         return false;
@@ -319,29 +317,103 @@ bool MockBus::wirelessEnabled() const
 
 void MockBus::resetSystem(const QString &wifiCountry, bool denySet)
 {
+    configureSystem({{u"wifiCountry"_s, wifiCountry}}, denySet);
+}
+
+void MockBus::startSystem()
+{
+    m_system = spawn({u"python3"_s, u"-m"_s, u"dbusmock"_s, u"--system"_s, system1, system1Path,
+                      u"org.mfruitos.System1.Settings"_s},
+                     u"system1.log"_s);
+}
+
+void MockBus::removeSystem()
+{
+    m_processes.removeAll(m_system);
+    m_system->terminate();
+    m_system->waitForFinished(5000);
+    delete m_system;
+    m_system = nullptr;
+    const QDeadlineTimer deadline(5000);
+    while (bus().interface()->isServiceRegistered(system1) && !deadline.hasExpired())
+        QThread::msleep(10);
+}
+
+void MockBus::configureSystem(const QVariantMap &values, bool denySet)
+{
+    if (!m_system) {
+        startSystem();
+        if (!waitForName(system1))
+            qWarning("the stand-in for mfruitos-system did not start again");
+    }
     // The values are kept on the stand-in object itself: its own
     // Properties.Get would call the GetAll made here.
+    const QString settings = u"org.mfruitos.System1.Settings"_s;
+    const QString deny = u"if self.deny:\n"
+                         "    raise dbus.exceptions.DBusException('no', name='org.freedesktop.DBus.Error.AccessDenied')\n"_s;
     mock(system1Path, u"Reset"_s);
+    // Reset leaves the calls counted.
+    mock(system1Path, u"ClearCalls"_s);
     mock(system1Path, u"AddMethod"_s,
-         {testInterface, u"Configure"_s, u"sb"_s, QString(),
-          u"self.values = {'wifiCountry': str(args[0])}\nself.deny = bool(args[1])"_s});
+         {testInterface, u"Configure"_s, u"a{sv}b"_s, QString(),
+          u"self.values = dict(args[0])\nself.started = dict(args[0])\nself.deny = bool(args[1])\n"
+           "self.refuse = False\nself.throttled = 0\n"
+           "self.waiting = (lambda me: lambda: dbus.Array(sorted(\n"
+           "    n for n in ('hostname', 'i2c', 'spi', 'serial', 'camera') if me.values.get(n) != me.started.get(n)),\n"
+           "    signature='s'))(self)"_s});
     mock(system1Path, u"AddMethod"_s,
-         {u"org.mfruitos.System1.Settings"_s, u"GetAll"_s, QString(), u"a{sv}a{ss}"_s,
-          u"ret = (dbus.Dictionary({k: dbus.String(v, variant_level=1) for k, v in self.values.items()}, "
-          "signature='sv'), dbus.Dictionary({}, signature='ss'))"_s});
+         {testInterface, u"RefuseRestart"_s, QString(), QString(), u"self.refuse = True"_s});
     mock(system1Path, u"AddMethod"_s,
-         {u"org.mfruitos.System1.Settings"_s, u"Set"_s, u"sv"_s, u"b"_s,
-          u"if self.deny:\n"
-          "    raise dbus.exceptions.DBusException('no', name='org.freedesktop.DBus.Error.AccessDenied')\n"
-          "self.values[str(args[0])] = str(args[1])\n"
-          "self.EmitSignal('org.mfruitos.System1.Settings', 'Changed', 'a{sv}', "
-          "[dbus.Dictionary({args[0]: dbus.String(args[1], variant_level=1)}, signature='sv')])\n"
-          "ret = False"_s});
+         {testInterface, u"SetThrottled"_s, u"i"_s, QString(), u"self.throttled = int(args[0])"_s});
+    // Its Power interface: what waits for a restart, restarting, and what the
+    // firmware says.
+    mock(system1Path, u"AddMethod"_s,
+         {u"org.mfruitos.System1.Power"_s, u"GetThrottled"_s, QString(), u"u"_s,
+          u"if self.throttled < 0:\n"
+           "    raise dbus.exceptions.DBusException('vcgencmd is not installed', "
+           "name='org.freedesktop.DBus.Error.Failed')\n"
+           "ret = dbus.UInt32(self.throttled)"_s});
+    mock(system1Path, u"AddMethod"_s,
+         {u"org.freedesktop.DBus.Properties"_s, u"Get"_s, u"ss"_s, u"v"_s, u"ret = self.waiting()"_s});
+    mock(system1Path, u"AddMethod"_s,
+         {u"org.mfruitos.System1.Power"_s, u"Reboot"_s, QString(), QString(),
+          u"if self.refuse:\n"
+           "    raise dbus.exceptions.DBusException('Operation inhibited by \"Backup\"', "
+           "name='org.freedesktop.DBus.Error.Failed')"_s});
+    mock(system1Path, u"AddMethod"_s,
+         {settings, u"GetAll"_s, QString(), u"a{sv}a{ss}"_s,
+          u"ret = (dbus.Dictionary(self.values, signature='sv'), dbus.Dictionary({}, signature='ss'))"_s});
+    mock(system1Path, u"AddMethod"_s,
+         {settings, u"Set"_s, u"sv"_s, u"b"_s,
+          deny
+              + u"self.values[args[0]] = args[1]\n"
+                "self.EmitSignal('org.mfruitos.System1.Settings', 'Changed', 'a{sv}', "
+                "[dbus.Dictionary({args[0]: args[1]}, signature='sv')])\n"
+                "self.EmitSignal('org.freedesktop.DBus.Properties', 'PropertiesChanged', 'sa{sv}as', "
+                "['org.mfruitos.System1.Power', "
+                "dbus.Dictionary({'RestartNeeded': self.waiting()}, signature='sv'), "
+                "dbus.Array([], signature='s')])\n"
+                "ret = args[0] in self.waiting()"_s});
+    mock(system1Path, u"AddMethod"_s, {settings, u"SetTime"_s, u"x"_s, QString(), deny + u"pass"_s});
     QDBusMessage configure = QDBusMessage::createMethodCall(system1, system1Path, testInterface, u"Configure"_s);
-    configure << wifiCountry << denySet;
+    configure << values << denySet;
     const QDBusMessage reply = bus().call(configure);
     if (reply.type() != QDBusMessage::ReplyMessage)
         qWarning("mock Configure: %s", qPrintable(reply.errorMessage()));
+}
+
+void MockBus::refuseRestart()
+{
+    bus().call(QDBusMessage::createMethodCall(system1, system1Path, testInterface, u"RefuseRestart"_s));
+}
+
+void MockBus::setThrottled(int flags)
+{
+    QDBusMessage message = QDBusMessage::createMethodCall(system1, system1Path, testInterface, u"SetThrottled"_s);
+    message << flags;
+    const QDBusMessage reply = bus().call(message);
+    if (reply.type() != QDBusMessage::ReplyMessage)
+        qWarning("mock SetThrottled: %s", qPrintable(reply.errorMessage()));
 }
 
 QVariantList MockBus::systemCalls(const QString &method) const

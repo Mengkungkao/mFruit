@@ -127,6 +127,26 @@ Item {
             compare(clearing.count, 1);
         }
 
+        // Today's at their time, in 12 or 24 hours as the person chose, and
+        // by their date once the day is over.
+        function test_6_when() {
+            const regional = list.timeFormat;
+            send("On time");
+            tryCompare(list, "count", 1);
+            const c = card(0);
+            list.now = c.time;
+            list.timeFormat = "HH:mm";
+            compare(c.timeText, Qt.formatTime(c.time, "HH:mm"));
+            list.timeFormat = "h:mm AP";
+            compare(c.timeText, Qt.formatTime(c.time, "h:mm AP"));
+            const tomorrow = new Date(c.time);
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            list.now = tomorrow;
+            compare(c.timeText, Qt.formatDate(c.time, Qt.locale().dateFormat(Locale.ShortFormat)));
+            list.timeFormat = regional;
+            list.now = new Date();
+        }
+
         function test_5_actions_as_buttons() {
             const id = send("Invite", ["accept", "Accept", "decline", "Decline"]);
             waitForRendering(list);

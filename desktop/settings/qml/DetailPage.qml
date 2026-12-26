@@ -7,6 +7,9 @@
 //         overlay: [Sheet { id: password }]
 //     }
 //
+// A page whose settings may wait for a restart gives restartSystem: a bar at
+// its bottom edge then says which do, with Restart Now (RestartBar).
+//
 // Opened at one of its settings (from search, or mfruit-settings PAGE/ITEM),
 // the page scrolls to the thing named "item-" + that setting's id and
 // lights it up for a moment.
@@ -26,6 +29,13 @@ StackPage {
     default property alias content: content.data
     // Over the whole page: its sheets and alerts.
     property alias overlay: overlayLayer.data
+    // The computer's settings, on a page where some wait for a restart.
+    property SystemSettings restartSystem: null
+    // Why the page itself wants one, in a sentence; "" when it does not.
+    property string restartReason: ""
+    // For tests.
+    readonly property alias restartBar: restartBar
+    readonly property alias restartAlert: restartAlert
     // The setting lit up, for tests.
     readonly property string highlightedItem: flash.item
 
@@ -135,6 +145,7 @@ StackPage {
 
         anchors.fill: parent
         anchors.topMargin: bar.height
+        anchors.bottomMargin: restartBar.height
         contentWidth: width
         contentHeight: content.height + Theme.space.xxl
         boundsBehavior: Flickable.StopAtBounds
@@ -269,11 +280,37 @@ StackPage {
         }
     }
 
+    RestartBar {
+        id: restartBar
+
+        width: parent.width
+        anchors.bottom: parent.bottom
+        contentWidth: content.width
+        system: page.restartSystem
+        reason: page.restartReason
+        onAsked: restartAlert.open()
+    }
+
     // Sheets and alerts, over everything else on the page.
     Item {
         id: overlayLayer
 
         anchors.fill: parent
         z: 3
+    }
+
+    Alert {
+        id: restartAlert
+        objectName: "restartAlert"
+
+        z: 4
+        title: "Restart now?"
+        message: "Apps that are open are closed. Save your work in them first."
+        buttons: [{ text: "Cancel", role: "cancel" }, { text: "Restart", role: "default" }]
+        onClicked: index => {
+            restartBar.row.forceActiveFocus();
+            if (index === 1)
+                page.restartSystem.restart();
+        }
     }
 }

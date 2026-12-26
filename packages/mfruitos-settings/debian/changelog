@@ -1,3 +1,52 @@
+mfruitos-settings (0.11) trixie; urgency=medium
+
+  * The About page works: this computer's name, which can be changed; its
+    model and memory; the version of mFruit OS and the kernel; the
+    processor's temperature; and whether a weak power supply or heat slows it
+    down, now or earlier, with what helps. It is the last of the pages: there
+    are no placeholders any more.
+  * mfruitos-system 0.4 changes the name and asks the firmware.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 26 Dec 2026 04:15:00 +1100
+
+mfruitos-settings (0.10) trixie; urgency=medium
+
+  * The Software Update page works: it lists the updates there are, with what
+    installing them adds and removes and how much there is to download, and
+    installs them, with how far it is. An installation goes on when Settings
+    is closed. Restart Now, after an update of the kernel, the firmware or
+    the desktop.
+  * PackageKit does it, with apt (recommends packagekit). Automatic updates
+    are off the list of settings: mFruit OS installs nothing by itself.
+  * How many updates there are, in the list of pages.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 26 Dec 2026 04:05:00 +1100
+
+mfruitos-settings (0.9) trixie; urgency=medium
+
+  * The Raspberry Pi page works: I2C, SPI, the serial port and the camera; SSH
+    and VNC, with how to reach this computer; and how it starts: to the
+    desktop or a console, and logging in automatically.
+  * Restart Now, in a bar at the bottom of the page, while a change waits for
+    a restart.
+  * mfruitos-system 0.3 changes them, with raspi-config, as an administrator
+    may; mfruitos-greeter 0.6 logs in automatically.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 26 Dec 2026 03:35:00 +1100
+
+mfruitos-settings (0.8) trixie; urgency=medium
+
+  * The Date & Time page works: the time zone, from a list to search by city
+    or country, with the time in each; 12 or 24 hours; and whether the clock
+    sets itself from the network, with whether it has. When it does not, the
+    date and the time can be set by hand.
+  * mfruitos-system 0.2 changes the time zone and the clock, as an
+    administrator may. 12 or 24 hours is in GNOME's settings (clock-format),
+    which mfruitos-shell 0.19 follows in the status bar.
+  * Tests against a stand-in for mfruitos-system on a private bus.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 26 Dec 2026 03:05:00 +1100
+
 mfruitos-settings (0.7) trixie; urgency=medium
 
   * The Appearance page works: light or dark, on two small pictures of the

@@ -17,6 +17,7 @@ $MFRUITOS_TEST_OUT/session/.
 """
 
 import gzip
+import hashlib
 import json
 import os
 import pwd
@@ -28,6 +29,7 @@ import subprocess
 import tempfile
 import time
 import zlib
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -180,24 +182,30 @@ def test_core_files():
     assert Path("/usr/libexec/mfruitos-core").read_bytes()[:4] == b"\x7fELF"
     depends = run("dpkg-query", "-W", "-f", "${Depends}", "mfruitos-core").stdout
     assert "libglib2.0-0" in depends and "python" not in depends, depends
-    assert run("/usr/libexec/mfruitos-core", "--version").stdout.strip() == "mfruitos-core 0.1"
+    version = run("dpkg-query", "-W", "-f", "${Version}", "mfruitos-core").stdout.strip()
+    assert run("/usr/libexec/mfruitos-core", "--version").stdout.strip() == f"mfruitos-core {version}"
 
 
 def test_greeter_files_and_greetd():
     files = files_of("mfruitos-greeter")
     for path in ("/usr/bin/mfruitos-greeter", "/usr/share/mfruitos-greeter/Main.qml",
                  "/usr/libexec/mfruitos-greeter/greeter-session", "/usr/libexec/mfruitos-greeter/boot-to-desktop",
+                 "/usr/libexec/mfruitos-greeter/start-greetd",
                  "/usr/libexec/mfruitos-greeter/plymouth-quit",
                  "/etc/greetd/mfruitos.toml", "/usr/lib/systemd/system/greetd.service.d/mfruitos-greeter.conf",
                  "/usr/lib/systemd/system/plymouth-quit.service.d/mfruitos-greeter.conf",
                  "/usr/lib/systemd/system/mfruitos-boot-to-desktop.service",
                  "/usr/lib/aarch64-linux-gnu/qt6/qml/MFruit/Greeter/qmldir"):
         assert path in files, path
-    # The drop-in runs the greetd that greetd's package installs, with our file.
+    # The drop-in runs start-greetd, which becomes the greetd that greetd's
+    # package installs, with our file.
     dropin = Path("/usr/lib/systemd/system/greetd.service.d/mfruitos-greeter.conf").read_text()
     [command] = [line.split("=", 1)[1] for line in dropin.splitlines() if line.startswith("ExecStart=/")]
-    program, option, config = command.split()
-    assert os.access(program, os.X_OK) and option == "--config" and Path(config).is_file()
+    assert command == "/usr/libexec/mfruitos-greeter/start-greetd" and os.access(command, os.X_OK)
+    starter = Path(command).read_text()
+    [program] = re.findall(r"^greetd=\$\{MFRUITOS_GREETD:-(.*)\}$", starter, re.M)
+    [config] = re.findall(r"^config=\$\{MFRUITOS_GREETD_CONFIG:-(.*)\}$", starter, re.M)
+    assert os.access(program, os.X_OK) and Path(config).is_file()
     # greetd's package made its user, and the greeter runs as it.
     pwd.getpwnam("_greetd")
     assert 'user = "_greetd"' in Path(config).read_text()
@@ -2144,6 +2152,415 @@ def test_settings_appearance_page(session, shell):
     assert look() == as_found and gsetting(session, "picture-uri", background) == "''"
     time.sleep(1)
     assert close_to(wallpaper("put-back"), found, 2) and shell[0].poll() is None
+
+
+@pytest.fixture
+def system_service(status):
+    """The real mfruitos-system, as root on the bus that plays the system
+    bus, with the image's raspi-config and stand-ins for polkit (which says
+    yes), systemd-timedated, whose calls are in the folder's timedate.jsonl,
+    and vcgencmd, which prints the folder's file throttled. The time zone and
+    the computer's name are put back as they were."""
+    folder = STATUS_DIR / "system"
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir()
+    # Nothing waits for a restart from an earlier test.
+    waiting = Path("/run/mfruitos-system/restart-needed")
+    waiting.unlink(missing_ok=True)
+    actions = ("set-hostname", "set-timezone", "set-time", "raspberry-pi", "power")
+    (folder / "polkit.json").write_text(json.dumps({f"org.mfruitos.system1.{action}": "yes" for action in actions}))
+    # The container's root file system has no boot partition; raspi-config
+    # writes the interfaces to config.txt there.
+    firmware = Path("/boot/firmware")
+    firmware.mkdir(parents=True, exist_ok=True)
+    for name in ("config.txt", "cmdline.txt"):
+        if not (firmware / name).exists():
+            shutil.copy(REPO / "tests" / "fixtures" / "pi-gen-trixie" / name, firmware / name)
+    localtime, timezone = Path("/etc/localtime"), Path("/etc/timezone")
+    was_link = os.readlink(localtime) if localtime.is_symlink() else None
+    was_zone = timezone.read_text() if timezone.exists() else None
+    hostname = Path("/etc/hostname")
+    was_name = hostname.read_text()
+    (folder / "throttled").write_text("throttled=0x0\n")
+    vcgencmd = folder / "vcgencmd"
+    vcgencmd.write_text(f'#!/bin/sh\n[ "$*" = get_throttled ] && cat {folder / "throttled"}\n')
+    vcgencmd.chmod(0o755)
+    env = dict(os.environ, DBUS_SYSTEM_BUS_ADDRESS=status.address, MFRUITOS_SYSTEM_VCGENCMD=str(vcgencmd))
+    processes = []
+    with open(OUT / "system-service.log", "w") as log:
+        try:
+            for name, argv in (("org.freedesktop.timedate1", ["python3", str(REPO / "tests" / "fakepolkit.py"), str(folder)]),
+                               ("org.mfruitos.System1", ["/usr/libexec/mfruitos-system", "--idle=0", "--debug"])):
+                processes.append(subprocess.Popen(argv, env=env, stdout=log, stderr=log))
+                assert wait_for(lambda name=name: status.bus.name_has_owner(name)), name
+            yield folder
+        finally:
+            for process in reversed(processes):
+                process.terminate()
+                process.wait(10)
+            waiting.unlink(missing_ok=True)
+            if was_link is not None and os.readlink(localtime) != was_link:
+                # As timedated puts one in place: never without a zone.
+                new = Path("/etc/.localtime.new")
+                new.symlink_to(was_link)
+                new.rename(localtime)
+            if was_zone is not None:
+                timezone.write_text(was_zone)
+            if hostname.read_text() != was_name:
+                hostname.write_text(was_name)
+
+
+def test_settings_raspberry_pi_page(session, status, system_service):
+    """The Raspberry Pi page with the keyboard, against the real
+    mfruitos-system: I2C, which the image's raspi-config writes to
+    config.txt; automatic login, which it writes for the text login and the
+    login screen reads; the console, as far as systemd, a stand-in; and
+    Restart Now, as far as systemd-logind, another."""
+    entry, runtime, display = session
+    log_path = OUT / "settings-raspberry-pi.log"
+    log = open(log_path, "w")
+    config = Path("/boot/firmware/config.txt")
+    was_config = config.read_text()
+    dropin = Path("/etc/systemd/system/getty@tty1.service.d/autologin.conf")
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line, seconds=15):
+        assert wait_for(lambda: line in text(), seconds), (line, text()[-4000:])
+
+    process = as_user(entry, runtime, ["mfruit-settings", "raspberry-pi"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime),
+                       **status.environment()}, log)
+    try:
+        wait_for_line("mfruit.settings: showing raspberry-pi")
+        wait_for_line("mfruit.settings: system: bootTo desktop", 30)
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-raspberry-pi.png")
+        # The rows that the keyboard stops at: what can be read here, without
+        # systemd or the firmware.
+        rows = [name for name in ("i2c", "spi", "serial", "camera", "ssh", "vnc", "bootTo", "autologin")
+                if f"mfruit.settings: system: {name} " in text()]
+        print(f"readable here: {rows}")
+        assert rows[0] == "i2c" and rows[-2:] == ["bootTo", "autologin"]
+
+        # The keyboard starts on I2C.
+        press(session, "-k", "space")
+        wait_for_line("mfruit.settings: system: set i2c to true (restart needed)", 60)
+        wait_for_line("mfruit.settings: system: waiting for a restart: i2c")
+        assert "\ndtparam=i2c_arm=on" in config.read_text(), config.read_text()
+
+        for _ in rows[2:]:
+            press(session, "-k", "Tab")
+        press(session, "-k", "Return")
+        time.sleep(1)
+        press(session, "-k", "Down")
+        time.sleep(0.3)
+        grim(runtime, display, OUT / "settings-raspberry-pi-start.png")
+        press(session, "-k", "Return")
+        wait_for_line("mfruit.settings: system: set bootTo to console", 60)
+        assert (system_service / "default-target").read_text().strip() == "multi-user.target"
+
+        time.sleep(0.5)
+        press(session, "-k", "Tab")
+        press(session, "-k", "space")
+        wait_for_line(f"mfruit.settings: system: set autologin to {entry.pw_name}", 60)
+        assert f"--autologin {entry.pw_name} " in dropin.read_text()
+        time.sleep(0.7)
+        grim(runtime, display, OUT / "settings-raspberry-pi-restart.png")
+
+        # Restart Now is next, and asks first.
+        press(session, "-k", "Tab")
+        press(session, "-k", "Return")
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-raspberry-pi-alert.png")
+        asked = system_service / "logind.jsonl"
+        assert not asked.exists()
+        press(session, "-k", "Return")
+        assert wait_for(asked.exists), text()[-4000:]
+        assert json.loads(asked.read_text().splitlines()[-1])["method"] == "Reboot"
+
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+    finally:
+        stop(process)
+        log.close()
+        config.write_text(was_config)
+        dropin.unlink(missing_ok=True)
+
+
+def test_settings_about_page(session, status, system_service):
+    """The About page with the keyboard, against the real mfruitos-system:
+    what the kernel says of this computer, what the firmware's stand-in says
+    of its power supply, and a new name, which the image's raspi-config
+    writes to /etc/hostname and which waits for a restart."""
+    entry, runtime, display = session
+    log_path = OUT / "settings-about.log"
+    log = open(log_path, "w")
+    was_name = Path("/etc/hostname").read_text().strip()
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line, seconds=15):
+        assert wait_for(lambda: line in text(), seconds), (line, text()[-4000:])
+
+    process = as_user(entry, runtime, ["mfruit-settings", "about"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime),
+                       **status.environment()}, log)
+    try:
+        wait_for_line("mfruit.settings: showing about")
+        wait_for_line(f"mfruit.settings: system: hostname {was_name}", 30)
+        wait_for_line("mfruit.settings: system: the firmware's flags: 0x0")
+        computer = re.search(r"mfruit\.settings: computer: .*", text()).group()
+        print(computer)
+        assert re.search(r" \d+ [GM]B ", computer), computer
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-about.png")
+
+        # A weak power supply, while the page is open.
+        (system_service / "throttled").write_text("throttled=0x50005\n")
+        wait_for_line("mfruit.settings: system: the firmware's flags: 0x50005")
+
+        # The keyboard starts on Name; what is typed takes the old one's place.
+        press(session, "-k", "Return")
+        time.sleep(1)
+        press(session, "kitchen")
+        time.sleep(0.5)
+        grim(runtime, display, OUT / "settings-about-name.png")
+        press(session, "-k", "Return")
+        wait_for_line("mfruit.settings: system: set hostname to kitchen (restart needed)", 60)
+        wait_for_line("mfruit.settings: system: waiting for a restart: hostname")
+        assert Path("/etc/hostname").read_text().strip() == "kitchen"
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-about-restart.png")
+
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+    finally:
+        stop(process)
+        log.close()
+
+
+def test_settings_datetime_page(session, shell, status, system_service):
+    """The Date & Time page with the keyboard, against the real
+    mfruitos-system: another time zone, which the image's raspi-config sets
+    and the status bar shows at once; 12 or 24 hours; and the clock by hand,
+    as far as systemd-timedated, whose stand-in sets no clock."""
+    from zoneinfo import ZoneInfo
+
+    entry, runtime, display = session
+    _, shell_log = shell
+    log_path = OUT / "settings-datetime.log"
+    log = open(log_path, "w")
+    mark = len(shell_log.read_text(errors="replace"))
+    calls = system_service / "timedate.jsonl"
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line, seconds=15):
+        assert wait_for(lambda: line in text(), seconds), (line, text()[-4000:])
+
+    def bar_clock():
+        """The status bar's clock, as it was last logged."""
+        return re.findall(r"status bar: clock (.*)", shell_log.read_text(errors="replace"))[-1].strip()
+
+    def shows(zone, twelve):
+        """Whether it is the time in zone, now or a minute ago."""
+        now = datetime.now(ZoneInfo(zone))
+        times = [now, now - timedelta(minutes=1)]
+        form = "%I:%M" if twelve else "%H:%M"
+        wanted = [time.strftime(form).lstrip("0" if twelve else "") for time in times]
+        found = re.search(r"  (\d+:\d+)(.?[AP]M)?$", bar_clock(), re.I)
+        return bool(found) and found.group(1) in wanted and bool(found.group(2)) == twelve
+
+    def timedated():
+        return [json.loads(line) for line in calls.read_text().splitlines()] if calls.exists() else []
+
+    was_format = gsetting(session, "clock-format")
+    was_twelve = bool(re.search(r"[AP]M$", bar_clock(), re.I))
+    process = as_user(entry, runtime, ["mfruit-settings", "datetime"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime),
+                       **status.environment()}, log)
+    try:
+        wait_for_line("mfruit.settings: showing datetime")
+        wait_for_line("mfruit.settings: system: networkTime true")
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-datetime.png")
+
+        # The keyboard starts on the time zone.
+        press(session, "-k", "Return")
+        time.sleep(1)
+        press(session, "india")
+        time.sleep(0.7)
+        grim(runtime, display, OUT / "settings-datetime-zones.png")
+        press(session, "-k", "Return")
+        wait_for_line("mfruit.settings: system: set timezone to Asia/Kolkata", 60)
+        assert os.readlink("/etc/localtime").endswith("/zoneinfo/Asia/Kolkata"), os.readlink("/etc/localtime")
+        # The status bar: at once, not at the next minute.
+        assert wait_for(lambda: shows("Asia/Kolkata", was_twelve), 5), bar_clock()
+
+        # The other of 12 and 24 hours.
+        press(session, "-k", "Tab")
+        press(session, "-k", "space")
+        assert wait_for(lambda: shows("Asia/Kolkata", not was_twelve), 5), bar_clock()
+        assert gsetting(session, "clock-format") == ("'24h'" if was_twelve else "'12h'")
+
+        # By hand: the time an hour on.
+        press(session, "-k", "Tab")
+        press(session, "-k", "space")
+        wait_for_line("mfruit.settings: system: set networkTime to false")
+        assert timedated()[-1]["method"] == "SetNTP" and timedated()[-1]["arguments"] == [False, False]
+        time.sleep(0.7)
+        press(session, "-k", "Tab")
+        press(session, "-k", "Tab")
+        press(session, "-k", "Return")
+        time.sleep(1)
+        press(session, "-k", "Up")
+        time.sleep(0.5)
+        grim(runtime, display, OUT / "settings-datetime-time.png")
+        asked = datetime.now(ZoneInfo("Asia/Kolkata"))
+        press(session, "-k", "Return")
+        wait_for_line("mfruit.settings: system: set the clock")
+        assert timedated()[-1]["method"] == "SetTime", timedated()
+        by_hand = datetime.fromtimestamp(timedated()[-1]["arguments"][0] / 1e6, ZoneInfo("Asia/Kolkata"))
+        assert by_hand.hour == (asked.hour + 1) % 24 and by_hand.date() == asked.date(), (asked, by_hand)
+        time.sleep(0.5)
+        grim(runtime, display, OUT / "settings-datetime-by-hand.png")
+
+        assert process.poll() is None, text()[-4000:]
+        # Nothing went wrong in QML on the way, here or in the shell.
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+        assert not re.search(r"\.qml:\d+", since(shell_log, mark)), since(shell_log, mark)[-4000:]
+    finally:
+        stop(process)
+        log.close()
+        as_person(entry, runtime, display, "gsettings", "reset", "org.gnome.desktop.interface", "clock-format")
+    assert gsetting(session, "clock-format") == was_format
+    assert wait_for(lambda: bool(re.search(r"[AP]M$", bar_clock(), re.I)) == was_twelve, 5), bar_clock()
+
+
+def small_package(folder, name, version):
+    """A package with nothing in it but a version."""
+    tree = folder / f"{name}-{version}"
+    (tree / "DEBIAN").mkdir(parents=True)
+    (tree / "DEBIAN" / "control").write_text(
+        f"Package: {name}\nVersion: {version}\nArchitecture: all\nMaintainer: Test <test@example.invalid>\n"
+        "Description: a package of the session test\n It has no files.\n")
+    tree.chmod(0o755)
+    deb = folder / f"{name}_{version}_all.deb"
+    run("dpkg-deb", "--root-owner-group", "--build", str(tree), str(deb), check=True)
+    return deb
+
+
+@pytest.fixture
+def package_kit(status, system_service):
+    """The real PackageKit, as root on the bus that plays the system bus, with
+    apt looking only at an archive of the test's own: it has version 2.0 of a
+    package of which 1.0 is installed. The computer's own sources and lists
+    are left alone."""
+    name = "firmware-mfruit-session-test"
+    folder = STATUS_DIR / "apt"
+    shutil.rmtree(folder, ignore_errors=True)
+    archive, lists, parts = folder / "archive", folder / "lists", folder / "sources.list.d"
+    for path in (archive, lists / "partial", parts):
+        path.mkdir(parents=True)
+    run("dpkg", "--install", str(small_package(folder, name, "1.0")), check=True)
+    deb = small_package(archive, name, "2.0")
+    control = run("dpkg-deb", "--field", str(deb), check=True).stdout.rstrip()
+    data = deb.read_bytes()
+    packages = (f"{control}\nFilename: ./{deb.name}\nSize: {len(data)}\n"
+                f"SHA256: {hashlib.sha256(data).hexdigest()}\n\n").encode()
+    (archive / "Packages").write_bytes(packages)
+    # Without one, apt looks for files that are not there, and PackageKit
+    # calls the whole refresh a failure.
+    date = time.strftime("%a, %d %b %Y %H:%M:%S UTC", time.gmtime())
+    (archive / "Release").write_text(f"Origin: the session test\nDate: {date}\nSHA256:\n"
+                                     f" {hashlib.sha256(packages).hexdigest()} {len(packages)} Packages\n")
+    (folder / "sources.list").write_text(f"deb [trusted=yes] file:{archive} ./\n")
+    config = folder / "apt.conf"
+    config.write_text(f'Dir::Etc::SourceList "{folder}/sources.list";\nDir::Etc::SourceParts "{parts}";\n'
+                      f'Dir::State::Lists "{lists}";\nAPT::Sandbox::User "root";\n')
+    rules = system_service / "polkit.json"
+    allowed = json.loads(rules.read_text())
+    allowed.update({f"org.freedesktop.packagekit.{action}": "yes"
+                    for action in ("system-update", "system-sources-refresh")})
+    rules.write_text(json.dumps(allowed))
+    # Its network monitor asks the kernel, not the stand-in NetworkManager.
+    env = dict(os.environ, DBUS_SYSTEM_BUS_ADDRESS=status.address, APT_CONFIG=str(config),
+               GIO_USE_NETWORK_MONITOR="netlink")
+    with open(OUT / "packagekit.log", "w") as log:
+        process = subprocess.Popen(["/usr/libexec/packagekitd", "--verbose", "--keep-environment"], env=env,
+                                   stdout=log, stderr=log)
+        try:
+            assert wait_for(lambda: status.bus.name_has_owner("org.freedesktop.PackageKit")), \
+                (OUT / "packagekit.log").read_text()[-4000:]
+            yield name
+        finally:
+            process.terminate()
+            process.wait(10)
+            run("dpkg", "--purge", name)
+
+
+def test_settings_software_update_page(session, status, package_kit):
+    """The Software Update page with the keyboard, against the real
+    PackageKit and apt: it finds the new version of a package, installs it,
+    and says that the computer has to restart for it, as for any firmware."""
+    entry, runtime, display = session
+    log_path = OUT / "settings-software-update.log"
+    log = open(log_path, "w")
+    note = Path(runtime) / "mfruit-settings-restart-for-updates"
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line, seconds=60):
+        assert wait_for(lambda: line in text(), seconds), \
+            (line, text()[-4000:], (OUT / "packagekit.log").read_text(errors="replace")[-4000:])
+
+    def installed():
+        return run("dpkg-query", "-W", "-f", "${Version}", package_kit).stdout
+
+    assert installed() == "1.0"
+    process = as_user(entry, runtime, ["mfruit-settings", "software-update"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime),
+                       **status.environment()}, log)
+    try:
+        wait_for_line("mfruit.settings: showing software-update")
+        wait_for_line("mfruit.settings: updates: 1 to install, 0 to remove, 0 held back")
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-software-update.png")
+        assert installed() == "1.0"
+
+        # The keyboard starts on Update Now.
+        press(session, "-k", "Return")
+        wait_for_line("mfruit.settings: updates: installed 1 exit 1")
+        assert installed() == "2.0"
+        wait_for_line("mfruit.settings: updates: SoftwareUpdates::UpToDate")
+        assert note.exists()
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-software-update-done.png")
+
+        # Restart Now is next, and asks first.
+        press(session, "-k", "Tab")
+        press(session, "-k", "Return")
+        time.sleep(1)
+        press(session, "-k", "Return")
+        asked = STATUS_DIR / "system" / "logind.jsonl"
+        assert wait_for(asked.exists), text()[-4000:]
+        assert json.loads(asked.read_text().splitlines()[-1])["method"] == "Reboot"
+
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+    finally:
+        stop(process)
+        log.close()
+        note.unlink(missing_ok=True)
 
 
 def test_shell_comes_back_with_the_screen(session, shell, app):

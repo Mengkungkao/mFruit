@@ -1,5 +1,6 @@
-"""Every package's changelog, before a build finds out: lintian refuses an
-entry that is not dated after the one before it."""
+"""Every package's changelog and description, before a build finds out:
+lintian refuses an entry that is not dated after the one before it, and a
+description's line of more than 80 characters."""
 
 import re
 from email.utils import parsedate_to_datetime
@@ -25,3 +26,11 @@ def test_entries_are_dated_in_order(path):
     assert len({version for _, version in heads}) == len(heads), heads
     for (_, version), date, before in zip(heads, dates, dates[1:]):
         assert date > before, f"{version} is dated {date}, not after {before}"
+
+
+@pytest.mark.parametrize("path", sorted(PACKAGES.glob("*/debian/control")), ids=lambda path: path.parent.parent.name)
+def test_description_lines_are_short(path):
+    description = re.search(r"^Description:.*\n((?: .*\n)+)", path.read_text(), re.M)
+    assert description
+    # Without the space each starts with.
+    assert [line for line in description.group(1).splitlines() if len(line) > 81] == []

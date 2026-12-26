@@ -44,6 +44,13 @@ system_config_new (const char * const *envp)
   config->localtime = under (root, "/etc/localtime");
   config->timezone = under (root, "/etc/timezone");
   config->zoneinfo = under (root, "/usr/share/zoneinfo");
+  config->passwd = under (root, "/etc/passwd");
+  config->autologin = under (root, "/etc/systemd/system/getty@tty1.service.d/autologin.conf");
+  config->wayvnc = under (root, "/usr/bin/wayvnc");
+  const char *apt_get = g_environ_getenv ((char **) envp, "MFRUITOS_SYSTEM_APT_GET");
+  config->apt_get = g_strdup (apt_get != NULL && *apt_get != '\0' ? apt_get : "apt-get");
+  const char *vcgencmd = g_environ_getenv ((char **) envp, "MFRUITOS_SYSTEM_VCGENCMD");
+  config->vcgencmd = g_strdup (vcgencmd != NULL && *vcgencmd != '\0' ? vcgencmd : "vcgencmd");
 
   const char *runtime = g_environ_getenv ((char **) envp, "RUNTIME_DIRECTORY");
   /* systemd gives several folders, separated by colons, when the unit asks
@@ -67,6 +74,11 @@ system_config_free (SystemConfig *config)
   g_free (config->localtime);
   g_free (config->timezone);
   g_free (config->zoneinfo);
+  g_free (config->passwd);
+  g_free (config->autologin);
+  g_free (config->wayvnc);
+  g_free (config->apt_get);
+  g_free (config->vcgencmd);
   g_free (config->restart_file);
   g_free (config);
 }

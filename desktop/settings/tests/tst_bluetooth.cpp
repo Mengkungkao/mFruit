@@ -425,6 +425,9 @@ void TestBluetooth::searchFollowsThePage()
     // Not while Bluetooth is off; again once it is on.
     bluetooth.setPowered(false);
     QTRY_COMPARE(m_bluez->adapterProperty(hci0, u"Powered"_s).toBool(), false);
+    // And Bluetooth has heard it.
+    QTRY_VERIFY(!bluetooth.powered());
+    QTRY_VERIFY(!bluetooth.busy());
     m_bluez->clearCalls();
     bluetooth.setActive(true);
     QTest::qWait(50);

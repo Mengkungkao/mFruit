@@ -1,9 +1,10 @@
 # mfruitos-system
 
 The mFruit OS system service, `org.mfruitos.System1` on the system bus: the
-computer's name, its time zone and the Raspberry Pi's interfaces, which only
-an administrator may change, through raspi-config and behind polkit; and
-restarting and shutting down. Its code is in
+computer's name, its time zone, its clock, the Raspberry Pi's interfaces and
+how it starts, which only an administrator may change, through raspi-config,
+systemd-timedated and systemd and behind polkit; restarting and shutting
+down; and what the firmware says about power and heat. Its code is in
 [platform/system](../../platform/system/README.md) and its interfaces in
 [platform/dbus](../../platform/dbus/README.md); `system/` and `dbus/` here
 are links to them.
@@ -20,12 +21,13 @@ are links to them.
 
 It builds with CMake against GLib (`libglib2.0-dev`), and the build runs its
 unit tests. It depends on GLib, the system bus, polkit (`polkitd`) and
-`raspi-config`.
+`raspi-config`, and recommends `raspi-utils`, which has `vcgencmd`.
 
 ## Tests
 
 - `tests/test_system.py`: builds it, runs the unit tests, then the service
-  on a private bus with stand-ins for raspi-config, polkit and logind.
+  on a private bus with stand-ins for raspi-config, apt-get, vcgencmd,
+  polkit, systemd, timedated and logind.
 - `tests/session/run.sh` (CI): installed on Raspberry Pi OS Lite with the
   real raspi-config and polkit: `tests/test_system_dpkg.py`, where a user
   who is not an administrator gets a password prompt and an administrator

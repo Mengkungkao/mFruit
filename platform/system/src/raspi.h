@@ -24,6 +24,17 @@ gboolean system_raspi_run (const SystemConfig *config, const SystemCaller *calle
 /* A get_* function's answer: on (0) or off (1). */
 gboolean system_raspi_flag (const SystemConfig *config, const char *function, gboolean *on, GError **error);
 
+/* Installs package with `apt-get install`, as raspi-config itself does for a
+ * VNC server. */
+gboolean system_raspi_install (const SystemConfig *config, const char *package, GError **error);
+
+/* Runs argv, whose name in messages is call, with no input, in environ:
+ * its exit status, what it printed and its errors. Fails with
+ * SYSTEM_ERROR_FAILED when it cannot be run or does not end within timeout
+ * seconds (it and what it started are then killed). */
+gboolean system_run (const char * const *argv, const char *call, char **environ, guint timeout, int *status,
+                     char **out, char **errors, GError **error);
+
 /* "raspi-config nonint <args> failed with exit status <status>: <detail>". */
 char *system_raspi_failure (const char * const *args, int status, const char *detail);
 

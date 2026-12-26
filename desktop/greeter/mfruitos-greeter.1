@@ -54,6 +54,16 @@ makes greetd read it instead of
 .IR /etc/greetd/config.toml ,
 and stops the text login on tty1.
 .TP
+.I /usr/libexec/mfruitos\-greeter/start\-greetd
+What that drop-in runs: greetd with that configuration, and with an automatic
+login added to it, in
+.IR /run/mfruitos\-greeter ,
+when
+.I /etc/systemd/system/getty@tty1.service.d/autologin.conf
+names someone who can log in. Settings and
+.B raspi\-config
+write that file.
+.TP
 .I /usr/libexec/mfruitos\-greeter/plymouth\-quit
 What
 .I plymouth\-quit.service

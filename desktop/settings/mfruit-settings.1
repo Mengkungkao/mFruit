@@ -44,7 +44,28 @@ settings (GSettings), and
 .BR mfruit\-shell (1)
 applies them at once.
 .PP
-The other pages list the settings they will hold; those do not work yet.
+The Date & Time page sets the time zone, chooses 12 or 24 hours (in GNOME's
+settings), and says whether the clock sets itself from the network; when it
+does not, the date and time can be set by hand. The time zone and the clock
+go through
+.BR mfruitos-system .
+.PP
+The Raspberry Pi page turns I2C, SPI, the serial port, the camera, SSH and VNC
+on and off, and says whether the computer starts to the desktop or a console
+and logs in automatically, through
+.B mfruitos-system
+and
+.BR raspi\-config (1).
+While a change waits for a restart, a bar at the bottom offers it.
+.PP
+The Software Update page lists the updates there are, with what installing
+them adds and removes, and installs them, through PackageKit and
+.BR apt (8).
+An installation goes on when Settings is closed.
+.PP
+The About page has this computer's name, which can be changed there, its
+model and memory, the version of the system and the kernel, the processor's
+temperature, and whether a weak power supply or heat slows it down.
 .SH OPTIONS
 .TP
 .IR page [/ setting ]

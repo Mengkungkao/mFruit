@@ -1,5 +1,7 @@
 /* The settings of org.mfruitos.System1.Settings: what each is, checking a
- * new value, reading it and changing it with raspi-config.
+ * new value, reading it and changing it: with raspi-config, but for whether
+ * the clock sets itself, which is systemd-timedated's (clock.h), and what
+ * the computer starts to, which is systemd's (boot.h).
  *
  * Reading and changing block until raspi-config ends: the service calls
  * them in a worker thread. */
@@ -11,10 +13,14 @@ G_BEGIN_DECLS
 
 typedef enum {
   SYSTEM_KIND_FLAG,      /* on or off: get_<function>, do_<function> 0|1 */
+  SYSTEM_KIND_VNC,       /* on or off; on installs the server if it is missing */
   SYSTEM_KIND_SERIAL,    /* off, port or console */
+  SYSTEM_KIND_BOOT_TO,   /* desktop or console, with systemd */
+  SYSTEM_KIND_AUTOLOGIN, /* a person's name, or "" */
   SYSTEM_KIND_COUNTRY,   /* the Wi-Fi country */
   SYSTEM_KIND_HOSTNAME,
   SYSTEM_KIND_TIMEZONE,
+  SYSTEM_KIND_NETWORK_TIME,  /* on or off, with systemd-timedated */
 } SystemKind;
 
 typedef struct {
@@ -44,7 +50,7 @@ GVariant *system_setting_read (const SystemConfig *config, const SystemSetting *
 /* Changes the setting to value, which system_setting_check gave, as caller
  * asked: reads it, runs raspi-config if it differs, and reads it back.
  * before and after get the values read. Fails with SYSTEM_ERROR_FAILED if
- * raspi-config fails or the value read back is not value. */
+ * that fails or the value read back is not value. */
 gboolean system_setting_write (const SystemConfig *config, const SystemCaller *caller,
                                const SystemSetting *setting, GVariant *value, GVariant **before,
                                GVariant **after, GError **error);

@@ -12,6 +12,10 @@ Item {
 
     property var model: null
     property bool doNotDisturb: false
+    // The time, for which are today's, and how it is written
+    // (Qt.formatTime).
+    property date now: new Date()
+    property string timeFormat: "HH:mm"
     property Item backdrop: null
     property point origin: Qt.point(0, 0)
     readonly property int count: cards.count
@@ -23,9 +27,8 @@ Item {
 
     // Today's at their time, older ones by their date.
     function when(time: date): string {
-        const now = new Date();
-        if (time.toDateString() === now.toDateString())
-            return Qt.formatTime(time, Qt.locale().timeFormat(Locale.ShortFormat).replace(/[:.]ss?/, ""));
+        if (time.toDateString() === list.now.toDateString())
+            return Qt.formatTime(time, list.timeFormat);
         return Qt.formatDate(time, Qt.locale().dateFormat(Locale.ShortFormat));
     }
 

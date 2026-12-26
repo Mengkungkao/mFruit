@@ -1,6 +1,8 @@
 #include "service.h"
 
 #include "authority.h"
+#include "clock.h"
+#include "firmware.h"
 #include "resources.h"
 #include "restart.h"
 #include "settings.h"
@@ -156,6 +158,8 @@ typedef struct {
   GVariant *before;
   GVariant *after;
   const char *method;
+  gint64 time;                   /* SetTime's, and when it was called */
+  gint64 called;
 } Call;
 
 static Call *
@@ -422,6 +426,68 @@ set_setting (SystemService *service, GVariant *parameters, GDBusMethodInvocation
   system_authorize_async (service->bus, invocation, setting->action, authorized_to_set, call);
 }
 
+/* Settings: the time ------------------------------------------------------------ */
+
+static void
+timedated_answered (GObject *source, GAsyncResult *result, gpointer data)
+{
+  Call *call = data;
+  g_autoptr (GError) error = NULL;
+  g_autoptr (GVariant) answer = g_dbus_connection_call_finish (G_DBUS_CONNECTION (source), result, &error);
+  if (answer != NULL)
+    {
+      g_autoptr (GDateTime) time = g_date_time_new_from_unix_utc_usec (call->time);
+      g_autofree char *shown = g_date_time_format_iso8601 (time);
+      g_message ("the clock: %s, as %s asked", shown, who (call->caller));
+      reply (call->service, call->invocation, NULL);
+    }
+  else
+    {
+      g_autoptr (GError) refused = system_clock_refused (error);
+      g_warning ("cannot set the clock, as %s asked: %s", who (call->caller), refused->message);
+      reply_error (call->service, call->invocation, refused);
+    }
+  call_free (call);
+}
+
+static void
+authorized_to_set_time (GObject *source, GAsyncResult *result, gpointer data)
+{
+  Call *call = data;
+  g_autoptr (GError) error = NULL;
+  call->caller = system_authorize_finish (result, &error);
+  if (call->caller == NULL)
+    {
+      g_info ("not setting the clock: %s", error->message);
+      reply_error (call->service, call->invocation, error);
+      call_free (call);
+      return;
+    }
+  /* The time was right when it was asked for: typing a password took some. */
+  call->time += g_get_monotonic_time () - call->called;
+  g_dbus_connection_call (call->service->bus, SYSTEM_TIMEDATED, SYSTEM_TIMEDATED_PATH, SYSTEM_TIMEDATED, "SetTime",
+                          g_variant_new ("(xbb)", call->time, FALSE, FALSE), NULL, G_DBUS_CALL_FLAGS_NONE, -1, NULL,
+                          timedated_answered, call);
+}
+
+static void
+set_time (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation)
+{
+  gint64 time;
+  g_variant_get (parameters, "(x)", &time);
+  if (!system_clock_time_valid (time))
+    {
+      g_autoptr (GError) error = g_error_new_literal (SYSTEM_ERROR, SYSTEM_ERROR_INVALID,
+                                                      "the time must be from 2000 to 2099");
+      reply_error (service, invocation, error);
+      return;
+    }
+  Call *call = call_new (service, invocation);
+  call->time = time;
+  call->called = g_get_monotonic_time ();
+  system_authorize_async (service->bus, invocation, SYSTEM_ACTION "set-time", authorized_to_set_time, call);
+}
+
 /* Power ------------------------------------------------------------------------------- */
 
 static void
@@ -484,6 +550,42 @@ power_off (SystemService *service, GVariant *parameters, GDBusMethodInvocation *
   power (service, invocation, "PowerOff");
 }
 
+static void
+throttled_thread (GTask *task, gpointer source, gpointer data, GCancellable *cancellable)
+{
+  Call *call = data;
+  GError *error = NULL;
+  guint32 flags;
+  if (system_firmware_throttled (call->service->config, &flags, &error))
+    g_task_return_int (task, flags);
+  else
+    g_task_return_error (task, error);
+}
+
+static void
+got_throttled (GObject *source, GAsyncResult *result, gpointer data)
+{
+  Call *call = data;
+  g_autoptr (GError) error = NULL;
+  gssize flags = g_task_propagate_int (G_TASK (result), &error);
+  if (error == NULL)
+    reply (call->service, call->invocation, g_variant_new ("(u)", (guint32) flags));
+  else
+    reply_error (call->service, call->invocation, error);
+  call_free (call);
+}
+
+/* It only reads, so polkit is not asked. */
+static void
+get_throttled (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation)
+{
+  Call *call = call_new (service, invocation);
+  GTask *task = g_task_new (NULL, NULL, got_throttled, call);
+  g_task_set_task_data (task, call, NULL);
+  g_task_run_in_thread (task, throttled_thread);
+  g_object_unref (task);
+}
+
 /* D-Bus ------------------------------------------------------------------------------ */
 
 typedef void (*Handler) (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation);
@@ -497,8 +599,10 @@ static const struct {
   { SYSTEM_SETTINGS, "Get", get_setting },
   { SYSTEM_SETTINGS, "Set", set_setting },
   { SYSTEM_SETTINGS, "ListTimezones", list_timezones },
+  { SYSTEM_SETTINGS, "SetTime", set_time },
   { SYSTEM_POWER, "Reboot", reboot },
   { SYSTEM_POWER, "PowerOff", power_off },
+  { SYSTEM_POWER, "GetThrottled", get_throttled },
 };
 
 static const struct {
@@ -567,6 +671,7 @@ system_service_new (GDBusConnection *bus, SystemConfig *config, guint idle_secon
   g_autoptr (SystemService) service = g_new0 (SystemService, 1);
   service->bus = g_object_ref (bus);
   service->config = config;
+  service->config->bus = bus;
   g_mutex_init (&service->changing);
   service->idle_seconds = idle_seconds;
   service->on_idle = on_idle;

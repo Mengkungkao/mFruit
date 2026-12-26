@@ -48,7 +48,8 @@ def test_the_pages_are_the_ones_milestone_0_3_asks_for():
                                                 "raspberry-pi", "software-update", "about"]
     assert [len(section["pages"]) for section in PAGES["sections"]] == [2, 3, 2, 2]
     items = {page["id"]: [item["id"] for item in page["items"]] for page in pages()}
-    assert items["raspberry-pi"] == ["i2c", "spi", "serial", "camera", "ssh", "vnc", "boot"]
+    assert items["raspberry-pi"] == ["i2c", "spi", "serial", "camera", "ssh", "vnc", "boot", "autologin"]
+    assert items["software-update"] == ["check"]
     assert {"model", "memory", "version", "kernel", "temperature", "throttling"} <= set(items["about"])
     assert {"timezone"} <= set(items["datetime"]) and {"scale"} <= set(items["display"])
     assert {"output"} <= set(items["sound"]) and {"mode", "accent", "wallpaper"} <= set(items["appearance"])
@@ -104,16 +105,13 @@ def test_tests_run_in_the_build():
                           ("bluetoothlogic", "tst_bluetoothlogic"), ("bluetooth", "tst_bluetooth"),
                           ("soundlogic", "tst_soundlogic"), ("sound", "tst_sound"),
                           ("displaylogic", "tst_displaylogic"), ("display", "tst_display"),
-                          ("appearance", "tst_appearance"), ("qml", "tst_qml")):
+                          ("appearance", "tst_appearance"), ("clock", "tst_clock"), ("datetime", "tst_datetime"),
+                          ("system", "tst_system"), ("qml", "tst_qml")):
         assert f"add_test(NAME {name} COMMAND {program})" in CMAKE, name
         assert (SETTINGS / "tests" / f"{program}.cpp").exists(), program
     assert "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" in CMAKE
-    assert (SETTINGS / "tests" / "qml" / "tst_settings.qml").exists()
-    assert (SETTINGS / "tests" / "qml" / "tst_wifi.qml").exists()
-    assert (SETTINGS / "tests" / "qml" / "tst_bluetooth.qml").exists()
-    assert (SETTINGS / "tests" / "qml" / "tst_sound.qml").exists()
-    assert (SETTINGS / "tests" / "qml" / "tst_display.qml").exists()
-    assert (SETTINGS / "tests" / "qml" / "tst_appearance.qml").exists()
+    for name in ("settings", "wifi", "bluetooth", "sound", "display", "appearance", "datetime", "raspberrypi"):
+        assert (SETTINGS / "tests" / "qml" / f"tst_{name}.qml").exists(), name
     # --list prints what can be opened, and an unknown page is an error.
     assert 'PASS_REGULAR_EXPRESSION "raspberry-pi/i2c\\tI2C"' in CMAKE
     assert "add_test(NAME unknown-page COMMAND mfruit-settings no-such-page)" in CMAKE
@@ -129,7 +127,8 @@ def test_nothing_runs_as_root():
     # programs started. The pages change the system through D-Bus services
     # that ask polkit: NetworkManager, and mfruitos-system for the rest.
     for path in app_files():
-        text = path.read_text()
+        # What it tells the reader to type in Terminal is only text.
+        text = path.read_text().replace("\\u201Csudo dpkg --configure -a\\u201D", "")
         for word in ("sudo", "pkexec", "setuid", "QProcess", "nmcli", "wpctl", "pactl", "wlr-randr", "system(",
                      "popen"):
             assert word not in text, (path, word)
@@ -195,15 +194,16 @@ def test_package_builds_settings_with_cmake():
     # pages say what is missing. The screens are put back at login by
     # mfruitos-session's mfruitos-displays.service.
     recommends = re.search(r"^Recommends: (.*?)\n(?!\s)", binary, re.M | re.S).group(1)
-    assert {"bluez", "mfruitos-system", "network-manager", "pipewire-pulse"} <= {d.strip()
-                                                                                 for d in recommends.split(",")}
+    assert {"bluez", "network-manager", "pipewire-pulse"} <= {d.strip() for d in recommends.split(",")}
     session = re.search(r"mfruitos-session \(>= ([^)]+)\)", recommends).group(1)
     changelog = (REPO / "packages" / "mfruitos-session" / "debian" / "changelog").read_text()
     versions = re.findall(r"^mfruitos-session \(([^)]+)\)", changelog, re.M)
     assert session in versions and versions.index(session) <= versions.index("0.10"), session
-    # The shell of 0.18 is what applies the look, and mfruitos-desktop-theme
-    # 0.5 has the wallpapers and the themes for every accent.
-    for package, version in (("mfruitos-shell", "0.18"), ("mfruitos-desktop-theme", "0.5")):
+    # The shell of 0.19 applies the look and writes the time as chosen,
+    # mfruitos-desktop-theme 0.5 has the wallpapers and the themes for every
+    # accent, and mfruitos-system 0.4 the clock, how the Pi starts and the firmware.
+    for package, version in (("mfruitos-shell", "0.19"), ("mfruitos-desktop-theme", "0.5"),
+                             ("mfruitos-system", "0.4")):
         assert f"{package} (>= {version})" in recommends, package
         changelog = (REPO / "packages" / package / "debian" / "changelog").read_text()
         assert f"{package} ({version})" in changelog, package
@@ -339,5 +339,111 @@ def test_appearance_goes_through_gnomes_settings():
         assert "MockLook::isolate(" in (SETTINGS / "tests" / name).read_text(), name
     # What search can open on the page is there to be lit up.
     page = next(page for page in pages() if page["id"] == "appearance")
+    for item in page["items"]:
+        assert f'objectName: "item-{item["id"]}"' in page_text, item["id"]
+
+
+def test_date_and_time_go_through_the_system_service():
+    # The time zone and the clock are the computer's: mfruitos-system changes
+    # them, and polkit decides. 12 or 24 hours is GNOME's setting, in one
+    # piece of code for the shell and Settings.
+    page_text = (SETTINGS / "qml" / "DateTimePage.qml").read_text()
+    for call in ('system.set("timezone"', 'system.set("networkTime"', "system.setTime("):
+        assert call in page_text, call
+    system = (SETTINGS / "src" / "systemsettings.cpp").read_text()
+    interface = (REPO / "platform" / "dbus" / "org.mfruitos.System1.Settings.xml").read_text()
+    assert 'u"SetTime"_s' in system and '<method name="SetTime">' in interface
+    for path in app_files():
+        assert "org.freedesktop.timedate1" not in path.read_text(), path
+    clock = (REPO / "desktop" / "common" / "wallclock.cpp").read_text()
+    assert '"clock-format"' in clock
+    for cmake in (CMAKE, (REPO / "desktop" / "shell" / "CMakeLists.txt").read_text()):
+        assert '"${common_dir}/wallclock.cpp"' in cmake
+    # What search can open on the page is there to be lit up.
+    page = next(page for page in pages() if page["id"] == "datetime")
+    for item in page["items"]:
+        assert f'objectName: "item-{item["id"]}"' in page_text, item["id"]
+
+
+def test_the_raspberry_pi_page_goes_through_the_system_service():
+    # raspi-config runs as root, so mfruitos-system runs it, and polkit
+    # decides. Every setting the page changes is one of the service's.
+    page_text = (SETTINGS / "qml" / "RaspberryPiPage.qml").read_text()
+    interface = (REPO / "platform" / "dbus" / "org.mfruitos.System1.Settings.xml").read_text()
+    names = set(re.findall(r'setting: "(\w+)"', page_text)) | set(re.findall(r'(?:page\.choose\(\w+, |page\.change\()"(\w+)"',
+                                                                              page_text))
+    assert names == {"i2c", "spi", "serial", "camera", "ssh", "vnc", "bootTo", "autologin"}
+    for name in names:
+        assert re.search(rf"^    {name} +[bs] ", interface, re.M), name
+    # An interface waits for a restart, which the page offers.
+    assert "restartSystem: systemSettings" in page_text
+    system = (SETTINGS / "src" / "systemsettings.cpp").read_text()
+    power = (REPO / "platform" / "dbus" / "org.mfruitos.System1.Power.xml").read_text()
+    assert 'u"Reboot"_s' in system and '<method name="Reboot"/>' in power
+    assert 'u"RestartNeeded"_s' in system and '<property name="RestartNeeded"' in power
+    # What search can open on the page is there to be lit up.
+    page = next(page for page in pages() if page["id"] == "raspberry-pi")
+    for item in page["items"]:
+        assert f'objectName: "item-{item["id"]}"' in page_text, item["id"]
+
+
+def test_enter_does_what_a_tap_does():
+    # Qt presses a button with Space only. A row that opens or does something
+    # says that Enter does it too; a switch keeps to Space.
+    for path in sorted((SETTINGS / "qml").glob("*.qml")):
+        text = path.read_text()
+        for row in re.finditer(r"^( *)(?:\w+: )?\w*Row \{\n", text, re.M):
+            indent = row.group(1)
+            block = text[row.end():text.index(f"\n{indent}}}", row.end() - 1)]
+            # Its own lines, without those of the items in it.
+            own = re.sub(rf"^{indent} {{5,}}.*$", "", block, flags=re.M)
+            if "onClicked:" in own:
+                line = text.count("\n", 0, row.start()) + 1
+                assert "Keys.onReturnPressed:" in own, f"{path.name}:{line}"
+
+
+def test_about_reads_files_and_asks_the_system_service():
+    # The firmware is asked by mfruitos-system, with Raspberry Pi's vcgencmd;
+    # the rest is in the kernel's files, for any computer.
+    page_text = (SETTINGS / "qml" / "AboutPage.qml").read_text()
+    page = next(page for page in pages() if page["id"] == "about")
+    assert [item["id"] for item in page["items"]] == ["name", "model", "memory", "version", "kernel", "temperature",
+                                                      "throttling"]
+    for item in page["items"]:
+        assert f'objectName: "item-{item["id"]}"' in page_text, item["id"]
+    sources = "".join(path.read_text() for path in (SETTINGS / "src").glob("computer*"))
+    for path in ("proc/device-tree/model", "proc/meminfo", "etc/os-release", "sys/class/thermal"):
+        assert path in sources, path
+    assert "/dev/" not in sources
+    recommends = (REPO / "packages" / "mfruitos-settings" / "debian" / "control").read_text().split("Recommends:")[1]
+    assert "mfruitos-system (>= 0.4)," in recommends
+
+
+def test_every_page_works():
+    view = (SETTINGS / "qml" / "SettingsView.qml").read_text()
+    for page in pages():
+        assert f'pageId === "{page["id"]}"' in view or page["id"] == "about", page["id"]
+    assert not list((SETTINGS / "qml").glob("Placeholder*"))
+    for path in (SETTINGS / "README.md", SETTINGS / "mfruit-settings.1",
+                 REPO / "packages" / "mfruitos-settings" / "debian" / "control"):
+        text = path.read_text()
+        assert "does not work yet" not in text and "a placeholder" not in text, path
+
+
+def test_updates_go_through_packagekit():
+    # PackageKit runs apt as root, and its polkit rules decide: Settings asks
+    # on the system bus, for signed packages only.
+    source = (SETTINGS / "src" / "softwareupdates.cpp").read_text()
+    assert "flagOnlyTrusted | flagSimulate" in source
+    assert source.count('run(u"UpdatePackages"_s, {QVariant::fromValue(flagOnlyTrusted') == 2
+    control = (REPO / "packages" / "mfruitos-settings" / "debian" / "control").read_text()
+    recommends = control.split("Recommends:")[1].split("Description:")[0]
+    assert "packagekit," in recommends
+    # The tests must not see whether this computer needs a restart.
+    for name in ("tst_updates.cpp", "tst_qml.cpp"):
+        assert "MockPackageKit::isolate(" in (SETTINGS / "tests" / name).read_text(), name
+    # What search can open on the page is there to be lit up.
+    page_text = (SETTINGS / "qml" / "SoftwareUpdatePage.qml").read_text()
+    page = next(page for page in pages() if page["id"] == "software-update")
     for item in page["items"]:
         assert f'objectName: "item-{item["id"]}"' in page_text, item["id"]

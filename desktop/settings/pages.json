@@ -83,11 +83,11 @@
                     "title": "Date & Time",
                     "glyph": "clock",
                     "tint": "teal",
-                    "summary": "The time zone, and whether the clock sets itself from the network.",
+                    "summary": "The time zone, how the time is written, and whether the clock sets itself.",
                     "keywords": ["clock", "date", "time"],
                     "items": [
                         { "id": "timezone", "title": "Time Zone", "keywords": ["timezone", "city", "region", "utc"] },
-                        { "id": "automatic", "title": "Set Automatically", "keywords": ["network time", "ntp", "sync"] },
+                        { "id": "automatic", "title": "Set Automatically", "keywords": ["network time", "ntp", "sync", "set the clock", "by hand"] },
                         { "id": "format", "title": "24-Hour Time", "keywords": ["clock format", "am", "pm"] }
                     ]
                 },
@@ -105,7 +105,8 @@
                         { "id": "camera", "title": "Camera", "keywords": ["libcamera", "picamera", "csi"] },
                         { "id": "ssh", "title": "SSH", "keywords": ["remote", "secure shell", "terminal", "login"] },
                         { "id": "vnc", "title": "VNC", "keywords": ["remote desktop", "screen sharing", "wayvnc"] },
-                        { "id": "boot", "title": "Boot", "keywords": ["start", "desktop", "console", "log in automatically"] }
+                        { "id": "boot", "title": "Start To", "keywords": ["boot", "startup", "desktop", "console", "command line"] },
+                        { "id": "autologin", "title": "Log In Automatically", "keywords": ["boot", "autologin", "password", "start"] }
                     ]
                 }
             ]
@@ -120,8 +121,7 @@
                     "summary": "Updates for mFruit OS and the apps installed with it.",
                     "keywords": ["upgrade", "apt", "packages", "updates"],
                     "items": [
-                        { "id": "check", "title": "Check for Updates", "keywords": ["upgrade", "apt"] },
-                        { "id": "automatic", "title": "Automatic Updates", "keywords": ["daily", "schedule"] }
+                        { "id": "check", "title": "Check for Updates", "keywords": ["upgrade", "apt", "install updates"] }
                     ]
                 },
                 {

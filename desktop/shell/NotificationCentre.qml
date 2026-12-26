@@ -15,6 +15,8 @@ ShellWindow {
 
     // How tall the status bar is: the list sits under it.
     property int barHeight: 0
+    required property date now
+    required property string timeFormat
     property double askedAt: 0
     property bool opened: false
 
@@ -121,6 +123,8 @@ ShellWindow {
             height: parent.height - 2 * Theme.space.md
             model: Notifications
             doNotDisturb: Notifications.doNotDisturb
+            now: root.now
+            timeFormat: root.timeFormat
             backdrop: blurred.texture
             origin: Qt.point(sheet.x + x, sheet.y + y)
 

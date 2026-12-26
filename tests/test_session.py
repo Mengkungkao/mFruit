@@ -419,5 +419,5 @@ def test_the_greeter_starts_the_session_package_and_the_session_the_shell():
 
 def test_scripts_are_executable():
     for path in (SESSION / "mfruitos-session", SHELL / "mfruit-shell", GREETER / "mfruitos-greeter",
-                 GREETER / "greeter-session", GREETER / "boot-to-desktop"):
+                 GREETER / "greeter-session", GREETER / "boot-to-desktop", GREETER / "start-greetd"):
         assert os.access(path, os.X_OK), path

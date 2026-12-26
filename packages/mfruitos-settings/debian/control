@@ -46,10 +46,12 @@ Depends: mfruitos-theme (>= 0.12),
 Recommends: bluez,
             gsettings-desktop-schemas,
             mfruitos-desktop-theme (>= 0.5),
+            mfruitos-greeter (>= 0.6),
             mfruitos-session (>= 0.10),
-            mfruitos-shell (>= 0.18),
-            mfruitos-system,
+            mfruitos-shell (>= 0.19),
+            mfruitos-system (>= 0.4),
             network-manager,
+            packagekit,
             pipewire-pulse,
             qt6-image-formats-plugins
 Description: mFruit OS Settings
@@ -74,5 +76,11 @@ Description: mFruit OS Settings
  rate, scale and rotation through the compositor, and goes back by itself
  when nobody says to keep a change. The Appearance page chooses light or
  dark, the accent colour and the wallpaper, in GNOME's settings, which the
- shell applies. The other pages are still placeholders: they list the
- settings they will hold.
+ shell applies. The Date & Time page sets the time zone and whether the clock
+ sets itself from the network, or the date and time by hand, through
+ mfruitos-system, and chooses 12 or 24 hours. The Raspberry Pi page turns the
+ interfaces, SSH and VNC on and off and says how the computer starts, through
+ mfruitos-system, and restarts it when a change needs that. The Software
+ Update page finds updates and installs them, through PackageKit. The About
+ page has the computer's name, model, memory, system and temperature, and
+ whether a weak power supply or heat slows it down.

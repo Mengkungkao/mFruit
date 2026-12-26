@@ -66,6 +66,19 @@ public:
     // Its settings; Set changes them and sends Changed. A Set of denied
     // fails with AccessDenied.
     Q_INVOKABLE void resetSystem(const QString &wifiCountry, bool denySet = false);
+    // The same with these settings, by name, and SetTime, which denied
+    // refuses too.
+    Q_INVOKABLE void configureSystem(const QVariantMap &values, bool denySet = false);
+    // Restart, which refused by logind (an app blocks it, say) fails.
+    // What waits for a restart: hostname, i2c, spi, serial and camera, once
+    // Set gave them another value than configureSystem did.
+    Q_INVOKABLE void refuseRestart();
+    // What the firmware says about power and heat from now on: 0 after
+    // configureSystem; -1 for a computer that is not a Raspberry Pi.
+    Q_INVOKABLE void setThrottled(int flags);
+    // As if it were not installed, until the next configureSystem or
+    // resetSystem.
+    Q_INVOKABLE void removeSystem();
     Q_INVOKABLE QVariantList systemCalls(const QString &method) const;
 
     // The Wi-Fi device added last.
@@ -75,10 +88,12 @@ private:
     QVariant mock(const QString &path, const QString &method, const QVariantList &arguments = {}) const;
     QProcess *spawn(const QStringList &arguments, const QString &log);
     bool waitForName(const QString &name);
+    void startSystem();
 
     QTemporaryDir m_dir;
     QString m_address;
     QString m_why;
     QString m_device;
     QList<QProcess *> m_processes;
+    QProcess *m_system = nullptr;
 };

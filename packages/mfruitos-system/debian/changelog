@@ -1,3 +1,37 @@
+mfruitos-system (0.4) trixie; urgency=medium
+
+  * org.mfruitos.System1.Power.GetThrottled: what the firmware says about the
+    power supply and heat, now and since the computer started, from
+    Raspberry Pi's vcgencmd (recommends raspi-utils). It changes nothing, so
+    anyone may ask.
+  * Fix a rare hang, or a crash, when several settings are read at once, as
+    Settings does: the main context a reading used could be freed while the
+    reading was still being cleaned up. Settings then waited for ever.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 26 Dec 2026 04:10:00 +1100
+
+mfruitos-system (0.3) trixie; urgency=medium
+
+  * How the computer starts: bootTo, the desktop or a text console, which is
+    systemd's default target, and autologin, the person logged in without a
+    password, with raspi-config's do_autologin. raspi-config's own boot
+    options know no desktop but LightDM's. Both are polkit's action
+    org.mfruitos.system1.raspberry-pi, and matter at the next start.
+  * Turning VNC on installs wayvnc when it is missing: raspi-config does not,
+    and failed without saying why.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 26 Dec 2026 03:30:00 +1100
+
+mfruitos-system (0.2) trixie; urgency=medium
+
+  * The clock, through systemd-timedated, as timedatectl does: the setting
+    networkTime says whether it sets itself from the network, and SetTime
+    sets it by hand when it does not. Both are polkit's action
+    org.mfruitos.system1.set-time, which an administrator at the screen may
+    do without a password, as they may change the time zone.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 26 Dec 2026 02:20:20 +1100
+
 mfruitos-system (0.1) trixie; urgency=medium
 
   * First release: org.mfruitos.System1 on the system bus, started by D-Bus

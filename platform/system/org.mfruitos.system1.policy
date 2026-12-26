@@ -32,9 +32,19 @@
     </defaults>
   </action>
 
+  <action id="org.mfruitos.system1.set-time">
+    <description>Change the date and time</description>
+    <message>Authentication is required to change the date and time, or whether the clock sets itself.</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+
   <action id="org.mfruitos.system1.raspberry-pi">
     <description>Change the Raspberry Pi's settings</description>
-    <message>Authentication is required to change the Raspberry Pi's interfaces, remote access or Wi-Fi country.</message>
+    <message>Authentication is required to change the Raspberry Pi's interfaces, remote access, Wi-Fi country or how it starts.</message>
     <defaults>
       <allow_any>auth_admin_keep</allow_any>
       <allow_inactive>auth_admin_keep</allow_inactive>

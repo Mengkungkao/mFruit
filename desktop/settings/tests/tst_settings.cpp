@@ -41,7 +41,8 @@ private Q_SLOTS:
         QStringList items;
         for (const QVariant &item : pi.value(u"items"_s).toList())
             items.append(item.toMap().value(u"id"_s).toString());
-        QCOMPARE(items, (QStringList{u"i2c"_s, u"spi"_s, u"serial"_s, u"camera"_s, u"ssh"_s, u"vnc"_s, u"boot"_s}));
+        QCOMPARE(items, (QStringList{u"i2c"_s, u"spi"_s, u"serial"_s, u"camera"_s, u"ssh"_s, u"vnc"_s, u"boot"_s,
+                                       u"autologin"_s}));
         QVERIFY(catalog.hasItem(u"about"_s, u"temperature"_s));
         QVERIFY(!catalog.hasItem(u"about"_s, u"i2c"_s));
         QVERIFY(catalog.page(u"nowhere"_s).isEmpty());

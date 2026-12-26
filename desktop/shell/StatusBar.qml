@@ -22,6 +22,7 @@ ShellWindow {
     id: root
 
     required property date now
+    required property string timeFormat
     // How the bar comes in, and whether its first frame is on the screen.
     required property Entrance entrance
     readonly property alias drawn: firstFrame.done
@@ -88,6 +89,7 @@ ShellWindow {
             return name ? name : Windows.activeAppId;
         }
         now: root.now
+        timeFormat: root.timeFormat
         unreadNotifications: Notifications.unread
         doNotDisturb: Notifications.doNotDisturb
         wifiAvailable: Network.available
@@ -116,6 +118,7 @@ ShellWindow {
         onControlCentreRequested: root.controlCentreRequested()
         onNotificationsRequested: root.notificationsRequested()
         onAppNameChanged: root.logFrontApp()
+        onClockTextChanged: root.logClock()
         onLaidOut: root.logItems()
     }
 
@@ -134,6 +137,11 @@ ShellWindow {
     function logFrontApp() {
         if (canLog)
             console.debug(log, "status bar: front app " + content.appName);
+    }
+
+    function logClock() {
+        if (canLog)
+            console.debug(log, "status bar: clock " + content.clockText);
     }
 
     // Where each item is, in the screen's coordinates, for the session test,
@@ -167,6 +175,7 @@ ShellWindow {
         console.info("mfruit-shell: status bar on " + Screen.name);
         canLog = true;
         logFrontApp();
+        logClock();
         logItems();
     }
 }

@@ -99,9 +99,13 @@ def test_status_sources_poll_nothing():
         for word in ("QTimer", "startTimer", "sleep(", "QElapsedTimer"):
             assert word not in code, (name, word)
     assert "Timer" not in (SHELL / "StatusBar.qml").read_text()
-    # The clock wakes once a minute, at the minute.
-    main = (SHELL / "Main.qml").read_text()
-    assert main.count("Timer {") == 1 and "(60 - shell.now.getSeconds()) * 1000" in main
+    # The clock wakes once a minute, at the minute, and when the clock is
+    # set, with the kernel's timer: QML has none.
+    assert "Timer {" not in (SHELL / "Main.qml").read_text()
+    clock = (REPO / "desktop" / "common" / "wallclock.cpp").read_text()
+    assert "TFD_TIMER_ABSTIME | TFD_TIMER_CANCEL_ON_SET" in clock
+    for word in ("QTimer", "startTimer", "sleep("):
+        assert word not in clock, word
 
 
 def test_shell_surfaces_are_layer_surfaces():

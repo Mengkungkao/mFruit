@@ -2,8 +2,9 @@
 
 `mfruitos-system` serves `org.mfruitos.System1` on the D-Bus system bus: the
 computer's own settings, which only an administrator may change (its name,
-its time zone, and the Raspberry Pi's I2C, SPI, serial port, camera
-detection, SSH, VNC and Wi-Fi country), and restarting and shutting down.
+its time zone, its clock, and the Raspberry Pi's I2C, SPI, serial port,
+camera detection, SSH, VNC, Wi-Fi country and how it starts), restarting and
+shutting down, and what the firmware says about power and heat.
 It runs as root, so that the Settings app never does; polkit decides who may
 change what.
 
@@ -33,9 +34,16 @@ busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.Sys
 busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Settings Set sv timezone s Australia/Sydney
 busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Settings Set sv serial s port
 
+# Set the clock by hand (microseconds since 1970, UTC): first stop it setting itself
+busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Settings Set sv networkTime b false
+busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Settings SetTime x "$(date -d '2026-12-26 09:30' +%s)000000"
+
 # What waits for a restart, and restart
 busctl --system get-property org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Power RestartNeeded
 busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Power Reboot
+
+# Whether the power supply or heat slows it down: the flags of vcgencmd get_throttled
+busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Power GetThrottled
 
 # What it did: its log
 journalctl -u mfruitos-system
@@ -53,8 +61,8 @@ sh -c 'pkttyagent --process $$ & sleep 0.5; exec busctl --system call org.mfruit
 
 ## Settings
 
-Every setting but the time zone is read and changed with Raspberry Pi's own
-`raspi-config nonint`, so it changes the same files in the same way as on
+Every setting but the time zone, `networkTime` and `bootTo` is read and changed with
+Raspberry Pi's own `raspi-config nonint`, so it changes the same files in the same way as on
 Raspberry Pi OS; mFruit OS has no settings tool of its own (the rule in
 [AGENTS.md](../../docs/AGENTS.md)). This replaces the Python wrapper
 `platform/pi/raspi.py` for the desktop ([decisions](../../docs/decisions.md)),
@@ -64,12 +72,15 @@ and keeps its rules:
 |---|---|---|---|
 | `hostname` | s | `get_hostname`, `do_hostname` | yes |
 | `timezone` | s | read from `/etc/localtime` (else `/etc/timezone`); `do_change_timezone` | no |
+| `networkTime` | b | none: systemd-timedated's `NTP` and `SetNTP` | no |
 | `i2c` | b | `get_i2c`, `do_i2c` | yes |
 | `spi` | b | `get_spi`, `do_spi` | yes |
 | `serial` | s: `off`, `port`, `console` | `get_serial_hw`, `get_serial_cons`, `do_serial_cons` then `do_serial_hw` | yes |
 | `camera` | b | `get_camera`, `do_camera` (camera_auto_detect) | yes |
 | `ssh` | b | `get_ssh`, `do_ssh` | no |
-| `vnc` | b | `get_vnc`, `do_vnc` (wayvnc under labwc) | no |
+| `vnc` | b | `get_vnc`, `do_vnc` (wayvnc under labwc; `apt-get install wayvnc` first when it is missing) | no |
+| `bootTo` | s: `desktop`, `console` | none: systemd's `GetDefaultTarget` and `SetDefaultTarget` | at the next start |
+| `autologin` | s: a person's name, or empty | read from `/etc/systemd/system/getty@tty1.service.d/autologin.conf`; `do_autologin` | at the next start |
 | `wifiCountry` | s | `get_wifi_country`, `do_wifi_country` | no |
 
 - A new value is checked before anyone is asked for a password and before
@@ -87,6 +98,25 @@ and keeps its rules:
   as `sudo raspi-config` would, with `LC_ALL=C.UTF-8`.
 - A serial port that is off with a console in `cmdline.txt`, as on a fresh
   Raspberry Pi OS, reads as `off`.
+- raspi-config's boot options (`do_boot_target`, `do_boot_behaviour`) know no
+  desktop but LightDM's and fail without it, so `bootTo` asks systemd for the
+  default target, as `systemctl set-default` does. `do_autologin` writes the
+  text login's drop-in for whoever it runs for, so it runs with the person to
+  be logged in as `SUDO_USER`; mFruit OS's login screen reads the same file
+  (`start-greetd` in [desktop/greeter](../../desktop/greeter/README.md)).
+  Only a person who can log in is taken: a user ID from 1000 to 60000 and a
+  shell, as the login screen lists them.
+- raspi-config turns wayvnc on under labwc but does not install it. Raspberry
+  Pi's package of it turns itself on when it is installed, so the desktop does
+  not depend on it: it is installed when someone turns VNC on.
+- The clock goes to systemd-timedated, as with `timedatectl`: `networkTime`
+  turns systemd-timesyncd (or another time service it knows) on and off, and
+  `SetTime` sets the time by hand, from 2000 to 2099. timedated refuses that
+  while `networkTime` is on, and the service says so in plain words. Without
+  a time service `networkTime` cannot be read: `GetAll` lists it under its
+  errors, as any setting that cannot be read. A Raspberry Pi 4 has no
+  battery for its clock: it forgets a time set by hand when it is switched
+  off.
 
 ## Who may change what
 
@@ -96,6 +126,7 @@ polkit's actions ([`org.mfruitos.system1.policy`](org.mfruitos.system1.policy)):
 |---|---|---|
 | `org.mfruitos.system1.set-hostname` | `hostname` | an administrator's password, kept 5 minutes |
 | `org.mfruitos.system1.set-timezone` | `timezone` | the same |
+| `org.mfruitos.system1.set-time` | `networkTime`, `SetTime` | the same |
 | `org.mfruitos.system1.raspberry-pi` | the rest of the settings | the same |
 | `org.mfruitos.system1.power` | `Reboot`, `PowerOff` | anyone at the screen; others an administrator's password |
 
@@ -122,11 +153,16 @@ with, so that a setting changed back is no longer listed. It is kept in
 `/run/mfruitos-system/restart-needed` (`RuntimeDirectory=`, kept when the
 service ends), so it outlives the service and goes with the restart.
 
+`GetThrottled` gives the flags of `vcgencmd get_throttled` as they are; the
+interface file says what each means. The kernel's own files no longer have
+them: `get_throttled` in sysfs went after Linux 6.6, and `rpi_volt` only knows
+the voltage. It fails on a computer that is not a Raspberry Pi.
+
 ## Code
 
 A C program on GLib and GIO, as mFruit OS's services are (the owner's
 choice, [decisions](../../docs/decisions.md)). It needs nothing but GLib at
-run time, and polkit, raspi-config and logind on the system bus.
+run time, and polkit, raspi-config, timedated and logind on the system bus.
 
 | File | What |
 |---|---|
@@ -135,6 +171,8 @@ run time, and polkit, raspi-config and logind on the system bus.
 | `src/raspi.c` | Running `raspi-config nonint`, with no input and a time limit |
 | `src/settings.c` | The settings: checking, reading and changing them |
 | `src/timezone.c` | The time zone: reading it, checking names, the zones to choose from |
+| `src/clock.c` | The clock: systemd-timedated's network time and setting the time |
+| `src/firmware.c` | What the firmware says about power and heat: `vcgencmd get_throttled` |
 | `src/restart.c` | `RestartNeeded` and its file |
 | `src/authority.c` | Asking polkit |
 | `src/service.c` | D-Bus: the interfaces compiled in, the handlers, the signals, the worker threads |
@@ -165,14 +203,14 @@ files, and `MFRUITOS_SYSTEM_TIMEOUT` the seconds raspi-config may take;
 
 - `tests/` here: unit tests in C for running raspi-config (with scripts in
   its place: output, failures, environment, no input, the time limit), the
-  settings against the stand-in, the time zone, `RestartNeeded`, and the
-  interfaces compiled in. The package build runs them too.
+  settings against the stand-in, the time zone, the times the clock takes,
+  `RestartNeeded`, and the interfaces compiled in. The package build runs them too.
 - [`tests/test_system.py`](../../tests/test_system.py): builds this folder
   (no warnings allowed) and runs the unit tests, checks the bus policy,
   unit and polkit files, then runs the service on a private bus that stands
   for the system bus, started by D-Bus activation and driven with `busctl`
-  and GDBus, with the raspi-config stand-in and stand-ins for polkit and
-  logind ([`tests/fakepolkit.py`](../../tests/fakepolkit.py)).
+  and GDBus, with the raspi-config stand-in and stand-ins for polkit,
+  timedated and logind ([`tests/fakepolkit.py`](../../tests/fakepolkit.py)).
   `MFRUITOS_SYSTEM_BUILD=<folder>` tests a build made elsewhere, such as one
   with `-fsanitize=address,undefined`.
 - [`tests/test_system_dpkg.py`](../../tests/test_system_dpkg.py), in the

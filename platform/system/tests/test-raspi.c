@@ -177,6 +177,55 @@ test_flags (Fixture *fixture, gconstpointer data)
   g_assert_cmpstr (error->message, ==, "raspi-config nonint get_i2c printed 'yes', not 0 or 1");
 }
 
+/* GetAll reads every setting at once, each in a thread of its own. What one
+ * run leaves behind must not be in the way of another: about one run in
+ * 40,000 on a busy computer once waited for ever for a main context that was
+ * gone, or damaged the memory. To look for that again: RUNS 1500, and six of
+ * this test at once. */
+#define THREADS 8
+#define RUNS 300
+
+static int finished;
+
+static gpointer
+run_many (gpointer data)
+{
+  Fixture *fixture = data;
+  const char *const argv[] = { "true", NULL };
+  for (int i = 0; i < RUNS; i++)
+    {
+      g_autoptr (GError) error = NULL;
+      g_autofree char *out = NULL;
+      g_autofree char *errors = NULL;
+      int status = -1;
+      g_assert_true (system_run (argv, "true", fixture->config->environ, 60, &status, &out, &errors, &error));
+      g_assert_cmpint (status, ==, 0);
+      g_atomic_int_inc (&finished);
+    }
+  return NULL;
+}
+
+static void
+test_many_at_once (Fixture *fixture, gconstpointer data)
+{
+  GThread *threads[THREADS];
+  g_atomic_int_set (&finished, 0);
+  for (int i = 0; i < THREADS; i++)
+    threads[i] = g_thread_new ("run", run_many, fixture);
+  /* All of them go on, until all are done. */
+  int before = -1, now;
+  while ((now = g_atomic_int_get (&finished)) < THREADS * RUNS)
+    {
+      if (now == before)
+        g_error ("a run hangs after %d of %d", now, THREADS * RUNS);
+      before = now;
+      for (int i = 0; i < 100 && g_atomic_int_get (&finished) < THREADS * RUNS; i++)
+        g_usleep (50 * 1000);
+    }
+  for (int i = 0; i < THREADS; i++)
+    g_thread_join (threads[i]);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -189,5 +238,6 @@ main (int argc, char **argv)
   ADD ("/raspi/output-need-not-be-utf8", test_output_need_not_be_utf8);
   ADD ("/raspi/too-long-is-killed-with-what-it-started", test_too_long_is_killed_with_what_it_started);
   ADD ("/raspi/flags", test_flags);
+  ADD ("/raspi/many-at-once", test_many_at_once);
   return g_test_run ();
 }

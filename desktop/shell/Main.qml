@@ -47,7 +47,8 @@ QtObject {
             property StatusBar statusBar: StatusBar {
                 screen: perScreen.screen
                 entrance: perScreen.entrance
-                now: shell.now
+                now: shell.clock.now
+                timeFormat: shell.clock.timeFormat
                 visible: true
                 // What is open from this bar shows as pressed: this screen's
                 // menu, or a panel on the first screen.
@@ -180,6 +181,8 @@ QtObject {
     property NotificationCentre notificationCentre: NotificationCentre {
         screen: shell.firstScreen
         barHeight: shell.barHeight
+        now: shell.clock.now
+        timeFormat: shell.clock.timeFormat
     }
     // Banners show whatever is open: they are notifications.
     property Banners banners: Banners {
@@ -292,13 +295,10 @@ QtObject {
         value: Theme.color.accent
     }
 
-    // The time, kept to the minute by a timer that wakes once a minute.
-    property date now: new Date()
-
-    property Timer tick: Timer {
-        interval: (60 - shell.now.getSeconds()) * 1000 - shell.now.getMilliseconds() + 50
-        running: true
-        repeat: true
-        onTriggered: shell.now = new Date()
+    // The time to the minute, following the clock and the time zone when they
+    // are changed, and how the person wants it written.
+    property WallClock clock: WallClock {
+        // For JavaScript's own dates: which notifications are today's.
+        onZoneChanged: Date.timeZoneUpdated()
     }
 }

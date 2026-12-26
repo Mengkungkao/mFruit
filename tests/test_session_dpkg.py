@@ -2623,14 +2623,18 @@ def prompt_box(log_path, start):
     return tuple(map(int, found[-1]))
 
 
+# WAYLAND_DEBUG's lines about the text in a field: from the shell, and to squeekboard.
+FIELD_TEXT = re.compile(r"zwp_text_input_v3#\d+\.set_surrounding_text\(|zwp_input_method_v2#\d+\.surrounding_text\(")
+
+
 def test_settings_asks_for_an_administrators_password(session, shell, status, system_service, administrator):
     """Someone who is not an administrator changes the time zone in Settings,
     with the keyboard alone: the shell asks for an administrator's password.
     Escape puts the prompt away, and Settings says nothing; a wrong password
     can be typed again; the right one, which polkit's helper checks with PAM,
-    changes the time zone. The passwords are in no log, but for the shell's
-    Wayland requests, which are logged here (WAYLAND_DEBUG): Qt tells the
-    input method what is in the field, as squeekboard types into it."""
+    changes the time zone. The passwords are in no log, but for one Wayland
+    message, which only a log with WAYLAND_DEBUG has, as here: the shell tells
+    the input method what is in the field, and squeekboard hears it."""
     entry, runtime, display = session
     _, shell_log = shell
     log_path = OUT / "settings-password.log"
@@ -2708,7 +2712,7 @@ def test_settings_asks_for_an_administrators_password(session, shell, status, sy
         log.close()
     for path in OUT.glob("*.log"):
         written = "\n".join(line for line in path.read_text(errors="replace").splitlines()
-                            if "set_surrounding_text" not in line)
+                            if not FIELD_TEXT.search(line))
         assert KEEPER_PASSWORD not in written and "not the password" not in written, path
 
 

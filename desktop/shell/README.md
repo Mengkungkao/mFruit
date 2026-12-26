@@ -392,6 +392,9 @@ the prompt.
   as root, which asks PAM. The shell has no privileges. It never logs the
   password, and overwrites the copy it sends; what Qt's text field held can
   only be let go.
+- As with any text field, Qt tells the input method (squeekboard) what is
+  typed, so a shell started by hand with `WAYLAND_DEBUG=1`, which writes down
+  every Wayland message, does have it in its output. Do not share one.
 - polkit keeps a right password for five minutes, for the same app and the same
   kind of change, where the action says so (`auth_admin_keep`).
 - An administrator at the screen is seldom asked in Settings:

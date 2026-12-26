@@ -54,6 +54,7 @@ TIME_ACTION = "org.mfruitos.system1.set-time"
 INVALID = "org.freedesktop.DBus.Error.InvalidArgs"
 DENIED = "org.freedesktop.DBus.Error.AccessDenied"
 INTERACTIVE = "org.freedesktop.DBus.Error.InteractiveAuthorizationRequired"
+CANCELLED = "org.mfruitos.System1.Error.Cancelled"
 FAILED = "org.freedesktop.DBus.Error.Failed"
 
 needs_busctl = pytest.mark.skipif(shutil.which("busctl") is None, reason="needs busctl (systemd)")
@@ -176,7 +177,9 @@ def test_polkit_actions():
         defaults = action.find("defaults")
         actions[action.get("id")] = tuple(defaults.find(k).text for k in ("allow_any", "allow_inactive",
                                                                           "allow_active"))
-        assert action.find("description").text and action.find("message").text
+        assert action.find("description").text
+        # The desktop's password prompt shows it as it is.
+        assert re.fullmatch(r"A password is needed to [^.]+\.", action.find("message").text)
     admin = ("auth_admin_keep",) * 3
     assert actions == {
         "org.mfruitos.system1.set-hostname": admin,
@@ -643,6 +646,16 @@ def test_polkit_decides(system):
         (0, False), (0, False), (1, True), (1, True)]
     # Nothing ran raspi-config's do_ functions but the allowed change.
     assert [c for _, c in system.calls() if c.startswith("do_")] == ["do_i2c 0"]
+
+
+def test_a_prompt_put_away_is_not_a_refusal(system):
+    """The person cancelled the password prompt: nothing changes, and the app
+    can tell it from a refusal, so it need not say anything."""
+    system.polkit({PI_ACTION: "password"}, password="cancelled")
+    assert system.set("i2c", GLib.Variant("b", True), interactive=True) == (
+        CANCELLED, f"the password prompt for {PI_ACTION} was put away")
+    assert system.stand_in("i2c") == "1"
+    assert not [c for _, c in system.calls() if c.startswith("do_")]
 
 
 def test_each_action_is_its_own(system):

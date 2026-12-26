@@ -36,12 +36,19 @@ checked (GObject *source, GAsyncResult *result, gpointer data)
       return;
     }
   gboolean authorized, challenge;
-  g_variant_get (reply, "((bb@a{ss}))", &authorized, &challenge, NULL);
+  g_autoptr (GVariant) details = NULL;
+  g_variant_get (reply, "((bb@a{ss}))", &authorized, &challenge, &details);
+  /* polkit says so when the person put its password prompt away. */
+  const char *dismissed = NULL;
+  g_variant_lookup (details, "polkit.dismissed", "&s", &dismissed);
   if (authorized)
     {
       g_debug ("polkit allows %s for %s (uid %u)", asking->action, asking->sender, asking->caller->uid);
       g_task_return_pointer (task, g_steal_pointer (&asking->caller), (GDestroyNotify) system_caller_free);
     }
+  else if (dismissed != NULL && *dismissed != '\0')
+    g_task_return_new_error (task, SYSTEM_ERROR, SYSTEM_ERROR_CANCELLED, "the password prompt for %s was put away",
+                             asking->action);
   else if (challenge)
     g_task_return_new_error (task, SYSTEM_ERROR, SYSTEM_ERROR_INTERACTIVE,
                              "%s needs an administrator's password, and %s", asking->action,

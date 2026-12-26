@@ -135,7 +135,10 @@ administrator (a member of `sudo`, as polkit's own rules name them) at the
 screen make any of these changes without a password, as Raspberry Pi OS
 lets them change the network and as the first user's `sudo` needs none.
 Anyone else, and an administrator over SSH, is asked for an administrator's
-password by their polkit authentication agent. With no agent, or a call
+password by their polkit authentication agent: on the desktop, the shell's
+password prompt ([`desktop/shell`](../../desktop/shell/README.md)), which
+shows the action's message. A prompt they put away fails the call with
+`org.mfruitos.System1.Error.Cancelled`. With no agent, or a call
 that does not allow interactive authorization, the call fails with
 `org.freedesktop.DBus.Error.InteractiveAuthorizationRequired`. An app the
 person starts from the desktop counts as at the screen: `mfruitos-core`
@@ -226,13 +229,6 @@ files, and `MFRUITOS_SYSTEM_TIMEOUT` the seconds raspi-config may take;
 
 ## Limits
 
-- Boot options (to the desktop or the console, logging in by itself) are
-  not here yet: raspi-config's `do_boot_behaviour` knows only LightDM, and
-  mFruit OS logs in with greetd. The Raspberry Pi page of Settings needs
-  them.
-- The mFruit OS session has no polkit authentication agent yet, so a user
-  who is not an administrator cannot type the password from the desktop;
-  the Settings app (task 3) or the shell needs one.
 - A change made with raspi-config itself, not through the service, is not
   in `RestartNeeded`.
 - raspi-config can set a Wi-Fi country but not take it away.

@@ -180,6 +180,19 @@ def test_keys_call_the_shells_service():
     assert [a.get("name") for a in binds["W-d"].findall("action")] == ["ToggleShowDesktop"]
 
 
+def test_settings_asks_for_its_window_as_the_shell_offers():
+    """Settings has one window, which only the shell can bring forward: the
+    call in desktop/settings/src/onewindow.cpp is a method of the shell's."""
+    service = (SHELL / "src" / "shellservice.cpp").read_text() + (SHELL / "src" / "shellservice.h").read_text()
+    asks = (REPO / "desktop" / "settings" / "src" / "onewindow.cpp").read_text()
+    for name in ("org.mfruitos.Shell", "/org/mfruitos/Shell"):
+        assert f'u"{name}"_s' in service and f'u"{name}"_s' in asks, name
+    assert 'createMethodCall(shellName, shellPath, shellName, u"ShowApp"_s)' in asks
+    assert "Q_SCRIPTABLE bool ShowApp(const QString &desktopId);" in service
+    [app] = re.findall(r'show << u"([^"]+)"_s;', asks)
+    assert (REPO / "desktop" / "settings" / app).is_file(), app
+
+
 def test_home_json_folders_name_real_categories():
     rules = json.loads((SHELL / "home.json").read_text())
     assert rules["version"] == 1 and set(rules) == {"version", "folders"}

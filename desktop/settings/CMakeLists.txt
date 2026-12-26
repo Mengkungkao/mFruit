@@ -3,7 +3,7 @@
 # links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
 # Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-settings VERSION 0.11 LANGUAGES C CXX)
+project(mfruitos-settings VERSION 0.12 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 # The sound server's client library, for the Sound page.
@@ -38,6 +38,8 @@ set(settings_sources
     src/catalog.h src/catalog.cpp
     src/search.h src/search.cpp
     src/navigator.h src/navigator.cpp
+    src/onewindow.h src/onewindow.cpp
+    src/settingswindow.h src/settingswindow.cpp
     src/wifilogic.h src/wifilogic.cpp
     src/wifi.h src/wifi.cpp
     src/countries.h src/countries.cpp
@@ -164,6 +166,12 @@ if(BUILD_TESTING)
     target_compile_definitions(tst_settings PRIVATE SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME settings COMMAND tst_settings)
 
+    # The window's size on each screen.
+    qt_add_executable(tst_window tests/tst_window.cpp)
+    target_link_libraries(tst_window PRIVATE mfruitsettings Qt6::Gui Qt6::Test)
+    add_test(NAME window COMMAND tst_window)
+    set_tests_properties(window PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
     # The Wi-Fi page's own decisions, the countries and the networks model.
     qt_add_executable(tst_wifilogic tests/tst_wifilogic.cpp)
     target_link_libraries(tst_wifilogic PRIVATE mfruitsettings Qt6::Test)
@@ -271,6 +279,17 @@ if(MFRUITOS_QML_IMPORT_PATH)
     enable_testing()
     add_test(NAME qmllint
         COMMAND Qt6::qmllint --max-warnings 0 "@${CMAKE_BINARY_DIR}/.rcc/qmllint/mfruitsettings.rsp")
+
+    # The program started more than once, on a session bus of the test's own;
+    # skipped without dbus-daemon.
+    if(BUILD_TESTING)
+        qt_add_executable(tst_onewindow tests/tst_onewindow.cpp)
+        add_dependencies(tst_onewindow mfruit-settings)
+        target_link_libraries(tst_onewindow PRIVATE Qt6::Core Qt6::DBus Qt6::Test)
+        target_compile_definitions(tst_onewindow PRIVATE SETTINGS_PROGRAM="$<TARGET_FILE:mfruit-settings>")
+        add_test(NAME onewindow COMMAND tst_onewindow)
+        set_tests_properties(onewindow PROPERTIES ENVIRONMENT "QML_IMPORT_PATH=${MFRUITOS_QML_IMPORT_PATH}")
+    endif()
 
     # The window driven with the keyboard and the mouse, off screen
     # (Qt Quick Test): tests/qml/tst_*.qml.

@@ -47,8 +47,8 @@ Recommends: bluez,
             gsettings-desktop-schemas,
             mfruitos-desktop-theme (>= 0.5),
             mfruitos-greeter (>= 0.6),
-            mfruitos-session (>= 0.10),
-            mfruitos-shell (>= 0.19),
+            mfruitos-session (>= 0.11),
+            mfruitos-shell (>= 0.20),
             mfruitos-system (>= 0.4),
             network-manager,
             packagekit,
@@ -58,7 +58,8 @@ Description: mFruit OS Settings
  Settings for the mFruit OS desktop: a searchable list of pages in groups,
  drawn in QML with the MFruit design tokens. Choosing a page slides it in
  from the right; its back button, Escape, the mouse's back button or a
- swipe from the left edge slide it out again.
+ swipe from the left edge slide it out again. There is one window, at a size
+ for the screen: opened again, it comes forward.
  .
  The pages are Wi-Fi, Bluetooth, Sound, Display, Appearance, Date & Time,
  Raspberry Pi (I2C, SPI, the serial port, the camera, SSH, VNC and how it

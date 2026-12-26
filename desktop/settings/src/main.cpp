@@ -6,12 +6,18 @@
 //     mfruit-settings raspberry-pi       a page
 //     mfruit-settings raspberry-pi/i2c   a setting on a page
 //     mfruit-settings --list             every page and setting, one a line
+//
+// There is one Settings window: started again, it comes forward, at the page
+// that was asked for (src/onewindow.h).
 #include "catalog.h"
+#include "onewindow.h"
+#include "settingswindow.h"
 
 #include <QCommandLineParser>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlExtensionPlugin>
+#include <QWindow>
 #include <cstdio>
 #include <string_view>
 
@@ -76,12 +82,29 @@ int main(int argc, char *argv[])
         }
     }
 
+    OneWindow one;
+    switch (one.claim(start)) {
+    case OneWindow::First:
+        break;
+    case OneWindow::PassedOn:
+        return 0;
+    case OneWindow::NoAnswer:
+        std::fprintf(stderr, "mfruit-settings: Settings is open already, and does not answer\n");
+        return 1;
+    }
+
     QQmlApplicationEngine engine;
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.setInitialProperties({{u"startPath"_s, start}});
     engine.loadFromModule("MFruit.Settings", "Main");
-    if (engine.rootObjects().isEmpty())
+    auto *window = engine.rootObjects().isEmpty() ? nullptr : qobject_cast<QWindow *>(engine.rootObjects().first());
+    if (!window)
         return 1;
+    one.setWindow(window);
+    QObject::connect(&one, &OneWindow::pageRequested, window,
+                     [window](const QString &page) { QMetaObject::invokeMethod(window, "openPage", page); });
+    SettingsWindow size(window);
+    size.open();
     return QGuiApplication::exec();
 }

@@ -63,7 +63,7 @@ waiting() { on_pi "apt-get -s full-upgrade | grep -c '^Inst '" || true; }
 desktop_runs() { on_pi "pgrep -u $person -x labwc" >/dev/null; }
 
 open_page() {
-	on_pi "systemctl --user stop $unit 2>/dev/null; systemctl --user reset-failed $unit 2>/dev/null
+	on_pi "systemctl --user stop $unit 2>/dev/null; systemctl --user reset-failed $unit 2>/dev/null; pkill -x mfruit-settings
 		systemd-run --user --quiet --collect --unit=$unit \
 		--setenv=QT_LOGGING_RULES=mfruit.settings.debug=true mfruit-settings software-update" || true
 	sleep 4

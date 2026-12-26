@@ -25,14 +25,15 @@ The tests for each page go into detail: `tests/device/` `wifi.sh`,
 
 ## Results
 
-Not run yet.
+Not passed yet. On 2026-12-26 the owner tried the pages on the Pi and says
+that everything works, but the script saw only the first step done:
 
 | | |
 |---|---|
-| Date | |
-| Image, and what was installed on it | |
+| Date | 2026-12-26, 13:28 |
+| Image, and what was installed on it | mFruit OS 0.1, `mfruitos-settings` 0.11, `mfruitos-system` 0.4, `mfruitos-shell` 0.19, `mfruitos-session` 0.10, `mfruitos-greeter` 0.6 |
 | Board | Raspberry Pi 4 Model B, RAM: |
-| Wi-Fi | |
+| Wi-Fi | Passed: forgotten, and joined again with its password |
 | Bluetooth keyboard | |
 | Audio output | |
 | Display scale | |

@@ -179,7 +179,7 @@ run "/usr/sbin/rfkill list bluetooth"
 
 say "== Settings at its Bluetooth page"
 # shellcheck disable=SC2029 # $unit expands here on purpose
-ssh "$host" "systemctl --user reset-failed $unit 2>/dev/null; systemd-run --user --quiet --collect --unit=$unit \
+ssh "$host" "systemctl --user reset-failed $unit 2>/dev/null; pkill -x mfruit-settings; systemd-run --user --quiet --collect --unit=$unit \
 	--setenv=QT_LOGGING_RULES=mfruit.settings.debug=true mfruit-settings bluetooth" 2>&1 | tee -a "$log"
 sleep 4
 # shellcheck disable=SC2029

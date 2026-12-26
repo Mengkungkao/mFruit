@@ -161,7 +161,7 @@ say "INFO: Wi-Fi is $start_radio, joined to ${start_network:-no network}"
 
 say "== Settings at its Wi-Fi page"
 # shellcheck disable=SC2029 # $unit expands here on purpose
-ssh "$host" "systemctl --user reset-failed $unit 2>/dev/null; systemd-run --user --quiet --collect --unit=$unit \
+ssh "$host" "systemctl --user reset-failed $unit 2>/dev/null; pkill -x mfruit-settings; systemd-run --user --quiet --collect --unit=$unit \
 	--setenv=QT_LOGGING_RULES=mfruit.settings.debug=true mfruit-settings wifi" 2>&1 | tee -a "$log"
 sleep 4
 # shellcheck disable=SC2029

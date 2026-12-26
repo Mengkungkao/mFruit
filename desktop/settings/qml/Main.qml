@@ -1,5 +1,6 @@
 // The Settings window. mfruit-settings (src/main.cpp) loads it, with the page
-// to open first from its command line.
+// to open first from its command line, and shows it at a size for the screen
+// (src/settingswindow.h).
 import QtQuick
 import MFruit
 
@@ -8,11 +9,13 @@ Window {
 
     property string startPath: ""
 
-    width: 760
-    height: 640
+    // Settings was started again, with a page.
+    function openPage(path: string): void {
+        view.navigator.openPath(path);
+    }
+
     minimumWidth: 360
     minimumHeight: 420
-    visible: true
     title: view.title
     color: Theme.color.groupedBackground
 

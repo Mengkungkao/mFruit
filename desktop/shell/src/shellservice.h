@@ -4,7 +4,8 @@
 //
 //     busctl --user call org.mfruitos.Shell /org/mfruitos/Shell org.mfruitos.Shell ToggleSearch
 //
-// and for Alt+Tab NextWindow, for Super+S ToggleControlCentre and so on. A
+// and for Alt+Tab NextWindow, for Super+S ToggleControlCentre and so on. An
+// app that has only one window, Settings, asks for it with ShowApp. A
 // shell that starts again takes the name over from one that has not quite
 // gone.
 #pragma once
@@ -48,6 +49,11 @@ public Q_SLOTS:
     Q_SCRIPTABLE void ToggleControlCentre();
     // Opens the notifications that came, or closes them.
     Q_SCRIPTABLE void ToggleNotifications();
+    // Brings the window of an app forward, and out of minimised, with the
+    // keyboard: a Wayland window cannot do that itself. The app is named by
+    // its desktop file ID, such as org.mfruitos.Settings.desktop. False if it
+    // has no window.
+    Q_SCRIPTABLE bool ShowApp(const QString &desktopId);
 
 Q_SIGNALS:
     void toggleSearchRequested();

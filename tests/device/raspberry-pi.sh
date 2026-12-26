@@ -79,7 +79,7 @@ vnc_answers() { timeout 5 bash -c "exec 3<>/dev/tcp/$address/5900" 2>/dev/null; 
 app_log() { on_pi "journalctl --user-unit=$unit --boot --no-pager -o short-monotonic"; }
 
 open_page() {
-	on_pi "systemctl --user stop $unit 2>/dev/null; systemctl --user reset-failed $unit 2>/dev/null
+	on_pi "systemctl --user stop $unit 2>/dev/null; systemctl --user reset-failed $unit 2>/dev/null; pkill -x mfruit-settings
 		systemd-run --user --quiet --collect --unit=$unit \
 		--setenv=QT_LOGGING_RULES=mfruit.settings.debug=true mfruit-settings raspberry-pi" || true
 	sleep 4

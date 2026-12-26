@@ -128,7 +128,7 @@ sound_state "at the start"
 
 say "== Settings at its Sound page"
 # shellcheck disable=SC2029 # $unit expands here on purpose
-ssh "$host" "systemctl --user reset-failed $unit 2>/dev/null; systemd-run --user --quiet --collect --unit=$unit \
+ssh "$host" "systemctl --user reset-failed $unit 2>/dev/null; pkill -x mfruit-settings; systemd-run --user --quiet --collect --unit=$unit \
 	--setenv=QT_LOGGING_RULES=mfruit.settings.debug=true mfruit-settings sound" 2>&1 | tee -a "$log"
 sleep 4
 # shellcheck disable=SC2029

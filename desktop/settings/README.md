@@ -15,6 +15,17 @@ mfruit-settings --list             # what can be opened (no screen needed)
 
 ## What it does
 
+- **One window**: started again, from the home screen, search or a terminal,
+  Settings comes forward, at the page that was asked for, and the second
+  program ends. The first has the name `org.mfruitos.Settings` on the session
+  bus, whose `Open` takes the page; the shell brings the window forward
+  (`ShowApp`), as a Wayland window cannot do that itself.
+- **Its size**: a window in the middle of the screen, three quarters of its
+  height and up to 760 by 860, so that the dock stays in sight; labwc's rule
+  that maximises apps leaves Settings out (`mfruitos-session`). On a screen
+  smaller than 800 by 640 it fills the screen. It follows the screen when its
+  size, scale or rotation changes, as the Display page can do, unless a
+  person gave it another size that still fits, or maximised it.
 - **The list**: a large title, the search field, and the pages in four
   groups, each with its icon, a glyph on a squircle of its colour: Wi-Fi and
   Bluetooth; Sound, Display and Appearance; Date & Time and Raspberry Pi;

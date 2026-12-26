@@ -141,6 +141,9 @@ public:
     // The same, for the window with this ID.
     Q_INVOKABLE void activateWindow(int id);
     Q_INVOKABLE void closeWindow(int id);
+    // Brings the app's window forward, the one used last if it has several;
+    // false if it has none. The app is named by its desktop file ID.
+    bool activateApp(const QString &desktopId);
     // The windows, most recently active first (recentOrder): for each its
     // id, appId, title, activated and minimized.
     Q_INVOKABLE QVariantList recent() const;

@@ -148,7 +148,7 @@ boot=$(on_pi cat /proc/sys/kernel/random/boot_id)
 say "INFO: Wi-Fi ${was_network:-not joined}; Bluetooth keyboard ${was_keyboard:-none}; sound to ${was_output:-nothing}"
 say "INFO: scale ${was_scale:-as the screen comes}; time zone $was_zone; I2C $was_i2c (0 is on)"
 
-on_pi "systemctl --user stop $unit 2>/dev/null; systemctl --user reset-failed $unit 2>/dev/null
+on_pi "systemctl --user stop $unit 2>/dev/null; systemctl --user reset-failed $unit 2>/dev/null; pkill -x mfruit-settings
 	systemd-run --user --quiet --collect --unit=$unit \
 	--setenv=QT_LOGGING_RULES=mfruit.settings.debug=true mfruit-settings" || true
 sleep 4

@@ -22,6 +22,9 @@ const QString system1 = u"org.mfruitos.System1"_s;
 const QString system1Path = u"/org/mfruitos/System1"_s;
 const QString mockInterface = u"org.freedesktop.DBus.Mock"_s;
 const QString testInterface = u"org.mfruitos.System1.Test"_s;
+const QString polkit = u"org.freedesktop.PolicyKit1"_s;
+const QString polkitPath = u"/org/freedesktop/PolicyKit1/Authority"_s;
+const QString polkitInterface = u"org.freedesktop.PolicyKit1.Authority"_s;
 
 // Anyone may use it, and own any name.
 const char *busConfig = R"(<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-BUS Bus Configuration 1.0//EN"
@@ -136,8 +139,10 @@ bool MockBus::start()
     }
     spawn({u"python3"_s, u"-m"_s, u"dbusmock"_s, u"--system"_s, u"--template"_s, u"networkmanager"_s},
           u"networkmanager.log"_s);
+    spawn({u"python3"_s, u"-m"_s, u"dbusmock"_s, u"--system"_s, polkit, polkitPath, polkitInterface},
+          u"polkit.log"_s);
     startSystem();
-    if (!waitForName(nm) || !waitForName(system1)) {
+    if (!waitForName(nm) || !waitForName(polkit) || !waitForName(system1)) {
         m_why = u"the stand-ins did not start"_s;
         return false;
     }
@@ -149,6 +154,7 @@ bool MockBus::start()
         return false;
     }
     resetSystem(u"GB"_s);
+    polkitSays(u"yes"_s);
     return true;
 }
 
@@ -159,7 +165,7 @@ QDBusConnection MockBus::bus() const
 
 QVariant MockBus::mock(const QString &path, const QString &method, const QVariantList &arguments) const
 {
-    const QString service = path.startsWith(system1Path) ? system1 : nm;
+    const QString service = path.startsWith(system1Path) ? system1 : path == polkitPath ? polkit : nm;
     QDBusMessage message = QDBusMessage::createMethodCall(service, path, mockInterface, method);
     message.setArguments(arguments);
     const QDBusMessage reply = bus().call(message, QDBus::Block, 20000);
@@ -174,6 +180,41 @@ void MockBus::reset()
 {
     mock(nmMain, u"Reset"_s);
     m_device.clear();
+    polkitSays(u"yes"_s);
+}
+
+void MockBus::polkitSays(const QString &answer)
+{
+    const QHash<QString, QString> answers{
+        {u"yes"_s, u"(True, False, {})"_s},
+        {u"no"_s, u"(False, False, {})"_s},
+        {u"challenge"_s, u"(False, True, {})"_s},
+        {u"cancelled"_s, u"(False, False, {'polkit.dismissed': 'true'})"_s},
+    };
+    mock(polkitPath, u"ClearCalls"_s);
+    mock(polkitPath, u"AddMethod"_s,
+         {polkitInterface, u"CheckAuthorization"_s, u"(sa{sv})sa{ss}us"_s, u"(bba{ss})"_s,
+          answers.contains(answer)
+              ? u"a, c, d = %1\nret = (a, c, dbus.Dictionary(d, signature='ss'))"_s.arg(answers.value(answer))
+              : u"raise dbus.exceptions.DBusException('no polkit', "
+                "name='org.freedesktop.DBus.Error.ServiceUnknown')"_s});
+}
+
+QStringList MockBus::polkitAsked() const
+{
+    QStringList out;
+    for (const QVariant &call : calls(polkitPath, u"CheckAuthorization"_s)) {
+        const QVariantList arguments = call.toList();
+        QString kind;
+        QVariantMap details;
+        const QDBusArgument subject = arguments.value(0).value<QDBusArgument>();
+        subject.beginStructure();
+        subject >> kind >> details;
+        subject.endStructure();
+        out << u"%1 %2 %3"_s.arg(arguments.value(1).toString(), arguments.value(3).toString(),
+                                 details.value(u"name"_s).toString());
+    }
+    return out;
 }
 
 QString MockBus::addWifiDevice(bool activated)
@@ -349,7 +390,9 @@ void MockBus::configureSystem(const QVariantMap &values, bool denySet)
     // The values are kept on the stand-in object itself: its own
     // Properties.Get would call the GetAll made here.
     const QString settings = u"org.mfruitos.System1.Settings"_s;
-    const QString deny = u"if self.deny:\n"
+    const QString deny = u"if self.cancel:\n"
+                         "    raise dbus.exceptions.DBusException('put away', name='org.mfruitos.System1.Error.Cancelled')\n"
+                         "if self.deny:\n"
                          "    raise dbus.exceptions.DBusException('no', name='org.freedesktop.DBus.Error.AccessDenied')\n"_s;
     mock(system1Path, u"Reset"_s);
     // Reset leaves the calls counted.
@@ -357,12 +400,14 @@ void MockBus::configureSystem(const QVariantMap &values, bool denySet)
     mock(system1Path, u"AddMethod"_s,
          {testInterface, u"Configure"_s, u"a{sv}b"_s, QString(),
           u"self.values = dict(args[0])\nself.started = dict(args[0])\nself.deny = bool(args[1])\n"
-           "self.refuse = False\nself.throttled = 0\n"
+           "self.refuse = False\nself.cancel = False\nself.throttled = 0\n"
            "self.waiting = (lambda me: lambda: dbus.Array(sorted(\n"
            "    n for n in ('hostname', 'i2c', 'spi', 'serial', 'camera') if me.values.get(n) != me.started.get(n)),\n"
            "    signature='s'))(self)"_s});
     mock(system1Path, u"AddMethod"_s,
          {testInterface, u"RefuseRestart"_s, QString(), QString(), u"self.refuse = True"_s});
+    mock(system1Path, u"AddMethod"_s,
+         {testInterface, u"CancelPrompts"_s, QString(), QString(), u"self.cancel = True"_s});
     mock(system1Path, u"AddMethod"_s,
          {testInterface, u"SetThrottled"_s, u"i"_s, QString(), u"self.throttled = int(args[0])"_s});
     // Its Power interface: what waits for a restart, restarting, and what the
@@ -377,7 +422,9 @@ void MockBus::configureSystem(const QVariantMap &values, bool denySet)
          {u"org.freedesktop.DBus.Properties"_s, u"Get"_s, u"ss"_s, u"v"_s, u"ret = self.waiting()"_s});
     mock(system1Path, u"AddMethod"_s,
          {u"org.mfruitos.System1.Power"_s, u"Reboot"_s, QString(), QString(),
-          u"if self.refuse:\n"
+          u"if self.cancel:\n"
+           "    raise dbus.exceptions.DBusException('put away', name='org.mfruitos.System1.Error.Cancelled')\n"
+           "if self.refuse:\n"
            "    raise dbus.exceptions.DBusException('Operation inhibited by \"Backup\"', "
            "name='org.freedesktop.DBus.Error.Failed')"_s});
     mock(system1Path, u"AddMethod"_s,
@@ -405,6 +452,11 @@ void MockBus::configureSystem(const QVariantMap &values, bool denySet)
 void MockBus::refuseRestart()
 {
     bus().call(QDBusMessage::createMethodCall(system1, system1Path, testInterface, u"RefuseRestart"_s));
+}
+
+void MockBus::cancelPrompts()
+{
+    bus().call(QDBusMessage::createMethodCall(system1, system1Path, testInterface, u"CancelPrompts"_s));
 }
 
 void MockBus::setThrottled(int flags)

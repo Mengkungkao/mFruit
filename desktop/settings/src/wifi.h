@@ -7,9 +7,10 @@
 // Joining a network NetworkManager does not know adds a connection for it
 // with the password, for everyone on the computer, as Raspberry Pi OS's own
 // network menu does; if joining fails the connection is taken away again.
-// NetworkManager asks polkit: on Raspberry Pi OS an administrator at the
-// screen may; anyone else gets failed() until the desktop can ask for an
-// administrator's password.
+// That, and forgetting a network, is up to polkit: on Raspberry Pi OS an
+// administrator at the screen may; anyone else is asked for an
+// administrator's password by the desktop. This asks polkit first (see
+// polkitask.h): a prompt put away changes nothing and says nothing.
 #pragma once
 
 #include "wifilogic.h"
@@ -179,6 +180,7 @@ private:
     void updateNetworks();
     void startAttempt(const Attempt &attempt);
     void endAttempt(bool ok, uint reason);
+    void joinNew(const QString &ssid, const QString &security, const QString &password, bool hidden);
     void addAndActivate(const QString &ssid, const NMSettings &settings, const QString &security,
                         const QString &accessPoint);
     QStringList savedPaths(const QString &ssid) const;
@@ -209,6 +211,8 @@ private:
     QHash<QString, WifiLogic::AccessPoint> m_accessPoints;
     QHash<QString, Saved> m_saved;
     std::optional<Attempt> m_attempt;
+    // The new network waiting for polkit's answer, or "".
+    QString m_asking;
     // A new connection whose join failed before NetworkManager said what
     // it was: it goes once it says.
     QString m_failedNew;

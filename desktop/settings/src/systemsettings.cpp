@@ -8,6 +8,7 @@
 #include <QDBusPendingReply>
 #include <QDBusVariant>
 
+#include <limits>
 #include <pwd.h>
 #include <unistd.h>
 
@@ -19,6 +20,9 @@ const QString path = u"/org/mfruitos/System1"_s;
 const QString interface = u"org.mfruitos.System1.Settings"_s;
 const QString power = u"org.mfruitos.System1.Power"_s;
 const QString properties = u"org.freedesktop.DBus.Properties"_s;
+// For a change, no limit: someone may be typing a password, and
+// mfruitos-system itself stops waiting for raspi-config in the end.
+constexpr int noLimit = std::numeric_limits<int>::max();
 
 QVariantMap toMap(const QVariant &value)
 {
@@ -146,7 +150,7 @@ void SystemSettings::restart()
     message.setInteractiveAuthorizationAllowed(true);
     setBusy(name, true);
     qCDebug(lcSettings) << "system: restarting the computer";
-    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message, 5 * 60 * 1000), this);
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message, noLimit), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, name] {
         watcher->deleteLater();
         const QDBusPendingReply<> reply = *watcher;
@@ -161,12 +165,12 @@ void SystemSettings::set(const QString &name, const QVariant &value)
 {
     QDBusMessage message = QDBusMessage::createMethodCall(service, path, interface, u"Set"_s);
     message << name << QVariant::fromValue(QDBusVariant(value));
-    // Polkit may ask for a password, when something on the desktop can.
+    // Polkit may ask for a password.
     message.setInteractiveAuthorizationAllowed(true);
     setBusy(name, true);
     qCDebug(lcSettings).noquote() << "system: setting" << name << "to" << value.toString();
     // raspi-config can take a while (turning VNC on installs it).
-    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message, 15 * 60 * 1000), this);
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message, noLimit), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, name, value] {
         watcher->deleteLater();
         setBusy(name, false);
@@ -194,8 +198,7 @@ void SystemSettings::setTime(const QDateTime &time)
     message << qlonglong(time.toMSecsSinceEpoch() * 1000);
     message.setInteractiveAuthorizationAllowed(true);
     setBusy(name, true);
-    // Long enough to type a password in.
-    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message, 5 * 60 * 1000), this);
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message, noLimit), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, name] {
         watcher->deleteLater();
         setBusy(name, false);
@@ -212,6 +215,11 @@ void SystemSettings::setTime(const QDateTime &time)
 void SystemSettings::onRefused(const QString &name, const QDBusError &error)
 {
     const QString kind = error.name();
+    // The person put the password prompt away: they know.
+    if (kind == u"org.mfruitos.System1.Error.Cancelled"_s) {
+        qCDebug(lcSettings).noquote() << "system: cancelled:" << name;
+        return;
+    }
     const bool denied = kind == u"org.freedesktop.DBus.Error.AccessDenied"_s
                         || kind == u"org.freedesktop.DBus.Error.InteractiveAuthorizationRequired"_s;
     const QString message = denied ? u"Only an administrator can change this."_s

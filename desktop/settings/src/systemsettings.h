@@ -9,8 +9,9 @@
 //     ... system.values.wifiCountry, system.set("wifiCountry", "AU")
 //
 // A change goes through polkit: an administrator at the screen may; anyone
-// else gets failed() with denied true, until the desktop can ask for an
-// administrator's password.
+// else is asked for an administrator's password by the desktop. A wrong one
+// is failed() with denied true; when they put the prompt away, the change is
+// no longer busy and nothing else is said.
 #pragma once
 
 #include <QDBusError>

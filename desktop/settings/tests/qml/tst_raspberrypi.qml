@@ -204,6 +204,21 @@ Item {
             verify(!page.restartBar.shown);
         }
 
+        // The password prompt put away: the switch goes back, and that is all.
+        function test_cancelled() {
+            const page = startPage();
+            mockBus.cancelPrompts();
+            const row = find("item-spi");
+            keyClick(Qt.Key_Tab);
+            keyClick(Qt.Key_Space);
+            verify(page.system.busy.includes("spi"));
+            tryVerify(() => !page.system.busy.includes("spi"));
+            verify(!row.checked);
+            verify(row.activeFocus);
+            verify(!page.messageAlert.opened);
+            verify(!page.restartBar.shown);
+        }
+
         function test_restart_now() {
             const page = startPage();
             flip(page, "i2c");

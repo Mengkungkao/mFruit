@@ -79,6 +79,11 @@ MARKER_ICON = letter_colour("Marker Pen")
 # The status bar's stand-in system bus and hardware monitor; the shell's user
 # reaches them here.
 STATUS_DIR = Path("/tmp/mfruit-status")
+# What the stand-ins for polkit and systemd are told, and what they were asked
+# (tests/fakepolkit.py).
+SYSTEM_DIR = STATUS_DIR / "system"
+# Joining and forgetting networks, which Settings asks polkit about.
+ALLOWED = {"org.freedesktop.NetworkManager.settings.modify.system": "yes"}
 # An app for the dock: the window probe, which Qt's qml tool shows with the
 # app ID org.qt-project.qml.
 PROBE_DESKTOP = f"""[Desktop Entry]
@@ -157,7 +162,7 @@ def test_shell_files():
                  *(f"/usr/share/mfruitos-shell/{name}.qml"
                    for name in ("Main", "ShellWindow", "Background", "Wallpaper", "HomeLabel", "StatusBar", "Dock",
                                 "DockFront", "HomeScreen", "HomeCell", "FolderIcon", "FolderView", "Search",
-                                "SearchPanel")),
+                                "SearchPanel", "PasswordPrompt", "PasswordPanel")),
                  "/usr/share/mfruitos-shell/sizes.js",
                  "/usr/share/mfruitos-shell/terminal-light.xresources",
                  "/usr/share/mfruitos-shell/terminal-dark.xresources",
@@ -394,12 +399,16 @@ def pactl(entry, runtime, *args):
 def status(person):
     """What the status bar reads, made up: Wi-Fi at 72%, a battery at 15%
     and low, Bluetooth on with a keyboard connected, the low-voltage alarm
-    on, and the sound at 40%."""
+    on, and the sound at 40%. And a stand-in for polkit, for which the shell
+    asks for passwords: there is no login session here for the real one."""
     entry, runtime = person
     OUT.mkdir(parents=True, exist_ok=True)
     shutil.rmtree(STATUS_DIR, ignore_errors=True)
     STATUS_DIR.mkdir(mode=0o755)
+    SYSTEM_DIR.mkdir()
+    (SYSTEM_DIR / "polkit.json").write_text(json.dumps(ALLOWED))
     mocks = StatusMocks(STATUS_DIR)
+    polkit = None
     log_path = OUT / "pulseaudio.log"
     log = open(log_path, "w")
     # PulseAudio as the person, with one output that plays nothing.
@@ -414,8 +423,16 @@ def status(person):
         mocks.battery(15, 3)
         mocks.bluetooth(True)
         mocks.under_voltage(True)
+        with open(OUT / "polkit.log", "w") as polkit_log:
+            polkit = subprocess.Popen(["python3", "-u", str(REPO / "tests" / "fakepolkit.py"), str(SYSTEM_DIR),
+                                       "org.freedesktop.PolicyKit1"],
+                                      env=dict(os.environ, DBUS_SYSTEM_BUS_ADDRESS=mocks.address),
+                                      stdout=polkit_log, stderr=polkit_log)
+        assert wait_for(lambda: mocks.bus.name_has_owner("org.freedesktop.PolicyKit1"))
         yield mocks
     finally:
+        if polkit:
+            stop(polkit)
         stop(sound)
         log.close()
         mocks.stop()
@@ -450,11 +467,13 @@ def start_shell(entry, runtime, display, status, log_path):
     """mfruit-shell, as its service would run it, with the stand-ins, its
     debug messages, and its Wayland requests in the log. labwc hands its
     process ID to the service (LABWC_PID), for Dark Mode and Log Out, and its
-    X display (DISPLAY), for X11 apps."""
+    X display (DISPLAY), for X11 apps. There is no logind to say which login
+    session it asks for passwords in (MFRUIT_SHELL_SESSION)."""
     log = open(log_path, "w")
     process = as_user(entry, runtime, ["mfruit-shell"],
                       {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "1", "QT_QUICK_BACKEND": "software",
                        "LABWC_PID": labwc_pid(entry), "DISPLAY": x_display(entry, labwc_pid(entry)),
+                       "MFRUIT_SHELL_SESSION": "c1",
                        "QT_LOGGING_RULES": "mfruit.shell.*.debug=true", **status.environment(),
                        **session_bus_environment(runtime)}, log)
     text = lambda: log_path.read_text(errors="replace")  # noqa: E731
@@ -539,7 +558,8 @@ def check_surfaces(log):
         assert f"mfruit-shell: {part} on HEADLESS-1" in log, part
     # It is on the session bus, for the Super key and the others, and it is
     # the session's notification server. The switcher, Control Centre,
-    # Notification Centre and the banners make no surface until they show.
+    # Notification Centre, the banners and the password prompt make no
+    # surface until they show.
     assert "search: on the session bus as \"org.mfruitos.Shell\"" in log, log[-4000:]
     assert "notifications: on the session bus as \"org.freedesktop.Notifications\"" in log, log[-4000:]
 
@@ -2274,18 +2294,19 @@ def test_settings_appearance_page(session, shell):
 @pytest.fixture
 def system_service(status):
     """The real mfruitos-system, as root on the bus that plays the system
-    bus, with the image's raspi-config and stand-ins for polkit (which says
-    yes), systemd-timedated, whose calls are in the folder's timedate.jsonl,
+    bus, with the image's raspi-config, polkit's stand-in saying yes, and
+    stand-ins for systemd, logind and systemd-timedated, whose calls are in the folder's timedate.jsonl,
     and vcgencmd, which prints the folder's file throttled. The time zone and
     the computer's name are put back as they were."""
-    folder = STATUS_DIR / "system"
+    folder = SYSTEM_DIR
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir()
     # Nothing waits for a restart from an earlier test.
     waiting = Path("/run/mfruitos-system/restart-needed")
     waiting.unlink(missing_ok=True)
     actions = ("set-hostname", "set-timezone", "set-time", "raspberry-pi", "power")
-    (folder / "polkit.json").write_text(json.dumps({f"org.mfruitos.system1.{action}": "yes" for action in actions}))
+    (folder / "polkit.json").write_text(json.dumps(
+        {**ALLOWED, **{f"org.mfruitos.system1.{action}": "yes" for action in actions}}))
     # The container's root file system has no boot partition; raspi-config
     # writes the interfaces to config.txt there.
     firmware = Path("/boot/firmware")
@@ -2306,7 +2327,9 @@ def system_service(status):
     processes = []
     with open(OUT / "system-service.log", "w") as log:
         try:
-            for name, argv in (("org.freedesktop.timedate1", ["python3", str(REPO / "tests" / "fakepolkit.py"), str(folder)]),
+            for name, argv in (("org.freedesktop.timedate1",
+                                ["python3", str(REPO / "tests" / "fakepolkit.py"), str(folder),
+                                 "org.freedesktop.login1", "org.freedesktop.systemd1", "org.freedesktop.timedate1"]),
                                ("org.mfruitos.System1", ["/usr/libexec/mfruitos-system", "--idle=0", "--debug"])):
                 processes.append(subprocess.Popen(argv, env=env, stdout=log, stderr=log))
                 assert wait_for(lambda name=name: status.bus.name_has_owner(name)), name
@@ -2559,6 +2582,178 @@ def test_settings_datetime_page(session, shell, status, system_service):
         as_person(entry, runtime, display, "gsettings", "reset", "org.gnome.desktop.interface", "clock-format")
     assert gsetting(session, "clock-format") == was_format
     assert wait_for(lambda: bool(re.search(r"[AP]M$", bar_clock(), re.I)) == was_twelve, 5), bar_clock()
+
+
+# The password prompt ------------------------------------------------------------
+
+KEEPER, KEEPER_PASSWORD = "mfruit-keeper", "keeper of the keys 7"
+
+
+@pytest.fixture
+def administrator(status, system_service):
+    """An administrator with a password, whom polkit's stand-in wants for the
+    time zone, asking through the shell. polkit's own helper checks the
+    password with PAM, as root, and tells polkit on the system bus at its
+    usual place, whatever the environment says: so that is the stand-ins' bus."""
+    run("useradd", "--create-home", "--shell", "/bin/bash", "--comment", "Alex Keeper", KEEPER)
+    subprocess.run(["chpasswd"], input=f"{KEEPER}:{KEEPER_PASSWORD}\n", text=True, check=True)
+    entry = pwd.getpwnam(KEEPER)
+    bus = Path("/run/dbus/system_bus_socket")
+    bus.parent.mkdir(parents=True, exist_ok=True)
+    assert not bus.exists()
+    bus.symlink_to(status.socket)
+    rules = system_service / "polkit.json"
+    rules.write_text(json.dumps({**json.loads(rules.read_text()), "org.mfruitos.system1.set-timezone": "password"}))
+    (system_service / "administrators.json").write_text(json.dumps([entry.pw_uid]))
+    try:
+        yield entry
+    finally:
+        bus.unlink()
+        run("userdel", "--remove", KEEPER, check=False)
+
+
+def prompt_box(log_path, start):
+    """Where the password prompt's box is on its surface, and the surface's
+    size, as last logged: x, y, width, height, surface width and height."""
+    found = re.findall(r"password: box at (-?\d+),(-?\d+) (\d+)x(\d+) in (\d+)x(\d+)", since(log_path, start))
+    assert found, since(log_path, start)[-4000:]
+    return tuple(map(int, found[-1]))
+
+
+def test_settings_asks_for_an_administrators_password(session, shell, status, system_service, administrator):
+    """Someone who is not an administrator changes the time zone in Settings,
+    with the keyboard alone: the shell asks for an administrator's password.
+    Escape puts the prompt away, and Settings says nothing; a wrong password
+    can be typed again; the right one, which polkit's helper checks with PAM,
+    changes the time zone. The passwords are in no log, but for the shell's
+    Wayland requests, which are logged here (WAYLAND_DEBUG): Qt tells the
+    input method what is in the field, as squeekboard types into it."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    log_path = OUT / "settings-password.log"
+    log = open(log_path, "w")
+    mark = len(shell_log.read_text(errors="replace"))
+    zone = os.readlink("/etc/localtime")
+    size = lambda: len(shell_log.read_text(errors="replace"))  # noqa: E731
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line, seconds=15):
+        assert wait_for(lambda: line in text(), seconds), (line, text()[-4000:])
+
+    def choose_india():
+        """Asks for India's time zone, and waits for the prompt."""
+        start = size()
+        press(session, "-k", "Return")
+        time.sleep(1)
+        press(session, "india")
+        time.sleep(0.7)
+        press(session, "-k", "Return")
+        wait_in_log(shell_log, start, "password: prompt open", 15)
+        time.sleep(1)
+        return start
+
+    assert "password: polkit asks here for session c1" in shell_log.read_text(errors="replace")
+    process = as_user(entry, runtime, ["mfruit-settings", "datetime"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime),
+                       **status.environment()}, log)
+    try:
+        wait_for_line("mfruit.settings: showing datetime")
+        wait_for_line("mfruit.settings: system: timezone ")
+        time.sleep(1.5)
+
+        start = choose_india()
+        grim(runtime, display, OUT / "password-prompt.png")
+        # In the middle of the screen under the status bar.
+        x, y, width, height, across, down = prompt_box(shell_log, start)
+        assert abs(2 * x + width - across) <= 1 and abs(2 * y + height - down) <= 1
+        press(session, "-k", "Escape")
+        wait_in_log(shell_log, start, "password: prompt closed")
+        wait_for_line("mfruit.settings: system: cancelled: timezone")
+        time.sleep(1)
+        # No word about it, and the keyboard is back where it was.
+        grim(runtime, display, OUT / "password-cancelled.png")
+        assert "refused" not in text(), text()[-4000:]
+        assert os.readlink("/etc/localtime") == zone
+
+        start = choose_india()
+        press(session, "not the password")
+        press(session, "-k", "Return")
+        wait_in_log(shell_log, start, "password: wrong, asking again", 20)
+        time.sleep(1)
+        grim(runtime, display, OUT / "password-wrong.png")
+        assert os.readlink("/etc/localtime") == zone
+        press(session, KEEPER_PASSWORD)
+        time.sleep(0.5)
+        grim(runtime, display, OUT / "password-typed.png")
+        press(session, "-k", "Return")
+        wait_in_log(shell_log, start, "password: given for org.mfruitos.system1.set-timezone", 20)
+        wait_in_log(shell_log, start, "password: prompt closed")
+        wait_for_line("mfruit.settings: system: set timezone to Asia/Kolkata", 60)
+        assert os.readlink("/etc/localtime").endswith("/zoneinfo/Asia/Kolkata"), os.readlink("/etc/localtime")
+        time.sleep(1)
+        grim(runtime, display, OUT / "password-given.png")
+
+        assert process.poll() is None, text()[-4000:]
+        # Nothing went wrong in QML on the way, here or in the shell.
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+        assert not re.search(r"\.qml:\d+", since(shell_log, mark)), since(shell_log, mark)[-4000:]
+    finally:
+        stop(process)
+        log.close()
+    for path in OUT.glob("*.log"):
+        written = "\n".join(line for line in path.read_text(errors="replace").splitlines()
+                            if "set_surrounding_text" not in line)
+        assert KEEPER_PASSWORD not in written and "not the password" not in written, path
+
+
+def test_password_prompt_makes_room_for_the_on_screen_keyboard(session, shell, status, system_service, administrator):
+    """With no keyboard connected, the prompt's field brings up squeekboard,
+    or the status bar's button, which the prompt leaves in reach, does. The
+    prompt is then above it, in the middle of what is left. Its Cancel, with
+    the pointer. Any app that asks gets the prompt: here busctl."""
+    entry, runtime, display = session
+    _, log_path = shell
+    size = lambda: len(log_path.read_text(errors="replace"))  # noqa: E731
+    zone = os.readlink("/etc/localtime")
+    items, bar = bar_items(log_path)
+    start = size()
+    status.unplug_keyboard()
+    wait_in_log(log_path, start, "keyboard: opens by itself")
+    asking = as_user(entry, runtime,
+                     ["busctl", "--system", "--timeout=120", "--allow-interactive-authorization=yes", "call",
+                      "org.mfruitos.System1", "/org/mfruitos/System1", "org.mfruitos.System1.Settings", "Set", "sv",
+                      "timezone", "s", "Asia/Kolkata"], status.environment(), subprocess.PIPE)
+    try:
+        wait_in_log(log_path, start, "password: prompt open", 15)
+        if not wait_for(lambda: "keyboard: shown" in since(log_path, start), 5):
+            print("squeekboard did not come up by itself: with the status bar's button")
+            click_at(session, middle(items, "keyboardButton"), bar // 2)
+        if not wait_for(lambda: "keyboard: shown" in since(log_path, start), 10):
+            pytest.skip("squeekboard did not show on the headless screen")
+        time.sleep(1.5)
+        _, tall, _ = grim(runtime, display, OUT / "password-keyboard.png")
+        x, y, width, height, across, down = prompt_box(log_path, start)
+        print(f"the box: {width}x{height} at {x},{y} of {across}x{down}; the screen is {tall} high")
+        # Squeekboard has taken its part of the screen from the prompt's.
+        assert down < tall - bar - 100, (down, tall, bar)
+        assert y >= 0 and y + height <= down and abs(2 * y + height - down) <= 1
+        # Cancel, on the left at the box's foot.
+        click_at(session, x + width // 4, bar + y + height - 20)
+        wait_in_log(log_path, start, "password: not given for org.mfruitos.system1.set-timezone")
+        said = asking.communicate(timeout=10)[0].decode(errors="replace")
+        assert asking.returncode != 0 and "was put away" in said, said
+        assert os.readlink("/etc/localtime") == zone
+        assert not re.search(r"\.qml:\d+", since(log_path, start)), since(log_path, start)[-4000:]
+    finally:
+        status.plug_in_keyboard()
+        if asking.poll() is None:
+            press(session, "-k", "Escape")
+        stop(asking)
+        if keyboard_visible(session) == "b true":
+            wait_for(lambda: keyboard_visible(session) == "b false", 5)
 
 
 def small_package(folder, name, version):

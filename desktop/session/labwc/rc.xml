@@ -96,11 +96,17 @@
   <!--
     Apps open maximised, for a phone-like feel, but stay normal windows that
     can be restored, moved and resized. A window with a parent or a fixed
-    size (a dialog) keeps the size it asks for.
+    size (a dialog) keeps the size it asks for, and so does Settings, which
+    opens as a window at a size for the screen.
   -->
   <windowRules>
     <windowRule identifier="*" type="normal">
-      <action name="Maximize" />
+      <action name="If">
+        <query identifier="org.mfruitos.Settings" />
+        <else>
+          <action name="Maximize" />
+        </else>
+      </action>
     </windowRule>
     <!--
       An X11 app that names no window type is not "normal" to labwc: the

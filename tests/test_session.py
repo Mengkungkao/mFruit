@@ -51,7 +51,23 @@ def test_apps_open_maximised_but_dialogs_do_not():
     # Every app (identifier="*"), but only normal windows: labwc calls a
     # native window with a parent or a fixed size a dialog.
     assert rules[0].attrib == {"identifier": "*", "type": "normal"}
-    assert [a.get("name") for a in rules[0].findall("action")] == ["Maximize"]
+    [check] = rules[0].findall("action")
+    assert check.get("name") == "If"
+    assert [a.get("name") for a in check.find("else").findall("action")] == ["Maximize"]
+
+
+def test_settings_opens_as_a_window():
+    """Settings is the one app that is not maximised: it opens at a size of
+    its own (desktop/settings/src/settingswindow.h). Its app ID is its
+    desktop file's name."""
+    rules = rc().find("windowRules").findall("windowRule")
+    [check] = rules[0].findall("action")
+    assert [q.attrib for q in check.findall("query")] == [{"identifier": "org.mfruitos.Settings"}]
+    assert check.find("then") is None
+    assert (REPO / "desktop" / "settings" / "org.mfruitos.Settings.desktop").is_file()
+    # No other rule catches it.
+    others = [r.get("identifier") for r in rules[1:]]
+    assert not [i for i in others if fnmatch("org.mfruitos.settings", i.lower())], others
 
 
 @pytest.mark.parametrize("window_class", ["Zutty", "XTerm", "UXTerm", "KOI8RXTerm", "Thonny"])

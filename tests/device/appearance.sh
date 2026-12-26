@@ -110,7 +110,7 @@ desktop() {
 
 open_settings() {
 	# shellcheck disable=SC2029 # $unit expands here on purpose
-	ssh "$host" "systemctl --user stop $unit 2>/dev/null; systemctl --user reset-failed $unit 2>/dev/null
+	ssh "$host" "systemctl --user stop $unit 2>/dev/null; systemctl --user reset-failed $unit 2>/dev/null; pkill -x mfruit-settings
 		systemd-run --user --quiet --collect --unit=$unit \
 		--setenv=QT_LOGGING_RULES=mfruit.settings.debug=true mfruit-settings appearance" 2>&1 | tee -a "$log"
 	sleep 4

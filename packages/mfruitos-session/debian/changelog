@@ -1,3 +1,10 @@
+mfruitos-session (0.11) trixie; urgency=medium
+
+  * Settings opens as a window at a size of its own, not maximised as the
+    other apps do.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 26 Dec 2026 14:32:48 +1100
+
 mfruitos-session (0.10) trixie; urgency=medium
 
   * mfruitos-displays.service: puts back the screens' resolution, refresh

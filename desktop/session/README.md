@@ -94,7 +94,8 @@ as normal: the terminals (Command, and Processing in it) and Thonny have
 rules of their own, by window class, which leave their dialogs alone.
 They stay normal windows: the title bar's middle button or a double click on
 it restores them, and they can be moved and resized. Windows
-with a parent or a fixed size (dialogs) keep their size.
+with a parent or a fixed size (dialogs) keep their size, and so does
+Settings, which opens as a window at a size for the screen.
 
 ## Keys
 

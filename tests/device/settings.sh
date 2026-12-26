@@ -103,7 +103,7 @@ say "== Settings on the screen"
 # In the systemd user manager, which has the session's Wayland display, as
 # an app from the home screen gets.
 # shellcheck disable=SC2029 # $unit expands here on purpose
-ssh "$host" "systemctl --user reset-failed $unit 2>/dev/null; systemd-run --user --quiet --collect --unit=$unit \
+ssh "$host" "systemctl --user reset-failed $unit 2>/dev/null; pkill -x mfruit-settings; systemd-run --user --quiet --collect --unit=$unit \
 	--setenv=QT_LOGGING_RULES=mfruit.settings.debug=true mfruit-settings" 2>&1 | tee -a "$log"
 sleep 3
 # shellcheck disable=SC2029
@@ -115,6 +115,25 @@ else
 	exit 1
 fi
 ask "Is the Settings window open, with a list of pages in groups and a search field?" "the list shows"
+expect "window: " "it chose a size for the screen"
+ask "Is it a window in the middle of the screen, with the dock in sight under it? (On a small screen it fills it.)" \
+	"Settings opens as a window"
+
+say "== One window"
+wait_for_owner "On the Pi: press Super+D for the home screen, and open Settings from there."
+expect 'window: opened again, at ""' "opened again, it is the same Settings"
+ask "Did the same window come back?" "the window comes back from the home screen"
+ssh "$host" mfruit-settings about 2>&1 | tee -a "$log"
+sleep 1
+expect "showing about" "opened again at a page, it goes there"
+# shellcheck disable=SC2016 # expands on the Pi
+open=$(ssh "$host" 'pgrep -u "$(id -u)" -xc mfruit-settings' || true)
+if [ "$open" = 1 ]; then
+	say "PASS: there is one Settings"
+else
+	say "FAIL: $open Settings are running"
+fi
+wait_for_owner "On the Pi, press Escape: Settings goes back to its list."
 
 wait_for_owner "On the Pi, with the keyboard: type i2c, press Return, then press Escape."
 expect 'search "i2c": 1 found: raspberry-pi/i2c' "search finds I2C as it is typed"

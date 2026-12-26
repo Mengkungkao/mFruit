@@ -1,5 +1,6 @@
 #include "shellservice.h"
 #include "logging.h"
+#include "windows.h"
 
 #include <QCoreApplication>
 #include <QDBusConnection>
@@ -85,4 +86,12 @@ void ShellService::ToggleNotifications()
 {
     qCDebug(lcNotifications) << "notifications: toggle asked for on the session bus";
     Q_EMIT toggleNotificationsRequested();
+}
+
+bool ShellService::ShowApp(const QString &desktopId)
+{
+    const bool shown = Windows::instance()->activateApp(desktopId);
+    qCDebug(lcWindows).noquote() << "windows:" << desktopId << "asked to come forward:"
+                                 << (shown ? "it does" : "it has no window");
+    return shown;
 }

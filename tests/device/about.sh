@@ -124,7 +124,7 @@ case $((flags & 0xf)):$((flags >> 16 & 0xf)) in
 *) say "Throttling   Now, and why" ;;
 esac
 
-on_pi "systemctl --user stop $unit 2>/dev/null; systemctl --user reset-failed $unit 2>/dev/null
+on_pi "systemctl --user stop $unit 2>/dev/null; systemctl --user reset-failed $unit 2>/dev/null; pkill -x mfruit-settings
 	systemd-run --user --quiet --collect --unit=$unit \
 	--setenv=QT_LOGGING_RULES=mfruit.settings.debug=true mfruit-settings about" || true
 sleep 4

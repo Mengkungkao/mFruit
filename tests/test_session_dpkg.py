@@ -1731,6 +1731,123 @@ def test_settings_searches_and_slides_pages_in_and_out(session, shell):
         log.close()
 
 
+def test_settings_has_one_window_at_its_own_size(session, shell, app):
+    """Settings opens as a window in the middle of the screen, over an app
+    that is maximised. Opened again, it comes forward, at the page asked for:
+    from behind another app, and when every window was put away. There is
+    still one window. On a screen that becomes too small it fills it, and it
+    is a window again when there is room."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    log_path = OUT / "settings-window.log"
+    log = open(log_path, "w")
+    environment = {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                   "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime)}
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line, times=1):
+        assert wait_for(lambda: text().count(line) >= times, 15), (line, times, text()[-4000:])
+
+    def app_in_front():
+        """An app's window, or two: test_alt_tab's is of the same app."""
+        done = as_person(entry, runtime, display, "wlrctl", "toplevel", "focus", "app_id:org.qt-project.qml")
+        assert done.returncode == 0, done.stderr
+
+    def is_the_app(colour):
+        return close_to(colour, WINDOW_PROBE_COLOUR, 8) or close_to(colour, SECOND_PROBE_COLOUR, 8)
+
+    def wait_for_windows(settings, start):
+        """The shell's list of windows, once Settings is in it like this, and
+        no other window is Settings'."""
+        def last():
+            lists = re.findall(r"windows: (.*org\.qt-project\.qml.*)", since(shell_log, start))
+            found = [w for w in lists[-1].split(", ") if w.startswith("org.mfruitos.Settings")] if lists else []
+            # Put away with the keyboard on it, a window may still be active.
+            return [w.replace("(active) (minimised)", "(minimised)") for w in found]
+        assert wait_for(lambda: last() == [settings], 15), (settings, since(shell_log, start)[-4000:], text()[-2000:])
+
+    def sides(name):
+        """What shows beside the window, and just inside its left edge."""
+        time.sleep(1.5)
+        width, height, rows = grim(runtime, display, OUT / f"settings-window-{name}.png")
+        return rows[height // 2][width // 10], rows[height // 2][width // 2 - 760 // 2 + 10]
+
+    def is_a_window(name):
+        beside, inside = sides(name)
+        assert is_the_app(beside) and not is_the_app(inside), (name, beside, inside)
+
+    def open_again(*page):
+        """Settings, from the home screen or a terminal, while it is open."""
+        with open(OUT / "settings-window-again.log", "a") as again_log:
+            again = as_user(entry, runtime, ["mfruit-settings", *page], environment, again_log)
+            try:
+                assert again.wait(15) == 0, (OUT / "settings-window-again.log").read_text(errors="replace")[-2000:]
+            finally:
+                stop(again)
+
+    app_in_front()
+    mark = len(shell_log.read_text(errors="replace"))
+    process = as_user(entry, runtime, ["mfruit-settings"], environment, log)
+    try:
+        wait_for_line("mfruit.settings: window: 760 × 540 on a screen of 1280 × 720")
+        wait_for_windows("org.mfruitos.Settings (active)", mark)
+        is_a_window("first")
+
+        # Another app in front of it.
+        mark = len(shell_log.read_text(errors="replace"))
+        app_in_front()
+        wait_for_windows("org.mfruitos.Settings", mark)
+        assert is_the_app(sides("behind")[1])
+        mark = len(shell_log.read_text(errors="replace"))
+        open_again("about")
+        wait_for_line('mfruit.settings: window: opened again, at "about"')
+        wait_for_line("mfruit.settings: showing about")
+        wait_for_windows("org.mfruitos.Settings (active)", mark)
+        is_a_window("again")
+
+        # Every window out of the way, and opened from the home screen: it
+        # stays on its page.
+        mark = len(shell_log.read_text(errors="replace"))
+        press(session, "-M", "logo", "-k", "d", "-m", "logo")
+        wait_for_windows("org.mfruitos.Settings (minimised)", mark)
+        mark = len(shell_log.read_text(errors="replace"))
+        open_again()
+        wait_for_windows("org.mfruitos.Settings (active)", mark)
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-window-from-home.png")
+        assert "showing the list" not in text(), text()[-4000:]
+        # It has the keyboard: Escape leaves the page.
+        press(session, "-k", "Escape")
+        wait_for_line("mfruit.settings: showing the list")
+
+        # A screen too small for it, and back.
+        mark = len(shell_log.read_text(errors="replace"))
+        wlr_randr(session, "--output", "HEADLESS-1", "--scale", "1.25")
+        wait_for_line("mfruit.settings: window: fills a screen of 1024 × 576")
+        wait_for_windows("org.mfruitos.Settings (active) (maximised)", mark)
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-window-small-screen.png")
+        mark = len(shell_log.read_text(errors="replace"))
+        wlr_randr(session, "--output", "HEADLESS-1", "--scale", "1")
+        wait_for_line("mfruit.settings: window: 760 × 540 on a screen of 1280 × 720", 2)
+        wait_for_windows("org.mfruitos.Settings (active)", mark)
+        app_in_front()
+        open_again()
+        is_a_window("back")
+
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+    finally:
+        stop(process)
+        log.close()
+        wlr_randr(session, "--output", "HEADLESS-1", "--scale", "1")
+        # The app is every test's: in front, as it was.
+        app_in_front()
+        time.sleep(1)
+
+
 def test_settings_wifi_page(session, shell, status):
     """The Wi-Fi page against the stand-in NetworkManager: it shows the
     network joined (mFruitNet, the status bar's) and another in range, and

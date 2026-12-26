@@ -297,6 +297,21 @@ void Windows::closeWindow(int id)
     close(int(rowOf(id)));
 }
 
+bool Windows::activateApp(const QString &desktopId)
+{
+    int row = -1;
+    for (int i = 0; i < m_windows.size(); ++i) {
+        const ToplevelHandle *w = m_windows.at(i);
+        if (Apps::instance()->idForAppId(w->state().appId) == desktopId
+            && (row < 0 || w->recent() > m_windows.at(row)->recent()))
+            row = i;
+    }
+    if (row < 0)
+        return false;
+    activate(row);
+    return true;
+}
+
 QVariantList Windows::recent() const
 {
     QList<Recency> order;

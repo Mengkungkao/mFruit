@@ -34,6 +34,12 @@ FocusScope {
 
     onSlideChanged: finishIfGone()
     onOpacityChanged: finishIfGone()
+    // The window changed while the page slides out: it has another way to go,
+    // or it would stop short and stay.
+    onWidthChanged: {
+        if (leaving && !Theme.reduceMotion)
+            slide = width;
+    }
 
     Behavior on slide {
         enabled: page.animated && !page.dragging && !Theme.reduceMotion

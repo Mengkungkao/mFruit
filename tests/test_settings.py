@@ -101,7 +101,8 @@ def test_desktop_file_names_the_window():
 
 
 def test_tests_run_in_the_build():
-    for name, program in (("settings", "tst_settings"), ("wifilogic", "tst_wifilogic"), ("wifi", "tst_wifi"),
+    for name, program in (("settings", "tst_settings"), ("window", "tst_window"), ("onewindow", "tst_onewindow"),
+                          ("wifilogic", "tst_wifilogic"), ("wifi", "tst_wifi"),
                           ("bluetoothlogic", "tst_bluetoothlogic"), ("bluetooth", "tst_bluetooth"),
                           ("soundlogic", "tst_soundlogic"), ("sound", "tst_sound"),
                           ("displaylogic", "tst_displaylogic"), ("display", "tst_display"),
@@ -198,11 +199,13 @@ def test_package_builds_settings_with_cmake():
     session = re.search(r"mfruitos-session \(>= ([^)]+)\)", recommends).group(1)
     changelog = (REPO / "packages" / "mfruitos-session" / "debian" / "changelog").read_text()
     versions = re.findall(r"^mfruitos-session \(([^)]+)\)", changelog, re.M)
-    assert session in versions and versions.index(session) <= versions.index("0.10"), session
-    # The shell of 0.19 applies the look and writes the time as chosen,
+    # Its 0.11 leaves Settings a window.
+    assert session in versions and versions.index(session) <= versions.index("0.11"), session
+    # The shell of 0.20 applies the look, writes the time as chosen and brings
+    # the window forward,
     # mfruitos-desktop-theme 0.5 has the wallpapers and the themes for every
     # accent, and mfruitos-system 0.4 the clock, how the Pi starts and the firmware.
-    for package, version in (("mfruitos-shell", "0.19"), ("mfruitos-desktop-theme", "0.5"),
+    for package, version in (("mfruitos-shell", "0.20"), ("mfruitos-desktop-theme", "0.5"),
                              ("mfruitos-system", "0.4")):
         assert f"{package} (>= {version})" in recommends, package
         changelog = (REPO / "packages" / package / "debian" / "changelog").read_text()

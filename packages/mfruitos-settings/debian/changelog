@@ -7,6 +7,8 @@ mfruitos-settings (0.12) trixie; urgency=medium
   * It opens as a window in the middle of the screen, at a size for the
     screen, not maximised. On a screen too small for that it fills it. When
     the screen's size, scale or rotation changes, the window follows.
+  * A page left just before the window is made wider slides out all the way:
+    it stopped short, and stayed over the list.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Sat, 26 Dec 2026 14:32:48 +1100
 

@@ -98,6 +98,29 @@ Item {
             verify(wifi.activeFocus);
         }
 
+        // The window made wider, or narrower, while a page slides out: it goes
+        // all the same. It stayed, over the list.
+        function test_2_a_page_slides_out_of_a_window_that_changes_data() {
+            return [{ tag: "wider", width: 1024 }, { tag: "narrower", width: 500 }];
+        }
+
+        function test_2_a_page_slides_out_of_a_window_that_changes(data) {
+            mouseClick(row("page-about"));
+            settle();
+            view.navigator.back();
+            wait(60);
+            verify(!view.settled);
+            root.width = data.width;
+            settle();
+            tryVerify(() => findChild(view, "pageTitle") === null);
+            compare(view.rootPage.x, 0);
+            compare(view.rootPage.width, data.width);
+        }
+
+        function cleanup() {
+            root.width = 760;
+        }
+
         function test_3_search_and_enter_open_a_setting() {
             type("i2c");
             compare(view.search.query, "i2c");

@@ -40,7 +40,9 @@ and the first screen gets, over everything:
   a backlight), the volume, and Log Out, Restart and Shut Down;
 - **notifications**: the shell is the session's notification server, and
   shows them as banners under the status bar and in **Notification
-  Centre**, from the status bar's date and time or Super+N.
+  Centre**, from the status bar's date and time or Super+N;
+- **the password prompt**, when an app asks for something that needs an
+  administrator's password.
 
 | File | What |
 |---|---|
@@ -58,6 +60,7 @@ and the first screen gets, over everything:
 | `ControlCentre.qml`, `ControlCentrePanel.qml`, `ControlTile.qml` | Control Centre's window, its tiles and controls, and a tile for a value kept elsewhere (NetworkManager, BlueZ, GSettings) |
 | `Banners.qml`, `BannerCard.qml` | The banners' window, and a notification as a card with its actions (in Notification Centre too) |
 | `NotificationCentre.qml`, `NotificationList.qml` | Notification Centre's window, and its list |
+| `PasswordPrompt.qml`, `PasswordPanel.qml` | The password prompt's window, and the box on it |
 | `ShellBackdrop.qml` | The wallpaper, blurred once, for the materials of the bar, the dock and the panels |
 | `src/` | The `MFruit.Shell` QML module, in C++ (below); `icontile.*` makes app icons into tiles; `inputregion.*` (`InputRegion`) sets where a window takes the pointer |
 | `protocols/` | `wlr-foreign-toplevel-management-unstable-v1.xml`, from [wlr-protocols](https://gitlab.freedesktop.org/wlroots/wlr-protocols), under its own licence (HPND-sell-variant) |
@@ -65,7 +68,8 @@ and the first screen gets, over everything:
 | `tests/tst_home.cpp` | The C++ test of the home screen's layout (pages, folders, the saved file) and of search's matching |
 | `tests/tst_notifications.cpp` | The C++ test of the notification server: what it says it takes, banner times, replacing, closing and the reasons, actions, Do Not Disturb, pictures (off the bus: the session test sends from `notify-send`) |
 | `tests/tst_controls.cpp` | The C++ test of what Control Centre changes: Dark Mode in GSettings and labwc's `rc.xml`, the backlight it picks and the brightness it asks logind for, the switcher's order of windows; and of the on-screen keyboard: when it opens by itself, and which devices count as keyboards |
-| `tests/tst_qml.cpp`, `tests/qml/` | Qt Quick Test: the home screen, search, the switcher, Control Centre and Notification Centre, driven with taps, drags, the wheel and keys |
+| `tests/tst_password.cpp` | The C++ test of the password prompt: whose password, wrong and right ones, several requests at once, and polkit's agent called as polkit's library calls it, with a stand-in for its helper |
+| `tests/tst_qml.cpp`, `tests/qml/` | Qt Quick Test: the home screen, search, the switcher, Control Centre, Notification Centre and the password prompt, driven with taps, drags, the wheel and keys |
 | `shell.conf` | The dock's pinned apps, installed as `/etc/xdg/mfruitos/shell.conf` |
 | `home.json` | The home screen's starting folders, installed as `/etc/xdg/mfruitos/home.json` |
 | `mfruit-shell` | The launcher: Qt's `qml` tool on Wayland |
@@ -370,6 +374,40 @@ actions, bodies (plain text), pictures and persistence:
 `resident` and `transient` are honoured, and `NotificationClosed` and
 `ActionInvoked` are sent as the specification says.
 
+## The password prompt
+
+An app that wants something only an administrator may do asks polkit, and
+polkit asks the session's authentication agent: the shell. The screen under
+the status bar dims and a box in the middle says what the password is for, in
+the words of the polkit action, and whose password it wants: an
+administrator's, the person's own first if they are one, and with several a
+list to choose from. Return or Allow answers; a wrong password shakes the box
+and says so, and can be typed again; Cancel or Escape refuses, and a tap
+beside the box does nothing. Nothing else of the shell opens meanwhile. When
+two apps ask, one waits for the other; when the app that asked goes, so does
+the prompt.
+
+- **polkit checks the password, not the shell.** `PolkitAgent` registers with
+  polkit through its library (`libpolkit-agent-1`), which runs polkit's helper
+  as root, which asks PAM. The shell has no privileges. It never logs the
+  password, and overwrites the copy it sends; what Qt's text field held can
+  only be let go.
+- polkit keeps a right password for five minutes, for the same app and the same
+  kind of change, where the action says so (`auth_admin_keep`).
+- An administrator at the screen is seldom asked in Settings:
+  [`mfruitos-system`](../../platform/system/README.md)'s rule and Raspberry
+  Pi OS's let them. Other apps' actions ask them too.
+- Its layer-shell surface has the exclusive zone 0, so the compositor keeps it
+  clear of the status bar and the on-screen keyboard: the box is in the middle
+  of what is left, and leaves out its lock, then whose password it wants, when
+  that is little. The keyboard's button in the status bar stays in reach.
+- Fingerprints and security keys are not supported, and it does not say which
+  app asked: polkit cannot vouch for a name.
+
+One agent serves a session. The shell tries again a few times when there is
+one already, as when it was restarted; when polkit starts again it registers
+again. Without polkit it goes on without.
+
 ## MFruit.Shell
 
 | Type | What it gives QML | Where from |
@@ -389,6 +427,7 @@ actions, bodies (plain text), pictures and persistence:
 | `Appearance` | `dark`, `accent`, `wallpaper`, `ownPicture`; `setDark` | GNOME's `org.gnome.desktop.interface` and `org.gnome.desktop.background` in GSettings, watched for changes (`DesktopLook` in `desktop/common`, shared with Settings); names the theme for both in `gtk-theme` and in labwc's `rc.xml` |
 | `SessionControl` | `canLogOut`, `canReboot`, `canPowerOff`; `logOut`, `reboot`, `powerOff` | labwc (`$LABWC_PID`) and systemd-logind |
 | `Keyboard` | `available` (squeekboard is installed and its autostart file is there), `running`, `visible`; `toggle` | `sm.puri.OSK0` at `/sm/puri/OSK0` on the session bus (its owner watched, its `Visible` followed); the autostart folder, watched for changes; the keyboards connected, from udev and its events (`KeyboardDevices`); sets GNOME's `screen-keyboard-enabled` in GSettings |
+| `PasswordAgent` | `asking`, `request`, `message`, `people`, `person`, `question`, `answerVisible`, `checking`, `problem`; `answer`, `choose`, `cancel`; `wrong()` | polkit, whose authentication agent it is for the session (`PolkitAgent`, through `libpolkit-agent-1`) |
 | `Notifications` | The notifications, newest first, `count`, `unread`, `doNotDisturb`, and `banners`, the ones showing as banners; `dismiss`, `hideBanner`, `invoke`, `clear`, `markRead` | `org.freedesktop.Notifications` at `/org/freedesktop/Notifications` on the session bus |
 
 Nothing is polled. Each value follows the D-Bus `PropertiesChanged` signals
@@ -443,9 +482,10 @@ cmake --build build/shell && ctest --test-dir build/shell
 ```
 
 It needs Qt 6.8 (Base, Declarative with Quick Test, DBus, and Wayland with
-its scanner), libpulse and GLib's GIO. `ctest` runs `tst_apps`, `tst_home`,
-`tst_notifications`, `tst_controls`, the Qt Quick tests (offscreen, with
-the software renderer) and `qmllint` on every QML file, failing on any
+its scanner), libpulse, GLib's GIO and polkit's agent library
+(`libpolkit-agent-1-dev`). `ctest` runs `tst_apps`, `tst_home`,
+`tst_notifications`, `tst_controls`, `tst_password`, the Qt Quick tests
+(offscreen, with the software renderer) and `qmllint` on every QML file, failing on any
 warning. The layer-shell module ships no type information, so
 `ShellWindow.qml` alone is linted without the checks that need it.
 

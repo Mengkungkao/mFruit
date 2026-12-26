@@ -71,7 +71,9 @@ void SessionControl::ask(const QString &method, bool *answer)
 void SessionControl::call(const QString &method)
 {
     QDBusMessage message = QDBusMessage::createMethodCall(service, path, manager, method);
-    message << false; // not interactive: there is no polkit agent to ask
+    // Not interactive: an app that blocks this, such as one installing
+    // updates, is not to be overruled with a password here.
+    message << false;
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, method] {
         watcher->deleteLater();

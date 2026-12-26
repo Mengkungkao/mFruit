@@ -6,6 +6,7 @@ Build-Depends: debhelper-compat (= 13),
                cmake,
                gsettings-desktop-schemas,
                libglib2.0-dev,
+               libpolkit-agent-1-dev,
                libpulse-dev,
                libudev-dev,
                libwayland-dev,
@@ -42,6 +43,7 @@ Depends: mfruitos-theme (>= 0.12),
 Recommends: gsettings-desktop-schemas,
             mfruitos-desktop-theme,
             pipewire-pulse,
+            polkitd,
             upower,
             wireplumber
 Suggests: libnotify-bin
@@ -51,7 +53,8 @@ Description: mFruit OS shell
  The parts of the mFruit OS desktop that are not apps, drawn in QML with the
  MFruit design tokens: on every screen the desktop background, a status bar
  along the top and a dock along the bottom; the home screen; search for
- apps; the app switcher; Control Centre; and notifications.
+ apps; the app switcher; Control Centre; notifications; and the prompt for
+ an administrator's password.
  .
  The status bar shows the time, Wi-Fi or a wired network (NetworkManager),
  Bluetooth (BlueZ), the volume (PipeWire or PulseAudio) and the battery and
@@ -72,6 +75,10 @@ Description: mFruit OS shell
  shell is the session's notification server (org.freedesktop.Notifications):
  banners, and Notification Centre with the ones that came. notify-send, in
  libnotify-bin, sends one from a terminal.
+ .
+ It is the session's polkit authentication agent: when an app asks for
+ something only an administrator may do, a prompt over everything asks for
+ an administrator's password, which polkit checks.
  .
  It draws them as layer-shell surfaces (wlr-layer-shell, through
  LayerShellQt), so the compositor keeps them in their own layers, never

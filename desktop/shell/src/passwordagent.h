@@ -85,7 +85,8 @@ class PasswordAgent : public QObject
     Q_PROPERTY(QString problem READ problem NOTIFY changed)
 
 public:
-    explicit PasswordAgent(QObject *parent = nullptr);
+    // No default for the parent: Qt would make QML's with this, not create().
+    explicit PasswordAgent(QObject *parent);
     ~PasswordAgent() override;
     // For QML: the one that polkit asks (polkitagent.cpp).
     static PasswordAgent *create(QQmlEngine *, QJSEngine *);

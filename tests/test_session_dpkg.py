@@ -2558,17 +2558,20 @@ def test_settings_datetime_page(session, shell, status, system_service):
         time.sleep(0.7)
         press(session, "-k", "Tab")
         press(session, "-k", "Tab")
+        # The time it is when the picker opens, which is between these two:
+        # the hour may turn meanwhile.
+        asked = [datetime.now(ZoneInfo("Asia/Kolkata"))]
         press(session, "-k", "Return")
         time.sleep(1)
+        asked.append(datetime.now(ZoneInfo("Asia/Kolkata")))
         press(session, "-k", "Up")
         time.sleep(0.5)
         grim(runtime, display, OUT / "settings-datetime-time.png")
-        asked = datetime.now(ZoneInfo("Asia/Kolkata"))
         press(session, "-k", "Return")
         wait_for_line("mfruit.settings: system: set the clock")
         assert timedated()[-1]["method"] == "SetTime", timedated()
         by_hand = datetime.fromtimestamp(timedated()[-1]["arguments"][0] / 1e6, ZoneInfo("Asia/Kolkata"))
-        assert by_hand.hour == (asked.hour + 1) % 24 and by_hand.date() == asked.date(), (asked, by_hand)
+        assert any(by_hand.hour == (now.hour + 1) % 24 and by_hand.date() == now.date() for now in asked), (asked, by_hand)
         time.sleep(0.5)
         grim(runtime, display, OUT / "settings-datetime-by-hand.png")
 

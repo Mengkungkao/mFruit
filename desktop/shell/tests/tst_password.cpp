@@ -8,6 +8,7 @@
 #include "passwordagent.h"
 #include "polkitagent.h"
 
+#include <QQmlEngine>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -89,6 +90,8 @@ private Q_SLOTS:
     void listenerNamesPeople();
     void listenerWithNobodyToAsk();
 
+    void qmlsAgentWorksForPolkit();
+
 private:
     // What polkit's library was told, once it was.
     struct Outcome {
@@ -134,7 +137,7 @@ private:
 
 void TestPassword::nobodyAsks()
 {
-    PasswordAgent agent;
+    PasswordAgent agent(nullptr);
     QVERIFY(!agent.asking());
     QCOMPARE(agent.message(), QString());
     QVERIFY(agent.people().isEmpty());
@@ -148,7 +151,7 @@ void TestPassword::nobodyAsks()
 
 void TestPassword::rightPassword()
 {
-    PasswordAgent agent;
+    PasswordAgent agent(nullptr);
     QSignalSpy changed(&agent, &PasswordAgent::changed);
     QList<int> done;
     agent.begin(request(u"To change it."_s, &done));
@@ -178,7 +181,7 @@ void TestPassword::rightPassword()
 
 void TestPassword::wrongPassword()
 {
-    PasswordAgent agent;
+    PasswordAgent agent(nullptr);
     QSignalSpy wrong(&agent, &PasswordAgent::wrong);
     QList<int> done;
     agent.begin(request(u"To change it."_s, &done));
@@ -201,7 +204,7 @@ void TestPassword::wrongPassword()
 
 void TestPassword::cancelled()
 {
-    PasswordAgent agent;
+    PasswordAgent agent(nullptr);
     QList<int> done;
     agent.begin(request(u"One."_s, &done));
     agent.cancel();
@@ -222,7 +225,7 @@ void TestPassword::cancelled()
 
 void TestPassword::anotherPerson()
 {
-    PasswordAgent agent;
+    PasswordAgent agent(nullptr);
     QList<int> done;
     agent.begin(request(u"To change it."_s, &done, {4000001, 4000002}));
     QCOMPARE(agent.person(), 0);
@@ -252,7 +255,7 @@ void TestPassword::anotherPerson()
 
 void TestPassword::themselvesFirst()
 {
-    PasswordAgent agent;
+    PasswordAgent agent(nullptr);
     QList<int> done;
     agent.begin(request(u"To change it."_s, &done, {4000001, getuid(), 4000002}));
     QCOMPARE(agent.person(), 1);
@@ -262,7 +265,7 @@ void TestPassword::themselvesFirst()
 
 void TestPassword::oneAfterTheOther()
 {
-    PasswordAgent agent;
+    PasswordAgent agent(nullptr);
     QList<int> first, second;
     QCOMPARE(agent.request(), 0);
     const int one = agent.begin(request(u"One."_s, &first, {4000001, 4000002}));
@@ -291,7 +294,7 @@ void TestPassword::oneAfterTheOther()
 
 void TestPassword::withdrawn()
 {
-    PasswordAgent agent;
+    PasswordAgent agent(nullptr);
     QList<int> first, second, third;
     const int one = agent.begin(request(u"One."_s, &first));
     const int two = agent.begin(request(u"Two."_s, &second));
@@ -313,7 +316,7 @@ void TestPassword::withdrawn()
 void TestPassword::typedBeforeAsked()
 {
     FakeCheck::asksAtOnce = false;
-    PasswordAgent agent;
+    PasswordAgent agent(nullptr);
     QList<int> done;
     agent.begin(request(u"To change it."_s, &done));
     agent.answer(u"quick"_s);
@@ -331,7 +334,7 @@ void TestPassword::cannotCheck()
     // polkit's helper is not there, or cannot run: it ends at once. It must
     // not be started again and again.
     FakeCheck::cannot = true;
-    PasswordAgent agent;
+    PasswordAgent agent(nullptr);
     QSignalSpy wrong(&agent, &PasswordAgent::wrong);
     QList<int> done;
     agent.begin(request(u"To change it."_s, &done));
@@ -356,7 +359,7 @@ void TestPassword::cannotCheck()
 void TestPassword::anotherQuestion()
 {
     // PAM may ask for more than a password: a code from a phone, say.
-    PasswordAgent agent;
+    PasswordAgent agent(nullptr);
     QList<int> done;
     agent.begin(request(u"To change it."_s, &done));
     FakeCheck *check = FakeCheck::all.first();
@@ -378,7 +381,7 @@ void TestPassword::anotherQuestion()
 
 void TestPassword::whatTheCheckSays()
 {
-    PasswordAgent agent;
+    PasswordAgent agent(nullptr);
     QList<int> done;
     agent.begin(request(u"To change it."_s, &done));
     agent.answer(u"right"_s);
@@ -390,7 +393,7 @@ void TestPassword::whatTheCheckSays()
 
 void TestPassword::onlyOneAnswerAtATime()
 {
-    PasswordAgent agent;
+    PasswordAgent agent(nullptr);
     QList<int> done;
     agent.begin(request(u"To change it."_s, &done));
     agent.answer(u"one"_s);
@@ -421,7 +424,7 @@ void TestPassword::initials()
 
 void TestPassword::listenerAllows()
 {
-    PasswordAgent agent;
+    PasswordAgent agent(nullptr);
     QByteArray cookie;
     PolkitAgent polkit(&agent, [&cookie](uint uid, const QByteArray &c) {
         cookie = c;
@@ -440,7 +443,7 @@ void TestPassword::listenerAllows()
 
 void TestPassword::listenerCancelled()
 {
-    PasswordAgent agent;
+    PasswordAgent agent(nullptr);
     PolkitAgent polkit(&agent, [](uint uid, const QByteArray &) { return new FakeCheck(uid); });
     Outcome outcome;
     initiate(polkit, {getuid()}, nullptr, &outcome);
@@ -453,7 +456,7 @@ void TestPassword::listenerCancelled()
 
 void TestPassword::listenerWithdrawn()
 {
-    PasswordAgent agent;
+    PasswordAgent agent(nullptr);
     PolkitAgent polkit(&agent, [](uint uid, const QByteArray &) { return new FakeCheck(uid); });
     GCancellable *cancellable = g_cancellable_new();
     Outcome outcome;
@@ -474,7 +477,7 @@ void TestPassword::listenerNamesPeople()
 {
     const passwd *me = getpwuid(getuid());
     QVERIFY(me);
-    PasswordAgent agent;
+    PasswordAgent agent(nullptr);
     PolkitAgent polkit(&agent, [](uint uid, const QByteArray &) { return new FakeCheck(uid); });
     Outcome outcome;
     // One that is not a user of this computer is left out.
@@ -490,7 +493,7 @@ void TestPassword::listenerNamesPeople()
 
 void TestPassword::listenerWithNobodyToAsk()
 {
-    PasswordAgent agent;
+    PasswordAgent agent(nullptr);
     PolkitAgent polkit(&agent, [](uint uid, const QByteArray &) { return new FakeCheck(uid); });
     Outcome outcome;
     initiate(polkit, {4000000001u}, nullptr, &outcome);
@@ -499,6 +502,19 @@ void TestPassword::listenerWithNobodyToAsk()
     QVERIFY(!outcome.allowed);
     // Not put away by anyone: the app is to say that it was refused.
     QVERIFY(!outcome.cancelled);
+}
+
+// The one that QML gets is polkit's agent: Qt makes it with create(), which
+// it passes over for a type that it can construct itself.
+void TestPassword::qmlsAgentWorksForPolkit()
+{
+    // Nothing answers there: it must not register with this computer's polkit.
+    qputenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent/mfruit-shell-test-bus");
+    qmlRegisterTypesAndRevisions<PasswordAgent>("PasswordTest", 1);
+    QQmlEngine engine;
+    auto *agent = engine.singletonInstance<PasswordAgent *>("PasswordTest", "PasswordAgent");
+    QVERIFY(agent);
+    QVERIFY(agent->findChild<PolkitAgent *>());
 }
 
 QTEST_GUILESS_MAIN(TestPassword)

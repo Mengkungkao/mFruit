@@ -259,7 +259,7 @@ void PolkitAgent::failed(const QString &why)
 
 PasswordAgent *PasswordAgent::create(QQmlEngine *, QJSEngine *)
 {
-    auto *agent = new PasswordAgent;
+    auto *agent = new PasswordAgent(nullptr);
     (new PolkitAgent(agent, {}, agent))->start();
     return agent;
 }

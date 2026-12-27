@@ -100,7 +100,14 @@ ok "second boot: mfruitos-firstboot skipped, the timer still on"
 # turns it on. What may, as Raspberry Pi OS has it: avahi-daemon, which
 # answers for <hostname>.local, and a DHCP client waiting for the router's
 # answer. SSH is off until Imager's settings or raspi-config turn it on.
-in_box systemctl is-system-running --wait >/dev/null 2>&1 || true
+# Wait for the boot to finish, but not for ever: in a container a job can
+# wait for a device that never comes. The jobs still waiting are listed.
+in_box timeout 90 systemctl is-system-running --wait >/dev/null 2>&1 || true
+state=$(in_box systemctl is-system-running 2>/dev/null || true)
+echo "check-image: system state after the second boot: $state"
+if [ "$state" = starting ] || [ "$state" = initializing ]; then
+	in_box systemctl list-jobs --no-pager 2>&1 | sed 's/^/  /' || true
+fi
 in_box ss -Htulnp >"$work/listening" || fail "ss could not list the sockets"
 echo "check-image: listening sockets:"
 sed 's/^/  /' "$work/listening"

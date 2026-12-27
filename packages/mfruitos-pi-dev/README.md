@@ -2,7 +2,8 @@
 
 The tools Raspberry Pi's Python tutorials use, and four examples from those
 tutorials. It is a metapackage: apart from the examples, it only depends on
-other packages.
+other packages, and recommends Thonny, so that Thonny can be removed, as in
+the Store, and the rest stays.
 
 ## What it installs
 
@@ -31,7 +32,7 @@ download and 1.1 GB on disk, estimated from the archive indexes of
 2026-12-18. Most of it is what Thonny and Picamera2 recommend: Qt 5 and
 OpenGL for Picamera2's preview window, and checkers and dialogs for Thonny.
 Without recommended packages, `sudo apt install --no-install-recommends
-mfruitos-pi-dev`, it is about 260 packages, 160 MB and 620 MB.
+mfruitos-pi-dev thonny`, it is about 260 packages, 160 MB and 620 MB.
 
 Raspberry Pi OS with a desktop has all of these except `python3-bme280`.
 

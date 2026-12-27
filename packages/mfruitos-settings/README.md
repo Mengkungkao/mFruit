@@ -33,8 +33,8 @@ lists of Wi-Fi countries and time zones, on `qt6-svg-plugins` to show the wallpa
 on the Qt Quick modules and Wayland platform it uses. It recommends
 `network-manager`, which the Wi-Fi page drives, and `mfruitos-system`, which
 sets the Wi-Fi country, the time zone, the clock, the Raspberry Pi's
-interfaces, how it starts and its name, and asks the firmware about power and
-heat (0.4), `mfruitos-greeter` 0.6, which logs in
+interfaces, how it starts and its name, asks the firmware about power and
+heat, and lets an administrator install updates without a password (0.6), `mfruitos-greeter` 0.6, which logs in
 automatically, `bluez`, which the Bluetooth page drives, `packagekit`, which
 finds and installs updates, and `pipewire-pulse`, which the Sound page talks
 to; without them the pages say what is missing. It recommends `mfruitos-session` 0.10 as well, whose

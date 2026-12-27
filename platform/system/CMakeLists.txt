@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 # The version is the package's (debian/changelog); tests/test_system.py
 # checks that they agree.
-project(mfruitos-system VERSION 0.5 LANGUAGES C)
+project(mfruitos-system VERSION 0.6 LANGUAGES C)
 
 include(GNUInstallDirs)
 find_package(PkgConfig REQUIRED)
@@ -55,7 +55,8 @@ install(FILES org.mfruitos.System1.service DESTINATION ${CMAKE_INSTALL_DATADIR}/
 install(FILES org.mfruitos.System1.conf DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/system.d)
 install(FILES mfruitos-system.service DESTINATION lib/systemd/system)
 install(FILES org.mfruitos.system1.policy DESTINATION ${CMAKE_INSTALL_DATADIR}/polkit-1/actions)
-install(FILES org.mfruitos.system1.rules DESTINATION ${CMAKE_INSTALL_DATADIR}/polkit-1/rules.d)
+install(FILES org.mfruitos.system1.rules org.mfruitos.packages.rules
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/polkit-1/rules.d)
 
 option(BUILD_TESTING "Build the unit tests" ON)
 if(BUILD_TESTING)

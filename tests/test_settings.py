@@ -209,9 +209,10 @@ def test_package_builds_settings_with_cmake():
     # The shell of 0.20 applies the look, writes the time as chosen and brings
     # the window forward,
     # mfruitos-desktop-theme 0.5 has the wallpapers and the themes for every
-    # accent, and mfruitos-system 0.4 the clock, how the Pi starts and the firmware.
+    # accent, and mfruitos-system 0.6 the clock, how the Pi starts, the firmware
+    # and who may install updates.
     for package, version in (("mfruitos-shell", "0.20"), ("mfruitos-desktop-theme", "0.5"),
-                             ("mfruitos-system", "0.4")):
+                             ("mfruitos-system", "0.6")):
         assert f"{package} (>= {version})" in recommends, package
         changelog = (REPO / "packages" / package / "debian" / "changelog").read_text()
         assert f"{package} ({version})" in changelog, package
@@ -424,7 +425,7 @@ def test_about_reads_files_and_asks_the_system_service():
         assert path in sources, path
     assert "/dev/" not in sources
     recommends = (REPO / "packages" / "mfruitos-settings" / "debian" / "control").read_text().split("Recommends:")[1]
-    assert "mfruitos-system (>= 0.4)," in recommends
+    assert "mfruitos-system (>= 0.6)," in recommends
 
 
 def test_every_page_works():

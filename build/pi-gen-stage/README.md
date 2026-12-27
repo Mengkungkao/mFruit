@@ -8,7 +8,7 @@ The mFruit OS image is built by Raspberry Pi's
 |---|---|
 | `prerun.sh` | Starts the stage from stage2's root file system |
 | `00-mfruitos-archive/` | Adds the mFruit OS archive to APT as [docs/convert.md](../../docs/convert.md) does, then runs `apt-get update` |
-| `01-mfruitos-packages/00-packages-nr` | Installs `mfruitos-minimal`, `-archive`, `-boot-config`, `-plymouth-theme`, `-pi-dev` and `-firstboot` from the archive, without their recommended packages (see below) |
+| `01-mfruitos-packages/00-packages-nr` | Installs `mfruitos-minimal`, `-archive`, `-boot-config`, `-plymouth-theme`, `-pi-dev` and `-firstboot` from the archive, and Thonny, without their recommended packages (see below) |
 | `EXPORT_IMAGE` | Makes this stage the one that exports the image |
 | [`../pi-gen-config`](../pi-gen-config) | pi-gen's config: `IMG_NAME=mfruitos`, `TARGET_HOSTNAME=mfruit`, the stage list, xz compression |
 | [`../image.sh`](../image.sh) | Runs the build |
@@ -30,9 +30,10 @@ Raspberry Pi Imager writes every byte of the unpacked image to the card and
 then reads it all back, so the image is kept small:
 
 - **No recommended packages.** pi-gen installs a `-nr` list with
-  `--no-install-recommends`. What `mfruitos-pi-dev` would recommend is mostly
-  Qt 5 and OpenGL for Picamera2's preview window and dialogs for Thonny, all
-  of which need a desktop; without them the root file system holds about
+  `--no-install-recommends`. What the packages of `mfruitos-pi-dev` recommend
+  is mostly Qt 5 and OpenGL for Picamera2's preview window and dialogs for
+  Thonny, all of which need a desktop (Thonny itself, which `mfruitos-pi-dev`
+  recommends, is on the list by name); without them the root file system holds about
   500 MB less. Nothing in the examples uses them, and `sudo apt install
   <package>` adds any of them later.
 - **Less free space.** pi-gen leaves 20% of the root file system's size plus

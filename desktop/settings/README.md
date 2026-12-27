@@ -207,8 +207,8 @@ mfruit-settings --list             # what can be opened (no screen needed)
     something is removed. **Stop** is there while it downloads. It goes on
     when Settings is closed, and is picked up again.
   - PackageKit does it, with apt: only signed packages, and configuration
-    files that were changed here are kept. Its own rules let the person at the
-    screen install updates without a password.
+    files that were changed here are kept. An administrator at the screen
+    needs no password for it, by a polkit rule of `mfruitos-system` (0.6).
   - After an update of the kernel, the firmware or the desktop, the bar with
     **Restart Now** comes up.
   - The list of pages shows how many updates the daily check of

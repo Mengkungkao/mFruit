@@ -1,3 +1,11 @@
+mfruitos-system (0.6) trixie; urgency=medium
+
+  * An administrator at the screen installs, updates and removes signed
+    packages through PackageKit without a password (a polkit rule), in the
+    Store and in Settings' Software Update, whose Update Now was refused.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 27 Dec 2026 18:40:00 +1100
+
 mfruitos-system (0.5) trixie; urgency=medium
 
   * A password prompt the person puts away is no longer a refusal: the call

@@ -22,8 +22,8 @@ Depends: git,
          python3-smbus2,
          python3-venv,
          rpicam-apps-core,
-         thonny,
          ${misc:Depends}
+Recommends: thonny
 Description: Raspberry Pi programming tools and examples for mFruit OS
  Installs what Raspberry Pi's Python tutorials use: GPIO Zero with lgpio for
  the GPIO pins, Picamera2, the libcamera tools and rpicam-apps for the

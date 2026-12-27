@@ -93,9 +93,11 @@ picam2.stop()
 # the tutorials use, and mfruit-venv (task 5).
 DEPENDS = {
     "python3", "python3-venv", "python3-gpiozero", "python3-lgpio",
-    "python3-picamera2", "libcamera-tools", "i2c-tools", "git", "thonny",
+    "python3-picamera2", "libcamera-tools", "i2c-tools", "git",
     "python3-smbus2", "python3-bme280", "rpicam-apps-core", "mfruitos-venv",
 }
+# With a desktop, and so that it can be removed without the rest.
+RECOMMENDS = {"thonny"}
 
 
 def control_field(name):
@@ -120,6 +122,7 @@ def code_of(example):
 
 def test_depends_on_the_programming_stack():
     assert set(depends()) == DEPENDS | {"${misc:Depends}"}
+    assert {name.strip() for name in control_field("Recommends").split(",")} == RECOMMENDS
 
 
 def test_depends_without_versions_or_alternatives():

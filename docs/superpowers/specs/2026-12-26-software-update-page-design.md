@@ -54,9 +54,10 @@ To Be Removed
   updates (`GetUpdates`), then for a simulated installation
   (`UpdatePackages`, simulate), so the page shows exactly what **Update Now**
   does. It installs with "only trusted": nothing unsigned.
-- PackageKit's own polkit rules let the person at the screen install updates
-  from the archives already set up, with no password.
-  Someone logged in over SSH may not.
+- An administrator at the screen installs updates from the archives already
+  set up with no password; someone logged in over SSH may not. (Corrected on
+  2026-12-27: PackageKit's own polkit rules, which this trusted to do so, ask
+  for a password; the rule in `mfruitos-system` 0.6 does not.)
 - A configuration file that was changed on this computer is kept.
 - PackageKit says that a restart is needed only when `/run/reboot-required`
   was made, which Debian's kernel packages do not do by themselves. So

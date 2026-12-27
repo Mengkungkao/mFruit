@@ -6,11 +6,12 @@
 #
 # First boot: the service runs and succeeds before logins are allowed, the
 # update check timer is on and waiting, the welcome mark is there. Second
-# boot: the service does not run again and nothing changes. check-image.sh
-# runs it. A container has no Raspberry Pi hardware and no boot partition
-# (its line in fstab is left out), so Raspberry Pi's own first-boot setup
-# only partly runs here: that the
-# image reaches a login with and without Imager's settings is the device test.
+# boot: the service does not run again and nothing changes; nothing listens on
+# the network but avahi-daemon and a DHCP client. check-image.sh runs it. A
+# container has no Raspberry Pi hardware and no boot partition (its line in
+# fstab is left out), so Raspberry Pi's own first-boot setup only partly runs
+# here: that the image reaches a login with and without Imager's settings is
+# the device test.
 set -eu
 
 tag=${1:?usage: first-boot.sh <docker image>}
@@ -94,3 +95,19 @@ wait_for mfruitos-firstboot.service
 wait_for mfruitos-update-check.timer
 [ "$(prop mfruitos-update-check.timer ActiveState)" = active ] || fail "second boot: timer not active"
 ok "second boot: mfruitos-firstboot skipped, the timer still on"
+
+# docs/security/rules.md: nothing listens on the network unless the person
+# turns it on. What may, as Raspberry Pi OS has it: avahi-daemon, which
+# answers for <hostname>.local, and a DHCP client waiting for the router's
+# answer. SSH is off until Imager's settings or raspi-config turn it on.
+in_box systemctl is-system-running --wait >/dev/null 2>&1 || true
+in_box ss -Htulnp >"$work/listening" || fail "ss could not list the sockets"
+echo "check-image: listening sockets:"
+sed 's/^/  /' "$work/listening"
+unexpected=$(awk '
+	$5 ~ /^(127\.|\[::1\]|\[::ffff:127\.)/ || $5 ~ /%lo:/ { next }
+	/users:\(\("avahi-daemon"/ { next }
+	$5 ~ /:(68|546)$/ && /users:\(\("(NetworkManager|dhclient|dhcpcd)"/ { next }
+	{ print }' "$work/listening")
+[ -z "$unexpected" ] || fail "listening on the network: $unexpected"
+ok "nothing listens on the network but avahi-daemon and the DHCP client"

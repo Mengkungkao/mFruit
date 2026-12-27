@@ -1,0 +1,32 @@
+# What may break a security rule of docs/AGENTS.md, and why. Each line:
+#
+#   <name> <rule> <why>
+#
+# <name> is a unit file's name, <unit>.d/<file> for a drop-in, a D-Bus file's
+# name, or a path in the repository for code. <rule> is sandbox, network or
+# polkit (docs/security/rules.md). build/security/check-package.py and
+# tests/test_security_rules.py read this file; the test fails on a line that
+# names nothing in the repository.
+#
+# A new line needs the owner's OK in the pull request that adds it.
+
+# Services from before the rules (2026-12-27). Each runs as root with no
+# sandbox and may reach the network. None of them listens on it. Sandboxing
+# them is a task of its own.
+mfruitos-firstboot.service        sandbox  from before the rules: the first-boot setup, as root
+mfruitos-firstboot.service        network  from before the rules; listens on nothing
+mfruitos-power-check.service      sandbox  from before the rules: reads the firmware's power state with vcgencmd
+mfruitos-power-check.service      network  from before the rules; listens on nothing
+mfruitos-cloud-init-done.service  sandbox  from before the rules: turns cloud-init off in /etc/cloud
+mfruitos-cloud-init-done.service  network  from before the rules; listens on nothing
+mfruitos-boot-to-desktop.service  sandbox  from before the rules: makes the login screen systemd's default target
+mfruitos-boot-to-desktop.service  network  from before the rules; listens on nothing
+mfruitos-update-check.service     sandbox  from before the rules: runs apt-get update, as root
+mfruitos-update-check.service     network  from before the rules: downloads the package lists; listens on nothing
+mfruitos-system.service           sandbox  from before the rules: changes the computer's settings with raspi-config, behind polkit
+mfruitos-system.service           network  from before the rules; listens on nothing
+
+# Drop-ins that run mFruit OS commands inside Debian's own services, which
+# need root for what they do.
+greetd.service.d/mfruitos-greeter.conf         sandbox  greetd logs people in, as root; start-greetd adds automatic login and becomes greetd
+plymouth-quit.service.d/mfruitos-greeter.conf  sandbox  plymouth-quit tells the boot splash to go, as root; the command keeps its last picture

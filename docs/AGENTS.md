@@ -33,6 +33,21 @@ systemd | GitHub Actions arm64 | APT updates only until 1.0.
 - Keep the existing Whisplay code under mfruitos/ working; do not move it.
 - Publish the source package for every binary package.
 
+## Security rules for new code (docs/security/rules.md)
+- Every new service runs as a normal user (a systemd user unit, `User=`,
+  `DynamicUser=yes`) or in systemd's sandbox: `NoNewPrivileges=yes`,
+  `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`, and
+  `ReadWritePaths=` for only what it must change.
+- Every privileged D-Bus method (on the system bus, changing something) asks
+  polkit, names its actions in an `org.mfruitos.Polkit.Action` annotation in
+  its interface file, and has a test in which polkit says no, the call is
+  refused and nothing changes.
+- No service listens on the network unless the user turns it on: system
+  units have `PrivateNetwork=yes` or `SocketBindDeny=any`, and a server or a
+  network socket unit starts only once the user turns it on.
+- CI checks these. A new line in `build/security/exceptions.txt` needs the
+  owner's OK.
+
 ## Layout
 packages/<name>/debian/  one Debian source package per folder
 build/pi-gen-stage/      the mFruit OS pi-gen stage

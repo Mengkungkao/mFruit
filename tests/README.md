@@ -107,7 +107,12 @@ setting read and changed, checked before polkit is asked, the polkit action
 for each, what `raspi-config` was run with and as whom, `RestartNeeded`
 across a restart of the service, one change at a time, restart and shut
 down through logind, a `raspi-config` that fails, is missing or hangs, idle
-exit, and introspection matching the interface files. It also checks the
+exit, and introspection matching the interface files. Every method is
+called with polkit saying no to everything, as the `org.mfruitos.Polkit.Action`
+annotations of the interface files say it must answer: refused after asking
+for one of its actions, with nothing changed, or, for a method that only
+reads, without asking polkit ([docs/security/rules.md](../docs/security/rules.md)).
+It also checks the
 D-Bus, systemd and polkit files, and runs the polkit rule in Node.js when
 Node.js is there. `MFRUITOS_SYSTEM_BUILD=<folder>` tests a build made
 elsewhere, such as one with sanitizers.
@@ -301,7 +306,8 @@ system twice with systemd in a privileged container: at the first boot
 the update timer and leaves the welcome, and the power check is skipped for
 want of `/dev/vcio`; at the second it does not run again. Raspberry Pi's own
 first boot needs the hardware and the boot partition, so it only partly runs
-there. The **Image** workflow runs all of this after each build.
+there. After the second boot nothing may listen on the network but `avahi-daemon` and a DHCP client.
+The **Image** workflow runs all of this after each build.
 
 `device/gallery.sh <user>@<address> [<.deb>]` runs the Gallery on a Raspberry
 Pi's screen, on the user's Wayland desktop or, with none, full screen: it
@@ -325,3 +331,18 @@ push protection, the owner as the `archive` environment's reviewer, Actions
 pinned to a commit and the latest GitHub Pages build. With `--push` it also
 pushes an empty commit straight to `main`, which GitHub must refuse; it tries
 only when `main` has a pull request rule. It needs `gh` logged in as the owner.
+
+`test_security_rules.py` checks the security rules of
+[docs/AGENTS.md](../docs/AGENTS.md) ([docs/security/rules.md](../docs/security/rules.md)).
+It runs `build/security/check-package.py`, which `build/package.sh` runs on
+every package it builds, on units and packages made up for the test: a root
+service without systemd's sandbox, a service systemd does not keep off the
+network, a drop-in with a command of its own, a network socket enabled at
+install and a D-Bus system service started as root fail; a service with its
+own user or the sandbox, user units and local sockets pass. For each service
+a D-Bus policy file lets own a name on the system bus, every method of its
+interfaces names its polkit actions in an annotation, each action is in a
+polkit policy file and in the service's code, and a test reads the
+annotations. The product code is searched for what opens a network socket.
+Every line of `build/security/exceptions.txt` must name something in the
+repository.

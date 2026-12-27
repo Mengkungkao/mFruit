@@ -230,7 +230,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `pages.json` | The pages, in their groups, and the settings on each: IDs, names, glyphs, colours, summaries and the keywords search uses |
 | `src/main.cpp` | The program: its command line, the window |
 | `src/catalog.*` | `Catalog`: reads and checks `pages.json` |
-| `src/search.*` | `SettingsSearch` (a list model) and the matching and ranking |
+| `src/search.*` | `SettingsSearch` (a list model) and the matching and ranking; how text is compared is `../common/searchtext.*`, shared with the Store |
 | `src/navigator.*` | `Navigator`: which pages are open, the last on top; the view follows its signals |
 | `src/logging.*` | The log category `mfruit.settings` |
 | `src/wifi.*` | `Wifi`: Wi-Fi from NetworkManager on the system bus, and `WifiNetworks`, the networks in range as a list model |
@@ -256,7 +256,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `src/computerlogic.*` | What About makes of them: the memory as it is sold, the firmware's flags in words, what a name may be |
 | `../common/packagekit.*`, `../common/packagelogic.*` | `PackageKitTransaction`: one question to PackageKit or one installation, on the system bus, which waits while something else has apt's lock; and what PackageKit's numbers and errors mean. Shared with the Store, as are the next two rows |
 | `../common/onewindow.*` | `OneWindow`: the app opened again shows the window there is |
-| `../common/qml/` | `StackPage`: a page of the stack, with its slide, the dimming under the page above and the fade under Reduce Motion; `NavigationBar`: the bar with the back button and the title; `ProgressRow`: a row with a bar, or a spinner while how far it is is not known; `InfoRow`: a row that only tells something |
+| `../common/qml/` | `StackPage`: a page of the stack, with its slide, the dimming under the page above and the fade under Reduce Motion; `BackSwipe`: the swipe from the left edge that leaves it; `NavigationBar`: the bar with the back button and the title; `ProgressRow`: a row with a bar, or a spinner while how far it is is not known; `InfoRow`: a row that only tells something |
 | `src/countries.*`, `src/countrylist.*` | The countries of the tz database's `iso3166.tab`, and `CountryList` for QML, with its search |
 | `qml/Main.qml` | The window |
 | `qml/SettingsView.qml` | Everything in it: the stack of pages, the keys |

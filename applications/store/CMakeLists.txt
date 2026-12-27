@@ -10,6 +10,8 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 find_package(PkgConfig REQUIRED)
 # The catalogue of Debian's archives.
 pkg_check_modules(APPSTREAM REQUIRED IMPORTED_TARGET appstream>=1.0)
+# GSettings, for how the desktop looks.
+pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
 qt_standard_project_setup(REQUIRES 6.8)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -36,6 +38,9 @@ set(store_sources
     src/installedpackages.h src/installedpackages.cpp
     src/storelogic.h src/storelogic.cpp
     src/softwarepackage.h src/softwarepackage.cpp
+    src/store.h src/store.cpp
+    "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
+    "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
     "${common_dir}/searchtext.h" "${common_dir}/searchtext.cpp"
     "${common_dir}/icontile.h" "${common_dir}/icontile.cpp"
     "${common_dir}/iconprovider.h" "${common_dir}/iconprovider.cpp"
@@ -43,6 +48,24 @@ set(store_sources
     "${common_dir}/packagelogic.h" "${common_dir}/packagelogic.cpp"
     "${common_dir}/packagekit.h" "${common_dir}/packagekit.cpp"
 )
+set(store_qml
+    qml/Main.qml
+    qml/StoreView.qml
+    qml/ListPage.qml
+    qml/AppPage.qml
+    qml/AppRow.qml
+    qml/PillButton.qml
+    "${common_dir}/qml/BackSwipe.qml"
+    "${common_dir}/qml/InfoRow.qml"
+    "${common_dir}/qml/NavigationBar.qml"
+    "${common_dir}/qml/ProgressRow.qml"
+    "${common_dir}/qml/StackPage.qml"
+)
+# The QML files sit at the module's top, not in qml/.
+foreach(file ${store_qml})
+    get_filename_component(name "${file}" NAME)
+    set_source_files_properties("${file}" PROPERTIES QT_RESOURCE_ALIAS "${name}")
+endforeach()
 
 # The module, as a static library that the program and the tests link.
 qt_add_library(mfruitstore STATIC)
@@ -50,6 +73,7 @@ qt_add_qml_module(mfruitstore
     URI MFruit.Store
     VERSION 1.0
     SOURCES ${store_sources}
+    QML_FILES ${store_qml}
     # AppList is a QAbstractListModel, which QtQml.Models describes.
     DEPENDENCIES
         QtQml.Models
@@ -61,7 +85,7 @@ target_include_directories(mfruitstore PUBLIC src "${common_dir}")
 target_compile_options(mfruitstore PRIVATE -Wall -Wextra)
 target_compile_definitions(mfruitstore PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING)
 target_link_libraries(mfruitstore PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick
-    PRIVATE PkgConfig::APPSTREAM)
+    PRIVATE PkgConfig::APPSTREAM PkgConfig::GIO)
 
 option(BUILD_TESTING "Build the tests" ON)
 if(BUILD_TESTING)
@@ -92,4 +116,33 @@ if(BUILD_TESTING)
     qt_add_executable(tst_softwarepackage tests/tst_softwarepackage.cpp)
     target_link_libraries(tst_softwarepackage PRIVATE storetests Qt6::Test)
     add_test(NAME softwarepackage COMMAND tst_softwarepackage)
+endif()
+
+# Every QML file of the module: the file lists what qt_add_qml_module knows of
+# its imports, and any warning fails.
+if(BUILD_TESTING AND MFRUITOS_QML_IMPORT_PATH)
+    add_test(NAME qmllint
+        COMMAND Qt6::qmllint --max-warnings 0 "@${CMAKE_BINARY_DIR}/.rcc/qmllint/mfruitstore.rsp")
+
+    # GNOME's settings as the tests have them, compiled.
+    pkg_get_variable(COMPILE_SCHEMAS gio-2.0 glib_compile_schemas)
+    set(test_schemas "${CMAKE_BINARY_DIR}/schemas")
+    add_custom_command(OUTPUT "${test_schemas}/gschemas.compiled"
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${test_schemas}"
+        COMMAND "${COMPILE_SCHEMAS}" --strict "--targetdir=${test_schemas}" "${common_dir}/tests/schemas"
+        DEPENDS "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml"
+        VERBATIM)
+    add_custom_target(test-schemas DEPENDS "${test_schemas}/gschemas.compiled")
+
+    # The window driven with the keyboard and the mouse, off screen (Qt Quick
+    # Test): tests/qml/tst_*.qml.
+    find_package(Qt6 6.8 REQUIRED COMPONENTS QuickTest)
+    qt_add_executable(tst_qml tests/tst_qml.cpp tests/mockcore.h)
+    add_dependencies(tst_qml test-schemas)
+    target_link_libraries(tst_qml PRIVATE storetests mfruitstore mfruitstoreplugin Qt6::DBus Qt6::Qml Qt6::QuickTest)
+    target_compile_definitions(tst_qml PRIVATE
+        QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/qml" TEST_SCHEMAS="${test_schemas}")
+    add_test(NAME qml COMMAND tst_qml)
+    set_tests_properties(qml PROPERTIES ENVIRONMENT
+        "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QML_IMPORT_PATH=${MFRUITOS_QML_IMPORT_PATH}")
 endif()

@@ -250,34 +250,9 @@ StackPage {
         }
     }
 
-    // A swipe from the left edge takes the page back, as on a phone.
-    Item {
-        width: Theme.space.lg
-        height: parent.height
-        z: 2
-
-        DragHandler {
-            id: edgeSwipe
-
-            target: null
-            yAxis.enabled: false
-            acceptedDevices: PointerDevice.TouchScreen
-            grabPermissions: PointerHandler.CanTakeOverFromAnything
-            onActiveChanged: {
-                page.dragging = active;
-                if (active)
-                    return;
-                if (page.slide > page.width / 3 || centroid.velocity.x > 500)
-                    page.back();
-                else
-                    page.slide = 0;
-            }
-            // In the window's coordinates: the strip moves with the page.
-            onCentroidChanged: {
-                if (active)
-                    page.slide = Math.max(0, centroid.scenePosition.x - centroid.scenePressPosition.x);
-            }
-        }
+    BackSwipe {
+        target: page
+        onBack: page.back()
     }
 
     RestartBar {

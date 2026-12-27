@@ -95,6 +95,7 @@ set(settings_qml
     qml/RestartBar.qml
     qml/SoftwareUpdatePage.qml
     qml/InfoButton.qml
+    "${common_dir}/qml/BackSwipe.qml"
     "${common_dir}/qml/InfoRow.qml"
     "${common_dir}/qml/NavigationBar.qml"
     "${common_dir}/qml/ProgressRow.qml"

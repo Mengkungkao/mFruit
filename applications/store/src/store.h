@@ -1,0 +1,83 @@
+// The Store: the apps there are, which of them are installed, and the
+// packages they are in.
+//
+// The list is read from the catalogue that came with apt's lists. When there
+// is none, or the apps' icons are not there, it gets the lists once, through
+// PackageKit, which anyone at the screen may do.
+//
+// It is made by main(), which keeps the program alive while busy: what was
+// asked for is finished when the window is closed.
+#pragma once
+
+#include "applist.h"
+#include "desktoplook.h"
+#include "installedpackages.h"
+#include "softwarepackage.h"
+
+#include <QHash>
+#include <QObject>
+#include <QtQmlIntegration>
+
+class Store : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("main() makes the one there is")
+
+    Q_PROPERTY(AppList *apps READ apps CONSTANT)
+    // There is no list yet; waiting while it waits for another installation
+    // to get it.
+    Q_PROPERTY(bool loading READ loading NOTIFY changed)
+    Q_PROPERTY(bool waiting READ waiting NOTIFY changed)
+    // Why there is none, or "".
+    Q_PROPERTY(QString problem READ problem NOTIFY changed)
+    // Something is being installed, updated or removed.
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+
+    // How the desktop looks (DesktopLook), for the theme; "" when GNOME's
+    // settings are not there.
+    Q_PROPERTY(bool dark READ dark NOTIFY lookChanged)
+    Q_PROPERTY(QString accent READ accent NOTIFY lookChanged)
+
+public:
+    explicit Store(QObject *parent = nullptr);
+
+    AppList *apps() { return &m_apps; }
+    bool loading() const { return m_reading || m_refreshing || !m_installed.ready() ? m_apps.total() == 0 : false; }
+    bool waiting() const;
+    QString problem() const { return loading() || m_apps.total() > 0 ? QString() : m_problem; }
+    bool busy() const { return m_busy; }
+    bool dark() const { return m_look.dark(); }
+    QString accent() const { return m_look.accent(); }
+
+    // The package of an app, looked at now; null for no such app. Two apps
+    // can be in one.
+    Q_INVOKABLE SoftwarePackage *package(const QString &appId);
+    // Starts an installed app, through mfruitos-core.
+    Q_INVOKABLE void open(const QString &appId);
+    // Gets the lists from the archives and reads them.
+    Q_INVOKABLE void reload();
+
+Q_SIGNALS:
+    void changed();
+    void busyChanged();
+    void lookChanged();
+    void openFailed(const QString &message);
+
+private:
+    void read();
+    void refresh();
+    void updateBusy();
+
+    AppList m_apps;
+    InstalledPackages m_installed;
+    DesktopLook m_look;
+    QHash<QString, SoftwarePackage *> m_packages;
+    QPointer<PackageKitTransaction> m_transaction;
+    QString m_problem;
+    bool m_reading = false;
+    bool m_refreshing = false;
+    // The lists were got since the program started.
+    bool m_refreshed = false;
+    bool m_busy = false;
+};

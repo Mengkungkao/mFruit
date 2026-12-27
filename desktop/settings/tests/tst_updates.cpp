@@ -4,12 +4,20 @@
 // and when a restart is needed.
 #include "mockbus.h"
 #include "mockpackagekit.h"
+#include "packagekit.h"
 #include "softwareupdates.h"
 
 #include <QSignalSpy>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
+
+namespace {
+// What apt says while another program has its lock.
+const QString lockHeld = u"E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 9 (apt)\nE: Unable "
+                         "to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), is another process using "
+                         "it?\n"_s;
+} // namespace
 
 class TestUpdates : public QObject
 {
@@ -25,6 +33,8 @@ private Q_SLOTS:
         QVERIFY2(m_bus->start(), qPrintable(m_bus->why()));
         m_kit = new MockPackageKit;
         QVERIFY(m_kit->start());
+        PackageKitTransaction::retryMs = 40;
+        PackageKitTransaction::queuedMs = 60;
     }
 
     void cleanupTestCase()
@@ -118,8 +128,13 @@ private Q_SLOTS:
 
         m_kit->step(30, 101, true);
         QTRY_COMPARE(updates.state(), SoftwareUpdates::Waiting);
+        // It tries again, and loads apt's cache for that: it still waits.
+        QSignalSpy states(&updates, &SoftwareUpdates::stateChanged);
+        m_kit->step(27, 101, true);
+        m_kit->step(30, 101, true);
         m_kit->step(8, 45, true, u"chromium"_s);
         QTRY_COMPARE(updates.state(), SoftwareUpdates::Downloading);
+        QCOMPARE(states.count(), 1);
         QCOMPARE(updates.progress(), 0.45);
         QVERIFY(updates.canCancel());
         QTRY_COMPARE(updates.current(), u"chromium"_s);
@@ -282,6 +297,108 @@ private Q_SLOTS:
         QTRY_COMPARE(updates.state(), SoftwareUpdates::Available);
         QVERIFY(updates.problem().contains(u"do not fit"_s));
         QCOMPARE(updates.changes().size(), 1);
+    }
+
+    // apt runs in a terminal: PackageKit gives up after ten seconds, and is
+    // asked again until it gets the lock.
+    void waitsForTheLock()
+    {
+        m_kit->addUpdate(u"chromium"_s, u"143"_s, u"web browser"_s);
+        SoftwareUpdates updates;
+        updates.setActive(true);
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::Available);
+        m_kit->clearCalls();
+        m_kit->fail(u"UpdatePackages"_s, 26, lockHeld);
+        QStringList problems;
+        connect(&updates, &SoftwareUpdates::problemChanged, this, [&] { problems << updates.problem(); });
+        updates.install();
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::Waiting);
+        QVERIFY(updates.canCancel());
+        // It keeps saying so, from one attempt to the next.
+        QSignalSpy states(&updates, &SoftwareUpdates::stateChanged);
+        QTRY_VERIFY(m_kit->calls().count(u"UpdatePackages chromium"_s) >= 3);
+        QCOMPARE(states.count(), 0);
+        QCOMPARE(updates.state(), SoftwareUpdates::Waiting);
+        m_kit->fail(u"UpdatePackages"_s, 0);
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::UpToDate);
+        QCOMPARE(updates.installed(), 1);
+        QCOMPARE(problems, QStringList());
+    }
+
+    void waitsForTheListsToo()
+    {
+        // The daily "apt-get update" has the lock of the lists.
+        m_kit->fail(u"RefreshCache"_s, 64,
+                    u"E: Could not get lock /var/lib/apt/lists/lock. It is held by process 9 "
+                    "(apt-get)\nE: Unable to lock directory /var/lib/apt/lists/\n"_s);
+        SoftwareUpdates updates;
+        updates.setActive(true);
+        QTRY_VERIFY(m_kit->calls().count(u"RefreshCache"_s) >= 2);
+        QCOMPARE(updates.state(), SoftwareUpdates::Checking);
+        m_kit->fail(u"RefreshCache"_s, 0);
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::UpToDate);
+        QVERIFY(updates.problem().isEmpty());
+    }
+
+    // Between two attempts there is nothing at PackageKit to cancel.
+    void cancelledWhileItWaits()
+    {
+        m_kit->addUpdate(u"chromium"_s, u"143"_s, u"web browser"_s);
+        SoftwareUpdates updates;
+        updates.setActive(true);
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::Available);
+        PackageKitTransaction::retryMs = 400;
+        m_kit->fail(u"UpdatePackages"_s, 26, lockHeld);
+        updates.install();
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::Waiting);
+        updates.cancel();
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::Available);
+        QVERIFY(updates.problem().isEmpty());
+        m_kit->fail(u"UpdatePackages"_s, 0);
+        QTest::qWait(600);
+        PackageKitTransaction::retryMs = 40;
+        QCOMPARE(m_kit->calls().count(u"UpdatePackages chromium"_s), 1);
+        QCOMPARE(updates.changes().size(), 1);
+    }
+
+    // The same error of PackageKit's, for what waiting does not repair.
+    void interruptedIsNotWaitedFor()
+    {
+        m_kit->addUpdate(u"chromium"_s, u"143"_s, u"web browser"_s);
+        SoftwareUpdates updates;
+        updates.setActive(true);
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::Available);
+        m_kit->fail(u"UpdatePackages"_s, 26,
+                    u"E: dpkg was interrupted, you must manually run 'sudo dpkg --configure -a' to correct the "
+                    "problem. \n"_s);
+        updates.install();
+        QTRY_VERIFY(updates.problem().contains(u"sudo dpkg --configure -a"_s));
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::Available);
+        QTest::qWait(150);
+        QCOMPARE(m_kit->calls().count(u"UpdatePackages chromium"_s), 1);
+    }
+
+    // PackageKit does one thing at a time, and says that this one waits.
+    void waitsItsTurn()
+    {
+        m_kit->addUpdate(u"chromium"_s, u"143"_s, u"web browser"_s);
+        SoftwareUpdates updates;
+        updates.setActive(true);
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::Available);
+        m_kit->hold(u"UpdatePackages"_s);
+        updates.install();
+        QTRY_VERIFY(m_kit->holding());
+        PackageKitTransaction::queuedMs = 500;
+        m_kit->step(1, 101, true);
+        // Every transaction does for a moment; that is not waiting.
+        QTest::qWait(10);
+        QCOMPARE(updates.state(), SoftwareUpdates::Preparing);
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::Waiting);
+        PackageKitTransaction::queuedMs = 60;
+        m_kit->step(4, 101, true);
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::Preparing);
+        m_kit->finish();
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::UpToDate);
     }
 
     void joinsAnInstallationThatIsRunning()

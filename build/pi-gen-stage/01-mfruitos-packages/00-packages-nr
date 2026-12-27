@@ -3,10 +3,13 @@
 # --no-install-recommends: the recommended packages are mostly Qt 5 and OpenGL
 # for Picamera2's preview window and dialogs for Thonny, which need a desktop
 # the image does not have. They made the image 500 MB bigger, and every
-# megabyte is written to the card and read back when it is flashed.
+# megabyte is written to the card and read back when it is flashed. Thonny
+# itself, which mfruitos-pi-dev recommends, so that it can be removed, is
+# named here.
 mfruitos-minimal
 mfruitos-archive
 mfruitos-boot-config
 mfruitos-plymouth-theme
 mfruitos-pi-dev
+thonny
 mfruitos-firstboot

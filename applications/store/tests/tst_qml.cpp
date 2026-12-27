@@ -1,0 +1,104 @@
+// The Store's window driven with the keyboard and the mouse, off screen:
+// tests/qml/tst_*.qml (Qt Quick Test). The module MFruit.Store is linked in,
+// as in mfruit-store; MFruit comes from QML_IMPORT_PATH.
+//
+// The catalogue, dpkg's file, both buses, PackageKit, mfruitos-core and
+// GNOME's settings are the tests' own (testcatalogue.h, testbus.h,
+// mockpackages.h, mockcore.h, in memory): nothing reaches the computer's. The
+// tests get them as mockPackages and mockCore, which are null without
+// dbus-daemon, and testStore, which makes Stores.
+#include "iconprovider.h"
+#include "mockcore.h"
+#include "mockpackages.h"
+#include "packagekit.h"
+#include "store.h"
+#include "testbus.h"
+#include "testcatalogue.h"
+
+#include <QQmlContext>
+#include <QQmlEngine>
+#include <QQmlExtensionPlugin>
+#include <QtQuickTest>
+
+Q_IMPORT_QML_PLUGIN(MFruit_StorePlugin)
+
+class TestStore : public QObject
+{
+    Q_OBJECT
+
+public:
+    using QObject::QObject;
+
+    // The last one goes away.
+    Q_INVOKABLE Store *make()
+    {
+        delete m_store;
+        m_store = new Store(this);
+        return m_store;
+    }
+    Q_INVOKABLE void setCatalogue(bool there, bool icons)
+    {
+        TestCatalogue::setEmpty(!there);
+        TestCatalogue::setIcons(icons);
+    }
+    Q_INVOKABLE void setLook(bool dark, const QString &accent)
+    {
+        m_look.setDark(dark);
+        m_look.setAccent(accent);
+    }
+
+private:
+    QPointer<Store> m_store;
+    DesktopLook m_look;
+};
+
+class Setup : public QObject
+{
+    Q_OBJECT
+
+public:
+    Setup()
+        : m_system(TestBus::System)
+        , m_session(TestBus::Session)
+    {
+        TestBus::isolate();
+        TestCatalogue::isolate();
+        qputenv("GSETTINGS_BACKEND", "memory");
+        qputenv("GSETTINGS_SCHEMA_DIR", TEST_SCHEMAS);
+        // No theme's icons: which ones there are is the computer's.
+        qputenv("MFRUIT_ICON_THEME", "none");
+        PackageKitTransaction::retryMs = 50;
+        PackageKitTransaction::queuedMs = 80;
+    }
+
+public Q_SLOTS:
+    void applicationAvailable()
+    {
+        m_store = new TestStore(this);
+        if (!m_system.start() || !m_session.start())
+            return;
+        m_kit = new MockPackages(this);
+        m_core = new MockCore(this);
+        if (!m_kit->start() || !m_core->start())
+            qFatal("The stand-ins did not start");
+    }
+
+    void qmlEngineAvailable(QQmlEngine *engine)
+    {
+        engine->addImageProvider(QStringLiteral("mfruiticon"), new IconProvider);
+        engine->rootContext()->setContextProperty(QStringLiteral("mockPackages"), m_kit);
+        engine->rootContext()->setContextProperty(QStringLiteral("mockCore"), m_core);
+        engine->rootContext()->setContextProperty(QStringLiteral("testStore"), m_store);
+    }
+
+private:
+    TestBus m_system;
+    TestBus m_session;
+    MockPackages *m_kit = nullptr;
+    MockCore *m_core = nullptr;
+    TestStore *m_store = nullptr;
+};
+
+QUICK_TEST_MAIN_WITH_SETUP(store, Setup)
+
+#include "tst_qml.moc"

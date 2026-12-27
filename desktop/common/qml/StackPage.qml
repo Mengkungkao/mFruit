@@ -1,10 +1,10 @@
-// A page of Settings' stack: as big as the window, sliding in from the right
+// A page of an app's stack: as big as the window, sliding in from the right
 // when it is opened and out when it is left; under the page above it, it
 // moves a third of the way to the left and dims, following that page, so a
 // swipe from the left edge shows it coming back. Under Reduce Motion pages
 // fade in and out instead of sliding.
 //
-// SettingsView makes them and moves them: slide is where this page is (0 on
+// The app's view makes them and moves them: slide is where this page is (0 on
 // screen, the stack's width off it to the right), above the page on top of
 // it, leaving true once it is on its way out.
 import QtQuick

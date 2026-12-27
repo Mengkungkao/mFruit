@@ -1,3 +1,18 @@
+mfruitos-settings (0.15) trixie; urgency=medium
+
+  * Software Update waits when something else installs packages, such as apt
+    in a terminal, and goes on when that has finished, instead of giving up
+    after ten seconds. Cancel stops the waiting.
+  * An installation that was interrupted is told as that, and not as another
+    one that is running.
+  * "Installing" shows once it installs, not from the moment it is asked to.
+  * The PackageKit transaction, the one-window code and four QML files moved
+    to desktop/common, which the Store shares.
+  * Recommends mfruitos-system 0.6, whose polkit rule lets an administrator
+    at the screen install updates: PackageKit's own rules refused Update Now.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 27 Dec 2026 18:30:00 +1100
+
 mfruitos-settings (0.14) trixie; urgency=medium
 
   * Wi-Fi: the network joined has an (i), as Bluetooth's devices have. It

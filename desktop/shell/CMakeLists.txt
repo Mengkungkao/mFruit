@@ -31,7 +31,8 @@ set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
 # it set, `ctest` lints every QML file and fails on any warning.
 set(MFRUITOS_QML_IMPORT_PATH "" CACHE PATH "Directory that holds the MFruit QML module, for qmllint")
 
-# What the shell shares with the login screen and Settings (desktop/common).
+# What the shell shares with the login screen, Settings and the Store
+# (desktop/common).
 set(common_dir "${CMAKE_CURRENT_SOURCE_DIR}/../common")
 
 # The C++ the module and its tests share.
@@ -53,7 +54,7 @@ set(shell_sources
     src/bluetooth.h src/bluetooth.cpp
     src/sessioncontrol.h src/sessioncontrol.cpp
     src/rfkill.h src/rfkill.cpp
-    src/icontile.h src/icontile.cpp
+    "${common_dir}/icontile.h" "${common_dir}/icontile.cpp"
     src/passwordagent.h src/passwordagent.cpp
     src/polkitagent.h src/polkitagent.cpp
 )
@@ -70,7 +71,7 @@ qt_add_qml_module(mfruitshell
         src/plugin.cpp
         ${shell_sources}
         src/dbusutil.h
-        src/iconprovider.h src/iconprovider.cpp
+        "${common_dir}/iconprovider.h" "${common_dir}/iconprovider.cpp"
         src/windows.h src/windows.cpp
         src/dockapps.h src/dockapps.cpp
         src/network.h src/network.cpp

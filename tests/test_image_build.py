@@ -24,6 +24,8 @@ STAGE_PACKAGES = [
     "mfruitos-boot-config",
     "mfruitos-plymouth-theme",
     "mfruitos-pi-dev",
+    # Recommended by mfruitos-pi-dev, and recommended packages stay out.
+    "thonny",
     "mfruitos-firstboot",
 ]
 

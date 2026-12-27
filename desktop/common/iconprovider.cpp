@@ -20,8 +20,8 @@ void IconProvider::setUp()
     if (done)
         return;
     done = true;
-    // The shell runs without a platform theme, so Qt would not know the
-    // session's icon theme: name it.
+    // The shell and the Store run without a platform theme, so Qt would not
+    // know the session's icon theme: name it.
     const QString theme = qEnvironmentVariable("MFRUIT_ICON_THEME", u"mFruit"_s);
     // Where icon themes are: ~/.icons and icons/ in each XDG data folder, as
     // the icon theme specification says. Qt takes them from the platform
@@ -81,6 +81,15 @@ QPixmap IconProvider::requestPixmap(const QString &id, QSize *size, const QSize 
     return tile;
 }
 
+QUrl IconProvider::url(const QString &id)
+{
+    QUrl url;
+    url.setScheme(u"image"_s);
+    url.setHost(u"mfruiticon"_s);
+    url.setPath(u'/' + id);
+    return url;
+}
+
 Icons::Icons(QObject *parent)
     : QObject(parent)
 {
@@ -88,16 +97,10 @@ Icons::Icons(QObject *parent)
 
 bool Icons::has(const QString &id) const
 {
-    return !IconProvider::icon(id).isNull();
+    return IconProvider::has(id);
 }
 
 QUrl Icons::url(const QString &id) const
 {
-    if (!has(id))
-        return {};
-    QUrl url;
-    url.setScheme(u"image"_s);
-    url.setHost(u"mfruiticon"_s);
-    url.setPath(u'/' + id);
-    return url;
+    return has(id) ? IconProvider::url(id) : QUrl();
 }

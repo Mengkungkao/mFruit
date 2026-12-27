@@ -62,7 +62,7 @@ and the first screen gets, over everything:
 | `NotificationCentre.qml`, `NotificationList.qml` | Notification Centre's window, and its list |
 | `PasswordPrompt.qml`, `PasswordPanel.qml` | The password prompt's window, and the box on it |
 | `ShellBackdrop.qml` | The wallpaper, blurred once, for the materials of the bar, the dock and the panels |
-| `src/` | The `MFruit.Shell` QML module, in C++ (below); `icontile.*` makes app icons into tiles; `inputregion.*` (`InputRegion`) sets where a window takes the pointer |
+| `src/` | The `MFruit.Shell` QML module, in C++ (below); `inputregion.*` (`InputRegion`) sets where a window takes the pointer |
 | `protocols/` | `wlr-foreign-toplevel-management-unstable-v1.xml`, from [wlr-protocols](https://gitlab.freedesktop.org/wlroots/wlr-protocols), under its own licence (HPND-sell-variant) |
 | `tests/tst_apps.cpp` | The C++ test: desktop files, `Exec` lines, how windows find their app |
 | `tests/tst_home.cpp` | The C++ test of the home screen's layout (pages, folders, the saved file) and of search's matching |

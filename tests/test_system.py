@@ -223,6 +223,34 @@ def test_polkit_rule_lets_administrators_at_the_screen_go_ahead():
         assert json.loads(result.stdout) == ["yes", "yes", None, None, None, None], result.stderr
 
 
+def test_polkit_rule_lets_administrators_at_the_screen_install():
+    rule = (SYSTEM / "org.mfruitos.packages.rules").read_text()
+    # Whole names, so that nothing like package-install-untrusted slips in.
+    allowed = set(re.findall(r'action\.id == "([^"]+)"', rule))
+    assert allowed == {f"org.freedesktop.packagekit.{name}"
+                       for name in ("package-install", "package-remove", "system-update")}
+    assert "indexOf" not in rule and rule.count("polkit.Result.YES") == 1
+    assert "org.mfruitos.packages.rules" in (SYSTEM / "CMakeLists.txt").read_text()
+    if not shutil.which("node"):
+        pytest.skip("node is not here to run the rule")
+    script = """
+        let rules = [];
+        const polkit = {Result: {YES: "yes"}, addRule: (f) => rules.push(f)};
+        %s
+        const ask = (name, local, active, groups) => rules[0]({id: "org.freedesktop.packagekit." + name},
+            {local: local, active: active, isInGroup: (g) => groups.includes(g)}) || "";
+        console.log(JSON.stringify([
+            ...["package-install", "package-remove", "system-update"].map(n => ask(n, true, true, ["sudo"])),
+            ask("package-install", false, true, ["sudo"]),
+            ask("package-remove", true, false, ["sudo"]),
+            ask("system-update", true, true, ["users"]),
+            ...["package-install-untrusted", "package-downgrade", "system-sources-configure",
+                "system-trust-signing-key", "repair-system"].map(n => ask(n, true, true, ["sudo"]))]));
+    """ % rule
+    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+    assert json.loads(result.stdout) == ["yes"] * 3 + [""] * 8, result.stderr
+
+
 # The service on a private system bus ------------------------------------------------
 
 BUS_CONFIG = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-BUS Bus Configuration 1.0//EN"

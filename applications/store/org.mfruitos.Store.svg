@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- mFruit OS Store: a shop front with an awning, drawn for mFruit OS. The
+       square is the whole icon; the shell rounds its corners. -->
+  <defs>
+    <linearGradient id="back" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2fb7a3"/>
+      <stop offset="1" stop-color="#127c78"/>
+    </linearGradient>
+    <linearGradient id="front" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#dff0ee"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" fill="url(#back)"/>
+  <!-- The house, with a window and a door. -->
+  <path fill="#000000" fill-opacity="0.12" d="M32 58 H96 V99 a5 5 0 0 1 -5 5 H37 a5 5 0 0 1 -5 -5 Z"/>
+  <path fill="url(#front)" d="M32 56 H96 V97 a5 5 0 0 1 -5 5 H37 a5 5 0 0 1 -5 -5 Z"/>
+  <rect x="41" y="68" width="22" height="18" rx="3" fill="#2a9d92"/>
+  <path fill="#2a9d92" d="M71 71 a3 3 0 0 1 3 -3 H84 a3 3 0 0 1 3 3 V102 H71 Z"/>
+  <circle cx="82.500" cy="86" r="1.800" fill="#ffffff"/>
+  <!-- The awning: five stripes, each with a round end. -->
+  <path fill="#000000" fill-opacity="0.14" d="M33 28 H95 L106 54 a8.400 8.400 0 0 1 -16.800 2 a8.400 8.400 0 0 1 -16.800 0 a8.400 8.400 0 0 1 -16.800 0 a8.400 8.400 0 0 1 -16.800 0 a8.400 8.400 0 0 1 -16.800 -2 Z"/>
+  <path fill="#ffffff" d="M33 26 H45.400 L38.800 52 a8.400 8.400 0 0 1 -16.800 0 Z"/>
+  <path fill="#ff9d5c" d="M45.400 26 H57.800 L55.600 52 a8.400 8.400 0 0 1 -16.800 0 Z"/>
+  <path fill="#ffffff" d="M57.800 26 H70.200 L72.400 52 a8.400 8.400 0 0 1 -16.800 0 Z"/>
+  <path fill="#ff9d5c" d="M70.200 26 H82.600 L89.200 52 a8.400 8.400 0 0 1 -16.800 0 Z"/>
+  <path fill="#ffffff" d="M82.600 26 H95 L106 52 a8.400 8.400 0 0 1 -16.800 0 Z"/>
+</svg>

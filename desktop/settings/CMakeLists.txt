@@ -3,7 +3,7 @@
 # links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
 # Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-settings VERSION 0.14 LANGUAGES C CXX)
+project(mfruitos-settings VERSION 0.15 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 # The sound server's client library, for the Sound page.
@@ -30,7 +30,7 @@ set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
 # tests.
 set(MFRUITOS_QML_IMPORT_PATH "" CACHE PATH "Directory that holds the MFruit QML module, for qmllint and tests")
 
-# What Settings shares with the shell (desktop/common).
+# What Settings shares with the shell and the Store (desktop/common).
 set(common_dir "${CMAKE_CURRENT_SOURCE_DIR}/../common")
 
 set(settings_sources
@@ -38,7 +38,6 @@ set(settings_sources
     src/catalog.h src/catalog.cpp
     src/search.h src/search.cpp
     src/navigator.h src/navigator.cpp
-    src/onewindow.h src/onewindow.cpp
     src/settingswindow.h src/settingswindow.cpp
     src/wifilogic.h src/wifilogic.cpp
     src/wifi.h src/wifi.cpp
@@ -59,19 +58,20 @@ set(settings_sources
     src/timezones.h src/timezones.cpp
     src/clockstate.h src/clockstate.cpp
     src/updatelogic.h src/updatelogic.cpp
-    src/packagekit.h src/packagekit.cpp
     src/softwareupdates.h src/softwareupdates.cpp
     src/computerlogic.h src/computerlogic.cpp
     src/computerinfo.h src/computerinfo.cpp
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
     "${common_dir}/wallclock.h" "${common_dir}/wallclock.cpp"
+    "${common_dir}/searchtext.h" "${common_dir}/searchtext.cpp"
+    "${common_dir}/onewindow.h" "${common_dir}/onewindow.cpp"
+    "${common_dir}/packagelogic.h" "${common_dir}/packagelogic.cpp"
+    "${common_dir}/packagekit.h" "${common_dir}/packagekit.cpp"
 )
 set(settings_qml
     qml/Main.qml
     qml/SettingsView.qml
-    qml/StackPage.qml
-    qml/NavigationBar.qml
     qml/RootPage.qml
     qml/DetailPage.qml
     qml/AboutPage.qml
@@ -94,9 +94,12 @@ set(settings_qml
     qml/RaspberryPiPage.qml
     qml/RestartBar.qml
     qml/SoftwareUpdatePage.qml
-    qml/ProgressRow.qml
-    qml/InfoRow.qml
     qml/InfoButton.qml
+    "${common_dir}/qml/BackSwipe.qml"
+    "${common_dir}/qml/InfoRow.qml"
+    "${common_dir}/qml/NavigationBar.qml"
+    "${common_dir}/qml/ProgressRow.qml"
+    "${common_dir}/qml/StackPage.qml"
 )
 # The QML files sit at the module's top, not in qml/.
 foreach(file ${settings_qml})
@@ -252,9 +255,10 @@ if(BUILD_TESTING)
     add_test(NAME updatelogic COMMAND tst_updatelogic)
     # Finding and installing updates against a stand-in for PackageKit;
     # skipped without python3-dbusmock.
-    qt_add_executable(tst_updates tests/tst_updates.cpp tests/mockbus.h tests/mockbus.cpp
-        tests/mockpackagekit.h tests/mockpackagekit.cpp)
-    target_include_directories(tst_updates PRIVATE tests)
+    set(mock_packagekit tests/mockpackagekit.h tests/mockpackagekit.cpp
+        "${common_dir}/tests/mocktransactions.h" "${common_dir}/tests/mocktransactions.cpp")
+    qt_add_executable(tst_updates tests/tst_updates.cpp tests/mockbus.h tests/mockbus.cpp ${mock_packagekit})
+    target_include_directories(tst_updates PRIVATE tests "${common_dir}/tests")
     target_link_libraries(tst_updates PRIVATE mfruitsettings Qt6::DBus Qt6::Test)
     add_test(NAME updates COMMAND tst_updates)
     # What the About page says, of a computer whose files are the test's own.
@@ -300,8 +304,8 @@ if(MFRUITOS_QML_IMPORT_PATH)
         qt_add_executable(tst_qml tests/tst_qml.cpp tests/mockbus.h tests/mockbus.cpp
             tests/mockbluez.h tests/mockbluez.cpp tests/mocksound.h tests/mocksound.cpp
             tests/mockscreens.h tests/mockscreens.cpp tests/mocklook.h tests/mocklook.cpp
-            tests/mockpackagekit.h tests/mockpackagekit.cpp tests/mockcomputer.h)
-        target_include_directories(tst_qml PRIVATE tests)
+            tests/mockcomputer.h ${mock_packagekit})
+        target_include_directories(tst_qml PRIVATE tests "${common_dir}/tests")
         add_dependencies(tst_qml test-schemas)
         target_link_libraries(tst_qml PRIVATE mfruitsettings mfruitsettingsplugin outputprotocol
             PkgConfig::WAYLAND_SERVER Qt6::Core Qt6::DBus Qt6::Qml Qt6::QuickTest)

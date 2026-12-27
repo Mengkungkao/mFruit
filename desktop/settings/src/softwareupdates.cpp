@@ -14,6 +14,7 @@
 #include <memory>
 
 using namespace Qt::StringLiterals;
+using namespace packagelogic;
 using namespace updatelogic;
 
 namespace {
@@ -147,6 +148,8 @@ PackageKitTransaction *SoftwareUpdates::begin()
     if (m_transaction != nullptr)
         m_transaction->deleteLater();
     m_transaction = new PackageKitTransaction(this);
+    // While apt runs in a terminal, or the daily check has the lists.
+    m_transaction->setPatient(true);
     m_current.clear();
     connect(m_transaction, &PackageKitTransaction::changed, this, &SoftwareUpdates::progressChanged);
     connect(m_transaction, &PackageKitTransaction::missing, this, &SoftwareUpdates::gone);
@@ -309,7 +312,7 @@ void SoftwareUpdates::follow(PackageKitTransaction *transaction)
     connect(transaction, &PackageKitTransaction::changed, this, [this, transaction] {
         if (!installing())
             return;
-        switch (phaseOf(transaction->status())) {
+        switch (transaction->waiting() ? Phase::Waiting : phaseOf(transaction->status())) {
         case Phase::Downloading:
             setState(Downloading);
             break;

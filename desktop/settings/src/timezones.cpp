@@ -1,6 +1,6 @@
 #include "timezones.h"
 #include "countries.h"
-#include "search.h"
+#include "searchtext.h"
 #include "wifilogic.h"
 
 #include <QFile>

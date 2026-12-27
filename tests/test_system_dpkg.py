@@ -65,7 +65,8 @@ def test_files_and_dependencies():
                  "/usr/share/dbus-1/system.d/org.mfruitos.System1.conf",
                  "/usr/lib/systemd/system/mfruitos-system.service",
                  "/usr/share/polkit-1/actions/org.mfruitos.system1.policy",
-                 "/usr/share/polkit-1/rules.d/org.mfruitos.system1.rules"):
+                 "/usr/share/polkit-1/rules.d/org.mfruitos.system1.rules",
+                 "/usr/share/polkit-1/rules.d/org.mfruitos.packages.rules"):
         assert path in files, path
     assert Path("/usr/libexec/mfruitos-system").read_bytes()[:4] == b"\x7fELF"
     depends = run("dpkg-query", "-W", "-f", "${Depends}", "mfruitos-system").stdout

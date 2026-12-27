@@ -1,5 +1,5 @@
 #include "countrylist.h"
-#include "search.h"
+#include "searchtext.h"
 #include <algorithm>
 
 using namespace Qt::StringLiterals;

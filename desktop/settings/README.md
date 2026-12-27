@@ -207,8 +207,8 @@ mfruit-settings --list             # what can be opened (no screen needed)
     something is removed. **Stop** is there while it downloads. It goes on
     when Settings is closed, and is picked up again.
   - PackageKit does it, with apt: only signed packages, and configuration
-    files that were changed here are kept. Its own rules let the person at the
-    screen install updates without a password.
+    files that were changed here are kept. An administrator at the screen
+    needs no password for it, by a polkit rule of `mfruitos-system` (0.6).
   - After an update of the kernel, the firmware or the desktop, the bar with
     **Restart Now** comes up.
   - The list of pages shows how many updates the daily check of
@@ -230,7 +230,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `pages.json` | The pages, in their groups, and the settings on each: IDs, names, glyphs, colours, summaries and the keywords search uses |
 | `src/main.cpp` | The program: its command line, the window |
 | `src/catalog.*` | `Catalog`: reads and checks `pages.json` |
-| `src/search.*` | `SettingsSearch` (a list model) and the matching and ranking |
+| `src/search.*` | `SettingsSearch` (a list model) and the matching and ranking; how text is compared is `../common/searchtext.*`, shared with the Store |
 | `src/navigator.*` | `Navigator`: which pages are open, the last on top; the view follows its signals |
 | `src/logging.*` | The log category `mfruit.settings` |
 | `src/wifi.*` | `Wifi`: Wi-Fi from NetworkManager on the system bus, and `WifiNetworks`, the networks in range as a list model |
@@ -251,15 +251,15 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `src/timezones.*` | `TimeZones`: the places of the tz database, with their countries, the search and the time there |
 | `src/clockstate.*` | `ClockState`: whether the kernel says the clock was set from the network, and whether the computer has a clock of its own |
 | `src/softwareupdates.*` | `SoftwareUpdates`: finding updates and installing them, through PackageKit |
-| `src/packagekit.*` | `PackageKitTransaction`: one question to PackageKit or one installation, on the system bus |
-| `src/updatelogic.*` | What Software Update decides without PackageKit: names and versions, which updates want a restart, sizes, and what an error means |
+| `src/updatelogic.*` | What Software Update decides without PackageKit: which updates want a restart, their order, and what to say of an error |
 | `src/computerinfo.*` | `ComputerInfo`: the model, the memory, the version, the kernel and the temperature, from the kernel's files and os-release |
 | `src/computerlogic.*` | What About makes of them: the memory as it is sold, the firmware's flags in words, what a name may be |
+| `../common/packagekit.*`, `../common/packagelogic.*` | `PackageKitTransaction`: one question to PackageKit or one installation, on the system bus, which waits while something else has apt's lock; and what PackageKit's numbers and errors mean. Shared with the Store, as are the next two rows |
+| `../common/onewindow.*` | `OneWindow`: the app opened again shows the window there is |
+| `../common/qml/` | `StackPage`: a page of the stack, with its slide, the dimming under the page above and the fade under Reduce Motion; `BackSwipe`: the swipe from the left edge that leaves it; `NavigationBar`: the bar with the back button and the title; `ProgressRow`: a row with a bar, or a spinner while how far it is is not known; `InfoRow`: a row that only tells something |
 | `src/countries.*`, `src/countrylist.*` | The countries of the tz database's `iso3166.tab`, and `CountryList` for QML, with its search |
 | `qml/Main.qml` | The window |
 | `qml/SettingsView.qml` | Everything in it: the stack of pages, the keys |
-| `qml/StackPage.qml` | A page of the stack: its slide, the dimming under the page above, the fade under Reduce Motion |
-| `qml/NavigationBar.qml` | The bar with the back button and the title |
 | `qml/RootPage.qml` | The list and search |
 | `qml/DetailPage.qml` | A page's frame: its card, its settings, its sheets and alerts, the setting lit up, the swipe back |
 | `qml/WifiPage.qml` | Wi-Fi, with its details, password, Other Network and country sheets |
@@ -279,8 +279,6 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `qml/RestartBar.qml` | The bar with Restart Now, while a change waits for a restart |
 | `qml/SoftwareUpdatePage.qml` | Software Update: what there is, installing it, and how far it is |
 | `qml/AboutPage.qml` | About, with its name sheet |
-| `qml/ProgressRow.qml` | A row with a bar, or a spinner while how far it is is not known |
-| `qml/InfoRow.qml` | A row that only tells something |
 | `qml/InfoButton.qml` | The (i) at the end of a row, which opens the details |
 | `qml/NumberColumn.qml` | A number with a button above and one below it, for a date or a time |
 | `qml/EntryField.qml` | A field for a name or a password on a sheet |

@@ -570,11 +570,75 @@ private Q_SLOTS:
             QTest::qWait(150);
         }
         QCOMPARE(activities, QSet<int>{SoftwarePackage::Waiting});
-        // Not while the new transaction has yet to say that it waits.
-        QTRY_VERIFY(package->canCancel());
+        QVERIFY(package->canCancel());
         m_kit->fail(u"InstallPackages"_s, 0);
         QTRY_COMPARE(package->state(), SoftwarePackage::Installed);
         QCOMPARE(package->problem(), QString());
+    }
+
+    // Each change makes it ask PackageKit anew, and Cancel stays all along.
+    void canBeCancelledThroughOtherChanges()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_kit->fail(u"InstallPackages"_s, 26, lockHeld);
+        package->install();
+        QTRY_COMPARE(package->activity(), SoftwarePackage::Waiting);
+        QVERIFY(package->canCancel());
+        int without = 0;
+        connect(package.get(), &SoftwarePackage::changed, this, [&] { without += package->canCancel() ? 0 : 1; });
+        for (int i = 0; i < 3; ++i) {
+            const auto asked = m_kit->actions().size();
+            m_kit->setInstalled(u"another-%1"_s.arg(i), u"1"_s);
+            package->systemChanged();
+            QTRY_VERIFY(m_kit->actions().size() > asked + 1);
+        }
+        QCOMPARE(package->activity(), SoftwarePackage::Waiting);
+        QCOMPARE(without, 0);
+    }
+
+    // Before the new transaction has said that it waits, too.
+    void cancelledWhileItAsksAnew()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_kit->fail(u"InstallPackages"_s, 26, lockHeld);
+        package->install();
+        QTRY_COMPARE(package->activity(), SoftwarePackage::Waiting);
+        m_kit->hold(u"InstallPackages"_s);
+        m_kit->setInstalled(u"another"_s, u"1"_s);
+        package->systemChanged();
+        QTRY_VERIFY(m_kit->holding());
+        QCOMPARE(package->activity(), SoftwarePackage::Waiting);
+        package->cancel();
+        QTRY_VERIFY_WITH_TIMEOUT(!package->busy(), 1000);
+        QCOMPARE(package->problem(), QString());
+        QTRY_VERIFY(!package->looking());
+        QCOMPARE(package->state(), SoftwarePackage::Available);
+        QCOMPARE(m_kit->installed(u"vlc"_s), QString());
+    }
+
+    // It had its turn: getting the lists for a second try is no waiting.
+    void doesNotSayThatItWaitsAfterwards()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_kit->fail(u"InstallPackages"_s, 26, lockHeld);
+        package->install();
+        QTRY_COMPARE(package->activity(), SoftwarePackage::Waiting);
+        const auto asked = m_kit->actions().size();
+        m_kit->setInstalled(u"another"_s, u"1"_s);
+        package->systemChanged();
+        QTRY_VERIFY(m_kit->actions().size() > asked + 1);
+        m_kit->hold(u"RefreshCache"_s);
+        m_kit->fail(u"InstallPackages"_s, 10, u"E: Failed to fetch http://deb/vlc.deb\n"_s);
+        QTRY_VERIFY(m_kit->holding());
+        m_kit->step(8, 10, true, QString());
+        QTest::qWait(50);
+        QCOMPARE(package->activity(), SoftwarePackage::Preparing);
+        m_kit->fail(u"InstallPackages"_s, 0);
+        m_kit->finish();
+        QTRY_COMPARE(package->state(), SoftwarePackage::Installed);
     }
 
     // Its own doing is no news to it.

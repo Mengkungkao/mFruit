@@ -70,7 +70,8 @@ StackPage {
     Connections {
         target: page.software
 
-        // A button that went away leaves the keyboard to the next one.
+        // A button or a row that went away leaves the keyboard to the first
+        // button there is.
         function onChanged() {
             if (page.activeFocus && page.above === null && !page.leaving)
                 Qt.callLater(page.keepFocus);
@@ -78,8 +79,9 @@ StackPage {
     }
 
     function keepFocus() {
-        const lost = [getButton, openButton, cancelRow, removeRow].every(b => !b.activeFocus || !b.visible);
-        if (lost && !confirmAlert.opened && !messageAlert.opened && !flick.activeFocus)
+        const item = Window.activeFocusItem;
+        const lost = item === null || item === page || !item.visible;
+        if (lost && !confirmAlert.opened && !messageAlert.opened)
             focusButton();
     }
 

@@ -116,6 +116,54 @@ Item {
             tryCompare(folder, "loaded", true);
         }
 
+        // The app icons that a folder of so many shows.
+        function shownIn(folder) {
+            const icons = [];
+            for (let i = 0; i < 9; i++) {
+                const icon = findChild(folder, "app " + i);
+                if (icon)
+                    icons.push(icon);
+            }
+            return icons;
+        }
+
+        function test_1_a_folders_apps_are_large_data() {
+            return [
+                { tag: "one", count: 1, shown: 1, size: 0.6 },
+                { tag: "two", count: 2, shown: 2, size: 0.36 },
+                { tag: "three", count: 3, shown: 3, size: 0.36 },
+                { tag: "four", count: 4, shown: 4, size: 0.36 },
+                { tag: "nine", count: 9, shown: 4, size: 0.36 }
+            ];
+        }
+
+        // As few as four show, so that each can be made out, on the
+        // smallest icon there is and on the biggest.
+        function test_1_a_folders_apps_are_large(data) {
+            for (const size of [40, 56, 72]) {
+                const apps = [];
+                for (let i = 0; i < data.count; i++)
+                    apps.push({ name: "App " + i, iconName: "" });
+                const folder = createTemporaryObject(folderIcon, home, { size: size, apps: apps });
+                const icons = shownIn(folder);
+                compare(icons.length, data.shown);
+                let left = size, right = 0, top = size, bottom = 0;
+                for (let i = 0; i < icons.length; i++) {
+                    compare(icons[i].name, "App " + i);
+                    verify(icons[i].size >= data.size * size, icons[i].size + " of " + size);
+                    const at = icons[i].mapToItem(folder, 0, 0);
+                    left = Math.min(left, at.x);
+                    right = Math.max(right, at.x + icons[i].width);
+                    top = Math.min(top, at.y);
+                    bottom = Math.max(bottom, at.y + icons[i].height);
+                }
+                // In the middle, clear of the folder's edge.
+                verify(left >= 0.07 * size && top >= 0.07 * size, left + "," + top + " of " + size);
+                verify(Math.abs(left - (size - right)) <= 1, left + " " + right);
+                verify(Math.abs(top - (size - bottom)) <= 1, top + " " + bottom);
+            }
+        }
+
         function test_2_tap_starts_the_app() {
             const at = middle(cell("birch"));
             mouseClick(home, at.x, at.y);
@@ -181,6 +229,10 @@ Item {
             verify(home.wantsKeyboard);
             const app = findChild(home, "folder app cedar.desktop");
             verify(app);
+            // Bigger than on the page: there is room.
+            const icon = findChild(app, "icon");
+            verify(icon.size >= 1.2 * home.iconSize, icon.size);
+            verify(icon.y + icon.height <= app.height, icon.height + " in " + app.height);
             mouseClick(app, app.width / 2, Theme.space.xxs + home.iconSize / 2);
             compare(launched.signalArguments[launched.count - 1][0], "cedar.desktop");
             compare(home.openFolder, "");

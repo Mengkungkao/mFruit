@@ -1,5 +1,7 @@
-// A folder on the home screen: a see-through squircle with its first nine
-// apps small inside, three by three. Its name is HomeCell's to write.
+// A folder on the home screen: a see-through squircle with its first apps
+// inside, large enough to tell what they are: up to four, two by two, and one
+// alone larger still. The rest show when it opens. Its name is HomeCell's to
+// write.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -12,6 +14,9 @@ Item {
     property int size: 60
     // The folder's apps: {desktopId, name, iconName}.
     property var apps: []
+    // How many of them show, and how large.
+    readonly property int shown: Math.min(4, apps.length)
+    readonly property int appSize: Math.round(size * (shown === 1 ? 0.64 : 0.375))
     // Whether its apps' icons have their pictures.
     readonly property bool loaded: {
         for (let i = 0; i < icons.count; i++) {
@@ -41,18 +46,20 @@ Item {
 
         Grid {
             anchors.centerIn: parent
-            columns: 3
+            columns: root.shown === 1 ? 1 : 2
             spacing: Math.round(root.size * 0.06)
 
             Repeater {
                 id: icons
 
-                model: root.apps.slice(0, 9)
+                model: root.apps.slice(0, root.shown)
 
                 delegate: AppIcon {
+                    required property int index
                     required property var modelData
 
-                    size: Math.round(root.size * 0.22)
+                    objectName: "app " + index
+                    size: root.appSize
                     enabled: false
                     source: Icons.url(modelData.iconName)
                     name: modelData.name ?? ""

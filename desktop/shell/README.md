@@ -209,6 +209,10 @@ on a 1080-line screen:
   it back on the page; while arranging, the folder's name can be changed;
 - the **Search** pill under the pages opens search.
 
+A folder's icon shows its first four apps, two by two, at 21 pixels where an
+app on the page has 56, and one alone at 36: more of them would be too small
+to tell apart. Open, it shows all of them, a quarter larger than on the page.
+
 The apps in the dock are left off the pages (search still finds them).
 The first layout is the apps by name, then the folders that
 `/etc/xdg/mfruitos/home.json` describes by category (Settings, and

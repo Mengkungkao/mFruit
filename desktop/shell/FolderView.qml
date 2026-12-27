@@ -14,6 +14,8 @@ Item {
     // From the home screen: the grid's sizes, whether the icons are being
     // arranged, and the page shown (where an app taken out goes).
     property int iconSize: 60
+    // The apps' icons on the card: larger than on the page, in cells as big.
+    readonly property int appSize: Math.round(iconSize * 1.25)
     property real stepX: 110
     property real stepY: 110
     property bool editing: false
@@ -244,10 +246,12 @@ Item {
                     }
 
                     AppIcon {
+                        objectName: "icon"
+
                         y: Theme.space.xxs
                         width: app.width
                         enabled: false
-                        size: view.iconSize
+                        size: view.appSize
                         source: Icons.url(app.iconName)
                         name: app.name
                         label: app.name
@@ -261,8 +265,8 @@ Item {
                         property bool moved: false
 
                         x: (app.width - width) / 2
-                        width: Math.min(app.width, view.iconSize + 2 * Theme.space.md)
-                        height: view.iconSize + Theme.space.xxs + Theme.type.footnote.lineHeight + Theme.space.xxs
+                        width: Math.min(app.width, view.appSize + 2 * Theme.space.md)
+                        height: view.appSize + Theme.space.xxs + Theme.type.footnote.lineHeight + Theme.space.xxs
                         pressAndHoldInterval: 450
                         preventStealing: view.editing
 

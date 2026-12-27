@@ -6,11 +6,13 @@
 #
 # First boot: the service runs and succeeds before logins are allowed, the
 # update check timer is on and waiting, the welcome mark is there. Second
-# boot: the service does not run again and nothing changes. check-image.sh
-# runs it. A container has no Raspberry Pi hardware and no boot partition
-# (its line in fstab is left out), so Raspberry Pi's own first-boot setup
-# only partly runs here: that the
-# image reaches a login with and without Imager's settings is the device test.
+# boot: the service does not run again and nothing changes. After each boot
+# nothing listens on the network but avahi-daemon and a DHCP client.
+# check-image.sh runs it. A
+# container has no Raspberry Pi hardware and no boot partition (its line in
+# fstab is left out), so Raspberry Pi's own first-boot setup only partly runs
+# here: that the image reaches a login with and without Imager's settings is
+# the device test.
 set -eu
 
 tag=${1:?usage: first-boot.sh <docker image>}
@@ -50,6 +52,40 @@ wait_for() {
 	fail "systemd did not get to $1 within 3 minutes"
 }
 
+# docs/security/rules.md: nothing listens on the network unless the person
+# turns it on. What may, as Raspberry Pi OS has it: avahi-daemon, which
+# answers for <hostname>.local, and a DHCP client waiting for the router's
+# answer. SSH is off until Imager's settings or raspi-config turn it on.
+check_listeners() {
+	# Wait for the boot to finish, but not for ever: in a container a job
+	# can wait for a network or a device that never comes.
+	in_box timeout 90 systemctl is-system-running --wait >/dev/null 2>&1 || true
+	in_box ss -Htulnp >"$work/listening" || fail "ss could not list the sockets"
+	echo "check-image: $1: listening sockets:"
+	sed 's/^/  /' "$work/listening"
+	unexpected=$(awk '
+		$5 ~ /^(127\.|\[::1\]|\[::ffff:127\.)/ || $5 ~ /%lo:/ { next }
+		/users:\(\("avahi-daemon"/ { next }
+		$5 ~ /:(68|546)$/ && /users:\(\("(NetworkManager|dhclient|dhcpcd)"/ { next }
+		{ print }' "$work/listening")
+	[ -z "$unexpected" ] && return 0
+	# Which unit holds each one, and why it started.
+	in_box systemctl list-sockets --all --no-pager >&2 || true
+	for pid in $(printf '%s\n' "$unexpected" | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u); do
+		[ "$pid" = 1 ] && continue
+		unit=$(in_box sed -n 's|^0::.*/||p' "/proc/$pid/cgroup" 2>/dev/null || true)
+		[ -n "$unit" ] || continue
+		sockets=$(prop "$unit" TriggeredBy 2>/dev/null || true)
+		# shellcheck disable=SC2086 # one word for each socket unit
+		for u in "$unit" $sockets; do
+			echo "check-image: $u:" >&2
+			in_box systemctl show --no-pager -p UnitFileState,FragmentPath,WantedBy,TriggeredBy "$u" >&2 || true
+			in_box journalctl --no-pager -o short-monotonic -u "$u" >&2 || true
+		done
+	done
+	fail "$1: listening on the network: $unexpected"
+}
+
 # systemd stops on SIGRTMIN+3, as at a shutdown.
 docker create --name "$name" --privileged --cgroupns=host --stop-signal=SIGRTMIN+3 \
 	-v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock --tmpfs /tmp \
@@ -62,6 +98,25 @@ docker cp "$name:/etc/fstab" "$work/fstab"
 awk '$2 != "/boot/firmware"' "$work/fstab" >"$work/fstab.container"
 grep -q '/boot/firmware' "$work/fstab" || fail "the image's fstab has no /boot/firmware line"
 docker cp "$work/fstab.container" "$name:/etc/fstab"
+
+# /etc/machine-id says "uninitialized", so systemd takes this for the first
+# boot, and at a first boot it enables every unit its presets do not turn
+# off. Debian has no "disable *" preset, so that would be nearly every unit
+# installed: SSH, systemd-networkd beside NetworkManager, and more. On the Pi
+# this does nothing, since cmdline.txt has no rw: the root file system is
+# still read-only when systemd starts, so it logs "Failed to populate /etc
+# with preset unit settings" and goes on (the device check looks for that
+# line). Here the root is writable, so for the first boot a preset that turns
+# nothing on stands in for it. The second boot sees the image's own files.
+mkdir "$work/system-preset"
+echo 'disable *' >"$work/system-preset/00-mfruitos-container.preset"
+if docker cp "$name:/etc/systemd/system-preset" "$work/image-presets" >/dev/null 2>&1; then
+	had_presets=yes
+	docker cp "$work/system-preset/00-mfruitos-container.preset" "$name:/etc/systemd/system-preset/"
+else
+	had_presets=no
+	docker cp "$work/system-preset" "$name:/etc/systemd/system-preset"
+fi
 
 # First boot.
 docker start "$name" >/dev/null
@@ -83,6 +138,10 @@ in_box journalctl -b -u mfruitos-firstboot --no-pager | grep -q 'mfruitos-firstb
 	fail "the journal has no 'mfruitos-firstboot: done'"
 mark=$(in_box stat -c %Y /var/lib/mfruitos/firstboot-done)
 ok "first boot: mfruitos-firstboot ran and finished before logins were allowed; update timer on, welcome waiting; power check skipped (no /dev/vcio)"
+check_listeners "first boot"
+ok "first boot: nothing listens on the network but avahi-daemon and the DHCP client"
+in_box rm -f /etc/systemd/system-preset/00-mfruitos-container.preset
+[ "$had_presets" = yes ] || in_box rmdir /etc/systemd/system-preset
 
 # Second boot.
 docker stop -t 60 "$name" >/dev/null
@@ -94,3 +153,6 @@ wait_for mfruitos-firstboot.service
 wait_for mfruitos-update-check.timer
 [ "$(prop mfruitos-update-check.timer ActiveState)" = active ] || fail "second boot: timer not active"
 ok "second boot: mfruitos-firstboot skipped, the timer still on"
+
+check_listeners "second boot"
+ok "second boot: nothing listens on the network but avahi-daemon and the DHCP client"

@@ -33,8 +33,21 @@ programs and `gdbus-codegen` or `qdbusxml2cpp` can find them.
   is `org.mfruitos.System1.Error.Cancelled`, which an app answers with
   silence: they know.
 - On the system bus, a method that changes something is behind a polkit
-  action, named in its comment: the bus name in lower case, then what it
-  does, `org.mfruitos.system1.set-timezone`. A caller that can show a
-  password prompt sets D-Bus's `ALLOW_INTERACTIVE_AUTHORIZATION` flag.
+  action: the bus name in lower case, then what it does,
+  `org.mfruitos.system1.set-timezone`. Every method of a system bus
+  interface names the actions it may ask for in an annotation, separated by
+  spaces, or `none` when it only reads and asks nobody:
+
+  ```xml
+  <method name="SetTime">
+    <annotation name="org.mfruitos.Polkit.Action" value="org.mfruitos.system1.set-time"/>
+  ```
+
+  `tests/test_security_rules.py` checks that each method has one, that each
+  action is in a polkit policy file and in the service's code, and the
+  service's tests call each method while polkit says no (see
+  [docs/security/rules.md](../../docs/security/rules.md)). A caller that
+  can show a password prompt sets D-Bus's `ALLOW_INTERACTIVE_AUTHORIZATION`
+  flag.
 - A property that changes is announced with
   `org.freedesktop.DBus.Properties.PropertiesChanged`.

@@ -382,7 +382,7 @@ def test_the_raspberry_pi_page_goes_through_the_system_service():
     assert "restartSystem: systemSettings" in page_text
     system = (SETTINGS / "src" / "systemsettings.cpp").read_text()
     power = (REPO / "platform" / "dbus" / "org.mfruitos.System1.Power.xml").read_text()
-    assert 'u"Reboot"_s' in system and '<method name="Reboot"/>' in power
+    assert 'u"Reboot"_s' in system and '<method name="Reboot">' in power
     assert 'u"RestartNeeded"_s' in system and '<property name="RestartNeeded"' in power
     # What search can open on the page is there to be lit up.
     page = next(page for page in pages() if page["id"] == "raspberry-pi")

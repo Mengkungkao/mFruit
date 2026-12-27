@@ -69,7 +69,7 @@ QString problemText(Action action, const QString &name, uint code, const QString
     case Problem::Untrusted:
         return u"%1 is not signed by someone this computer trusts, so it was not installed."_s.arg(name);
     case Problem::NotAllowed:
-        return u"You may not install or remove apps here. An administrator can, at this computer\u2019s own screen."_s;
+        return u"Only an administrator can install or remove apps, at this computer\u2019s own screen."_s;
     case Problem::Conflict:
         return removing ? u"%1 cannot be removed: the computer needs it."_s.arg(name)
                         : u"%1 does not fit with what is on this computer at the moment, so nothing was changed."_s

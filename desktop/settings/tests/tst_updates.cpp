@@ -128,8 +128,13 @@ private Q_SLOTS:
 
         m_kit->step(30, 101, true);
         QTRY_COMPARE(updates.state(), SoftwareUpdates::Waiting);
+        // It tries again, and loads apt's cache for that: it still waits.
+        QSignalSpy states(&updates, &SoftwareUpdates::stateChanged);
+        m_kit->step(27, 101, true);
+        m_kit->step(30, 101, true);
         m_kit->step(8, 45, true, u"chromium"_s);
         QTRY_COMPARE(updates.state(), SoftwareUpdates::Downloading);
+        QCOMPARE(states.count(), 1);
         QCOMPARE(updates.progress(), 0.45);
         QVERIFY(updates.canCancel());
         QTRY_COMPARE(updates.current(), u"chromium"_s);

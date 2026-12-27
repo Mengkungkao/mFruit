@@ -17,7 +17,9 @@ namespace {
 const QString lockHeld = u"E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 9 (apt)\nE: Unable "
                          "to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), is another process using "
                          "it?\n"_s;
-constexpr uint waitingForPassword = 31;
+// PackageKit's statuses.
+constexpr uint loadingCache = 27;
+constexpr uint waitingForLock = 30;
 } // namespace
 
 class TestSoftwarePackage : public QObject
@@ -165,11 +167,12 @@ private Q_SLOTS:
         package->install();
         QTRY_VERIFY(m_kit->holding());
         QCOMPARE(m_kit->hints(), (QStringList{u"interactive=true"_s, u"background=false"_s}));
-        // They put the prompt away: that is an answer, not a problem.
-        m_kit->step(waitingForPassword, 101, true);
+        // They put the prompt away. PackageKit says the same when nobody was
+        // asked, so the page says who can.
         m_kit->finish(48, u"Failed to obtain authentication."_s);
         QTRY_VERIFY(!package->busy());
-        QCOMPARE(package->problem(), QString());
+        QVERIFY2(package->problem().startsWith(u"Only an administrator can install or remove apps"_s),
+                 qPrintable(package->problem()));
         QCOMPARE(package->state(), SoftwarePackage::Available);
     }
 
@@ -180,7 +183,7 @@ private Q_SLOTS:
         m_kit->fail(u"InstallPackages"_s, 48, u"Failed to obtain authentication."_s);
         package->install();
         QTRY_VERIFY(!package->busy());
-        QVERIFY2(package->problem().startsWith(u"You may not install or remove apps here."_s),
+        QVERIFY2(package->problem().startsWith(u"Only an administrator can install or remove apps"_s),
                  qPrintable(package->problem()));
     }
 
@@ -200,6 +203,63 @@ private Q_SLOTS:
         m_kit->fail(u"InstallPackages"_s, 0);
         QTRY_COMPARE(package->state(), SoftwarePackage::Installed);
         QCOMPARE(package->problem(), QString());
+    }
+
+    // PackageKit tries once a second, and loads apt's cache for each try: it
+    // waits all the same, and does not say so anew every second.
+    void waitsSteadily()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_kit->hold(u"InstallPackages"_s);
+        package->install();
+        QTRY_VERIFY(m_kit->holding());
+        QList<SoftwarePackage::Activity> activities;
+        connect(package.get(), &SoftwarePackage::changed, this, [&] {
+            if (activities.isEmpty() || activities.last() != package->activity())
+                activities << package->activity();
+        });
+        for (int i = 0; i < 3; ++i) {
+            m_kit->step(loadingCache, 101, true);
+            m_kit->step(waitingForLock, 101, true);
+        }
+        m_kit->step(loadingCache, 101, true);
+        m_kit->step(8, 20, true, u"vlc"_s);
+        QTRY_COMPARE(package->activity(), SoftwarePackage::Downloading);
+        activities.removeAll(SoftwarePackage::Preparing);
+        QCOMPARE(activities, (QList{SoftwarePackage::Waiting, SoftwarePackage::Downloading}));
+        m_kit->finish();
+        QTRY_COMPARE(package->state(), SoftwarePackage::Installed);
+    }
+
+    // Loading the cache takes a moment on a Raspberry Pi: that is not waiting.
+    void loadsWithoutWaiting()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_kit->hold(u"InstallPackages"_s);
+        package->install();
+        QTRY_VERIFY(m_kit->holding());
+        QTest::qWait(3 * PackageKitTransaction::queuedMs);
+        QCOMPARE(package->activity(), SoftwarePackage::Preparing);
+        m_kit->finish();
+        QTRY_COMPARE(package->state(), SoftwarePackage::Installed);
+    }
+
+    // At once, though PackageKit goes on trying for a while.
+    void cancelledWhileItTries()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_kit->hold(u"InstallPackages"_s);
+        package->install();
+        QTRY_VERIFY(m_kit->holding());
+        m_kit->step(waitingForLock, 101, true);
+        QTRY_COMPARE(package->activity(), SoftwarePackage::Waiting);
+        package->cancel();
+        QTRY_VERIFY_WITH_TIMEOUT(!package->busy(), 1000);
+        QCOMPARE(package->problem(), QString());
+        QVERIFY(m_kit->calls().contains(u"Cancel"_s));
     }
 
     void cancelledWhileItWaits()
@@ -431,7 +491,6 @@ private Q_SLOTS:
         QCOMPARE(m_kit->calls(), QStringList());
     }
 
-    // It was asked to install what someone installed meanwhile.
     // Something else that needs it came: what goes with it is news.
     void namesWhatGoesNow()
     {
@@ -472,6 +531,27 @@ private Q_SLOTS:
         QTRY_COMPARE(package->state(), SoftwarePackage::Available);
         QCOMPARE(package->problem(), QString());
         QVERIFY(m_kit->installed(u"vlc-plugin"_s).isEmpty());
+    }
+
+    // The same between two tries, while PackageKit says that it loads.
+    void removesOnlyWhatItNamedBetweenTwoTries()
+    {
+        m_kit->setInstalled(u"vlc"_s, u"1:3.0.24-0+deb13u1+rpt4"_s);
+        const auto package = vlc();
+        QTRY_VERIFY(package->removable());
+        m_kit->hold(u"RemovePackages"_s);
+        package->remove();
+        QTRY_VERIFY(m_kit->holding());
+        m_kit->step(waitingForLock, 101, true);
+        QTRY_COMPARE(package->activity(), SoftwarePackage::Waiting);
+        QSignalSpy changed(package.get(), &SoftwarePackage::changed);
+        m_kit->step(loadingCache, 101, true);
+        QTRY_VERIFY(!changed.isEmpty());
+        installPlugin();
+        package->systemChanged();
+        QTRY_VERIFY(!package->busy());
+        QCOMPARE(package->problem(), u"This would also remove vlc-plugin. If that is fine, choose Remove again."_s);
+        QVERIFY(!m_kit->installed(u"vlc"_s).isEmpty());
     }
 
     // Other changes are no reason to stop, and it says "Waiting" all along.
@@ -530,6 +610,7 @@ private Q_SLOTS:
         QVERIFY(m_kit->installed(u"old-player"_s).isEmpty());
     }
 
+    // It was asked to install what someone installed meanwhile.
     void installedByAnotherWhileItWaited()
     {
         const auto package = vlc();

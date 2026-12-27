@@ -42,7 +42,6 @@ Phase phaseOf(uint status)
     switch (status) {
     case 8: // download
         return Phase::Downloading;
-    case statusSetup:
     case 6: // remove
     case 9: // install
     case 10: // update

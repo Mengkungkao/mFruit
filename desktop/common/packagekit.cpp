@@ -162,7 +162,8 @@ void PackageKitTransaction::setWaiting(bool waiting)
 
 // Waiting begins with the lock, or a while behind another transaction, and
 // ends when apt has its lock and works. An attempt that begins says little
-// about it, so what was said before stands.
+// about it, so what was said before stands. PackageKit tries to get the lock
+// once a second and loads apt's cache for each try, which says as little.
 void PackageKitTransaction::followStatus()
 {
     switch (status()) {
@@ -173,12 +174,15 @@ void PackageKitTransaction::followStatus()
         if (!m_waiting && !m_queued.isActive())
             m_queued.start(queuedMs);
         break;
-    case statusWaitingForAuthentication:
-        m_askedForPassword = true;
+    case statusLoadingCache:
+        // It is its turn, though.
+        m_queued.stop();
         break;
-    case 0:  // unknown
+    case 0: // unknown
     case statusSetup:
-    case 18: // finished
+    case statusFinished:
+    case statusCancelling:
+    case statusWaitingForAuthentication: // whether or not anybody is asked
         break;
     default:
         setWaiting(false);

@@ -47,10 +47,11 @@ private Q_SLOTS:
     void phases()
     {
         QCOMPARE(phaseOf(8), Phase::Downloading); // download
-        for (const uint status : {2u, 6u, 9u, 10u, 11u, 16u}) // set-up, remove, install, update, clean-up, commit
+        for (const uint status : {6u, 9u, 10u, 11u, 16u}) // remove, install, update, clean-up, commit
             QCOMPARE(phaseOf(status), Phase::Installing);
         QCOMPARE(phaseOf(30), Phase::Waiting); // waiting for the lock
-        for (const uint status : {0u, 1u, 3u, 4u, 13u, 99u})
+        // "Set-up" (2) is what a transaction says as it begins, before the lock.
+        for (const uint status : {0u, 1u, 2u, 3u, 4u, 13u, 27u, 99u})
             QCOMPARE(phaseOf(status), Phase::Preparing);
     }
 

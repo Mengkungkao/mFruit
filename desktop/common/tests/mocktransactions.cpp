@@ -11,6 +11,8 @@ const QString service = u"org.freedesktop.PackageKit"_s;
 const QString managerPath = u"/org/freedesktop/PackageKit"_s;
 const QString transactionInterface = u"org.freedesktop.PackageKit.Transaction"_s;
 const QString propertiesInterface = u"org.freedesktop.DBus.Properties"_s;
+constexpr uint loadingCache = 27;
+constexpr uint waitingForLock = 30;
 } // namespace
 
 MockTransactions::MockTransactions(QObject *parent)
@@ -129,8 +131,12 @@ bool MockTransactions::handleMessage(const QDBusMessage &message, const QDBusCon
     }
     if (member == u"Cancel"_s) {
         m_calls << u"Cancel"_s;
+        // It says so first. One that tries to get the lock goes on for up to
+        // ten seconds: here until finish().
+        const bool tries = m_transactions.value(path).value(u"Status"_s).toUInt() == waitingForLock;
+        setProperties(path, {{u"Status"_s, 19u}, {u"AllowCancel"_s, false}});
         m_bus.send(message.createReply());
-        if (path == m_holding)
+        if (path == m_holding && !tries)
             finish(17, u"The task was stopped"_s);
         return true;
     }
@@ -140,6 +146,10 @@ bool MockTransactions::handleMessage(const QDBusMessage &message, const QDBusCon
         return false;
     m_calls << call;
     m_bus.send(message.createReply());
+    // Waiting for a password, whether or not anybody is asked for one; waiting
+    // its turn; set-up; and loading apt's cache, before it has the lock.
+    for (const uint status : {31u, 1u, 2u, loadingCache})
+        setProperties(path, {{u"Status"_s, status}});
     // As PackageKit: the call returns, and the work goes on.
     if (m_held.removeOne(method)) {
         m_holding = path;
@@ -153,6 +163,14 @@ bool MockTransactions::handleMessage(const QDBusMessage &message, const QDBusCon
 void MockTransactions::run(const QString &path, const QString &method)
 {
     const auto failure = m_failures.value(method);
+    // It tries once a second, and loads the cache anew each time.
+    if (failure.first == 26) {
+        for (const uint status : {waitingForLock, loadingCache, waitingForLock, loadingCache})
+            setProperties(path, {{u"Status"_s, status}});
+    } else if (failure.first == 0) {
+        // It has what it needs, and begins.
+        setProperties(path, {{u"Status"_s, 4u}});
+    }
     end(path, method, failure.first, failure.second);
 }
 

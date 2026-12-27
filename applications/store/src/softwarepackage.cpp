@@ -386,9 +386,7 @@ void SoftwarePackage::follow(const QString &method, const QVariantList &argument
             setActivity(Downloading);
             break;
         case Phase::Installing:
-            // It says "set-up" before the lock, too.
-            if (transaction->status() != statusSetup || m_activity == Downloading)
-                setActivity(m_action == Action::Remove ? Removing : Installing);
+            setActivity(m_action == Action::Remove ? Removing : Installing);
             break;
         case Phase::Preparing:
             // Between two steps of one: not back to the start. One that
@@ -409,13 +407,12 @@ void SoftwarePackage::follow(const QString &method, const QVariantList &argument
         if (failure->code == 0)
             *failure = {code, details};
     });
-    connect(transaction, &PackageKitTransaction::finished, this, [this, transaction, failure](uint exit) {
+    connect(transaction, &PackageKitTransaction::finished, this, [this, failure](uint exit) {
         m_acting = false;
         qCDebug(lcStore).noquote() << "package:" << m_name << "ended with" << exit << failure->code;
-        const bool putAway = failure->code == errorNotAuthorized && transaction->askedForPassword();
         if (exit == exitSuccess) {
             succeeded();
-        } else if (exit == exitCancelled || failure->code == errorCancelled || putAway) {
+        } else if (exit == exitCancelled || failure->code == errorCancelled) {
             stop();
             look();
         } else {

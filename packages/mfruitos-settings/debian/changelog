@@ -5,6 +5,7 @@ mfruitos-settings (0.15) trixie; urgency=medium
     after ten seconds. Cancel stops the waiting.
   * An installation that was interrupted is told as that, and not as another
     one that is running.
+  * "Installing" shows once it installs, not from the moment it is asked to.
   * The PackageKit transaction, the one-window code and four QML files moved
     to desktop/common, which the Store shares.
   * Recommends mfruitos-system 0.6, whose polkit rule lets an administrator

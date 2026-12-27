@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFileInfo>
+#include <QLocale>
 #include <QXmlStreamReader>
 
 #include <algorithm>
@@ -116,7 +117,10 @@ QList<StoreApp> read()
         app.index();
         apps << app;
     }
-    QCollator collator;
+    // By name as the language has it. "C", where none was chosen, would put
+    // every accented letter after Z: English order there.
+    const QLocale language = QLocale().collation();
+    QCollator collator(language.language() == QLocale::C ? QLocale(QLocale::English) : language);
     collator.setCaseSensitivity(Qt::CaseInsensitive);
     std::stable_sort(apps.begin(), apps.end(), [&collator](const StoreApp &a, const StoreApp &b) {
         return collator.compare(a.name, b.name) < 0;

@@ -3,6 +3,8 @@
 #include "installedpackages.h"
 #include "testcatalogue.h"
 
+#include <QLocale>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -52,6 +54,21 @@ private Q_SLOTS:
         QCOMPARE(zither.desktopId, QString());
         QCOMPARE(zither.developer, QString());
         QCOMPARE(zither.iconFile, QString());
+    }
+
+    // The plain "C" language, as on a computer where none was chosen, has no
+    // order of its own for accents: an accented E would come after Z.
+    void inOrderWithoutALanguage()
+    {
+        const QLocale before;
+        const auto restore = qScopeGuard([&before] { QLocale::setDefault(before); });
+        QLocale::setDefault(QLocale::c());
+        QStringList names;
+        const QList<StoreApp> apps = AppCatalogue::read();
+        for (const StoreApp &one : apps)
+            names << one.name;
+        QCOMPARE(names.value(2), u"\u00C9clair Caf\u00E9"_s);
+        QCOMPARE(names.last(), u"Zither"_s);
     }
 
     void withoutIcons()

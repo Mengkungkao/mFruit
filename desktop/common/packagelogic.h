@@ -8,7 +8,10 @@ namespace packagelogic {
 
 // Roles, filters, transaction flags, exits, infos and errors.
 constexpr uint roleGetUpdates = 9;
+constexpr uint roleInstallPackages = 11;
 constexpr uint roleRefreshCache = 13;
+constexpr uint roleRemovePackages = 14;
+constexpr uint roleResolve = 17;
 constexpr uint roleUpdatePackages = 22;
 constexpr qulonglong filterNone = 1u << 1;
 constexpr qulonglong filterInstalled = 1u << 2;
@@ -23,9 +26,12 @@ constexpr uint infoInstalled = 1;
 constexpr uint infoAvailable = 2;
 constexpr uint infoBlocked = 9;
 constexpr uint statusWait = 1;
+constexpr uint statusSetup = 2;
 constexpr uint statusWaitingForLock = 30;
 constexpr uint statusWaitingForAuthentication = 31;
 constexpr uint errorInternal = 4;
+constexpr uint errorPackageNotFound = 8;
+constexpr uint errorNeededBySystem = 20;
 constexpr uint errorCancelled = 17;
 constexpr uint errorNotAuthorized = 48;
 
@@ -40,7 +46,7 @@ QString packageVersion(const QString &id);
 // What a package's info says in a simulated transaction.
 Kind kindOf(uint info);
 
-enum class Phase { Preparing, Waiting, Downloading, Installing };
+enum class Phase { Preparing, Waiting, Downloading, Installing }; // or removing
 Phase phaseOf(uint status);
 
 // "84 MB", or "" for nothing.

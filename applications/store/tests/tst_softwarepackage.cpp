@@ -1,0 +1,507 @@
+// One package: what the Store finds out about it, installing, updating and
+// removing it, waiting for others, and everything that can go wrong. Against
+// a stand-in for PackageKit (MockPackages) on a bus of the test's own.
+#include "mockpackages.h"
+#include "packagekit.h"
+#include "softwarepackage.h"
+#include "testbus.h"
+#include "testcatalogue.h"
+
+#include <QSignalSpy>
+#include <QTest>
+
+using namespace Qt::StringLiterals;
+
+namespace {
+// What apt says while another program has its lock.
+const QString lockHeld = u"E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 9 (apt)\nE: Unable "
+                         "to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), is another process using "
+                         "it?\n"_s;
+constexpr uint waitingForPassword = 31;
+} // namespace
+
+class TestSoftwarePackage : public QObject
+{
+    Q_OBJECT
+
+    TestBus m_bus{TestBus::System};
+    MockPackages *m_kit = nullptr;
+
+    // Looked at, as when its page is opened.
+    std::unique_ptr<SoftwarePackage> vlc()
+    {
+        auto package = std::make_unique<SoftwarePackage>(u"vlc"_s, u"VLC"_s, m_kit->installed(u"vlc"_s));
+        package->look();
+        return package;
+    }
+
+private Q_SLOTS:
+    void initTestCase()
+    {
+        TestBus::isolate();
+        TestCatalogue::isolate();
+        if (!m_bus.start())
+            QSKIP(qPrintable(m_bus.why()));
+        m_kit = new MockPackages(this);
+        QVERIFY(m_kit->start());
+        PackageKitTransaction::retryMs = 40;
+        PackageKitTransaction::queuedMs = 60;
+    }
+
+    void init()
+    {
+        if (m_kit == nullptr)
+            QSKIP("no bus");
+        m_kit->reset();
+        m_kit->addPackage(u"vlc"_s, u"1:3.0.24-0+deb13u1+rpt4"_s);
+    }
+
+    void available()
+    {
+        m_kit->addConsequence(u"InstallPackages"_s, u"vlc"_s, u"install"_s, u"libvlc5"_s);
+        m_kit->addConsequence(u"InstallPackages"_s, u"vlc"_s, u"install"_s, u"vlc-bin"_s);
+        m_kit->setDownloadSize(84e6);
+        const auto package = vlc();
+        // Before it knows anything, the page can offer to install.
+        QCOMPARE(package->state(), SoftwarePackage::Available);
+        QVERIFY(package->looking());
+        QTRY_VERIFY(!package->looking());
+        QCOMPARE(package->state(), SoftwarePackage::Available);
+        QCOMPARE(package->version(), u"3.0.24"_s);
+        QCOMPARE(package->newVersion(), QString());
+        QCOMPARE(package->downloadSize(), u"84 MB"_s);
+        QCOMPARE(package->extraCount(), 2);
+        QCOMPARE(package->replaced(), QStringList());
+        QVERIFY(!package->removable());
+        QVERIFY(!package->busy());
+        QCOMPARE(m_kit->calls(), (QStringList{u"Resolve vlc"_s, u"simulate InstallPackages vlc"_s}));
+    }
+
+    void unavailable()
+    {
+        SoftwarePackage package(u"nothing"_s, u"Nothing"_s, {});
+        package.look();
+        QTRY_VERIFY(!package.looking());
+        QCOMPARE(package.state(), SoftwarePackage::Unavailable);
+        package.install();
+        QTRY_VERIFY(!package.busy());
+        QCOMPARE(package.problem(), u"Nothing is not available for this computer."_s);
+        QVERIFY(m_kit->actions().isEmpty());
+    }
+
+    void installs()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_kit->hold(u"InstallPackages"_s);
+        package->install();
+        QCOMPARE(package->activity(), SoftwarePackage::Preparing);
+        QCOMPARE(package->progress(), -1.0);
+        QTRY_VERIFY(m_kit->holding());
+        m_kit->step(8, 20, true, u"vlc"_s);
+        QTRY_COMPARE(package->activity(), SoftwarePackage::Downloading);
+        QCOMPARE(package->progress(), 0.2);
+        QVERIFY(package->canCancel());
+        m_kit->step(9, 60, false, u"vlc"_s);
+        QTRY_COMPARE(package->activity(), SoftwarePackage::Installing);
+        QCOMPARE(package->progress(), 0.6);
+        QVERIFY(!package->canCancel());
+        QSignalSpy changed(package.get(), &SoftwarePackage::changed);
+        m_kit->finish();
+        QTRY_VERIFY(!package->busy());
+        // Installed from that moment, not after another look.
+        QCOMPARE(package->state(), SoftwarePackage::Installed);
+        QTRY_VERIFY(package->removable());
+        QCOMPARE(package->version(), u"3.0.24"_s);
+        QCOMPARE(package->problem(), QString());
+        QCOMPARE(m_kit->actions(), QStringList{u"InstallPackages vlc 1:3.0.24-0+deb13u1+rpt4"_s});
+        // Signed packages only, and a password may be asked for.
+        QCOMPARE(m_kit->flags(), 2.0);
+    }
+
+    // The button can be pressed while the page still looks.
+    void installsAsSoonAsItKnows()
+    {
+        const auto package = vlc();
+        m_kit->hold(u"Resolve"_s);
+        package->install();
+        QCOMPARE(package->activity(), SoftwarePackage::Preparing);
+        QVERIFY(package->canCancel());
+        QTRY_VERIFY(m_kit->holding());
+        QVERIFY(m_kit->actions().isEmpty());
+        m_kit->finish();
+        QTRY_COMPARE(package->state(), SoftwarePackage::Installed);
+        QCOMPARE(m_kit->actions().size(), 1);
+    }
+
+    void cancelledBeforeItBegins()
+    {
+        const auto package = vlc();
+        m_kit->hold(u"Resolve"_s);
+        package->install();
+        QTRY_VERIFY(m_kit->holding());
+        package->cancel();
+        QVERIFY(!package->busy());
+        m_kit->finish();
+        QTRY_VERIFY(!package->looking());
+        QTest::qWait(50);
+        QVERIFY(m_kit->actions().isEmpty());
+        QCOMPARE(package->state(), SoftwarePackage::Available);
+    }
+
+    void asksForAPassword()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        QCOMPARE(m_kit->hints(), (QStringList{u"interactive=false"_s, u"background=false"_s}));
+        m_kit->hold(u"InstallPackages"_s);
+        package->install();
+        QTRY_VERIFY(m_kit->holding());
+        QCOMPARE(m_kit->hints(), (QStringList{u"interactive=true"_s, u"background=false"_s}));
+        // They put the prompt away: that is an answer, not a problem.
+        m_kit->step(waitingForPassword, 101, true);
+        m_kit->finish(48, u"Failed to obtain authentication."_s);
+        QTRY_VERIFY(!package->busy());
+        QCOMPARE(package->problem(), QString());
+        QCOMPARE(package->state(), SoftwarePackage::Available);
+    }
+
+    void notAllowed()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_kit->fail(u"InstallPackages"_s, 48, u"Failed to obtain authentication."_s);
+        package->install();
+        QTRY_VERIFY(!package->busy());
+        QVERIFY2(package->problem().startsWith(u"You may not install or remove apps here."_s),
+                 qPrintable(package->problem()));
+    }
+
+    // apt runs in a terminal.
+    void waitsForTheLock()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_kit->fail(u"InstallPackages"_s, 26, lockHeld);
+        package->install();
+        QTRY_COMPARE(package->activity(), SoftwarePackage::Waiting);
+        QVERIFY(package->waiting());
+        QVERIFY(package->canCancel());
+        QTRY_VERIFY(m_kit->actions().size() >= 4);
+        QCOMPARE(package->activity(), SoftwarePackage::Waiting);
+        QCOMPARE(package->problem(), QString());
+        m_kit->fail(u"InstallPackages"_s, 0);
+        QTRY_COMPARE(package->state(), SoftwarePackage::Installed);
+        QCOMPARE(package->problem(), QString());
+    }
+
+    void cancelledWhileItWaits()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_kit->fail(u"InstallPackages"_s, 26, lockHeld);
+        PackageKitTransaction::retryMs = 300;
+        package->install();
+        QTRY_COMPARE(package->activity(), SoftwarePackage::Waiting);
+        package->cancel();
+        QVERIFY(!package->busy());
+        m_kit->fail(u"InstallPackages"_s, 0);
+        QTest::qWait(450);
+        PackageKitTransaction::retryMs = 40;
+        // Nothing is installed later.
+        QCOMPARE(m_kit->installed(u"vlc"_s), QString());
+        QCOMPARE(m_kit->actions().size(), 1);
+        QCOMPARE(package->problem(), QString());
+    }
+
+    void cancelledWhileItDownloads()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_kit->hold(u"InstallPackages"_s);
+        package->install();
+        QTRY_VERIFY(m_kit->holding());
+        m_kit->step(8, 20, true, u"vlc"_s);
+        QTRY_COMPARE(package->activity(), SoftwarePackage::Downloading);
+        package->cancel();
+        QTRY_VERIFY(!package->busy());
+        QCOMPARE(package->problem(), QString());
+        QCOMPARE(package->state(), SoftwarePackage::Available);
+        QCOMPARE(m_kit->actions().constLast(), u"Cancel"_s);
+    }
+
+    void interrupted()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_kit->fail(u"InstallPackages"_s, 26,
+                    u"E: dpkg was interrupted, you must manually run 'sudo dpkg --configure -a' to correct the "
+                    "problem. \n"_s);
+        package->install();
+        QTRY_VERIFY(package->problem().contains(u"sudo dpkg --configure -a"_s));
+        QVERIFY(!package->busy());
+        QCOMPARE(m_kit->actions().size(), 1);
+    }
+
+    // The archives have a newer one than the lists here say.
+    void oldLists()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_kit->addPackage(u"vlc"_s, u"1:3.0.25-1"_s, true);
+        m_kit->hold(u"InstallPackages"_s);
+        package->install();
+        QTRY_VERIFY(m_kit->holding());
+        m_kit->finish(10, u"E: Failed to fetch http://deb/vlc.deb 404 Not Found\n"_s);
+        QTRY_COMPARE(package->state(), SoftwarePackage::Installed);
+        QCOMPARE(m_kit->installed(u"vlc"_s), u"1:3.0.25-1"_s);
+        QCOMPARE(package->problem(), QString());
+        QCOMPARE(m_kit->actions(), (QStringList{u"InstallPackages vlc 1:3.0.24-0+deb13u1+rpt4"_s, u"RefreshCache"_s,
+                                                u"InstallPackages vlc 1:3.0.25-1"_s}));
+    }
+
+    void triesOnceMoreOnly()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_kit->fail(u"InstallPackages"_s, 10, u"E: Failed to fetch http://deb/vlc.deb\n"_s);
+        package->install();
+        QTRY_VERIFY(!package->busy());
+        QVERIFY2(package->problem().startsWith(u"VLC could not be downloaded."_s), qPrintable(package->problem()));
+        QCOMPARE(m_kit->actions().count(u"RefreshCache"_s), 1);
+        QCOMPARE(m_kit->actions().size(), 3);
+        // And again when it is asked again.
+        m_kit->fail(u"InstallPackages"_s, 0);
+        QTRY_VERIFY(!package->looking());
+        package->install();
+        QCOMPARE(package->problem(), QString());
+        QTRY_COMPARE(package->state(), SoftwarePackage::Installed);
+    }
+
+    void updates()
+    {
+        m_kit->setInstalled(u"vlc"_s, u"1:3.0.21-1"_s);
+        m_kit->setDownloadSize(3e6);
+        const auto package = vlc();
+        QCOMPARE(package->state(), SoftwarePackage::Installed);
+        QTRY_VERIFY(!package->looking());
+        QCOMPARE(package->version(), u"3.0.21"_s);
+        QCOMPARE(package->newVersion(), u"3.0.24"_s);
+        QCOMPARE(package->downloadSize(), u"3 MB"_s);
+        QVERIFY(package->removable());
+        package->update();
+        QTRY_COMPARE(package->newVersion(), QString());
+        QCOMPARE(package->version(), u"3.0.24"_s);
+        QCOMPARE(m_kit->actions(), QStringList{u"UpdatePackages vlc 1:3.0.24-0+deb13u1+rpt4"_s});
+        QCOMPARE(m_kit->flags(), 2.0);
+    }
+
+    // Debian's own part of the version is all that differs.
+    void updatesOfThePackageOnly()
+    {
+        m_kit->setInstalled(u"vlc"_s, u"1:3.0.24-0+deb13u1+rpt3"_s);
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        QCOMPARE(package->version(), u"3.0.24-0+deb13u1+rpt3"_s);
+        QCOMPARE(package->newVersion(), u"3.0.24-0+deb13u1+rpt4"_s);
+    }
+
+    void removes()
+    {
+        m_kit->setInstalled(u"vlc"_s, u"1:3.0.24-0+deb13u1+rpt4"_s);
+        m_kit->setInstalled(u"vlc-plugin"_s, u"1"_s);
+        m_kit->addConsequence(u"RemovePackages"_s, u"vlc"_s, u"remove"_s, u"vlc-plugin"_s);
+        const auto package = vlc();
+        QTRY_VERIFY(package->removable());
+        QCOMPARE(package->alsoRemoved(), QStringList{u"vlc-plugin"_s});
+        m_kit->hold(u"RemovePackages"_s);
+        package->remove();
+        QTRY_VERIFY(m_kit->holding());
+        // Preparing is not removing.
+        m_kit->step(2, 0, true);
+        m_kit->step(6, 50, false, u"vlc"_s);
+        QTRY_COMPARE(package->activity(), SoftwarePackage::Removing);
+        m_kit->finish();
+        QTRY_VERIFY(!package->busy());
+        QCOMPARE(package->state(), SoftwarePackage::Available);
+        QTRY_VERIFY(!package->looking());
+        QCOMPARE(m_kit->installed(u"vlc-plugin"_s), QString());
+        // With what was named, and never what nothing needs any more.
+        QCOMPARE(m_kit->removeOptions(), QStringList{u"deps"_s});
+    }
+
+    void removesAlone()
+    {
+        m_kit->setInstalled(u"vlc"_s, u"1:3.0.24-0+deb13u1+rpt4"_s);
+        const auto package = vlc();
+        QTRY_VERIFY(package->removable());
+        package->remove();
+        QTRY_COMPARE(package->state(), SoftwarePackage::Available);
+        QCOMPARE(m_kit->removeOptions(), QStringList());
+    }
+
+    void requiredByTheDesktop()
+    {
+        m_kit->setInstalled(u"vlc"_s, u"1:3.0.24-0+deb13u1+rpt4"_s);
+        m_kit->setInstalled(u"mfruitos-desktop"_s, u"0.9"_s);
+        m_kit->addConsequence(u"RemovePackages"_s, u"vlc"_s, u"remove"_s, u"mfruitos-desktop"_s);
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        QVERIFY(package->required());
+        QVERIFY(!package->removable());
+        package->remove();
+        QCOMPARE(package->problem(), u"VLC comes with mFruit OS, which needs it."_s);
+        QVERIFY(!package->busy());
+        QVERIFY(m_kit->actions().isEmpty());
+    }
+
+    void requiredByTheSystem()
+    {
+        m_kit->setInstalled(u"vlc"_s, u"1:3.0.24-0+deb13u1+rpt4"_s);
+        m_kit->fail(u"simulate"_s, 20, u"E: vlc is essential\n"_s);
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        QVERIFY(package->required());
+        QVERIFY(!package->removable());
+    }
+
+    // What removing it does is not known: it is not offered, nor done.
+    void removalNotKnown()
+    {
+        m_kit->setInstalled(u"vlc"_s, u"1:3.0.24-0+deb13u1+rpt4"_s);
+        m_kit->fail(u"simulate"_s, 16, u"E: Something is broken\n"_s);
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        QVERIFY(!package->required());
+        QVERIFY(!package->removable());
+        package->remove();
+        QTRY_VERIFY(!package->busy());
+        QCOMPARE(package->problem(), u"Something is broken"_s);
+        QVERIFY(m_kit->actions().isEmpty());
+    }
+
+    void installingTakesSomethingAway()
+    {
+        m_kit->setInstalled(u"old-player"_s, u"1"_s);
+        m_kit->addConsequence(u"InstallPackages"_s, u"vlc"_s, u"remove"_s, u"old-player"_s);
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        QCOMPARE(package->replaced(), QStringList{u"old-player"_s});
+        QCOMPARE(package->extraCount(), 0);
+    }
+
+    void neverTakesMfruitOsAway()
+    {
+        m_kit->setInstalled(u"mfruitos-shell"_s, u"0.22"_s);
+        m_kit->addConsequence(u"InstallPackages"_s, u"vlc"_s, u"remove"_s, u"mfruitos-shell"_s);
+        const auto package = vlc();
+        package->install();
+        QTRY_VERIFY(!package->busy());
+        QVERIFY2(package->problem().contains(u"does not fit with mFruit OS"_s), qPrintable(package->problem()));
+        QVERIFY(m_kit->actions().isEmpty());
+        QCOMPARE(m_kit->installed(u"mfruitos-shell"_s), u"0.22"_s);
+    }
+
+    // In a terminal, while its page is open.
+    void changedElsewhere()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_kit->setInstalled(u"vlc"_s, u"1:3.0.24-0+deb13u1+rpt4"_s);
+        package->setInstalled(u"1:3.0.24-0+deb13u1+rpt4"_s);
+        QCOMPARE(package->state(), SoftwarePackage::Installed);
+        QTRY_VERIFY(package->removable());
+        m_kit->setInstalled(u"vlc"_s, {});
+        package->setInstalled({});
+        QCOMPARE(package->state(), SoftwarePackage::Available);
+        QVERIFY(!package->removable());
+        QTRY_VERIFY(!package->looking());
+        QCOMPARE(package->version(), u"3.0.24"_s);
+        // The same again is no news.
+        m_kit->clearCalls();
+        package->setInstalled({});
+        QTest::qWait(30);
+        QCOMPARE(m_kit->calls(), QStringList());
+    }
+
+    // It was asked to install what someone installed meanwhile.
+    void installedByAnotherWhileItWaited()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_kit->hold(u"Resolve"_s);
+        package->look();
+        package->install();
+        QTRY_VERIFY(m_kit->holding());
+        m_kit->setInstalled(u"vlc"_s, u"1:3.0.24-0+deb13u1+rpt4"_s);
+        m_kit->finish();
+        QTRY_VERIFY(!package->busy());
+        QCOMPARE(package->state(), SoftwarePackage::Installed);
+        QCOMPARE(package->problem(), QString());
+        QVERIFY(m_kit->actions().isEmpty());
+    }
+
+    // Another installation has PackageKit: the page's questions wait too.
+    void looksWhileSomethingInstalls()
+    {
+        m_kit->hold(u"Resolve"_s);
+        const auto package = vlc();
+        QTRY_VERIFY(m_kit->holding());
+        m_kit->step(1, 101, true);
+        QTRY_VERIFY(package->waiting());
+        QVERIFY(!package->busy());
+        package->install();
+        QTRY_COMPARE(package->activity(), SoftwarePackage::Waiting);
+        m_kit->step(4, 101, true);
+        m_kit->finish();
+        QTRY_COMPARE(package->state(), SoftwarePackage::Installed);
+    }
+
+    void otherProblems_data()
+    {
+        QTest::addColumn<uint>("code");
+        QTest::addColumn<QString>("details");
+        QTest::addColumn<QString>("begins");
+        QTest::newRow("space") << 46u << QString() << u"There is not enough free space for VLC."_s;
+        QTest::newRow("unsigned") << 30u << QString() << u"VLC is not signed by someone this computer trusts"_s;
+        QTest::newRow("offline") << 2u << QString() << u"This computer is not connected to the internet."_s;
+        QTest::newRow("dependencies") << 13u << QString() << u"VLC does not fit with what is on this computer"_s;
+        QTest::newRow("dpkg") << 16u << u"\nE: Sub-process /usr/bin/dpkg returned an error code (1)\n"_s
+                              << u"Sub-process /usr/bin/dpkg returned an error code (1)"_s;
+        QTest::newRow("no words") << 16u << QString() << u"The package system stopped with error 16."_s;
+    }
+
+    void otherProblems()
+    {
+        QFETCH(uint, code);
+        QFETCH(QString, details);
+        QFETCH(QString, begins);
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_kit->fail(u"InstallPackages"_s, code, details);
+        package->install();
+        QTRY_VERIFY(!package->busy());
+        QVERIFY2(package->problem().startsWith(begins), qPrintable(package->problem()));
+        QCOMPARE(m_kit->actions().size(), 1);
+    }
+
+    // The last: the stand-in goes away.
+    void withoutPackageKit()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_kit->hold(u"InstallPackages"_s);
+        package->install();
+        QTRY_VERIFY(m_kit->holding());
+        m_kit->stop();
+        QTRY_VERIFY(!package->busy());
+        QVERIFY2(package->problem().startsWith(u"The package system stopped before"_s), qPrintable(package->problem()));
+        QTRY_VERIFY(!package->looking());
+        package->install();
+        QTRY_VERIFY(!package->busy());
+        QCOMPARE(package->problem(), u"PackageKit, which installs apps, is not on this computer."_s);
+    }
+};
+
+QTEST_GUILESS_MAIN(TestSoftwarePackage)
+#include "tst_softwarepackage.moc"

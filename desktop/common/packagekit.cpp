@@ -173,8 +173,11 @@ void PackageKitTransaction::followStatus()
         if (!m_waiting && !m_queued.isActive())
             m_queued.start(queuedMs);
         break;
+    case statusWaitingForAuthentication:
+        m_askedForPassword = true;
+        break;
     case 0:  // unknown
-    case 2:  // set-up
+    case statusSetup:
     case 18: // finished
         break;
     default:

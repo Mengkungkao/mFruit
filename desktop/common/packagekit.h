@@ -45,6 +45,9 @@ public:
 
     // Something else is being installed, and this waits for it.
     bool waiting() const { return m_waiting; }
+    // Somebody was asked for a password. An error that says it is not allowed
+    // then means that they put the prompt away, or did not know it.
+    bool askedForPassword() const { return m_askedForPassword; }
 
     // PackageKit's numbers: what it is doing, and 0 to 100, or 101 when it
     // does not know.
@@ -106,6 +109,7 @@ private:
     bool m_patient = false;
     bool m_interactive = false;
     bool m_waiting = false;
+    bool m_askedForPassword = false;
     // This attempt found the lock taken.
     bool m_locked = false;
     bool m_ended = false;

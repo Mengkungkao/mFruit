@@ -34,6 +34,8 @@ set(store_sources
     src/appcatalogue.h src/appcatalogue.cpp
     src/applist.h src/applist.cpp
     src/installedpackages.h src/installedpackages.cpp
+    src/storelogic.h src/storelogic.cpp
+    src/softwarepackage.h src/softwarepackage.cpp
     "${common_dir}/searchtext.h" "${common_dir}/searchtext.cpp"
     "${common_dir}/icontile.h" "${common_dir}/icontile.cpp"
     "${common_dir}/iconprovider.h" "${common_dir}/iconprovider.cpp"
@@ -65,19 +67,29 @@ option(BUILD_TESTING "Build the tests" ON)
 if(BUILD_TESTING)
     find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
     enable_testing()
-    # A catalogue and an installed system of the tests' own.
-    add_library(testcatalogue STATIC tests/testcatalogue.h tests/testcatalogue.cpp)
-    target_include_directories(testcatalogue PUBLIC tests)
-    target_compile_definitions(testcatalogue PRIVATE SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
-    target_link_libraries(testcatalogue PUBLIC mfruitstore Qt6::Gui)
+    # A catalogue, an installed system, buses and a stand-in for PackageKit of
+    # the tests' own.
+    add_library(storetests STATIC
+        tests/testcatalogue.h tests/testcatalogue.cpp
+        tests/testbus.h tests/testbus.cpp
+        tests/mockpackages.h tests/mockpackages.cpp
+        "${common_dir}/tests/mocktransactions.h" "${common_dir}/tests/mocktransactions.cpp")
+    target_include_directories(storetests PUBLIC tests "${common_dir}/tests")
+    target_compile_options(storetests PRIVATE -Wall -Wextra)
+    target_compile_definitions(storetests PRIVATE SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(storetests PUBLIC mfruitstore Qt6::DBus Qt6::Gui)
 
     # Reading the catalogue, and what dpkg says is installed.
     qt_add_executable(tst_catalogue tests/tst_catalogue.cpp)
-    target_link_libraries(tst_catalogue PRIVATE testcatalogue Qt6::Test)
+    target_link_libraries(tst_catalogue PRIVATE storetests Qt6::Test)
     add_test(NAME catalogue COMMAND tst_catalogue)
     # The list and its search.
     qt_add_executable(tst_applist tests/tst_applist.cpp)
-    target_link_libraries(tst_applist PRIVATE testcatalogue Qt6::Test)
+    target_link_libraries(tst_applist PRIVATE storetests Qt6::Test)
     add_test(NAME applist COMMAND tst_applist)
     set_tests_properties(applist PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    # Installing, updating and removing a package; skipped without dbus-daemon.
+    qt_add_executable(tst_softwarepackage tests/tst_softwarepackage.cpp)
+    target_link_libraries(tst_softwarepackage PRIVATE storetests Qt6::Test)
+    add_test(NAME softwarepackage COMMAND tst_softwarepackage)
 endif()

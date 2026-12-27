@@ -42,7 +42,7 @@ Phase phaseOf(uint status)
     switch (status) {
     case 8: // download
         return Phase::Downloading;
-    case 2: // set-up
+    case statusSetup:
     case 6: // remove
     case 9: // install
     case 10: // update
@@ -108,7 +108,7 @@ Problem problemOf(uint code, const QString &details)
     case errorNotAuthorized:
         return Problem::NotAllowed;
     case 13: // dependencies
-    case 20: // it would remove a part of the system
+    case errorNeededBySystem:
         return Problem::Conflict;
     default:
         return Problem::Other;

@@ -179,7 +179,8 @@ Item {
             tryCompare(view, "settled", true);
             compare(view.listPage.above, null);
             compare(view.listPage.x, 0);
-            tryVerify(() => findChild(view, "backButton") === null);
+            // At once: a tap that waited its turn goes to the list, though the
+            // page is deleted only a moment later.
             const row = find("app-org.example.Amusical");
             mouseClick(row, 100, row.height / 2);
             tryVerify(() => view.appPage !== null);

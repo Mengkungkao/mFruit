@@ -1,7 +1,8 @@
 mfruitos-store (0.2) trixie; urgency=medium
 
   * A page that was left before it had begun to move, as on a computer that is
-    busy, stayed on top of the list, unseen. Now it goes.
+    busy, stayed on top of the list, unseen. Now it goes, and one that has gone
+    takes no more taps.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Sun, 27 Dec 2026 20:40:00 +1100
 

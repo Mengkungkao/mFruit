@@ -1,6 +1,8 @@
 // Only one Settings window: the program itself, started more than once on a
 // session bus of the test's own, with a stand-in for the shell, which brings
 // windows forward. Skipped without dbus-daemon.
+#include "listening.h"
+
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
@@ -64,7 +66,7 @@ private Q_SLOTS:
         config.close();
         m_daemon.start(daemon, {u"--nofork"_s, u"--config-file="_s + config.fileName()});
         QVERIFY(m_daemon.waitForStarted());
-        QTRY_VERIFY(QFile::exists(socket));
+        QVERIFY(waitForListening(socket));
         m_address = u"unix:path="_s + socket;
         m_bus = std::make_unique<QDBusConnection>(QDBusConnection::connectToBus(m_address, u"test"_s));
         QVERIFY(m_bus->isConnected());

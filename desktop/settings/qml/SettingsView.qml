@@ -76,7 +76,7 @@ FocusScope {
                 page.destroy();
             });
             if (!animated || width <= 0) {
-                page.finished();
+                page.finish();
             } else {
                 if (Theme.reduceMotion)
                     page.opacity = 0;

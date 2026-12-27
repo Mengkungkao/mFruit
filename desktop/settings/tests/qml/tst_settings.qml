@@ -213,9 +213,11 @@ Item {
             settle();
             compare(view.rootPage.above, null);
             compare(view.rootPage.x, 0);
-            tryVerify(() => findChild(view, "pageTitle") === null);
-            mouseClick(row("page-about"));
+            // At once: a tap that waited its turn goes to the list, though the
+            // page is deleted only a moment later.
+            mouseClick(row("page-display"));
             tryVerify(() => view.topPage !== view.rootPage);
+            compare(view.topPage.pageId, "display");
         }
 
         function test_8_reduce_motion_fades() {

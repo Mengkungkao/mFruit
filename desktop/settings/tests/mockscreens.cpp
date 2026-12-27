@@ -1,8 +1,8 @@
 #include "mockscreens.h"
+#include "listening.h"
 
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
-#include <QDeadlineTimer>
 #include <QDir>
 #include <QFile>
 #include <QHash>
@@ -609,9 +609,8 @@ bool MockSystemd::start()
     const QString address = u"unix:path="_s + m_dir.filePath(u"bus"_s);
     m_bus.setStandardErrorFile(m_dir.filePath(u"log"_s));
     m_bus.start(u"dbus-daemon"_s, {u"--session"_s, u"--nofork"_s, u"--nopidfile"_s, u"--address="_s + address});
-    const QDeadlineTimer deadline(10000);
-    while (!QFile::exists(m_dir.filePath(u"bus"_s)) && !deadline.hasExpired())
-        QThread::msleep(20);
+    if (!waitForListening(m_dir.filePath(u"bus"_s)))
+        return false;
     qputenv("DBUS_SESSION_BUS_ADDRESS", address.toUtf8());
     QDBusConnection bus = QDBusConnection::connectToBus(address, u"mocksystemd"_s);
     return bus.isConnected() && bus.registerService(u"org.freedesktop.systemd1"_s)

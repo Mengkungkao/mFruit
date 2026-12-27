@@ -165,6 +165,8 @@ option(BUILD_TESTING "Build the tests" ON)
 if(BUILD_TESTING)
     find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
     enable_testing()
+    # What the tests share with the Store's.
+    include_directories("${common_dir}/tests")
     # The catalog, search and the navigator, in C++.
     qt_add_executable(tst_settings tests/tst_settings.cpp)
     target_link_libraries(tst_settings PRIVATE mfruitsettings Qt6::Test)

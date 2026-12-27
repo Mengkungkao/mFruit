@@ -169,10 +169,11 @@ Item {
             keyClick(Qt.Key_Escape);
             compare(view.appPage, null);
             verify(view.store.busy);
-            // Opened again, it shows how far it is.
+            // Opened again, it shows how far it is. The page that was left may
+            // still be there, on its way out.
             view.openWord("vlc");
             mockPackages.step(8, 40, true, "vlc");
-            tryCompare(find("activityRow"), "text", "Downloading\u2026");
+            tryCompare(findChild(view.appPage, "activityRow"), "text", "Downloading\u2026");
             keyClick(Qt.Key_Escape);
             mockPackages.finish();
             tryVerify(() => !view.store.busy);

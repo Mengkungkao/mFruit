@@ -123,7 +123,8 @@ Item {
             compare(find("updateStatus").subtitle, "84 MB to download");
             verify(find("updateList").visible);
             compare(find("update-chromium").subtitle, "143.0-1 \u00B7 web browser");
-            verify(find("update-mfruitos-shell").y < find("update-chromium").y);
+            // The rows are put in their places with the next frame.
+            tryVerify(() => find("update-mfruitos-shell").y < find("update-chromium").y);
             compare(find("item-check").text, "Update Now");
 
             mockPackageKit.hold("UpdatePackages");

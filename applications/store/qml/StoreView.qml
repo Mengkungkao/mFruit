@@ -86,12 +86,15 @@ FocusScope {
             leavingCount -= 1;
             page.destroy();
         });
-        if (!animate || !animated || width <= 0)
+        if (!animate || !animated || width <= 0) {
             page.finished();
-        else if (Theme.reduceMotion)
-            page.opacity = 0;
-        else
-            page.slide = stack.width;
+        } else {
+            if (Theme.reduceMotion)
+                page.opacity = 0;
+            else
+                page.slide = stack.width;
+            page.finishIfGone();
+        }
         listPage.restoreFocus();
     }
 

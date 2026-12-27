@@ -195,6 +195,29 @@ Item {
             compare(view.navigator.depth, 1);
         }
 
+        function test_8_back_at_once_data() {
+            return [{ tag: "slides", reduce: false }, { tag: "fades", reduce: true }];
+        }
+
+        // Before the page has moved at all, as on a computer that is busy: it
+        // does not stay on top of the others, unseen.
+        function test_8_back_at_once(data) {
+            Theme.reduceMotion = data.reduce;
+            view.navigator.openPath("about");
+            settle();
+            view.navigator.back();
+            settle();
+            view.navigator.openPath("about");
+            view.navigator.back();
+            compare(view.topPage, view.rootPage);
+            settle();
+            compare(view.rootPage.above, null);
+            compare(view.rootPage.x, 0);
+            tryVerify(() => findChild(view, "pageTitle") === null);
+            mouseClick(row("page-about"));
+            tryVerify(() => view.topPage !== view.rootPage);
+        }
+
         function test_8_reduce_motion_fades() {
             Theme.reduceMotion = true;
             mouseClick(row("page-display"));

@@ -23,11 +23,17 @@ FocusScope {
     property string backTitle: ""
     readonly property bool covered: above !== null && !(Theme.reduceMotion && above.leaving)
 
+    // It is gone, and says so once.
     signal finished()
+    property bool gone: false
 
+    // The view calls it as well once it has sent the page away: one that had
+    // not moved yet when it was left is gone already, and nothing changes.
     function finishIfGone() {
-        if (leaving && (slide >= width - 0.5 || opacity <= 0.001))
+        if (leaving && !gone && (slide >= width - 0.5 || opacity <= 0.001)) {
+            gone = true;
             finished();
+        }
     }
 
     x: covered ? -0.3 * (width - above.slide) : slide

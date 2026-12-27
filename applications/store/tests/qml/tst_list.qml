@@ -164,6 +164,28 @@ Item {
             tryCompare(view, "settled", true);
         }
 
+        function test_back_at_once_data() {
+            return [{ tag: "slides", reduce: false }, { tag: "fades", reduce: true }];
+        }
+
+        // Before the page has moved at all, as on a computer that is busy: it
+        // does not stay on top of the list, unseen.
+        function test_back_at_once(data) {
+            Theme.reduceMotion = data.reduce;
+            start();
+            view.openApp("org.videolan.vlc");
+            view.back();
+            compare(view.appPage, null);
+            tryCompare(view, "settled", true);
+            compare(view.listPage.above, null);
+            compare(view.listPage.x, 0);
+            tryVerify(() => findChild(view, "backButton") === null);
+            const row = find("app-org.example.Amusical");
+            mouseClick(row, 100, row.height / 2);
+            tryVerify(() => view.appPage !== null);
+            compare(view.title, "Amusical");
+        }
+
         function test_slides() {
             Theme.reduceMotion = false;
             start();

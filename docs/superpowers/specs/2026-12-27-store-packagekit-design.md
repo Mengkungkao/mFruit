@@ -88,6 +88,9 @@ Now** in Settings is refused there. The same rule repairs it.
   `sudo` who are local and active.
 - **What an action does** comes from PackageKit's simulation of it, done when
   the page opens.
+- **What is installed** comes from dpkg's own file, `/var/lib/dpkg/status`, read
+  again when it changes: PackageKit answers questions only once a running
+  installation is done, and does not tell at once what apt did in a terminal.
 - **The catalogue** is read with libappstream, off the main thread. It comes
   with apt's lists, and so do the icons (`apt-config-icons`); when either is
   missing the Store has PackageKit get the lists.

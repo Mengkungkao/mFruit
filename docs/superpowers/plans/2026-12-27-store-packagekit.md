@@ -49,45 +49,45 @@
 - `struct StoreApp { QString id, package, name, summary, description, developer, desktopId; QUrl icon; QStringList keywords; }`
 - `QList<StoreApp> AppCatalogue::read()`, any thread; `AppCatalogue::setFolder(QString)` for tests
 - `AppList` (model): roles `appId`, `name`, `summary`, `icon`, `package`, `installed`, `section`; `query`, `count`, `total`; `setApps`, `setInstalled(QSet<QString>)`, `QVariantMap app(id)`; installed first and by name without a query; with one: name begins, a word of the name begins, name contains, keyword, summary
-- `InstalledPackages`: `refresh()`, `QSet<QString> names()`, `ready()`, signal `changed()`; refreshes on PackageKit's `InstalledChanged`
+- `InstalledPackages`: `refresh()`, `QHash<QString, QString> versions()`, `ready()`, signal `changed()`; reads `/var/lib/dpkg/status`, again when it changes (changed while building: PackageKit answers only once a running installation is done)
 
-- [ ] Tests for each, with the exact order for `py`, `music` and an accent; run: fail; implement; pass; commit
+- [x] Tests for each, with the exact order for `py`, `music` and an accent; run: fail; implement; pass; commit
 
 ### Task 3: One package
 
 **Files:** Create `src/{storelogic,softwarepackage}.{h,cpp}`, `tests/mockpackages.{h,cpp}`, `tests/tst_softwarepackage.cpp`.
 
-**Produces:** `SoftwarePackage(name)`, QML type:
-- `state`: `Looking`, `Unavailable`, `Available`, `Installed`; `activity`: `None`, `Preparing`, `Waiting`, `Downloading`, `Installing`, `Removing`
-- `version`, `newVersion` (an update there is), `downloadSize`, `extraCount`, `required`, `progress`, `canCancel`, `problem`
-- `look()`, `install()`, `update()`, `remove()`, `cancel()`, `QStringList alsoRemoved(Action)`; signal `changed()`
+**Produces:** `SoftwarePackage(name, title, installed)`, QML type:
+- `looking`; `state`: `Unavailable`, `Available`, `Installed`; `activity`: `None`, `Preparing`, `Waiting`, `Downloading`, `Installing`, `Removing`
+- `version`, `newVersion` (an update there is), `downloadSize`, `extraCount`, `replaced`, `alsoRemoved`, `required`, `progress`, `canCancel`, `problem`
+- `look()`, `install()`, `update()`, `remove()`, `cancel()`, `setInstalled(version)`; signal `changed()`
 - `install`/`update` refused with a problem when it would remove a `mfruitos-` package; `remove` refused when `required`
 
-- [ ] Tests: available with size and extras; installs (flags 2, `interactive=true`); waits for a lock; cancelled while downloading; old lists refreshed and tried once more, once only; installed, update there; remove with its consequences and never `autoremove`; required; changed elsewhere; password put away says nothing; no PackageKit
-- [ ] Run: fail; implement; pass; commit
+- [x] Tests: available with size and extras; installs (flags 2, `interactive=true`); waits for a lock; cancelled while downloading; old lists refreshed and tried once more, once only; installed, update there; remove with its consequences and never `autoremove`; required; changed elsewhere; password put away says nothing; no PackageKit
+- [x] Run: fail; implement; pass; commit
 
 ### Task 4: The window
 
-**Files:** Create `src/{store,appicons}.{h,cpp}`, `qml/{Main,StoreView,ListPage,AppPage,AppRow,PillButton}.qml`, `tests/tst_qml.cpp`, `tests/qml/tst_store.qml`.
+**Files:** Create `src/store.{h,cpp}`, `qml/{Main,StoreView,ListPage,AppPage,AppRow,PillButton}.qml`, `tests/tst_qml.cpp`, `tests/qml/{tst_list,tst_apppage}.qml`. Move the shell's `iconprovider` and `icontile`, and Settings' swipe back, to `desktop/common`.
 
-**Produces:** `Store` (QML element): `apps`, `loading`, `offline`, `busy`, `package(name)`, `open(desktopId)`, `reload()`.
+**Produces:** `Store` (QML element): `apps`, `loading`, `waiting`, `problem`, `busy`, `package(appId)`, `open(appId)`, `reload()`.
 
-- [ ] QML tests with keyboard and mouse: search and open a page; Install, wait, cancel; Remove asks and names what goes; Comes with mFruit OS; no catalogue; Escape goes back
-- [ ] Run: fail; implement; pass; `qmllint` silent; look at pictures in light and dark; commit
+- [x] QML tests with keyboard and mouse: search and open a page; Install, wait, cancel; Remove asks and names what goes; Comes with mFruit OS; no catalogue; Escape goes back
+- [x] Run: fail; implement; pass; `qmllint` silent; look at pictures in light and dark; commit
 
 ### Task 5: The program and its package
 
 **Files:** Create `src/main.cpp`, `org.mfruitos.Store.{desktop,svg}`, `mfruit-store.1`, `README.md`, `packages/mfruitos-store/`, `tests/tst_program.cpp`, `tests/test_store.py`. Modify `packages/README.md`, `applications/README.md`.
 
-- [ ] Tests: `mfruit-store vlc` opens VLC's page; a second start passes on; closed while busy it lives until done
-- [ ] Implement; build; commit
+- [x] Tests: `mfruit-store vlc` opens VLC's page; a second start passes on; closed while busy it lives until done
+- [x] Implement; build; commit
 
 ### Task 6: Who may, and Thonny
 
 **Files:** Create `platform/system/org.mfruitos.packages.rules`. Modify `platform/system/CMakeLists.txt`, `packages/mfruitos-system/debian/changelog`, `packages/mfruitos-pi-dev/debian/{control,changelog}`, `build/pi-gen-stage/01-mfruitos-packages/00-packages-nr`, `tests/{test_system,test_system_dpkg,test_pi_dev,test_image_build}.py`, `docs/decisions.md`.
 
-- [ ] Test the rule in node, as the other one: only the three actions, only `sudo`, local and active; run: fails; write the rule; passes
-- [ ] Thonny in Recommends, and by itself in the image's list; tests; commit
+- [x] Test the rule in node, as the other one: only the three actions, only `sudo`, local and active; run: fails; write the rule; passes
+- [x] Thonny in Recommends, and by itself in the image's list; tests; commit
 
 ### Task 7: The real PackageKit, and the Pi
 
@@ -95,4 +95,4 @@
 
 - [ ] Session test: VLC from the real archives with apt's lock held for 15 seconds: waiting, then installed; Open starts it; Remove; pictures
 - [ ] Push the branch, run CI on it, fix until it passes; STATUS with the run
-- [ ] Device script for the owner; commit
+- [x] Device script for the owner; commit

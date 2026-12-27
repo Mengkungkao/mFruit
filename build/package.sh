@@ -2,7 +2,8 @@
 # Build one source package from packages/<name> with sbuild, in a clean Debian
 # Trixie arm64 chroot: the source package, its binary packages, and a .changes
 # file that lists them all. Then run lintian, which fails on any error or
-# warning. Output goes to build/out/<name>/.
+# warning, and build/security/check-package.py, which fails on a service that
+# breaks the security rules of docs/AGENTS.md. Output goes to build/out/<name>/.
 #
 # Runs inside the build container: use `make package PKG=<name>`, which starts
 # the container with the privileges that sbuild's unshare mode needs.
@@ -76,4 +77,5 @@ if [ "$status" -ne 0 ]; then
 fi
 
 lintian --fail-on error,warning --display-info "$out"/*.changes
+"$top/build/security/check-package.py" "$out"/*.deb
 ls -l "$out"

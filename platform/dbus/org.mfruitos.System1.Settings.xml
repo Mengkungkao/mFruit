@@ -97,6 +97,7 @@
       each of the others could not.
     -->
     <method name="GetAll">
+      <annotation name="org.mfruitos.Polkit.Action" value="none"/>
       <arg name="values" type="a{sv}" direction="out"/>
       <arg name="errors" type="a{ss}" direction="out"/>
     </method>
@@ -105,6 +106,7 @@
       One setting's value.
     -->
     <method name="Get">
+      <annotation name="org.mfruitos.Polkit.Action" value="none"/>
       <arg name="name" type="s" direction="in"/>
       <arg name="value" type="v" direction="out"/>
     </method>
@@ -115,6 +117,7 @@
       now differs from the one it had when the computer started.
     -->
     <method name="Set">
+      <annotation name="org.mfruitos.Polkit.Action" value="org.mfruitos.system1.set-hostname org.mfruitos.system1.set-timezone org.mfruitos.system1.set-time org.mfruitos.system1.raspberry-pi"/>
       <arg name="name" type="s" direction="in"/>
       <arg name="value" type="v" direction="in"/>
       <arg name="restart_needed" type="b" direction="out"/>
@@ -126,6 +129,7 @@
       since 1970, and Etc/UTC; sorted. Set takes any zone of the database.
     -->
     <method name="ListTimezones">
+      <annotation name="org.mfruitos.Polkit.Action" value="none"/>
       <arg name="zones" type="as" direction="out"/>
     </method>
 
@@ -137,6 +141,7 @@
       computer forgets the time when it is switched off.
     -->
     <method name="SetTime">
+      <annotation name="org.mfruitos.Polkit.Action" value="org.mfruitos.system1.set-time"/>
       <arg name="time" type="x" direction="in"/>
     </method>
 

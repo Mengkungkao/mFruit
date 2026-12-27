@@ -693,6 +693,95 @@ def test_each_action_is_its_own(system):
     assert system.set("ssh", GLib.Variant("b", False))[0] == DENIED
 
 
+# Every method, with polkit saying no: docs/security/rules.md -----------------------
+
+POLKIT_ANNOTATION = "org.mfruitos.Polkit.Action"
+
+
+def annotated_methods():
+    """(interface, method, the polkit actions its annotation names) for each
+    method in the interface files: [] for "none", None with no annotation."""
+    found = []
+    for path in sorted(DBUS.glob(f"{NAME}.*.xml")):
+        for interface in ElementTree.parse(path).getroot().iter("interface"):
+            for method in interface.iter("method"):
+                values = [a.get("value") for a in method.findall("annotation") if a.get("name") == POLKIT_ANNOTATION]
+                actions = None if len(values) != 1 else [] if values[0] == "none" else values[0].split()
+                found.append((interface.get("name"), method.get("name"), actions))
+    return found
+
+
+# What each method is called with. A new method needs its arguments here.
+ARGUMENTS = {
+    (SETTINGS, "GetAll"): None,
+    (SETTINGS, "Get"): GLib.Variant("(s)", ("hostname",)),
+    (SETTINGS, "ListTimezones"): None,
+    (SETTINGS, "SetTime"): GLib.Variant("(x)", (1798761600 * 1000000,)),  # 2027-01-01
+    (POWER, "Reboot"): None,
+    (POWER, "PowerOff"): None,
+    (POWER, "GetThrottled"): None,
+}
+# Set is called for each setting, with a value it takes. A new setting needs
+# its value here.
+SET_VALUES = {
+    "hostname": GLib.Variant("s", "kitchen-pi"),
+    "timezone": GLib.Variant("s", "Australia/Sydney"),
+    "networkTime": GLib.Variant("b", False),
+    "i2c": GLib.Variant("b", True),
+    "spi": GLib.Variant("b", True),
+    "serial": GLib.Variant("s", "port"),
+    "camera": GLib.Variant("b", True),
+    "ssh": GLib.Variant("b", False),
+    "vnc": GLib.Variant("b", True),
+    "bootTo": GLib.Variant("s", "console"),
+    "autologin": GLib.Variant("s", "ann"),
+    "wifiCountry": GLib.Variant("s", "au"),
+}
+# What the stand-ins record when something changes.
+CHANGES = {"logind.jsonl": {"Reboot", "PowerOff"}, "timedate.jsonl": {"SetTime", "SetNTP"},
+           "systemd.jsonl": {"SetDefaultTarget"}}
+
+
+def test_every_method_has_an_annotation_and_arguments():
+    methods = annotated_methods()
+    assert [(i, m) for i, m, actions in methods if actions is None] == []
+    assert {(i, m) for i, m, _ in methods} == set(ARGUMENTS) | {(SETTINGS, "Set")}
+
+
+def test_every_setting_has_a_value_to_set(system):
+    values, errors = system.call(SETTINGS, "GetAll")
+    assert set(values) | set(errors) == set(SET_VALUES)
+
+
+@pytest.mark.parametrize("interface, method, actions",
+                         [pytest.param(*m, id=m[1]) for m in annotated_methods()])
+def test_every_method_obeys_polkit(system, interface, method, actions):
+    """With polkit saying no to everything, a method that changes something
+    is refused, having asked polkit for an action its annotation names, and
+    nothing changes; one that only reads asks polkit nothing."""
+    assert actions is not None, f"{method} has no {POLKIT_ANNOTATION} annotation"
+    system.polkit({})
+    if (interface, method) == (SETTINGS, "Set"):
+        calls = [GLib.Variant("(sv)", (name, value)) for name, value in SET_VALUES.items()]
+    else:
+        calls = [ARGUMENTS[(interface, method)]]
+    asked = set()
+    for parameters in calls:
+        reply = system.call(interface, method, parameters)
+        records = [r["action"] for r in system.records("polkit.jsonl")]
+        if actions:
+            assert isinstance(reply, tuple) and reply[:1] == (DENIED,), (method, parameters, reply)
+            assert records == [reply[1].removeprefix("polkit does not allow ")], (method, parameters)
+            asked.update(records)
+        else:
+            assert not (isinstance(reply, tuple) and reply[:1] in ((DENIED,), (INTERACTIVE,))), (method, reply)
+            assert records == [], (method, parameters)
+    assert asked == set(actions)
+    assert [c for _, c in system.calls() if c.startswith("do_")] == []
+    for name, changes in CHANGES.items():
+        assert [r for r in system.records(name) if r["method"] in changes] == [], name
+
+
 def test_a_failed_change(system):
     write(system.state / "fail-do_spi", "cannot write /boot/firmware/config.txt")
     assert system.set("spi", GLib.Variant("b", True)) == (

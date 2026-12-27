@@ -1,7 +1,7 @@
 """The mFruit OS desktop packages, installed with apt on Raspberry Pi OS Lite:
 mfruitos-greeter, mfruitos-session, mfruitos-shell, mfruitos-desktop-theme,
-mfruitos-theme, mfruitos-core and mfruitos-settings, with labwc, cage, greetd
-and Qt from Raspberry Pi OS's own sources.
+mfruitos-theme, mfruitos-core, mfruitos-settings and mfruitos-store, with
+labwc, cage, greetd and Qt from Raspberry Pi OS's own sources.
 
 tests/session/run.sh runs this in a container made from the official image,
 as root, after tests/session/inside.sh has installed the packages. There is
@@ -16,6 +16,8 @@ them as from a keyboard) and notifications from notify-send. Pictures go to
 $MFRUITOS_TEST_OUT/session/.
 """
 
+import contextlib
+import fcntl
 import gzip
 import hashlib
 import json
@@ -47,7 +49,7 @@ THONNY_PROBE = REPO / "tests" / "session" / "thonny_probe.py"
 ICON_PROBE = REPO / "tests" / "qml" / "icon-probe.qml"
 TEXT_FIELD = REPO / "tests" / "gtk" / "text-field.py"
 PACKAGES = ["mfruitos-greeter", "mfruitos-session", "mfruitos-shell", "mfruitos-desktop-theme", "mfruitos-theme",
-            "mfruitos-core", "mfruitos-settings"]
+            "mfruitos-core", "mfruitos-settings", "mfruitos-store"]
 PERSON = "mfruit-test"
 # The colours of the MFruit tokens (light) that the pictures should show.
 TITLE_BAR = (0xf5, 0xf4, 0xf2)       # secondaryBackground; the thin material's plain colour too
@@ -2800,6 +2802,28 @@ def small_package(folder, name, version):
     return deb
 
 
+@contextlib.contextmanager
+def packagekitd(status, system_service, actions, **extra):
+    """The real PackageKit, as root on the bus that plays the system bus;
+    polkit's stand-in lets the person do these of its actions."""
+    rules = system_service / "polkit.json"
+    allowed = json.loads(rules.read_text())
+    allowed.update({f"org.freedesktop.packagekit.{action}": "yes" for action in actions})
+    rules.write_text(json.dumps(allowed))
+    # Its network monitor asks the kernel, not the stand-in NetworkManager.
+    env = dict(os.environ, DBUS_SYSTEM_BUS_ADDRESS=status.address, GIO_USE_NETWORK_MONITOR="netlink", **extra)
+    with open(OUT / "packagekit.log", "a") as log:
+        process = subprocess.Popen(["/usr/libexec/packagekitd", "--verbose", "--keep-environment"], env=env,
+                                   stdout=log, stderr=log)
+        try:
+            assert wait_for(lambda: status.bus.name_has_owner("org.freedesktop.PackageKit")), \
+                (OUT / "packagekit.log").read_text()[-4000:]
+            yield
+        finally:
+            process.terminate()
+            process.wait(10)
+
+
 @pytest.fixture
 def package_kit(status, system_service):
     """The real PackageKit, as root on the bus that plays the system bus, with
@@ -2828,25 +2852,11 @@ def package_kit(status, system_service):
     config = folder / "apt.conf"
     config.write_text(f'Dir::Etc::SourceList "{folder}/sources.list";\nDir::Etc::SourceParts "{parts}";\n'
                       f'Dir::State::Lists "{lists}";\nAPT::Sandbox::User "root";\n')
-    rules = system_service / "polkit.json"
-    allowed = json.loads(rules.read_text())
-    allowed.update({f"org.freedesktop.packagekit.{action}": "yes"
-                    for action in ("system-update", "system-sources-refresh")})
-    rules.write_text(json.dumps(allowed))
-    # Its network monitor asks the kernel, not the stand-in NetworkManager.
-    env = dict(os.environ, DBUS_SYSTEM_BUS_ADDRESS=status.address, APT_CONFIG=str(config),
-               GIO_USE_NETWORK_MONITOR="netlink")
-    with open(OUT / "packagekit.log", "w") as log:
-        process = subprocess.Popen(["/usr/libexec/packagekitd", "--verbose", "--keep-environment"], env=env,
-                                   stdout=log, stderr=log)
-        try:
-            assert wait_for(lambda: status.bus.name_has_owner("org.freedesktop.PackageKit")), \
-                (OUT / "packagekit.log").read_text()[-4000:]
+    try:
+        with packagekitd(status, system_service, ("system-update", "system-sources-refresh"), APT_CONFIG=str(config)):
             yield name
-        finally:
-            process.terminate()
-            process.wait(10)
-            run("dpkg", "--purge", name)
+    finally:
+        run("dpkg", "--purge", name)
 
 
 def test_settings_software_update_page(session, status, package_kit):
@@ -2904,6 +2914,141 @@ def test_settings_software_update_page(session, status, package_kit):
         stop(process)
         log.close()
         note.unlink(missing_ok=True)
+
+
+# The Store --------------------------------------------------------------------------
+
+def test_store_files():
+    files = files_of("mfruitos-store")
+    for path in ("/usr/bin/mfruit-store", "/usr/share/applications/org.mfruitos.Store.desktop",
+                 "/usr/share/icons/hicolor/scalable/apps/org.mfruitos.Store.svg",
+                 "/usr/share/man/man1/mfruit-store.1.gz"):
+        assert path in files, path
+    assert Path("/usr/bin/mfruit-store").read_bytes()[:4] == b"\x7fELF"
+    version = run("dpkg-query", "-W", "-f", "${Version}", "mfruitos-store").stdout.strip()
+    assert run("mfruit-store", "--version").stdout.strip() == f"mfruit-store {version}"
+
+
+def package_state(name):
+    return run("dpkg-query", "-W", "-f", "${db:Status-Status}", name, check=False).stdout
+
+
+@contextlib.contextmanager
+def apt_lock():
+    """The lock that apt and dpkg have while they install, held here."""
+    with open("/var/lib/dpkg/lock-frontend", "a") as lock:
+        fcntl.lockf(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
+def test_store_installs_opens_and_removes_vlc(session, shell, status, system_service):
+    """The done-when of the App Store prompt's first task, with the keyboard,
+    against the real PackageKit and apt and the archives the image uses: the
+    Store gets the catalogue, which came with no lists so far, and finds VLC;
+    waits while something else has apt's lock, for longer than PackageKit
+    does, and then installs it by itself; starts it; and removes it, once
+    asked, leaving what came along."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    log_path = OUT / "store.log"
+    log = open(log_path, "w")
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(pattern, seconds=60, start=0):
+        assert wait_for(lambda: re.search(pattern, text()[start:]), seconds), \
+            (pattern, text()[-6000:], (OUT / "packagekit.log").read_text(errors="replace")[-4000:])
+        return re.search(pattern, text()[start:])
+
+    def picture(name):
+        time.sleep(1.5)
+        return grim(runtime, display, OUT / f"store-{name}.png")
+
+    assert package_state("vlc") != "installed"
+    # What labwc does on a real screen: hand the session's variables to
+    # D-Bus, for the apps that mfruitos-core starts.
+    update = as_person(entry, runtime, display, "dbus-update-activation-environment", f"WAYLAND_DISPLAY={display}",
+                       "XDG_CURRENT_DESKTOP=mFruit:wlroots", f"DISPLAY={x_display(entry, labwc_pid(entry))}")
+    assert update.returncode == 0, update.stderr
+    with packagekitd(status, system_service, ("system-sources-refresh", "package-install", "package-remove")):
+        process = as_user(entry, runtime, ["mfruit-store"],
+                          {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                           "QT_LOGGING_RULES": "mfruit.store.debug=true;mfruit.packagekit.debug=true",
+                           **session_bus_environment(runtime), **status.environment()}, log)
+        try:
+            # Debian's catalogue: well over a thousand desktop apps.
+            wait_for_line(r"catalogue: \d{4,} apps", 300)
+            picture("list")
+
+            press(session, "vlc")
+            time.sleep(1)
+            picture("search")
+            press(session, "-k", "Return")
+            wait_for_line(r"showing org\.videolan\.vlc in vlc\n")
+            found = wait_for_line(r"package: vlc \S*Available version (\S+) new  download (.+) extras (\d+) ", 120)
+            print(f"VLC {found[1]}: {found[2]} to download, with {found[3]} other packages")
+            picture("vlc")
+
+            # Something else has the lock, for longer than the ten seconds
+            # PackageKit waits: the Store says so, and goes on waiting.
+            with apt_lock():
+                press(session, "-k", "Return")
+                wait_for_line(r'"InstallPackages" waits for another installation', 30)
+                time.sleep(15)
+                assert "Could not get lock" in text(), text()[-4000:]
+                waiting = text()
+                picture("waiting")
+                assert "goes on" not in waiting[waiting.index("waits for another installation"):], waiting[-4000:]
+                assert package_state("vlc") != "installed"
+            began = time.monotonic()
+            wait_for_line(r'"InstallPackages" goes on', 60)
+            time.sleep(3)
+            picture("installing")
+            wait_for_line(r"package: vlc \S*Installed version", 600)
+            print(f"installed {time.monotonic() - began:.0f} s after the lock was free")
+            assert package_state("vlc") == "installed"
+            picture("installed")
+
+            # The keyboard is on Open now.
+            mark = len(shell_log.read_text(errors="replace"))
+            press(session, "-k", "Return")
+            wait_for_line(r"opens \S*vlc\.desktop")
+            assert wait_for(lambda: core_running(session) == ["vlc.desktop"], 30), core_running(session)
+            assert wait_for(lambda: re.search(r"dock: .*vlc\.desktop \[running", since(shell_log, mark)), 60), \
+                since(shell_log, mark)[-4000:] + (OUT / "session-bus.log").read_text(errors="replace")[-4000:]
+            picture("vlc-open")
+            run("pkill", "-u", PERSON, "-x", "vlc", check=False)
+            assert wait_for(lambda: core_running(session) == [], 20)
+            assert wait_for(lambda: re.search(r"dock: .*org\.mfruitos\.Store\.desktop \[running 1 window\(s\) active",
+                                              since(shell_log, mark)), 20), since(shell_log, mark)[-4000:]
+            time.sleep(1)
+
+            # Remove, which asks first: Return does not do it, a click does.
+            press(session, "-k", "Tab", "-k", "Tab", "-k", "Tab", "-k", "Return")
+            width, height, rows = picture("remove")
+            assert package_state("vlc") == "installed"
+            x0, x1, y0, y1 = width // 2 - 150, width // 2 + 150, height // 4, height * 3 // 4
+            red = [(x, y) for y in range(y0, y1) for x in range(x0, x1) if close_to(rows[y][x], RED, 24)]
+            assert red, "no Remove button in store-remove.png"
+            start = len(text())
+            click_at(session, sum(x for x, _ in red) // len(red), sum(y for _, y in red) // len(red))
+            wait_for_line(r"package: vlc \S*Available version", 180, start)
+            assert package_state("vlc") != "installed"
+            # What came along stays: the Store clears nothing out.
+            assert package_state("vlc-bin") == "installed"
+            assert run("dpkg", "--audit").stdout == ""
+            picture("removed")
+
+            asked = {json.loads(line)["action"] for line in (system_service / "polkit.jsonl").read_text().splitlines()}
+            assert {"org.freedesktop.packagekit.package-install",
+                    "org.freedesktop.packagekit.package-remove"} <= asked, asked
+            assert process.poll() is None, text()[-4000:]
+            assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+        finally:
+            run("pkill", "-u", PERSON, "-x", "vlc", check=False)
+            stop(process)
+            log.close()
 
 
 def test_shell_comes_back_with_the_screen(session, shell, app):

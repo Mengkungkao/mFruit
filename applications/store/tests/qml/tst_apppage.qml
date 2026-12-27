@@ -222,6 +222,20 @@ Item {
             compare(mockPackages.installed("vlc-l10n"), "");
         }
 
+        // From Open, Tab goes down the page to Remove.
+        function test_the_keyboard_reaches_remove() {
+            mockPackages.setInstalled("vlc", "1:3.0.24-0+deb13u1");
+            const page = start();
+            tryCompare(find("openButton"), "activeFocus", true);
+            for (const row of ["versionRow", "packageRow", "removeRow"]) {
+                keyClick(Qt.Key_Tab);
+                verify(find(row).activeFocus, row);
+            }
+            keyClick(Qt.Key_Return);
+            tryCompare(page.confirmAlert, "opened", true);
+            keyClick(Qt.Key_Escape);
+        }
+
         function test_comes_with_mfruit_os() {
             mockPackages.setInstalled("vlc", "1:3.0.24-0+deb13u1");
             mockPackages.setInstalled("mfruitos-desktop", "0.9");

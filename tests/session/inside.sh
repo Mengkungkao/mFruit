@@ -16,7 +16,8 @@ mkdir -p /tmp/debs
 # mfruitos-desktop brings the rest from Raspberry Pi OS's sources: Chromium,
 # PCManFM, PipeWire, UPower, Xwayland.
 for package in mfruitos-theme mfruitos-desktop-theme mfruitos-shell mfruitos-session \
-	mfruitos-greeter mfruitos-desktop mfruitos-core mfruitos-system mfruitos-settings; do
+	mfruitos-greeter mfruitos-desktop mfruitos-core mfruitos-system mfruitos-settings \
+	mfruitos-store; do
 	cp /src/build/out/"$package"/*.deb /tmp/debs/
 done
 chmod -R a+rX /tmp/debs
@@ -32,7 +33,8 @@ apt-get install -y -q --no-install-recommends /tmp/debs/*.deb
 # screen off and on, as a cable pulled out and pushed in; htop, and xterm for
 # it to run in (Zutty, which the image has, wants a GPU); Tk for Python, for a
 # window like Thonny's; PackageKit, which Settings recommends, for its
-# Software Update page.
+# Software Update page. The lists have no catalogue of apps, as appstream came
+# after them: the Store has to get it.
 apt-get install -y -q --no-install-recommends python3-pytest grim fontconfig \
 	libglib2.0-bin python3-gi gir1.2-gtk-3.0 python3-dbusmock python3-dbus dbus-daemon \
 	pulseaudio pulseaudio-utils wtype wlrctl libnotify-bin wlr-randr htop xterm \
@@ -42,7 +44,7 @@ dbus-uuidgen --ensure
 dpkg-query -W -f '${Package} ${Version}\n' labwc cage greetd qml-qt6 \
 	qml6-module-org-kde-layershell mfruitos-greeter mfruitos-session mfruitos-shell \
 	mfruitos-desktop-theme mfruitos-theme mfruitos-desktop mfruitos-core mfruitos-system \
-	mfruitos-settings polkitd packagekit \
+	mfruitos-settings mfruitos-store polkitd packagekit appstream \
 	raspi-config chromium pcmanfm
 
 cd /src

@@ -62,7 +62,8 @@ shell_log() {
 	ssh "$host" "journalctl _UID=\$(id -u $1) -b --no-pager -o cat --since '$2'" 2>/dev/null | grep 'password: ' || true
 }
 
-now() { ssh "$host" "date '+%Y-%m-%d %H:%M:%S'"; }
+# In seconds: the test changes the time zone, and with it what a clock time means.
+now() { ssh "$host" 'date +@%s'; }
 
 current_zone() { ssh "$host" 'readlink /etc/localtime' | sed 's|.*/zoneinfo/||'; }
 

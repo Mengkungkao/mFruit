@@ -1,3 +1,12 @@
+mfruitos-shell (0.22) trixie; urgency=medium
+
+  * Folders on the home screen show their apps large enough to tell what
+    they are: up to four, two by two, and one alone larger still, instead
+    of up to nine tiny ones. In an open folder the apps are a quarter larger
+    than on the page.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 27 Dec 2026 11:22:45 +1100
+
 mfruitos-shell (0.21) trixie; urgency=medium
 
   * The password prompt: the shell is the session's polkit authentication

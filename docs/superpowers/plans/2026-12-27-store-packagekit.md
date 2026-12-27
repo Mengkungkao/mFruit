@@ -35,11 +35,11 @@
 **Produces:**
 - `packagelogic`: PackageKit's numbers; `packageName/Version/Architecture(id)`, `kindOf(info)`, `phaseOf(status)`, `sizeText(bytes)`, `firstWords(details)`; `bool lockHeld(const QString &details)`; `enum class Problem { Offline, Unreachable, Download, Lock, Space, Untrusted, NotAllowed, Conflict, Interrupted, Cancelled, Other }`, `Problem problemOf(uint code, const QString &details)`
 - `PackageKitTransaction`: `setPatient(bool)`, `setInteractive(bool)`, `bool waiting() const`; `PackageKitTransaction::retryMs` (2000; tests set it)
-- `OneWindow(const QString &service, const QString &desktopId)`; its path is the service's
+- `OneWindow(const QString &app, const QLoggingCategory &log)`; its path is the app's
 
-- [ ] Tests in `tst_updates`: `waitsForTheLock` (UpdatePackages fails twice with `E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 9 (apt) - open (11: Resource temporarily unavailable)`, then works: state `Waiting`, no problem, `installed()` 1, three calls); `cancelledWhileItWaits` (no fourth call); `interruptedIsNotWaitedFor`; `waitsItsTurn` (status 1 for a second is `Waiting`). In `tst_updatelogic`: `lockHeld` and `problemOf` over tables
-- [ ] Run them: they fail; implement; every Settings test passes, `test_settings.py` too
-- [ ] Commit
+- [x] Tests in `tst_updates`: `waitsForTheLock` (UpdatePackages fails twice with `E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 9 (apt)`, then works: state `Waiting`, no problem, `installed()` 1, three calls); `cancelledWhileItWaits` (no fourth call); `interruptedIsNotWaitedFor`; `waitsItsTurn` (status 1 for a second is `Waiting`). In `tst_updatelogic`: `lockHeld` and `problemOf` over tables
+- [x] Run them: they fail; implement; every Settings test passes, `test_settings.py` too
+- [x] Commit
 
 ### Task 2: The catalogue and the list
 

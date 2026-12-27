@@ -6,6 +6,7 @@
 #include <QTest>
 
 using namespace Qt::StringLiterals;
+using namespace packagelogic;
 using namespace updatelogic;
 
 class TestUpdateLogic : public QObject
@@ -123,6 +124,56 @@ private Q_SLOTS:
         const QString text = problemText(code, details);
         QVERIFY2(text.contains(said), qPrintable(text));
         QVERIFY(text.endsWith(u'.'));
+    }
+
+    void lock_data()
+    {
+        QTest::addColumn<QString>("details");
+        QTest::addColumn<bool>("held");
+        // As apt 3.0.4 says it on the Pi.
+        QTest::newRow("dpkg's") << u"E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 3121 "
+                                   "(apt)\nE: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), is "
+                                   "another process using it?"_s
+                                << true;
+        QTest::newRow("dpkg's own") << u"E: Could not get lock /var/lib/dpkg/lock. It is held by process 3121"_s << true;
+        // apt translates what it says, but not the lock's name and the numbers.
+        QTest::newRow("in German") << u"E: Sperre /var/lib/dpkg/lock-frontend konnte nicht erlangt werden. Sie wird "
+                                      "von Prozess 3121 (apt) gehalten."_s
+                                   << true;
+        QTest::newRow("in Chinese") << u"E: \u65E0\u6CD5\u83B7\u5F97\u9501 /var/lib/dpkg/lock-frontend\u3002"
+                                       "\u9501\u6B63\u7531\u8FDB\u7A0B 3121\uFF08apt\uFF09\u6301\u6709"_s
+                                    << true;
+        QTest::newRow("the lists'") << u"E: Could not get lock /var/lib/apt/lists/lock. It is held by process 3121 "
+                                       "(apt-get)\nE: Unable to lock directory /var/lib/apt/lists/"_s
+                                    << true;
+        // When apt cannot tell who has it.
+        QTest::newRow("nobody's name") << u"E: Could not get lock /var/lib/dpkg/lock-frontend - open (11: Resource "
+                                          "temporarily unavailable)"_s
+                                       << true;
+        QTest::newRow("PackageKit's own") << u"Unable to lock package database! There is probably another application "
+                                             "using it already."_s
+                                          << true;
+        QTest::newRow("read-only") << u"E: Could not open lock file /var/lib/dpkg/lock-frontend - open (30: Read-only "
+                                      "file system)"_s
+                                   << false;
+        QTest::newRow("not root") << u"E: Could not open lock file /var/lib/dpkg/lock-frontend - open (13: Permission "
+                                     "denied)\nE: Unable to acquire the dpkg frontend lock "
+                                     "(/var/lib/dpkg/lock-frontend), are you root?"_s
+                                  << false;
+        QTest::newRow("interrupted") << u"E: dpkg was interrupted, you must manually run 'sudo dpkg --configure -a'"_s
+                                     << false;
+        QTest::newRow("sources") << u"E: The list of sources could not be read."_s << false;
+        QTest::newRow("another file") << u"E: Could not read /etc/apt/x - read (11: Resource temporarily "
+                                         "unavailable)"_s
+                                      << false;
+        QTest::newRow("nothing") << QString() << false;
+    }
+
+    void lock()
+    {
+        QFETCH(QString, details);
+        QFETCH(bool, held);
+        QCOMPARE(lockHeld(details), held);
     }
 
     void anyOtherProblemKeepsItsWords()

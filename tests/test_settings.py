@@ -11,6 +11,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 SETTINGS = REPO / "desktop" / "settings"
+COMMON = REPO / "desktop" / "common"
 PACKAGE = REPO / "packages" / "mfruitos-settings"
 THEME = REPO / "desktop" / "themes" / "MFruit"
 CMAKE = (SETTINGS / "CMakeLists.txt").read_text()
@@ -30,8 +31,10 @@ def pages():
 
 
 def test_every_qml_file_is_in_the_module():
-    files = sorted(f"qml/{p.name}" for p in (SETTINGS / "qml").glob("*.qml"))
-    assert sorted(cmake_list(r"set\(settings_qml\s([^)]*)\)")) == files
+    files = [f"qml/{p.name}" for p in (SETTINGS / "qml").glob("*.qml")]
+    # What Settings and the Store share.
+    files += [f'"${{common_dir}}/qml/{p.name}"' for p in (COMMON / "qml").glob("*.qml")]
+    assert sorted(cmake_list(r"set\(settings_qml\s([^)]*)\)")) == sorted(files)
     # qmllint reads the module's own list of files, so it lints them all,
     # and fails on any warning.
     assert '--max-warnings 0 "@${CMAKE_BINARY_DIR}/.rcc/qmllint/mfruitsettings.rsp"' in CMAKE
@@ -62,7 +65,7 @@ def test_the_pages_are_the_ones_milestone_0_3_asks_for():
 def test_pages_use_glyphs_and_hues_that_exist():
     glyphs = set(re.findall(r"^        (\w+): \{$", (THEME / "Glyph.qml").read_text(), re.M))
     used = {page["glyph"] for page in pages()}
-    for path in (SETTINGS / "qml").glob("*.qml"):
+    for path in (*(SETTINGS / "qml").glob("*.qml"), *(COMMON / "qml").glob("*.qml")):
         for block in re.findall(r"\bGlyph \{(.*?)\n\s*\}", path.read_text(), re.S):
             used |= set(re.findall(r'^\s*name: "(\w+)"$', block, re.M))
     assert {"wifi", "chip", "chevronLeft", "info", "lock", "checkmark"} <= used
@@ -119,8 +122,10 @@ def test_tests_run_in_the_build():
 
 
 def app_files():
-    """The app's own code, not its tests (which start stand-in services)."""
-    return [*(SETTINGS / "src").iterdir(), *(SETTINGS / "qml").glob("*.qml")]
+    """The app's own code, not its tests (which start stand-in services), and
+    what it shares with the Store."""
+    return [*(SETTINGS / "src").iterdir(), *(SETTINGS / "qml").glob("*.qml"), *(COMMON / "qml").glob("*.qml"),
+            *COMMON.glob("package*"), *COMMON.glob("onewindow.*")]
 
 
 def test_nothing_runs_as_root():

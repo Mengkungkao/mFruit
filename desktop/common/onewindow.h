@@ -1,15 +1,17 @@
-// Only one Settings: the first has the name org.mfruitos.Settings on the
-// session bus, with the interface of the same name at /org/mfruitos/Settings:
+// Only one window of an app, for Settings and the Store: the first has the
+// app's name on the session bus, such as org.mfruitos.Settings, with the
+// interface of the same name at /org/mfruitos/Settings:
 //
-//     Open(s page)    comes forward, at "raspberry-pi" or "raspberry-pi/i2c";
-//                     at the page it shows when page is empty
+//     Open(s page)    comes forward, at the page, such as "raspberry-pi/i2c"
+//                     in Settings; at the page it shows when page is empty
 //
-// A Settings started while there is one passes its page on and ends.
+// An app started while there is one passes its page on and ends.
 //
 // A Wayland window cannot bring itself forward. The shell can (ShowApp of
-// org.mfruitos.Shell), so Settings asks it to.
+// org.mfruitos.Shell), so the app asks it to.
 #pragma once
 
+#include <QLoggingCategory>
 #include <QObject>
 #include <QPointer>
 #include <QWindow>
@@ -17,7 +19,6 @@
 class OneWindow : public QObject
 {
     Q_OBJECT
-    Q_CLASSINFO("D-Bus Interface", "org.mfruitos.Settings")
 
 public:
     enum Claim {
@@ -26,7 +27,9 @@ public:
         NoAnswer,   // there is one already, and it hangs
     };
 
-    explicit OneWindow(QObject *parent = nullptr);
+    // The app's name on the bus, which its desktop file has too, and where
+    // it logs.
+    OneWindow(const QString &app, const QLoggingCategory &log, QObject *parent = nullptr);
 
     // Takes the name, or passes the page on to the one that has it. First
     // without a session bus: there is nobody to ask.
@@ -42,5 +45,8 @@ Q_SIGNALS:
 private:
     void comeForward();
 
+    QString m_app;
+    QString m_path;
+    const QLoggingCategory &m_log;
     QPointer<QWindow> m_window;
 };

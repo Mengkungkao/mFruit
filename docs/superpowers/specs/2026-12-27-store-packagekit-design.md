@@ -79,8 +79,9 @@ Now** in Settings is refused there. The same rule repairs it.
   something else holds apt's lock it tries for 10 seconds and fails. A
   transaction that is *patient* then starts again two seconds later, until it
   gets the lock or is cancelled. It is the lock only when the error names a
-  lock file and errno 11 (`EAGAIN`), which no language translates; PackageKit
-  uses the same error code for other failures, such as an interrupted dpkg.
+  lock file and the process that has it (or errno 11, `EAGAIN`), which no
+  language translates; PackageKit uses the same error code for other
+  failures, such as an interrupted dpkg.
   Settings' Software Update is patient too.
 - **The rule** is in `mfruitos-system`, beside the one for settings:
   `package-install`, `system-update` and `package-remove`, for members of

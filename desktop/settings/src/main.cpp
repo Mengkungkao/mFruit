@@ -8,8 +8,9 @@
 //     mfruit-settings --list             every page and setting, one a line
 //
 // There is one Settings window: started again, it comes forward, at the page
-// that was asked for (src/onewindow.h).
+// that was asked for (OneWindow in desktop/common).
 #include "catalog.h"
+#include "logging.h"
 #include "onewindow.h"
 #include "settingswindow.h"
 
@@ -82,7 +83,7 @@ int main(int argc, char *argv[])
         }
     }
 
-    OneWindow one;
+    OneWindow one(u"org.mfruitos.Settings"_s, lcSettings());
     switch (one.claim(start)) {
     case OneWindow::First:
         break;

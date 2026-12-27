@@ -1,13 +1,18 @@
 #include "packagekit.h"
-#include "logging.h"
+#include "packagelogic.h"
 
 #include <QDBusConnection>
 #include <QDBusError>
 #include <QDBusObjectPath>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QLoggingCategory>
 
 using namespace Qt::StringLiterals;
+using namespace packagelogic;
+
+// Warnings always; what PackageKit says is wrong at debug level.
+Q_LOGGING_CATEGORY(lcPackageKit, "mfruit.packagekit", QtInfoMsg)
 
 const QString PackageKitTransaction::service = u"org.freedesktop.PackageKit"_s;
 const QString PackageKitTransaction::path = u"/org/freedesktop/PackageKit"_s;
@@ -15,21 +20,21 @@ const QString PackageKitTransaction::transactionInterface = u"org.freedesktop.Pa
 
 namespace {
 const QString properties = u"org.freedesktop.DBus.Properties"_s;
-// PkExitEnum: failed; PkErrorEnum: internal error, not authorised.
-constexpr uint exitFailed = 2;
-constexpr uint errorInternal = 4;
-constexpr uint errorNotAuthorized = 48;
 } // namespace
 
 PackageKitTransaction::PackageKitTransaction(QObject *parent)
     : QObject(parent)
     , m_watcher(service, QDBusConnection::systemBus(), QDBusServiceWatcher::WatchForUnregistration)
 {
+    m_retry.setSingleShot(true);
+    connect(&m_retry, &QTimer::timeout, this, &PackageKitTransaction::start);
+    m_queued.setSingleShot(true);
+    connect(&m_queued, &QTimer::timeout, this, [this] { setWaiting(true); });
     // PackageKit ended with the transaction still running: it says no more.
     connect(&m_watcher, &QDBusServiceWatcher::serviceUnregistered, this, [this] {
         if (m_ended || m_path.isEmpty())
             return;
-        qCWarning(lcSettings) << "updates: PackageKit went away";
+        qCWarning(lcPackageKit) << "PackageKit went away";
         Q_EMIT error(errorInternal, u"The package system stopped before it had finished."_s);
         end(exitFailed);
     });
@@ -37,10 +42,20 @@ PackageKitTransaction::PackageKitTransaction(QObject *parent)
 
 void PackageKitTransaction::run(const QString &method, const QVariantList &arguments)
 {
+    m_method = method;
+    m_arguments = arguments;
+    start();
+}
+
+void PackageKitTransaction::start()
+{
     const QDBusMessage message = QDBusMessage::createMethodCall(service, path, service, u"CreateTransaction"_s);
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, method, arguments] {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
         watcher->deleteLater();
+        // Cancelled meanwhile.
+        if (m_ended)
+            return;
         const QDBusPendingReply<QDBusObjectPath> reply = *watcher;
         if (reply.isError()) {
             refused(reply.reply());
@@ -48,11 +63,12 @@ void PackageKitTransaction::run(const QString &method, const QVariantList &argum
         }
         listen(reply.value().path());
         // Nobody answers questions: a configuration file that was changed
-        // here is kept, and polkit does not ask for a password.
+        // here is kept, and polkit asks for a password only when it may.
         QDBusMessage hints = QDBusMessage::createMethodCall(service, m_path, transactionInterface, u"SetHints"_s);
-        hints.setArguments({QStringList{u"interactive=false"_s, u"background=false"_s}});
+        hints.setArguments({QStringList{m_interactive ? u"interactive=true"_s : u"interactive=false"_s,
+                                        u"background=false"_s}});
         QDBusConnection::systemBus().asyncCall(hints);
-        call(method, arguments);
+        call(m_method, m_arguments);
     });
 }
 
@@ -82,9 +98,30 @@ void PackageKitTransaction::join(const QString &path)
 
 void PackageKitTransaction::cancel()
 {
-    if (!m_ended && !m_path.isEmpty())
-        QDBusConnection::systemBus().asyncCall(
-            QDBusMessage::createMethodCall(service, m_path, transactionInterface, u"Cancel"_s));
+    if (m_ended)
+        return;
+    if (m_path.isEmpty()) {
+        // Between two attempts, or before the first: there is none at
+        // PackageKit yet.
+        m_retry.stop();
+        end(exitCancelled);
+        return;
+    }
+    const QDBusMessage message = QDBusMessage::createMethodCall(service, m_path, transactionInterface, u"Cancel"_s);
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+        watcher->deleteLater();
+        if (watcher->isError()) {
+            qCWarning(lcPackageKit) << "cannot cancel:" << watcher->reply().errorMessage();
+            return;
+        }
+        // One that tries to get the lock goes on for up to ten seconds, and
+        // does nothing then: there is no need to wait for that.
+        if (!m_ended && m_waiting) {
+            stopListening();
+            end(exitCancelled);
+        }
+    });
 }
 
 void PackageKitTransaction::listen(const QString &path)
@@ -98,6 +135,51 @@ void PackageKitTransaction::listen(const QString &path)
     bus.connect(service, m_path, transactionInterface, u"Finished"_s, this, SLOT(onFinished(uint,uint)));
     bus.connect(service, m_path, properties, u"PropertiesChanged"_s, this,
                 SLOT(onPropertiesChanged(QString,QVariantMap,QStringList)));
+}
+
+void PackageKitTransaction::stopListening()
+{
+    QDBusConnection bus = QDBusConnection::systemBus();
+    bus.disconnect(service, m_path, transactionInterface, u"Package"_s, this, SLOT(onPackage(uint,QString,QString)));
+    bus.disconnect(service, m_path, transactionInterface, u"ErrorCode"_s, this, SLOT(onErrorCode(uint,QString)));
+    bus.disconnect(service, m_path, transactionInterface, u"RequireRestart"_s, this,
+                   SLOT(onRequireRestart(uint,QString)));
+    bus.disconnect(service, m_path, transactionInterface, u"Finished"_s, this, SLOT(onFinished(uint,uint)));
+    bus.disconnect(service, m_path, properties, u"PropertiesChanged"_s, this,
+                   SLOT(onPropertiesChanged(QString,QVariantMap,QStringList)));
+    m_path.clear();
+}
+
+void PackageKitTransaction::setWaiting(bool waiting)
+{
+    m_queued.stop();
+    if (waiting == m_waiting)
+        return;
+    m_waiting = waiting;
+    qCDebug(lcPackageKit) << m_method << (waiting ? "waits for another installation" : "goes on");
+    Q_EMIT changed();
+}
+
+// Waiting begins with the lock, or a while behind another transaction, and
+// ends when apt has its lock and works. An attempt that begins says little
+// about it, so what was said before stands.
+void PackageKitTransaction::followStatus()
+{
+    switch (status()) {
+    case statusWaitingForLock:
+        setWaiting(true);
+        break;
+    case statusWait:
+        if (!m_waiting && !m_queued.isActive())
+            m_queued.start(queuedMs);
+        break;
+    case 0:  // unknown
+    case 2:  // set-up
+    case 18: // finished
+        break;
+    default:
+        setWaiting(false);
+    }
 }
 
 void PackageKitTransaction::call(const QString &method, const QVariantList &arguments)
@@ -115,7 +197,7 @@ void PackageKitTransaction::call(const QString &method, const QVariantList &argu
 void PackageKitTransaction::refused(const QDBusMessage &reply)
 {
     const QDBusError why(reply);
-    qCWarning(lcSettings) << "updates: PackageKit refused:" << why.name() << why.message();
+    qCWarning(lcPackageKit) << "PackageKit refused:" << why.name() << why.message();
     if (why.type() == QDBusError::ServiceUnknown || why.type() == QDBusError::Disconnected
         || why.type() == QDBusError::NoServer || why.type() == QDBusError::InvalidService) {
         m_ended = true;
@@ -137,7 +219,11 @@ void PackageKitTransaction::onErrorCode(uint code, const QString &details)
 {
     if (m_ended)
         return;
-    qCDebug(lcSettings).noquote() << "updates: PackageKit error" << code << details;
+    qCDebug(lcPackageKit).noquote() << "error" << code << details;
+    if (m_patient && lockHeld(details)) {
+        m_locked = true;
+        return;
+    }
     Q_EMIT error(code, details);
 }
 
@@ -149,8 +235,17 @@ void PackageKitTransaction::onRequireRestart(uint, const QString &)
 
 void PackageKitTransaction::onFinished(uint exit, uint)
 {
-    if (!m_ended)
-        end(exit);
+    if (m_ended)
+        return;
+    if (m_locked) {
+        m_locked = false;
+        stopListening();
+        m_properties.clear();
+        m_retry.start(retryMs);
+        setWaiting(true);
+        return;
+    }
+    end(exit);
 }
 
 void PackageKitTransaction::onPropertiesChanged(const QString &interface, const QVariantMap &changed,
@@ -159,11 +254,14 @@ void PackageKitTransaction::onPropertiesChanged(const QString &interface, const 
     if (interface != transactionInterface || m_ended)
         return;
     m_properties.insert(changed);
+    if (changed.contains(u"Status"_s))
+        followStatus();
     Q_EMIT this->changed();
 }
 
 void PackageKitTransaction::end(uint exit)
 {
     m_ended = true;
+    m_queued.stop();
     Q_EMIT finished(exit);
 }

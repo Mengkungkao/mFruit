@@ -70,7 +70,7 @@ public:
     QVariantList changes() const;
     QStringList removals() const;
     int heldBack() const { return m_heldBack; }
-    QString downloadSize() const { return updatelogic::sizeText(m_downloadSize); }
+    QString downloadSize() const { return packagelogic::sizeText(m_downloadSize); }
     int installed() const { return m_installed; }
     QString problem() const { return m_problem; }
     bool restartNeeded() const { return m_restartNeeded; }

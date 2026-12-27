@@ -64,6 +64,7 @@ set(settings_sources
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
     "${common_dir}/wallclock.h" "${common_dir}/wallclock.cpp"
+    "${common_dir}/searchtext.h" "${common_dir}/searchtext.cpp"
     "${common_dir}/onewindow.h" "${common_dir}/onewindow.cpp"
     "${common_dir}/packagelogic.h" "${common_dir}/packagelogic.cpp"
     "${common_dir}/packagekit.h" "${common_dir}/packagekit.cpp"

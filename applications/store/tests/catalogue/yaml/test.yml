@@ -1,0 +1,168 @@
+---
+File: DEP-11
+Version: '1.0'
+Origin: test-main
+MediaBaseUrl: https://example.org/media
+---
+Type: desktop-application
+ID: org.videolan.vlc
+Package: vlc
+Name:
+  C: VLC
+Summary:
+  C: VLC media player, the open-source multimedia player
+Description:
+  C: >-
+    <p>
+                VLC plays most multimedia files
+                as well as <em>DVDs</em> &amp; streams.
+            </p>
+    <p>It also:</p>
+    <ul>
+      <li>converts files</li>
+      <li>records the screen</li>
+    </ul>
+    <p>Have fun.</p>
+Developer:
+  name:
+    C: VideoLAN et al.
+Keywords:
+  C:
+  - Player
+  - Audio
+Icon:
+  cached:
+  - name: vlc_vlc.png
+    width: 64
+    height: 64
+  stock: vlc
+Launchable:
+  desktop-id:
+  - vlc.desktop
+---
+Type: desktop-application
+ID: org.thonny.Thonny.desktop
+Package: thonny
+Name:
+  C: Thonny
+Summary:
+  C: Python IDE for beginners
+Description:
+  C: <p>A simple Python IDE.</p>
+Keywords:
+  C:
+  - programming
+  - education
+Launchable:
+  desktop-id:
+  - org.thonny.Thonny.desktop
+---
+Type: desktop-application
+ID: org.pyzo.pyzo
+Package: pyzo
+Name:
+  C: Pyzo
+Summary:
+  C: Scientific editor
+Launchable:
+  desktop-id:
+  - pyzo.desktop
+---
+Type: desktop-application
+ID: org.spyder_ide.spyder
+Package: spyder
+Name:
+  C: Spyder
+Summary:
+  C: Scientific environment
+Keywords:
+  C:
+  - Python
+Launchable:
+  desktop-id:
+  - spyder.desktop
+---
+Type: desktop-application
+ID: org.example.Music
+Package: example-music
+Name:
+  C: Music
+Summary:
+  C: Your collection
+Launchable:
+  desktop-id:
+  - org.example.Music.desktop
+---
+Type: desktop-application
+ID: org.example.MusicBox
+Package: example-musicbox
+Name:
+  C: Music Box
+Summary:
+  C: A box
+Launchable:
+  desktop-id:
+  - org.example.MusicBox.desktop
+---
+Type: desktop-application
+ID: org.example.OldMusic
+Package: example-old
+Name:
+  C: Old Music
+Summary:
+  C: Songs of long ago
+Launchable:
+  desktop-id:
+  - org.example.OldMusic.desktop
+---
+Type: desktop-application
+ID: org.example.Amusical
+Package: example-old
+Name:
+  C: Amusical
+Summary:
+  C: No songs at all
+Launchable:
+  desktop-id:
+  - org.example.Amusical.desktop
+---
+Type: desktop-application
+ID: org.audacityteam.Audacity
+Package: audacity
+Name:
+  C: Audacity
+Summary:
+  C: Record and edit sound
+Keywords:
+  C:
+  - music
+Launchable:
+  desktop-id:
+  - audacity.desktop
+---
+Type: desktop-application
+ID: org.example.Zither
+Package: example-zither
+Name:
+  C: Zither
+Summary:
+  C: Play music with strings
+---
+Type: desktop-application
+ID: org.example.Cafe
+Package: example-cafe
+Name:
+  C: Éclair Café
+Summary:
+  C: Orders for the counter
+Launchable:
+  desktop-id:
+  - org.example.Cafe.desktop
+---
+Type: font
+ID: org.example.Font
+Package: fonts-example
+Name:
+  C: Music Font
+Summary:
+  C: Notes and clefs

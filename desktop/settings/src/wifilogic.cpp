@@ -1,5 +1,5 @@
 #include "wifilogic.h"
-#include "search.h"
+#include "searchtext.h"
 
 #include <QHash>
 #include <algorithm>

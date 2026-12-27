@@ -10,6 +10,7 @@
 #pragma once
 
 #include "catalog.h"
+#include "searchtext.h"
 
 #include <QAbstractListModel>
 #include <QPointer>
@@ -25,15 +26,6 @@ struct SearchResult
     QString tint;
     int score = 0;
 };
-
-namespace SearchText {
-// Lower case, without accents.
-QString fold(const QString &text);
-// The words of a text, folded: runs of letters and digits.
-QStringList words(const QString &text);
-// The letters and digits alone, folded: "Wi-Fi" is "wifi".
-QString compact(const QString &text);
-} // namespace SearchText
 
 // What search finds for query in catalog, best first.
 QList<SearchResult> searchCatalog(const QList<CatalogPage> &catalog, const QString &query);

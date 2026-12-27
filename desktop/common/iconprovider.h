@@ -8,6 +8,7 @@
 
 #include <QIcon>
 #include <QQuickImageProvider>
+#include <QUrl>
 #include <QtQml/qqmlregistration.h>
 
 class IconProvider : public QQuickImageProvider
@@ -18,6 +19,9 @@ public:
 
     // The icon for a name or path: null if there is none.
     static QIcon icon(const QString &id);
+    static bool has(const QString &id) { return !icon(id).isNull(); }
+    // image://mfruiticon/<id>.
+    static QUrl url(const QString &id);
     // Names the icon theme, once.
     static void setUp();
 };

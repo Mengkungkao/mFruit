@@ -1,9 +1,10 @@
 // A Wi-Fi network in a list: its name, a spinner while it is being joined,
 // a lock when it needs a password, and its signal as arcs of the wifi
 // glyph (the missing ones faint, as in the status bar). The network joined
-// has a checkmark before its name.
+// has a checkmark before its name. With hasInfo, a button at the end opens
+// its details.
 //
-//     NetworkRow { text: "Home"; bars: 3; secured: true; joined: true }
+//     NetworkRow { text: "Home"; bars: 3; secured: true; joined: true; hasInfo: true; onInfoClicked: details.open() }
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -16,9 +17,13 @@ ListRow {
     property bool secured: false
     property bool joined: false
     property bool joining: false
+    property bool hasInfo: false
+    readonly property alias infoButton: infoButton
+
+    signal infoClicked()
 
     leftPadding: joined ? Theme.space.md + 20 + Theme.space.sm : Theme.space.md
-    rightPadding: Theme.space.md + marks.width + Theme.space.xs
+    rightPadding: marks.anchors.rightMargin + marks.width + Theme.space.xs
 
     Accessible.description: [joined ? "Joined" : joining ? "Joining" : "", secured ? "Secured" : "Open",
                              "Signal " + bars + " of 3"].filter(part => part !== "").join(", ")
@@ -38,7 +43,8 @@ ListRow {
         id: marks
 
         anchors.right: parent.right
-        anchors.rightMargin: Theme.space.md
+        // The button's glyph lines up with the other rows' ends.
+        anchors.rightMargin: Theme.space.md - (row.hasInfo ? infoButton.end : 0)
         anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.space.sm
 
@@ -74,6 +80,15 @@ ListRow {
                 size: 22
                 weight: 2.2
             }
+        }
+        InfoButton {
+            id: infoButton
+            objectName: "infoButton"
+
+            visible: row.hasInfo
+            height: row.height
+            of: row.text
+            onChosen: row.infoClicked()
         }
     }
 }

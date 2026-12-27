@@ -5,7 +5,6 @@
 //     DeviceRow { text: "Keyboard"; value: "Connected"; hasInfo: true; onInfoClicked: details.open() }
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import MFruit
 
 ListRow {
@@ -27,7 +26,7 @@ ListRow {
         anchors.right: parent.right
         // The button is as wide as a finger; its glyph lines up with the
         // other rows' ends.
-        anchors.rightMargin: row.hasInfo ? Theme.space.md - (infoButton.width - infoGlyph.size) / 2 : Theme.space.md
+        anchors.rightMargin: Theme.space.md - (row.hasInfo ? infoButton.end : 0)
         anchors.verticalCenter: parent.verticalCenter
 
         ActivityIndicator {
@@ -37,39 +36,14 @@ ListRow {
             running: row.busy
             size: 18
         }
-        T.AbstractButton {
+        InfoButton {
             id: infoButton
             objectName: "infoButton"
 
             visible: row.hasInfo
-            width: Theme.space.touchTarget
             height: row.height
-            focusPolicy: Qt.TabFocus
-            Accessible.role: Accessible.Button
-            Accessible.name: "Details of " + row.text
-            onClicked: row.infoClicked()
-            Keys.onReturnPressed: row.infoClicked()
-            Keys.onEnterPressed: row.infoClicked()
-
-            Glyph {
-                id: infoGlyph
-
-                anchors.centerIn: parent
-                name: "info"
-                size: 22
-                color: Theme.color.accent
-                opacity: infoButton.down ? 0.4 : 1
-            }
-            Rectangle {
-                anchors.centerIn: parent
-                width: infoGlyph.size + 2 * Theme.space.xs
-                height: width
-                radius: width / 2
-                color: "transparent"
-                border.width: 2
-                border.color: Theme.color.focusRing
-                visible: infoButton.visualFocus
-            }
+            of: row.text
+            onChosen: row.infoClicked()
         }
     }
 }

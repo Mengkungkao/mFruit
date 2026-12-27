@@ -54,6 +54,17 @@ QString passwordProblem(const QString &security, const QString &password)
     return {};
 }
 
+QString band(uint frequency)
+{
+    if (frequency >= 2400 && frequency < 2500)
+        return u"2.4 GHz"_s;
+    if (frequency >= 4900 && frequency < 5925)
+        return u"5 GHz"_s;
+    if (frequency >= 5925 && frequency <= 7125)
+        return u"6 GHz"_s;
+    return {};
+}
+
 int bars(int strength)
 {
     return strength >= 67 ? 3 : strength >= 34 ? 2 : 1;

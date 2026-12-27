@@ -24,6 +24,7 @@ const QString managerInterface = u"org.freedesktop.NetworkManager"_s;
 const QString deviceInterface = u"org.freedesktop.NetworkManager.Device"_s;
 const QString wirelessInterface = u"org.freedesktop.NetworkManager.Device.Wireless"_s;
 const QString accessPointInterface = u"org.freedesktop.NetworkManager.AccessPoint"_s;
+const QString addressesInterface = u"org.freedesktop.NetworkManager.IP4Config"_s;
 const QString activeInterface = u"org.freedesktop.NetworkManager.Connection.Active"_s;
 const QString settingsInterface = u"org.freedesktop.NetworkManager.Settings"_s;
 const QString connectionInterface = u"org.freedesktop.NetworkManager.Settings.Connection"_s;
@@ -98,7 +99,25 @@ AccessPoint accessPoint(const QVariantMap &props)
 {
     return {props.value(u"Ssid"_s).toByteArray(), props.value(u"Strength"_s).toInt(),
             security(props.value(u"Flags"_s).toUInt(), props.value(u"WpaFlags"_s).toUInt(),
-                     props.value(u"RsnFlags"_s).toUInt())};
+                     props.value(u"RsnFlags"_s).toUInt()),
+            props.value(u"Frequency"_s).toUInt()};
+}
+
+// The addresses in NetworkManager's aa{sv}, its AddressData and NameserverData.
+QStringList addresses(const QVariant &value)
+{
+    QStringList out;
+    if (!value.canConvert<QDBusArgument>())
+        return out;
+    const QDBusArgument argument = value.value<QDBusArgument>();
+    argument.beginArray();
+    while (!argument.atEnd()) {
+        QVariantMap map;
+        argument >> map;
+        out << map.value(u"address"_s).toString();
+    }
+    argument.endArray();
+    return out;
 }
 
 QString errorText(const QDBusMessage &reply)
@@ -240,6 +259,11 @@ QString Wifi::currentSecurity() const
     return m_accessPoints.value(currentAccessPoint()).security;
 }
 
+QString Wifi::band() const
+{
+    return WifiLogic::band(m_accessPoints.value(currentAccessPoint()).frequency);
+}
+
 QString Wifi::currentAccessPoint() const
 {
     return m_activeAccessPoint.isEmpty() ? m_activeSpecific : m_activeAccessPoint;
@@ -367,6 +391,9 @@ void Wifi::setDevice(const QString &path)
         m_activeAccessPoint.clear();
         m_activeSpecific.clear();
         m_activeConnection.clear();
+        m_currentConnection.clear();
+        m_hardwareAddress.clear();
+        readAddresses({});
         m_deviceState = 0;
         if (!m_device.isEmpty())
             bus().connect(service, m_device, deviceInterface, u"StateChanged"_s, this,
@@ -391,19 +418,23 @@ void Wifi::readDevice()
         m_deviceState = props.value(u"State"_s).toUInt();
         m_activeConnection = path(props.value(u"ActiveConnection"_s));
         readActive(m_activeConnection);
+        readAddresses(path(props.value(u"Ip4Config"_s)));
         getAll(this, device, wirelessInterface, [this, generation, device](const QVariantMap &wireless, bool) {
             if (generation != m_generation || device != m_device)
                 return;
             m_activeAccessPoint = path(wireless.value(u"ActiveAccessPoint"_s));
+            m_hardwareAddress = wireless.value(u"HwAddress"_s).toString();
             readAccessPoints(paths(wireless.value(u"AccessPoints"_s)));
         });
     });
 }
 
-// The name and the access point of the connection the device uses.
+// The name, the access point and the settings of the connection the device
+// uses.
 void Wifi::readActive(const QString &active)
 {
     if (active.isEmpty()) {
+        m_currentConnection.clear();
         m_activating.clear();
         m_activeSpecific.clear();
         return;
@@ -413,12 +444,36 @@ void Wifi::readActive(const QString &active)
             return;
         m_activating = props.value(u"Id"_s).toString();
         m_activeSpecific = path(props.value(u"SpecificObject"_s));
+        m_currentConnection = path(props.value(u"Connection"_s));
         if (!m_activeSpecific.isEmpty() && !m_accessPoints.contains(m_activeSpecific))
             readAccessPoint(m_activeSpecific);
         updateCurrent();
         updateNetworks();
         emitChanged();
     });
+}
+
+// The computer's address on the network: config is NetworkManager's object
+// with it, "" for none.
+void Wifi::readAddresses(const QString &config)
+{
+    m_addresses = config;
+    if (config.isEmpty()) {
+        setAddresses({});
+        return;
+    }
+    getAll(this, config, addressesInterface, [this, config](const QVariantMap &props, bool) {
+        if (config == m_addresses)
+            setAddresses(props);
+    });
+}
+
+void Wifi::setAddresses(const QVariantMap &config)
+{
+    m_address = addresses(config.value(u"AddressData"_s)).value(0);
+    m_router = config.value(u"Gateway"_s).toString();
+    m_dns = addresses(config.value(u"NameserverData"_s)).join(u", "_s);
+    emitChanged();
 }
 
 void Wifi::readAccessPoints(const QStringList &list)
@@ -503,8 +558,10 @@ void Wifi::readConnection(const QString &connection, int generation)
                  }
                  return;
              }
+             // NetworkManager leaves autoconnect out when it is on.
              m_saved.insert(connection, {wireless.value(u"ssid"_s).toByteArray(),
-                                         settings.value(u"connection"_s).value(u"id"_s).toString()});
+                                         settings.value(u"connection"_s).value(u"id"_s).toString(),
+                                         settings.value(u"connection"_s).value(u"autoconnect"_s, true).toBool()});
              updateNetworks();
              emitChanged();
          });
@@ -587,6 +644,8 @@ void Wifi::onPropertiesChanged(const QString &interface, const QVariantMap &chan
                 m_activeConnection = path(changed.value(u"ActiveConnection"_s));
                 readActive(m_activeConnection);
             }
+            if (changed.contains(u"Ip4Config"_s))
+                readAddresses(path(changed.value(u"Ip4Config"_s)));
             updateCurrent();
             updateNetworks();
             emitChanged();
@@ -600,6 +659,10 @@ void Wifi::onPropertiesChanged(const QString &interface, const QVariantMap &chan
             }
             if (changed.contains(u"AccessPoints"_s))
                 readAccessPoints(paths(changed.value(u"AccessPoints"_s)));
+            if (changed.contains(u"HwAddress"_s)) {
+                m_hardwareAddress = changed.value(u"HwAddress"_s).toString();
+                emitChanged();
+            }
             if (changed.contains(u"LastScan"_s) && m_scanning) {
                 m_scanning = false;
                 m_scanDone.stop();
@@ -614,10 +677,17 @@ void Wifi::onPropertiesChanged(const QString &interface, const QVariantMap &chan
             ap.strength = changed.value(u"Strength"_s).toInt();
         if (changed.contains(u"Ssid"_s))
             ap.ssid = changed.value(u"Ssid"_s).toByteArray();
+        if (changed.contains(u"Frequency"_s))
+            ap.frequency = changed.value(u"Frequency"_s).toUInt();
         updateCurrent();
         updateNetworks();
         if (from == currentAccessPoint())
             emitChanged();
+        return;
+    }
+    if (interface == addressesInterface && from == m_addresses) {
+        // Not all of them may have changed.
+        readAddresses(from);
         return;
     }
     if (from == settingsPath && interface == settingsInterface && changed.contains(u"Connections"_s))
@@ -917,6 +987,55 @@ void Wifi::forget(const QString &ssid)
             Q_EMIT failed({}, notAdministrator);
         }
     });
+}
+
+void Wifi::setAutoJoin(bool on)
+{
+    const QString connection = m_currentConnection;
+    const auto saved = m_saved.find(connection);
+    if (saved == m_saved.end() || saved->autoJoin == on)
+        return;
+    // Shown at once; the connection's settings put it right.
+    saved->autoJoin = on;
+    emitChanged();
+    PolkitAsk::ask(this, changeNetworks, [this, connection, on](PolkitAsk::Answer answer) {
+        if (answer == PolkitAsk::Answer::Allowed) {
+            writeAutoJoin(connection, on);
+            return;
+        }
+        readConnection(connection, m_generation);
+        if (answer == PolkitAsk::Answer::Denied)
+            Q_EMIT failed({}, notAdministrator);
+    });
+}
+
+// NetworkManager takes all of a connection's settings at once: the ones it
+// has, with this one changed. It does not give the password, and keeps the
+// one it has when none comes back.
+void Wifi::writeAutoJoin(const QString &connection, bool on)
+{
+    const auto failedToWrite = [this, connection](const QDBusMessage &reply) {
+        qCWarning(lcSettings).noquote() << "wifi: could not change" << connection << "-" << reply.errorMessage();
+        readConnection(connection, m_generation);
+        Q_EMIT failed({}, errorText(reply));
+    };
+    call(this, connection, connectionInterface, u"GetSettings"_s, {},
+         [this, connection, on, failedToWrite](const QDBusMessage &reply) {
+             if (reply.type() != QDBusMessage::ReplyMessage) {
+                 failedToWrite(reply);
+                 return;
+             }
+             NMSettings settings;
+             reply.arguments().value(0).value<QDBusArgument>() >> settings;
+             settings[u"connection"_s].insert(u"autoconnect"_s, on);
+             qCDebug(lcSettings).noquote() << "wifi: auto-join" << (on ? "on:" : "off:")
+                                           << settings.value(u"connection"_s).value(u"id"_s).toString();
+             call(this, connection, connectionInterface, u"Update"_s, {QVariant::fromValue(settings)},
+                  [failedToWrite](const QDBusMessage &updated) {
+                      if (updated.type() != QDBusMessage::ReplyMessage)
+                          failedToWrite(updated);
+                  });
+         });
 }
 
 void Wifi::deleteConnection(const QString &connection)

@@ -46,6 +46,13 @@ private Q_SLOTS:
     void noDevice();
     void networksInRange();
     void joinedNetwork();
+    void joinedNetworkDetails();
+    void autoJoinOff();
+    void autoJoinOn();
+    void autoJoinCancelled();
+    void autoJoinNotAllowed();
+    void autoJoinFails();
+    void autoJoinOfNothing();
     void accessPointsComeAndGo();
     void turnOffAndOn();
     void joinOpen();
@@ -72,6 +79,9 @@ private Q_SLOTS:
     void restartCancelled();
 
 private:
+    // Joined to Home, on the connection this returns.
+    QString joinHome();
+
     MockBus *m_mock = nullptr;
 };
 
@@ -148,6 +158,136 @@ void TestWifi::joinedNetwork()
     // The joined network is shown on its own, not among the others.
     QTRY_COMPARE(names(wifi.networks()), QStringList{u"Library"_s});
     QTRY_COMPARE(wifi.known(), QStringList{u"Home"_s});
+}
+
+QString TestWifi::joinHome()
+{
+    m_mock->addWifiDevice();
+    const QString home = m_mock->addAccessPoint(u"AP1"_s, u"Home"_s, 70, psk);
+    const QString connection = m_mock->addConnection(u"Con1"_s, u"Home"_s);
+    m_mock->activate(connection, home);
+    return connection;
+}
+
+void TestWifi::joinedNetworkDetails()
+{
+    joinHome();
+    Wifi wifi;
+    QTRY_COMPARE(wifi.current(), u"Home"_s);
+    QCOMPARE(wifi.address(), QString());
+    // The router gives an address a moment later.
+    m_mock->setAddresses(u"192.168.1.20"_s, u"192.168.1.1"_s, {u"192.168.1.1"_s, u"9.9.9.9"_s});
+    QTRY_COMPARE(wifi.address(), u"192.168.1.20"_s);
+    QCOMPARE(wifi.router(), u"192.168.1.1"_s);
+    QCOMPARE(wifi.dns(), u"192.168.1.1, 9.9.9.9"_s);
+    QTRY_COMPARE(wifi.hardwareAddress(), u"11:22:33:44:55:66"_s);
+    QTRY_COMPARE(wifi.band(), u"2.4 GHz"_s);
+    // Another address from the router.
+    m_mock->setAddresses(u"192.168.1.33"_s, u"192.168.1.1"_s, {});
+    QTRY_COMPARE(wifi.address(), u"192.168.1.33"_s);
+    QCOMPARE(wifi.dns(), QString());
+    // The same for who comes later.
+    Wifi later;
+    QTRY_COMPARE(later.address(), u"192.168.1.33"_s);
+}
+
+void TestWifi::autoJoinOff()
+{
+    const QString connection = joinHome();
+    Wifi wifi;
+    // Without a word about it NetworkManager joins it by itself.
+    QTRY_VERIFY(wifi.autoJoin());
+    const QStringList before = m_mock->settingsOf(connection);
+    QVERIFY(before.contains(u"connection.id=Home"_s));
+    wifi.setAutoJoin(false);
+    // Shown at once.
+    QVERIFY(!wifi.autoJoin());
+    QTRY_COMPARE(m_mock->updates(connection), 1);
+    // Nothing else changed.
+    QStringList after = m_mock->settingsOf(connection);
+    QCOMPARE(after.removeAll(u"connection.autoconnect=false"_s), 1);
+    QCOMPARE(after, before);
+    QCOMPARE(m_mock->polkitAsked().size(), 1);
+    QVERIFY(m_mock->polkitAsked().constFirst().startsWith(
+        u"org.freedesktop.NetworkManager.settings.modify.system 1 "_s));
+    // Still joined, and known.
+    QTest::qWait(200);
+    QVERIFY(!wifi.autoJoin());
+    QCOMPARE(wifi.current(), u"Home"_s);
+    QCOMPARE(wifi.known(), QStringList{u"Home"_s});
+}
+
+void TestWifi::autoJoinOn()
+{
+    const QString connection = joinHome();
+    m_mock->setAutoconnect(connection, false);
+    Wifi wifi;
+    QTRY_COMPARE(wifi.known(), QStringList{u"Home"_s});
+    QTRY_COMPARE(wifi.current(), u"Home"_s);
+    QVERIFY(!wifi.autoJoin());
+    wifi.setAutoJoin(true);
+    QTRY_VERIFY(m_mock->settingsOf(connection).contains(u"connection.autoconnect=true"_s));
+    QTRY_VERIFY(wifi.autoJoin());
+    // Changed elsewhere, by nmcli say.
+    m_mock->setAutoconnect(connection, false);
+    QTRY_VERIFY(!wifi.autoJoin());
+}
+
+void TestWifi::autoJoinCancelled()
+{
+    const QString connection = joinHome();
+    m_mock->polkitSays(u"cancelled"_s);
+    Wifi wifi;
+    QTRY_VERIFY(wifi.autoJoin());
+    QSignalSpy failed(&wifi, &Wifi::failed);
+    wifi.setAutoJoin(false);
+    QVERIFY(!wifi.autoJoin());
+    // Back as it was, without a word.
+    QTRY_VERIFY(wifi.autoJoin());
+    QTest::qWait(200);
+    QCOMPARE(m_mock->updates(connection), 0);
+    QCOMPARE(failed.size(), 0);
+}
+
+void TestWifi::autoJoinNotAllowed()
+{
+    const QString connection = joinHome();
+    m_mock->polkitSays(u"no"_s);
+    Wifi wifi;
+    QTRY_VERIFY(wifi.autoJoin());
+    QSignalSpy failed(&wifi, &Wifi::failed);
+    wifi.setAutoJoin(false);
+    QTRY_COMPARE(failed.size(), 1);
+    QCOMPARE(failed.first().at(1).toString(), u"Only an administrator can change the network settings."_s);
+    QTRY_VERIFY(wifi.autoJoin());
+    QCOMPARE(m_mock->updates(connection), 0);
+}
+
+void TestWifi::autoJoinFails()
+{
+    const QString connection = joinHome();
+    m_mock->refuseUpdates(connection);
+    Wifi wifi;
+    QTRY_VERIFY(wifi.autoJoin());
+    QSignalSpy failed(&wifi, &Wifi::failed);
+    wifi.setAutoJoin(false);
+    QTRY_COMPARE(failed.size(), 1);
+    QCOMPARE(failed.first().at(1).toString(), u"The disk is full"_s);
+    QTRY_VERIFY(wifi.autoJoin());
+}
+
+void TestWifi::autoJoinOfNothing()
+{
+    m_mock->addWifiDevice();
+    Wifi wifi;
+    QTRY_VERIFY(wifi.hasDevice());
+    QVERIFY(!wifi.autoJoin());
+    QCOMPARE(wifi.address(), QString());
+    QCOMPARE(wifi.band(), QString());
+    wifi.setAutoJoin(true);
+    QTest::qWait(200);
+    QVERIFY(!wifi.autoJoin());
+    QCOMPARE(m_mock->polkitAsked(), QStringList());
 }
 
 void TestWifi::accessPointsComeAndGo()

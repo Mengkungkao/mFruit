@@ -45,6 +45,8 @@ public:
     Q_INVOKABLE QString addConnection(const QString &name, const QString &ssid);
     // The device joined to an access point, with the connection.
     Q_INVOKABLE QString activate(const QString &connection, const QString &accessPoint);
+    // The device's IPv4 address, router and name servers, as DHCP gives them.
+    Q_INVOKABLE void setAddresses(const QString &address, const QString &router, const QStringList &dns);
     // The device's state changed, with NetworkManager's reason.
     Q_INVOKABLE void deviceState(uint state, uint reason);
     Q_INVOKABLE void setManagerProperty(const QString &name, const QVariant &value);
@@ -58,6 +60,18 @@ public:
     // The settings that AddAndActivateConnection was last called with, as
     // "setting.key=value" lines, sorted.
     Q_INVOKABLE QStringList lastAddedSettings() const;
+    // The settings a connection has now, in the same way.
+    Q_INVOKABLE QStringList settingsOf(const QString &connection) const;
+    // How many times they were changed.
+    Q_INVOKABLE int updates(const QString &connection) const
+    {
+        return int(calls(connection, QStringLiteral("Update")).size());
+    }
+    // Whether the connection is joined by itself. Until this says, it is not
+    // among its settings: NetworkManager leaves out what is as usual.
+    Q_INVOKABLE void setAutoconnect(const QString &connection, bool on);
+    // From now on NetworkManager does not change the connection.
+    Q_INVOKABLE void refuseUpdates(const QString &connection);
     Q_INVOKABLE QStringList connections() const;
     Q_INVOKABLE bool wirelessEnabled() const;
 
@@ -99,6 +113,9 @@ public:
 
 private:
     QVariant mock(const QString &path, const QString &method, const QVariantList &arguments = {}) const;
+    // Runs a line or more of Python in the stand-in NetworkManager, self the
+    // object at path.
+    void python(const QString &path, const QString &code);
     QProcess *spawn(const QStringList &arguments, const QString &log);
     bool waitForName(const QString &name);
     void startSystem();

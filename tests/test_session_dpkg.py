@@ -1870,8 +1870,9 @@ def test_settings_has_one_window_at_its_own_size(session, shell, app):
 
 def test_settings_wifi_page(session, shell, status):
     """The Wi-Fi page against the stand-in NetworkManager: it shows the
-    network joined (mFruitNet, the status bar's) and another in range, and
-    Space turns Wi-Fi off and on again, in NetworkManager. Without
+    network joined (mFruitNet, the status bar's) and another in range; the
+    (i) beside the one joined opens its details, where Space turns Auto-Join
+    off; and Space turns Wi-Fi off and on again, in NetworkManager. Without
     mfruitos-system on that bus, the country cannot be read."""
     import dbus
     entry, runtime, display = session
@@ -1885,6 +1886,13 @@ def test_settings_wifi_page(session, shell, status):
 
     def wireless():
         return bool(manager.Get("org.freedesktop.NetworkManager", "WirelessEnabled"))
+
+    saved = dbus.Interface(status.bus.get_object("org.freedesktop.NetworkManager",
+                                                 "/org/freedesktop/NetworkManager/Settings/Mock_Con1"),
+                           "org.freedesktop.NetworkManager.Settings.Connection")
+
+    def joined_by_itself():
+        return bool(saved.GetSettings()["connection"].get("autoconnect", True))
 
     assert wireless()
     log_path = OUT / "settings-wifi.log"
@@ -1907,7 +1915,23 @@ def test_settings_wifi_page(session, shell, status):
         wait_for_line("mfruit.settings: system: not available:")
         time.sleep(1.5)
         grim(runtime, display, OUT / "settings-wifi.png")
-        # The keyboard is on Wi-Fi's switch.
+        # From Wi-Fi's switch to the network joined, then its (i).
+        for _ in range(2):
+            press(session, "-k", "Tab")
+            time.sleep(0.3)
+        press(session, "-k", "Return")
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-wifi-details.png")
+        assert joined_by_itself()
+        press(session, "-k", "space")
+        wait_for_line("mfruit.settings: wifi: auto-join off: mFruitNet")
+        assert wait_for(lambda: not joined_by_itself(), 10), text()[-4000:]
+        press(session, "-k", "Escape")
+        time.sleep(1)
+        # Back at the (i): Shift+Tab twice to Wi-Fi's switch.
+        for _ in range(2):
+            press(session, "-M", "shift", "-k", "Tab", "-m", "shift")
+            time.sleep(0.3)
         press(session, "-k", "space")
         wait_for_line("mfruit.settings: wifi: turning off")
         assert wait_for(lambda: not wireless(), 10), text()[-4000:]

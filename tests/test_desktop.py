@@ -49,11 +49,23 @@ def depends():
 
 def test_it_brings_the_desktop_its_services_and_apps():
     assert depends() == {
-        # The desktop, at the versions that have this branch's fixes.
-        "mfruitos-greeter": ">= 0.2",
-        "mfruitos-session": ">= 0.4",
-        "mfruitos-shell": ">= 0.5",
-        "mfruitos-desktop-theme": ">= 0.4",
+        # The desktop, at the versions that work with Settings.
+        "mfruitos-greeter": ">= 0.6",
+        "mfruitos-session": ">= 0.11",
+        "mfruitos-shell": ">= 0.22",
+        "mfruitos-desktop-theme": ">= 0.5",
+        # Settings, and the services behind it.
+        "mfruitos-settings": ">= 0.14",
+        "mfruitos-core": ">= 0.1",
+        "mfruitos-system": ">= 0.5",
+        # What Settings and the system service only recommend: Bluetooth,
+        # Wi-Fi, Software Update, pictures for the wallpaper, and vcgencmd
+        # for About.
+        "bluez": "",
+        "network-manager": "",
+        "packagekit": "",
+        "qt6-image-formats-plugins": "",
+        "raspi-utils": "",
         # What the shell only recommends, which an image built without
         # recommendations would leave out.
         "pipewire-pulse": "",
@@ -80,10 +92,13 @@ def test_it_brings_the_desktop_its_services_and_apps():
     }
 
 
-def test_shell_recommendations_are_all_named():
-    shell = (REPO / "packages" / "mfruitos-shell" / "debian" / "control").read_text()
-    field = re.search(r"^Recommends:(.*?)(?=^\S)", shell, re.M | re.S).group(1)
-    recommended = {item.strip() for item in field.split(",") if item.strip()}
+@pytest.mark.parametrize("package", ["mfruitos-shell", "mfruitos-settings", "mfruitos-system"])
+def test_recommendations_are_all_named(package):
+    """The image installs without recommendations: what the desktop's
+    packages recommend, it depends on."""
+    control = (REPO / "packages" / package / "debian" / "control").read_text()
+    field = re.search(r"^Recommends:(.*?)(?=^\S)", control, re.M | re.S).group(1)
+    recommended = {item.split()[0] for item in field.split(",") if item.strip()}
     assert recommended <= set(depends()), recommended - set(depends())
 
 

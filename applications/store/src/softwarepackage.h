@@ -8,8 +8,10 @@
 // themselves.
 //
 // What an action takes away besides is in replaced and alsoRemoved, for a
-// question before it. An action that would take one of mFruit OS's own
-// packages away is not done: such an app is required.
+// question before it. When that has changed by the time it could begin,
+// because something else was installed meanwhile, it does not: problem says
+// what would go now. An action that would take one of mFruit OS's own packages
+// away is not done: such an app is required.
 //
 // Only signed packages are installed, packages that nothing needs any more
 // stay, and configuration files that were changed here are kept.
@@ -94,7 +96,7 @@ public:
     QStringList replaced() const { return m_change.removed; }
     bool removable() const { return m_state == Installed && m_removal.known && !required(); }
     QStringList alsoRemoved() const { return m_removal.removed; }
-    bool required() const { return m_state == Installed && m_required; }
+    bool required() const { return m_state == Installed && m_removal.needed; }
     double progress() const;
     bool canCancel() const;
     QString problem() const { return m_problem; }
@@ -105,8 +107,12 @@ public:
     Q_INVOKABLE void remove() { act(storelogic::Action::Remove); }
     Q_INVOKABLE void cancel();
 
-    // The version dpkg has now, or "": looks again when that is news.
-    void setInstalled(const QString &version);
+    // The version dpkg has now, or "": looks again when that is news, and
+    // says whether it does.
+    bool setInstalled(const QString &version);
+    // Something else was installed or removed: looks again, and so does an
+    // action that waits, before it goes on.
+    void systemChanged();
 
 Q_SIGNALS:
     void changed();
@@ -121,6 +127,8 @@ private:
         int extras = 0;
         QStringList removed;
         qulonglong download = 0;
+        // Of a removal: mFruit OS or the system needs the package.
+        bool needed = false;
         // Why it could not be worked out.
         QString problem;
     };
@@ -133,6 +141,8 @@ private:
     void simulate(const QString &method, const QVariantList &arguments, Consequences *into,
                   void (SoftwarePackage::*then)());
     void looked();
+    // Waiting or Preparing, while it looks for an action.
+    void showLooking();
 
     void act(Action action);
     // The action that was asked for, now that a look says what it does.
@@ -157,7 +167,6 @@ private:
     QString m_installedVersion;
     Consequences m_change;
     Consequences m_removal;
-    bool m_required = false;
     bool m_looking = false;
     // Whether something changed since the look began.
     bool m_lookAgain = false;
@@ -166,6 +175,10 @@ private:
     Activity m_activity = None;
     // The action itself runs, not the look before it.
     bool m_acting = false;
+    // It waited, and looks again before it goes on.
+    bool m_waited = false;
+    // What else the person knows will go.
+    QStringList m_agreed;
     bool m_retried = false;
     QString m_problem;
     // The one that asks or acts now; there is one at a time.

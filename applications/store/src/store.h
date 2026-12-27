@@ -73,6 +73,8 @@ private:
     InstalledPackages m_installed;
     DesktopLook m_look;
     QHash<QString, SoftwarePackage *> m_packages;
+    // The one whose page was opened last.
+    SoftwarePackage *m_shown = nullptr;
     QPointer<PackageKitTransaction> m_transaction;
     QString m_problem;
     bool m_reading = false;

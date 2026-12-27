@@ -35,6 +35,13 @@ class TestSoftwarePackage : public QObject
         return package;
     }
 
+    // Something else installs a package that needs VLC.
+    void installPlugin()
+    {
+        m_kit->setInstalled(u"vlc-plugin"_s, u"1"_s);
+        m_kit->addConsequence(u"RemovePackages"_s, u"vlc"_s, u"remove"_s, u"vlc-plugin"_s);
+    }
+
 private Q_SLOTS:
     void initTestCase()
     {
@@ -425,6 +432,104 @@ private Q_SLOTS:
     }
 
     // It was asked to install what someone installed meanwhile.
+    // Something else that needs it came: what goes with it is news.
+    void namesWhatGoesNow()
+    {
+        m_kit->setInstalled(u"vlc"_s, u"1:3.0.24-0+deb13u1+rpt4"_s);
+        const auto package = vlc();
+        QTRY_VERIFY(package->removable());
+        QCOMPARE(package->alsoRemoved(), QStringList());
+        installPlugin();
+        QSignalSpy changed(package.get(), &SoftwarePackage::changed);
+        bool removable = true;
+        connect(package.get(), &SoftwarePackage::changed, this, [&] { removable &= package->removable(); });
+        package->systemChanged();
+        QTRY_COMPARE(package->alsoRemoved(), QStringList{u"vlc-plugin"_s});
+        // The button did not come and go meanwhile.
+        QVERIFY(removable);
+    }
+
+    // It waited, and meanwhile something else that needs it was installed:
+    // nothing goes that the person was not told of.
+    void removesOnlyWhatItNamed()
+    {
+        m_kit->setInstalled(u"vlc"_s, u"1:3.0.24-0+deb13u1+rpt4"_s);
+        const auto package = vlc();
+        QTRY_VERIFY(package->removable());
+        m_kit->fail(u"RemovePackages"_s, 26, lockHeld);
+        package->remove();
+        QTRY_COMPARE(package->activity(), SoftwarePackage::Waiting);
+        installPlugin();
+        package->systemChanged();
+        m_kit->fail(u"RemovePackages"_s, 0);
+        QTRY_VERIFY(!package->busy());
+        QVERIFY(!m_kit->installed(u"vlc"_s).isEmpty());
+        QVERIFY(!m_kit->installed(u"vlc-plugin"_s).isEmpty());
+        QCOMPARE(package->problem(), u"This would also remove vlc-plugin. If that is fine, choose Remove again."_s);
+        QCOMPARE(package->alsoRemoved(), QStringList{u"vlc-plugin"_s});
+        // Told now, so it does.
+        package->remove();
+        QTRY_COMPARE(package->state(), SoftwarePackage::Available);
+        QCOMPARE(package->problem(), QString());
+        QVERIFY(m_kit->installed(u"vlc-plugin"_s).isEmpty());
+    }
+
+    // Other changes are no reason to stop, and it says "Waiting" all along.
+    void goesOnAfterOtherChanges()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_kit->fail(u"InstallPackages"_s, 26, lockHeld);
+        package->install();
+        QTRY_COMPARE(package->activity(), SoftwarePackage::Waiting);
+        QSet<int> activities;
+        connect(package.get(), &SoftwarePackage::changed, this, [&] { activities << package->activity(); });
+        for (int i = 0; i < 3; ++i) {
+            m_kit->setInstalled(u"another-%1"_s.arg(i), u"1"_s);
+            package->systemChanged();
+            QTest::qWait(150);
+        }
+        QCOMPARE(activities, QSet<int>{SoftwarePackage::Waiting});
+        QVERIFY(package->canCancel());
+        m_kit->fail(u"InstallPackages"_s, 0);
+        QTRY_COMPARE(package->state(), SoftwarePackage::Installed);
+        QCOMPARE(package->problem(), QString());
+    }
+
+    // Its own doing is no news to it.
+    void doesNotStopItself()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_kit->hold(u"InstallPackages"_s);
+        package->install();
+        QTRY_VERIFY(m_kit->holding());
+        m_kit->step(9, 60, false, u"vlc"_s);
+        QTRY_COMPARE(package->activity(), SoftwarePackage::Installing);
+        m_kit->clearCalls();
+        package->systemChanged();
+        QTest::qWait(100);
+        QCOMPARE(m_kit->calls(), QStringList());
+        QCOMPARE(package->activity(), SoftwarePackage::Installing);
+        m_kit->finish();
+        QTRY_COMPARE(package->state(), SoftwarePackage::Installed);
+    }
+
+    // Install pressed before the page knew that something has to go for it.
+    void asksWhenItWasPressedTooEarly()
+    {
+        m_kit->setInstalled(u"old-player"_s, u"1"_s);
+        m_kit->addConsequence(u"InstallPackages"_s, u"vlc"_s, u"remove"_s, u"old-player"_s);
+        const auto package = vlc();
+        package->install();
+        QTRY_VERIFY(!package->busy());
+        QCOMPARE(package->problem(), u"This would also remove old-player. If that is fine, choose Install again."_s);
+        QCOMPARE(m_kit->actions(), QStringList());
+        package->install();
+        QTRY_COMPARE(package->state(), SoftwarePackage::Installed);
+        QVERIFY(m_kit->installed(u"old-player"_s).isEmpty());
+    }
+
     void installedByAnotherWhileItWaited()
     {
         const auto package = vlc();

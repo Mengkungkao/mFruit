@@ -222,6 +222,20 @@ Item {
             compare(mockPackages.installed("vlc-l10n"), "");
         }
 
+        // Installed in a terminal while the page is open: Remove names it.
+        function test_names_what_came_since() {
+            mockPackages.setInstalled("vlc", "1:3.0.24-0+deb13u1");
+            const page = start();
+            tryCompare(find("removeRow"), "visible", true);
+            mockPackages.addConsequence("RemovePackages", "vlc", "remove", "vlc-plugin");
+            mockPackages.setInstalled("vlc-plugin", "1");
+            tryVerify(() => page.software.alsoRemoved.length === 1);
+            click("removeRow");
+            tryCompare(page.confirmAlert, "opened", true);
+            compare(page.confirmAlert.message, "This also removes vlc-plugin. The files you made stay.");
+            keyClick(Qt.Key_Escape);
+        }
+
         // From Open, Tab goes down the page to Remove.
         function test_the_keyboard_reaches_remove() {
             mockPackages.setInstalled("vlc", "1:3.0.24-0+deb13u1");

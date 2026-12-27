@@ -25,8 +25,12 @@ Store::Store(QObject *parent)
     connect(&m_installed, &InstalledPackages::changed, this, [this] {
         const QHash<QString, QString> &versions = m_installed.versions();
         m_apps.setInstalled(QSet<QString>(versions.keyBegin(), versions.keyEnd()));
-        for (auto it = m_packages.cbegin(); it != m_packages.cend(); ++it)
-            it.value()->setInstalled(versions.value(it.key()));
+        // The others look when their page is opened.
+        for (auto it = m_packages.cbegin(); it != m_packages.cend(); ++it) {
+            SoftwarePackage *package = it.value();
+            if (!package->setInstalled(versions.value(it.key())) && (package == m_shown || package->busy()))
+                package->systemChanged();
+        }
         Q_EMIT changed();
     });
     m_installed.refresh();
@@ -114,6 +118,7 @@ SoftwarePackage *Store::package(const QString &appId)
         connect(package, &SoftwarePackage::changed, this, &Store::updateBusy);
     }
     package->look();
+    m_shown = package;
     return package;
 }
 

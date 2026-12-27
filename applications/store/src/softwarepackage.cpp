@@ -4,6 +4,7 @@
 #include "packagekit.h"
 #include "packagelogic.h"
 
+#include <algorithm>
 #include <memory>
 
 using namespace Qt::StringLiterals;
@@ -94,14 +95,14 @@ void SoftwarePackage::gone()
     Q_EMIT changed();
 }
 
-void SoftwarePackage::setInstalled(const QString &version)
+bool SoftwarePackage::setInstalled(const QString &version)
 {
     if (version == m_installedVersion)
-        return;
+        return false;
     m_installedVersion = version;
     if (m_acting) {
         // The action's own doing: it looks when it has ended.
-        return;
+        return false;
     }
     if (m_state != Unavailable || !version.isEmpty())
         m_state = version.isEmpty() ? Available : Installed;
@@ -109,8 +110,36 @@ void SoftwarePackage::setInstalled(const QString &version)
     m_installedId.clear();
     m_change = {};
     m_removal = {};
-    m_required = false;
     look();
+    return true;
+}
+
+void SoftwarePackage::systemChanged()
+{
+    if (!m_acting) {
+        look();
+        return;
+    }
+    // Its own doing, or too late.
+    if (!waiting())
+        return;
+    // What the action would do may be something else now. The transaction that
+    // waits goes, and start() makes another once that is known.
+    PackageKitTransaction *old = m_transaction;
+    m_transaction = nullptr;
+    disconnect(old, nullptr, this, nullptr);
+    connect(old, &PackageKitTransaction::finished, old, &QObject::deleteLater);
+    old->cancel();
+    m_acting = false;
+    m_waited = true;
+    look();
+}
+
+void SoftwarePackage::showLooking()
+{
+    if (busy())
+        setActivity(waiting() || m_waited ? Waiting : Preparing);
+    Q_EMIT changed();
 }
 
 void SoftwarePackage::look()
@@ -147,21 +176,22 @@ void SoftwarePackage::resolve()
         qCWarning(lcStore).noquote() << "package:" << m_name << "cannot look:" << code << details.trimmed();
         found->problem = problemText(m_action, m_title, code, details);
     });
-    connect(transaction, &PackageKitTransaction::changed, this, [this] {
-        if (busy())
-            setActivity(waiting() ? Waiting : Preparing);
-        Q_EMIT changed();
-    });
+    connect(transaction, &PackageKitTransaction::changed, this, &SoftwarePackage::showLooking);
     connect(transaction, &PackageKitTransaction::finished, this, [this, found](uint) {
-        m_change = {};
-        m_removal = {};
-        m_required = false;
         if (!found->problem.isEmpty()) {
             // What dpkg says still holds.
+            m_change = {};
+            m_removal = {};
             m_change.problem = found->problem;
             m_removal.problem = found->problem;
             looked();
             return;
+        }
+        // The same as before: what the actions do stands until it is worked
+        // out anew, so that the buttons do not come and go.
+        if (found->installed != m_installedId || found->candidate != m_candidateId) {
+            m_change = {};
+            m_removal = {};
         }
         m_installedId = found->installed;
         m_candidateId = found->candidate;
@@ -196,7 +226,8 @@ void SoftwarePackage::simulateRemoval()
         return;
     }
     if (isOurs(m_name)) {
-        m_required = true;
+        m_removal = {};
+        m_removal.needed = true;
         looked();
         return;
     }
@@ -226,19 +257,16 @@ void SoftwarePackage::simulate(const QString &method, const QVariantList &argume
             [this, found, removing = into == &m_removal](uint code, const QString &details) {
                 qCDebug(lcStore).noquote() << "package:" << m_name << "cannot simulate:" << code << details.trimmed();
                 found->problem = problemText(removing ? Action::Remove : Action::Install, m_title, code, details);
-                if (removing && code == errorNeededBySystem)
-                    m_required = true;
+                found->needed = removing && code == errorNeededBySystem;
             });
-    connect(transaction, &PackageKitTransaction::changed, this, [this] {
-        if (busy())
-            setActivity(waiting() ? Waiting : Preparing);
-        Q_EMIT changed();
-    });
+    connect(transaction, &PackageKitTransaction::changed, this, &SoftwarePackage::showLooking);
     connect(transaction, &PackageKitTransaction::finished, this, [this, transaction, found, extras, into, then](uint exit) {
         found->known = exit == exitSuccess;
         found->extras = int(extras->size());
         found->removed.sort();
         found->download = transaction->downloadSize();
+        if (into == &m_removal && found->known && anyIsOurs(found->removed))
+            found->needed = true;
         *into = *found;
         (this->*then)();
     });
@@ -247,13 +275,11 @@ void SoftwarePackage::simulate(const QString &method, const QVariantList &argume
 
 void SoftwarePackage::looked()
 {
-    if (m_removal.known && anyIsOurs(m_removal.removed))
-        m_required = true;
     m_looking = false;
     qCDebug(lcStore).noquote() << "package:" << m_name << m_state << "version" << version() << "new" << newVersion()
                                << "download" << downloadSize() << "extras" << extraCount() << "replaces"
                                << m_change.removed.join(u' ') << "removes" << m_removal.removed.join(u' ')
-                               << (m_required ? "required" : "");
+                               << (m_removal.needed ? "required" : "");
     if (std::exchange(m_lookAgain, false)) {
         look();
         return;
@@ -271,9 +297,12 @@ void SoftwarePackage::act(Action action)
     setProblem({});
     m_action = action;
     m_retried = false;
+    m_waited = false;
+    const Consequences &does = action == Action::Remove ? m_removal : m_change;
+    m_agreed = does.removed;
     setActivity(waiting() ? Waiting : Preparing);
     // What it does was not worked out: perhaps it can be now.
-    const bool known = action == Action::Remove ? m_removal.known || m_required : m_change.known;
+    const bool known = does.known || does.needed;
     if (!m_looking && !known)
         look();
     else if (!m_looking)
@@ -294,7 +323,7 @@ void SoftwarePackage::start()
         stop();
         return;
     }
-    if (removing && m_required) {
+    if (removing && m_removal.needed) {
         setProblem(u"%1 comes with mFruit OS, which needs it."_s.arg(m_title));
         stop();
         return;
@@ -312,6 +341,16 @@ void SoftwarePackage::start()
     }
     if (anyIsOurs(does.removed)) {
         setProblem(u"%1 does not fit with mFruit OS at the moment, so nothing was changed."_s.arg(m_title));
+        stop();
+        return;
+    }
+    const bool told = std::all_of(does.removed.cbegin(), does.removed.cend(),
+                                  [this](const QString &name) { return m_agreed.contains(name); });
+    if (!told) {
+        setProblem(u"This would also remove %1. If that is fine, choose %2 again."_s.arg(
+            does.removed.join(u", "_s), removing                      ? u"Remove"_s
+                                        : m_action == Action::Update ? u"Update"_s
+                                                                      : u"Install"_s));
         stop();
         return;
     }
@@ -352,8 +391,9 @@ void SoftwarePackage::follow(const QString &method, const QVariantList &argument
                 setActivity(m_action == Action::Remove ? Removing : Installing);
             break;
         case Phase::Preparing:
-            // Between two steps of one: not back to the start.
-            if (m_activity == Waiting)
+            // Between two steps of one: not back to the start. One that
+            // waited says so until it does something.
+            if (m_activity == Waiting && !m_waited)
                 setActivity(Preparing);
             break;
         }
@@ -401,7 +441,6 @@ void SoftwarePackage::succeeded()
     }
     m_change = {};
     m_removal = {};
-    m_required = false;
     stop();
     look();
 }
@@ -428,10 +467,7 @@ void SoftwarePackage::refreshAndRetry()
     m_looking = true;
     setActivity(Preparing);
     PackageKitTransaction *transaction = begin();
-    connect(transaction, &PackageKitTransaction::changed, this, [this] {
-        setActivity(waiting() ? Waiting : Preparing);
-        Q_EMIT changed();
-    });
+    connect(transaction, &PackageKitTransaction::changed, this, &SoftwarePackage::showLooking);
     connect(transaction, &PackageKitTransaction::finished, this, [this](uint) {
         // Without new lists the old ones say what is wrong.
         resolve();

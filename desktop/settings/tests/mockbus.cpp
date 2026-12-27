@@ -1,4 +1,5 @@
 #include "mockbus.h"
+#include "listening.h"
 #include "wifilogic.h"
 
 #include <QDBusArgument>
@@ -138,10 +139,7 @@ bool MockBus::start()
     config.close();
     spawn({u"dbus-daemon"_s, u"--nofork"_s, u"--nopidfile"_s, u"--config-file="_s + config.fileName()},
           u"dbus-daemon.log"_s);
-    const QDeadlineTimer deadline(10000);
-    while (!QFile::exists(socket) && !deadline.hasExpired())
-        QThread::msleep(20);
-    if (!QFile::exists(socket)) {
+    if (!waitForListening(socket)) {
         m_why = u"dbus-daemon did not start"_s;
         return false;
     }

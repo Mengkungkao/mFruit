@@ -570,7 +570,8 @@ private Q_SLOTS:
             QTest::qWait(150);
         }
         QCOMPARE(activities, QSet<int>{SoftwarePackage::Waiting});
-        QVERIFY(package->canCancel());
+        // Not while the new transaction has yet to say that it waits.
+        QTRY_VERIFY(package->canCancel());
         m_kit->fail(u"InstallPackages"_s, 0);
         QTRY_COMPARE(package->state(), SoftwarePackage::Installed);
         QCOMPARE(package->problem(), QString());

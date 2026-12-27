@@ -3,7 +3,7 @@
 # links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
 # Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-settings VERSION 0.15 LANGUAGES C CXX)
+project(mfruitos-settings VERSION 0.16 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 # The sound server's client library, for the Sound page.
@@ -165,6 +165,8 @@ option(BUILD_TESTING "Build the tests" ON)
 if(BUILD_TESTING)
     find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
     enable_testing()
+    # What the tests share with the Store's.
+    include_directories("${common_dir}/tests")
     # The catalog, search and the navigator, in C++.
     qt_add_executable(tst_settings tests/tst_settings.cpp)
     target_link_libraries(tst_settings PRIVATE mfruitsettings Qt6::Test)

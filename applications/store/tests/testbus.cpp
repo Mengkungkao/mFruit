@@ -1,4 +1,5 @@
 #include "testbus.h"
+#include "listening.h"
 
 #include <QDeadlineTimer>
 #include <QFile>
@@ -57,7 +58,7 @@ bool TestBus::start()
     m_daemon.start(u"dbus-daemon"_s,
                    {u"--nofork"_s, u"--nopidfile"_s, u"--config-file="_s + config.fileName()});
     const QDeadlineTimer deadline(20000);
-    while (!QFile::exists(socket)) {
+    while (!listening(socket)) {
         if (deadline.hasExpired() || (m_daemon.state() == QProcess::NotRunning)) {
             m_why = u"dbus-daemon did not start"_s;
             return false;

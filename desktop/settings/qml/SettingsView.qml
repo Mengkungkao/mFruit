@@ -76,11 +76,13 @@ FocusScope {
                 page.destroy();
             });
             if (!animated || width <= 0) {
-                page.finished();
-            } else if (Theme.reduceMotion) {
-                page.opacity = 0;
+                page.finish();
             } else {
-                page.slide = stack.width;
+                if (Theme.reduceMotion)
+                    page.opacity = 0;
+                else
+                    page.slide = stack.width;
+                page.finishIfGone();
             }
         }
         if (topPage === rootPage)

@@ -93,6 +93,6 @@
 
 **Files:** Modify `tests/session/{run,inside}.sh`, `tests/test_session_dpkg.py`. Create `tests/device/store.sh`. Modify `docs/STATUS.md`.
 
-- [ ] Session test: VLC from the real archives with apt's lock held for 15 seconds: waiting, then installed; Open starts it; Remove; pictures
-- [ ] Push the branch, run CI on it, fix until it passes; STATUS with the run
+- [x] Session test: VLC from the real archives with apt's lock held for 15 seconds: waiting, then installed; Open starts it; Remove; pictures
+- [x] Push the branch, run CI on it, fix until it passes; STATUS with the run
 - [x] Device script for the owner; commit

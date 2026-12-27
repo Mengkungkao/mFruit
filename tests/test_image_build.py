@@ -17,7 +17,8 @@ CONFIG = TOP / "build" / "pi-gen-config"
 STAGE = TOP / "build" / "pi-gen-stage"
 ARCHIVE_FILES = STAGE / "00-mfruitos-archive" / "files"
 
-# What the mFruit OS stage installs from the archive (prompt 04, task 2).
+# What the mFruit OS stage installs from the archive (prompt 04, task 2), and
+# the desktop (prompt 07, task 3).
 STAGE_PACKAGES = [
     "mfruitos-minimal",
     "mfruitos-archive",
@@ -27,6 +28,7 @@ STAGE_PACKAGES = [
     # Recommended by mfruitos-pi-dev, and recommended packages stay out.
     "thonny",
     "mfruitos-firstboot",
+    "mfruitos-desktop",
 ]
 
 # The stage's links to the files the archive packages install.

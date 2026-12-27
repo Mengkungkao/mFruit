@@ -1,7 +1,8 @@
 #!/bin/sh
 # Runs as root in a container made from the image's root file system;
 # check-image.sh starts it. It checks what mFruit OS adds to Raspberry Pi OS
-# Lite: os-release, the mfruitos-* packages, and the archive in APT.
+# Lite: os-release, the mfruitos-* packages, the archive in APT, the desktop,
+# and that the image holds no password, private key or Wi-Fi network.
 set -eu
 
 fail() { echo "inside: FAIL: $*" >&2; exit 1; }
@@ -18,7 +19,10 @@ ok "os-release: $PRETTY_NAME (ID=$ID, ID_LIKE=$ID_LIKE, VERSION_CODENAME=$VERSIO
 # The packages the stage installs, and the ones they bring.
 packages="mfruitos-keyring mfruitos-archive mfruitos-branding mfruitos-minimal
 	mfruitos-boot-config mfruitos-plymouth-theme mfruitos-pi-dev mfruitos-venv
-	mfruitos-firstboot mfruitos-update"
+	mfruitos-firstboot mfruitos-update
+	mfruitos-desktop mfruitos-greeter mfruitos-session mfruitos-shell
+	mfruitos-theme mfruitos-desktop-theme mfruitos-settings mfruitos-core
+	mfruitos-system"
 for p in $packages; do
 	status=$(dpkg-query -W -f '${Status}' "$p" 2>/dev/null || true)
 	[ "$status" = "install ok installed" ] || fail "$p: ${status:-not installed}"
@@ -54,6 +58,41 @@ n=$(find /usr/share/doc/mfruitos/examples -name '*.py' | wc -l)
 [ "$n" -eq 4 ] || fail "want 4 examples in /usr/share/doc/mfruitos/examples, found $n"
 command -v mfruit-venv >/dev/null || fail "no mfruit-venv"
 ok "Plymouth theme mfruitos, 4 examples, mfruit-venv"
+
+# The desktop: greetd is the display manager, and the login screen becomes
+# the default once Raspberry Pi's first-boot user setup is done. What
+# Settings only recommends is there, as mfruitos-desktop depends on it.
+case $(readlink /etc/systemd/system/display-manager.service || true) in
+	*/greetd.service) ;;
+	*) fail "greetd is not the display manager" ;;
+esac
+[ "$(systemctl is-enabled mfruitos-boot-to-desktop.service)" = enabled ] ||
+	fail "mfruitos-boot-to-desktop.service is not enabled"
+for program in mfruit-shell mfruit-settings greetd cage labwc; do
+	command -v "$program" >/dev/null || fail "no $program"
+done
+for p in bluez network-manager packagekit polkitd; do
+	[ "$(dpkg-query -W -f '${Status}' "$p" 2>/dev/null || true)" = "install ok installed" ] || fail "$p is not installed"
+done
+ok "desktop: greetd is the display manager, boot to the login screen enabled; the shell, Settings, BlueZ, NetworkManager, PackageKit and polkit there"
+
+# No secrets: the repository is public, and so is what a workflow keeps.
+# The first user, SSH and Wi-Fi come from Imager's settings or the first-boot
+# dialog; Raspberry Pi OS makes the SSH host keys at the first boot.
+passwords=$(awk -F: '$2 !~ /^[!*]/ { print $1 }' /etc/shadow)
+[ -z "$passwords" ] || fail "accounts with a password, or with an empty one: $passwords"
+wifi=$(find /etc/NetworkManager/system-connections -type f 2>/dev/null)
+[ -z "$wifi" ] || fail "saved network connections: $wifi"
+! grep -qs '^[[:space:]]*network[[:space:]]*=' /etc/wpa_supplicant/wpa_supplicant.conf ||
+	fail "a Wi-Fi network in /etc/wpa_supplicant/wpa_supplicant.conf"
+ssh=$(find /etc/ssh -name 'ssh_host_*key' 2>/dev/null; find /root /home -name authorized_keys 2>/dev/null)
+[ -z "$ssh" ] || fail "SSH keys in the image: $ssh"
+# Debian's ssl-cert makes a self-signed certificate's key when it is
+# installed; nothing in the image uses it.
+private=$(grep -rlsI -e '-----BEGIN [A-Z ]*PRIVATE KEY' /etc /root /home |
+	grep -vx /etc/ssl/private/ssl-cert-snakeoil.key || true)
+[ -z "$private" ] || fail "private keys in the image: $private"
+ok "no secrets: every account locked, no saved network, no SSH keys, no private key"
 
 # The first boot is still to come: its service is on, the timer it turns on
 # is not yet, and none of its marks are in the image.

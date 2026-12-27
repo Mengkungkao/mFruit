@@ -5,7 +5,8 @@
 # the image does not have. They made the image 500 MB bigger, and every
 # megabyte is written to the card and read back when it is flashed. Thonny
 # itself, which mfruitos-pi-dev recommends, so that it can be removed, is
-# named here.
+# named here. What the desktop needs of what its packages recommend,
+# mfruitos-desktop depends on.
 mfruitos-minimal
 mfruitos-archive
 mfruitos-boot-config
@@ -13,3 +14,4 @@ mfruitos-plymouth-theme
 mfruitos-pi-dev
 thonny
 mfruitos-firstboot
+mfruitos-desktop

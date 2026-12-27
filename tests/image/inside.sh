@@ -94,6 +94,13 @@ private=$(grep -rlsI -e '-----BEGIN [A-Z ]*PRIVATE KEY' /etc /root /home |
 [ -z "$private" ] || fail "private keys in the image: $private"
 ok "no secrets: every account locked, no saved network, no SSH keys, no private key"
 
+# SSH is off until the person turns it on, in Imager's settings, raspi-config
+# or Settings (docs/security/rules.md).
+for u in ssh.service ssh.socket; do
+	[ "$(systemctl is-enabled "$u" 2>/dev/null || true)" = disabled ] || fail "$u is on in the image"
+done
+ok "SSH off: ssh.service and ssh.socket disabled"
+
 # The first boot is still to come: its service is on, the timer it turns on
 # is not yet, and none of its marks are in the image.
 [ "$(systemctl is-enabled mfruitos-firstboot.service)" = enabled ] || fail "mfruitos-firstboot.service is not enabled"

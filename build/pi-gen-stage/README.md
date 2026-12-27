@@ -99,7 +99,8 @@ private key and no Wi-Fi network: the first user, SSH and Wi-Fi come from
 Raspberry Pi Imager's settings or the user setup dialog at the first boot,
 and SSH's host keys are made then. `inside.sh` fails on a password in
 `/etc/shadow`, a saved Wi-Fi network, an SSH host key or authorized key, or a
-private key in `/etc`, `/root` or `/home`.
+private key in `/etc`, `/root` or `/home`, and when SSH is on before anyone
+turned it on.
 
 The image trusts the archive's test key until the real key exists (Prompt
 09A): it is for your own devices only.

@@ -87,6 +87,17 @@ target_compile_definitions(mfruitstore PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_C
 target_link_libraries(mfruitstore PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick
     PRIVATE PkgConfig::APPSTREAM PkgConfig::GIO)
 
+qt_add_executable(mfruit-store src/main.cpp)
+target_compile_options(mfruit-store PRIVATE -Wall -Wextra)
+target_compile_definitions(mfruit-store PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING
+    MFRUITOS_STORE_VERSION="${PROJECT_VERSION}")
+target_link_libraries(mfruit-store PRIVATE mfruitstore mfruitstoreplugin Qt6::Gui Qt6::Qml)
+
+install(TARGETS mfruit-store RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install(FILES org.mfruitos.Store.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+install(FILES org.mfruitos.Store.svg DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")
+install(FILES mfruit-store.1 DESTINATION "${CMAKE_INSTALL_MANDIR}/man1")
+
 option(BUILD_TESTING "Build the tests" ON)
 if(BUILD_TESTING)
     find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
@@ -116,6 +127,9 @@ if(BUILD_TESTING)
     qt_add_executable(tst_softwarepackage tests/tst_softwarepackage.cpp)
     target_link_libraries(tst_softwarepackage PRIVATE storetests Qt6::Test)
     add_test(NAME softwarepackage COMMAND tst_softwarepackage)
+    # It says its version without a screen.
+    add_test(NAME version COMMAND mfruit-store --version)
+    set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "mfruit-store ${PROJECT_VERSION}")
 endif()
 
 # Every QML file of the module: the file lists what qt_add_qml_module knows of
@@ -145,4 +159,16 @@ if(BUILD_TESTING AND MFRUITOS_QML_IMPORT_PATH)
     add_test(NAME qml COMMAND tst_qml)
     set_tests_properties(qml PROPERTIES ENVIRONMENT
         "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QML_IMPORT_PATH=${MFRUITOS_QML_IMPORT_PATH}")
+
+    # The program: mfruit-store's main() with the tests' catalogue, started and
+    # closed by tst_program; skipped without dbus-daemon.
+    qt_add_executable(teststore src/main.cpp tests/testprogram.cpp)
+    target_compile_definitions(teststore PRIVATE MFRUITOS_STORE_VERSION="${PROJECT_VERSION}")
+    target_link_libraries(teststore PRIVATE storetests mfruitstore mfruitstoreplugin Qt6::Gui Qt6::Qml)
+    qt_add_executable(tst_program tests/tst_program.cpp)
+    add_dependencies(tst_program teststore)
+    target_compile_definitions(tst_program PRIVATE STORE_PROGRAM="$<TARGET_FILE:teststore>")
+    target_link_libraries(tst_program PRIVATE storetests Qt6::DBus Qt6::Test)
+    add_test(NAME program COMMAND tst_program)
+    set_tests_properties(program PROPERTIES ENVIRONMENT "QML_IMPORT_PATH=${MFRUITOS_QML_IMPORT_PATH}")
 endif()

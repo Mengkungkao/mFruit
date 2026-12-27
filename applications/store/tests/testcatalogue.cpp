@@ -23,16 +23,26 @@ const QTemporaryDir &folder()
 
 namespace TestCatalogue {
 
-void isolate()
+QString path()
+{
+    return folder().path();
+}
+
+void use(const QString &path)
 {
     // libappstream keeps what it read in the person's cache.
-    qputenv("XDG_CACHE_HOME", folder().filePath(u"cache"_s).toUtf8());
+    qputenv("XDG_CACHE_HOME", (path + u"/cache"_s).toUtf8());
     qputenv("LANG", "C.UTF-8");
     qunsetenv("LANGUAGE");
     qunsetenv("LC_ALL");
-    AppCatalogue::setFolder(folder().filePath(u"catalogue"_s));
-    InstalledPackages::folder = folder().filePath(u"dpkg"_s);
+    AppCatalogue::setFolder(path + u"/catalogue"_s);
+    InstalledPackages::folder = path + u"/dpkg"_s;
     InstalledPackages::quietMs = 20;
+}
+
+void isolate()
+{
+    use(path());
     QDir().mkpath(InstalledPackages::folder);
     setEmpty(false);
     setIcons(true);

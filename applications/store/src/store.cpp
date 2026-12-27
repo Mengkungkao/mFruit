@@ -107,6 +107,7 @@ SoftwarePackage *Store::package(const QString &appId)
     const QString name = app.value(u"package"_s).toString();
     if (name.isEmpty())
         return nullptr;
+    qCDebug(lcStore).noquote() << "showing" << appId << "in" << name;
     SoftwarePackage *&package = m_packages[name];
     if (package == nullptr) {
         package = new SoftwarePackage(name, app.value(u"name"_s).toString(), m_installed.versions().value(name), this);

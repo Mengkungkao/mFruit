@@ -1,0 +1,12 @@
+mfruitos-store (0.1) trixie; urgency=medium
+
+  * First release: mfruit-store, the Store, in C++ with its views in QML. It
+    lists the desktop apps in Debian's catalogue (AppStream), those
+    installed first, with a search, and installs, opens, updates and removes
+    them through PackageKit.
+  * While something else installs packages, such as apt in a terminal, it says
+    "Waiting for another update to finish" and goes on by itself afterwards.
+  * Removing asks first and names everything that goes. What mFruit OS needs
+    cannot be removed.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 27 Dec 2026 18:30:00 +1100

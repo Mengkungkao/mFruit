@@ -188,8 +188,8 @@ def test_keys_call_the_shells_service():
 
 
 def test_apps_with_one_window_ask_for_it_as_the_shell_offers():
-    """Settings has one window, which only the shell can bring forward: the
-    call in desktop/common/onewindow.cpp is a method of the shell's."""
+    """Settings and the Store have one window, which only the shell can bring
+    forward: the call in desktop/common/onewindow.cpp is a method of the shell's."""
     service = (SHELL / "src" / "shellservice.cpp").read_text() + (SHELL / "src" / "shellservice.h").read_text()
     asks = (REPO / "desktop" / "common" / "onewindow.cpp").read_text()
     for name in ("org.mfruitos.Shell", "/org/mfruitos/Shell"):
@@ -198,9 +198,10 @@ def test_apps_with_one_window_ask_for_it_as_the_shell_offers():
     assert "Q_SCRIPTABLE bool ShowApp(const QString &desktopId);" in service
     # It asks by its desktop file, which has the app's name.
     assert 'show << QString(m_app + u".desktop"_s);' in asks
-    main = (REPO / "desktop" / "settings" / "src" / "main.cpp").read_text()
-    [app] = re.findall(r'OneWindow one\(u"([^"]+)"_s', main)
-    assert (REPO / "desktop" / "settings" / f"{app}.desktop").is_file(), app
+    for folder in ("desktop/settings", "applications/store"):
+        main = (REPO / folder / "src" / "main.cpp").read_text()
+        [app] = re.findall(r'OneWindow one\(u"([^"]+)"_s', main)
+        assert (REPO / folder / f"{app}.desktop").is_file(), app
 
 
 def test_home_json_folders_name_real_categories():

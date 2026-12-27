@@ -84,6 +84,8 @@ in_box journalctl -b -u mfruitos-firstboot --no-pager | grep -q 'mfruitos-firstb
 	fail "the journal has no 'mfruitos-firstboot: done'"
 mark=$(in_box stat -c %Y /var/lib/mfruitos/firstboot-done)
 ok "first boot: mfruitos-firstboot ran and finished before logins were allowed; update timer on, welcome waiting; power check skipped (no /dev/vcio)"
+echo "check-image: listening sockets at the first boot:"
+in_box ss -Htulnp | sed 's/^/  /' || true
 
 # Second boot.
 docker stop -t 60 "$name" >/dev/null
@@ -116,5 +118,23 @@ unexpected=$(awk '
 	/users:\(\("avahi-daemon"/ { next }
 	$5 ~ /:(68|546)$/ && /users:\(\("(NetworkManager|dhclient|dhcpcd)"/ { next }
 	{ print }' "$work/listening")
-[ -z "$unexpected" ] || fail "listening on the network: $unexpected"
+if [ -n "$unexpected" ]; then
+	# What started each listener, and what pulled that in.
+	echo "check-image: the sockets systemd listens on:" >&2
+	in_box systemctl list-sockets --all --no-pager >&2 || true
+	units=$(in_box systemctl list-sockets --all --no-pager --plain --no-legend 2>/dev/null |
+		awk '$1 !~ /^(\/|@)/ && $1 !~ /^127\./ && $1 !~ /^\[::1\]/ { print $2, $3 }' || true)
+	for pid in $(printf '%s\n' "$unexpected" | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u); do
+		[ "$pid" = 1 ] && continue
+		units="$units $(in_box sed -n 's|^0::.*/||p' "/proc/$pid/cgroup" 2>/dev/null || true)"
+	done
+	for unit in $(printf '%s\n' "$units" | tr ' ' '\n' | grep -E '\.(service|socket)$' | sort -u); do
+		echo "check-image: $unit:" >&2
+		in_box systemctl show --no-pager -p Id,UnitFileState,FragmentPath,DropInPaths,WantedBy,RequiredBy,TriggeredBy,Triggers,ActiveEnterTimestampMonotonic "$unit" >&2 || true
+		in_box systemctl list-dependencies --reverse --no-pager "$unit" >&2 || true
+		in_box journalctl --no-pager -o short-monotonic -u "$unit" >&2 || true
+	done
+	in_box find /etc/systemd/system /run/systemd/generator /run/systemd/generator.late /run/systemd/system -name '*ssh*' >&2 || true
+	fail "listening on the network: $unexpected"
+fi
 ok "nothing listens on the network but avahi-daemon and the DHCP client"

@@ -354,8 +354,9 @@ void SoftwareUpdates::follow(PackageKitTransaction *transaction)
             }));
         }
         // Part of it may be installed when it failed, but not when the
-        // download was stopped.
-        if (exit != exitCancelled && m_state != Downloading
+        // download was stopped. One that worked is installed, also when
+        // downloading was the last that PackageKit said about it.
+        if ((exit == exitSuccess || (exit != exitCancelled && m_state != Downloading))
             && std::any_of(touched->cbegin(), touched->cend(), wantsRestart))
             needRestart();
         qCDebug(lcSettings) << "updates: installed" << m_installed << "exit" << exit;

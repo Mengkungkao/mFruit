@@ -122,6 +122,14 @@ made for the test and removed after, gets a password prompt for an
 administrator's password. `device/system-pi.sh` is its part that runs on the
 Pi.
 
+`device/password.sh <user>@<address> [<.deb> ...]` tests the shell's password
+prompt on a Pi's screen: in your own session `pkcheck` asks polkit for
+something, and you press Cancel, type a wrong password and the right one,
+bring up the on-screen keyboard, and watch the prompt go when the app that
+asked does. Then you log in with an account it makes, which is not an
+administrator, and change the time zone in Settings with your password. It
+removes the account and puts the time zone back.
+
 `test_settings.py` checks what holds the Settings app (`desktop/settings`)
 together: every QML file in its module, every source built, the pages
 Prompt 06 asks for in its order, the glyphs and hues they use being the
@@ -155,7 +163,10 @@ in labwc on wlroots' headless backend, with the shell a layer-shell surface
 on the background layer and a new app's window maximised under the mFruit
 title bar; GTK and Qt apps with the mFruit accent; Settings, searched with
 the keyboard, a page slid in and out, and its Wi-Fi page turning the
-stand-in NetworkManager's Wi-Fi off and on; and the login screen in cage. Pictures go to `build/out/session-test/session/`. Last it runs
+stand-in NetworkManager's Wi-Fi off and on; the password prompt, for which
+polkit is a stand-in (`fakepolkit.py`), as a container has no login session,
+but polkit's own helper checks the passwords with PAM; and the login screen in
+cage. Pictures go to `build/out/session-test/session/`. Last it runs
 `test_system_dpkg.py`: it starts a system bus with Raspberry Pi OS's
 configuration, makes an administrator and a user who is not one, and has
 each change the time zone through `mfruitos-system`, with the real polkit and

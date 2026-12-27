@@ -1,6 +1,6 @@
 // For the tests: a private D-Bus bus that plays the system bus, with
-// python-dbusmock's stand-in NetworkManager on it and a stand-in for
-// mfruitos-system, and calls to set them up and see what they were asked.
+// python-dbusmock's stand-in NetworkManager on it and stand-ins for polkit
+// and mfruitos-system, and calls to set them up and see what they were asked.
 //
 // start() sets DBUS_SYSTEM_BUS_ADDRESS, so it must run before anything
 // uses the system bus. Without dbus-daemon or python3-dbusmock, available()
@@ -61,6 +61,16 @@ public:
     Q_INVOKABLE QStringList connections() const;
     Q_INVOKABLE bool wirelessEnabled() const;
 
+    // polkit -----------------------------------------------------------------
+
+    // What it answers from now on, reset() too says "yes": "yes", "no",
+    // "challenge" (a password is needed and nothing can ask for it),
+    // "cancelled" (the person put the prompt away) or "missing" (there is
+    // no polkit).
+    Q_INVOKABLE void polkitSays(const QString &answer);
+    // What it was asked since: "<action> <flags> <whose bus name>".
+    Q_INVOKABLE QStringList polkitAsked() const;
+
     // mfruitos-system --------------------------------------------------------
 
     // Its settings; Set changes them and sends Changed. A Set of denied
@@ -69,6 +79,9 @@ public:
     // The same with these settings, by name, and SetTime, which denied
     // refuses too.
     Q_INVOKABLE void configureSystem(const QVariantMap &values, bool denySet = false);
+    // From now on Set, SetTime and Reboot say the person put the password
+    // prompt away.
+    Q_INVOKABLE void cancelPrompts();
     // Restart, which refused by logind (an app blocks it, say) fails.
     // What waits for a restart: hostname, i2c, spi, serial and camera, once
     // Set gave them another value than configureSystem did.

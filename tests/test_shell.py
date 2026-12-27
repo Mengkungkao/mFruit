@@ -118,7 +118,8 @@ def test_shell_surfaces_are_layer_surfaces():
                               ("Switcher.qml", "mfruit-shell-switcher", "OverlayLayer"),
                               ("ControlCentre.qml", "mfruit-shell-control-centre", "OverlayLayer"),
                               ("NotificationCentre.qml", "mfruit-shell-notification-centre", "OverlayLayer"),
-                              ("Banners.qml", "mfruit-shell-banners", "OverlayLayer")):
+                              ("Banners.qml", "mfruit-shell-banners", "OverlayLayer"),
+                              ("PasswordPrompt.qml", "mfruit-shell-password", "OverlayLayer")):
         text = (SHELL / qml).read_text()
         assert text.split("{", 1)[0].rstrip().endswith("ShellWindow"), qml
         assert f'scope: "{scope}"' in text and f"layer: ShellWindow.{layer}" in text, qml
@@ -143,6 +144,12 @@ def test_shell_surfaces_are_layer_surfaces():
     banners = (SHELL / "Banners.qml").read_text()
     assert "edges: ShellWindow.TopEdge\n" in banners and "exclusiveZone: 0" in banners
     assert "keyboard: ShellWindow.NoKeyboard" in banners and "visible: hasScreen && list.count > 0" in banners
+    # The password prompt takes the keyboard too, and shows only while someone
+    # is asked. The compositor keeps it clear of the on-screen keyboard, which
+    # it is typed on without another: its exclusive zone is 0, not -1.
+    prompt = (SHELL / "PasswordPrompt.qml").read_text()
+    assert "keyboard: ShellWindow.ExclusiveKeyboard" in prompt and "exclusiveZone: 0" in prompt
+    assert "visible: hasScreen && PasswordAgent.asking" in prompt
     background = (SHELL / "Background.qml").read_text()
     assert "ShellWindow.OnDemandKeyboard" in background and "ExclusiveKeyboard" not in background
     for qml in ("StatusBar.qml", "Dock.qml", "DockFront.qml"):
@@ -261,12 +268,12 @@ def test_build_version_is_the_changelogs():
 
 
 def test_qml_tests_run_offscreen_in_the_build():
-    for test in ("home", "search", "switcher", "controlcentre", "notifications", "dock", "entrance"):
+    for test in ("home", "search", "switcher", "controlcentre", "notifications", "dock", "entrance", "password"):
         assert (SHELL / "tests" / "qml" / f"tst_{test}.qml").exists(), test
     assert "add_test(NAME qml COMMAND tst_qml)" in CMAKE
     assert "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" in CMAKE
     names = cmake_list(r"foreach\(name ([^)]*)\)")
-    assert names == ["apps", "home", "notifications", "controls", "icons"]
+    assert names == ["apps", "home", "notifications", "controls", "icons", "password"]
     for name in names:
         assert (SHELL / "tests" / f"tst_{name}.cpp").exists(), name
 

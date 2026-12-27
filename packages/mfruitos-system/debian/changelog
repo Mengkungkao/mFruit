@@ -1,3 +1,13 @@
+mfruitos-system (0.5) trixie; urgency=medium
+
+  * A password prompt the person puts away is no longer a refusal: the call
+    fails with org.mfruitos.System1.Error.Cancelled, so Settings need not
+    tell them what they just did.
+  * The messages of the polkit actions in plainer words, for the shell's
+    password prompt, which shows them as they are.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 26 Dec 2026 20:40:00 +1100
+
 mfruitos-system (0.4) trixie; urgency=medium
 
   * org.mfruitos.System1.Power.GetThrottled: what the firmware says about the

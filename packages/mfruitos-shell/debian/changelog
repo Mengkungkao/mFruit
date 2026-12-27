@@ -1,3 +1,15 @@
+mfruitos-shell (0.21) trixie; urgency=medium
+
+  * The password prompt: the shell is the session's polkit authentication
+    agent. When an app asks polkit for something that needs an
+    administrator, the screen dims and a prompt over everything says what
+    for, shows whose password it wants (with a choice when there are several
+    administrators), and says when a password was wrong. Cancel and Escape
+    refuse. polkit's own helper checks the password; the shell neither keeps
+    nor logs it.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 26 Dec 2026 20:58:00 +1100
+
 mfruitos-shell (0.20) trixie; urgency=medium
 
   * ShowApp, on the shell's D-Bus service, brings the window of an app

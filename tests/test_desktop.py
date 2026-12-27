@@ -62,6 +62,8 @@ def test_it_brings_the_desktop_its_services_and_apps():
         # Bluetooth plugin, and without it they pair but play nothing.
         "libspa-0.2-bluetooth": "",
         "upower": "",
+        # Who may change what, and the check of the shell's password prompt.
+        "polkitd": "",
         "gsettings-desktop-schemas": "",
         "libnotify-bin": "",
         # X11 apps, such as Thonny.

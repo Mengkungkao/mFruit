@@ -60,13 +60,14 @@ typedef enum {
   SYSTEM_ERROR_INVALID,          /* org.freedesktop.DBus.Error.InvalidArgs */
   SYSTEM_ERROR_ACCESS_DENIED,    /* org.freedesktop.DBus.Error.AccessDenied */
   SYSTEM_ERROR_INTERACTIVE,      /* org.freedesktop.DBus.Error.InteractiveAuthorizationRequired */
+  SYSTEM_ERROR_CANCELLED,        /* org.mfruitos.System1.Error.Cancelled */
   SYSTEM_ERROR_FAILED,           /* org.freedesktop.DBus.Error.Failed */
 } SystemError;
 
 #define SYSTEM_ERROR (system_error_quark ())
 GQuark system_error_quark (void);
 /* The D-Bus name an error goes out with: that of its code, as above; for
- * any other error, org.freedesktop.DBus.Error.Failed. (The names are
+ * any other error, org.freedesktop.DBus.Error.Failed. (Most names are
  * GDBus's own, so they cannot be registered for this domain too.) */
 const char *system_error_dbus_name (const GError *error);
 

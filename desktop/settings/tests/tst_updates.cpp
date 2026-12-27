@@ -163,6 +163,24 @@ private Q_SLOTS:
         QVERIFY(later.restartNeeded());
     }
 
+    void restartAfterAQuickInstallation()
+    {
+        // PackageKit does not always say that it installs: apt was done first.
+        m_kit->addUpdate(u"linux-image-rpi-v8"_s, u"6.18.70"_s, {});
+        SoftwareUpdates updates;
+        updates.setActive(true);
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::Available);
+        m_kit->hold(u"UpdatePackages"_s);
+        updates.install();
+        QTRY_VERIFY(m_kit->holding());
+        m_kit->step(8, 0, true, u"linux-image-rpi-v8"_s);
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::Downloading);
+        m_kit->finish();
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::UpToDate);
+        QCOMPARE(updates.installed(), 1);
+        QVERIFY(updates.restartNeeded());
+    }
+
     void restartWhenPackageKitSaysSo()
     {
         m_kit->addUpdate(u"something"_s, u"2"_s, {});

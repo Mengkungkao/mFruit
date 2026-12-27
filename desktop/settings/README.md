@@ -73,9 +73,11 @@ mfruit-settings --list             # what can be opened (no screen needed)
   - **Wi-Fi Country**, from the tz database's list (as raspi-config shows
     it), searchable; `mfruitos-system` sets it with raspi-config.
   - NetworkManager and `mfruitos-system` ask polkit: an administrator at the
-    screen may change these; anyone else is told only an administrator can,
-    until the desktop has a polkit agent to ask for an administrator's
-    password.
+    screen may change these; anyone else is asked for an administrator's
+    password by the shell's prompt. A wrong one says only an administrator can;
+    when they put the prompt away, nothing changes and nothing is said.
+    NetworkManager does not tell the two apart, so before a new network is
+    joined or one is forgotten Settings asks polkit itself.
 
 - **Bluetooth**:
   - The switch turns Bluetooth off and on (every adapter, as Control Centre
@@ -226,6 +228,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `src/navigator.*` | `Navigator`: which pages are open, the last on top; the view follows its signals |
 | `src/logging.*` | The log category `mfruit.settings` |
 | `src/wifi.*` | `Wifi`: Wi-Fi from NetworkManager on the system bus, and `WifiNetworks`, the networks in range as a list model |
+| `src/polkitask.*` | Asks polkit whether Settings may do something, so that it knows a refusal from a password prompt that was put away |
 | `src/wifilogic.*` | What Wi-Fi decides without NetworkManager: security from an access point's flags, what is wrong with a password, signal bars, one row a name, a new connection's settings, why a join failed |
 | `src/bluetooth.*` | `Bluetooth`: adapters, devices, pairing and connecting, from BlueZ on the system bus, and `BluetoothDevices`, a list model |
 | `src/bluetoothagent.*` | BlueZ's pairing agent (`org.bluez.Agent1`): what BlueZ asks while a device is being paired |
@@ -278,7 +281,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `mfruit-settings.1` | The manual page |
 | `tests/tst_settings.cpp` | Unit tests (Qt Test): the catalog, search, the navigator |
 | `tests/tst_wifilogic.cpp` | Unit tests: `WifiLogic`, the countries, the networks model changing row by row |
-| `tests/tst_wifi.cpp` | `Wifi` and `SystemSettings` against the stand-ins (`tests/mockbus.*`): python-dbusmock's NetworkManager and a `mfruitos-system` that keeps the settings it is given, on a private bus that plays the system bus |
+| `tests/tst_wifi.cpp` | `Wifi` and `SystemSettings` against the stand-ins (`tests/mockbus.*`): python-dbusmock's NetworkManager, polkit, and a `mfruitos-system` that keeps the settings it is given, on a private bus that plays the system bus |
 | `tests/tst_bluetoothlogic.cpp` | Unit tests: `BluetoothLogic` |
 | `tests/tst_bluetooth.cpp` | `Bluetooth` and its agent against `tests/mockbluez.*`, a stand-in for BlueZ on that bus that holds a pairing open and asks the agent for codes, which python-dbusmock's cannot |
 | `tests/tst_soundlogic.cpp` | Unit tests: `SoundLogic` |

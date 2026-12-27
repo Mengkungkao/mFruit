@@ -1,6 +1,6 @@
 // Wifi and SystemSettings against stand-ins on a private bus: python-
-// dbusmock's NetworkManager and a mfruitos-system that keeps the Wi-Fi
-// country. Skips without dbus-daemon and python3-dbusmock.
+// dbusmock's NetworkManager, polkit, and a mfruitos-system that keeps the
+// Wi-Fi country. Skips without dbus-daemon and python3-dbusmock.
 #include "mockbus.h"
 #include "systemsettings.h"
 #include "wifi.h"
@@ -55,10 +55,21 @@ private Q_SLOTS:
     void wrongPassword();
     void joinKnown();
     void refused();
+    void asksPolkitFirst();
+    void joinCancelled();
+    void joinNotAllowed_data();
+    void joinNotAllowed();
+    void joinWithoutPolkit();
+    void joinKnownAsksNoOne();
+    void newPasswordCancelled();
     void unsupported();
     void forget();
+    void forgetCancelled();
+    void forgetNotAllowed();
     void country();
     void countryRefused();
+    void countryCancelled();
+    void restartCancelled();
 
 private:
     MockBus *m_mock = nullptr;
@@ -304,6 +315,113 @@ void TestWifi::refused()
     QCOMPARE(wifi.joining(), QString());
 }
 
+// Joining a new network adds it for everyone on the computer, which needs an
+// administrator: Settings asks polkit itself, for its own process, letting
+// it ask the person for a password. NetworkManager could not say that they
+// put the prompt away.
+void TestWifi::asksPolkitFirst()
+{
+    m_mock->addWifiDevice();
+    m_mock->addAccessPoint(u"AP1"_s, u"Library"_s, 50, open);
+    Wifi wifi;
+    QTRY_COMPARE(wifi.networks()->rowCount(), 1);
+    QSignalSpy joined(&wifi, &Wifi::joined);
+    wifi.join(u"Library"_s);
+    QCOMPARE(wifi.joining(), u"Library"_s);
+    QTRY_COMPARE(joined.size(), 1);
+    QCOMPARE(m_mock->polkitAsked(), QStringList{u"org.freedesktop.NetworkManager.settings.modify.system 1 "_s
+                                                + QDBusConnection::systemBus().baseService()});
+}
+
+void TestWifi::joinCancelled()
+{
+    m_mock->addWifiDevice();
+    m_mock->addAccessPoint(u"AP1"_s, u"Library"_s, 50, open);
+    m_mock->polkitSays(u"cancelled"_s);
+    Wifi wifi;
+    QTRY_COMPARE(wifi.networks()->rowCount(), 1);
+    QSignalSpy failed(&wifi, &Wifi::failed);
+    wifi.join(u"Library"_s);
+    QVERIFY(role(wifi.networks(), u"Library"_s, WifiNetworks::JoiningRole).toBool());
+    QTRY_COMPARE(wifi.joining(), QString());
+    QVERIFY(!role(wifi.networks(), u"Library"_s, WifiNetworks::JoiningRole).toBool());
+    wifi.joinHidden(u"Attic"_s, u"open"_s, {});
+    QCOMPARE(wifi.joining(), u"Attic"_s);
+    QTRY_COMPARE(wifi.joining(), QString());
+    QCOMPARE(m_mock->polkitAsked().size(), 2);
+    QCOMPARE(m_mock->connections(), QStringList());
+    // The person knows: nothing to say.
+    QCOMPARE(failed.size(), 0);
+}
+
+void TestWifi::joinNotAllowed_data()
+{
+    QTest::addColumn<QString>("answer");
+    QTest::newRow("no, or a wrong password") << u"no"_s;
+    QTest::newRow("nothing to ask with") << u"challenge"_s;
+}
+
+void TestWifi::joinNotAllowed()
+{
+    QFETCH(const QString, answer);
+    m_mock->addWifiDevice();
+    m_mock->addAccessPoint(u"AP1"_s, u"Library"_s, 50, open);
+    m_mock->polkitSays(answer);
+    Wifi wifi;
+    QTRY_COMPARE(wifi.networks()->rowCount(), 1);
+    QSignalSpy failed(&wifi, &Wifi::failed);
+    wifi.join(u"Library"_s);
+    QTRY_COMPARE(failed.size(), 1);
+    QCOMPARE(failed.first(), (QVariantList{u"Library"_s, u"Only an administrator can change the network settings."_s}));
+    QCOMPARE(wifi.joining(), QString());
+    QCOMPARE(m_mock->connections(), QStringList());
+}
+
+// NetworkManager can do without polkit, and then decides itself.
+void TestWifi::joinWithoutPolkit()
+{
+    m_mock->addWifiDevice();
+    m_mock->addAccessPoint(u"AP1"_s, u"Library"_s, 50, open);
+    m_mock->polkitSays(u"missing"_s);
+    Wifi wifi;
+    QTRY_COMPARE(wifi.networks()->rowCount(), 1);
+    QSignalSpy joined(&wifi, &Wifi::joined);
+    wifi.join(u"Library"_s);
+    QTRY_COMPARE(joined.size(), 1);
+}
+
+// Anyone at the screen may join a network the computer knows.
+void TestWifi::joinKnownAsksNoOne()
+{
+    m_mock->addWifiDevice();
+    m_mock->addAccessPoint(u"AP1"_s, u"Home"_s, 80, psk);
+    m_mock->addConnection(u"Con1"_s, u"Home"_s);
+    m_mock->polkitSays(u"no"_s);
+    Wifi wifi;
+    QTRY_COMPARE(wifi.known(), QStringList{u"Home"_s});
+    QTRY_COMPARE(wifi.networks()->rowCount(), 1);
+    QSignalSpy joined(&wifi, &Wifi::joined);
+    wifi.join(u"Home"_s);
+    QTRY_COMPARE(joined.size(), 1);
+    QCOMPARE(m_mock->polkitAsked(), QStringList());
+}
+
+// The old password stays when the new one is not let in.
+void TestWifi::newPasswordCancelled()
+{
+    m_mock->addWifiDevice();
+    m_mock->addAccessPoint(u"AP1"_s, u"Home"_s, 80, psk);
+    const QString connection = m_mock->addConnection(u"Con1"_s, u"Home"_s);
+    m_mock->polkitSays(u"cancelled"_s);
+    Wifi wifi;
+    QTRY_COMPARE(wifi.known(), QStringList{u"Home"_s});
+    QTRY_COMPARE(wifi.networks()->rowCount(), 1);
+    wifi.join(u"Home"_s, u"correct horse"_s);
+    QCOMPARE(wifi.joining(), u"Home"_s);
+    QTRY_COMPARE(wifi.joining(), QString());
+    QCOMPARE(m_mock->connections(), QStringList{connection});
+}
+
 void TestWifi::unsupported()
 {
     m_mock->addWifiDevice();
@@ -327,6 +445,39 @@ void TestWifi::forget()
     wifi.forget(u"Home"_s);
     QTRY_COMPARE(m_mock->connections(), QStringList());
     QTRY_COMPARE(wifi.known(), QStringList());
+}
+
+void TestWifi::forgetCancelled()
+{
+    m_mock->addWifiDevice();
+    m_mock->addAccessPoint(u"AP1"_s, u"Home"_s, 80, psk);
+    const QString connection = m_mock->addConnection(u"Con1"_s, u"Home"_s);
+    m_mock->polkitSays(u"cancelled"_s);
+    Wifi wifi;
+    QTRY_COMPARE(wifi.known(), QStringList{u"Home"_s});
+    QSignalSpy failed(&wifi, &Wifi::failed);
+    wifi.forget(u"Home"_s);
+    QTRY_COMPARE(m_mock->polkitAsked().size(), 1);
+    // Time for what must not happen.
+    QTest::qWait(200);
+    QCOMPARE(m_mock->connections(), QStringList{connection});
+    QCOMPARE(wifi.known(), QStringList{u"Home"_s});
+    QCOMPARE(failed.size(), 0);
+}
+
+void TestWifi::forgetNotAllowed()
+{
+    m_mock->addWifiDevice();
+    m_mock->addAccessPoint(u"AP1"_s, u"Home"_s, 80, psk);
+    const QString connection = m_mock->addConnection(u"Con1"_s, u"Home"_s);
+    m_mock->polkitSays(u"no"_s);
+    Wifi wifi;
+    QTRY_COMPARE(wifi.known(), QStringList{u"Home"_s});
+    QSignalSpy failed(&wifi, &Wifi::failed);
+    wifi.forget(u"Home"_s);
+    QTRY_COMPARE(failed.size(), 1);
+    QCOMPARE(failed.first().at(1).toString(), u"Only an administrator can change the network settings."_s);
+    QCOMPARE(m_mock->connections(), QStringList{connection});
 }
 
 void TestWifi::country()
@@ -362,6 +513,35 @@ void TestWifi::countryRefused()
     QTRY_COMPARE(failed.size(), 1);
     QCOMPARE(failed.first(), (QVariantList{u"wifiCountry"_s, u"Only an administrator can change this."_s, true}));
     QCOMPARE(system.values().value(u"wifiCountry"_s).toString(), u"GB"_s);
+}
+
+// The person put the password prompt away: nothing changes, and there is
+// nothing to tell them.
+void TestWifi::countryCancelled()
+{
+    m_mock->cancelPrompts();
+    SystemSettings system;
+    QTRY_VERIFY(system.available());
+    QSignalSpy failed(&system, &SystemSettings::failed);
+    QSignalSpy done(&system, &SystemSettings::done);
+    system.set(u"wifiCountry"_s, u"AU"_s);
+    QCOMPARE(system.busy(), QStringList{u"wifiCountry"_s});
+    QTRY_COMPARE(system.busy(), QStringList());
+    QCOMPARE(system.values().value(u"wifiCountry"_s).toString(), u"GB"_s);
+    QCOMPARE(failed.size(), 0);
+    QCOMPARE(done.size(), 0);
+}
+
+void TestWifi::restartCancelled()
+{
+    m_mock->cancelPrompts();
+    SystemSettings system;
+    QTRY_VERIFY(system.available());
+    QSignalSpy failed(&system, &SystemSettings::failed);
+    system.restart();
+    QCOMPARE(system.busy(), QStringList{u"restart"_s});
+    QTRY_COMPARE(system.busy(), QStringList());
+    QCOMPARE(failed.size(), 0);
 }
 
 QTEST_GUILESS_MAIN(TestWifi)

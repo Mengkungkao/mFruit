@@ -4,7 +4,9 @@ system bus: as much of each as mfruitos-system uses, so that
 tests/test_system.py can check whom it asks and what it does with the answer
 without the real ones. No clock is ever set.
 
-    python3 fakepolkit.py <folder>
+    python3 fakepolkit.py <folder> [<bus name> ...]
+
+With bus names, only those of the services below are there.
 
 It owns org.freedesktop.PolicyKit1, whose Authority's CheckAuthorization
 answers from <folder>/polkit.json, read on each call:
@@ -13,11 +15,18 @@ answers from <folder>/polkit.json, read on each call:
 
 "yes" and "no" are polkit's answers. "password" is an action that needs an
 administrator's password (auth_admin): without AllowUserInteraction the
-answer is a challenge; with it, the password in <folder>/password ("right"
-or "wrong", "right" if there is none) is what an authentication agent got
-from the person. An action not in the file is "no". Each call is appended
+answer is a challenge; with it, the password in <folder>/password ("right",
+"wrong" or "cancelled", "right" if there is none) is what an authentication
+agent got from the person; one that put the prompt away gives the answer the
+detail polkit.dismissed. An action not in the file is "no". Each call is appended
 to <folder>/polkit.jsonl as a line of JSON: the subject's kind and details,
 the action, the flags, and whether a password was asked for.
+
+With <folder>/administrators.json, the user IDs whose password will do, a real
+authentication agent asks instead: the one that registered last, with the
+message of the action's policy file. As in polkit, the agent has polkit's
+helper check the password, and it is the helper, as root, that says so here
+(AuthenticationAgentResponse2). An agent that goes is forgotten.
 
 It also owns org.freedesktop.login1, whose Manager's Reboot and PowerOff
 are appended to <folder>/logind.jsonl, with the caller's unique name; with
@@ -39,6 +48,7 @@ SetDefaultTarget changes it and is appended to <folder>/systemd.jsonl; with
 
 import json
 import sys
+import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
 import gi
@@ -56,6 +66,20 @@ POLKIT_XML = """
       <arg name="flags" type="u" direction="in"/>
       <arg name="cancellation_id" type="s" direction="in"/>
       <arg name="result" type="(bba{ss})" direction="out"/>
+    </method>
+    <method name="RegisterAuthenticationAgent">
+      <arg name="subject" type="(sa{sv})" direction="in"/>
+      <arg name="locale" type="s" direction="in"/>
+      <arg name="object_path" type="s" direction="in"/>
+    </method>
+    <method name="UnregisterAuthenticationAgent">
+      <arg name="subject" type="(sa{sv})" direction="in"/>
+      <arg name="object_path" type="s" direction="in"/>
+    </method>
+    <method name="AuthenticationAgentResponse2">
+      <arg name="uid" type="u" direction="in"/>
+      <arg name="cookie" type="s" direction="in"/>
+      <arg name="identity" type="(sa{sv})" direction="in"/>
     </method>
   </interface>
 </node>
@@ -98,8 +122,13 @@ SYSTEMD_XML = """
 </node>
 """
 ALLOW_USER_INTERACTION = 1
+POLICIES = Path("/usr/share/polkit-1/actions")
 
 folder = Path(sys.argv[1])
+# The authentication agent, as (bus name, object path), and the questions it
+# was asked: cookie -> whether the helper said that the password was right.
+agent = None
+questions = {}
 
 
 def append(name, record):
@@ -114,23 +143,98 @@ def answers():
         return {}
 
 
-def check(parameters):
+def message_of(action):
+    for path in sorted(POLICIES.glob("*.policy")):
+        for found in ElementTree.parse(path).getroot().iter("action"):
+            if found.get("id") == action:
+                return next(m.text for m in found.iter("message") if not m.attrib)
+    return f"{action} needs a password"
+
+
+def ask_agent(connection, action, administrators, invocation):
+    """Asks the agent, and answers the call when it has: allowed if the helper
+    said so meanwhile, dismissed if the agent said it was cancelled."""
+    cookie = f"{len(questions) + 1}-mfruit-test"
+    questions[cookie] = False
+    identities = [("unix-user", {"uid": GLib.Variant("u", uid)}) for uid in administrators]
+
+    def answered(connection, result):
+        said = {}
+        try:
+            connection.call_finish(result)
+        except GLib.Error as error:
+            name = Gio.DBusError.get_remote_error(error)
+            print(f"the agent: {name}: {error.message}", flush=True)
+            if name == "org.freedesktop.PolicyKit1.Error.Cancelled":
+                said["polkit.dismissed"] = "true"
+        invocation.return_value(GLib.Variant("((bba{ss}))", ((questions[cookie], False, said),)))
+
+    name, path = agent
+    connection.call(name, path, "org.freedesktop.PolicyKit1.AuthenticationAgent", "BeginAuthentication",
+                    GLib.Variant("(sssa{ss}sa(sa{sv}))", (action, message_of(action), "", {}, cookie, identities)),
+                    None, Gio.DBusCallFlags.NONE, GLib.MAXINT, None, answered)
+
+
+def check(connection, parameters, invocation):
     (kind, details), action, _, flags, _ = parameters.unpack()
     answer = answers().get(action, "no")
     asked = False
+    said = {}
     if answer == "password":
+        administrators = folder / "administrators.json"
+        if flags & ALLOW_USER_INTERACTION and administrators.exists() and agent:
+            append("polkit.jsonl", {"subject": [kind, details], "action": action, "flags": flags, "asked": True})
+            ask_agent(connection, action, json.loads(administrators.read_text()), invocation)
+            return
         if flags & ALLOW_USER_INTERACTION:
             asked = True
             password = folder / "password"
-            answer = "yes" if not password.exists() or password.read_text().strip() == "right" else "no"
+            typed = password.read_text().strip() if password.exists() else "right"
+            answer = "yes" if typed == "right" else "no"
+            if typed == "cancelled":
+                said["polkit.dismissed"] = "true"
         else:
             answer = "challenge"
     append("polkit.jsonl", {"subject": [kind, details], "action": action, "flags": flags, "asked": asked})
-    return GLib.Variant("((bba{ss}))", ((answer == "yes", answer == "challenge", {}),))
+    invocation.return_value(GLib.Variant("((bba{ss}))", ((answer == "yes", answer == "challenge", said),)))
+
+
+def uid_of(connection, sender):
+    return connection.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                                "GetConnectionUnixUser", GLib.Variant("(s)", (sender,)), None,
+                                Gio.DBusCallFlags.NONE, -1, None).unpack()[0]
 
 
 def polkit_call(connection, sender, path, interface, method, parameters, invocation):
-    invocation.return_value(check(parameters))
+    global agent
+    if method == "CheckAuthorization":
+        check(connection, parameters, invocation)
+        return
+    if method == "RegisterAuthenticationAgent":
+        subject, _, agent_path = parameters.unpack()
+        if agent:
+            invocation.return_dbus_error("org.freedesktop.PolicyKit1.Error.Failed",
+                                         "An authentication agent already exists for the given subject")
+            return
+        agent = (sender, agent_path)
+        append("agents.jsonl", {"subject": list(subject), "uid": uid_of(connection, sender)})
+
+        def gone(*_):
+            global agent
+            if agent == (sender, agent_path):
+                agent = None
+
+        Gio.bus_watch_name_on_connection(connection, sender, Gio.BusNameWatcherFlags.NONE, None, gone)
+    elif method == "UnregisterAuthenticationAgent":
+        agent = None
+    elif method == "AuthenticationAgentResponse2":
+        # Only polkit's helper, which is setuid root.
+        _, cookie, (_, details) = parameters.unpack()
+        if uid_of(connection, sender) != 0 or cookie not in questions:
+            invocation.return_dbus_error("org.freedesktop.PolicyKit1.Error.Failed", "not the helper, or no such cookie")
+            return
+        questions[cookie] = details["uid"] in json.loads((folder / "administrators.json").read_text())
+    invocation.return_value(None)
 
 
 def logind_call(connection, sender, path, interface, method, parameters, invocation):
@@ -190,16 +294,17 @@ def systemd_call(connection, sender, path, interface, method, parameters, invoca
 
 def main():
     bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
-    for xml, path, call, get in (
-            (POLKIT_XML, "/org/freedesktop/PolicyKit1/Authority", polkit_call, None),
-            (LOGIND_XML, "/org/freedesktop/login1", logind_call, None),
-            (TIMEDATE_XML, "/org/freedesktop/timedate1", timedate_call, timedate_property),
-            (SYSTEMD_XML, "/org/freedesktop/systemd1", systemd_call, None)):
+    services = {
+        "org.freedesktop.PolicyKit1": (POLKIT_XML, "/org/freedesktop/PolicyKit1/Authority", polkit_call, None),
+        "org.freedesktop.login1": (LOGIND_XML, "/org/freedesktop/login1", logind_call, None),
+        "org.freedesktop.timedate1": (TIMEDATE_XML, "/org/freedesktop/timedate1", timedate_call, timedate_property),
+        "org.freedesktop.systemd1": (SYSTEMD_XML, "/org/freedesktop/systemd1", systemd_call, None),
+    }
+    loop = GLib.MainLoop()
+    for name in sys.argv[2:] or services:
+        xml, path, call, get = services[name]
         info = Gio.DBusNodeInfo.new_for_xml(xml).interfaces[0]
         bus.register_object(path, info, call, get, None)
-    loop = GLib.MainLoop()
-    for name in ("org.freedesktop.PolicyKit1", "org.freedesktop.login1", "org.freedesktop.timedate1",
-                 "org.freedesktop.systemd1"):
         Gio.bus_own_name_on_connection(bus, name, Gio.BusNameOwnerFlags.NONE, None, lambda *a: loop.quit())
     GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, 15, lambda: loop.quit() or False)
     loop.run()

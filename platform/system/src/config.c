@@ -13,6 +13,7 @@ system_error_dbus_name (const GError *error)
       case SYSTEM_ERROR_INVALID: return "org.freedesktop.DBus.Error.InvalidArgs";
       case SYSTEM_ERROR_ACCESS_DENIED: return "org.freedesktop.DBus.Error.AccessDenied";
       case SYSTEM_ERROR_INTERACTIVE: return "org.freedesktop.DBus.Error.InteractiveAuthorizationRequired";
+      case SYSTEM_ERROR_CANCELLED: return SYSTEM_BUS_NAME ".Error.Cancelled";
       case SYSTEM_ERROR_FAILED: break;
       }
   return "org.freedesktop.DBus.Error.Failed";

@@ -1,4 +1,4 @@
-.TH MFRUIT-SHELL 1 2026-12-25 "mFruit OS" "mFruit OS"
+.TH MFRUIT-SHELL 1 2026-12-26 "mFruit OS" "mFruit OS"
 .SH NAME
 mfruit-shell \- the mFruit OS shell
 .SH SYNOPSIS
@@ -54,6 +54,14 @@ The shell is the session's notification server. Notifications, from
 or any app, show as banners under the status bar, and stay in Notification
 Centre, which the status bar's date and time, or Super+N, opens. With
 Do Not Disturb on, only critical ones show a banner.
+.PP
+The shell is also the session's
+.BR polkit (8)
+authentication agent. When an app asks for something only an administrator
+may do, the screen dims and a prompt says what the password is for and whose
+it wants, with a list when there are several administrators. A wrong password
+can be typed again; Cancel or Escape refuses. polkit checks the password; the
+shell neither keeps nor logs it.
 .PP
 When a screen goes, as when its cable is pulled out, the shell takes its
 background, status bar and dock down at once; with no screen left it draws
@@ -217,13 +225,19 @@ Read mFruit OS's desktop files here instead of
 .IR /usr/share/mfruitos/applications ,
 for tests.
 .TP
+.B MFRUIT_SHELL_SESSION
+Ask for passwords in this login session instead of the shell's own, for tests
+without systemd-logind.
+.TP
 .B QT_LOGGING_RULES
 .B mfruit.shell.*.debug=true
 logs what the shell reads: the status values, the windows and the dock,
 the home screen's layout, how long search takes, what the switcher chose,
-what Control Centre changed, and each notification.
+what Control Centre changed, each notification, and what a password was asked
+for, never the password.
 .SH SEE ALSO
 .BR mfruitos\-session (1),
 .BR labwc (1),
 .BR swaybg (1),
+.BR polkit (8),
 .BR notify\-send (1)

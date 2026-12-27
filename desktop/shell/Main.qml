@@ -3,8 +3,8 @@
 // bottom, under the apps and, brought forward, over them, each a
 // layer-shell surface; on the first screen the home screen on the
 // background and, over everything, search, the app switcher, Control
-// Centre, Notification Centre and notification banners. Screens that come
-// and go get theirs made and removed.
+// Centre, Notification Centre, notification banners and the password
+// prompt. Screens that come and go get theirs made and removed.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -190,6 +190,17 @@ QtObject {
         hasScreen: shell.hasScreen
     }
 
+    // An administrator's password, when an app asks polkit for something that
+    // needs one: over everything, and nothing else opens until it has gone.
+    property PasswordPrompt passwordPrompt: PasswordPrompt {
+        screen: shell.firstScreen
+        hasScreen: shell.hasScreen
+        onVisibleChanged: {
+            if (visible)
+                shell.closeAll(null);
+        }
+    }
+
     // Closes what is open over everything, but `keep`: the panels and every
     // screen's status bar menu.
     function closeAll(keep: var) {
@@ -210,6 +221,8 @@ QtObject {
             console.info("mfruit-shell: no screen to open a panel on");
             return;
         }
+        if (passwordPrompt.visible)
+            return;
         const wasOpen = panel.visible;
         closeAll(panel);
         if (wasOpen)
@@ -224,7 +237,7 @@ QtObject {
     // screen, and the menu's surface covers the screen, so they are the
     // menu's coordinates too.
     function openMenu(one: var, kind: string, anchor: rect) {
-        if (!hasScreen)
+        if (!hasScreen || passwordPrompt.visible)
             return;
         const wasOpen = one.menu.visible && one.menu.kind === kind;
         closeAll(one.menu);
@@ -241,7 +254,7 @@ QtObject {
             shell.only(shell.search);
         }
         function onSwitchRequested(step: int) {
-            if (!shell.hasScreen)
+            if (!shell.hasScreen || shell.passwordPrompt.visible)
                 return;
             shell.closeAll(shell.switcher);
             shell.switcher.step(step);

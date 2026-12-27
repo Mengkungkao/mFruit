@@ -1,5 +1,6 @@
 #include "wifi.h"
 #include "logging.h"
+#include "polkitask.h"
 
 #include <QDBusArgument>
 #include <QDBusConnection>
@@ -27,6 +28,10 @@ const QString activeInterface = u"org.freedesktop.NetworkManager.Connection.Acti
 const QString settingsInterface = u"org.freedesktop.NetworkManager.Settings"_s;
 const QString connectionInterface = u"org.freedesktop.NetworkManager.Settings.Connection"_s;
 const QString propertiesInterface = u"org.freedesktop.DBus.Properties"_s;
+// What polkit calls adding, changing and forgetting networks for everyone on
+// the computer.
+const QString changeNetworks = u"org.freedesktop.NetworkManager.settings.modify.system"_s;
+const QString notAdministrator = u"Only an administrator can change the network settings."_s;
 constexpr uint deviceTypeWifi = 2;
 constexpr int scanInterval = 10000;
 
@@ -101,7 +106,7 @@ QString errorText(const QDBusMessage &reply)
     const QString name = reply.errorName();
     if (name.endsWith(u".PermissionDenied"_s) || name == u"org.freedesktop.DBus.Error.AccessDenied"_s
         || name == u"org.freedesktop.DBus.Error.InteractiveAuthorizationRequired"_s)
-        return u"Only an administrator can change the network settings."_s;
+        return notAdministrator;
     if (name == u"org.freedesktop.DBus.Error.ServiceUnknown"_s)
         return u"NetworkManager is not running."_s;
     return reply.errorMessage();
@@ -242,6 +247,8 @@ QString Wifi::currentAccessPoint() const
 
 QString Wifi::joining() const
 {
+    if (!m_asking.isEmpty())
+        return m_asking;
     if (m_attempt)
         return m_attempt->ssid;
     return m_deviceState >= StatePrepare && m_deviceState < StateActivated ? m_activating : QString();
@@ -764,11 +771,11 @@ void Wifi::join(const QString &ssid, const QString &password)
         return;
     }
     const QStringList saved = savedPaths(ssid);
-    const QString ap = accessPointFor(ssid);
     if (!saved.isEmpty() && password.isEmpty()) {
         qCDebug(lcSettings).noquote() << "wifi: joining" << ssid << "as before";
         startAttempt({ssid, security, saved.constFirst(), {}, false});
-        call(this, managerPath, managerInterface, u"ActivateConnection"_s, pathArguments({saved.constFirst(), m_device, ap}),
+        call(this, managerPath, managerInterface, u"ActivateConnection"_s,
+             pathArguments({saved.constFirst(), m_device, accessPointFor(ssid)}),
              [this, ssid](const QDBusMessage &reply) {
                  if (reply.type() != QDBusMessage::ReplyMessage) {
                      callFailed(ssid, u"join"_s, reply);
@@ -789,10 +796,7 @@ void Wifi::join(const QString &ssid, const QString &password)
         Q_EMIT failed(ssid, problem);
         return;
     }
-    // A new password for a network joined before: the old connection goes.
-    for (const QString &old : saved)
-        deleteConnection(old);
-    addAndActivate(ssid, connectionSettings(ssid.toUtf8(), security, password), security, ap);
+    joinNew(ssid, security, password, false);
 }
 
 void Wifi::joinHidden(const QString &ssid, const QString &security, const QString &password)
@@ -808,7 +812,34 @@ void Wifi::joinHidden(const QString &ssid, const QString &security, const QStrin
         Q_EMIT failed(ssid, problem);
         return;
     }
-    addAndActivate(ssid, connectionSettings(ssid.toUtf8(), security, password, true), security, {});
+    joinNew(ssid, security, password, true);
+}
+
+// Asks polkit whether the person may add the network, then joins it.
+void Wifi::joinNew(const QString &ssid, const QString &security, const QString &password, bool hidden)
+{
+    if (!m_asking.isEmpty())
+        return;
+    m_asking = ssid;
+    updateNetworks();
+    emitChanged();
+    PolkitAsk::ask(this, changeNetworks, [this, ssid, security, password, hidden](PolkitAsk::Answer answer) {
+        m_asking.clear();
+        if (answer == PolkitAsk::Answer::Allowed && !m_device.isEmpty()) {
+            // A new password for a network joined before: the old connection goes.
+            if (!hidden) {
+                for (const QString &old : savedPaths(ssid))
+                    deleteConnection(old);
+            }
+            addAndActivate(ssid, connectionSettings(ssid.toUtf8(), security, password, hidden), security,
+                           hidden ? QString() : accessPointFor(ssid));
+            return;
+        }
+        updateNetworks();
+        emitChanged();
+        if (answer == PolkitAsk::Answer::Denied)
+            Q_EMIT failed(ssid, notAdministrator);
+    });
 }
 
 void Wifi::addAndActivate(const QString &ssid, const NMSettings &settings, const QString &security,
@@ -876,10 +907,16 @@ void Wifi::endAttempt(bool ok, uint reason)
 
 void Wifi::forget(const QString &ssid)
 {
-    const QStringList saved = savedPaths(ssid);
-    qCDebug(lcSettings).noquote() << "wifi: forgetting" << ssid << "(" << saved.size() << "connection(s))";
-    for (const QString &connection : saved)
-        deleteConnection(connection);
+    PolkitAsk::ask(this, changeNetworks, [this, ssid](PolkitAsk::Answer answer) {
+        if (answer == PolkitAsk::Answer::Allowed) {
+            const QStringList saved = savedPaths(ssid);
+            qCDebug(lcSettings).noquote() << "wifi: forgetting" << ssid << "(" << saved.size() << "connection(s))";
+            for (const QString &connection : saved)
+                deleteConnection(connection);
+        } else if (answer == PolkitAsk::Answer::Denied) {
+            Q_EMIT failed({}, notAdministrator);
+        }
+    });
 }
 
 void Wifi::deleteConnection(const QString &connection)

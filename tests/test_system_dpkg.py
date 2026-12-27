@@ -243,7 +243,7 @@ def test_a_person_who_is_not_an_administrator_gets_a_password_prompt(system_bus)
     status, shown = with_agent(PERSON, PERSON_PASSWORD, SETTINGS, "Set", "sv", "timezone", "s", new)
     print(shown)
     assert "==== AUTHENTICATING FOR org.mfruitos.system1.set-timezone ====" in shown
-    assert "Authentication is required to change the time zone." in shown
+    assert "A password is needed to change the time zone." in shown
     assert f"({ADMIN})" in shown and "Password:" in shown
     # The service answers org.freedesktop.DBus.Error.AccessDenied, "polkit
     # does not allow ...", which busctl, as systemd's tools do, shows as

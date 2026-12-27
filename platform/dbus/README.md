@@ -29,7 +29,9 @@ programs and `gdbus-codegen` or `qdbusxml2cpp` can find them.
   An error D-Bus already has a name for uses D-Bus's name: a wrong argument
   is `org.freedesktop.DBus.Error.InvalidArgs`, polkit saying no is
   `AccessDenied`, a password needed but not allowed to be asked for is
-  `InteractiveAuthorizationRequired`.
+  `InteractiveAuthorizationRequired`. A password prompt the person put away
+  is `org.mfruitos.System1.Error.Cancelled`, which an app answers with
+  silence: they know.
 - On the system bus, a method that changes something is behind a polkit
   action, named in its comment: the bus name in lower case, then what it
   does, `org.mfruitos.system1.set-timezone`. A caller that can show a

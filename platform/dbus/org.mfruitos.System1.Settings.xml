@@ -75,8 +75,11 @@
                                              has the wrong type or is not
                                              one the setting takes
     org.freedesktop.DBus.Error.AccessDenied  polkit said no, or the
-                                             password was wrong or not
-                                             given
+                                             password was wrong
+    org.mfruitos.System1.Error.Cancelled     the person put the password
+                                             prompt away: nothing changed,
+                                             and there is nothing to tell
+                                             them
     org.freedesktop.DBus.Error.InteractiveAuthorizationRequired
                                              a password is needed, and the
                                              call did not allow asking for

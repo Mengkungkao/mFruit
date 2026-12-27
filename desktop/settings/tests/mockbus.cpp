@@ -47,7 +47,21 @@ QString text(const QVariant &value)
         return QString::fromUtf8(value.toByteArray());
     if (value.metaType() == QMetaType::fromType<bool>())
         return value.toBool() ? u"true"_s : u"false"_s;
+    if (value.metaType() == QMetaType::fromType<QDBusArgument>())
+        return value.value<QDBusArgument>().currentSignature();
     return value.toString();
+}
+
+// Settings as "setting.key=value" lines, sorted.
+QStringList lines(const NMSettings &settings)
+{
+    QStringList lines;
+    for (auto setting = settings.cbegin(); setting != settings.cend(); ++setting) {
+        for (auto it = setting->cbegin(); it != setting->cend(); ++it)
+            lines << setting.key() + u'.' + it.key() + u'=' + text(it.value());
+    }
+    lines.sort();
+    return lines;
 }
 } // namespace
 
@@ -245,7 +259,65 @@ void MockBus::removeAccessPoint(const QString &path)
 
 QString MockBus::addConnection(const QString &name, const QString &ssid)
 {
-    return mock(nmMain, u"AddWiFiConnection"_s, {m_device, name, ssid, u"wpa-psk"_s}).toString();
+    const QString connection = mock(nmMain, u"AddWiFiConnection"_s, {m_device, name, ssid, u"wpa-psk"_s}).toString();
+    // As NetworkManager does it: the settings given take the place of all
+    // the old ones. The stand-in's own adds them to the old ones, and joins
+    // the network when autoconnect is on.
+    mock(connection, u"AddMethod"_s,
+         {u"org.freedesktop.NetworkManager.Settings.Connection"_s, u"Update"_s, u"a{sa{sv}}"_s, QString(),
+          u"self.settings = {name: dict(values) for name, values in args[0].items()}\n"
+          "self.EmitSignal('org.freedesktop.NetworkManager.Settings.Connection', 'Updated', '', [])"_s});
+    return connection;
+}
+
+void MockBus::python(const QString &path, const QString &code)
+{
+    const QString interface = u"org.mfruitos.Test"_s;
+    mock(path, u"AddMethod"_s, {interface, u"Run"_s, QString(), QString(), code});
+    const QDBusMessage reply = bus().call(QDBusMessage::createMethodCall(nm, path, interface, u"Run"_s));
+    if (reply.type() != QDBusMessage::ReplyMessage)
+        qWarning("mock %s: %s", qPrintable(path), qPrintable(reply.errorMessage()));
+}
+
+void MockBus::setAutoconnect(const QString &connection, bool on)
+{
+    python(connection,
+           u"self.settings['connection']['autoconnect'] = %1\n"
+           "self.EmitSignal('org.freedesktop.NetworkManager.Settings.Connection', 'Updated', '', [])"_s
+               .arg(on ? u"True"_s : u"False"_s));
+}
+
+void MockBus::refuseUpdates(const QString &connection)
+{
+    mock(connection, u"AddMethod"_s,
+         {u"org.freedesktop.NetworkManager.Settings.Connection"_s, u"Update"_s, u"a{sa{sv}}"_s, QString(),
+          u"raise dbus.exceptions.DBusException('The disk is full', "
+          "name='org.freedesktop.NetworkManager.Settings.Connection.Failed')"_s});
+}
+
+void MockBus::setAddresses(const QString &address, const QString &router, const QStringList &dns)
+{
+    python(nmMain,
+           u"path = '/org/freedesktop/NetworkManager/IP4Config/1'\n"
+           "interface = 'org.freedesktop.NetworkManager.IP4Config'\n"
+           "maps = lambda items: dbus.Array([dbus.Dictionary(i, signature='sv') for i in items], "
+           "signature='a{sv}', variant_level=1)\n"
+           "properties = {\n"
+           "    'AddressData': maps([{'address': a, 'prefix': dbus.UInt32(24)} for a in '%2'.split()]),\n"
+           "    'Gateway': dbus.String('%3', variant_level=1),\n"
+           "    'NameserverData': maps([{'address': a} for a in '%4'.split()]),\n"
+           "}\n"
+           "if path in objects:\n"
+           "    objects[path].UpdateProperties(interface, properties)\n"
+           "else:\n"
+           "    self.AddObject(path, interface, properties, [])\n"
+           "    device = objects['%1']\n"
+           "    config = {'Ip4Config': dbus.ObjectPath(path, variant_level=1)}\n"
+           "    interface = 'org.freedesktop.NetworkManager.Device'\n"
+           "    device.AddProperties(interface, config)\n"
+           "    device.EmitSignal('org.freedesktop.DBus.Properties', 'PropertiesChanged', 'sa{sv}as', "
+           "[interface, config, []])"_s
+               .arg(m_device, address, router, dns.join(u' ')));
 }
 
 QString MockBus::activate(const QString &connection, const QString &accessPoint)
@@ -325,13 +397,18 @@ QStringList MockBus::lastAddedSettings() const
         return {};
     NMSettings settings;
     all.last().toList().value(0).value<QDBusArgument>() >> settings;
-    QStringList lines;
-    for (auto setting = settings.cbegin(); setting != settings.cend(); ++setting) {
-        for (auto it = setting->cbegin(); it != setting->cend(); ++it)
-            lines << setting.key() + u'.' + it.key() + u'=' + text(it.value());
-    }
-    lines.sort();
-    return lines;
+    return lines(settings);
+}
+
+QStringList MockBus::settingsOf(const QString &connection) const
+{
+    const QDBusMessage reply = bus().call(QDBusMessage::createMethodCall(
+        nm, connection, u"org.freedesktop.NetworkManager.Settings.Connection"_s, u"GetSettings"_s));
+    if (reply.type() != QDBusMessage::ReplyMessage)
+        return {reply.errorMessage()};
+    NMSettings settings;
+    reply.arguments().value(0).value<QDBusArgument>() >> settings;
+    return lines(settings);
 }
 
 QStringList MockBus::connections() const

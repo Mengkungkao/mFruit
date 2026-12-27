@@ -133,7 +133,9 @@ Item {
             compare(mockBus.systemCalls("Set"), [["hostname", "Attic-2"]]);
             tryCompare(page.restartBar, "shown", true);
             compare(page.restartBar.row.subtitle, "The name changes when the computer restarts.");
-            verify(find("item-name").activeFocus);
+            // The row takes the keyboard again once the service has answered,
+            // which can be a moment after it said what changed.
+            tryVerify(() => find("item-name").activeFocus);
         }
 
         function test_a_name_that_cannot_be() {

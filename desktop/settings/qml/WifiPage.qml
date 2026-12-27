@@ -1,6 +1,7 @@
 // Wi-Fi: turn it on and off, join a network in range or one that does not
-// show its name, forget the networks joined before, and set the country
-// whose rules the radio follows.
+// show its name, see the details of the one joined and whether it is joined
+// by itself, forget the networks joined before, and set the country whose
+// rules the radio follows.
 //
 // Wi-Fi itself is NetworkManager's (Wifi); the country is a setting of the
 // computer, changed through mfruitos-system (SystemSettings), which calls
@@ -22,6 +23,7 @@ DetailPage {
     // The row to give the keyboard back to when a sheet or alert closes.
     property Item lastRow: null
     // For tests.
+    readonly property alias networkSheet: networkSheet
     readonly property alias passwordSheet: passwordSheet
     readonly property alias hiddenSheet: hiddenSheet
     readonly property alias countrySheet: countrySheet
@@ -29,10 +31,25 @@ DetailPage {
     readonly property alias messageAlert: messageAlert
 
     function giveBackFocus() {
-        if (lastRow !== null)
+        // An alert closed over the details: they are still there.
+        if (networkSheet.opened)
+            forgetRow.forceActiveFocus();
+        else if (lastRow !== null && lastRow.visible)
             lastRow.forceActiveFocus();
+        else if (lastRow !== null)
+            wifiRow.forceActiveFocus();
         else
             page.forceActiveFocus();
+    }
+
+    // The details of the network joined.
+    function openDetails(item) {
+        lastRow = item;
+        networkSheet.ssid = wifi.current;
+        detailsView.contentY = 0;
+        networkSheet.open();
+        // The keyboard starts here: Space turns Auto-Join off and on.
+        autoJoinRow.forceActiveFocus();
     }
 
     function join(row, ssid) {
@@ -59,7 +76,8 @@ DetailPage {
     }
 
     function askForget(row, ssid) {
-        lastRow = row;
+        if (!networkSheet.opened)
+            lastRow = row;
         forgetAlert.ssid = ssid;
         forgetAlert.open();
     }
@@ -92,6 +110,15 @@ DetailPage {
     Connections {
         target: page.wifi
 
+        // The details are of the network joined: it was left, or forgotten,
+        // here or elsewhere.
+        function onChanged() {
+            if (!networkSheet.opened || page.wifi.current === networkSheet.ssid)
+                return;
+            forgetAlert.close();
+            networkSheet.close();
+            page.giveBackFocus();
+        }
         function onPasswordNeeded(ssid: string, security: string, wrong: bool) {
             page.askPassword(ssid, security, wrong);
         }
@@ -134,6 +161,7 @@ DetailPage {
             }
         }
         NetworkRow {
+            id: currentRow
             objectName: "currentNetwork"
 
             visible: page.wifi.enabled && page.wifi.current !== ""
@@ -141,8 +169,11 @@ DetailPage {
             joined: true
             secured: page.wifi.currentSecurity !== "open" && page.wifi.currentSecurity !== "owe"
             bars: page.wifi.barsFor(page.wifi.currentStrength)
-            focusPolicy: Qt.NoFocus
-            hoverEnabled: false
+            hasInfo: true
+            onClicked: page.openDetails(currentRow)
+            Keys.onReturnPressed: page.openDetails(currentRow)
+            Keys.onEnterPressed: page.openDetails(currentRow)
+            onInfoClicked: page.openDetails(currentRow.infoButton)
         }
         // A network that does not show its name, being joined: it is not
         // among the networks in range.
@@ -229,7 +260,8 @@ DetailPage {
         width: parent.width
         visible: page.wifi.known.length > 0
         header: "Known Networks"
-        footer: "The computer joins these by itself when they are in range. Choose one to forget it."
+        footer: "The computer joins these by itself when they are in range, unless Auto-Join is off. "
+                + "Choose one to forget it."
 
         Repeater {
             model: page.wifi.known
@@ -274,6 +306,122 @@ DetailPage {
     }
 
     overlay: [
+        // The details of the network joined.
+        Sheet {
+            id: networkSheet
+            objectName: "networkSheet"
+
+            property string ssid: ""
+
+            title: ssid
+            doneText: "Done"
+            detent: 0.8
+            onAccepted: page.giveBackFocus()
+            onRejected: page.giveBackFocus()
+
+            Flickable {
+                id: detailsView
+
+                // What the keyboard goes to scrolls into view, as on the page.
+                readonly property Item keyboardItem: page.keyboardItem
+                onKeyboardItemChanged: {
+                    // qmllint disable missing-property
+                    if (!networkSheet.opened || keyboardItem?.visualFocus !== true)
+                        return;
+                    // qmllint enable missing-property
+                    const top = keyboardItem.mapToItem(contentItem, 0, 0).y - Theme.space.lg;
+                    const bottom = top + keyboardItem.height + 2 * Theme.space.lg;
+                    contentY = Math.max(0, Math.min(Math.max(contentY, bottom - height), top));
+                }
+
+                anchors.fill: parent
+                contentHeight: details.height + 2 * Theme.space.lg
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+
+                Column {
+                    id: details
+
+                    x: Theme.space.margin
+                    y: Theme.space.lg
+                    width: parent.width - 2 * Theme.space.margin
+                    spacing: Theme.space.xl
+
+                    GroupedList {
+                        width: parent.width
+                        footer: "With Auto-Join on, the computer joins this network by itself when it is in range."
+
+                        ListRow {
+                            id: autoJoinRow
+                            objectName: "networkAutoJoin"
+
+                            text: "Auto-Join"
+                            accessory: ListRow.Toggle
+                            onToggled: page.wifi.setAutoJoin(checked)
+
+                            // NetworkManager's word, after a tap as well.
+                            Binding on checked {
+                                value: page.wifi.autoJoin
+                            }
+                        }
+                    }
+                    GroupedList {
+                        width: parent.width
+                        header: "Details"
+
+                        InfoRow {
+                            objectName: "networkAddress"
+
+                            visible: value !== ""
+                            text: "IP Address"
+                            value: page.wifi.address
+                        }
+                        InfoRow {
+                            objectName: "networkRouter"
+
+                            visible: value !== ""
+                            text: "Router"
+                            value: page.wifi.router
+                        }
+                        InfoRow {
+                            objectName: "networkDns"
+
+                            visible: value !== ""
+                            text: "DNS"
+                            value: page.wifi.dns
+                        }
+                        InfoRow {
+                            objectName: "networkBand"
+
+                            visible: value !== ""
+                            text: "Band"
+                            value: page.wifi.band
+                        }
+                        InfoRow {
+                            objectName: "networkHardwareAddress"
+
+                            visible: value !== ""
+                            text: "Wi-Fi Address"
+                            value: page.wifi.hardwareAddress
+                        }
+                    }
+                    GroupedList {
+                        width: parent.width
+
+                        ListRow {
+                            id: forgetRow
+                            objectName: "networkForget"
+
+                            text: "Forget This Network\u2026"
+                            onClicked: page.askForget(forgetRow, networkSheet.ssid)
+                            Keys.onReturnPressed: page.askForget(forgetRow, networkSheet.ssid)
+                            Keys.onEnterPressed: page.askForget(forgetRow, networkSheet.ssid)
+                        }
+                    }
+                }
+            }
+        },
+
         // The password of a network, asked for when it is joined.
         Sheet {
             id: passwordSheet

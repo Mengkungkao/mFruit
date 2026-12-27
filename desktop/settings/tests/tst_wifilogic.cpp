@@ -61,6 +61,27 @@ private Q_SLOTS:
         QCOMPARE(WifiLogic::security(flags, wpa, rsn), security);
     }
 
+    void bandFromFrequency_data()
+    {
+        QTest::addColumn<uint>("frequency");
+        QTest::addColumn<QString>("band");
+        QTest::newRow("channel 1") << 2412u << u"2.4 GHz"_s;
+        QTest::newRow("channel 14") << 2484u << u"2.4 GHz"_s;
+        QTest::newRow("channel 36") << 5180u << u"5 GHz"_s;
+        QTest::newRow("channel 177") << 5885u << u"5 GHz"_s;
+        QTest::newRow("6 GHz, channel 2") << 5935u << u"6 GHz"_s;
+        QTest::newRow("6 GHz, channel 233") << 7115u << u"6 GHz"_s;
+        QTest::newRow("not known") << 0u << QString();
+        QTest::newRow("60 GHz") << 60480u << QString();
+    }
+
+    void bandFromFrequency()
+    {
+        QFETCH(uint, frequency);
+        QFETCH(QString, band);
+        QCOMPARE(WifiLogic::band(frequency), band);
+    }
+
     void whatCanBeJoined()
     {
         for (const QString &s : {u"open"_s, u"owe"_s, u"psk"_s, u"sae"_s})

@@ -1,7 +1,8 @@
 // The Wi-Fi page with the mouse and the keyboard, against the stand-in
 // NetworkManager and mfruitos-system of tst_qml.cpp (mockBus): the value in
-// the list, turning Wi-Fi off and on, joining with a password, a wrong
-// password, a network that hides its name, forgetting one, and the country.
+// the list, the details of the network joined, turning Wi-Fi off and on,
+// joining with a password, a wrong password, a network that hides its name,
+// forgetting one, and the country.
 import QtQuick
 import QtTest
 import MFruit
@@ -88,6 +89,178 @@ Item {
             // The page scans while it shows.
             verify(view.wifi.active);
             tryVerify(() => mockBus.calls(mockBus.device(), "RequestScan").length > 0);
+        }
+
+        // Clicks a row of a sheet, once the sheet is up.
+        function press(name) {
+            const item = find(name);
+            let last = -1;
+            tryVerify(() => {
+                const before = last;
+                last = item.mapToItem(root, 0, 0).y;
+                return last === before && last + item.height <= root.height;
+            });
+            mouseClick(item);
+        }
+
+        // The Wi-Fi page joined to Home, on the connection this returns.
+        function joinHome() {
+            mockBus.addWifiDevice();
+            const home = mockBus.addAccessPoint("AP1", "Home", 70, psk);
+            const connection = mockBus.addConnection("Con1", "Home");
+            mockBus.activate(connection, home);
+            mockBus.setAddresses("192.168.1.20", "192.168.1.1", ["192.168.1.1"]);
+            start("wifi");
+            tryVerify(() => find("currentNetwork").visible);
+            tryVerify(() => view.wifi.autoJoin);
+            return connection;
+        }
+
+        function test_details() {
+            const connection = joinHome();
+            const page = view.topPage;
+            const row = find("currentNetwork");
+            const info = findChild(row, "infoButton");
+            verify(info.visible);
+            // Clear of the lock and the signal, at the row's end.
+            const signal = findChild(row, "signal");
+            verify(info.mapToItem(row, 0, 0).x >= signal.mapToItem(row, signal.width, 0).x);
+            compare(info.Accessible.name, "Details of Home");
+            mouseClick(info);
+            const sheet = page.networkSheet;
+            tryVerify(() => sheet.opened);
+            compare(sheet.title, "Home");
+            tryCompare(find("networkAddress"), "value", "192.168.1.20");
+            compare(find("networkRouter").value, "192.168.1.1");
+            compare(find("networkDns").value, "192.168.1.1");
+            tryCompare(find("networkBand"), "value", "2.4 GHz");
+            tryCompare(find("networkHardwareAddress"), "value", "11:22:33:44:55:66");
+            // Auto-Join, off and on.
+            const autoJoin = find("networkAutoJoin");
+            verify(autoJoin.checked);
+            press("networkAutoJoin");
+            tryVerify(() => mockBus.settingsOf(connection).includes("connection.autoconnect=false"));
+            tryVerify(() => !autoJoin.checked);
+            press("networkAutoJoin");
+            tryVerify(() => mockBus.settingsOf(connection).includes("connection.autoconnect=true"));
+            tryVerify(() => autoJoin.checked);
+            // Done, and the keyboard is back where it was.
+            keyClick(Qt.Key_Escape);
+            verify(!sheet.opened);
+            verify(info.activeFocus || row.activeFocus);
+        }
+
+        function test_details_auto_join_cancelled() {
+            const connection = joinHome();
+            mockBus.polkitSays("cancelled");
+            mouseClick(findChild(find("currentNetwork"), "infoButton"));
+            tryVerify(() => view.topPage.networkSheet.opened);
+            const autoJoin = find("networkAutoJoin");
+            press("networkAutoJoin");
+            tryVerify(() => mockBus.polkitAsked().length === 1);
+            // The switch goes back, and nothing is said.
+            tryVerify(() => autoJoin.checked);
+            wait(200);
+            verify(autoJoin.checked);
+            verify(!view.topPage.messageAlert.opened);
+            compare(mockBus.updates(connection), 0);
+        }
+
+        function test_details_with_the_keyboard() {
+            joinHome();
+            const row = find("currentNetwork");
+            find("item-wifi").forceActiveFocus();
+            // The row, then its button.
+            keyClick(Qt.Key_Tab);
+            verify(row.activeFocus);
+            keyClick(Qt.Key_Tab);
+            const info = findChild(row, "infoButton");
+            verify(info.activeFocus);
+            keyClick(Qt.Key_Return);
+            const sheet = view.topPage.networkSheet;
+            verify(sheet.opened);
+            // The keyboard starts at Auto-Join: Space turns it off.
+            verify(find("networkAutoJoin").activeFocus);
+            keyClick(Qt.Key_Space);
+            verify(!view.wifi.autoJoin);
+            keyClick(Qt.Key_Escape);
+            verify(!sheet.opened);
+            verify(info.activeFocus);
+            // The row does the same.
+            row.forceActiveFocus();
+            keyClick(Qt.Key_Return);
+            verify(sheet.opened);
+            keyClick(Qt.Key_Escape);
+            verify(row.activeFocus);
+        }
+
+        // On a low screen the sheet scrolls, with the keyboard too.
+        function test_details_scroll_to_the_keyboard() {
+            const height = root.height;
+            root.height = 400;
+            try {
+                joinHome();
+                const sheet = view.topPage.networkSheet;
+                find("currentNetwork").forceActiveFocus();
+                keyClick(Qt.Key_Return);
+                tryVerify(() => sheet.opened);
+                tryVerify(() => find("networkHardwareAddress").visible);
+                const forget = find("networkForget");
+                const bottom = () => forget.mapToItem(root, 0, forget.height).y;
+                tryVerify(() => sheet.panel.y === sheet.height - sheet.panel.height);
+                tryVerify(() => bottom() > root.height);
+                for (let i = 0; i < 10 && !forget.activeFocus; ++i)
+                    keyClick(Qt.Key_Tab);
+                verify(forget.activeFocus);
+                tryVerify(() => bottom() <= root.height);
+                // And back up.
+                for (let i = 0; i < 10 && !find("networkAutoJoin").activeFocus; ++i)
+                    keyClick(Qt.Key_Backtab, Qt.ShiftModifier);
+                const autoJoin = find("networkAutoJoin");
+                verify(autoJoin.activeFocus);
+                tryVerify(() => autoJoin.mapToItem(sheet.panel, 0, 0).y >= Theme.space.md + Theme.space.touchTarget);
+            } finally {
+                root.height = height;
+            }
+        }
+
+        function test_details_forget() {
+            joinHome();
+            const page = view.topPage;
+            mouseClick(findChild(find("currentNetwork"), "infoButton"));
+            tryVerify(() => page.networkSheet.opened);
+            const forget = find("networkForget");
+            forget.forceActiveFocus();
+            keyClick(Qt.Key_Return);
+            tryVerify(() => page.forgetAlert.opened);
+            compare(page.forgetAlert.title, "Forget \u201cHome\u201d?");
+            // Not without being sure: back to the details, and the keyboard with it.
+            keyClick(Qt.Key_Escape);
+            verify(!page.forgetAlert.opened);
+            verify(page.networkSheet.opened);
+            verify(forget.activeFocus);
+            compare(mockBus.connections().length, 1);
+            keyClick(Qt.Key_Return);
+            tryVerify(() => page.forgetAlert.opened);
+            page.forgetAlert.choose(1);
+            tryVerify(() => mockBus.connections().length === 0);
+        }
+
+        function test_details_close_when_the_network_goes() {
+            joinHome();
+            const page = view.topPage;
+            mouseClick(findChild(find("currentNetwork"), "infoButton"));
+            tryVerify(() => page.networkSheet.opened);
+            find("networkForget").forceActiveFocus();
+            keyClick(Qt.Key_Return);
+            tryVerify(() => page.forgetAlert.opened);
+            // Out of range, or forgotten elsewhere.
+            mockBus.deviceState(30, 0);
+            tryVerify(() => !page.networkSheet.opened);
+            verify(!page.forgetAlert.opened);
+            // The keyboard is on the page, not on a row that went.
+            verify(!find("currentNetwork").visible);
+            tryVerify(() => find("item-wifi").activeFocus);
         }
 
         function test_turn_off_and_on() {

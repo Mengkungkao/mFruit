@@ -81,6 +81,16 @@ class Wifi : public QObject
     Q_PROPERTY(QString current READ current NOTIFY changed)
     Q_PROPERTY(int currentStrength READ currentStrength NOTIFY changed)
     Q_PROPERTY(QString currentSecurity READ currentSecurity NOTIFY changed)
+    // The network joined, once more: whether it is joined by itself when in
+    // range, its band ("5 GHz"), and the computer's address on it, its
+    // router and its name servers (IPv4), and the Wi-Fi device's own
+    // address. Each is "" while it is not known.
+    Q_PROPERTY(bool autoJoin READ autoJoin NOTIFY changed)
+    Q_PROPERTY(QString band READ band NOTIFY changed)
+    Q_PROPERTY(QString address READ address NOTIFY changed)
+    Q_PROPERTY(QString router READ router NOTIFY changed)
+    Q_PROPERTY(QString dns READ dns NOTIFY changed)
+    Q_PROPERTY(QString hardwareAddress READ hardwareAddress NOTIFY changed)
     // The network being joined, or "".
     Q_PROPERTY(QString joining READ joining NOTIFY changed)
     // What the list of pages shows for Wi-Fi: "Off", "Not Connected" or the
@@ -104,6 +114,12 @@ public:
     QString current() const { return m_current; }
     int currentStrength() const;
     QString currentSecurity() const;
+    bool autoJoin() const { return m_saved.value(m_currentConnection).autoJoin; }
+    QString band() const;
+    QString address() const { return m_address; }
+    QString router() const { return m_router; }
+    QString dns() const { return m_dns; }
+    QString hardwareAddress() const { return m_hardwareAddress; }
     QString joining() const;
     QString summary() const;
     WifiNetworks *networks() const { return m_networks; }
@@ -124,6 +140,9 @@ public:
     // Forgets a network joined before: NetworkManager's connections for it
     // go, and it is left if joined.
     Q_INVOKABLE void forget(const QString &ssid);
+    // Whether the network joined is joined by itself from now on. It stays
+    // joined. Shows at once, and goes back if it could not be changed.
+    Q_INVOKABLE void setAutoJoin(bool on);
     // What is wrong with a password for a network secured so, or "".
     Q_INVOKABLE QString passwordProblem(const QString &security, const QString &password) const;
     // The security of a network in range ("" when it is not).
@@ -155,6 +174,8 @@ private:
     struct Saved {
         QByteArray ssid;
         QString id;
+        // NetworkManager joins it by itself.
+        bool autoJoin = false;
     };
     // A join this page started, followed until it works or fails.
     struct Attempt {
@@ -176,6 +197,9 @@ private:
     void setDevice(const QString &path);
     QString currentAccessPoint() const;
     void readActive(const QString &active);
+    void readAddresses(const QString &config);
+    void setAddresses(const QVariantMap &config);
+    void writeAutoJoin(const QString &connection, bool on);
     void updateCurrent();
     void updateNetworks();
     void startAttempt(const Attempt &attempt);
@@ -206,6 +230,14 @@ private:
     // The active connection's access point, for when the device does not
     // say which it uses.
     QString m_activeSpecific;
+    // The saved connection the device uses.
+    QString m_currentConnection;
+    // NetworkManager's IPv4 configuration of the device, and what it says.
+    QString m_addresses;
+    QString m_address;
+    QString m_router;
+    QString m_dns;
+    QString m_hardwareAddress;
     QString m_current;
     QString m_activating; // the name of the connection being activated, by anyone
     QHash<QString, WifiLogic::AccessPoint> m_accessPoints;

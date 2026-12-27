@@ -1,3 +1,12 @@
+mfruitos-settings (0.14) trixie; urgency=medium
+
+  * Wi-Fi: the network joined has an (i), as Bluetooth's devices have. It
+    opens the network's details: whether the computer joins it by itself
+    (Auto-Join), the IP address, the router, the name servers, the band and
+    the Wi-Fi radio's own address, and Forget This Network.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 27 Dec 2026 12:31:00 +1100
+
 mfruitos-settings (0.13) trixie; urgency=medium
 
   * Someone who is not an administrator is asked for an administrator's

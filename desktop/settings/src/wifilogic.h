@@ -51,10 +51,15 @@ QString passwordProblem(const QString &security, const QString &password);
 // 1, 2 or 3 bars, from NetworkManager's 0 to 100.
 int bars(int strength);
 
+// The band of a frequency in MHz: "2.4 GHz", "5 GHz" or "6 GHz", or "".
+QString band(uint frequency);
+
 struct AccessPoint {
     QByteArray ssid;
     int strength = 0;
     QString security;
+    // In MHz.
+    uint frequency = 0;
 };
 
 struct Network {

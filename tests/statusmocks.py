@@ -141,6 +141,16 @@ class StatusMocks:
         self._put(NM, device, f"{NM}.Device.Wireless", "ActiveAccessPoint",
                   dbus.ObjectPath(self.access_point, variant_level=1))
         self._put(NM, NM_PATH, NM, "PrimaryConnection", dbus.ObjectPath(active, variant_level=1))
+        # Its address, as the router gave it.
+        def maps(*addresses):
+            return dbus.Array([dbus.Dictionary({"address": a}, signature="sv") for a in addresses],
+                              signature="a{sv}", variant_level=1)
+
+        config = f"{NM_PATH}/IP4Config/1"
+        nm.AddObject(config, f"{NM}.IP4Config", dbus.Dictionary({
+            "AddressData": maps("192.168.1.20"), "Gateway": "192.168.1.1", "NameserverData": maps("192.168.1.1"),
+        }, signature="sv"), dbus.Array([], signature="(ssss)"))
+        self._mock(NM, device).AddProperty(f"{NM}.Device", "Ip4Config", dbus.ObjectPath(config, variant_level=1))
 
     def wifi_strength(self, strength):
         import dbus

@@ -11,12 +11,14 @@
 # asked.
 #
 # The test opens Settings at its Wi-Fi page on the Pi's screen, with its
-# debug messages on, and asks the owner to turn Wi-Fi off and on, to join a
-# network and to change the Wi-Fi country and put it back. It checks each
-# change with NetworkManager (nmcli) and mfruitos-system (busctl) on the Pi,
-# and reads what the app did from the journal. If this SSH session runs over
-# Wi-Fi it says so first: turning Wi-Fi off or joining another network cuts
-# it, and the test waits for the Pi to come back.
+# debug messages on, and asks the owner to look at the details of the network
+# joined and turn its Auto-Join off and on (mfruitos-settings 0.14 or later),
+# to turn Wi-Fi off and on, to join a network and to change the Wi-Fi country
+# and put it back. It checks each change with NetworkManager (nmcli) and
+# mfruitos-system (busctl) on the Pi, and reads what the app did from the
+# journal. If this SSH session runs over Wi-Fi it says so first: turning Wi-Fi
+# off or joining another network cuts it, and the test waits for the Pi to
+# come back.
 #
 # The session is saved in build/out/device/; it has the names of the Wi-Fi
 # networks the Pi joined.
@@ -91,6 +93,12 @@ expect() {
 # NetworkManager's word: the radio, and the Wi-Fi network joined.
 radio() { ssh "$host" nmcli -t radio wifi 2>/dev/null; }
 joined() { ssh "$host" "nmcli -t -f ACTIVE,SSID device wifi list --rescan no | sed -n 's/^yes://p'" 2>/dev/null; }
+# Whether the network joined is joined by itself: yes or no.
+auto_join() {
+	# shellcheck disable=SC2016 # expands on the Pi
+	ssh "$host" 'nmcli -g connection.autoconnect connection show uuid "$(nmcli -t -f UUID,TYPE connection show --active |
+		sed -n "s/:802-11-wireless$//p" | head -n 1)"' 2>/dev/null
+}
 country() {
 	ssh "$host" busctl --system call org.mfruitos.System1 /org/mfruitos/System1 \
 		org.mfruitos.System1.Settings Get s wifiCountry 2>/dev/null | sed -n 's/^v s "\(.*\)"$/\1/p'
@@ -183,6 +191,30 @@ else
 	ask "Does the page show the networks in range?" "the page shows the networks in range"
 fi
 
+say "== The details of the network joined"
+if [ -z "$start_network" ]; then
+	say "SKIP: no network is joined"
+elif ! ssh "$host" dpkg --compare-versions "$version" ge 0.14; then
+	say "SKIP: mfruitos-settings $version has no details of a network: install 0.14 or later"
+else
+	start_auto_join=$(auto_join)
+	say "INFO: Auto-Join is ${start_auto_join:-unknown}"
+	ask "Tap the (i) beside $start_network. Do its details open, with Auto-Join, an IP address, a router and Forget This \
+Network?" "the (i) opens the network's details"
+	wait_for_owner "Turn Auto-Join off there."
+	if [ "$(auto_join)" = no ]; then say "PASS: NetworkManager has Auto-Join off"; else
+		say "FAIL: Auto-Join is not off in NetworkManager"
+	fi
+	if [ "$(joined)" = "$start_network" ]; then say "PASS: still joined to $start_network"; else
+		say "FAIL: no longer joined to $start_network"
+	fi
+	wait_for_owner "Turn Auto-Join on again, then tap Done."
+	if [ "$(auto_join)" = yes ]; then say "PASS: NetworkManager has Auto-Join on"; else
+		say "FAIL: Auto-Join is not on in NetworkManager"
+	fi
+	# The next step shows that the password was kept: Wi-Fi comes back by itself.
+fi
+
 say "== Wi-Fi off and on"
 if [ $over_wifi = yes ]; then
 	wait_for_owner "On the Pi: tap the Wi-Fi switch to turn Wi-Fi off, wait a few seconds, then turn it on again. \
@@ -200,6 +232,16 @@ else
 	expect "wifi: turning on" "the switch turns Wi-Fi on again"
 fi
 if [ "$(radio)" = enabled ]; then say "PASS: NetworkManager has Wi-Fi on"; else say "FAIL: Wi-Fi is not on"; fi
+if [ -n "$start_network" ]; then
+	i=0
+	while [ "$(joined)" != "$start_network" ] && [ $i -lt 10 ]; do
+		i=$((i + 1))
+		sleep 3
+	done
+	if [ "$(joined)" = "$start_network" ]; then say "PASS: $start_network was joined again by itself"; else
+		say "FAIL: $start_network was not joined again by itself"
+	fi
+fi
 
 say "== Joining a network"
 if yes_or_no "Join a network from Settings now (a phone's hotspot will do)? It cuts this SSH session if it runs over Wi-Fi."; then

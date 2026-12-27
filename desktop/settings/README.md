@@ -59,6 +59,11 @@ mfruit-settings --list             # what can be opened (no screen needed)
     (the strongest access point), sorted by name, while a spinner shows a
     scan under way. The page asks NetworkManager to scan when it opens and
     every 10 seconds while it shows.
+  - The (i) beside the network joined, or a tap on it, opens its details:
+    **Auto-Join**, whether the computer joins it by itself (NetworkManager's
+    `connection.autoconnect`; the password stays); the computer's IP
+    address, the router and the name servers (IPv4), the band and the Wi-Fi
+    radio's own address; and **Forget This Network…**.
   - A tap joins a network: one joined before at once; an open one at once;
     a secured one (WPA2 or WPA3 Personal) with its password, asked for on a
     sheet whose Join stays greyed out until the password can be right (8 to
@@ -77,7 +82,8 @@ mfruit-settings --list             # what can be opened (no screen needed)
     password by the shell's prompt. A wrong one says only an administrator can;
     when they put the prompt away, nothing changes and nothing is said.
     NetworkManager does not tell the two apart, so before a new network is
-    joined or one is forgotten Settings asks polkit itself.
+    joined, or one is forgotten or its Auto-Join changed, Settings asks
+    polkit itself.
 
 - **Bluetooth**:
   - The switch turns Bluetooth off and on (every adapter, as Control Centre
@@ -229,7 +235,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `src/logging.*` | The log category `mfruit.settings` |
 | `src/wifi.*` | `Wifi`: Wi-Fi from NetworkManager on the system bus, and `WifiNetworks`, the networks in range as a list model |
 | `src/polkitask.*` | Asks polkit whether Settings may do something, so that it knows a refusal from a password prompt that was put away |
-| `src/wifilogic.*` | What Wi-Fi decides without NetworkManager: security from an access point's flags, what is wrong with a password, signal bars, one row a name, a new connection's settings, why a join failed |
+| `src/wifilogic.*` | What Wi-Fi decides without NetworkManager: security from an access point's flags, a frequency's band, what is wrong with a password, signal bars, one row a name, a new connection's settings, why a join failed |
 | `src/bluetooth.*` | `Bluetooth`: adapters, devices, pairing and connecting, from BlueZ on the system bus, and `BluetoothDevices`, a list model |
 | `src/bluetoothagent.*` | BlueZ's pairing agent (`org.bluez.Agent1`): what BlueZ asks while a device is being paired |
 | `src/bluetoothlogic.*` | What Bluetooth decides without BlueZ: a device's name and status, pairing codes and PINs, why something failed |
@@ -256,8 +262,8 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `qml/NavigationBar.qml` | The bar with the back button and the title |
 | `qml/RootPage.qml` | The list and search |
 | `qml/DetailPage.qml` | A page's frame: its card, its settings, its sheets and alerts, the setting lit up, the swipe back |
-| `qml/WifiPage.qml` | Wi-Fi, with its password, Other Network and country sheets |
-| `qml/NetworkRow.qml` | A network in a list: checkmark, spinner, lock, signal |
+| `qml/WifiPage.qml` | Wi-Fi, with its details, password, Other Network and country sheets |
+| `qml/NetworkRow.qml` | A network in a list: checkmark, spinner, lock, signal, the (i) button |
 | `qml/BluetoothPage.qml` | Bluetooth, with its details, code and PIN sheets |
 | `qml/DeviceRow.qml` | A Bluetooth device in a list: its status, a spinner, the (i) button |
 | `qml/SoundPage.qml` | Sound: the output, the volume, the input |
@@ -275,6 +281,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `qml/AboutPage.qml` | About, with its name sheet |
 | `qml/ProgressRow.qml` | A row with a bar, or a spinner while how far it is is not known |
 | `qml/InfoRow.qml` | A row that only tells something |
+| `qml/InfoButton.qml` | The (i) at the end of a row, which opens the details |
 | `qml/NumberColumn.qml` | A number with a button above and one below it, for a date or a time |
 | `qml/EntryField.qml` | A field for a name or a password on a sheet |
 | `org.mfruitos.Settings.desktop`, `org.mfruitos.Settings.svg` | The desktop file and the icon |
@@ -316,7 +323,7 @@ cmake --build build/settings && ctest --test-dir build/settings
 
 `QT_LOGGING_RULES=mfruit.settings.debug=true` logs each page shown, each
 search with what it found, what Wi-Fi sees and does (the networks in
-range by name, the network joined, each join), what Bluetooth does (how
+range by name, the network joined, each join, Auto-Join), what Bluetooth does (how
 many devices, never a pairing code), what PackageKit found and how an
 installation ended, what the sound server says (the
 output and input in use, and how loud), what the compositor says of each

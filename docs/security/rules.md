@@ -143,10 +143,12 @@ as the update check does, is not listening.
   `build/pi-gen-stage/`) for what opens a network socket: `AF_INET` in C,
   `QTcpServer` and `QUdpSocket` in Qt, `http.server` in Python, `nc -l` in
   shell scripts, and more.
-- `tests/image/first-boot.sh` boots the image in a container and lists what
-  listens: only Raspberry Pi OS's own `avahi-daemon` (it answers for
-  `<hostname>.local`) and a DHCP client may. This runs in the **Image**
-  workflow, so it also sees what a package we depend on starts.
+- `tests/image/first-boot.sh` boots the image in a container twice and lists
+  what listens after each boot: only Raspberry Pi OS's own `avahi-daemon` (it
+  answers for `<hostname>.local`) and a DHCP client may. This runs in the
+  **Image** workflow, so it also sees what a package we depend on starts.
+  `tests/device/image-boot.sh` lists what listens on the Pi as well, since a
+  container boots a little differently from the card.
 
 ## What CI cannot see
 

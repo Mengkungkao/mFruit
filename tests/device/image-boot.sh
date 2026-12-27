@@ -11,9 +11,15 @@
 # boot service's result and marks; whether cloud-init ran and the switch that
 # turns it off after the first boot; vcgencmd get_throttled and the power check's
 # log; Ethernet and Wi-Fi with their addresses and the Wi-Fi country; boot time
-# from systemd-analyze; and used memory after a minute idle. Then it restarts
-# the Pi with sudo (type the password when asked) and waits for SSH. Watch the
-# screen: the splash and the mFruit OS login prompt should show every time.
+# from systemd-analyze; what listens on the network (avahi-daemon on 5353 and a
+# port of its own, a DHCP client on 68 or 546, and SSH on 22, which Imager
+# turned on: nothing else, docs/security/rules.md); and used memory after a
+# minute idle. At the first boot it also looks for systemd's line "Failed to
+# populate /etc with preset unit settings": the read-only root file system
+# keeps systemd from turning on every unit (tests/image/first-boot.sh). Then
+# it restarts the Pi with sudo (type the password when asked) and waits for
+# SSH. Watch the screen: the splash and the mFruit OS login prompt should show
+# every time.
 #
 # After the last boot it runs apt update and full-upgrade, and lists where
 # each mfruitos-* package came from. The summary at the end is a table for
@@ -72,10 +78,15 @@ record() {
 	wifi=$(out 'nmcli -t -f TYPE,STATE device | grep -c "^wifi:connected$"' || true)
 	boot=$(out 'systemd-analyze' | sed -n 's/^Startup finished in .* = \(.*\)$/\1/p' | head -1)
 	out 'systemd-analyze blame | head -10' >/dev/null
+	listening=$(out 'ss -Htuln | awk "{ print \$1, \$5 }" | sort -u | tr "\n" " "')
+	if [ "$n" = 1 ]; then
+		out 'journalctl --no-pager -o short-monotonic -g "preset unit settings|Detected first boot"' >/dev/null || true
+	fi
 	say "Idle for a minute before reading memory"
 	sleep 60
 	used=$(out 'free -m | awk "/^Mem:/ { print \$3 }"')
 	say "boot $n: $state, $failed failed units, startup $boot, used $used MiB, throttled $throttled, ethernet $eth, wifi $wifi"
+	say "boot $n: listening on $listening"
 	rows="$rows| $n | $boot | $used MiB | $throttled | $state, $failed failed | $eth | $wifi |
 "
 }

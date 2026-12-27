@@ -306,7 +306,10 @@ system twice with systemd in a privileged container: at the first boot
 the update timer and leaves the welcome, and the power check is skipped for
 want of `/dev/vcio`; at the second it does not run again. Raspberry Pi's own
 first boot needs the hardware and the boot partition, so it only partly runs
-there. After the second boot nothing may listen on the network but `avahi-daemon` and a DHCP client.
+there. After each boot nothing may listen on the network but `avahi-daemon` and a DHCP client.
+systemd's own first-boot step, which would turn on every unit with no preset
+against it (SSH among them), is held back in the container, as the Pi's
+read-only root file system holds it back at a real first boot.
 The **Image** workflow runs all of this after each build.
 
 `device/gallery.sh <user>@<address> [<.deb>]` runs the Gallery on a Raspberry

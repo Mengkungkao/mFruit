@@ -1,0 +1,61 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!--
+  org.mfruitos.Hardware1.Board: the computer mFruit OS runs on.
+
+  Service: org.mfruitos.Hardware1 on the session bus (mfruitos-hardware), at
+  the object /org/mfruitos/Hardware1. This file is the interface:
+  mfruitos-hardware is built from it and serves exactly what it says.
+
+  What it knows about a board comes from the board's folder in
+  hardware/profiles/, installed in /usr/share/mfruitos/hardware/profiles/. On
+  a board without one, Profile is "", GetHeader answers an empty list, and
+  GetInterfaces leaves out the buses.
+-->
+<node>
+  <interface name="org.mfruitos.Hardware1.Board">
+    <!-- The board's name, as the firmware gives it: "Raspberry Pi 4 Model B
+         Rev 1.5". "" when it gives none, as on a PC. -->
+    <property name="Model" type="s" access="read">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+    </property>
+    <!-- The folder of its profile, "raspberry-pi-4", or "". -->
+    <property name="Profile" type="s" access="read">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+    </property>
+    <!-- Its memory in bytes, rounded up to the size that is sold: 4 GiB
+         where the kernel has 3.7. -->
+    <property name="Memory" type="t" access="read">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+    </property>
+
+    <!--
+      GetHeader: the pins of the 40-pin header, in order. Each is:
+        pin        u   its number on the header, from 1
+        name       s   "GPIO2", "3V3", "5V" or "GND"
+        gpio       i   its GPIO number, as in GPIO Zero; -1 for power and
+                       ground
+        functions  as  what else it is: ["SDA"]
+    -->
+    <method name="GetHeader">
+      <arg name="pins" type="aa{sv}" direction="out"/>
+    </method>
+
+    <!--
+      GetInterfaces: what can be used now, by name:
+        i2c, spi, serial   the buses on the header
+          on       b   whether the kernel has it
+          devices  as  its device nodes that are there: ["/dev/i2c-1"]
+        camera             whether the firmware looks for a camera at boot
+          on       b
+
+      Settings (org.mfruitos.System1.Settings on the system bus) turns them
+      on and off; one that is changed there but waits for a restart is here
+      as it still is. Only camera is as it was set, because nothing else
+      tells. camera is left out when mfruitos-system does not answer.
+    -->
+    <method name="GetInterfaces">
+      <arg name="interfaces" type="a{sa{sv}}" direction="out"/>
+    </method>
+  </interface>
+</node>

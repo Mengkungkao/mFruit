@@ -1,4 +1,4 @@
-// The password box in a window like any other, as large as the box: where
+// The password box in a window like any other, with room for all of it: where
 // PasswordOverlay cannot be, in another desktop or off screen.
 import QtQuick
 
@@ -8,8 +8,8 @@ Window {
     required property var request
 
     title: "Administrator Password"
-    width: view.implicitWidth
-    height: view.implicitHeight
+    width: 420
+    height: 440
     onClosing: view.cancel()
 
     PasswordView {

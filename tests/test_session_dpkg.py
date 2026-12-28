@@ -2879,6 +2879,7 @@ def test_pi_apps_password_window_is_over_the_desktop(session, shell, again):
                 time.sleep(1.5)
                 wide, tall, _ = grim(runtime, display, OUT / f"pi-apps-password-{name}.png")
                 x, y, width, height, across, down = prompt_box(log_path, 0)
+                assert "failed to load" not in log_path.read_text(errors="replace"), log_path.read_text()[-4000:]
                 # As wide as the screen, and as high but for the status bar.
                 assert across == wide and tall - 100 < down <= tall, (across, down, wide, tall)
                 assert width >= 300 and height >= 200, (width, height)

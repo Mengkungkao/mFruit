@@ -60,7 +60,12 @@ saves the pictures in `build/out/pkgtest/gallery/`.
 protocol on a socket: the people listed, a wrong password and then the right
 one, the last person first, PAM's messages, no one to list, and greetd not
 there. It needs the module `MFruit.Greeter`, built (`$MFRUITOS_GREETER_IMPORT`
-names the build's `qml/` folder) or installed; otherwise it skips.
+names the build's `qml/` folder) or installed; otherwise it skips. In the
+session test it also runs the installed PAM files, as root, through
+`pam_probe.py`, which calls libpam as greetd does: a login and the login
+screen go as with greetd's own files but without running the login message
+(`/etc/update-motd.d`), a wrong password or `/run/nologin` stops a login,
+and the login screen's file lets nobody but `_greetd` through.
 
 `test_session.py` checks labwc's mFruit OS configuration, the systemd user
 units of the session and the shell, `mfruitos-session` with a stand-in labwc,

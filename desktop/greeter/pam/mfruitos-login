@@ -1,0 +1,33 @@
+#%PAM-1.0
+# mFruit OS: PAM for logging in at the mFruit OS login screen, with a password
+# or automatically. /etc/greetd/mfruitos.toml names it (general.service).
+#
+# It is LightDM's /etc/pam.d/lightdm, the login of Raspberry Pi OS's desktop.
+# greetd's own /etc/pam.d/greetd includes /etc/pam.d/login, whose pam_motd
+# runs /etc/update-motd.d at every login. On a desktop nobody sees that
+# message, and it would use up mfruitos-firstboot's one-time welcome before
+# anyone logged in on a console or with SSH, where it shows.
+
+# No logins while /run/nologin or /etc/nologin is there: while the system
+# starts up or shuts down.
+auth      requisite pam_nologin.so
+
+# The environment from /etc/environment, and the language.
+session   required  pam_env.so readenv=1
+session   required  pam_env.so readenv=1 envfile=/etc/default/locale
+
+@include common-auth
+-auth     optional  pam_gnome_keyring.so
+
+@include common-account
+
+# SELinux, where there is one, first and last.
+session   [success=ok ignore=ignore module_unknown=ignore default=bad] pam_selinux.so close
+session   required  pam_limits.so
+session   required  pam_loginuid.so
+@include common-session
+session   [success=ok ignore=ignore module_unknown=ignore default=bad] pam_selinux.so open
+
+-session  optional  pam_gnome_keyring.so auto_start
+
+@include common-password

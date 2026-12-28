@@ -1,3 +1,15 @@
+mfruitos-greeter (0.7) trixie; urgency=medium
+
+  * greetd logs people in, and starts the login screen, through PAM files of
+    its own, /etc/pam.d/mfruitos-login and /etc/pam.d/mfruitos-greeter, made
+    from LightDM's. greetd's own include /etc/pam.d/login, whose pam_motd
+    ran the login message at the login screen, where nobody sees it, so
+    mfruitos-firstboot's one-time welcome was gone before anyone logged in
+    on a console or with SSH. The login screen's file lets only greetd's own
+    user through, where LightDM's lets anyone.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Mon, 28 Dec 2026 17:15:00 +1100
+
 mfruitos-greeter (0.6) trixie; urgency=medium
 
   * Automatic login: greetd is started through start-greetd, which has it log

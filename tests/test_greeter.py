@@ -9,10 +9,12 @@ package. Without it, or without the qml tool, they are skipped. `make
 pkgtest` runs them against the installed package.
 """
 
+import json
 import os
 import pty
 import socket
 import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
@@ -214,12 +216,141 @@ def test_greetd_runs_the_greeter_as_its_own_user():
     assert config["default_session"] == {
         "command": "/usr/libexec/mfruitos-greeter/greeter-session",
         "user": "_greetd",
+        "service": "mfruitos-greeter",
     }
+    assert config["general"] == {"service": "mfruitos-login"}
     # VT 1, the boot splash's, in place of the text login on tty1.
     assert config["terminal"]["vt"] == 1
     dropin = (GREETER / "greetd" / "greetd.service.d" / "mfruitos-greeter.conf").read_text()
     assert "[Service]\nExecStart=\nExecStart=/usr/libexec/mfruitos-greeter/start-greetd\n" in dropin
     assert "[Unit]\nConflicts=getty@tty1.service\nAfter=getty@tty1.service\n" in dropin
+
+
+PAM = GREETER / "pam"
+PAM_PROBE = REPO / "tests" / "pam_probe.py"
+
+
+def pam_rules(name):
+    """The rules of one of the package's PAM files, split into words."""
+    text = (PAM / name).read_text()
+    assert text.startswith("#%PAM-1.0\n"), name
+    return [line.split() for line in text.splitlines() if line.strip() and not line.startswith("#")]
+
+
+def test_greetd_logs_in_through_pam_files_without_the_login_message():
+    config = tomllib.loads((GREETER / "greetd" / "mfruitos.toml").read_text())
+    assert config["general"]["service"] == "mfruitos-login"
+    assert config["default_session"]["service"] == "mfruitos-greeter"
+    install = (REPO / "packages" / "mfruitos-greeter" / "debian" / "install").read_text().splitlines()
+    for name in ("mfruitos-login", "mfruitos-greeter"):
+        assert f"greeter/pam/{name} etc/pam.d/" in install
+        rules = pam_rules(name)
+        modules = {word for rule in rules for word in rule if word.endswith(".so")}
+        includes = {rule[1] for rule in rules if rule[0] == "@include"}
+        # pam_motd runs /etc/update-motd.d, which shows the welcome after
+        # the first boot once and then forgets it. Debian's common files do
+        # not run it; /etc/pam.d/login, which greetd's own files include,
+        # does.
+        assert "pam_motd.so" not in modules, name
+        assert includes <= {"common-auth", "common-account", "common-session", "common-password"}, name
+
+    # People log in as at Raspberry Pi OS's desktop (LightDM): not while the
+    # system starts or shuts down, and with their password.
+    login = pam_rules("mfruitos-login")
+    assert login[0] == ["auth", "requisite", "pam_nologin.so"]
+    assert ["@include", "common-auth"] in login and ["@include", "common-account"] in login
+    assert ["session", "required", "pam_loginuid.so"] in login
+    assert not any("pam_permit.so" in rule or "pam_succeed_if.so" in rule for rule in login)
+
+    # The login screen gets credentials and a session, as greetd asks for
+    # both, and nobody but greetd's own user gets through with it.
+    greeter = pam_rules("mfruitos-greeter")
+    assert [rule for rule in greeter if rule[0].lstrip("-") == "auth"] == [
+        ["auth", "required", "pam_succeed_if.so", "quiet", "user", "=", "_greetd"],
+        ["auth", "required", "pam_permit.so"],
+    ]
+    assert [rule for rule in greeter if rule[0] == "password"] == [["password", "required", "pam_deny.so"]]
+    assert ["@include", "common-session"] in greeter
+
+
+PAM_USER = "mfruitos-pamtest"
+PAM_PASSWORD = "Correct horse 7"
+MOTD_PROBE = Path("/etc/update-motd.d/99-mfruitos-pam-probe")
+MOTD_RAN = Path("/run/mfruitos-pam-probe")
+
+
+@pytest.fixture
+def system_pam():
+    """The installed package's PAM files, with a person to log in and a part
+    of the login message that leaves a mark when it runs. Only as root in the
+    session test (tests/session/run.sh), which installs the package on
+    Raspberry Pi OS Lite: it changes the system."""
+    if not os.environ.get("MFRUITOS_SESSION_TEST") or os.geteuid() != 0:
+        pytest.skip("changes the system: the session test runs it as root (MFRUITOS_SESSION_TEST=1)")
+    if not Path("/etc/pam.d/mfruitos-login").exists():
+        pytest.skip("needs the mfruitos-greeter package installed")
+    subprocess.run(["useradd", "--create-home", "--shell", "/bin/bash", PAM_USER], check=True)
+    subprocess.run(["chpasswd"], input=f"{PAM_USER}:{PAM_PASSWORD}\n", text=True, check=True)
+    MOTD_PROBE.write_text(f"#!/bin/sh\ntouch {MOTD_RAN}\n")
+    MOTD_PROBE.chmod(0o755)
+    # A container has no systemd to take away the mark that the system is
+    # still starting up.
+    nologin = {path: path.read_bytes() for path in (Path("/run/nologin"), Path("/etc/nologin")) if path.exists()}
+    for path in nologin:
+        path.unlink()
+    try:
+        yield
+    finally:
+        MOTD_PROBE.unlink(missing_ok=True)
+        MOTD_RAN.unlink(missing_ok=True)
+        Path("/run/nologin").unlink(missing_ok=True)
+        for path, data in nologin.items():
+            path.write_bytes(data)
+        subprocess.run(["userdel", "--remove", PAM_USER], check=False)
+
+
+def run_pam(service, user, *steps, password=PAM_PASSWORD):
+    """What each PAM step returned for service and user, and whether the
+    login message ran."""
+    MOTD_RAN.unlink(missing_ok=True)
+    result = subprocess.run([sys.executable, str(PAM_PROBE), service, user, *steps], capture_output=True, text=True,
+                            env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "MFRUITOS_PAM_PASSWORD": password},
+                            check=True, timeout=60)
+    return json.loads(result.stdout), MOTD_RAN.exists()
+
+
+def test_logins_and_the_login_screen_leave_the_login_message_alone(system_pam):
+    # greetd's own PAM files run it, at each start of the login screen and
+    # each login: that is what used up the welcome.
+    assert run_pam("greetd-greeter", "_greetd", "account", "open_session")[1]
+    theirs, ran = run_pam("greetd", PAM_USER, "authenticate", "account", "open_session")
+    assert ran
+
+    # Ours do not, and otherwise go as greetd's own did.
+    ours, ran = run_pam("mfruitos-login", PAM_USER, "authenticate", "account", "open_session")
+    assert not ran
+    assert ours == theirs
+    assert ours["authenticate"] == "Success" and ours["account"] == "Success"
+    greeter, ran = run_pam("mfruitos-greeter", "_greetd", "account", "open_session")
+    assert not ran
+    assert greeter == {"account": "Success", "open_session": "Success"}
+
+
+def test_logins_need_the_password_and_a_running_system(system_pam):
+    assert run_pam("mfruitos-login", PAM_USER, "authenticate", password="wrong")[0] != {"authenticate": "Success"}
+    assert run_pam("mfruitos-login", "nobody-here", "authenticate")[0] != {"authenticate": "Success"}
+    # systemd puts /run/nologin there while the system starts and shuts down.
+    Path("/run/nologin").write_text("Shutting down\n")
+    try:
+        assert run_pam("mfruitos-login", PAM_USER, "authenticate")[0] != {"authenticate": "Success"}
+    finally:
+        Path("/run/nologin").unlink()
+    assert run_pam("mfruitos-login", PAM_USER, "authenticate")[0] == {"authenticate": "Success"}
+    # The login screen's file lets nobody else through, with or without a
+    # password: only greetd's own user, which has neither password nor shell.
+    for user in (PAM_USER, "root", "nobody-here"):
+        assert run_pam("mfruitos-greeter", user, "authenticate")[0] != {"authenticate": "Success"}, user
+    assert run_pam("mfruitos-greeter", "_greetd", "authenticate")[0] == {"authenticate": "Success"}
 
 
 LOGINS = """\
@@ -274,7 +405,9 @@ def test_greetd_shows_the_login_screen_unless_someone_logs_in_automatically(tmp_
     assert path != tmp_path / "mfruitos.toml"
     assert config["initial_session"] == {"command": "mfruitos-session", "user": "ann"}
     assert config["default_session"] == {"command": "/usr/libexec/mfruitos-greeter/greeter-session",
-                                         "user": "_greetd"}
+                                         "user": "_greetd", "service": "mfruitos-greeter"}
+    # greetd 0.10 opens the automatic login with general.service.
+    assert config["general"] == {"service": "mfruitos-login"}
     assert config["terminal"]["vt"] == 1
     # Only root reads and changes it, as the file it comes from.
     assert (path.stat().st_mode & 0o022) == 0

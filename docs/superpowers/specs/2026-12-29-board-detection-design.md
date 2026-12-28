@@ -27,9 +27,9 @@ Done when: plugging in an ESP32 shows a desktop notification naming the port.
   are on, and the USB serial devices, as they come and go.
 
 What is there already when the session starts is not announced. Nor is a
-device that comes back within ten seconds on the same port: an ESP32 with its
-own USB leaves and returns each time it restarts, and each time it is
-flashed. A device plugged in later takes the place of its old notification.
+device that comes back within three seconds on the same port: an ESP32 with its
+own USB leaves and returns when it restarts. Longer, and someone who pulls the
+plug and puts it back would see nothing. A device plugged in later takes the place of its old notification.
 
 A board with two serial ports gets one notification with both. If the person
 may not use the port, the notification names the group they are not in.

@@ -1,7 +1,9 @@
 #include "service.h"
 
+#include "announce.h"
 #include "board.h"
 #include "resources.h"
+#include "serial.h"
 
 #include <string.h>
 
@@ -12,13 +14,15 @@
 #define SYSTEM_SETTINGS "org.mfruitos.System1.Settings"
 #define SYSTEM_TIMEOUT_MS 10000
 
-static const char *const INTERFACES[] = { HARDWARE_BOARD };
+static const char *const INTERFACES[] = { HARDWARE_BOARD, HARDWARE_SERIAL };
 
 struct HardwareService {
   GDBusConnection *bus;
   GDBusInterfaceInfo *infos[G_N_ELEMENTS (INTERFACES)];
   guint registrations[G_N_ELEMENTS (INTERFACES)];
   HardwareBoard *board;
+  HardwareSerial *serial;
+  HardwareAnnouncer *announcer;
 };
 
 /* The board -------------------------------------------------------------------- */
@@ -144,6 +148,79 @@ get_interfaces (HardwareService *service, GVariant *parameters, GDBusMethodInvoc
   g_bus_get (G_BUS_TYPE_SYSTEM, NULL, system_bus_there, request);
 }
 
+/* USB serial devices ----------------------------------------------------------- */
+
+static GVariant *
+describe (const HardwarePort *port)
+{
+  const struct { const char *key; const char *value; } TEXTS[] = {
+    { "port", port->port },
+    { "name", port->name },
+    { "manufacturer", port->manufacturer },
+    { "product", port->product },
+    { "serialNumber", port->serial_number },
+    { "vendorId", port->vendor_id },
+    { "productId", port->product_id },
+    { "link", port->link },
+  };
+  GVariantBuilder device;
+  g_variant_builder_init (&device, G_VARIANT_TYPE_VARDICT);
+  for (guint i = 0; i < G_N_ELEMENTS (TEXTS); i++)
+    g_variant_builder_add (&device, "{sv}", TEXTS[i].key, g_variant_new_string (TEXTS[i].value));
+  g_variant_builder_add (&device, "{sv}", "usable", g_variant_new_boolean (port->usable));
+  return g_variant_builder_end (&device);
+}
+
+static GVariant *
+devices_property (HardwareService *service)
+{
+  g_autoptr (GPtrArray) ports = hardware_serial_ports (service->serial);
+  GVariantBuilder devices;
+  g_variant_builder_init (&devices, G_VARIANT_TYPE ("aa{sv}"));
+  for (guint i = 0; i < ports->len; i++)
+    g_variant_builder_add_value (&devices, describe (g_ptr_array_index (ports, i)));
+  return g_variant_builder_end (&devices);
+}
+
+static void
+emit (HardwareService *service, const char *interface, const char *signal, GVariant *parameters)
+{
+  g_autoptr (GError) error = NULL;
+  if (!g_dbus_connection_emit_signal (service->bus, NULL, HARDWARE_OBJECT_PATH, interface, signal, parameters,
+                                      &error))
+    g_warning ("cannot send %s.%s: %s", interface, signal, error->message);
+}
+
+static void
+emit_devices (HardwareService *service)
+{
+  GVariantBuilder changed;
+  g_variant_builder_init (&changed, G_VARIANT_TYPE_VARDICT);
+  g_variant_builder_add (&changed, "{sv}", "Devices", devices_property (service));
+  emit (service, "org.freedesktop.DBus.Properties", "PropertiesChanged",
+        g_variant_new ("(sa{sv}as)", HARDWARE_SERIAL, &changed, NULL));
+}
+
+static void
+port_added (const HardwarePort *port, gpointer data)
+{
+  HardwareService *service = data;
+  g_info ("%s: %s (%s:%s)", port->port, port->name, port->vendor_id, port->product_id);
+  emit (service, HARDWARE_SERIAL, "DeviceAdded", g_variant_new ("(@a{sv})", describe (port)));
+  emit_devices (service);
+  hardware_announcer_plugged (service->announcer, port);
+}
+
+static void
+port_removed (const HardwarePort *port, gpointer data)
+{
+  HardwareService *service = data;
+  g_info ("%s: gone", port->port);
+  emit (service, HARDWARE_SERIAL, "DeviceRemoved", g_variant_new ("(s)", port->port));
+  emit_devices (service);
+  hardware_announcer_unplugged (service->announcer, port);
+}
+
 /* D-Bus ------------------------------------------------------------------------ */
 
 static const struct {
@@ -163,6 +240,7 @@ static const struct {
   { HARDWARE_BOARD, "Model", model_property },
   { HARDWARE_BOARD, "Profile", profile_property },
   { HARDWARE_BOARD, "Memory", memory_property },
+  { HARDWARE_SERIAL, "Devices", devices_property },
 };
 
 /* Whether the handlers are exactly the methods and properties of the
@@ -246,7 +324,8 @@ static const GDBusInterfaceVTable VTABLE = { method_call, get_property, NULL, { 
 /* The service ------------------------------------------------------------------ */
 
 HardwareService *
-hardware_service_new (GDBusConnection *bus, const char *root, const char *data, GError **error)
+hardware_service_new (GDBusConnection *bus, const char *root, const char *data, guint return_ms,
+                      GError **error)
 {
   g_autoptr (HardwareService) service = g_new0 (HardwareService, 1);
   service->bus = g_object_ref (bus);
@@ -256,6 +335,12 @@ hardware_service_new (GDBusConnection *bus, const char *root, const char *data, 
   if (!check_handlers (service, error))
     return NULL;
   service->board = hardware_board_new (root, data);
+  g_autofree char *icon = g_build_filename (data, "board.svg", NULL);
+  service->announcer = hardware_announcer_new (bus, icon, return_ms);
+  service->serial = hardware_serial_new (data, port_added, port_removed, service);
+  g_autoptr (GPtrArray) there = hardware_serial_ports (service->serial);
+  for (guint i = 0; i < there->len; i++)
+    hardware_announcer_there (service->announcer, g_ptr_array_index (there, i));
   for (guint i = 0; i < G_N_ELEMENTS (INTERFACES); i++)
     {
       service->registrations[i] = g_dbus_connection_register_object (bus, HARDWARE_OBJECT_PATH, service->infos[i],
@@ -275,6 +360,8 @@ hardware_service_free (HardwareService *service)
         g_dbus_connection_unregister_object (service->bus, service->registrations[i]);
       g_clear_pointer (&service->infos[i], g_dbus_interface_info_unref);
     }
+  g_clear_pointer (&service->serial, hardware_serial_free);
+  g_clear_pointer (&service->announcer, hardware_announcer_free);
   g_clear_pointer (&service->board, hardware_board_free);
   g_object_unref (service->bus);
   g_free (service);
@@ -284,6 +371,7 @@ char *
 hardware_service_summary (HardwareService *service)
 {
   const HardwareBoard *board = service->board;
-  return g_strdup_printf ("%s, %s", *board->model != '\0' ? board->model : "a board with no name",
-                          *board->profile != '\0' ? board->profile : "no profile for it");
+  g_autoptr (GPtrArray) ports = hardware_serial_ports (service->serial);
+  return g_strdup_printf ("%s, %s, %u USB serial ports", *board->model != '\0' ? board->model : "a board with no name",
+                          *board->profile != '\0' ? board->profile : "no profile for it", ports->len);
 }

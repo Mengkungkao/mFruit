@@ -4,5 +4,6 @@
 <gresources>
   <gresource prefix="/org/mfruitos/hardware">
     <file>org.mfruitos.Hardware1.Board.xml</file>
+    <file>org.mfruitos.Hardware1.Serial.xml</file>
   </gresource>
 </gresources>

@@ -6,6 +6,7 @@ project(mfruitos-hardware VERSION 0.1 LANGUAGES C)
 include(GNUInstallDirs)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0>=2.80 gio-unix-2.0)
+pkg_check_modules(GUDEV REQUIRED IMPORTED_TARGET gudev-1.0)
 pkg_get_variable(GLIB_COMPILE_RESOURCES gio-2.0 glib_compile_resources)
 if(NOT GLIB_COMPILE_RESOURCES)
     find_program(GLIB_COMPILE_RESOURCES glib-compile-resources REQUIRED)
@@ -22,7 +23,7 @@ set(DBUS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../dbus" CACHE PATH "The folder of the
 set(FACTS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../hardware" CACHE PATH "The folder of the facts about boards")
 set(FACTS_INSTALL_DIR "${CMAKE_INSTALL_DATADIR}/mfruitos/hardware")
 
-set(INTERFACES "${DBUS_DIR}/org.mfruitos.Hardware1.Board.xml")
+set(INTERFACES "${DBUS_DIR}/org.mfruitos.Hardware1.Board.xml" "${DBUS_DIR}/org.mfruitos.Hardware1.Serial.xml")
 add_custom_command(
     OUTPUT resources.c resources.h
     COMMAND ${GLIB_COMPILE_RESOURCES} --sourcedir=${DBUS_DIR} --c-name=hardware --generate-source
@@ -33,11 +34,13 @@ add_custom_command(
     COMMENT "Compiling the D-Bus interface files in")
 
 add_library(hardware STATIC
+    src/announce.c src/announce.h
     src/board.c src/board.h
+    src/serial.c src/serial.h
     src/service.c src/service.h
     ${CMAKE_CURRENT_BINARY_DIR}/resources.c ${CMAKE_CURRENT_BINARY_DIR}/resources.h)
 target_include_directories(hardware PUBLIC src ${CMAKE_CURRENT_BINARY_DIR})
-target_link_libraries(hardware PUBLIC PkgConfig::GIO)
+target_link_libraries(hardware PUBLIC PkgConfig::GIO PkgConfig::GUDEV)
 target_compile_definitions(hardware PUBLIC G_LOG_DOMAIN="mfruitos-hardware"
     GLIB_VERSION_MIN_REQUIRED=GLIB_VERSION_2_80 GLIB_VERSION_MAX_ALLOWED=GLIB_VERSION_2_80)
 target_compile_options(hardware PUBLIC -Wall -Wextra -Wno-unused-parameter -Wshadow -Wstrict-prototypes)
@@ -52,11 +55,12 @@ install(FILES ${INTERFACES} DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/interfac
 install(FILES org.mfruitos.Hardware1.service DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/services)
 install(FILES mfruitos-hardware.service DESTINATION lib/systemd/user)
 install(DIRECTORY ${FACTS_DIR}/profiles DESTINATION ${FACTS_INSTALL_DIR} FILES_MATCHING PATTERN "board.conf")
+install(FILES ${FACTS_DIR}/usb-serial.conf ${FACTS_DIR}/board.svg DESTINATION ${FACTS_INSTALL_DIR})
 
 option(BUILD_TESTING "Build the unit tests" ON)
 if(BUILD_TESTING)
     enable_testing()
-    foreach(name board)
+    foreach(name board serial)
         add_executable(test-${name} tests/test-${name}.c)
         target_link_libraries(test-${name} PRIVATE hardware)
         add_test(NAME ${name} COMMAND test-${name})

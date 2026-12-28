@@ -58,6 +58,9 @@ write_log (GLogLevelFlags level, const GLogField *fields, gsize n_fields, gpoint
   return G_LOG_WRITER_HANDLED;
 }
 
+/* An ESP32 with its own USB is gone for about a second when it restarts. */
+#define RETURN_MS 3000
+
 typedef struct {
   GMainLoop *loop;
   HardwareService *service;
@@ -121,12 +124,14 @@ main (int argc, char **argv)
   g_log_set_writer_func (write_log, NULL, NULL);
 
   g_autoptr (GDBusConnection) bus = g_bus_get_sync (G_BUS_TYPE_SESSION, NULL, &error);
-  /* For tests: a computer made of files. */
+  /* For tests: a computer made of files, and shorter waits. */
   const char *root = g_getenv ("MFRUITOS_HARDWARE_ROOT"), *facts = g_getenv ("MFRUITOS_HARDWARE_DATA");
+  const char *wait = g_getenv ("MFRUITOS_HARDWARE_RETURN_MS");
+  const guint return_ms = wait != NULL ? (guint) g_ascii_strtoull (wait, NULL, 10) : RETURN_MS;
   State state = { 0 };
   if (bus != NULL)
     state.service = hardware_service_new (bus, root != NULL ? root : "", facts != NULL ? facts : HARDWARE_FACTS,
-                                          &error);
+                                          return_ms, &error);
   if (state.service == NULL)
     {
       g_printerr ("mfruitos-hardware: %s\n", error->message);

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The picture in the notification for a board that was plugged in: a chip on
+     a circuit board. An original drawing for mFruit OS. The shell cuts it to
+     its icons' shape, so it fills the square. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="board" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3fcf8e"/>
+      <stop offset="1" stop-color="#128a5b"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" fill="url(#board)"/>
+  <g fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round">
+    <path d="M25 11v9M32 11v9M39 11v9M25 44v9M32 44v9M39 44v9"/>
+    <path d="M11 25h9M11 32h9M11 39h9M44 25h9M44 32h9M44 39h9"/>
+  </g>
+  <rect x="19" y="19" width="26" height="26" rx="5" fill="#ffffff"/>
+  <circle cx="26" cy="26" r="2.2" fill="#128a5b"/>
+</svg>

@@ -163,7 +163,8 @@ def test_shell_files():
                  "/etc/xdg/mfruitos/home.json",
                  *(f"/usr/share/mfruitos-shell/{name}.qml"
                    for name in ("Main", "ShellWindow", "Background", "Wallpaper", "HomeLabel", "StatusBar", "Dock",
-                                "DockFront", "HomeScreen", "HomeCell", "FolderIcon", "FolderView", "Search",
+                                "DockFront", "HomeScreen", "HomeCell", "FolderIcon", "FolderView", "HomeFolder",
+                                "Search",
                                 "SearchPanel", "PasswordPrompt", "PasswordPanel")),
                  "/usr/share/mfruitos-shell/sizes.js",
                  "/usr/share/mfruitos-shell/terminal-light.xresources",
@@ -560,8 +561,8 @@ def check_surfaces(log):
         assert f"mfruit-shell: {part} on HEADLESS-1" in log, part
     # It is on the session bus, for the Super key and the others, and it is
     # the session's notification server. The switcher, Control Centre,
-    # Notification Centre, the banners and the password prompt make no
-    # surface until they show.
+    # Notification Centre, the banners, an open folder and the password
+    # prompt make no surface until they show.
     assert "search: on the session bus as \"org.mfruitos.Shell\"" in log, log[-4000:]
     assert "notifications: on the session bus as \"org.freedesktop.Notifications\"" in log, log[-4000:]
 
@@ -776,6 +777,115 @@ def test_dock_stays_under_windows(session, shell, app):
     press(session, "m")
     wait_in_log(log_path, start, "mfruit-shell: dock hidden on HEADLESS-1")
     time.sleep(1)
+
+
+def home_page(layout):
+    """What is on the first page of a layout that home_layouts gives, in
+    order: each app's name, or a folder's with its apps in braces."""
+    items, item, inside = [], "", 0
+    for c in layout[1:]:
+        if c in ",]" and not inside:
+            items.append(item.strip())
+            item = ""
+            if c == "]":
+                break
+            continue
+        inside += (c == "{") - (c == "}")
+        item += c
+    return items
+
+
+def folder_icon(log_path):
+    """The middle of the first folder's icon on the home screen, and its
+    name."""
+    log = log_path.read_text(errors="replace")
+    page = home_page(home_layouts(log)[-1])
+    slot = next(i for i, item in enumerate(page) if item.endswith("}"))
+    grids = re.findall(r"home: grid (\d+)x(\d+) at (\d+),(\d+), cells ([\d.]+)x([\d.]+), icons (\d+)", log)
+    columns, _, left, top, across, down, icon = map(float, grids[-1])
+    x = left + (slot % columns + 0.5) * across
+    y = top + slot // columns * down + 4 + icon / 2
+    return round(x), round(y), page[slot].split("{")[0]
+
+
+def test_an_open_folder_is_in_front_of_the_windows(session, shell, app):
+    """A folder on the home screen opens over the apps' windows, on a surface
+    of its own under the status bar, over the dimmed screen. It has the
+    keyboard until it closes: with Escape, a click beside it, or something
+    else that opens. Then the surface goes, and the app has the keyboard."""
+    entry, runtime, display = session
+    _, log_path = shell
+    app_log = app[1]
+    size = lambda path=log_path: len(path.read_text(errors="replace"))  # noqa: E731
+
+    def app_in_front():
+        done = as_person(entry, runtime, display, "wlrctl", "toplevel", "focus", "app_id:org.qt-project.qml")
+        assert done.returncode == 0, done.stderr
+
+    def open_folder():
+        """Every window out of the way, so that the icon can be clicked."""
+        start = size()
+        press_after_pointer(session, "-M", "logo", "-k", "d", "-m", "logo")
+        wait_in_log(log_path, start, "mfruit-shell: dock at rest on HEADLESS-1")
+        x, y, name = folder_icon(log_path)
+        start = size()
+        click_at(session, x, y)
+        log = wait_in_log(log_path, start, "folder: shown in")
+        assert f"folder: open {name}\n" in log, (name, log[-3000:])
+        return start
+
+    try:
+        start = open_folder()
+        log = since(log_path, start)
+        assert LAYER_SURFACE.findall(log) == [("2", "mfruit-shell-folder")], log[-4000:]
+        assert layer_requests(log, "set_anchor")["mfruit-shell-folder"] == 15
+        assert layer_requests(log, "set_exclusive_zone").get("mfruit-shell-folder", 0) == 0
+        assert layer_requests(log, "set_keyboard_interactivity")["mfruit-shell-folder"] == 1
+        # A window that comes now, over the whole screen, is under it.
+        app_in_front()
+        wait_in_log(log_path, start, "mfruit-shell: dock hidden on HEADLESS-1")
+        time.sleep(1.5)
+        width, height, rows = grim(runtime, display, OUT / "folder-over-app.png")
+        bar = zones(log_path)["mfruit-shell-status-bar"]
+        x, y, wide, tall, across, down = map(int, re.findall(
+            r"folder: card at (\d+),(\d+) (\d+)x(\d+) in (\d+)x(\d+)", since(log_path, start))[-1])
+        assert (across, down) == (width, height - bar)
+        dimmed = rows[height // 2][8]
+        assert not close_to(dimmed, WINDOW_PROBE_COLOUR, 8), "the app is not dimmed"
+        assert dimmed[2] > dimmed[0], ("the app is not there", dimmed)
+        for at in ((x + 6, bar + y + tall // 2), (x + wide - 6, bar + y + tall // 2)):
+            assert not close_to(rows[at[1]][at[0]], dimmed, 24), ("no card over the app", at)
+        # Escape: it fades away, its surface goes, and the app is as it was,
+        # with the keyboard.
+        start = size()
+        press_after_pointer(session, "-k", "Escape")
+        log = wait_in_log(log_path, start, "folder: gone")
+        assert "folder: closed" in log
+        width, height, rows = grim(runtime, display, OUT / "folder-closed.png")
+        assert close_to(rows[height // 2][width // 2], WINDOW_PROBE_COLOUR, 8), rows[height // 2][width // 2]
+        start = size(app_log)
+        press(session, "x")
+        wait_in_log(app_log, start, "probe: key x")
+
+        # A click beside the card.
+        open_folder()
+        time.sleep(0.5)
+        start = size()
+        click_at(session, 8, height // 2)
+        wait_in_log(log_path, start, "folder: gone")
+
+        # Something else that opens takes its place.
+        app_in_front()
+        open_folder()
+        start = size()
+        press_after_pointer(session, "-M", "logo", "-k", "s", "-m", "logo")
+        log = wait_in_log(log_path, start, "folder: gone")
+        assert "control centre: open" in log, log[-3000:]
+        close_control_centre(session, log_path, start)
+        assert QML_ERROR.findall(log_path.read_text(errors="replace")) == []
+    finally:
+        app_in_front()
+        time.sleep(1)
 
 
 def test_dock_shows_the_app_running(shell, app):

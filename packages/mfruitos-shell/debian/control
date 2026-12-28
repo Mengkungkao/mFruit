@@ -5,6 +5,7 @@ Maintainer: Mengkungkao <mengkungkao@gmail.com>
 Build-Depends: debhelper-compat (= 13),
                cmake,
                gsettings-desktop-schemas,
+               libasound2-dev,
                libglib2.0-dev,
                libpolkit-agent-1-dev,
                libpulse-dev,

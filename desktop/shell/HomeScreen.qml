@@ -26,9 +26,16 @@ Item {
     readonly property int currentPage: pager.page
     // The folder that is open, by key, or "".
     readonly property string openFolder: folderView.folderKey
-    // An open folder's name can be changed: the window takes the keyboard
-    // when clicked meanwhile.
-    readonly property bool wantsKeyboard: openFolder !== ""
+    // For the tests: where the icons are.
+    readonly property string place: "grid " + columns + "x" + rows + " at " + gridLeft + "," + gridTop + ", cells "
+                                    + stepX.toFixed(1) + "x" + stepY.toFixed(1) + ", icons " + iconSize
+    // Where an open folder shows: in a window in front of the apps
+    // (HomeFolder), which may take a moment to come (folderReady), or
+    // without one over the home screen.
+    property Item folderLayer: null
+    property bool folderReady: true
+    // Whether a folder is open, or still fading away.
+    readonly property bool folderShown: folderView.shown
 
     // The icon being dragged, and where the pointer is, in home's
     // coordinates.
@@ -124,6 +131,14 @@ Item {
                 launched(cell.desktopId);
             }
         }
+    }
+
+    function sayPlace() {
+        console.debug(log, "home: " + place);
+    }
+
+    function closeFolder() {
+        folderView.close();
     }
 
     function startDrag(cell: HomeCell, grab: point, at: point) {
@@ -259,6 +274,7 @@ Item {
         console.debug(log, "home: " + (editing ? "arranging" : "done arranging"));
     }
     onWidthChanged: goTo(pager.page, false)
+    onPlaceChanged: Qt.callLater(sayPlace)
 
     Flickable {
         id: pager
@@ -475,7 +491,9 @@ Item {
     FolderView {
         id: folderView
 
+        parent: home.folderLayer ?? home
         anchors.fill: parent
+        ready: home.folderReady
         iconSize: home.iconSize
         stepX: home.stepX
         stepY: home.stepY

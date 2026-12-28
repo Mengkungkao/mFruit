@@ -1,11 +1,18 @@
 // Everything in the Settings window: the list of pages and the pages opened
-// from it, in a stack, the last on top. The Navigator says which pages are
-// open; this view follows it, sliding each new page in from the right and
-// each page left out to the right, the one under it coming back.
+// from it. The Navigator says which pages are open; this view follows it.
 //
-// Keys: Escape, Alt+Left or the Back key leave a page; Ctrl+F goes back to
-// the list and its search field. The mouse's back button leaves a page too,
-// and on a touch screen a swipe from the left edge.
+// In a wide window the list is a sidebar and the page that is open is beside
+// it. There is always one, Appearance at first, and another takes its place
+// at once, with a short fade.
+//
+// In a narrow one the pages are in a stack over the list, the last on top:
+// each new page slides in from the right, and each page left slides out to
+// the right, the one under it coming back. When the window becomes narrow or
+// wide, the page that is open stays, the same one.
+//
+// Keys: Ctrl+F goes to the search field. Wide, Escape goes from the page to
+// its row. Narrow, Escape, Alt+Left or the Back key leave a page, and so do
+// the mouse's back button and, on a touch screen, a swipe from the left edge.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -27,16 +34,46 @@ FocusScope {
     readonly property alias display: display
     readonly property alias appearance: appearance
     readonly property alias updates: updates
+    // The list and the page are side by side.
+    readonly property bool wide: width >= 720
     // The page on top, and whether every page is where it is going.
     property StackPage topPage: rootPage
     readonly property bool settled: leavingCount === 0 && topPage !== null && topPage.slide === 0
-                                    && topPage.opacity === 1
+                                    && topPage.opacity === 1 && !appear.running
     property int leavingCount: 0
     // Pages move only once the window is there.
     property bool animated: false
+    // The page over the list, or null.
+    property StackPage firstPage: null
+    // The page that is open is the one there at first: nobody chose it.
+    property bool byDefault: false
+    // The page to start with is open, if there is one.
+    property bool started: false
+
+    // Side by side there is always a page, and in one column only one that
+    // was chosen. The page at first is one that starts no radio, as Wi-Fi's
+    // and Bluetooth's do.
+    function arrange() {
+        if (!started)
+            return;
+        navigator.single = wide;
+        if (wide && navigator.depth === 1) {
+            byDefault = true;
+            navigator.open("appearance");
+        } else if (!wide && byDefault) {
+            navigator.home();
+        }
+    }
+
+    function putAbove(below, page) {
+        if (below === rootPage)
+            firstPage = page;
+        else
+            below.above = page;
+    }
 
     function push(pageId, itemId) {
-        const animate = animated && width > 0;
+        const animate = animated && width > 0 && !wide;
         const below = topPage;
         const component = pageId === "wifi" ? wifiComponent
                         : pageId === "bluetooth" ? bluetoothComponent
@@ -50,20 +87,28 @@ FocusScope {
             pageId: pageId,
             itemId: itemId,
             backTitle: below === rootPage ? "Settings" : (below as DetailPage).info.title,
+            beside: Qt.binding(() => view.wide),
+            overlayHost: overlays,
             width: Qt.binding(() => stack.width),
             height: Qt.binding(() => stack.height),
             animated: Qt.binding(() => view.animated),
             slide: animate && !Theme.reduceMotion ? stack.width : 0,
             opacity: animate && Theme.reduceMotion ? 0 : 1
         });
-        below.above = page;
+        putAbove(below, page);
         topPage = page;
         page.slide = 0;
         page.opacity = 1;
-        page.forceActiveFocus();
+        if (wide && animated)
+            appear.restart();
+        // The page at first leaves the keyboard in the search field.
+        if (!byDefault)
+            page.forceActiveFocus();
+        frame.awaited = 1;
     }
 
     function pop(count) {
+        const last = (topPage as DetailPage)?.pageId ?? "";
         for (let i = 0; i < count && topPage !== rootPage; ++i) {
             const page = topPage;
             const below = pageBelow(page);
@@ -71,11 +116,13 @@ FocusScope {
             leavingCount += 1;
             page.leaving = true;
             page.finished.connect(() => {
-                below.above = null;
+                // Another page may be there by now.
+                if ((below === rootPage ? firstPage : below.above) === page)
+                    putAbove(below, null);
                 leavingCount -= 1;
                 page.destroy();
             });
-            if (!animated || width <= 0) {
+            if (!animated || width <= 0 || wide) {
                 page.finish();
             } else {
                 if (Theme.reduceMotion)
@@ -85,15 +132,16 @@ FocusScope {
                 page.finishIfGone();
             }
         }
-        if (topPage === rootPage)
-            rootPage.restoreFocus();
-        else
+        // The keyboard to the row of the page left, unless it is in the list.
+        if (topPage === rootPage && !rootPage.activeFocus)
+            rootPage.restoreFocus(last);
+        else if (topPage !== rootPage)
             topPage.forceActiveFocus();
     }
 
     function pageBelow(page) {
         for (const child of stack.children) {
-            if (child instanceof StackPage && child.above === page)
+            if (child instanceof StackPage && child !== page && child.above === page)
                 return child;
         }
         return rootPage;
@@ -102,15 +150,23 @@ FocusScope {
     Keys.onPressed: event => {
         const back = event.key === Qt.Key_Escape || event.key === Qt.Key_Back
                      || (event.key === Qt.Key_Left && (event.modifiers & Qt.AltModifier));
-        if (back && navigator.depth > 1) {
+        if (back && wide && topPage.activeFocus) {
+            rootPage.restoreFocus(navigator.currentPage);
+            event.accepted = true;
+        } else if (back && !wide && navigator.depth > 1) {
             navigator.back();
             event.accepted = true;
         }
     }
 
+    onWideChanged: arrange()
+
     Component.onCompleted: {
+        navigator.single = wide;
         if (startPath !== "")
             navigator.openPath(startPath);
+        started = true;
+        arrange();
         // Moves start with the first frame; the start page just appears.
         Qt.callLater(() => view.animated = true);
     }
@@ -124,8 +180,13 @@ FocusScope {
 
         catalog: catalog
         onPushed: (page, item) => view.push(page, item)
-        onPopped: count => view.pop(count)
+        onPopped: count => {
+            view.byDefault = false;
+            view.pop(count);
+        }
         onHighlighted: item => {
+            view.byDefault = false;
+            view.topPage.forceActiveFocus();
             if (view.topPage !== view.rootPage)
                 (view.topPage as DetailPage).highlight(item);
         }
@@ -193,7 +254,8 @@ FocusScope {
     Shortcut {
         sequences: [StandardKey.Find]
         onActivated: {
-            navigator.home();
+            if (!view.wide)
+                navigator.home();
             rootPage.focusSearch();
         }
     }
@@ -203,8 +265,35 @@ FocusScope {
         onTapped: navigator.back()
     }
 
+    // When the page opened last is on the screen, for the log: once a frame
+    // that has it in it was made (2), handed to the renderer (3) and shown.
+    // One that was still being drawn when the page was opened does not count.
+    Connections {
+        id: frame
+
+        property int awaited: 0
+
+        target: view.Window.window
+        enabled: awaited > 0
+
+        function onAfterAnimating() {
+            if (frame.awaited === 1)
+                frame.awaited = 2;
+        }
+        function onAfterSynchronizing() {
+            if (frame.awaited === 2)
+                frame.awaited = 3;
+        }
+        function onFrameSwapped() {
+            if (frame.awaited !== 3)
+                return;
+            frame.awaited = 0;
+            navigator.shown();
+        }
+    }
+
     Item {
-        id: stack
+        id: area
 
         anchors.fill: parent
         clip: true
@@ -212,8 +301,10 @@ FocusScope {
         RootPage {
             id: rootPage
 
-            width: stack.width
-            height: stack.height
+            width: view.wide ? Math.min(280, Math.round(0.3 * area.width)) : area.width
+            height: area.height
+            compact: view.wide
+            above: view.wide ? null : view.firstPage
             focus: true
             catalog: catalog
             search: search
@@ -223,6 +314,42 @@ FocusScope {
                        display: display.summary, appearance: appearance.summary,
                        "software-update": updates.summary })
         }
+
+        Rectangle {
+            x: rootPage.width
+            width: 1
+            height: area.height
+            visible: view.wide
+            color: Theme.color.separator
+        }
+
+        // The pages opened: beside the list, or over it.
+        Item {
+            id: stack
+
+            x: view.wide ? rootPage.width + 1 : 0
+            width: area.width - x
+            height: area.height
+            clip: view.wide
+
+            NumberAnimation {
+                id: appear
+
+                target: stack
+                property: "opacity"
+                from: 0
+                to: 1
+                duration: Theme.motion.fade
+                easing.type: Theme.motion.easeOut
+            }
+        }
+    }
+
+    // The pages' sheets and alerts, over the list as well.
+    Item {
+        id: overlays
+
+        anchors.fill: parent
     }
 
     Component {

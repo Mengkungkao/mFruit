@@ -1891,12 +1891,13 @@ def test_settings_files():
     assert wrong.returncode == 2 and "see mfruit-settings --list" in wrong.stderr, wrong
 
 
-def test_settings_searches_and_slides_pages_in_and_out(session, shell):
+def test_settings_searches_and_opens_pages_beside_the_list(session, shell):
     """Prompt 06's done-when for the Settings shell, in labwc: the window
-    opens with the search field ready; typing finds a setting, Return slides
-    its page in with the setting picked out, and Escape slides it out to the
-    list again. The dock shows the window as Settings', and the home screen
-    has the app."""
+    opens with the search field ready and a page beside the list; typing
+    finds a setting, and Return shows its page with the setting picked out.
+    Escape goes back to the list, where the keyboard chooses another page.
+    The dock shows the window as Settings', and the home screen has the
+    app."""
     entry, runtime, display = session
     _, shell_log = shell
     assert "Settings" in home_layouts(shell_log.read_text(errors="replace"))[-1]
@@ -1917,6 +1918,7 @@ def test_settings_searches_and_slides_pages_in_and_out(session, shell):
         # Its window, with the keyboard: the dock knows it by its app ID.
         assert wait_for(lambda: re.search(r"dock: .*org\.mfruitos\.Settings\.desktop \[running 1 window\(s\) active",
                                           since(shell_log, mark)), 30), since(shell_log, mark)[-4000:] + text()
+        wait_for_line("mfruit.settings: showing appearance")
         time.sleep(1)
         width, height, rows = grim(runtime, display, OUT / "settings-list.png")
         reserved = zones(shell_log)
@@ -1925,19 +1927,34 @@ def test_settings_searches_and_slides_pages_in_and_out(session, shell):
         wait_for_line('mfruit.settings: search "i2c": 1 found: raspberry-pi/i2c')
         time.sleep(0.5)
         _, _, rows = grim(runtime, display, OUT / "settings-search.png")
-        # One result, with the Raspberry Pi page's small red icon.
-        found = count(rows, RED, 24, 0, width, bar, height - dock)
+        # One result, with the Raspberry Pi page's small red icon, on the
+        # left; the page beside it is still Appearance, whose heading is not
+        # red. The window is 960 wide, its sidebar 280.
+        left, page = width // 2 - 480, width // 2 - 480 + 281
+        heading = (page, width, bar, height // 3)
+        assert count(rows, RED, 24, left, page, bar, height - dock) > 200
+        assert count(rows, RED, 24, *heading) < 20
         press(session, "-k", "Return")
         wait_for_line("mfruit.settings: showing raspberry-pi at i2c")
         time.sleep(1.5)
         _, _, rows = grim(runtime, display, OUT / "settings-page.png")
-        # The page, slid in: its large red icon at the top.
-        shown = count(rows, RED, 24, 0, width, bar, height - dock)
-        assert shown > found + 1500, (found, shown)
+        # The page, in its place: its red icon at the top.
+        assert count(rows, RED, 24, *heading) > 700, count(rows, RED, 24, *heading)
+        assert re.search(r"mfruit\.settings: showed raspberry-pi after \d+ ms", text()), text()[-4000:]
+        # Back in the list, at what was found; from the field, the pages.
         press(session, "-k", "Escape")
-        wait_for_line("mfruit.settings: showing the list")
-        time.sleep(1.5)
-        grim(runtime, display, OUT / "settings-back.png")
+        time.sleep(0.3)
+        press(session, "-M", "ctrl", "-k", "f", "-m", "ctrl")
+        press(session, "-k", "Escape")
+        for _ in range(3):
+            press(session, "-k", "Down")
+            time.sleep(0.3)
+        press(session, "-k", "Return")
+        wait_for_line("mfruit.settings: showing sound")
+        time.sleep(1)
+        _, _, rows = grim(runtime, display, OUT / "settings-another.png")
+        assert count(rows, RED, 24, *heading) < 20
+        assert "showing the list" not in text(), text()[-4000:]
         assert process.poll() is None, text()[-4000:]
         # Nothing went wrong in QML on the way.
         assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
@@ -1987,7 +2004,7 @@ def test_settings_has_one_window_at_its_own_size(session, shell, app):
         """What shows beside the window, and just inside its left edge."""
         time.sleep(1.5)
         width, height, rows = grim(runtime, display, OUT / f"settings-window-{name}.png")
-        return rows[height // 2][width // 10], rows[height // 2][width // 2 - 760 // 2 + 10]
+        return rows[height // 2][width // 10], rows[height // 2][width // 2 - 960 // 2 + 10]
 
     def is_a_window(name):
         beside, inside = sides(name)
@@ -2006,7 +2023,7 @@ def test_settings_has_one_window_at_its_own_size(session, shell, app):
     mark = len(shell_log.read_text(errors="replace"))
     process = as_user(entry, runtime, ["mfruit-settings"], environment, log)
     try:
-        wait_for_line("mfruit.settings: window: 760 × 540 on a screen of 1280 × 720")
+        wait_for_line("mfruit.settings: window: 960 × 540 on a screen of 1280 × 720")
         wait_for_windows("org.mfruitos.Settings (active)", mark)
         is_a_window("first")
 
@@ -2032,10 +2049,15 @@ def test_settings_has_one_window_at_its_own_size(session, shell, app):
         wait_for_windows("org.mfruitos.Settings (active)", mark)
         time.sleep(1.5)
         grim(runtime, display, OUT / "settings-window-from-home.png")
-        assert "showing the list" not in text(), text()[-4000:]
-        # It has the keyboard: Escape leaves the page.
+        assert text().count("showing about") == 1, text()[-4000:]
+        # It has the keyboard: Escape goes to the page's row, and Up from
+        # there to the page before it.
         press(session, "-k", "Escape")
-        wait_for_line("mfruit.settings: showing the list")
+        time.sleep(0.3)
+        press(session, "-k", "Up")
+        time.sleep(0.3)
+        press(session, "-k", "Return")
+        wait_for_line("mfruit.settings: showing software-update")
 
         # A screen too small for it, and back.
         mark = len(shell_log.read_text(errors="replace"))
@@ -2046,7 +2068,7 @@ def test_settings_has_one_window_at_its_own_size(session, shell, app):
         grim(runtime, display, OUT / "settings-window-small-screen.png")
         mark = len(shell_log.read_text(errors="replace"))
         wlr_randr(session, "--output", "HEADLESS-1", "--scale", "1")
-        wait_for_line("mfruit.settings: window: 760 × 540 on a screen of 1280 × 720", 2)
+        wait_for_line("mfruit.settings: window: 960 × 540 on a screen of 1280 × 720", 2)
         wait_for_windows("org.mfruitos.Settings (active)", mark)
         app_in_front()
         open_again()

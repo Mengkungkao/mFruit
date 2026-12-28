@@ -190,7 +190,7 @@ if [ -n "$now_keyboard" ]; then
 else
 	say "FAIL: no Bluetooth keyboard is connected"
 fi
-ask "Go back to the list of settings and type in its search field with that keyboard: does it write?" "the keyboard types"
+ask "Type in the search field above the list of settings with that keyboard: does it write?" "the keyboard types"
 
 say "== 3. Change the audio output"
 wait_for_owner "Tap Sound and choose another output (plug in or connect the second one first)."

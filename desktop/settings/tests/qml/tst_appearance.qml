@@ -83,6 +83,7 @@ Item {
         }
 
         function test_light_or_dark_in_the_list() {
+            root.width = 700; // one column
             start("");
             compare(find("page-appearance").value, "Light");
             mockLook.setDark(true);

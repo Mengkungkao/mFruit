@@ -74,6 +74,7 @@ Item {
         }
 
         function init() {
+            root.width = 760;
             if (typeof mockBluez === "undefined" || mockBluez === null)
                 skip("needs dbus-daemon and python3-dbusmock");
             Theme.reduceMotion = true;
@@ -88,6 +89,7 @@ Item {
         }
 
         function test_devices_in_the_list_and_on_the_page() {
+            root.width = 700; // one column
             const keyboard = mockBluez.addDevice(adapter, "Keyboard", { Paired: true, Connected: true });
             mockBluez.setBattery(keyboard, 80);
             mockBluez.addDevice(adapter, "Speaker", { Paired: true });
@@ -147,6 +149,7 @@ Item {
         }
 
         function test_turn_off_and_on() {
+            root.width = 700; // one column
             mockBluez.addDevice(adapter, "Speaker", { Paired: true });
             start("bluetooth");
             const toggle = find("item-bluetooth");
@@ -191,6 +194,7 @@ Item {
         }
 
         function test_no_bluetooth(data) {
+            root.width = 700; // one column
             mockBluez.stop();
             mockBluez.reset();
             if (data.running)
@@ -429,6 +433,7 @@ Item {
         }
 
         function test_leaving_the_page_cancels_the_pairing() {
+            root.width = 700; // one column
             const page = pair("compare");
             tryVerify(() => page.codeSheet.opened);
             view.navigator.back();

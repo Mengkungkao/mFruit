@@ -720,8 +720,9 @@ def app(session, shell):
 
 
 def app_sizes(log):
-    """The screen's size, and the sizes labwc gave the app's window."""
-    [screen] = {(int(w), int(h)) for w, h in re.findall(r"wl_output[@#]\d+\.mode\(\d+, (\d+), (\d+), \d+\)", log)}
+    """The screen's size, and the sizes labwc gave the app's window. A screen
+    that was pulled out can come back in another size: the last one counts."""
+    screen = [(int(w), int(h)) for w, h in re.findall(r"wl_output[@#]\d+\.mode\(\d+, (\d+), (\d+), \d+\)", log)][-1]
     sizes = [(int(w), int(h)) for w, h in re.findall(r"xdg_toplevel[@#]\d+\.configure\((\d+), (\d+),", log)]
     return screen, [size for size in sizes if size != (0, 0)]
 

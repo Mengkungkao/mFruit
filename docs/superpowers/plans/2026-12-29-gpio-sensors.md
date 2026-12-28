@@ -34,9 +34,11 @@
 | `{"event":"pin","gpio":17,"as":"output",…,"file":"led_gpio17.py","program":…}` | Done |
 | `{"event":"released","gpio":17}`, `{"event":"refused","gpio":17,"why":"busy"}` | |
 | `{"event":"found","bus":1,"devices":[{"address":118,"sensors":["BME280","BMP280"],"used":false}],"file":…,"program":…}` | |
-| `{"event":"scan-failed","why":…}` | |
-| `{"event":"reading","address":118,"sensor":"BME280","values":[{"name":"Temperature","value":"21.5","unit":"°C"}],"file":…,"program":…}` | |
+| `{"event":"scan-failed","bus":1,"why":…}` | `denied`, `no-bus`, `stuck`, `error` |
+| `{"event":"sensor","address":118,"sensor":"BME280","file":…,"program":…}` | Once, when it knows the sensor |
+| `{"event":"reading","address":118,"sensor":"BME280","values":[{"name":"Temperature","value":"21.5","unit":"°C"}]}` | Every second |
 | `{"event":"sensor-failed","address":118,"why":"gone"}` | or `unknown` |
+| `{"event":"look-failed","detail":…}`, `{"event":"error","detail":…,"line":…}` | For the log |
 
 ## Review focus
 

@@ -55,6 +55,9 @@ helper is an exception, as GPIO Zero, which the prompt asks for, is Python.
   number is written anywhere. It drives pins with GPIO Zero on lgpio, scans
   with `i2cdetect`, and reads sensors with smbus2. It ends, and its pins with
   it, when the window's end of the pipe closes.
+- **A helper that crashes.** Raspberry Pi OS's kernel leaves a pin as it was
+  when its program is killed (`persist_gpio_outputs`), so the window starts the
+  helper again and has it switch those pins off.
 - **Letting go of a pin.** GPIO Zero keeps a closed pin claimed until the
   program ends, and another program would hear "GPIO busy". The helper frees
   the line itself.

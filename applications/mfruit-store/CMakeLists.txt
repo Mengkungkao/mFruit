@@ -4,7 +4,7 @@
 # 6.8, as Debian Trixie ships it, and the MFruit QML module (mfruitos-theme)
 # at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-store VERSION 0.5 LANGUAGES CXX)
+project(mfruitos-store VERSION 0.6 LANGUAGES CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 find_package(PkgConfig REQUIRED)

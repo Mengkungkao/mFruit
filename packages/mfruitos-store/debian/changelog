@@ -1,3 +1,13 @@
+mfruitos-store (0.6) trixie; urgency=medium
+
+  * The window fits its width: a sidebar with the search field when it is
+    wide, icons at the side when it is not, and tabs along the bottom when it
+    is narrow, with one to four columns of apps.
+  * Categories, and a list of the apps that are installed.
+  * Scrolling waits for no icon: they are read and drawn on another thread.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 00:36:16 +1100
+
 mfruitos-store (0.5) trixie; urgency=medium
 
   * Apps from Pi-Apps are in the list, with the plugin for it, the new package

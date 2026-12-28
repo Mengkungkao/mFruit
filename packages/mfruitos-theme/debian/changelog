@@ -1,3 +1,9 @@
+mfruitos-theme (0.13) trixie; urgency=medium
+
+  * Glyphs: grid, shapes and checkCircle, for mFruit Store.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 00:36:16 +1100
+
 mfruitos-theme (0.12) trixie; urgency=medium
 
   * Nine accent colours, by GNOME's names: blue, teal, green, yellow, orange

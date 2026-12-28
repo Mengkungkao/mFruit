@@ -3181,7 +3181,8 @@ def test_store_installs_opens_and_removes_vlc(session, shell, status, system_ser
             press(session, "-k", "Tab", "-k", "Tab", "-k", "Tab", "-k", "Return")
             width, height, rows = picture("remove")
             assert package_state("vlc") == "installed"
-            x0, x1, y0, y1 = width // 2 - 150, width // 2 + 150, height // 4, height * 3 // 4
+            # In the middle of the page, beside the sidebar.
+            x0, x1, y0, y1 = width // 2 - 150, width // 2 + 300, height // 4, height * 3 // 4
             red = [(x, y) for y in range(y0, y1) for x in range(x0, x1) if close_to(rows[y][x], RED, 24)]
             assert red, "no Remove button in store-remove.png"
             start = len(text())

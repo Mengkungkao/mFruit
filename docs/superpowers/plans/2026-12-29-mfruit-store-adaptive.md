@@ -3,10 +3,10 @@
 Spec: `docs/superpowers/specs/2026-12-29-mfruit-store-adaptive-design.md`.
 Each task is tested before the next one starts.
 
-- [ ] **1. The list**: `StoreApp::categories`, `AppList::filter` (`""`,
+- [x] **1. The list**: `StoreApp::categories`, `AppList::filter` (`""`,
   `"installed"` or a category) and `AppList::categories`; icons off the main
   thread (`FileIcons`). `tst_applist`, `tst_catalogue`, `tst_piapps`.
-- [ ] **2. The adaptive layout**: `StoreView.layout`, `NavButton`, the sidebar,
+- [x] **2. The adaptive layout**: `StoreView.layout`, `NavButton`, the sidebar,
   the rail and the tabs; the grid; All Apps, Categories, Installed.
   `tests/qml/tst_layout.qml`, `tst_list.qml`.
 - [ ] **3. Buttons in the lists**, with progress. An app of Pi-Apps opens its

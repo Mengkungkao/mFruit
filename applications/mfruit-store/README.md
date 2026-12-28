@@ -71,7 +71,8 @@ something is installed or removed. mFruit Store never sees it.
 | `src/main.cpp` | The program: the command line, the one window, going on while it works |
 | `src/store.*` | `Store`: the apps and their packages, getting the lists, opening an app through `mfruitos-core` |
 | `src/appcatalogue.*` | The catalogue, read with libappstream; the list made from it is kept in `~/.cache/mfruit-store/catalogue` while the catalogue is the same |
-| `src/applist.*` | `AppList`, a list model: those installed first, and the search |
+| `src/applist.*` | `AppList`, a list model: all apps, a category or those installed, and the search |
+| `src/fileicons.*` | The icons from the archives and Pi-Apps, read and drawn on another thread |
 | `src/installedpackages.*` | Which packages are installed, from dpkg's own file, which is read again when it changes. PackageKit would answer only once a running installation is done |
 | `src/softwarepackage.*` | `SoftwarePackage`: one package, what installing, updating or removing it does, and doing it |
 | `src/storelogic.*` | What mFruit Store decides without PackageKit: whether an app is needed, what to say of an error |
@@ -88,8 +89,10 @@ something is installed or removed. mFruit Store never sees it.
 | `../../desktop/common/qml/` | The pages that slide in, their bar and rows |
 | `../../desktop/common/iconprovider.*`, `icontile.*`, `desktoplook.*` | Apps' icons as the shell shows them; light or dark and the accent. Shared with the shell |
 | `qml/Main.qml` | The window |
-| `qml/StoreView.qml` | Everything in it: the list, the app's page over it, the keys |
-| `qml/ListPage.qml`, `qml/AppRow.qml` | The list with its search, and an app in it |
+| `qml/StoreView.qml` | Everything in it, laid out by its width: where to go, a list, the app's page over it, the keys |
+| `qml/Navigation.qml`, `qml/NavButton.qml` | The sidebar, the rail or the tabs |
+| `qml/CategoriesPage.qml` | The categories |
+| `qml/ListPage.qml`, `qml/AppRow.qml` | A list with the search, in columns, and an app in it |
 | `qml/AppPage.qml`, `qml/PillButton.qml` | An app's page, and its buttons |
 | `org.mfruitos.Store.desktop`, `org.mfruitos.Store.svg` | The desktop file and the icon |
 | `mfruit-store.1` | The manual page |

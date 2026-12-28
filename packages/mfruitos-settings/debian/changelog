@@ -1,3 +1,11 @@
+mfruitos-settings (0.18) trixie; urgency=medium
+
+  * The Sound page's code is shared with the shell, whose Control Centre
+    shows the same outputs and microphones by the same names. The page is as
+    it was.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 02:00:00 +1100
+
 mfruitos-settings (0.17) trixie; urgency=medium
 
   * Opening the Bluetooth page no longer disturbs the sound of a Bluetooth

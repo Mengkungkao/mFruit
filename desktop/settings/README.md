@@ -241,8 +241,9 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `src/bluetooth.*` | `Bluetooth`: adapters, devices, pairing and connecting, from BlueZ on the system bus, and `BluetoothDevices`, a list model |
 | `src/bluetoothagent.*` | BlueZ's pairing agent (`org.bluez.Agent1`): what BlueZ asks while a device is being paired |
 | `src/bluetoothlogic.*` | What Bluetooth decides without BlueZ: a device's name and status, pairing codes and PINs, why something failed |
-| `src/sound.*` | `Sound`: outputs, inputs and their volumes, from the sound server through libpulse, and `SoundDevices`, a list model |
-| `src/soundlogic.*` | What Sound decides without the server: which devices to offer and what to call them |
+| `src/sound.*` | `Sound`: the Sound page's `SoundServer`, and what the list says beside Sound |
+| `../common/soundserver.*` | `SoundServer`: outputs, inputs and their volumes, from the sound server through libpulse, and `SoundDevices`, a list model; shared with the shell |
+| `../common/soundlogic.*` | What it decides without the server: which devices to offer and what to call them |
 | `src/displaysettings.*` | `DisplaySettings`: the screens, changing them, the question with its countdown, and what is kept, from the compositor through `wlr-output-management`; and `Screens`, a list model |
 | `src/displaylogic.*` | What Display decides without the compositor: the choices for a screen, what to call it, where the others go when one changes size, `kanshi`'s profiles |
 | `src/appearancesettings.*` | `AppearanceSettings`: how the desktop looks, from GNOME's settings through `DesktopLook` ([desktop/common](../common), shared with the shell), and `Wallpapers`, a list model |
@@ -292,7 +293,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `tests/tst_bluetoothlogic.cpp` | Unit tests: `BluetoothLogic` |
 | `tests/tst_bluetooth.cpp` | `Bluetooth` and its agent against `tests/mockbluez.*`, a stand-in for BlueZ on that bus that holds a pairing open and asks the agent for codes, which python-dbusmock's cannot |
 | `tests/tst_soundlogic.cpp` | Unit tests: `SoundLogic` |
-| `tests/tst_sound.cpp` | `Sound` against `tests/mocksound.*`, a PulseAudio of the tests' own, in a folder of its own, with outputs and inputs that do nothing |
+| `tests/tst_sound.cpp` | `Sound` against `../common/tests/mocksound.*`, a PulseAudio of the tests' own, in a folder of its own, with outputs and inputs that do nothing |
 | `tests/tst_displaylogic.cpp` | Unit tests: `DisplayLogic` |
 | `tests/tst_display.cpp` | `DisplaySettings` against `tests/mockscreens.*`, a Wayland compositor of the tests' own that has only this protocol and screens that are not there, and a stand-in for systemd; and the real `kanshi` on that compositor, with what Settings kept |
 | `tests/tst_appearance.cpp` | `AppearanceSettings` and the copy of a picture against `tests/mocklook.*`: GNOME's settings in memory, and folders of the tests' own |

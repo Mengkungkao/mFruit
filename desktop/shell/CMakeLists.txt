@@ -5,7 +5,7 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.24 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.25 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -64,6 +64,13 @@ set(shell_sources
     src/speakersound.h src/speakersound.cpp
 )
 
+# The sound, for the status bar and Control Centre.
+set(volume_sources
+    src/volume.h src/volume.cpp
+    "${common_dir}/soundlogic.h" "${common_dir}/soundlogic.cpp"
+    "${common_dir}/soundserver.h" "${common_dir}/soundserver.cpp"
+)
+
 qt_add_qml_module(mfruitshell
     URI MFruit.Shell
     VERSION 1.0
@@ -81,7 +88,7 @@ qt_add_qml_module(mfruitshell
         src/dockapps.h src/dockapps.cpp
         src/network.h src/network.cpp
         src/power.h src/power.cpp
-        src/volume.h src/volume.cpp
+        ${volume_sources}
         src/shellservice.h src/shellservice.cpp
         src/firstframe.h src/firstframe.cpp
         src/inputregion.h src/inputregion.cpp
@@ -113,7 +120,8 @@ set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml HomeLabel.qm
     StatusButton.qml StatusMenu.qml StatusMenuPanel.qml Dock.qml DockFront.qml DockShelf.qml
     DockSlot.qml Entrance.qml HomeScreen.qml
     HomeCell.qml FolderIcon.qml FolderView.qml HomeFolder.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
-    SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml Banners.qml BannerCard.qml
+    SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml SoundTile.qml SoundList.qml
+    MicrophoneGlyph.qml Banners.qml BannerCard.qml
     NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml sizes.js)
 install(FILES home.json DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/mfruitos")
 install(FILES ${shell_qml} DESTINATION "${CMAKE_INSTALL_DATADIR}/mfruitos-shell")
@@ -147,6 +155,12 @@ if(BUILD_TESTING)
         add_test(NAME ${name} COMMAND tst_${name})
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     endforeach()
+    # The sound against a PulseAudio of the test's own; skipped without it.
+    qt_add_executable(tst_volume tests/tst_volume.cpp src/logging.h src/logging.cpp ${volume_sources}
+        "${common_dir}/tests/mocksound.h" "${common_dir}/tests/mocksound.cpp")
+    target_include_directories(tst_volume PRIVATE src "${common_dir}" "${common_dir}/tests")
+    target_link_libraries(tst_volume PRIVATE Qt6::Core Qt6::Qml Qt6::Test PkgConfig::PULSE)
+    add_test(NAME volume COMMAND tst_volume)
 endif()
 
 if(MFRUITOS_QML_IMPORT_PATH)
@@ -158,7 +172,8 @@ if(MFRUITOS_QML_IMPORT_PATH)
                  StatusMenuPanel.qml Dock.qml DockFront.qml DockShelf.qml DockSlot.qml Entrance.qml
                  HomeScreen.qml HomeCell.qml
                  FolderIcon.qml FolderView.qml HomeFolder.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
-                 SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml Banners.qml
+                 SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml SoundTile.qml
+                 SoundList.qml MicrophoneGlyph.qml Banners.qml
                  BannerCard.qml NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml)
         add_test(NAME "qmllint-${file}"
             COMMAND Qt6::qmllint --max-warnings 0 -I "${QT_QML_OUTPUT_DIRECTORY}" -I "${MFRUITOS_QML_IMPORT_PATH}"

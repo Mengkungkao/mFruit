@@ -159,6 +159,7 @@ if(BUILD_TESTING)
     qt_add_executable(tst_piapps tests/tst_piapps.cpp)
     target_link_libraries(tst_piapps PRIVATE storetests Qt6::Test)
     add_test(NAME piapps COMMAND tst_piapps)
+    set_tests_properties(piapps PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     # It says its version without a screen.
     add_test(NAME version COMMAND mfruit-store --version)
     set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "mfruit-store ${PROJECT_VERSION}")

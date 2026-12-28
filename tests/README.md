@@ -101,6 +101,15 @@ lists the apps and starts the file manager as a transient service in
 it, a restarted service still knows it runs, and a setting is kept.
 `device/core-pi.sh` is its part that runs on the Pi.
 
+`test_hardware.py` builds `mfruitos-hardware` (`platform/hardware`) and runs
+its unit tests in the same way, then the service on a private session bus, on a
+computer made of files, with a stand-in for the shell's notifications. Its USB
+devices come from `fakeusb.py`, which makes them with umockdev: a board that is
+plugged in, unplugged, restarts, comes back on another port, has two ports or
+may not be used. `test_hardware_dpkg.py` checks the installed package, in the
+session test's container. `device/hardware.sh <user>@<address>
+[mfruitos-hardware.deb]` does it on a Pi, where you plug a real board in.
+
 `test_system.py` builds `mfruitos-system` (`platform/system`) with CMake, with
 no compiler warnings allowed, and runs its unit tests in C with `ctest`
 against `platform/system/tests/raspi-config.sh`, a stand-in `raspi-config`

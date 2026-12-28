@@ -14,5 +14,9 @@ System services the desktop and apps use, over D-Bus with polkit.
   `raspi-config nonint`), restart and shut down, each behind polkit. C on
   GLib. Beside it, `mfruitos-wifi-keepalive` keeps a quiet computer's Wi-Fi
   connection.
+- [`hardware/`](hardware/README.md): `mfruitos-hardware`,
+  `org.mfruitos.Hardware1` on the session bus: the board and its pins, the
+  USB serial devices, and a notification when one is plugged in. C on GLib
+  and libgudev.
 - [`dbus/`](dbus/README.md): the D-Bus interface files, the services'
   source of truth.

@@ -4,6 +4,9 @@ Facts about this board that code needs: chips, GPIO lines, device paths,
 screen sizes. This folder, and the other folders under `hardware/profiles/`,
 are the only places such values may be written down.
 
+- `board.conf`: the board's names, the pins of its 40-pin header and the
+  device nodes of the header's buses. `mfruitos-hardware`
+  (`platform/hardware`) reads it, for apps.
 - `interfaces.env`: the device nodes that appear when raspi-config turns on
   I2C, SPI and the serial port, as shell variables. `tests/device/pi-tools.sh`
   reads it.

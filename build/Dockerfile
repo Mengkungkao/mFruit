@@ -2,7 +2,8 @@
 # Build and use it through the Makefile at the repository root (make shell,
 # make package PKG=<name>). GLib's headers, dbus-daemon, Python's GLib
 # bindings and systemd (for busctl) are for tests/test_core.py, which builds
-# mfruitos-core and runs it on a private session bus.
+# mfruitos-core and runs it on a private session bus. libgudev's headers and
+# umockdev, which makes USB devices up, are for tests/test_hardware.py.
 #
 # BUILD_UID and BUILD_GID are the user and group that the Makefile runs the
 # container as. sbuild and mmdebstrap need that user to have a name and a
@@ -25,11 +26,13 @@ RUN apt-get update \
       devscripts \
       fakeroot \
       gir1.2-glib-2.0 \
+      gir1.2-umockdev-1.0 \
       git \
       git-buildpackage \
       gnupg \
       iproute2 \
       libglib2.0-dev \
+      libgudev-1.0-dev \
       liblayershellqtinterface-dev \
       librsvg2-bin \
       lintian \
@@ -50,6 +53,7 @@ RUN apt-get update \
       sqv \
       systemd \
       uidmap \
+      umockdev \
       zstd \
  && rm -rf /var/lib/apt/lists/*
 

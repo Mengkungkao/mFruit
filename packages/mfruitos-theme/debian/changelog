@@ -1,6 +1,10 @@
 mfruitos-theme (0.13) trixie; urgency=medium
 
-  * Glyphs: grid, shapes and checkCircle, for mFruit Store.
+  * Glyphs: grid, shapes, checkCircle and star, for mFruit Store.
+  * AppIcon takes a third of the time to make: an outline is worked out once
+    for each size, and what does not show is not made.
+  * ActivityIndicator turns in eight steps a second, not smoothly: that drew
+    the whole window 60 times a second for as long as it turned.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 00:36:16 +1100
 

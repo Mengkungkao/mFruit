@@ -9,6 +9,9 @@
 //     AppIcon { source: Icons.url(app.icon); name: app.name }
 //
 // It shrinks a little while pressed and emits clicked when tapped.
+//
+// Lists and home screens have many: what does not show is not made.
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
 
@@ -108,23 +111,27 @@ Item {
         // A hairline round an app's picture, inside its edge: a light
         // picture keeps its outline on a light background, a dark one on a
         // dark background.
-        Squircle {
-            objectName: "edge"
+        Loader {
             anchors.fill: parent
             anchors.margins: 0.5
-            visible: root.showsPicture
-            borderColor: Theme.dark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.12)
-            borderWidth: 1
+            active: root.showsPicture
+            sourceComponent: Squircle {
+                objectName: "edge"
+                borderColor: Theme.dark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.12)
+                borderWidth: 1
+            }
         }
 
         // Glyphs are white on the hues, in light and in dark.
-        Glyph {
+        Loader {
             anchors.centerIn: parent
-            visible: !root.showsPicture && root.glyph !== ""
-            name: root.glyph
-            size: Math.round(root.size * 0.55)
-            color: "#ffffff"
-            weight: 1.8
+            active: !root.showsPicture && root.glyph !== ""
+            sourceComponent: Glyph {
+                name: root.glyph
+                size: Math.round(root.size * 0.55)
+                color: "#ffffff"
+                weight: 1.8
+            }
         }
 
         Text {
@@ -139,45 +146,50 @@ Item {
         }
 
         // Pressed: darker.
-        Squircle {
+        Loader {
             anchors.fill: parent
-            visible: root.pressed
-            color: Theme.color.highlight
+            active: root.pressed
+            sourceComponent: Squircle {
+                color: Theme.color.highlight
+            }
         }
 
-        Rectangle {
-            id: badgeItem
-            objectName: "badge"
-
-            visible: root.badge > 0
+        Loader {
             x: root.size - width + Math.round(width / 3)
             y: -Math.round(height / 3)
-            width: Math.max(height, count.implicitWidth + 2 * Theme.space.xs)
-            height: Math.max(20, Math.round(root.size / 3))
-            radius: Theme.radius.pill
-            color: Theme.color.red
+            active: root.badge > 0
+            sourceComponent: Rectangle {
+                objectName: "badge"
 
-            Label {
-                id: count
+                implicitWidth: Math.max(implicitHeight, count.implicitWidth + 2 * Theme.space.xs)
+                implicitHeight: Math.max(20, Math.round(root.size / 3))
+                radius: Theme.radius.pill
+                color: Theme.color.red
 
-                anchors.centerIn: parent
-                textStyle: Theme.type.caption2
-                emphasized: true
-                color: "#ffffff"
-                text: root.badge > 99 ? "99+" : root.badge
+                Label {
+                    id: count
+
+                    anchors.centerIn: parent
+                    textStyle: Theme.type.caption2
+                    emphasized: true
+                    color: "#ffffff"
+                    text: root.badge > 99 ? "99+" : root.badge
+                }
             }
         }
     }
 
-    Label {
+    Loader {
         y: root.size + Theme.space.xxs
         width: root.width
-        visible: root.label !== ""
-        textStyle: Theme.type.footnote
-        horizontalAlignment: Text.AlignHCenter
-        elide: Text.ElideRight
-        maximumLineCount: 1
-        text: root.label
+        active: root.label !== ""
+        sourceComponent: Label {
+            textStyle: Theme.type.footnote
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideRight
+            maximumLineCount: 1
+            text: root.label
+        }
     }
 
     TapHandler {

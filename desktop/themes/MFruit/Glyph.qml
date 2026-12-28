@@ -182,6 +182,11 @@ Item {
         checkCircle: {
             stroke: "M20.5 12 A8.5 8.5 0 1 1 3.5 12 A8.5 8.5 0 1 1 20.5 12 Z M8.2 12.4 L11 15.2 L16 9.4",
             fill: ""
+        },
+        star: {
+            stroke: "M12 3.7 L14.29 9.54 L20.56 9.92 L15.71 13.91 L17.29 19.98 L12 16.6 L6.71 19.98 L8.29 13.91 "
+                    + "L3.44 9.92 L9.71 9.54 Z",
+            fill: ""
         }
     })
     readonly property var names: Object.keys(paths)

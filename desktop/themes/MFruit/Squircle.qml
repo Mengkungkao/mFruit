@@ -17,6 +17,7 @@
 // Pi, does.
 import QtQuick
 import QtQuick.Shapes
+import "outlines.js" as Outlines
 
 Shape {
     id: root
@@ -28,7 +29,7 @@ Shape {
     property color borderColor: "transparent"
     property real borderWidth: 0
     // The closed outline the path follows, in the item's coordinates.
-    readonly property var points: outline(width, height, radius)
+    readonly property var points: Outlines.squircle(width, height, radius)
 
     // A fill item is drawn one texture pixel to one unit, whatever the
     // item's own size: an Image's texture is its implicit size (sourceSize
@@ -46,37 +47,6 @@ Shape {
         const s = Math.max(w / tw, h / th);
         return PlanarTransform.fromTranslate((w - tw * s) / 2, (h - th * s) / 2)
             .times(PlanarTransform.fromScale(s, s));
-    }
-
-    // The outline: 13 points on each corner and straight lines between.
-    function outline(w, h, r) {
-        const steps = 12;
-        const e = Math.min(1.5287 * r, w / 2, h / 2);
-        if (!(e > 0))
-            return [Qt.point(0, 0), Qt.point(w, 0), Qt.point(w, h), Qt.point(0, h), Qt.point(0, 0)];
-        const corner = Math.min(r, e / 1.5287);
-        // The superellipse exponent that puts the corner's 45-degree point
-        // where a circular corner of this radius has it:
-        // e (1 - 2^(-1/n)) = corner (1 - 1/sqrt(2)).
-        const n = Math.LN2 / -Math.log(1 - corner * (1 - Math.SQRT1_2) / e);
-        const c = [];
-        const s = [];
-        for (let k = 0; k <= steps; k++) {
-            const t = k / steps * Math.PI / 2;
-            c.push(Math.pow(Math.cos(t), 2 / n));
-            s.push(Math.pow(Math.sin(t), 2 / n));
-        }
-        const p = [];
-        for (let k = 0; k <= steps; k++)
-            p.push(Qt.point(e - e * c[k], e - e * s[k]));
-        for (let k = 0; k <= steps; k++)
-            p.push(Qt.point(w - e + e * s[k], e - e * c[k]));
-        for (let k = 0; k <= steps; k++)
-            p.push(Qt.point(w - e + e * c[k], h - e + e * s[k]));
-        for (let k = 0; k <= steps; k++)
-            p.push(Qt.point(e - e * s[k], h - e + e * c[k]));
-        p.push(p[0]);
-        return p;
     }
 
     preferredRendererType: Shape.CurveRenderer

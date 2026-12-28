@@ -207,7 +207,7 @@ How they move, and what Reduce Motion changes:
 | `Sheet` | `gentle` | Fades in and out instead of sliding |
 | `Alert` | `snappy`, from a little larger | Fades only |
 | `NotificationBanner` | `bouncy` | Fades in and out instead of sliding |
-| `ActivityIndicator` | Turns once a second, on the render thread | Turns all the same: it is small |
+| `ActivityIndicator` | Turns once a second, in eight steps | Turns all the same: it is small |
 
 The squircle's corner starts 1.5287 times its radius from each corner, where a
 circular corner would start at its radius, and passes through the same point

@@ -369,6 +369,8 @@ def test_squircle_outline(probe):
     pill = probe["squircle"]["pill"]
     assert all(0 <= x <= 44 and 0 <= y <= 44 for x, y in pill)
     assert max(x for x, _ in pill) == 44
+    # Worked out once for a size: a list has many icons of one.
+    assert square["shared"] and square["other"]
 
 
 def test_glyphs(probe):
@@ -476,8 +478,22 @@ def test_control_centre_tiles(probe):
     assert tile["dragging"] is False
 
 
+def test_activity_indicator(probe):
+    # Eight steps a second, each a bar further. One that turns smoothly has
+    # the whole window drawn 60 times a second, for as long as it turns.
+    angles = probe["spinner"]["angles"]
+    assert 3 <= len(angles) <= 6, angles
+    assert all(angle % 45 == 0 for angle in angles), angles
+    assert all((b - a) % 360 == 45 for a, b in zip(angles, angles[1:])), angles
+    assert probe["spinner"]["hidden"] == []
+
+
 def test_app_icon(probe):
     icon = probe["appIcon"]
-    assert not icon["badgeHidden"] and icon["badgeShown"]
+    assert icon["badgeHidden"] and icon["badgeShown"]
     assert icon["plainHeight"] == 60
     assert icon["labelledHeight"] == 60 + 4 + 16
+    # Its frame, the picture, the squircle, the letter, and a holder each for
+    # the edge, the glyph, the pressed shade, the badge and the label: what
+    # does not show is not made.
+    assert icon["plainItems"] <= 10

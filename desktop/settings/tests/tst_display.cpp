@@ -77,6 +77,7 @@ private Q_SLOTS:
     void duplicatingChangesBoth();
     void onlyOneIsUnpluggedWhileAsking();
     void neverAllOff();
+    void aVirtualScreenIsNoneInUse();
     void theMainScreen();
     void aScreenIsMoved();
     void backToTheExtendedDesktop();
@@ -698,6 +699,37 @@ void TestDisplay::neverAllOff()
     QCOMPARE(m_server.applied(), 1);
     // It is not what the person chose: not saved.
     QCOMPARE(m_server.saved(), QString());
+}
+
+void TestDisplay::aVirtualScreenIsNoneInUse()
+{
+    // labwc can be told (LABWC_FALLBACK_OUTPUT) to make one as soon as no
+    // other is on, for whoever controls the computer from afar.
+    const QString made = u"Virtual-1"_s;
+    m_server.plug(made, QString(), {u"1920x1080@60000"_s});
+    DisplaySettings display;
+    display.setProperty("caretaker", true);
+    display.setProperty("patience", 100);
+    // On its own it is a screen like any other.
+    QTRY_COMPARE(display.screens()->rowCount(), 1);
+    QCOMPARE(display.mainScreen(), made);
+    m_server.unplug(made);
+    plugDell();
+    plugTv();
+    QTRY_COMPARE(display.screens()->rowCount(), 2);
+    m_server.set(hdmi1, u"off"_s, 1);
+    QTRY_COMPARE(display.arrangement(), u"only:HDMI-A-2"_s);
+    // The only one in use is unplugged, and labwc makes its own.
+    m_server.unplug(hdmi2);
+    m_server.plug(made, QString(), {u"1920x1080@60000"_s});
+    QTRY_COMPARE(m_server.state(hdmi1), u"1920x1080@60000 at 0,0 scale 1 transform 0"_s);
+    // labwc's own is left to labwc, and is nothing to choose.
+    QVERIFY(m_server.state(made) != u"off"_s);
+    QCOMPARE(m_server.applied(), 1);
+    QTRY_COMPARE(display.screens()->rowCount(), 1);
+    QCOMPARE(display.mainScreen(), hdmi1);
+    QVERIFY(display.property("arrangements").toList().isEmpty());
+    QCOMPARE(m_server.mistakes(), QString());
 }
 
 void TestDisplay::theMainScreen()

@@ -30,6 +30,8 @@ struct Screen {
     QString model;
     QString serial;
     bool enabled = true;
+    // Made by the compositor, with nothing to see it on.
+    bool isVirtual = false;
     QList<Mode> modes;
     // The one in use.
     Mode mode;
@@ -76,6 +78,10 @@ QList<Screen> arrange(const QList<Screen> &screens, const Screen &screen);
 // The screen may not be readable after this change: the person has to say
 // that it is.
 bool needsAnswer(const Screen &before, const Screen &after);
+
+// Those that count: a virtual one does only when there is no other. labwc can
+// make one of its own when no screen is on, and takes it away again.
+QList<Screen> thatCount(const QList<Screen> &screens);
 
 // What it takes of the desktop.
 QSize size(const Screen &screen);

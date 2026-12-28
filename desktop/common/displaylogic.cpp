@@ -638,6 +638,13 @@ QList<Screen> change(const QList<Screen> &screens, const QString &name, Setting 
     return changed;
 }
 
+QList<Screen> thatCount(const QList<Screen> &screens)
+{
+    QList<Screen> real;
+    std::copy_if(screens.cbegin(), screens.cend(), std::back_inserter(real), [](const Screen &s) { return !s.isVirtual; });
+    return real.isEmpty() ? screens : real;
+}
+
 QSize size(const Screen &screen)
 {
     QSize size(screen.mode.width, screen.mode.height);

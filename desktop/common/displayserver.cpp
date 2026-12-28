@@ -148,7 +148,11 @@ Screen &screenOf(void *head)
 
 const zwlr_output_head_v1_listener headListener = {
     .name = [](void *data, zwlr_output_head_v1 *, const char *name) { screenOf(data).name = QString::fromUtf8(name); },
-    .description = [](void *, zwlr_output_head_v1 *, const char *) {},
+    // What wlroots says of a screen without a plug.
+    .description =
+        [](void *data, zwlr_output_head_v1 *, const char *description) {
+            screenOf(data).isVirtual = QByteArrayView(description).startsWith("Headless output");
+        },
     .physical_size = [](void *, zwlr_output_head_v1 *, int32_t, int32_t) {},
     .mode =
         [](void *data, zwlr_output_head_v1 *, zwlr_output_mode_v1 *proxy) {
@@ -825,7 +829,7 @@ void DisplayServer::goBack()
 
 void DisplayServer::read()
 {
-    const QList<Screen> screens = m_wire->screens();
+    const QList<Screen> screens = DisplayLogic::thatCount(m_wire->screens());
     if (m_available && screens == m_screens)
         return;
     m_available = true;

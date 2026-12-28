@@ -22,6 +22,10 @@ They approved the design below, after the fix for a screen that comes back
 - **After a switch** a question: keep it? With no answer it goes back in 20
   seconds, so nobody is left with a screen they cannot see.
 - **The only screen in use is unplugged:** the other one turns on.
+- **A virtual screen** (labwc makes one when no screen is on, if
+  `LABWC_FALLBACK_OUTPUT` says so) does not count while a real one is
+  connected, even one that is off: else it would keep the other one from
+  turning on.
 
 ## Approaches for Duplicate
 

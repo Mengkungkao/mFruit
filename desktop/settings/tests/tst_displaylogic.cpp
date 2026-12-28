@@ -123,6 +123,7 @@ private Q_SLOTS:
     void duplicatesAScreenOnItsSide();
     void changesBothWhileDuplicating();
     void onlyOne();
+    void virtualScreensStandIn();
     void extends();
     void extendsAsLastTime();
     void aScreenKeepsItsOwnSettings();
@@ -516,6 +517,22 @@ void TestDisplayLogic::onlyOne()
     fresh.x = 0;
     QCOMPARE(places(arranged({dell(), fresh}, u"only:HDMI-A-2"_s, u"HDMI-A-1"_s, {})),
              (QStringList{u"off"_s, u"3840x2160@30 at 0,0 x1"_s}));
+}
+
+void TestDisplayLogic::virtualScreensStandIn()
+{
+    Screen made = unknown();
+    made.name = u"Virtual-1"_s;
+    made.isVirtual = true;
+    Screen another = made;
+    another.name = u"Virtual-2"_s;
+    // Among real ones they do not count, not even while those are off.
+    QCOMPARE(thatCount({dell(), made}), QList<Screen>{dell()});
+    QCOMPARE(thatCount({off(dell()), tv(), made}), (QList<Screen>{off(dell()), tv()}));
+    QCOMPARE(thatCount({off(dell()), made}), QList<Screen>{off(dell())});
+    // With no other they are the screens there are.
+    QCOMPARE(thatCount({made, another}), (QList<Screen>{made, another}));
+    QCOMPARE(thatCount({}), QList<Screen>{});
 }
 
 void TestDisplayLogic::extends()

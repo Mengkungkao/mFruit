@@ -327,7 +327,9 @@ void ScreensServer::introduce(wl_resource *manager, MockHead *head)
     head->resources << resource;
     zwlr_output_manager_v1_send_head(manager, resource);
     zwlr_output_head_v1_send_name(resource, head->name.toUtf8().constData());
-    zwlr_output_head_v1_send_description(resource, head->name.toUtf8().constData());
+    // A virtual one is described as wlroots does.
+    const QString description = head->name.startsWith(u"Virtual"_s) ? u"Headless output 1"_s : head->name;
+    zwlr_output_head_v1_send_description(resource, description.toUtf8().constData());
     if (head->identity.size() == 3) {
         zwlr_output_head_v1_send_make(resource, head->identity[0].toUtf8().constData());
         zwlr_output_head_v1_send_model(resource, head->identity[1].toUtf8().constData());

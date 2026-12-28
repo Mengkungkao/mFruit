@@ -1,3 +1,11 @@
+mfruitos-system (0.9) trixie; urgency=medium
+
+  * A port that is forced on in cmdline.txt is so only until a screen has
+    answered. From then on a port is on while something is plugged in, so
+    pulling a cable out is seen, and an empty port is not a screen.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 09:10:00 +1100
+
 mfruitos-system (0.8) trixie; urgency=medium
 
   * A screen on HDMI that comes back is set up again. A monitor that was
@@ -6,9 +14,6 @@ mfruitos-system (0.8) trixie; urgency=medium
     again until it answers, and then has the desktop set it up from nothing,
     as pulling the cable out and in does. It ends as soon as every screen is
     all right; udev starts it when one comes or goes.
-  * A port that is forced on in cmdline.txt is so only until a screen has
-    answered. From then on a port is on while something is plugged in, so
-    pulling a cable out is seen, and an empty port is not a screen.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 02:40:00 +1100
 

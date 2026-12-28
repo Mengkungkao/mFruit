@@ -53,7 +53,9 @@ wait_for_owner() {
 	read -r _ </dev/tty
 }
 
-app_log() { on_pi "journalctl --user-unit=$unit --boot --no-pager -o short-monotonic"; }
+# The log of the Store that this run opened, and of systemd about it. The unit
+# has the same name each time, so its log has the earlier runs too.
+app_log() { on_pi "journalctl --boot --no-pager -o short-monotonic _SYSTEMD_INVOCATION_ID=$run_id + USER_INVOCATION_ID=$run_id"; }
 
 # Waits until the Store's log has a line: <pattern> <seconds> <what it means>.
 wait_for_log() {
@@ -114,6 +116,11 @@ say "== The list"
 on_pi "systemctl --user stop $unit 2>/dev/null; systemctl --user reset-failed $unit 2>/dev/null; pkill -x mfruit-store
 	systemd-run --user --quiet --collect --unit=$unit \
 	--setenv='QT_LOGGING_RULES=mfruit.store.debug=true;mfruit.packagekit.debug=true' mfruit-store" || true
+run_id=$(on_pi "systemctl --user show -P InvocationID $unit") || run_id=
+if [ -z "$run_id" ]; then
+	say "FAIL: the Store did not start"
+	exit 1
+fi
 wait_for_log 'catalogue: [0-9]{4,} apps' 300 "the Store has a list of over a thousand apps" || exit 1
 app_log | grep -oE 'catalogue: .*' | tail -n 1 | tee -a "$log"
 ask "Is the Store on the screen, with the apps that are installed at the top, most with their icons?" "the list shows"

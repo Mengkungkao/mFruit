@@ -5,6 +5,7 @@
 #include <QDBusConnectionInterface>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QHash>
 #include <QSocketNotifier>
 #include <QStandardPaths>
@@ -478,6 +479,7 @@ void MockScreens::reset()
         m_server->done();
     });
     QFile::remove(savedPath());
+    QFile::remove(QFileInfo(savedPath()).path() + u"/main-screen"_s);
 }
 
 void MockScreens::plug(const QString &name, const QString &identity, const QStringList &modes)

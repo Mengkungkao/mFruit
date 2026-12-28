@@ -218,7 +218,7 @@ def test_displays_service_puts_back_what_settings_saved():
     assert s["Restart"] == ["on-failure"]
     # The same file and the same service as in Settings.
     package = REPO / "packages" / "mfruitos-session"
-    settings = (REPO / "desktop" / "settings" / "src" / "displaysettings.cpp").read_text()
+    settings = (REPO / "desktop" / "common" / "displayserver.cpp").read_text()
     assert 'QStandardPaths::GenericConfigLocation) + u"/mfruitos/displays.conf"_s' in settings
     assert 'u"mfruitos-displays.service"_s' in settings and 'u"ReloadOrRestartUnit"_s' in settings
     assert "session/systemd/mfruitos-displays.service" in (package / "Makefile").read_text()

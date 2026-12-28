@@ -50,7 +50,6 @@ set(settings_sources
     src/bluetoothagent.h src/bluetoothagent.cpp
     src/bluetooth.h src/bluetooth.cpp
     src/sound.h src/sound.cpp
-    src/displaylogic.h src/displaylogic.cpp
     src/displaysettings.h src/displaysettings.cpp
     src/ownpicture.h src/ownpicture.cpp
     src/appearancesettings.h src/appearancesettings.cpp
@@ -66,6 +65,8 @@ set(settings_sources
     "${common_dir}/searchtext.h" "${common_dir}/searchtext.cpp"
     "${common_dir}/soundlogic.h" "${common_dir}/soundlogic.cpp"
     "${common_dir}/soundserver.h" "${common_dir}/soundserver.cpp"
+    "${common_dir}/displaylogic.h" "${common_dir}/displaylogic.cpp"
+    "${common_dir}/displayserver.h" "${common_dir}/displayserver.cpp"
     "${common_dir}/onewindow.h" "${common_dir}/onewindow.cpp"
     "${common_dir}/packagelogic.h" "${common_dir}/packagelogic.cpp"
     "${common_dir}/packagekit.h" "${common_dir}/packagekit.cpp"
@@ -110,26 +111,8 @@ foreach(file ${settings_qml})
 endforeach()
 set_source_files_properties(pages.json PROPERTIES QT_RESOURCE_ALIAS pages.json)
 
-# wlr-output-management, with which the compositor sets the screens: a header
-# for the client (and one for the tests' compositor), and what both share.
-set(protocol wlr-output-management-unstable-v1)
-set(protocol_xml "${CMAKE_CURRENT_SOURCE_DIR}/protocols/${protocol}.xml")
-foreach(part "client-header;client-protocol.h" "server-header;server-protocol.h" "private-code;protocol.c")
-    list(GET part 0 what)
-    list(GET part 1 suffix)
-    add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/protocols/${protocol}-${suffix}"
-        COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/protocols"
-        COMMAND "${WAYLAND_SCANNER}" ${what} "${protocol_xml}"
-            "${CMAKE_CURRENT_BINARY_DIR}/protocols/${protocol}-${suffix}"
-        DEPENDS "${protocol_xml}"
-        VERBATIM)
-endforeach()
-add_library(outputprotocol STATIC
-    "${CMAKE_CURRENT_BINARY_DIR}/protocols/${protocol}-protocol.c"
-    "${CMAKE_CURRENT_BINARY_DIR}/protocols/${protocol}-client-protocol.h"
-    "${CMAKE_CURRENT_BINARY_DIR}/protocols/${protocol}-server-protocol.h")
-target_include_directories(outputprotocol PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/protocols")
-target_link_libraries(outputprotocol PUBLIC PkgConfig::WAYLAND_CLIENT)
+# outputprotocol: wlr-output-management, for the Display page.
+include("${common_dir}/outputprotocol.cmake")
 
 # The module, as a static library that the program and the tests link.
 qt_add_library(mfruitsettings STATIC)
@@ -220,7 +203,8 @@ if(BUILD_TESTING)
     # The screens against a compositor of the test's own, and kanshi, which
     # puts them back at login; that part is skipped without it.
     pkg_check_modules(WAYLAND_SERVER REQUIRED IMPORTED_TARGET wayland-server)
-    qt_add_executable(tst_display tests/tst_display.cpp tests/mockscreens.h tests/mockscreens.cpp)
+    set(mock_screens "${common_dir}/tests/mockscreens.h" "${common_dir}/tests/mockscreens.cpp")
+    qt_add_executable(tst_display tests/tst_display.cpp ${mock_screens})
     target_include_directories(tst_display PRIVATE tests)
     target_link_libraries(tst_display PRIVATE mfruitsettings outputprotocol PkgConfig::WAYLAND_SERVER Qt6::DBus
         Qt6::Test)
@@ -308,7 +292,7 @@ if(MFRUITOS_QML_IMPORT_PATH)
         find_package(Qt6 6.8 REQUIRED COMPONENTS QuickTest)
         qt_add_executable(tst_qml tests/tst_qml.cpp tests/mockbus.h tests/mockbus.cpp
             tests/mockbluez.h tests/mockbluez.cpp ${mock_sound}
-            tests/mockscreens.h tests/mockscreens.cpp tests/mocklook.h tests/mocklook.cpp
+            ${mock_screens} tests/mocklook.h tests/mocklook.cpp
             tests/mockcomputer.h ${mock_packagekit})
         target_include_directories(tst_qml PRIVATE tests "${common_dir}/tests")
         add_dependencies(tst_qml test-schemas)

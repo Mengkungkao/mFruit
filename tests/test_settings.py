@@ -287,15 +287,17 @@ def test_sound_goes_through_the_sound_server():
 def test_display_goes_through_the_compositor():
     # labwc's own protocol, as wlr-randr and kanshi use it: never xrandr,
     # and no program started.
-    protocol = SETTINGS / "protocols" / "wlr-output-management-unstable-v1.xml"
+    protocol = COMMON / "protocols" / "wlr-output-management-unstable-v1.xml"
     assert '<protocol name="wlr_output_management_unstable_v1">' in protocol.read_text()
-    assert "set(protocol wlr-output-management-unstable-v1)" in CMAKE and "/protocols/${protocol}.xml" in CMAKE
-    code = (SETTINGS / "src" / "displaysettings.cpp").read_text()
+    build = (COMMON / "outputprotocol.cmake").read_text()
+    assert "set(protocol wlr-output-management-unstable-v1)" in build and "/protocols/${protocol}.xml" in build
+    assert 'include("${common_dir}/outputprotocol.cmake")' in CMAKE
+    code = (COMMON / "displayserver.cpp").read_text()
     for call in ("create_configuration", "enable_head", "disable_head", "apply"):
         assert f"_{call}(" in code, call
     # A change that can leave a screen unreadable goes back by itself: the
     # design's 20 seconds.
-    header = (SETTINGS / "src" / "displaysettings.h").read_text()
+    header = (COMMON / "displayserver.h").read_text()
     assert re.search(r"\bm_secondsToAnswer = 20;", header)
     # What is kept is a file of Settings' own, which mfruitos-session's
     # service gives to kanshi; a person's ~/.config/kanshi is left alone.
@@ -307,10 +309,10 @@ def test_display_goes_through_the_compositor():
     notice = "Copyright © 2019 Purism SPC"
     assert notice in protocol.read_text()
     copyright_file = (PACKAGE / "debian" / "copyright").read_text()
-    assert "Files: settings/protocols/wlr-output-management-unstable-v1.xml" in copyright_file
+    assert "Files: common/protocols/wlr-output-management-unstable-v1.xml" in copyright_file
     assert "Copyright: 2019 Purism SPC" in copyright_file and "License: HPND-sell-variant" in copyright_file
     # The tests must not reach the screens of the computer they run on.
-    helper = (SETTINGS / "tests" / "mockscreens.cpp").read_text()
+    helper = (COMMON / "tests" / "mockscreens.cpp").read_text()
     assert 'qputenv("WAYLAND_DISPLAY"' in helper and 'qputenv("XDG_CONFIG_HOME"' in helper
     for name in ("tst_display.cpp", "tst_qml.cpp"):
         assert "MockScreens::isolate();" in (SETTINGS / "tests" / name).read_text(), name

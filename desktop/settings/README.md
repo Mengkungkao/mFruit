@@ -258,11 +258,12 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `src/sound.*` | `Sound`: the Sound page's `SoundServer`, and what the list says beside Sound |
 | `../common/soundserver.*` | `SoundServer`: outputs, inputs and their volumes, from the sound server through libpulse, and `SoundDevices`, a list model; shared with the shell |
 | `../common/soundlogic.*` | What it decides without the server: which devices to offer and what to call them |
-| `src/displaysettings.*` | `DisplaySettings`: the screens, changing them, the question with its countdown, and what is kept, from the compositor through `wlr-output-management`; and `Screens`, a list model |
-| `src/displaylogic.*` | What Display decides without the compositor: the choices for a screen, what to call it, where the others go when one changes size, `kanshi`'s profiles |
+| `src/displaysettings.*` | `DisplaySettings`: the Display page's `DisplayServer` |
+| `../common/displayserver.*` | `DisplayServer`: the screens, changing them, the question with its countdown, and what is kept, from the compositor through `wlr-output-management`; and `Screens`, a list model; shared with the shell |
+| `../common/displaylogic.*` | What it decides without the compositor: the choices for a screen, what to call it, where the others go when one changes size, `kanshi`'s profiles |
 | `src/appearancesettings.*` | `AppearanceSettings`: how the desktop looks, from GNOME's settings through `DesktopLook` ([desktop/common](../common), shared with the shell), and `Wallpapers`, a list model |
 | `src/ownpicture.*` | The copy of the person's own picture |
-| `protocols/wlr-output-management-unstable-v1.xml` | The Wayland protocol, from wlroots; the build makes C code of it |
+| `../common/protocols/wlr-output-management-unstable-v1.xml` | The Wayland protocol, from wlroots; `outputprotocol.cmake` makes C code of it |
 | `src/rfkill.*` | Lifts rfkill's block on Bluetooth; the same code as the shell's |
 | `src/systemsettings.*` | `SystemSettings`: the computer's settings from `mfruitos-system` (`org.mfruitos.System1`), such as the Wi-Fi country, the time zone and the Raspberry Pi's interfaces, its clock, what waits for a restart, and restarting |
 | `src/timezones.*` | `TimeZones`: the places of the tz database, with their countries, the search and the time there |
@@ -310,7 +311,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `tests/tst_soundlogic.cpp` | Unit tests: `SoundLogic` |
 | `tests/tst_sound.cpp` | `Sound` against `../common/tests/mocksound.*`, a PulseAudio of the tests' own, in a folder of its own, with outputs and inputs that do nothing |
 | `tests/tst_displaylogic.cpp` | Unit tests: `DisplayLogic` |
-| `tests/tst_display.cpp` | `DisplaySettings` against `tests/mockscreens.*`, a Wayland compositor of the tests' own that has only this protocol and screens that are not there, and a stand-in for systemd; and the real `kanshi` on that compositor, with what Settings kept |
+| `tests/tst_display.cpp` | `DisplaySettings` against `../common/tests/mockscreens.*`, a Wayland compositor of the tests' own that has only this protocol and screens that are not there, and a stand-in for systemd; and the real `kanshi` on that compositor, with what Settings kept |
 | `tests/tst_appearance.cpp` | `AppearanceSettings` and the copy of a picture against `tests/mocklook.*`: GNOME's settings in memory, and folders of the tests' own |
 | `tests/tst_clock.cpp` | `WallClock`: 12 and 24 hours in many regions, waking when the clock is set, and a time zone that is replaced |
 | `tests/tst_datetime.cpp` | The time zones and their search, `ClockState`, and setting the clock through the stand-in for `mfruitos-system` |

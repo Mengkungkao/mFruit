@@ -17,13 +17,18 @@ Window {
     color: "transparent"
     onClosing: view.cancel()
 
-    LayerShell.Window.scope: "mfruit-store-password"
     // Overlay, every edge, exclusive: the protocol's values, as in the shell's
-    // ShellWindow.
-    LayerShell.Window.layer: 3
-    LayerShell.Window.anchors: 15
+    // ShellWindow. By way of properties, as there: the engine takes no plain
+    // number for an enumeration of a module, and would not load this file.
+    readonly property int overlayLayer: 3
+    readonly property int everyEdge: 15
+    readonly property int exclusiveKeyboard: 1
+
+    LayerShell.Window.scope: "mfruit-store-password"
+    LayerShell.Window.layer: overlayLayer
+    LayerShell.Window.anchors: everyEdge
     LayerShell.Window.exclusionZone: 0
-    LayerShell.Window.keyboardInteractivity: 1
+    LayerShell.Window.keyboardInteractivity: exclusiveKeyboard
 
     PasswordView {
         id: view

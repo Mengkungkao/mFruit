@@ -32,7 +32,7 @@ def pages():
 
 def test_every_qml_file_is_in_the_module():
     files = [f"qml/{p.name}" for p in (SETTINGS / "qml").glob("*.qml")]
-    # What Settings and the Store share.
+    # What Settings and mFruit Store share.
     files += [f'"${{common_dir}}/qml/{p.name}"' for p in (COMMON / "qml").glob("*.qml")]
     assert sorted(cmake_list(r"set\(settings_qml\s([^)]*)\)")) == sorted(files)
     # qmllint reads the module's own list of files, so it lints them all,
@@ -123,7 +123,7 @@ def test_tests_run_in_the_build():
 
 def app_files():
     """The app's own code, not its tests (which start stand-in services), and
-    what it shares with the Store."""
+    what it shares with mFruit Store."""
     return [*(SETTINGS / "src").iterdir(), *(SETTINGS / "qml").glob("*.qml"), *(COMMON / "qml").glob("*.qml"),
             *COMMON.glob("package*"), *COMMON.glob("onewindow.*")]
 

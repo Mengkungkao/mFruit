@@ -18,7 +18,7 @@ are links to them.
 | `/usr/share/dbus-1/system.d/org.mfruitos.System1.conf` | The system bus's policy: only root may own the name |
 | `/usr/share/polkit-1/actions/org.mfruitos.system1.policy` | The polkit actions it asks about |
 | `/usr/share/polkit-1/rules.d/org.mfruitos.system1.rules` | An administrator at the screen needs no password |
-| `/usr/share/polkit-1/rules.d/org.mfruitos.packages.rules` | ... nor to install, update and remove signed packages through PackageKit, in the Store and Software Update |
+| `/usr/share/polkit-1/rules.d/org.mfruitos.packages.rules` | ... nor to install, update and remove signed packages through PackageKit, in mFruit Store and Software Update |
 
 It builds with CMake against GLib (`libglib2.0-dev`), and the build runs its
 unit tests. It depends on GLib, the system bus, polkit (`polkitd`) and

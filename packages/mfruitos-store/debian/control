@@ -40,9 +40,9 @@ Depends: apt-config-icons,
          ${shlibs:Depends}
 Recommends: gsettings-desktop-schemas,
             mfruitos-shell (>= 0.20)
-Description: mFruit OS Store
- The Store of the mFruit OS desktop, where people find, install, update and
- remove apps without a terminal, drawn in QML with the MFruit design tokens.
+Description: mFruit Store
+ mFruit Store is where people on the mFruit OS desktop find, install, update
+ and remove apps without a terminal, drawn in QML with the MFruit design tokens.
  .
  It lists the desktop apps in the catalogue (AppStream) of the archives this
  computer gets its software from, those installed first, with a search. An
@@ -50,7 +50,7 @@ Description: mFruit OS Store
  downloaded for it, and installs, opens, updates and removes it.
  .
  PackageKit does the work, through apt, and only with signed packages. While
- something else installs packages, the Store says so, waits and goes on by
+ something else installs packages, mFruit Store says so, waits and goes on by
  itself afterwards. Before removing an app it names every other package that
  goes with it, and it does not remove what mFruit OS needs.
  .

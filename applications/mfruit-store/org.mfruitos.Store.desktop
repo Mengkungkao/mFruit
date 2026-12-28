@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=mFruit Store
+GenericName=Software Store
+Comment=Find, install, update and remove apps
+Exec=mfruit-store
+Icon=org.mfruitos.Store
+Terminal=false
+StartupNotify=true
+Categories=System;PackageManager;
+Keywords=store;apps;software;programs;install;remove;uninstall;update;download;packages;deb;apt;

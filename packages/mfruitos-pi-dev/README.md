@@ -3,7 +3,7 @@
 The tools Raspberry Pi's Python tutorials use, and four examples from those
 tutorials. It is a metapackage: apart from the examples, it only depends on
 other packages, and recommends Thonny, so that Thonny can be removed, as in
-the Store, and the rest stays.
+mFruit Store, and the rest stays.
 
 ## What it installs
 

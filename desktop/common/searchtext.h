@@ -1,4 +1,4 @@
-// Text as search compares it, in Settings and the Store: without case,
+// Text as search compares it, in Settings and mFruit Store: without case,
 // accents and signs, so that "Wi-Fi", "wi fi" and "wifi" are alike.
 #pragma once
 

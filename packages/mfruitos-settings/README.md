@@ -2,7 +2,7 @@
 
 The mFruit OS Settings app. Its code is in
 [desktop/settings](../../desktop/settings/README.md); `settings/` here is a
-link to it, `common/` a link to what it shares with the shell and the Store,
+link to it, `common/` a link to what it shares with the shell and mFruit Store,
 and `MFruit/` a link to the MFruit module, which the build's
 `qmllint` and QML tests need (the package does not install it:
 `mfruitos-theme` does).

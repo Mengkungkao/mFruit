@@ -20,7 +20,7 @@ void IconProvider::setUp()
     if (done)
         return;
     done = true;
-    // The shell and the Store run without a platform theme, so Qt would not
+    // The shell and mFruit Store run without a platform theme, so Qt would not
     // know the session's icon theme: name it.
     const QString theme = qEnvironmentVariable("MFRUIT_ICON_THEME", u"mFruit"_s);
     // Where icon themes are: ~/.icons and icons/ in each XDG data folder, as

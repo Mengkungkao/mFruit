@@ -1,3 +1,6 @@
+/* The one file here that opens a network socket: to send a ping, never to
+ * listen (build/security/exceptions.txt). */
+
 #include "wifi.h"
 
 #include <errno.h>
@@ -62,6 +65,12 @@ wifi_routers (const char *routes, const char *devices, WifiRouter found[WIFI_ROU
     }
   fclose (table);
   return n;
+}
+
+void
+wifi_address (const WifiRouter *router, char text[WIFI_ADDRESS_LENGTH])
+{
+  inet_ntop (AF_INET, &router->address, text, WIFI_ADDRESS_LENGTH);
 }
 
 bool

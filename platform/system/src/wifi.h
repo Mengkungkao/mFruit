@@ -2,8 +2,8 @@
  * C on Linux, without GLib: mfruitos-wifi-keepalive needs nothing else. */
 #pragma once
 
+#include <arpa/inet.h>
 #include <net/if.h>
-#include <netinet/in.h>
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -23,6 +23,10 @@ typedef struct
  * network devices (/sys/class/net). Gives how many; none when either cannot
  * be read. */
 size_t wifi_routers (const char *routes, const char *devices, WifiRouter found[WIFI_ROUTERS]);
+
+/* Its address, for people. */
+#define WIFI_ADDRESS_LENGTH INET_ADDRSTRLEN
+void wifi_address (const WifiRouter *router, char text[WIFI_ADDRESS_LENGTH]);
 
 /* Sends a router one ping, on its device, and does not wait for the answer:
  * sending is what tells the router that this computer is still there. False,

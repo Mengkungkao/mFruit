@@ -5,8 +5,6 @@
 #include "helpers.h"
 #include "wifi.h"
 
-#include <arpa/inet.h>
-
 #define HEADER "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n"
 
 /* The devices: wlan0 and wlan1 are Wi-Fi, eth0 is not. Gives the routers as
@@ -34,8 +32,8 @@ routers (const char *table)
   GString *text = g_string_new (n == 0 ? "none" : NULL);
   for (size_t i = 0; i < n; i++)
     {
-      char address[INET_ADDRSTRLEN];
-      inet_ntop (AF_INET, &found[i].address, address, sizeof address);
+      char address[WIFI_ADDRESS_LENGTH];
+      wifi_address (&found[i], address);
       g_string_append_printf (text, "%s%s %s", i > 0 ? ", " : "", found[i].device, address);
     }
   remove_tree (folder);

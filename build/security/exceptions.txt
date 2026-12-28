@@ -30,3 +30,7 @@ mfruitos-system.service           network  from before the rules; listens on not
 # need root for what they do.
 greetd.service.d/mfruitos-greeter.conf         sandbox  greetd logs people in, as root; start-greetd adds automatic login and becomes greetd
 plymouth-quit.service.d/mfruitos-greeter.conf  sandbox  plymouth-quit tells the boot splash to go, as root; the command keeps its last picture
+
+# Code that uses the network and listens on nothing. The check cannot tell
+# sending from listening.
+platform/system/src/wifi.c  network  sends one ping to the router on Wi-Fi every 30 seconds and never listens; its service has SocketBindDeny=any and no rights

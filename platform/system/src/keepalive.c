@@ -5,7 +5,6 @@
 
 #include "wifi.h"
 
-#include <arpa/inet.h>
 #include <errno.h>
 #include <math.h>
 #include <stdio.h>
@@ -39,8 +38,8 @@ tell (const WifiRouter *routers, size_t n)
     fprintf (stderr, "not on Wi-Fi\n");
   for (size_t i = 0; i < n; i++)
     {
-      char address[INET_ADDRSTRLEN];
-      inet_ntop (AF_INET, &routers[i].address, address, sizeof address);
+      char address[WIFI_ADDRESS_LENGTH];
+      wifi_address (&routers[i], address);
       fprintf (stderr, "keeping the connection of %s to %s\n", routers[i].device, address);
     }
 }

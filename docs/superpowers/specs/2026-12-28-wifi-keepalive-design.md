@@ -1,7 +1,7 @@
 # Keeping a quiet Wi-Fi connection
 
 The owner approved this design on 2026-12-28, on the condition that an hour's
-trial on the Pi has no drops.
+trial on the Pi has no drops. It had none: the last line of the table.
 
 ## Why
 
@@ -17,6 +17,7 @@ something. On 2026-12-28:
 | 17:21 to 17:29 | quiet | 3 |
 | 17:29 to 17:39 | a ping every 45 seconds | 0 |
 | 17:40 to 18:02 | quiet | 10 |
+| 18:02 to 19:03 | its own ping to the router every 30 seconds | 0 |
 
 Whether the router gives up too soon, or the Pi's Wi-Fi chip does not answer
 when the router asks whether it is still there, is not known. The signal was

@@ -363,6 +363,22 @@ private Q_SLOTS:
         QCOMPARE(m_kit->flags(), 2.0);
     }
 
+    // What it takes on this computer, once it is there.
+    void installedSize()
+    {
+        const auto package = vlc();
+        QSignalSpy changed(package.get(), &Software::changed);
+        package->setInstalledSize(0);
+        QCOMPARE(changed.count(), 0);
+        QCOMPARE(package->installedSize(), QString());
+        m_kit->setInstalled(u"vlc"_s, u"1:3.0.24-0+deb13u1+rpt4"_s);
+        package->setInstalledSize(372'000'768);
+        QCOMPARE(changed.count(), 1);
+        package->setInstalled(u"1:3.0.24-0+deb13u1+rpt4"_s);
+        QCOMPARE(package->installedSize(), u"372 MB"_s);
+        QTRY_VERIFY(!package->looking());
+    }
+
     // Debian's own part of the version is all that differs.
     void updatesOfThePackageOnly()
     {

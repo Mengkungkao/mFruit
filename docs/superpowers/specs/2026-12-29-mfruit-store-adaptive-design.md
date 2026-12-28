@@ -21,7 +21,9 @@ App Store prompt. mFruit OS's own colours, icons and fonts.
   Pi-Apps opens its page first: the warning is there.
 - **An app's page**: a larger heading, screenshots, size and version. 735 of
   Debian's 1,991 apps have screenshots; the others have no such part. The
-  pictures come from Debian's web site when the page is opened.
+  pictures come from Debian's web site when the page is opened. The addresses
+  in the catalogue turned out to be out of date, all of them, so the site is
+  asked where the pictures are now.
 
 The window opens with Discover. All Apps, which the window opened with until
 Discover was there, is the first tile in Categories.

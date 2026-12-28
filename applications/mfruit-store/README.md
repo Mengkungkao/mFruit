@@ -29,8 +29,10 @@ mfruit-store music player    # a search
   names begin with it first. It ignores case and accents. Down and Up move through the list, Return opens
   an app, Escape clears the field.
 - **An app's page** has Install, or Open and, when there is a newer version,
-  Update; and Remove. It says how much is downloaded and how many packages come
-  along. Escape, Alt+Left, the back button, the mouse's back button and a
+  Update; and Remove. It says which version there is, how much is downloaded
+  or, once it is installed, what its package takes on the disk, and how many
+  packages come along; and it shows the app's screenshots, when there are any
+  (below). Escape, Alt+Left, the back button, the mouse's back button and a
   swipe from the left edge go back to the list; what was begun goes on.
 - **Updates** lists the apps with a newer version, each with Update, and below
   them those of mFruit OS and the system. Update All installs everything, and
@@ -78,6 +80,30 @@ mFruit OS does not check them: the page says so before Install. The scripts call
 `sudo`, for which the plugin's window asks for the password, each time that
 something is installed or removed. mFruit Store never sees it.
 
+## Where the screenshots come from
+
+From Debian's web site, https://appstream.debian.org, and only when an app's
+page is opened. That server then knows which app this computer's address
+looked at; nothing else is sent. The list, Discover and the search ask nobody.
+
+The catalogue has the pictures' addresses, but as they were when it was made,
+and the server moves them: in December 2026 none of the addresses in Trixie's
+catalogue led anywhere. So mFruit Store (`src/pictures.*`) asks the server for:
+
+1. its index, `data/trixie/main/CID-Index-arm64.json.gz` (90 kB), with the folder
+   that each app has now: once a day at most;
+2. that folder's `screenshots/`, as the web server lists it, for the names and
+   sizes of up to ten pictures;
+3. the pictures that are seen, in the smallest size that is large enough, then
+   the next one.
+
+What came is kept in `~/.cache/mfruit-store`, 50 MB of pictures at most, and is
+shown without the internet too. While the server is asked, the page keeps room
+for the pictures; when it has none, or does not answer, that goes, and the log
+says why: `QT_LOGGING_RULES="mfruit.store.debug=true"`. Some apps have none
+because they are only there in a format that Qt does not read (JPEG XL). The
+apps of Pi-Apps have none.
+
 ## What Discover shows
 
 `discover.json`, installed as `/usr/share/mfruit-store/discover.json`:
@@ -109,8 +135,9 @@ something is installed or removed. mFruit Store never sees it.
 | `src/appcatalogue.*` | The catalogue, read with libappstream; the list made from it is kept in `~/.cache/mfruit-store/catalogue` while the catalogue is the same |
 | `src/applist.*` | `AppList`, a list model: all apps, a category, those installed or those with an update, and the search |
 | `src/discover.*`, `discover.json` | `Discover`: the cards and rows of the first page, and the apps for them |
+| `src/pictures.*` | `AppPictures`, an app's screenshots: where the server has them now, getting and keeping them |
 | `src/fileicons.*` | The icons from the archives and Pi-Apps, read and drawn on another thread |
-| `src/installedpackages.*` | Which packages are installed, from dpkg's own file, which is read again when it changes. PackageKit would answer only once a running installation is done |
+| `src/installedpackages.*` | Which packages are installed and what they take, from dpkg's own file, which is read again when it changes. PackageKit would answer only once a running installation is done |
 | `src/softwarepackage.*` | `SoftwarePackage`: one package, what installing, updating or removing it does, and doing it |
 | `src/storelogic.*` | What mFruit Store decides without PackageKit: whether an app is needed, what to say of an error |
 | `src/software.h` | `Software`, what an app's page works with: a `SoftwarePackage` or a `PiAppsSoftware` |
@@ -135,11 +162,13 @@ something is installed or removed. mFruit Store never sees it.
 | `qml/ListPage.qml`, `qml/AppRow.qml` | A list with the search, in columns, and an app in it |
 | `qml/UpdatesHeader.qml`, `qml/UpdatesFooter.qml` | Above and below the apps on the Updates page: Update All, how far it is, the restart; and the rest of the updates |
 | `qml/AppPage.qml`, `qml/PillButton.qml` | An app's page, and its buttons |
+| `qml/Facts.qml`, `qml/Screenshots.qml` | On it: the version, the size and the category; the pictures |
 | `org.mfruitos.Store.desktop`, `org.mfruitos.Store.svg` | The desktop file and the icon |
 | `mfruit-store.1` | The manual page |
 | `tests/tst_catalogue.cpp` | The catalogue in `tests/catalogue`, and what dpkg says is installed |
 | `tests/tst_applist.cpp` | The list and its search |
 | `tests/tst_discover.cpp` | What Discover makes of a file, `tests/discover.json` |
+| `tests/tst_pictures.cpp` | Finding an app's pictures and keeping them, with a stand-in for the internet (`tests/testpictures.*`) and a small web server |
 | `tests/tst_piapps.cpp`, `tests/tst_password.cpp` | The apps of Pi-Apps, with a stand-in for the plugin's script (`tests/testpiapps.*`), and the password window |
 | `tests/tst_softwarepackage.cpp` | Installing, updating, removing, waiting and what goes wrong, against `tests/mockpackages.*`, a stand-in for PackageKit that installs nothing |
 | `tests/tst_program.cpp` | The program itself, started, closed and started again: `src/main.cpp` with `tests/testprogram.cpp` |
@@ -153,7 +182,7 @@ so the dock matches its window to its icon.
 It needs Qt 6.8 (as Debian Trixie ships it), GLib, libappstream and, for the
 QML tests and `qmllint`, the folder that holds the MFruit module. The tests of
 PackageKit need `dbus-daemon` and skip without it; no test reaches the
-computer's own buses, packages or settings.
+internet or the computer's own buses, packages or settings.
 
 ```sh
 cmake -S applications/mfruit-store -B build/store -DMFRUITOS_QML_IMPORT_PATH=$PWD/desktop/themes

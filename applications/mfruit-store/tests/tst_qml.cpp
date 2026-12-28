@@ -4,8 +4,8 @@
 //
 // The catalogue, dpkg's file, both buses, PackageKit, mfruitos-core,
 // mfruitos-system and GNOME's settings are the tests' own (testcatalogue.h,
-// testbus.h, mockpackages.h, mockcore.h, mocksystem.h, in memory): nothing reaches the computer's. The
-// tests get them as mockPackages, mockCore and mockSystem, which are null without
+// testbus.h, mockpackages.h, mockcore.h, mocksystem.h, in memory), and so is what is on the internet (testpictures.h):
+// nothing reaches the computer's. The tests get them as mockPackages, mockCore and mockSystem, which are null without
 // dbus-daemon, and testStore, which makes Stores.
 #include "fileicons.h"
 #include "iconprovider.h"
@@ -13,10 +13,12 @@
 #include "mockpackages.h"
 #include "mocksystem.h"
 #include "packagekit.h"
+#include "pictures.h"
 #include "store.h"
 #include "testbus.h"
 #include "testcatalogue.h"
 #include "testpiapps.h"
+#include "testpictures.h"
 
 #include <QFile>
 #include <QQmlContext>
@@ -64,9 +66,19 @@ public:
     Q_INVOKABLE void takePiAppsAway() { TestPiApps::takeAway(); }
     Q_INVOKABLE void releasePiApps() { TestPiApps::release(); }
 
+    // The pictures of VLC on the server, and what was asked of it since the
+    // last question. See testpictures.h.
+    Q_INVOKABLE void addPictures(bool broken = false)
+    {
+        TestPictures::add(broken, QStringLiteral("n3w%1").arg(++m_folders));
+    }
+    Q_INVOKABLE void takePicturesAway() { TestPictures::takeAway(); }
+    Q_INVOKABLE QStringList picturesAsked() { return TestPictures::asked(); }
+
 private:
     QPointer<Store> m_store;
     DesktopLook m_look;
+    int m_folders = 0;
 };
 
 class Setup : public QObject
@@ -80,6 +92,7 @@ public:
     {
         TestBus::isolate();
         TestCatalogue::isolate();
+        TestPictures::takeAway();
         qputenv("GSETTINGS_BACKEND", "memory");
         qputenv("GSETTINGS_SCHEMA_DIR", TEST_SCHEMAS);
         // No theme's icons: which ones there are is the computer's.
@@ -106,6 +119,7 @@ public Q_SLOTS:
     {
         engine->addImageProvider(QStringLiteral("mfruiticon"), new IconProvider);
         engine->addImageProvider(QStringLiteral("mfruitfile"), new FileIcons);
+        engine->setNetworkAccessManagerFactory(&m_network);
         engine->rootContext()->setContextProperty(QStringLiteral("mockPackages"), m_kit);
         engine->rootContext()->setContextProperty(QStringLiteral("mockCore"), m_core);
         engine->rootContext()->setContextProperty(QStringLiteral("mockSystem"), m_computer);
@@ -119,6 +133,7 @@ private:
     MockCore *m_core = nullptr;
     MockSystem *m_computer = nullptr;
     TestStore *m_store = nullptr;
+    PictureNetwork m_network;
 };
 
 QUICK_TEST_MAIN_WITH_SETUP(store, Setup)

@@ -42,7 +42,10 @@ Store::Store(QObject *parent)
         // The others look when their page is opened.
         for (auto it = m_packages.cbegin(); it != m_packages.cend(); ++it) {
             auto *package = qobject_cast<SoftwarePackage *>(it.value());
-            if (package && !package->setInstalled(versions.value(it.key())) && (package == m_shown || package->busy()))
+            if (package == nullptr)
+                continue;
+            package->setInstalledSize(m_installed.size(it.key()));
+            if (!package->setInstalled(versions.value(it.key())) && (package == m_shown || package->busy()))
                 package->systemChanged();
         }
         Q_EMIT changed();
@@ -182,7 +185,9 @@ Software *Store::software(const QString &appId)
                 showInstalled();
         });
     } else {
-        package = new SoftwarePackage(name, title, m_installed.versions().value(name), this);
+        auto *debian = new SoftwarePackage(name, title, m_installed.versions().value(name), this);
+        debian->setInstalledSize(m_installed.size(name));
+        package = debian;
     }
     connect(package, &Software::changed, this, [this, package, name, title] {
         m_apps.setDoing(name, package->busy() ? AppList::Doing{package->activity(), package->progress(),

@@ -94,7 +94,8 @@ public:
     // ".desktop"; "" when there is none.
     Q_INVOKABLE QString find(const QString &word) const;
     // Everything about one: id, package, name, summary, description (as
-    // text), developer, desktopId, icon, origin. Empty when there is none.
+    // text), developer, desktopId, icon, origin; and media, section and
+    // captions, for AppPictures. Empty when there is none.
     Q_INVOKABLE QVariantMap app(const QString &id) const;
 
 Q_SIGNALS:

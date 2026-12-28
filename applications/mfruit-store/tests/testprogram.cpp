@@ -7,6 +7,7 @@
 //     look                  prints "window: <shown or hidden> <title>"
 #include "packagekit.h"
 #include "testcatalogue.h"
+#include "testpictures.h"
 
 #include <QCoreApplication>
 #include <QGuiApplication>
@@ -72,6 +73,7 @@ void read()
 void setUp()
 {
     TestCatalogue::use(qEnvironmentVariable("MFRUIT_TEST_FOLDER"));
+    TestPictures::takeAway();
     PackageKitTransaction::retryMs = 50;
     PackageKitTransaction::queuedMs = 80;
     QTimer::singleShot(0, qApp, [] {

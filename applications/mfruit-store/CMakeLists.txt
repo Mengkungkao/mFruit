@@ -6,7 +6,7 @@
 cmake_minimum_required(VERSION 3.25)
 project(mfruitos-store VERSION 0.6 LANGUAGES CXX)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Network Qml Quick)
 find_package(PkgConfig REQUIRED)
 # The catalogue of Debian's archives.
 pkg_check_modules(APPSTREAM REQUIRED IMPORTED_TARGET appstream>=1.0)
@@ -43,6 +43,7 @@ set(store_sources
     src/softwarepackage.h src/softwarepackage.cpp
     src/piapps.h src/piapps.cpp
     src/piappssoftware.h src/piappssoftware.cpp
+    src/pictures.h src/pictures.cpp
     src/store.h src/store.cpp
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
@@ -68,6 +69,8 @@ set(store_qml
     qml/UpdatesHeader.qml
     qml/UpdatesFooter.qml
     qml/AppPage.qml
+    qml/Facts.qml
+    qml/Screenshots.qml
     qml/AppCell.qml
     qml/AppRow.qml
     qml/RowButton.qml
@@ -105,7 +108,7 @@ target_compile_definitions(mfruitstore PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_C
     MFRUIT_LOG_CATEGORY="mfruit.store"
     # Where discover.json is.
     MFRUIT_STORE_DATA_DIR="${CMAKE_INSTALL_FULL_DATADIR}/mfruit-store")
-target_link_libraries(mfruitstore PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick
+target_link_libraries(mfruitstore PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick
     PRIVATE PkgConfig::APPSTREAM PkgConfig::GIO)
 
 qt_add_executable(mfruit-store src/main.cpp)
@@ -162,11 +165,12 @@ if(BUILD_TESTING)
         tests/testbus.h tests/testbus.cpp
         tests/mockpackages.h tests/mockpackages.cpp
         tests/testpiapps.h tests/testpiapps.cpp
+        tests/testpictures.h tests/testpictures.cpp
         "${common_dir}/tests/mocktransactions.h" "${common_dir}/tests/mocktransactions.cpp")
     target_include_directories(storetests PUBLIC tests "${common_dir}/tests")
     target_compile_options(storetests PRIVATE -Wall -Wextra)
     target_compile_definitions(storetests PRIVATE SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
-    target_link_libraries(storetests PUBLIC mfruitstore Qt6::DBus Qt6::Gui)
+    target_link_libraries(storetests PUBLIC mfruitstore Qt6::DBus Qt6::Gui PRIVATE PkgConfig::GIO)
 
     # Reading the catalogue, and what dpkg says is installed.
     qt_add_executable(tst_catalogue tests/tst_catalogue.cpp)
@@ -182,6 +186,10 @@ if(BUILD_TESTING)
     target_compile_definitions(tst_discover PRIVATE SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(tst_discover PRIVATE storetests Qt6::Test)
     add_test(NAME discover COMMAND tst_discover)
+    # An app's pictures, with a small web server of its own.
+    qt_add_executable(tst_pictures tests/tst_pictures.cpp)
+    target_link_libraries(tst_pictures PRIVATE storetests Qt6::Network Qt6::Test)
+    add_test(NAME pictures COMMAND tst_pictures)
     # Installing, updating and removing a package; skipped without dbus-daemon.
     qt_add_executable(tst_softwarepackage tests/tst_softwarepackage.cpp)
     target_link_libraries(tst_softwarepackage PRIVATE storetests Qt6::Test)

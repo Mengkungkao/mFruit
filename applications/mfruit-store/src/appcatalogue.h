@@ -25,6 +25,11 @@ struct StoreApp
     QStringList keywords;
     QString origin;      // "pi-apps", or "" for Debian's; see PiApps
     QStringList categories; // of AppCatalogue::categories(), such as "games"
+    // Its screenshots: the server and the section (PictureSource), or "" for
+    // an app without any; and what is on each, or "".
+    QString media;
+    QString section;
+    QStringList captions;
 
     // What search compares, made by index(): folded words.
     QStringList nameWords;

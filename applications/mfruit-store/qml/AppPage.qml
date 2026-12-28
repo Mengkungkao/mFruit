@@ -1,6 +1,6 @@
 // An app's page: what it is, the buttons to install, open and update it, how
-// far that is, and removing it. Software does it; it goes on when the
-// page is left.
+// far that is, its pictures, and removing it. Software does it; it goes on
+// when the page is left.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -12,6 +12,7 @@ StackPage {
     // Of AppList.app(): id, name, summary, description, developer, icon...
     required property var app
     required property Software software
+    property real margin: Theme.space.margin
     readonly property bool installed: software.state === Software.Installed
     readonly property bool canUpdate: installed && software.newVersion !== ""
     readonly property bool canRemove: software.removable && !software.busy
@@ -67,6 +68,22 @@ StackPage {
             forceActiveFocus();
     }
 
+    // What the keyboard is on is seen.
+    readonly property Item keyboardItem: Window.activeFocusItem
+    onKeyboardItemChanged: {
+        let item = keyboardItem;
+        while (item !== null && item !== content)
+            item = item.parent;
+        if (item === null || keyboardItem === content)
+            return;
+        const top = keyboardItem.mapToItem(flick, 0, 0).y - Theme.space.md;
+        const bottom = top + keyboardItem.height + 2 * Theme.space.md;
+        if (top < 0 || keyboardItem.height > flick.height)
+            flick.contentY = Math.max(0, flick.contentY + top);
+        else if (bottom > flick.height)
+            flick.contentY = Math.min(flick.contentHeight - flick.height, flick.contentY + bottom - flick.height);
+    }
+
     onActiveFocusChanged: {
         if (activeFocus && !confirmAlert.opened && !messageAlert.opened)
             Qt.callLater(focusButton);
@@ -119,6 +136,7 @@ StackPage {
 
     Flickable {
         id: flick
+        objectName: "scroller"
 
         anchors.fill: parent
         anchors.topMargin: bar.height
@@ -133,13 +151,18 @@ StackPage {
         Column {
             id: content
 
+            // Lines that are longer are hard to read.
+            readonly property real textWidth: Math.min(width, 680)
+
             x: (flick.width - width) / 2
             y: Theme.space.md
-            width: Math.min(flick.width - 2 * Theme.space.margin, 680)
+            width: Math.min(flick.width - 2 * page.margin, 960)
             spacing: Theme.space.lg
 
             Item {
                 id: heading
+
+                readonly property bool large: content.width >= 560
 
                 width: parent.width
                 height: Math.max(icon.height, names.height)
@@ -147,7 +170,7 @@ StackPage {
                 AppIcon {
                     id: icon
 
-                    size: 96
+                    size: heading.large ? 128 : 96
                     source: page.app.icon
                     name: page.app.name
                     enabled: false
@@ -157,21 +180,33 @@ StackPage {
                     id: names
 
                     anchors.left: icon.right
-                    anchors.leftMargin: Theme.space.md
+                    anchors.leftMargin: heading.large ? Theme.space.xl : Theme.space.md
                     anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
 
                     Label {
                         id: nameLabel
                         objectName: "appName"
 
                         width: parent.width
-                        textStyle: Theme.type.title2
+                        textStyle: heading.large ? Theme.type.title1 : Theme.type.title2
                         emphasized: true
                         wrapMode: Text.Wrap
                         maximumLineCount: 2
                         elide: Text.ElideRight
                         text: page.app.name
                         Accessible.role: Accessible.Heading
+                    }
+                    Label {
+                        objectName: "summary"
+
+                        width: parent.width
+                        visible: text !== ""
+                        textStyle: heading.large ? Theme.type.body : Theme.type.subheadline
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 3
+                        elide: Text.ElideRight
+                        text: page.app.summary
                     }
                     Label {
                         objectName: "developer"
@@ -225,7 +260,7 @@ StackPage {
             GroupedList {
                 objectName: "activity"
 
-                width: parent.width
+                width: content.textWidth
                 visible: page.software.busy
                 footer: page.software.activity === Software.Waiting
                         ? "Something else is being installed or updated. This goes on by itself afterwards."
@@ -260,7 +295,7 @@ StackPage {
             Label {
                 objectName: "piAppsWarning"
 
-                width: parent.width
+                width: content.textWidth
                 visible: page.fromPiApps
                 textStyle: Theme.type.subheadline
                 color: Theme.color.secondaryLabel
@@ -271,7 +306,7 @@ StackPage {
 
             // What the app's own script says, while it works and afterwards.
             GroupedList {
-                width: parent.width
+                width: content.textWidth
                 visible: page.software.lastLine !== ""
 
                 ListRow {
@@ -330,7 +365,7 @@ StackPage {
             Rectangle {
                 objectName: "problem"
 
-                width: parent.width
+                width: content.textWidth
                 height: problemText.height + 2 * Theme.space.md
                 visible: page.software.problem !== "" && !page.software.busy
                 radius: Theme.radius.card
@@ -356,99 +391,144 @@ StackPage {
                 }
             }
 
-            Column {
+            Facts {
+                objectName: "facts"
+
                 width: parent.width
-                spacing: Theme.space.sm
+                facts: {
+                    const software = page.software;
+                    // What it is still asking for keeps its place.
+                    const later = software.looking ? "\u2026" : "";
+                    const here = page.installed && !page.canUpdate;
+                    return [{ label: "Version", value: software.version || later },
+                            here ? { label: "Size", value: software.installedSize }
+                                 : { label: "Download", value: software.downloadSize || later },
+                            { label: "Category", value: page.app.category },
+                            { label: "From", value: page.fromPiApps ? "Pi-Apps" : "" }].filter(fact => fact.value);
+                }
+            }
+
+            // From edge to edge.
+            Screenshots {
+                objectName: "screenshots"
+
+                x: -content.x
+                width: flick.width
+                margin: content.x
+                mostHeight: heading.large ? 320 : 220
+                pictures: AppPictures {
+                    app: page.app
+                }
+            }
+
+            // The words, and beside them or below what there is to know.
+            Item {
+                id: about
+
+                readonly property bool beside: width >= 720
+
+                width: parent.width
+                height: beside ? Math.max(words.height, rows.height) : rows.y + rows.height
 
                 Label {
-                    width: parent.width
-                    visible: text !== ""
-                    textStyle: Theme.type.headline
-                    wrapMode: Text.Wrap
-                    text: page.app.summary
-                }
-                Label {
+                    id: words
                     objectName: "description"
 
-                    width: parent.width
-                    visible: text !== ""
+                    width: about.beside ? Math.min(content.textWidth, rows.x - Theme.space.xxl) : content.textWidth
+                    height: text === "" ? 0 : implicitHeight
                     textStyle: Theme.type.body
                     wrapMode: Text.Wrap
                     textFormat: Text.PlainText
                     text: page.app.description
                 }
-            }
 
-            GroupedList {
-                width: parent.width
-                header: "Information"
-                footer: "Apps are not kept apart from your files. An app can read and change what you can."
+                Column {
+                    id: rows
 
-                InfoRow {
-                    objectName: "versionRow"
+                    x: about.beside ? about.width - width : 0
+                    y: about.beside || words.height === 0 ? 0 : words.height + Theme.space.lg
+                    width: about.beside ? 300 : content.textWidth
+                    spacing: Theme.space.lg
 
-                    visible: page.software.version !== ""
-                    text: "Version"
-                    value: page.software.version
-                }
-                InfoRow {
-                    objectName: "newVersionRow"
+                    GroupedList {
+                        width: parent.width
+                        header: "Information"
+                        footer: "Apps are not kept apart from your files. An app can read and change what you can."
 
-                    visible: page.canUpdate
-                    text: "Update"
-                    value: page.software.newVersion
-                }
-                InfoRow {
-                    objectName: "downloadRow"
+                        InfoRow {
+                            objectName: "versionRow"
 
-                    visible: page.software.downloadSize !== "" && !page.software.busy
-                    text: "To Download"
-                    value: page.software.downloadSize
-                }
-                InfoRow {
-                    objectName: "extraRow"
+                            visible: page.software.version !== ""
+                            text: "Version"
+                            value: page.software.version
+                        }
+                        InfoRow {
+                            objectName: "newVersionRow"
 
-                    visible: page.software.extraCount > 0 && !page.software.busy
-                    text: "Also Installed"
-                    value: page.software.extraCount === 1 ? "1 package" : page.software.extraCount + " packages"
-                }
-                InfoRow {
-                    objectName: "originRow"
+                            visible: page.canUpdate
+                            text: "Update"
+                            value: page.software.newVersion
+                        }
+                        InfoRow {
+                            objectName: "sizeRow"
 
-                    visible: page.fromPiApps
-                    text: "From"
-                    value: "Pi-Apps"
-                }
-                InfoRow {
-                    objectName: "packageRow"
+                            visible: page.software.installedSize !== ""
+                            text: "Size"
+                            value: page.software.installedSize
+                        }
+                        InfoRow {
+                            objectName: "downloadRow"
 
-                    visible: !page.fromPiApps
-                    text: "Debian Package"
-                    value: page.app.package
-                }
-            }
+                            visible: page.software.downloadSize !== "" && !page.software.busy
+                            text: "To Download"
+                            value: page.software.downloadSize
+                        }
+                        InfoRow {
+                            objectName: "extraRow"
 
-            GroupedList {
-                width: parent.width
-                visible: page.canRemove || page.software.required
-                footer: page.software.required ? "The desktop needs it, so it cannot be removed." : ""
+                            visible: page.software.extraCount > 0 && !page.software.busy
+                            text: "Also Installed"
+                            value: page.software.extraCount === 1 ? "1 package" : page.software.extraCount + " packages"
+                        }
+                        InfoRow {
+                            objectName: "originRow"
 
-                ListRow {
-                    id: removeRow
-                    objectName: "removeRow"
+                            visible: page.fromPiApps
+                            text: "From"
+                            value: "Pi-Apps"
+                        }
+                        InfoRow {
+                            objectName: "packageRow"
 
-                    visible: page.canRemove
-                    text: "Remove " + page.app.name
-                    onClicked: confirmAlert.ask("Remove")
-                    Keys.onReturnPressed: click()
-                    Keys.onEnterPressed: click()
-                }
-                InfoRow {
-                    id: requiredRow
-                    objectName: "requiredRow"
+                            visible: !page.fromPiApps
+                            text: "Debian Package"
+                            value: page.app.package
+                        }
+                    }
 
-                    visible: page.software.required
-                    text: "Comes with mFruit OS"
+                    GroupedList {
+                        width: parent.width
+                        visible: page.canRemove || page.software.required
+                        footer: page.software.required ? "The desktop needs it, so it cannot be removed." : ""
+
+                        ListRow {
+                            id: removeRow
+                            objectName: "removeRow"
+
+                            visible: page.canRemove
+                            text: "Remove " + page.app.name
+                            onClicked: confirmAlert.ask("Remove")
+                            Keys.onReturnPressed: click()
+                            Keys.onEnterPressed: click()
+                        }
+                        InfoRow {
+                            id: requiredRow
+                            objectName: "requiredRow"
+
+                            visible: page.software.required
+                            text: "Comes with mFruit OS"
+                        }
+                    }
                 }
             }
         }

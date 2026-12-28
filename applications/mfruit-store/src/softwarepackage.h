@@ -44,6 +44,7 @@ public:
     bool waiting() const override;
     QString version() const override;
     QString newVersion() const override;
+    QString installedSize() const override;
     QString downloadSize() const override;
     int extraCount() const override { return m_change.extras; }
     QStringList replaced() const override { return m_change.removed; }
@@ -63,6 +64,8 @@ public:
     // The version dpkg has now, or "": looks again when that is news, and
     // says whether it does.
     bool setInstalled(const QString &version);
+    // What dpkg says its files take, in bytes; 0 when it is not installed.
+    void setInstalledSize(qulonglong bytes);
     // Something else was installed or removed: looks again, and so does an
     // action that waits, before it goes on.
     void systemChanged();
@@ -115,6 +118,7 @@ private:
     QString m_candidateId;
     // dpkg's version of the installed one.
     QString m_installedVersion;
+    qulonglong m_installedSize = 0;
     Consequences m_change;
     Consequences m_removal;
     bool m_looking = false;

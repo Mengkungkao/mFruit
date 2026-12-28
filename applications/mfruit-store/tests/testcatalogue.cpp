@@ -101,7 +101,7 @@ void setInstalled(const QHash<QString, QString> &now)
         return;
     file.write("Package: gone\nStatus: deinstall ok config-files\nVersion: 1\n\n");
     for (auto it = now.cbegin(); it != now.cend(); ++it) {
-        file.write(u"Package: %1\nStatus: install ok installed\nPriority: optional\nVersion: %2\n"
+        file.write(u"Package: %1\nStatus: install ok installed\nPriority: optional\nInstalled-Size: 363282\nVersion: %2\n"
                    "Description: a package\n Package: not-one\n\n"_s.arg(it.key(), it.value())
                        .toUtf8());
     }

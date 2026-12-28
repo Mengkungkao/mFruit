@@ -14,6 +14,7 @@
 #include "iconprovider.h"
 #include "logging.h"
 #include "onewindow.h"
+#include "pictures.h"
 #include "store.h"
 
 #include <QCommandLineParser>
@@ -67,7 +68,10 @@ int main(int argc, char *argv[])
     }
 
     Store store;
+    // The engine asks it for as long as it lives.
+    PictureNetwork network;
     QQmlApplicationEngine engine;
+    engine.setNetworkAccessManagerFactory(&network);
     engine.addImageProvider(u"mfruiticon"_s, new IconProvider);
     engine.addImageProvider(u"mfruitfile"_s, new FileIcons);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,

@@ -54,12 +54,18 @@ private Q_SLOTS:
         // The main categories, as ours, each once.
         QCOMPARE(vlc.categories, QStringList{u"media"_s});
         QCOMPARE(app(apps, u"org.thonny.Thonny.desktop"_s).categories, (QStringList{u"coding"_s, u"education"_s}));
+        // Where its pictures are, and what is on them.
+        QCOMPARE(vlc.media, u"https://example.org/media/test"_s);
+        QCOMPARE(vlc.section, u"main"_s);
+        QCOMPARE(vlc.captions, (QStringList{u"A film"_s, QString()}));
         // Not everything says all of it.
         const StoreApp zither = app(apps, u"org.example.Zither"_s);
         QCOMPARE(zither.desktopId, QString());
         QCOMPARE(zither.developer, QString());
         QCOMPARE(zither.iconFile, QString());
         QCOMPARE(zither.categories, QStringList());
+        QCOMPARE(zither.media, QString());
+        QCOMPARE(zither.captions, QStringList());
     }
 
     // The plain "C" language, as on a computer where none was chosen, has no
@@ -199,6 +205,8 @@ private Q_SLOTS:
         QCOMPARE(changed.count(), 1);
         // Not one that was removed, nor words in a description.
         QCOMPARE(installed.versions(), (QHash<QString, QString>{{u"vlc"_s, u"1:3.0.24-1"_s}, {u"zlib"_s, u"2"_s}}));
+        QCOMPARE(installed.size(u"vlc"_s), 372'000'768ull);
+        QCOMPARE(installed.size(u"gone"_s), 0ull);
         // apt in a terminal.
         TestCatalogue::setInstalled({{u"vlc"_s, u"1:3.0.25-1"_s}});
         QTRY_COMPARE(changed.count(), 2);
@@ -211,7 +219,7 @@ private Q_SLOTS:
 
     void withoutDpkg()
     {
-        QVERIFY(InstalledPackages::read(u"/nonexistent/status"_s).isEmpty());
+        QVERIFY(InstalledPackages::read(u"/nonexistent/status"_s).versions.isEmpty());
     }
 };
 

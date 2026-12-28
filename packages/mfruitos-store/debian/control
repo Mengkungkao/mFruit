@@ -38,7 +38,8 @@ Depends: apt-config-icons,
          qt6-wayland,
          ${misc:Depends},
          ${shlibs:Depends}
-Recommends: gsettings-desktop-schemas,
+Recommends: ca-certificates,
+            gsettings-desktop-schemas,
             mfruitos-shell (>= 0.20)
 Description: mFruit Store
  mFruit Store is where people on the mFruit OS desktop find, install, update
@@ -47,7 +48,8 @@ Description: mFruit Store
  It lists the desktop apps in the catalogue (AppStream) of the archives this
  computer gets its software from, those installed first, with a search. An
  app's page says what the app is, which version there is and how much is
- downloaded for it, and installs, opens, updates and removes it.
+ downloaded for it, shows its screenshots from Debian's web site, and
+ installs, opens, updates and removes it.
  .
  PackageKit does the work, through apt, and only with signed packages. While
  something else installs packages, mFruit Store says so, waits and goes on by

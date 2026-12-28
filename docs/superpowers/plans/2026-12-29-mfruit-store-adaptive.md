@@ -17,5 +17,7 @@ Each task is tested before the next one starts.
   `test_store_updates_page`.
 - [x] **5. Discover**, from a list in the package: `Discover`, `AppPicks`,
   `discover.json`. All Apps is the first tile in Categories.
-- [ ] **6. An app's page**: heading, screenshots, size and version.
+- [x] **6. An app's page**: heading, screenshots, size and version:
+  `AppPictures`, `Facts`, `Screenshots`. `tst_pictures`,
+  `tests/qml/tst_apppage.qml`.
 - [ ] **7. On the Pi with the owner**: scrolling, start, each width.

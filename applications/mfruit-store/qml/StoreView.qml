@@ -446,6 +446,7 @@ FocusScope {
             width: stack.width
             height: stack.height
             store: view.store
+            margin: view.margin
             backTitle: listPage.title
             animated: view.animated
             onBack: view.back()

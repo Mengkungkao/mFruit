@@ -370,13 +370,21 @@ QVariantMap AppList::app(const QString &id) const
     if (at < 0)
         return {};
     const StoreApp &app = m_apps.at(at);
+    const QList<StoreCategory> &all = AppCatalogue::categories();
+    const auto category = std::find_if(all.cbegin(), all.cend(), [&app](const StoreCategory &one) {
+        return app.categories.contains(one.id);
+    });
     return {{u"id"_s, app.id},
             {u"package"_s, app.package},
             {u"name"_s, app.name},
             {u"summary"_s, app.summary},
             {u"description"_s, app.origin.isEmpty() ? AppCatalogue::text(app.description) : app.description},
             {u"developer"_s, app.developer},
+            {u"category"_s, category == all.cend() ? QString() : category->name},
             {u"desktopId"_s, app.desktopId},
             {u"icon"_s, icon(app)},
-            {u"origin"_s, app.origin}};
+            {u"origin"_s, app.origin},
+            {u"media"_s, app.media},
+            {u"section"_s, app.section},
+            {u"captions"_s, app.captions}};
 }

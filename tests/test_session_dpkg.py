@@ -3143,6 +3143,11 @@ def test_store_installs_opens_and_removes_vlc(session, shell, status, system_ser
             wait_for_line(r"showing org\.videolan\.vlc in vlc\n")
             found = wait_for_line(r"package: vlc \S*Available version (\S+) new  download (.+) extras (\d+) ", 120)
             print(f"VLC {found[1]}: {found[2]} to download, with {found[3]} other packages")
+            # Its pictures come from Debian's web site, which is not what is
+            # tested here: there may be none.
+            pictures = int(wait_for_line(r"pictures: org\.videolan\.vlc (\d+)\n", 90)[1])
+            print(f"{pictures} pictures")
+            time.sleep(5 if pictures else 0)
             picture("vlc")
 
             # Something else has the lock, for longer than the ten seconds
@@ -3180,7 +3185,9 @@ def test_store_installs_opens_and_removes_vlc(session, shell, status, system_ser
             time.sleep(1)
 
             # Remove, which asks first: Return does not do it, a click does.
-            press(session, "-k", "Tab", "-k", "Tab", "-k", "Tab", "-k", "Return")
+            # The keyboard passes the pictures, the version, the size and the
+            # package.
+            press(session, *["-k", "Tab"] * (5 if pictures else 4), "-k", "Return")
             width, height, rows = picture("remove")
             assert package_state("vlc") == "installed"
             # In the middle of the page, beside the sidebar.
@@ -3210,7 +3217,9 @@ def test_store_installs_opens_and_removes_vlc(session, shell, status, system_ser
             assert {"org.freedesktop.packagekit.package-install",
                     "org.freedesktop.packagekit.package-remove"} <= asked, asked
             assert process.poll() is None, text()[-4000:]
-            assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+            # But for a picture that did not come.
+            own = "".join(line for line in text().splitlines(True) if "QML Image: " not in line)
+            assert not re.search(r"qml: |\.qml:\d+", own), own[-4000:]
         finally:
             run("pkill", "-u", PERSON, "-x", "vlc", check=False)
             stop(process)

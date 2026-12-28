@@ -56,6 +56,18 @@ private Q_SLOTS:
         QCOMPARE(counts.count(), 2);
     }
 
+    // For its page.
+    void anApp()
+    {
+        AppList list;
+        list.setApps(AppCatalogue::read());
+        const QVariantMap vlc = list.app(u"org.videolan.vlc"_s);
+        QCOMPARE(vlc.value(u"name"_s).toString(), u"VLC"_s);
+        QCOMPARE(vlc.value(u"category"_s).toString(), u"Music & Video"_s);
+        QCOMPARE(vlc.value(u"section"_s).toString(), u"main"_s);
+        QCOMPARE(list.app(u"nosuch"_s), QVariantMap());
+    }
+
     void categories()
     {
         AppList list;

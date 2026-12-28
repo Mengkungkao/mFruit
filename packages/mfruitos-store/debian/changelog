@@ -1,3 +1,15 @@
+mfruitos-store (0.3) trixie; urgency=medium
+
+  * While something installs, its progress no longer takes the keyboard from
+    the row that it is on back to Cancel.
+  * Cancel stays while the Store waits for another installation. It went away
+    for a moment each time that something else changed the packages, and did
+    nothing when it was pressed just then.
+  * After waiting, getting new lists for a second try no longer says that it
+    waits.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 27 Dec 2026 21:39:07 +1100
+
 mfruitos-store (0.2) trixie; urgency=medium
 
   * A page that was left before it had begun to move, as on a computer that is

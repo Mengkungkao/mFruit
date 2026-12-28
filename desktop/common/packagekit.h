@@ -32,6 +32,9 @@ public:
 
     // Before run(): asks again for as long as another program has apt's lock.
     void setPatient(bool patient) { m_patient = patient; }
+    // Before run(): another one waited for the same thing, and this goes on
+    // with that. It waits until PackageKit says that it does something.
+    void setStillWaiting() { m_waiting = true; }
     // Before run(): polkit may have the desktop ask for a password. A
     // configuration file that was changed on this computer is kept either way.
     void setInteractive(bool interactive) { m_interactive = interactive; }

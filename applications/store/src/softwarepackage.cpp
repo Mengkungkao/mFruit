@@ -377,6 +377,8 @@ void SoftwarePackage::follow(const QString &method, const QVariantList &argument
     PackageKitTransaction *transaction = begin();
     // Someone who is not an administrator is asked for a password.
     transaction->setInteractive(true);
+    if (m_waited)
+        transaction->setStillWaiting();
     connect(transaction, &PackageKitTransaction::changed, this, [this, transaction] {
         switch (transaction->waiting() ? Phase::Waiting : phaseOf(transaction->status())) {
         case Phase::Waiting:
@@ -460,6 +462,8 @@ void SoftwarePackage::refreshAndRetry()
 {
     qCDebug(lcStore).noquote() << "package:" << m_name << "gets the lists and tries again";
     m_retried = true;
+    // It had its turn.
+    m_waited = false;
     // The look that follows begins the action again.
     m_looking = true;
     setActivity(Preparing);

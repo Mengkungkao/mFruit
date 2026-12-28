@@ -251,6 +251,40 @@ Item {
             keyClick(Qt.Key_Escape);
         }
 
+        // What happens to the app does not take the keyboard from a row.
+        function test_the_keyboard_stays_on_a_row() {
+            start();
+            mockPackages.hold("InstallPackages");
+            click("getButton");
+            tryVerify(() => mockPackages.holding());
+            mockPackages.step(8, 40, true, "vlc");
+            tryCompare(find("cancelRow"), "activeFocus", true);
+            keyClick(Qt.Key_Tab);
+            tryCompare(find("versionRow"), "activeFocus", true);
+            mockPackages.step(8, 41, true, "vlc");
+            tryCompare(find("activityRow"), "value", "41%");
+            wait(50);
+            verify(find("versionRow").activeFocus);
+            mockPackages.finish();
+            tryCompare(find("openButton"), "visible", true);
+            tryCompare(view.appPage.software, "looking", false);
+            wait(50);
+            verify(find("versionRow").activeFocus);
+        }
+
+        // One that goes away does leave it to the first button.
+        function test_a_row_that_goes_leaves_the_keyboard() {
+            mockPackages.setInstalled("vlc", "1:3.0.21-1");
+            const page = start();
+            tryCompare(find("newVersionRow"), "visible", true);
+            find("newVersionRow").forceActiveFocus();
+            verify(find("newVersionRow").activeFocus);
+            page.software.update();
+            tryCompare(find("versionRow"), "value", "3.0.24");
+            tryCompare(find("newVersionRow"), "visible", false);
+            tryCompare(find("openButton"), "activeFocus", true);
+        }
+
         function test_comes_with_mfruit_os() {
             mockPackages.setInstalled("vlc", "1:3.0.24-0+deb13u1");
             mockPackages.setInstalled("mfruitos-desktop", "0.9");

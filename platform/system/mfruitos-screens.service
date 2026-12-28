@@ -1,0 +1,35 @@
+# A screen on HDMI that is connected and does not say what it is, asked again
+# and then set up again. udev starts it when a screen comes or goes
+# (60-mfruitos-screens.rules), systemd once as the computer starts, and it
+# ends as soon as every screen is all right.
+#
+# Only root may write to /sys/class/drm/*/status, and it needs nothing else:
+# no capability, no network, and no other file. ProtectKernelTunables= would
+# take that file away too, so it is not here.
+[Unit]
+Description=Set up a screen that came back again
+Documentation=file:///usr/share/doc/mfruitos-system/README.md
+# A cable that is loose starts it often.
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+ExecStart=/usr/libexec/mfruitos-screens
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+RestrictAddressFamilies=none
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictNamespaces=yes
+MemoryDenyWriteExecute=yes
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

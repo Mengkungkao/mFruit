@@ -46,6 +46,9 @@ class Software : public QObject
     // one that says nothing.
     Q_PROPERTY(QString lastLine READ lastLine NOTIFY outputChanged)
     Q_PROPERTY(QString output READ output NOTIFY outputChanged)
+    // The desktop file that Open starts, when only the installed app says
+    // which: before that of the catalogue. Or "".
+    Q_PROPERTY(QString opens READ opens NOTIFY changed)
 
 public:
     enum State {
@@ -85,6 +88,7 @@ public:
     virtual QString problem() const = 0;
     virtual QString lastLine() const { return {}; }
     virtual QString output() const { return {}; }
+    virtual QString opens() const { return {}; }
 
     Q_INVOKABLE virtual void look() = 0;
     Q_INVOKABLE virtual void install() = 0;

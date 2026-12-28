@@ -240,18 +240,23 @@ QList<StoreApp> read()
         app.index();
         apps << app;
     }
-    // By name as the language has it. "C", where none was chosen, would put
-    // every accented letter after Z: English order there.
-    const QLocale language = QLocale().collation();
-    QCollator collator(language.language() == QLocale::C ? QLocale(QLocale::English) : language);
-    collator.setCaseSensitivity(Qt::CaseInsensitive);
-    std::stable_sort(apps.begin(), apps.end(), [&collator](const StoreApp &a, const StoreApp &b) {
-        return collator.compare(a.name, b.name) < 0;
-    });
+    sort(&apps);
     qCDebug(lcStore) << "catalogue:" << apps.size() << "apps in" << timer.elapsed() << "ms";
     if (!apps.isEmpty())
         keep(apps, made);
     return apps;
+}
+
+void sort(QList<StoreApp> *apps)
+{
+    // "C", where no language was chosen, would put every accented letter
+    // after Z: English order there.
+    const QLocale language = QLocale().collation();
+    QCollator collator(language.language() == QLocale::C ? QLocale(QLocale::English) : language);
+    collator.setCaseSensitivity(Qt::CaseInsensitive);
+    std::stable_sort(apps->begin(), apps->end(), [&collator](const StoreApp &a, const StoreApp &b) {
+        return collator.compare(a.name, b.name) < 0;
+    });
 }
 
 QString text(const QString &markup)

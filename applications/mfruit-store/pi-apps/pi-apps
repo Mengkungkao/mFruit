@@ -1,0 +1,122 @@
+#!/bin/bash
+# What mFruit Store runs for the apps of Pi-Apps, as the person, never as root:
+#
+#     pi-apps fetch            gets Pi-Apps, or what is new in it, once a day
+#     pi-apps install <app>
+#     pi-apps remove <app>
+#
+# Pi-Apps' own scripts do the work, and run commands as root with sudo: bin/sudo
+# asks for the password in a window. Lines that begin with "::" are for mFruit
+# Store: ::changed, ::waiting (for another installation), ::running (from here
+# it cannot be stopped). The rest is what the app's script says.
+#
+# Exit codes: 0 done, 1 did not work, 2 no such app, 3 the password was not
+# given.
+#
+# MFRUIT_PI_APPS_URL and MFRUIT_PI_APPS_SUDO are for the tests.
+set -u
+here=$(dirname "$(readlink -f "$0")")
+base=${XDG_DATA_HOME:-$HOME/.local/share}/mfruit-store
+folder=$base/pi-apps
+url=${MFRUIT_PI_APPS_URL:-https://github.com/Botspot/pi-apps}
+
+# In a terminal of its own, from act() below. sudo remembers the password for
+# this terminal only, and not for longer than this.
+if [ "${1:-}" = inside ]; then
+	sudo=${MFRUIT_PI_APPS_SUDO:-/usr/bin/sudo}
+	"$sudo" -k
+	"$folder/manage" "$MFRUIT_PI_APPS_ACTION" "$MFRUIT_PI_APPS_APP"
+	code=$?
+	"$sudo" -k
+	exit "$code"
+fi
+
+settle() {
+	# Its counts of installations send a hashed serial number.
+	mkdir -p "$1/data/settings" "$1/data/status" && echo No >"$1/data/settings/Enable analytics"
+}
+
+fetch() {
+	[ -d "$folder" ] && [ -n "$(find "$base/fetched" -mmin -1440 2>/dev/null)" ] && return 0
+	# An installation reads the scripts that this would change: another time.
+	flock -n 9 || return 0
+	export GIT_TERMINAL_PROMPT=0
+	if [ -d "$folder" ]; then
+		old=$(git -C "$folder" rev-parse HEAD)
+		git -C "$folder" fetch --quiet --depth 1 "$url" HEAD &&
+			git -C "$folder" reset --quiet --hard FETCH_HEAD || return 1
+		[ "$old" = "$(git -C "$folder" rev-parse HEAD)" ] || echo ::changed
+	else
+		rm -rf "$folder.new"
+		git clone --quiet --depth 1 "$url" "$folder.new" && settle "$folder.new" &&
+			mv "$folder.new" "$folder" || return 1
+		echo ::changed
+	fi
+	settle "$folder" && touch "$base/fetched"
+}
+
+# The desktop files there are, for what Open starts.
+desktop_files() {
+	find "$HOME/.local/share/applications" "$HOME/.local/share/flatpak/exports/share/applications" \
+		/usr/share/applications /usr/local/share/applications /var/lib/flatpak/exports/share/applications \
+		-maxdepth 1 -name '*.desktop' -printf '%f\n' 2>/dev/null | sort -u
+}
+
+act() { # install or uninstall, app
+	case $2 in
+	'' | .* | -* | */* | *$'\n'*) return 2 ;;
+	esac
+	[ -d "$folder/apps/$2" ] || return 2
+	if ! flock -n 9; then
+		echo ::waiting
+		flock 9
+	fi
+	local run before code
+	mkdir -p "$base/opens" "$base/unfinished"
+	run=$(mktemp -d) || return 1
+	before=$(desktop_files)
+	# Still there after a power cut: mFruit Store says so.
+	touch "$base/unfinished/$2"
+	sync -f "$base/unfinished"
+	settle "$folder"
+
+	# mFruit OS is Debian 13 with packages of its own, and its archives are
+	# Debian's: Pi-Apps goes by these when they are set.
+	export __os_id=Debian __os_desc='Debian GNU/Linux 13 (trixie)' __os_release=13 __os_codename=trixie
+	export DIRECTORY=$folder SHELL=/bin/bash PATH="$here/bin:/usr/local/bin:$PATH"
+	export SUDO_ASKPASS=$here/mfruit-store-password MFRUIT_PI_APPS_CANCELLED=$run/cancelled
+	export MFRUIT_PI_APPS_ACTION=$1 MFRUIT_PI_APPS_APP=$2 MFRUIT_PI_APPS_SELF=$here/pi-apps
+	echo ::running
+	# Without the lock (9), which something that the app starts would keep.
+	# shellcheck disable=SC2016 # the shell that script starts reads it
+	script -qefc '"$MFRUIT_PI_APPS_SELF" inside' /dev/null </dev/null 9>&-
+	code=$?
+	[ "$code" -eq 0 ] || code=1
+	[ -e "$run/cancelled" ] && code=3
+	rm -rf "$run"
+
+	if [ "$code" -eq 0 ]; then
+		if [ "$1" = install ]; then
+			comm -13 <(echo "$before") <(desktop_files) >"$run.new"
+			# Installed once more: what it was stays.
+			[ -s "$run.new" ] && cp "$run.new" "$base/opens/$2"
+			rm -f "$run.new"
+		else
+			rm -f "$base/opens/$2"
+		fi
+	fi
+	rm -f "$base/unfinished/$2"
+	return "$code"
+}
+
+mkdir -p "$base" || exit 1
+exec 9>"$base/lock"
+case ${1:-} in
+fetch) fetch ;;
+install) act install "${2:-}" ;;
+remove) act uninstall "${2:-}" ;;
+*)
+	echo "usage: pi-apps fetch | install <app> | remove <app>" >&2
+	exit 64
+	;;
+esac

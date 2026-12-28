@@ -4,7 +4,7 @@
 # 6.8, as Debian Trixie ships it, and the MFruit QML module (mfruitos-theme)
 # at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-store VERSION 0.4 LANGUAGES CXX)
+project(mfruitos-store VERSION 0.5 LANGUAGES CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 find_package(PkgConfig REQUIRED)
@@ -39,6 +39,8 @@ set(store_sources
     src/storelogic.h src/storelogic.cpp
     src/software.h
     src/softwarepackage.h src/softwarepackage.cpp
+    src/piapps.h src/piapps.cpp
+    src/piappssoftware.h src/piappssoftware.cpp
     src/store.h src/store.cpp
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
@@ -94,6 +96,30 @@ target_compile_definitions(mfruit-store PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_
     MFRUITOS_STORE_VERSION="${PROJECT_VERSION}")
 target_link_libraries(mfruit-store PRIVATE mfruitstore mfruitstoreplugin Qt6::Gui Qt6::Qml)
 
+# The plugin for Pi-Apps, a package of its own (mfruitos-store-pi-apps): its
+# script, and the window that asks for the password for sudo.
+set(plugin_dir "${CMAKE_INSTALL_LIBEXECDIR}/mfruitos-store-pi-apps")
+qt_add_library(mfruitstorepassword STATIC)
+qt_add_qml_module(mfruitstorepassword
+    URI MFruit.StorePassword
+    VERSION 1.0
+    SOURCES
+        pi-apps/passwordwindow.h pi-apps/passwordwindow.cpp
+    QML_FILES pi-apps/PasswordView.qml
+    DEPENDENCIES QtQuick
+    IMPORT_PATH ${MFRUITOS_QML_IMPORT_PATH}
+)
+target_include_directories(mfruitstorepassword PUBLIC pi-apps)
+target_compile_options(mfruitstorepassword PRIVATE -Wall -Wextra)
+target_link_libraries(mfruitstorepassword PUBLIC mfruitstore Qt6::Gui Qt6::Qml Qt6::Quick)
+qt_add_executable(mfruit-store-password pi-apps/main.cpp)
+target_compile_options(mfruit-store-password PRIVATE -Wall -Wextra)
+target_link_libraries(mfruit-store-password PRIVATE mfruitstorepassword mfruitstorepasswordplugin)
+install(TARGETS mfruit-store-password RUNTIME DESTINATION "${plugin_dir}")
+install(PROGRAMS pi-apps/pi-apps pi-apps/ask DESTINATION "${plugin_dir}")
+install(PROGRAMS pi-apps/bin/sudo DESTINATION "${plugin_dir}/bin")
+install(FILES pi-apps/hidden DESTINATION "${plugin_dir}")
+
 install(TARGETS mfruit-store RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(FILES org.mfruitos.Store.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
 install(FILES org.mfruitos.Store.svg DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")
@@ -109,6 +135,7 @@ if(BUILD_TESTING)
         tests/testcatalogue.h tests/testcatalogue.cpp
         tests/testbus.h tests/testbus.cpp
         tests/mockpackages.h tests/mockpackages.cpp
+        tests/testpiapps.h tests/testpiapps.cpp
         "${common_dir}/tests/mocktransactions.h" "${common_dir}/tests/mocktransactions.cpp")
     target_include_directories(storetests PUBLIC tests "${common_dir}/tests")
     target_compile_options(storetests PRIVATE -Wall -Wextra)
@@ -128,6 +155,10 @@ if(BUILD_TESTING)
     qt_add_executable(tst_softwarepackage tests/tst_softwarepackage.cpp)
     target_link_libraries(tst_softwarepackage PRIVATE storetests Qt6::Test)
     add_test(NAME softwarepackage COMMAND tst_softwarepackage)
+    # The apps of Pi-Apps, with a stand-in for the plugin's script.
+    qt_add_executable(tst_piapps tests/tst_piapps.cpp)
+    target_link_libraries(tst_piapps PRIVATE storetests Qt6::Test)
+    add_test(NAME piapps COMMAND tst_piapps)
     # It says its version without a screen.
     add_test(NAME version COMMAND mfruit-store --version)
     set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "mfruit-store ${PROJECT_VERSION}")
@@ -138,6 +169,15 @@ endif()
 if(BUILD_TESTING AND MFRUITOS_QML_IMPORT_PATH)
     add_test(NAME qmllint
         COMMAND Qt6::qmllint --max-warnings 0 "@${CMAKE_BINARY_DIR}/.rcc/qmllint/mfruitstore.rsp")
+
+    add_test(NAME qmllint-password
+        COMMAND Qt6::qmllint --max-warnings 0 "@${CMAKE_BINARY_DIR}/.rcc/qmllint/mfruitstorepassword.rsp")
+    # The password window, off screen.
+    qt_add_executable(tst_password tests/tst_password.cpp)
+    target_link_libraries(tst_password PRIVATE storetests mfruitstorepassword mfruitstorepasswordplugin Qt6::Test)
+    add_test(NAME password COMMAND tst_password)
+    set_tests_properties(password PROPERTIES ENVIRONMENT
+        "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QML_IMPORT_PATH=${MFRUITOS_QML_IMPORT_PATH}")
 
     # GNOME's settings as the tests have them, compiled.
     pkg_get_variable(COMPILE_SCHEMAS gio-2.0 glib_compile_schemas)

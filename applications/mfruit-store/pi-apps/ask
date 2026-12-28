@@ -1,0 +1,11 @@
+#!/bin/bash
+# What sudo runs for the password: the window, whose answer goes to sudo alone.
+# The same sudo asks again when the password was wrong, and the window says so.
+# Put away (3), it is noted, for bin/sudo and pi-apps.
+asked=$MFRUIT_PI_APPS_CANCELLED-$PPID
+[ -e "$asked" ] && export MFRUIT_PI_APPS_AGAIN=1
+touch "$asked"
+"$MFRUIT_PI_APPS_ASKPASS" "$@"
+code=$?
+[ "$code" -eq 3 ] && touch "$MFRUIT_PI_APPS_CANCELLED"
+exit "$code"

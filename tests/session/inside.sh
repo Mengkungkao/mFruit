@@ -20,6 +20,9 @@ for package in mfruitos-theme mfruitos-desktop-theme mfruitos-shell mfruitos-ses
 	mfruitos-store; do
 	cp /src/build/out/"$package"/*.deb /tmp/debs/
 done
+# With it mFruit Store fetches Pi-Apps from the internet, which is not ours to
+# test here.
+rm -f /tmp/debs/mfruitos-store-pi-apps_*.deb
 chmod -R a+rX /tmp/debs
 
 apt-get update -q

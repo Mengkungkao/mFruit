@@ -36,6 +36,12 @@ mfruit-store music player    # a search
   that nothing needs any more stay. An app whose removal would take an
   `mfruitos-` package with it says "Comes with mFruit OS" and has no Remove; an
   installation or update that would do so is refused.
+- **Pi-Apps**: with its plugin (`pi-apps/`, the package
+  `mfruitos-store-pi-apps`, which "Pi-Apps" in the list installs) the apps of
+  [Pi-Apps](https://github.com/Botspot/pi-apps) are in the list and the search
+  too, with "Pi-Apps" beside them. Those that Debian's catalogue has are left
+  out, and those that would change the system (`pi-apps/hidden`). Installing
+  one runs Pi-Apps' own script for it; Show Details has what that says.
 - **Closed while it works**, the program goes on without a window until that is
   done, and then ends. Opened again meanwhile, the same window comes back.
 - **One window**: started again, mFruit Store comes forward, at the app that was
@@ -53,6 +59,11 @@ mFruit Store checks: **apps are not kept apart from a person's files**. An app
 runs as the person who starts it, and can read and change what they can. Each
 app's page says so.
 
+The apps of Pi-Apps are the exception. Their scripts run commands as root, and
+mFruit OS does not check them: the page says so before Install. The scripts call
+`sudo`, for which the plugin's window asks for the password, each time that
+something is installed or removed. mFruit Store never sees it.
+
 ## Files
 
 | File | What |
@@ -64,6 +75,13 @@ app's page says so.
 | `src/installedpackages.*` | Which packages are installed, from dpkg's own file, which is read again when it changes. PackageKit would answer only once a running installation is done |
 | `src/softwarepackage.*` | `SoftwarePackage`: one package, what installing, updating or removing it does, and doing it |
 | `src/storelogic.*` | What mFruit Store decides without PackageKit: whether an app is needed, what to say of an error |
+| `src/software.h` | `Software`, what an app's page works with: a `SoftwarePackage` or a `PiAppsSoftware` |
+| `src/piapps.*` | The apps of Pi-Apps, read from the person's copy of it in `~/.local/share/mfruit-store/pi-apps` |
+| `src/piappssoftware.*` | `PiAppsSoftware`: installing and removing one of them, with the plugin's script |
+| `pi-apps/pi-apps` | The plugin's script: fetches Pi-Apps, installs and removes, one at a time |
+| `pi-apps/bin/sudo`, `pi-apps/ask` | `sudo` as Pi-Apps' scripts find it, which asks in a window |
+| `pi-apps/main.cpp`, `passwordwindow.*`, `PasswordView.qml` | That window, `mfruit-store-password` |
+| `pi-apps/hidden` | Apps that are not shown, and why |
 | `src/logging.*` | The log's category |
 | `../../desktop/common/packagekit.*`, `packagelogic.*` | One question to PackageKit or one installation, which waits while something else has apt's lock; what PackageKit's numbers and errors mean. Shared with Settings, as are the next two rows |
 | `../../desktop/common/onewindow.*`, `searchtext.*` | One window; how a search reads what was typed |
@@ -77,6 +95,7 @@ app's page says so.
 | `mfruit-store.1` | The manual page |
 | `tests/tst_catalogue.cpp` | The catalogue in `tests/catalogue`, and what dpkg says is installed |
 | `tests/tst_applist.cpp` | The list and its search |
+| `tests/tst_piapps.cpp`, `tests/tst_password.cpp` | The apps of Pi-Apps, with a stand-in for the plugin's script (`tests/testpiapps.*`), and the password window |
 | `tests/tst_softwarepackage.cpp` | Installing, updating, removing, waiting and what goes wrong, against `tests/mockpackages.*`, a stand-in for PackageKit that installs nothing |
 | `tests/tst_program.cpp` | The program itself, started, closed and started again: `src/main.cpp` with `tests/testprogram.cpp` |
 | `tests/tst_qml.cpp`, `tests/qml/tst_*.qml` | The window with the keyboard and the mouse, off screen, against the same stand-in |

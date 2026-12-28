@@ -50,6 +50,11 @@ def test_nothing_runs_as_root():
     for path in app_files():
         # What it tells the reader to type in Terminal is only text.
         text = path.read_text().replace("\\u201Csudo dpkg --configure -a\\u201D", "")
+        if path.name in ("piappssoftware.h", "piappssoftware.cpp"):
+            # The one exception (docs/decisions.md, 2026-12-28): it runs the
+            # script of the plugin for Pi-Apps, and nothing else, as the person.
+            assert set(re.findall(r"->start\(([^,]+),", text)) <= {"PiApps::script()"}
+            text = text.replace("QProcess", "").replace("runs commands as root, for which sudo asks", "")
         for word in ("sudo", "pkexec", "setuid", "QProcess", "system(", "popen", "unlink", "flock", "fcntl"):
             assert word not in text, (path, word)
     assert "/usr/lib/systemd" not in CMAKE and not list((PACKAGE / "debian").glob("*.service"))
@@ -120,6 +125,22 @@ def test_package_builds_the_store_with_cmake():
     assert "-DMFRUITOS_COMMON_DIR=$(CURDIR)/common" in rules and "-DMFRUITOS_QML_IMPORT_PATH=$(CURDIR)" in rules
     assert (PACKAGE / "mfruit-store").resolve() == STORE and (PACKAGE / "MFruit").resolve() == THEME
     assert (PACKAGE / "common").resolve() == COMMON
+
+
+def test_the_plugin_is_a_package_of_its_own():
+    plugin = CONTROL.split("\n\nPackage: mfruitos-store-pi-apps\n")[1]
+    assert "mfruitos-store (= ${binary:Version})" in plugin
+    for need in ("git", "sudo", "yad", "bsdutils"):
+        assert re.search(rf"\b{need},$", plugin, re.M), need
+    assert (PACKAGE / "debian/mfruitos-store-pi-apps.install").read_text() == "usr/libexec/mfruitos-store-pi-apps\n"
+    assert "libexec" not in (PACKAGE / "debian/mfruitos-store.install").read_text()
+    # Nobody gets it unasked, and the store's own package does not name it.
+    assert "pi-apps" not in CONTROL.split("\n\nPackage: mfruitos-store-pi-apps\n")[0]
+    for control in (REPO / "packages").glob("*/debian/control"):
+        assert control.parent.parent == PACKAGE or "mfruitos-store-pi-apps" not in control.read_text(), control
+    # Before Install, and in Pi-Apps' own entry, what its scripts may do.
+    assert "full control of this computer" in (STORE / "qml/AppPage.qml").read_text()
+    assert "full control of this computer" in re.sub(r'"\s+"', "", (STORE / "src/piapps.cpp").read_text())
 
 
 def test_package_brings_what_the_store_needs():

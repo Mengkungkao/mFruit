@@ -23,6 +23,7 @@ struct StoreApp
     QString iconName;    // in the icon theme, once it is installed; or ""
     QString iconFile;    // from the archive's own icons; or ""
     QStringList keywords;
+    QString origin;      // "pi-apps", or "" for Debian's; see PiApps
 
     // What search compares, made by index(): folded words.
     QStringList nameWords;
@@ -48,6 +49,9 @@ bool hasIcons();
 // A description without its markup: paragraphs with an empty line between
 // them, and a bullet before each item of a list.
 QString text(const QString &markup);
+
+// In the order of their names, as the language has it.
+void sort(QList<StoreApp> *apps);
 
 // For tests: whether the last read() took the list that was kept, and where
 // that is.

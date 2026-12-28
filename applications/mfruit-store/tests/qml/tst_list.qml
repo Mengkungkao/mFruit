@@ -36,7 +36,18 @@ Item {
             mockPackages.reset();
             mockCore.reset();
             testStore.setCatalogue(true, true);
+            testStore.takePiAppsAway();
             testStore.setLook(false, "orange");
+        }
+
+        function test_pi_apps_are_named() {
+            testStore.addPiApps();
+            view = createTemporaryObject(storeView, root, { store: testStore.make() });
+            tryCompare(view.store.apps, "total", 16);
+            view.listPage.searchText = "obsidian";
+            tryCompare(view.store.apps, "count", 1);
+            tryVerify(() => findChild(view, "app-pi-apps:Obsidian") !== null);
+            compare(findChild(view, "app-pi-apps:Obsidian").note, "Pi-Apps");
         }
 
         function find(name) {

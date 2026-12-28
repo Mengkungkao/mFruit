@@ -24,8 +24,9 @@ them. The exception is for this plugin only:
 
 ## What the person sees
 
-- Search for something, or scroll to the end of the list: **Add Pi-Apps**,
-  with what it is and the warning. It installs the plugin's package.
+- **Pi-Apps** is an app in the list like the others, found by searching for it.
+  Its page says what it is, with the warning, and installs the plugin's package
+  as it does any other. (First meant as a page of its own.)
 - Pi-Apps' apps stand in the same list and search, with "Pi-Apps" on the
   right. An app that Debian's catalogue has too is shown once, as Debian's.
 - Their page has Install, or Open and Remove. "From Pi-Apps. Its script is not
@@ -51,7 +52,7 @@ plugin with the reason for each.
 
 - **Pi-Apps is fetched, not copied into this repository**: it is GPL-3, mFruit
   OS is MIT. A shallow git clone in `~/.local/share/mfruit-store/pi-apps`,
-  brought up to date at most once a day, when mFruit Store is open, never at
+  brought up to date at most once a day, when mFruit Store starts, never at
   login. An installed app is not updated by that.
 - **`/usr/libexec/mfruitos-store-pi-apps/pi-apps`**, a shell script that runs
   as the person: `fetch`, `install <app>`, `remove <app>`. It gives Pi-Apps
@@ -65,15 +66,16 @@ plugin with the reason for each.
   minutes: a longer one asks again.
 - **In mFruit Store**: `Software` becomes the base class that an app's page
   works with; `SoftwarePackage` (PackageKit) and `PiAppsSoftware` (the script)
-  are the two kinds. `PiAppsCatalogue` reads the clone's folders into the same
-  `StoreApp`s, and its list is kept as the other is.
+  are the two kinds. `PiApps` reads the clone's folders into the same
+  `StoreApp`s, each time: that takes little.
 - **What is installed** is read from the clone's `data/status`.
 
 ## Smooth
 
 Measured on the Raspberry Pi 4 Model B, off screen: the list is there after
-0.2 seconds (1.1 before it was kept). With Pi-Apps' apps it stays under 0.5
-seconds, with no processor time while idle. Scrolling is looked at with the
+0.2 seconds (1.1 before it was kept). With the 188 apps of Pi-Apps that fit it
+is there after 0.17 seconds, 2,180 apps in all; fetching Pi-Apps took 2
+seconds and 18 MB. Scrolling is looked at with the
 owner at the screen.
 
 ## Not in this

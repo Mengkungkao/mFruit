@@ -15,6 +15,8 @@ StackPage {
     readonly property bool installed: software.state === Software.Installed
     readonly property bool canUpdate: installed && software.newVersion !== ""
     readonly property bool canRemove: software.removable && !software.busy
+    // Its own script installs it: see PiApps.
+    readonly property bool fromPiApps: app.origin === "pi-apps"
     // For tests.
     readonly property alias confirmAlert: confirmAlert
     readonly property alias messageAlert: messageAlert
@@ -198,7 +200,7 @@ StackPage {
                             id: openButton
                             objectName: "openButton"
 
-                            visible: page.installed && page.app.desktopId !== ""
+                            visible: page.installed && (page.app.desktopId !== "" || page.software.opens !== "")
                                      && page.software.activity !== Software.Removing
                             plain: page.canUpdate || page.software.busy
                             text: "Open"
@@ -249,6 +251,75 @@ StackPage {
                     onClicked: page.software.cancel()
                     Keys.onReturnPressed: click()
                     Keys.onEnterPressed: click()
+                }
+            }
+
+            Label {
+                objectName: "piAppsWarning"
+
+                width: parent.width
+                visible: page.fromPiApps
+                textStyle: Theme.type.subheadline
+                color: Theme.color.secondaryLabel
+                wrapMode: Text.Wrap
+                text: "From Pi-Apps, not from Debian. A script by the people of Pi-Apps installs it. mFruit OS does not "
+                      + "check that script, and it gets full control of this computer once you enter your password."
+            }
+
+            // What the app's own script says, while it works and afterwards.
+            GroupedList {
+                width: parent.width
+                visible: page.software.lastLine !== ""
+
+                ListRow {
+                    id: detailsRow
+                    objectName: "detailsRow"
+
+                    property bool open: false
+
+                    text: open ? "Hide Details" : "Show Details"
+                    onClicked: open = !open
+                    Keys.onReturnPressed: click()
+                    Keys.onEnterPressed: click()
+                }
+                Item {
+                    width: parent.width
+                    height: lastLine.height + 2 * Theme.space.sm
+                    visible: !detailsRow.open
+
+                    Label {
+                        id: lastLine
+                        objectName: "lastLine"
+
+                        x: Theme.space.md
+                        y: Theme.space.sm
+                        width: parent.width - 2 * Theme.space.md
+                        textStyle: Theme.type.footnote
+                        color: Theme.color.secondaryLabel
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                        text: page.software.lastLine
+                    }
+                }
+                Item {
+                    width: parent.width
+                    height: details.height + 2 * Theme.space.sm
+                    visible: detailsRow.open
+
+                    Label {
+                        id: details
+                        objectName: "details"
+
+                        x: Theme.space.md
+                        y: Theme.space.sm
+                        width: parent.width - 2 * Theme.space.md
+                        textStyle: Theme.type.footnote
+                        color: Theme.color.secondaryLabel
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        // Only laid out while it is seen.
+                        text: detailsRow.open ? page.software.output : ""
+                    }
                 }
             }
 
@@ -339,8 +410,16 @@ StackPage {
                     value: page.software.extraCount === 1 ? "1 package" : page.software.extraCount + " packages"
                 }
                 InfoRow {
+                    objectName: "originRow"
+
+                    visible: page.fromPiApps
+                    text: "From"
+                    value: "Pi-Apps"
+                }
+                InfoRow {
                     objectName: "packageRow"
 
+                    visible: !page.fromPiApps
                     text: "Debian Package"
                     value: page.app.package
                 }

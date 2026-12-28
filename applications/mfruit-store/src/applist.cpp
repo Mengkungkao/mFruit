@@ -179,6 +179,8 @@ QVariant AppList::data(const QModelIndex &index, int role) const
         return m_installed.contains(app.package);
     case SectionRole:
         return searching() ? QString() : m_installed.contains(app.package) ? u"Installed"_s : u"More Apps"_s;
+    case OriginRole:
+        return app.origin;
     default:
         return {};
     }
@@ -187,7 +189,8 @@ QVariant AppList::data(const QModelIndex &index, int role) const
 QHash<int, QByteArray> AppList::roleNames() const
 {
     return {{AppIdRole, "appId"},         {NameRole, "name"},          {SummaryRole, "summary"},
-            {IconRole, "icon"},           {InstalledRole, "installed"}, {SectionRole, "section"}};
+            {IconRole, "icon"},           {InstalledRole, "installed"}, {SectionRole, "section"},
+            {OriginRole, "origin"}};
 }
 
 QString AppList::idAt(int row) const
@@ -230,8 +233,9 @@ QVariantMap AppList::app(const QString &id) const
             {u"package"_s, app.package},
             {u"name"_s, app.name},
             {u"summary"_s, app.summary},
-            {u"description"_s, AppCatalogue::text(app.description)},
+            {u"description"_s, app.origin.isEmpty() ? AppCatalogue::text(app.description) : app.description},
             {u"developer"_s, app.developer},
             {u"desktopId"_s, app.desktopId},
-            {u"icon"_s, icon(app)}};
+            {u"icon"_s, icon(app)},
+            {u"origin"_s, app.origin}};
 }

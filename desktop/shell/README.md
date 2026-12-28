@@ -59,6 +59,7 @@ and the first screen gets, over everything:
 | `Search.qml`, `SearchPanel.qml` | The search window, and the field and results it shows |
 | `Switcher.qml`, `SwitcherPanel.qml` | The app switcher's window, and its cards |
 | `ControlCentre.qml`, `ControlCentrePanel.qml`, `ControlTile.qml` | Control Centre's window, its tiles and controls, and a tile for a value kept elsewhere (NetworkManager, BlueZ, GSettings) |
+| `SoundTile.qml`, `SoundList.qml`, `MicrophoneGlyph.qml` | Control Centre's tile for the output or the microphone, the list to choose from, also in the status bar's Sound menu, and a microphone |
 | `Banners.qml`, `BannerCard.qml` | The banners' window, and a notification as a card with its actions (in Notification Centre too) |
 | `NotificationCentre.qml`, `NotificationList.qml` | Notification Centre's window, and its list |
 | `PasswordPrompt.qml`, `PasswordPanel.qml` | The password prompt's window, and the box on it |
@@ -70,6 +71,7 @@ and the first screen gets, over everything:
 | `tests/tst_notifications.cpp` | The C++ test of the notification server: what it says it takes, banner times, replacing, closing and the reasons, actions, Do Not Disturb, pictures (off the bus: the session test sends from `notify-send`) |
 | `tests/tst_controls.cpp` | The C++ test of what Control Centre changes: Dark Mode in GSettings and labwc's `rc.xml`, the backlight it picks and the brightness it asks logind for, the switcher's order of windows; and of the on-screen keyboard: when it opens by itself, and which devices count as keyboards |
 | `tests/tst_screensound.cpp` | The C++ test of when a screen's sound on HDMI is brought back, and when it is left alone, with stand-ins for the ports and for systemd |
+| `tests/tst_volume.cpp` | The C++ test of choosing the output and the microphone, against a PulseAudio of its own; what `Volume` shares with Settings has its tests there |
 | `tests/tst_speakersound.cpp` | The C++ test of when a Bluetooth speaker's sound is connected, and when it is left alone, with a stand-in for BlueZ |
 | `tests/tst_password.cpp` | The C++ test of the password prompt: whose password, wrong and right ones, several requests at once, and polkit's agent called as polkit's library calls it, with a stand-in for its helper |
 | `tests/tst_qml.cpp`, `tests/qml/` | Qt Quick Test: the home screen, search, the switcher, Control Centre, Notification Centre and the password prompt, driven with taps, drags, the wheel and keys |
@@ -290,7 +292,7 @@ icons. On the right, in order:
 | Keyboard | Only when Raspberry Pi's on-screen keyboard (`squeekboard`) is installed and `raspi-config`'s Onscreen Keyboard option is on (`/etc/xdg/autostart/squeekboard.desktop`); lit while it shows | Shows or hides it (`sm.puri.OSK0`'s `SetVisible` on the session bus), and starts it first if it isn't running (`sbout`, in a systemd scope of its own). See [The on-screen keyboard](#the-on-screen-keyboard) |
 | Wi-Fi | Its signal, faint when Wi-Fi is off or not connected; the wired glyph on Ethernet | The Wi-Fi menu: Wi-Fi on or off, and the network in use (or Ethernet, connected) |
 | Bluetooth | Faint when it is off | The Bluetooth menu: Bluetooth on or off, and the devices connected |
-| Sound | The volume, crossed out when muted | The Sound menu: the volume slider and Mute |
+| Sound | The volume, crossed out when muted | The Sound menu: the volume slider, Mute, and the outputs and microphones to choose from |
 | An orange bolt | The power supply cannot keep up (low voltage) | — |
 | Battery | Only with a battery: its charge, red when low, green while charging | The Battery menu: the charge, charging or on battery, and a warning when low |
 | Two switches | | Opens Control Centre |
@@ -346,8 +348,15 @@ opens Control Centre at the top right, over everything. It is laid out as
 on the Gallery's Control Centre page: Wi-Fi and Bluetooth as wide tiles on
 the left, Dark Mode (a moon) and Do Not Disturb (a bell, crossed out while
 it is on) beside them, then the brightness (a sun) and the volume (a
-speaker) as tall sliders, and Log Out, Restart and Shut Down under the
-tiles. Tab goes through them in that order.
+speaker) as tall sliders. Under them are the output and the microphone in
+use, and Log Out, Restart and Shut Down. Tab goes through them in that order.
+
+A tap on Output or Microphone opens the list to choose from right below, with
+a tick on the one in use, and the power buttons make room. A tap on another
+one asks the sound server for it; the list stays open, and the tick moves
+once the server says so. A list too long for the screen scrolls. Escape
+closes the list, and once more Control Centre. The names are those of
+Settings' Sound page: both use `desktop/common/soundserver.*`.
 
 | Control | What it changes |
 |---|---|
@@ -357,6 +366,7 @@ tiles. Tab goes through them in that order.
 | Do Not Disturb | The notification server: banners only for critical notifications; kept in `~/.local/state/mfruitos/shell.ini` |
 | Brightness | The screen's backlight, through systemd-logind (`SetBrightness` on the person's session, which needs no root), from 5% up so the screen never goes dark. Only when `/sys/class/backlight` has one (firmware, then platform, then raw): an HDMI screen has none, and Control Centre shows no slider for it. The slider follows `actual_brightness` when something else changes it |
 | The volume, mute | The sound server's default output. A tap on the slider's speaker, or Space, mutes and unmutes; moving the slider while muted brings the sound back |
+| Output, Microphone | The sound server's default output and input, which it keeps; what is playing moves there |
 | Log Out, Restart, Shut Down | After asking: labwc ends (`SIGTERM`), or systemd-logind reboots or powers off (polkit decides) |
 
 A tile shows what its service says. After a tap it shows what was asked

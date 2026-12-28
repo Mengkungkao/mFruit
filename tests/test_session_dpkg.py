@@ -1234,6 +1234,56 @@ def test_control_centre_turns_wifi_and_bluetooth_off_and_on(session, status, she
     close_control_centre(session, log_path, start)
 
 
+def test_control_centre_chooses_output_and_microphone(session, status, shell, app):
+    """The outputs and the microphones of the session's PulseAudio open under
+    Control Centre's tiles, with the keyboard, and the one chosen is used.
+    Escape closes the list first."""
+    entry, runtime, display = session
+    _, log_path = shell
+    volume = re.search(r"\d+%", pactl(entry, runtime, "get-sink-volume", "null").stdout).group()
+    muted = "yes" in pactl(entry, runtime, "get-sink-mute", "null").stdout
+    modules = [pactl(entry, runtime, "load-module", "module-null-sink", "sink_name=jbl",
+                     "sink_properties=\"device.description='JBL Flip 5' device.api=bluez\"").stdout.strip(),
+               pactl(entry, runtime, "load-module", "module-null-source", "source_name=desk",
+                     "description='Desk Mic'").stdout.strip(),
+               pactl(entry, runtime, "load-module", "module-null-source", "source_name=usb",
+                     "description='USB Mic'").stdout.strip()]
+    assert all(modules), modules
+    pactl(entry, runtime, "set-default-sink", "null")
+    pactl(entry, runtime, "set-default-source", "desk")
+    try:
+        start, _ = open_control_centre(session, log_path)
+        # Wi-Fi, Bluetooth, Dark Mode, Do Not Disturb, the volume, the output.
+        press(session, *["-k", "Tab"] * 5, "-k", "space")
+        time.sleep(1)
+        width, _, rows = grim(runtime, display, OUT / "control-centre-output.png")
+        # The microphone, then the first output of the list.
+        press(session, "-k", "Tab", "-k", "Tab", "-k", "space")
+        wait_in_log(log_path, start, "sound: choosing output jbl")
+        assert wait_for(lambda: pactl(entry, runtime, "get-default-sink").stdout.strip() == "jbl", 5)
+        wait_in_log(log_path, start, "sound: output JBL Flip 5")
+        # Back to the microphone: its list, and the second one there.
+        press(session, "-M", "shift", "-k", "Tab", "-m", "shift")
+        press(session, "-k", "space")
+        time.sleep(1)
+        press(session, "-k", "Tab", "-k", "Tab", "-k", "space")
+        wait_in_log(log_path, start, "sound: choosing input usb")
+        assert wait_for(lambda: pactl(entry, runtime, "get-default-source").stdout.strip() == "usb", 5)
+        time.sleep(0.5)
+        grim(runtime, display, OUT / "control-centre-microphone.png")
+        # The list goes, and Control Centre stays.
+        press(session, "-k", "Escape")
+        time.sleep(0.5)
+        assert "control centre: closed" not in since(log_path, start)
+        close_control_centre(session, log_path, start)
+    finally:
+        for module in modules:
+            pactl(entry, runtime, "unload-module", module)
+        pactl(entry, runtime, "set-default-sink", "null")
+        pactl(entry, runtime, "set-sink-volume", "null", volume)
+        pactl(entry, runtime, "set-sink-mute", "null", "1" if muted else "0")
+
+
 def test_control_centre_unblocks_bluetooth_first(session, status, shell, app):
     """Bluetooth off and blocked by rfkill, as Raspberry Pi OS can leave it:
     BlueZ cannot turn the adapter on until the block is lifted. Control

@@ -74,7 +74,8 @@ Item {
             compare(view.layout, data.layout);
             compare(view.columns, data.columns);
             // Everything is inside the window, and nothing on top of another.
-            const parts = ["nav-apps", "nav-categories", "nav-installed", "searchField", "appList"].map(
+            const parts = ["nav-apps", "nav-categories", "nav-updates", "nav-installed", "searchField",
+                           "appList"].map(
                 name => place(find(name)));
             for (const part of parts) {
                 verify(part.x >= 0 && part.y >= 0, part);

@@ -264,6 +264,78 @@ private Q_SLOTS:
         QTRY_COMPARE(updates.state(), SoftwareUpdates::UpToDate);
     }
 
+    // mFruit Store installs some of them itself: what is left is looked at
+    // again, without getting the lists.
+    void looksAgainOnceOneIsInstalled()
+    {
+        m_kit->addUpdate(u"chromium"_s, u"1:143"_s, {});
+        m_kit->addUpdate(u"thonny"_s, u"5"_s, {});
+        SoftwareUpdates updates;
+        updates.setActive(true);
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::Available);
+        m_kit->reset();
+        m_kit->addUpdate(u"thonny"_s, u"5"_s, {});
+        // Something else was.
+        updates.setInstalled({{u"chromium"_s, u"1:142"_s}, {u"thonny"_s, u"4"_s}, {u"vlc"_s, u"3"_s}});
+        QVERIFY(!updates.busy());
+        QCOMPARE(m_kit->calls(), QStringList());
+        updates.setInstalled({{u"chromium"_s, u"1:143"_s}, {u"thonny"_s, u"4"_s}});
+        // Not to be installed as it is.
+        QVERIFY(updates.busy());
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::Available);
+        QCOMPARE(updates.changes().size(), 1);
+        QCOMPARE(m_kit->calls(), QStringList({u"GetUpdates"_s, u"simulate thonny"_s}));
+    }
+
+    // With its page closed it does so when that is opened; and one that was
+    // removed has no update either.
+    void looksAgainWhenItIsOpened()
+    {
+        m_kit->addUpdate(u"chromium"_s, u"143"_s, {});
+        SoftwareUpdates updates;
+        updates.setActive(true);
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::Available);
+        updates.setActive(false);
+        m_kit->reset();
+        updates.setInstalled({{u"vlc"_s, u"3"_s}});
+        QTest::qWait(50);
+        QCOMPARE(m_kit->calls(), QStringList());
+        updates.setActive(true);
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::UpToDate);
+        QCOMPARE(m_kit->calls(), QStringList{u"GetUpdates"_s});
+    }
+
+    // One that was installed while it was looking.
+    void looksAgainAfterAChangeMeanwhile()
+    {
+        m_kit->addUpdate(u"chromium"_s, u"143"_s, {});
+        SoftwareUpdates updates;
+        updates.setActive(true);
+        m_kit->hold(u"simulate"_s);
+        QTRY_VERIFY(m_kit->holding());
+        updates.setInstalled({{u"chromium"_s, u"143"_s}});
+        m_kit->finish();
+        QTRY_COMPARE(m_kit->calls().count(u"GetUpdates"_s), 2);
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::Available);
+        QTest::qWait(100);
+        QCOMPARE(m_kit->calls().count(u"GetUpdates"_s), 2);
+    }
+
+    // One that is installed already is still listed, as for another
+    // architecture: it looks once, not for ever.
+    void looksOnceForOneThatStays()
+    {
+        m_kit->addUpdate(u"libc6"_s, u"2.41"_s, {});
+        SoftwareUpdates updates;
+        updates.setActive(true);
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::Available);
+        m_kit->clearCalls();
+        updates.setInstalled({{u"libc6"_s, u"2.41"_s}});
+        QTRY_COMPARE(updates.state(), SoftwareUpdates::Available);
+        QTest::qWait(100);
+        QCOMPARE(m_kit->calls().count(u"GetUpdates"_s), 1);
+    }
+
     void offline()
     {
         m_kit->fail(u"RefreshCache"_s, 2, u"Cannot refresh cache whilst offline"_s);

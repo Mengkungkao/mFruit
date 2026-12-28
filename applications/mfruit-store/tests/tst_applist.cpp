@@ -134,6 +134,30 @@ private Q_SLOTS:
         QCOMPARE(names(list).constFirst(), u"Amusical"_s);
     }
 
+    // Those with a newer version come and go one by one.
+    void updates()
+    {
+        AppList list;
+        const QAbstractItemModelTester tester(&list, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        list.setApps(AppCatalogue::read());
+        list.setInstalled({u"vlc"_s, u"thonny"_s, u"audacity"_s});
+        list.setFilter(u"updates"_s);
+        QCOMPARE(names(list), QStringList());
+        QSignalSpy reset(&list, &QAbstractItemModel::modelReset);
+        list.setUpdates({u"vlc"_s, u"thonny"_s, u"linux-image-rpi-v8"_s});
+        QCOMPARE(names(list), QStringList({u"Thonny"_s, u"VLC"_s}));
+        list.setUpdates({u"vlc"_s});
+        QCOMPARE(names(list), QStringList{u"VLC"_s});
+        // Removed, it has no update.
+        list.setInstalled({u"thonny"_s});
+        QCOMPARE(names(list), QStringList());
+        QCOMPARE(reset.count(), 0);
+        // Search looks everywhere.
+        list.setQuery(u"thonny"_s);
+        QCOMPARE(names(list), QStringList{u"Thonny"_s});
+        QVERIFY(list.has(u"thonny"_s) && !list.has(u"linux-image-rpi-v8"_s));
+    }
+
     void finds()
     {
         AppList list;

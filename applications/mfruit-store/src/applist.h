@@ -26,7 +26,8 @@ class AppList : public QAbstractListModel
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged)
     // Whether something was typed: spaces alone are nothing.
     Q_PROPERTY(bool searching READ searching NOTIFY queryChanged)
-    // "" for all, "installed", or a category's ID. Search looks everywhere.
+    // "" for all, "installed", "updates" for those with a newer version, or a
+    // category's ID. Search looks everywhere.
     Q_PROPERTY(QString filter READ filter WRITE setFilter NOTIFY filterChanged)
     // The categories with an app in them: id, name, count.
     Q_PROPERTY(QVariantList categories READ categories NOTIFY totalChanged)
@@ -84,6 +85,8 @@ public:
 
     // The app of a row; "" past the end.
     Q_INVOKABLE QString idAt(int row) const;
+    // Whether a package has an app in the list.
+    bool has(const QString &package) const { return m_packages.contains(package); }
     // An app by its ID, its package or its desktop file, with or without
     // ".desktop"; "" when there is none.
     Q_INVOKABLE QString find(const QString &word) const;
@@ -102,8 +105,14 @@ private:
     int rank(const StoreApp &app, const QStringList &words, const QString &whole) const;
     QList<int> found() const;
     void rebuild();
-    // Whether the rows are the installed apps.
-    bool listsInstalled() const { return !searching() && m_filter == QLatin1StringView("installed"); }
+    // The rows that come or go now that these apps, by their places in m_apps,
+    // are installed or not, or have an update or not.
+    void move(const QList<int> &apps);
+    // Whether the rows depend on that.
+    bool listsChanges() const
+    {
+        return !searching() && (m_filter == QLatin1StringView("installed") || m_filter == QLatin1StringView("updates"));
+    }
     // The rows of a package's apps changed.
     void tell(const QString &package, const QList<int> &roles);
     bool passes(const StoreApp &app) const;
@@ -112,6 +121,7 @@ private:
 
     QList<StoreApp> m_apps;
     QHash<QString, int> m_byId;
+    QSet<QString> m_packages;
     QSet<QString> m_installed;
     QSet<QString> m_updates;
     QHash<QString, Doing> m_doing;

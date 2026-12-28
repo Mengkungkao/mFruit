@@ -1,4 +1,4 @@
-.TH MFRUIT-STORE 1 2026-12-27 "mFruit OS" "mFruit OS"
+.TH MFRUIT-STORE 1 2026-12-29 "mFruit OS" "mFruit OS"
 .SH NAME
 mfruit-store \- mFruit Store
 .SH SYNOPSIS
@@ -24,6 +24,11 @@ Before it removes an app mFruit Store asks, and names every other package that
 goes with it. Packages that nothing needs any more stay. An app that mFruit
 OS's own packages need cannot be removed.
 .PP
+The Updates page lists the newer versions of the apps, and of mFruit OS and
+the other packages. Each app can be updated by itself, and Update All installs
+everything. When something waits for a restart, the page says so, and has a
+button for it that asks first.
+.PP
 Apps are not kept apart from a person's files: an app can read and change
 what the person who runs it can.
 .PP
@@ -32,12 +37,13 @@ There is one mFruit Store window. Started again, it comes forward, at
 if one is given. Closed while something is being installed or removed,
 .B mfruit-store
 goes on until that is done, and then ends; started meanwhile, the window
-comes back.
+comes back. Updates are finished in the same way.
 .PP
 Typing in the search field finds apps by their names, what they are and
 their keywords. Down and Up move through the list, Return opens an app, and
 Escape clears the field. On an app's page Escape or Alt+Left go back, and
-Ctrl+F goes back to the search field.
+Ctrl+F goes back to the search field. Ctrl+1 to Ctrl+4 go to All Apps,
+Categories, Updates and Installed.
 .SH OPTIONS
 .TP
 .I app

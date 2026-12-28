@@ -27,8 +27,11 @@ void AppList::setApps(const QList<StoreApp> &apps)
     m_apps = apps;
     m_themed.clear();
     m_byId.clear();
-    for (int i = 0; i < m_apps.size(); ++i)
+    m_packages.clear();
+    for (int i = 0; i < m_apps.size(); ++i) {
         m_byId.insert(m_apps.at(i).id, i);
+        m_packages.insert(m_apps.at(i).package);
+    }
     m_rows = found();
     endResetModel();
     Q_EMIT totalChanged();
@@ -49,26 +52,48 @@ void AppList::setInstalled(const QSet<QString> &packages)
     m_installed = packages;
     // An app brings its icon.
     m_themed.clear();
-    if (!listsInstalled()) {
-        if (!changed.isEmpty() && !m_rows.isEmpty())
-            Q_EMIT dataChanged(index(0), index(rowCount() - 1), {InstalledRole, IconRole});
+    if (listsChanges())
+        move(changed);
+    else if (!changed.isEmpty() && !m_rows.isEmpty())
+        Q_EMIT dataChanged(index(0), index(rowCount() - 1), {InstalledRole, IconRole});
+}
+
+void AppList::setUpdates(const QSet<QString> &packages)
+{
+    if (packages == m_updates)
         return;
+    QList<int> changed;
+    for (int i = 0; i < m_apps.size(); ++i) {
+        const QString &package = m_apps.at(i).package;
+        if (m_updates.contains(package) != packages.contains(package))
+            changed << i;
     }
+    m_updates = packages;
+    if (listsChanges())
+        move(changed);
+    if (!m_rows.isEmpty())
+        Q_EMIT dataChanged(index(0), index(rowCount() - 1), {UpdateRole});
+}
+
+void AppList::move(const QList<int> &apps)
+{
     // One or a few, after an installation: the list stays where it was
     // scrolled to. The first time, everything is new.
     constexpr int few = 50;
-    if (changed.size() > few) {
+    if (apps.size() > few) {
         rebuild();
         return;
     }
     const int before = rowCount();
-    for (const int app : std::as_const(changed)) {
+    for (const int app : apps) {
         const int at = int(std::lower_bound(m_rows.cbegin(), m_rows.cend(), app) - m_rows.cbegin());
-        if (packages.contains(m_apps.at(app).package)) {
+        const bool there = at < m_rows.size() && m_rows.at(at) == app;
+        const bool wanted = passes(m_apps.at(app));
+        if (wanted && !there) {
             beginInsertRows({}, at, at);
             m_rows.insert(at, app);
             endInsertRows();
-        } else {
+        } else if (!wanted && there) {
             beginRemoveRows({}, at, at);
             m_rows.removeAt(at);
             endRemoveRows();
@@ -76,15 +101,6 @@ void AppList::setInstalled(const QSet<QString> &packages)
     }
     if (rowCount() != before)
         Q_EMIT countChanged();
-}
-
-void AppList::setUpdates(const QSet<QString> &packages)
-{
-    if (packages == m_updates)
-        return;
-    m_updates = packages;
-    if (!m_rows.isEmpty())
-        Q_EMIT dataChanged(index(0), index(rowCount() - 1), {UpdateRole});
 }
 
 void AppList::setDoing(const QString &package, const Doing &doing)
@@ -158,8 +174,10 @@ void AppList::rebuild()
 
 bool AppList::passes(const StoreApp &app) const
 {
-    return m_filter.isEmpty()
-           || (listsInstalled() ? m_installed.contains(app.package) : app.categories.contains(m_filter));
+    const bool installed = m_installed.contains(app.package);
+    return m_filter.isEmpty() || (m_filter == "installed"_L1 ? installed
+                                  : m_filter == "updates"_L1 ? installed && m_updates.contains(app.package)
+                                                             : app.categories.contains(m_filter));
 }
 
 int AppList::rank(const StoreApp &app, const QStringList &words, const QString &whole) const

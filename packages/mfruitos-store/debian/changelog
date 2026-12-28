@@ -6,6 +6,9 @@ mfruitos-store (0.6) trixie; urgency=medium
   * Categories, and a list of the apps that are installed.
   * Get, Open and Update in the lists, with the progress there. An app of
     Pi-Apps opens its page first, and so does one that would remove another.
+  * Updates: the newer versions of apps, and of mFruit OS and the system,
+    with Update All. How many there are is on its button in the sidebar.
+    It says when they wait for a restart, and restarts once asked.
   * Scrolling waits for no icon: they are read and drawn on another thread.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 00:36:16 +1100

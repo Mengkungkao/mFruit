@@ -15,6 +15,8 @@ Item {
     // { id, title, glyph } of each, and the ID of the one shown.
     required property var places
     required property string current
+    // Numbers to show on them, by ID.
+    property var badges: ({})
     // Where the search field goes in a wide window.
     readonly property alias searchSlot: searchSlot
 
@@ -56,6 +58,7 @@ Item {
             layout: navigation.layout
             glyph: modelData.glyph
             text: modelData.title
+            badge: navigation.badges[modelData.id] ?? 0
             current: modelData.id === navigation.current
             x: layout === "narrow" ? Theme.space.xs + index * tabWidth : layout === "wide" ? Theme.space.sm
                                                                                           : Theme.space.xs

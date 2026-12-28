@@ -11,6 +11,8 @@ T.AbstractButton {
     // "wide", "medium" or "narrow": see StoreView.
     property string layout: "wide"
     property bool current: false
+    // A number on it, such as of updates; 0 for none.
+    property int badge: 0
     readonly property color ink: current ? Theme.color.accent : layout === "wide" ? Theme.color.label
                                                                                    : Theme.color.secondaryLabel
 
@@ -18,7 +20,7 @@ T.AbstractButton {
     focusPolicy: Qt.TabFocus
 
     Accessible.role: Accessible.PageTab
-    Accessible.name: text
+    Accessible.name: badge === 0 ? text : text + ", " + badge
     Accessible.selected: current
 
     Keys.onReturnPressed: click()
@@ -43,13 +45,36 @@ T.AbstractButton {
         Label {
             x: button.layout === "wide" ? Theme.space.sm + 20 + Theme.space.sm : 0
             y: button.layout === "wide" ? (parent.height - height) / 2 : 36
-            width: parent.width - x
+            width: parent.width - x - (button.layout === "wide" && count.visible ? count.width + 2 * Theme.space.sm : 0)
             horizontalAlignment: button.layout === "wide" ? Text.AlignLeft : Text.AlignHCenter
             textStyle: button.layout === "wide" ? Theme.type.body : Theme.type.caption2
             emphasized: button.current
             color: button.ink
             elide: Text.ElideRight
             text: button.text
+        }
+        Rectangle {
+            id: count
+            objectName: "badge"
+
+            // In a row at its end; over an icon at its corner.
+            x: button.layout === "wide" ? parent.width - width - Theme.space.sm : parent.width / 2 + 4
+            y: button.layout === "wide" ? (parent.height - height) / 2 : 2
+            width: Math.max(height, number.implicitWidth + 2 * Theme.space.xxs + 2)
+            height: 18
+            radius: height / 2
+            visible: button.badge > 0
+            color: Theme.color.accent
+
+            Label {
+                id: number
+
+                anchors.centerIn: parent
+                textStyle: Theme.type.caption2
+                emphasized: true
+                color: Theme.color.accentLabel
+                text: button.badge > 99 ? "99+" : button.badge
+            }
         }
     }
 }

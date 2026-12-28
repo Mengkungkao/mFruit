@@ -16,6 +16,7 @@
 #include <QThreadPool>
 
 #include <algorithm>
+#include <limits>
 #include <memory>
 #include <utility>
 
@@ -29,6 +30,7 @@ Store::Store(QObject *parent)
     connect(&m_installed, &InstalledPackages::changed, this, [this] {
         const QHash<QString, QString> &versions = m_installed.versions();
         showInstalled();
+        m_all.setInstalled(versions);
         showUpdates();
         if (updatesMs >= 0)
             m_updatesTimer.start(updatesMs);
@@ -47,6 +49,12 @@ Store::Store(QObject *parent)
     });
     m_updatesTimer.setSingleShot(true);
     connect(&m_updatesTimer, &QTimer::timeout, this, &Store::askForUpdates);
+    connect(&m_all, &SoftwareUpdates::changesChanged, this, &Store::takeUpdates);
+    connect(&m_all, &SoftwareUpdates::stateChanged, this, [this] {
+        showUpdating();
+        updateBusy();
+        Q_EMIT updatesChanged();
+    });
     m_piApps = PiApps::there();
     m_installed.refresh();
     read();
@@ -56,7 +64,12 @@ Store::Store(QObject *parent)
 void Store::showInstalled()
 {
     const QHash<QString, QString> &versions = m_installed.versions();
-    m_apps.setInstalled(QSet<QString>(versions.keyBegin(), versions.keyEnd()) + PiApps::installed());
+    const QSet<QString> piApps = PiApps::installed();
+    m_apps.setInstalled(QSet<QString>(versions.keyBegin(), versions.keyEnd()) + piApps);
+    if (m_hasPiApps == piApps.isEmpty()) {
+        m_hasPiApps = !m_hasPiApps;
+        Q_EMIT changed();
+    }
 }
 
 void Store::fetchPiApps()
@@ -198,7 +211,7 @@ Software *Store::package(const QString &appId)
 void Store::get(const QString &appId)
 {
     Software *package = software(appId);
-    if (package == nullptr || package->busy())
+    if (package == nullptr || package->busy() || m_all.installing())
         return;
     // Its page asks before anything goes.
     if (const QStringList goes = package->replaced(); !goes.isEmpty()) {
@@ -225,8 +238,9 @@ void Store::cancel(const QString &appId)
 
 void Store::askForUpdates()
 {
-    // Again once what runs has ended: that changes what is installed.
-    if (m_busy || m_updatesTransaction)
+    // Again once what runs has ended: that changes what is installed. The page
+    // knows more than this, once it was opened.
+    if (m_busy || m_updatesTransaction || m_all.state() != SoftwareUpdates::Unknown)
         return;
     auto *transaction = new PackageKitTransaction(this);
     m_updatesTransaction = transaction;
@@ -242,7 +256,8 @@ void Store::askForUpdates()
     connect(transaction, &PackageKitTransaction::finished, this, [this, transaction, found](uint exit) {
         transaction->deleteLater();
         m_updatesTransaction = nullptr;
-        if (exit != exitSuccess)
+        if (exit != exitSuccess || m_all.state() == SoftwareUpdates::Available
+            || m_all.state() == SoftwareUpdates::UpToDate)
             return;
         qCDebug(lcStore) << "updates:" << found->size();
         m_updates = *found;
@@ -261,16 +276,85 @@ void Store::showUpdates()
             packages << it.key();
     }
     m_apps.setUpdates(packages);
+    m_updateCount = int(packages.size());
+    Q_EMIT updatesChanged();
+}
+
+void Store::takeUpdates()
+{
+    // It could not ask: what was known stays.
+    if (m_all.state() == SoftwareUpdates::Unknown)
+        return;
+    m_updates.clear();
+    const QVariantList changes = m_all.changes();
+    for (const QVariant &change : changes) {
+        const QString name = change.toMap().value(u"name"_s).toString();
+        if (const QString version = m_installed.versions().value(name); !version.isEmpty())
+            m_updates.insert(name, version);
+    }
+    showUpdates();
+}
+
+void Store::showUpdating()
+{
+    // While all are installed, the button of each says so.
+    if (m_all.installing() == !m_updating.isEmpty())
+        return;
+    const QStringList names = m_all.installing() ? m_updates.keys() : std::exchange(m_updating, {});
+    for (const QString &name : names) {
+        if (const Software *package = m_packages.value(name); package == nullptr || !package->busy())
+            m_apps.setDoing(name, m_all.installing() ? AppList::Doing{Software::Preparing, -1, false}
+                                                     : AppList::Doing{});
+    }
+    if (m_all.installing())
+        m_updating = names;
+}
+
+QVariantList Store::otherUpdates() const
+{
+    QVariantList others;
+    const QVariantList changes = m_all.changes();
+    for (const QVariant &change : changes) {
+        QVariantMap other = change.toMap();
+        const QString name = other.value(u"name"_s).toString();
+        const bool added = !m_installed.versions().contains(name);
+        if (!added && m_apps.has(name))
+            continue;
+        other.insert(u"added"_s, added);
+        others << other;
+    }
+    return others;
+}
+
+void Store::restart()
+{
+    QDBusMessage message = QDBusMessage::createMethodCall(u"org.mfruitos.System1"_s, u"/org/mfruitos/System1"_s,
+                                                          u"org.mfruitos.System1.Power"_s, u"Reboot"_s);
+    message.setInteractiveAuthorizationAllowed(true);
+    qCDebug(lcStore) << "restarts the computer";
+    // Polkit may ask for a password meanwhile.
+    auto *watcher = new QDBusPendingCallWatcher(
+        QDBusConnection::systemBus().asyncCall(message, std::numeric_limits<int>::max()), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+        watcher->deleteLater();
+        const QDBusPendingReply<> reply = *watcher;
+        if (!reply.isError())
+            return;
+        qCWarning(lcStore).noquote() << "cannot restart:" << reply.error().name() << reply.error().message();
+        Q_EMIT restartFailed(u"The computer could not be restarted. Try Restart in Control Centre."_s);
+    });
 }
 
 void Store::updateBusy()
 {
-    const bool busy = std::any_of(m_packages.cbegin(), m_packages.cend(),
-                                  [](const Software *package) { return package->busy(); });
+    const bool busy = m_all.installing()
+                      || std::any_of(m_packages.cbegin(), m_packages.cend(),
+                                     [](const Software *package) { return package->busy(); });
     if (busy == m_busy)
         return;
     m_busy = busy;
     Q_EMIT busyChanged();
+    Q_EMIT updatesChanged();
 }
 
 void Store::open(const QString &appId)

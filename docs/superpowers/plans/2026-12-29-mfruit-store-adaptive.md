@@ -11,7 +11,10 @@ Each task is tested before the next one starts.
   `tests/qml/tst_layout.qml`, `tst_list.qml`.
 - [x] **3. Buttons in the lists**, with progress. An app of Pi-Apps opens its
   page.
-- [ ] **4. Updates**: apps and system, Update All.
+- [x] **4. Updates**: apps and system, Update All: `SoftwareUpdates`, from
+  Settings, now in `desktop/common`; `AppList::filter` `"updates"`;
+  `UpdatesHeader`, `UpdatesFooter`. `tests/qml/tst_updates.qml`,
+  `test_store_updates_page`.
 - [ ] **5. Discover**, from a list in the package.
 - [ ] **6. An app's page**: heading, screenshots, size and version.
 - [ ] **7. On the Pi with the owner**: scrolling, start, each width.

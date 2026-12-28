@@ -3217,6 +3217,72 @@ def test_store_installs_opens_and_removes_vlc(session, shell, status, system_ser
             run("apt-get", "remove", "-y", "-q", "vlc", check=False)
 
 
+def test_store_updates_page(session, status, package_kit):
+    """mFruit Store's Updates page with the keyboard, against the real
+    PackageKit and apt: it finds the new version of a package that is no app,
+    lists it with the system's, installs it with Update All, and restarts the
+    computer for it once asked."""
+    entry, runtime, display = session
+    log_path = OUT / "store-updates.log"
+    log = open(log_path, "w")
+    note = Path(runtime) / "mfruit-settings-restart-for-updates"
+    asked = STATUS_DIR / "system" / "logind.jsonl"
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line, seconds=60):
+        assert wait_for(lambda: line in text(), seconds), \
+            (line, text()[-4000:], (OUT / "packagekit.log").read_text(errors="replace")[-4000:])
+
+    def installed():
+        return run("dpkg-query", "-W", "-f", "${Version}", package_kit).stdout
+
+    def restarts():
+        return asked.read_text().splitlines() if asked.exists() else []
+
+    assert installed() == "1.0"
+    before = len(restarts())
+    process = as_user(entry, runtime, ["mfruit-store"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.store.debug=true;mfruit.packagekit.debug=true",
+                       **session_bus_environment(runtime), **status.environment()}, log)
+    try:
+        wait_for_line("mfruit.store: catalogue:")
+        time.sleep(1.5)
+        press_after_pointer(session, "-M", "ctrl", "-k", "3", "-m", "ctrl")
+        wait_for_line("mfruit.store: updates: 1 to install, 0 to remove, 0 held back")
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "store-updates.png")
+        assert installed() == "1.0"
+
+        # Down from the search field goes to Update All.
+        press(session, "-k", "Down", "-k", "Return")
+        wait_for_line("mfruit.store: updates: installed 1 exit 1")
+        assert installed() == "2.0"
+        wait_for_line("mfruit.store: updates: SoftwareUpdates::UpToDate")
+        # Settings says so too, from the same note.
+        assert note.exists()
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "store-updates-done.png")
+
+        # Restart is next, and asks first.
+        press(session, "-k", "Tab", "-k", "Return")
+        time.sleep(1)
+        grim(runtime, display, OUT / "store-updates-restart.png")
+        assert len(restarts()) == before
+        press(session, "-k", "Return")
+        assert wait_for(lambda: len(restarts()) > before), text()[-4000:]
+        assert json.loads(restarts()[-1])["method"] == "Reboot"
+
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+    finally:
+        stop(process)
+        log.close()
+        note.unlink(missing_ok=True)
+
+
 def test_shell_comes_back_with_the_screen(session, shell, app):
     """The screen goes and comes back, as when its cable is pulled out and
     pushed in again: labwc's output turned off and on with wlr-randr. The

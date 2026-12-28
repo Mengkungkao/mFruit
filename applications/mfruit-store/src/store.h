@@ -7,6 +7,10 @@
 //
 // With the plugin for Pi-Apps its apps are in the list too (PiApps).
 //
+// Which updates there are it asks PackageKit after a start; SoftwareUpdates,
+// which Settings has too, gets the lists first, and installs all of them. That
+// is for the Updates page, and until it was opened nothing is downloaded.
+//
 // It is made by main(), which keeps the program alive while busy: what was
 // asked for is finished when the window is closed.
 #pragma once
@@ -15,6 +19,7 @@
 #include "desktoplook.h"
 #include "installedpackages.h"
 #include "softwarepackage.h"
+#include "softwareupdates.h"
 
 #include <QHash>
 #include <QObject>
@@ -37,6 +42,17 @@ class Store : public QObject
     // Something is being installed, updated or removed.
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
 
+    // All updates, of the apps and of everything else. How many packages have
+    // one; and those that are in no app of the list, and what comes along:
+    // {name, version, summary, added}.
+    Q_PROPERTY(SoftwareUpdates *updates READ updates CONSTANT)
+    Q_PROPERTY(int updateCount READ updateCount NOTIFY updatesChanged)
+    Q_PROPERTY(QVariantList otherUpdates READ otherUpdates NOTIFY updatesChanged)
+    // They can be installed: they are known, and no app is being changed.
+    Q_PROPERTY(bool canUpdateAll READ canUpdateAll NOTIFY updatesChanged)
+    // There are apps of Pi-Apps on this computer, which has no updates here.
+    Q_PROPERTY(bool hasPiApps READ hasPiApps NOTIFY changed)
+
     // How the desktop looks (DesktopLook), for the theme; "" when GNOME's
     // settings are not there.
     Q_PROPERTY(bool dark READ dark NOTIFY lookChanged)
@@ -50,6 +66,11 @@ public:
     bool waiting() const;
     QString problem() const { return loading() || m_apps.total() > 0 ? QString() : m_problem; }
     bool busy() const { return m_busy; }
+    SoftwareUpdates *updates() { return &m_all; }
+    int updateCount() const { return m_updateCount; }
+    QVariantList otherUpdates() const;
+    bool canUpdateAll() const { return m_all.state() == SoftwareUpdates::Available && !m_busy; }
+    bool hasPiApps() const { return m_hasPiApps; }
     bool dark() const { return m_look.dark(); }
     QString accent() const { return m_look.accent(); }
 
@@ -64,11 +85,15 @@ public:
     Q_INVOKABLE void open(const QString &appId);
     // Gets the lists from the archives and reads them.
     Q_INVOKABLE void reload();
+    // Restarts the computer, through mfruitos-system.
+    Q_INVOKABLE void restart();
 
 Q_SIGNALS:
     void changed();
     void busyChanged();
+    void updatesChanged();
     void lookChanged();
+    void restartFailed(const QString &message);
     void openFailed(const QString &message);
     void getFailed(const QString &appId, const QString &name, const QString &problem);
 
@@ -82,6 +107,10 @@ private:
     Software *software(const QString &appId);
     void askForUpdates();
     void showUpdates();
+    // What all updates turned out to be, and what installing them does to the
+    // rows of the apps.
+    void takeUpdates();
+    void showUpdating();
     void read();
     void refresh();
     void updateBusy();
@@ -103,6 +132,10 @@ private:
     // The packages with a newer version, and the version that was installed
     // when PackageKit said so.
     QHash<QString, QString> m_updates;
+    int m_updateCount = 0;
+    SoftwareUpdates m_all;
+    // Those that are shown as being updated by it.
+    QStringList m_updating;
     QTimer m_updatesTimer;
     QPointer<PackageKitTransaction> m_updatesTransaction;
     bool m_reading = false;
@@ -112,6 +145,7 @@ private:
     // The lists were got since the program started.
     bool m_refreshed = false;
     bool m_busy = false;
-    // The plugin is installed.
+    // The plugin is installed, and apps of it.
     bool m_piApps = false;
+    bool m_hasPiApps = false;
 };

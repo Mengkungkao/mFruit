@@ -1,12 +1,12 @@
 // Everything in mFruit Store's window: where to go (Navigation), a list of apps
-// or the categories, and the page of the app opened from it, which slides in
-// over it. The window's width decides how: layout is "wide" with a sidebar,
+// or the categories, the updates, and the page of the app opened from it, which
+// slides in over it. The window's width decides how: layout is "wide" with a sidebar,
 // "medium" with a rail of icons, or "narrow" with tabs along the bottom. What
 // is open stays open when it changes.
 //
 // Keys: Escape, Alt+Left or the Back key leave a page or a category; Ctrl+F
-// goes to the search field, and Ctrl+1 to Ctrl+3 to the places. The mouse's back button leaves a page too,
-// and on a touch screen a swipe from the left edge.
+// goes to the search field, and Ctrl+1 to Ctrl+4 to the places. The mouse's back
+// button leaves a page too, and on a touch screen a swipe from the left edge.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -23,12 +23,14 @@ FocusScope {
     readonly property var places: [
         { id: "apps", title: "All Apps", glyph: "grid" },
         { id: "categories", title: "Categories", glyph: "shapes" },
+        { id: "updates", title: "Updates", glyph: "update" },
         { id: "installed", title: "Installed", glyph: "checkCircle" }
     ]
     // Which of them is shown, and which category, when one is open.
     property string place: "apps"
     property string category: ""
     readonly property bool showsCategories: place === "categories" && category === "" && !store.apps.searching
+    readonly property bool showsUpdates: place === "updates" && !store.apps.searching
     readonly property real margin: layout === "narrow" ? Theme.space.margin : Theme.space.xl
     // Of apps: as many as have the room, up to four.
     readonly property int columns: layout === "narrow" ? 1
@@ -212,7 +214,13 @@ FocusScope {
     Binding {
         target: view.store.apps
         property: "filter"
-        value: view.place === "installed" ? "installed" : view.category
+        value: view.place === "installed" || view.place === "updates" ? view.place : view.category
+    }
+    // It looks for updates when their page is opened.
+    Binding {
+        target: view.store.updates
+        property: "active"
+        value: view.place === "updates"
     }
 
     TapHandler {
@@ -231,6 +239,7 @@ FocusScope {
         layout: view.layout
         places: view.places
         current: view.place
+        badges: ({ updates: view.store.updateCount })
         onChosen: id => view.goTo(id)
     }
 
@@ -258,6 +267,8 @@ FocusScope {
             columns: view.columns
             margin: view.margin
             searchHost: view.layout === "wide" ? navigation.searchSlot : null
+            header: view.showsUpdates ? updatesHeader : null
+            footer: view.showsUpdates ? updatesFooter : null
             onOpened: appId => view.openApp(appId)
             onGot: appId => view.store.get(appId)
             onCancelled: appId => view.store.cancel(appId)
@@ -282,6 +293,62 @@ FocusScope {
         }
     }
 
+    Component {
+        id: updatesHeader
+
+        UpdatesHeader {
+            width: listPage.list.width
+            store: view.store
+            appCount: listPage.list.count
+            onUpdateAll: {
+                if (view.store.updates.removals.length > 0)
+                    updateAlert.open();
+                else
+                    view.store.updates.install();
+            }
+            onRestart: restartAlert.open()
+            onEntered: listPage.enterList()
+            onExited: listPage.searchField.forceActiveFocus()
+        }
+    }
+    Component {
+        id: updatesFooter
+
+        UpdatesFooter {
+            width: listPage.list.width
+            store: view.store
+        }
+    }
+    Alert {
+        id: updateAlert
+        objectName: "updateAlert"
+
+        readonly property var goes: view.store.updates.removals
+
+        z: 3
+        title: goes.length === 1 ? "Remove 1 package?" : "Remove " + goes.length + " packages?"
+        message: "Installing the updates also removes " + goes.slice(0, 5).join(", ")
+                 + (goes.length > 5 ? " and " + (goes.length - 5) + " more." : ".")
+        buttons: [{ text: "Cancel", role: "cancel" }, { text: "Update All", role: "default" }]
+        onClicked: index => {
+            if (index === 1)
+                view.store.updates.install();
+        }
+    }
+    Alert {
+        id: restartAlert
+        objectName: "restartAlert"
+
+        z: 3
+        title: "Restart this computer?"
+        message: "All open apps close. Save your work first."
+        buttons: [{ text: "Cancel", role: "cancel" }, { text: "Restart", role: "default" }]
+        onClicked: index => {
+            if (index === 1)
+                view.store.restart();
+        }
+    }
+
     // What was asked for in a list did not work. An app's own page says so
     // itself.
     Connections {
@@ -293,6 +360,12 @@ FocusScope {
             listAlert.appId = appId;
             listAlert.title = name;
             listAlert.message = problem;
+            listAlert.open();
+        }
+        function onRestartFailed(message: string) {
+            listAlert.appId = "";
+            listAlert.title = "Not Restarted";
+            listAlert.message = message;
             listAlert.open();
         }
         function onOpenFailed(message: string) {

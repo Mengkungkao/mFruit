@@ -23,6 +23,10 @@ StackPage {
     property real margin: Theme.space.margin
     // Where the search field is; null for this page's own top.
     property Item searchHost: null
+    // Above and below the rows, scrolling with them; null for none. A page
+    // with a header says itself what there is.
+    property Component header: null
+    property Component footer: null
     readonly property AppList apps: store.apps
     property alias searchText: field.text
     readonly property alias searchField: field
@@ -37,6 +41,37 @@ StackPage {
     signal backClicked()
     // Something was typed.
     signal searched()
+
+    // From the header to the first row.
+    function enterList() {
+        if (list.count === 0)
+            return;
+        list.currentIndex = Math.max(0, list.currentIndex);
+        list.forceActiveFocus();
+    }
+
+    // To the button above the rows, when there is one to press.
+    function enterHeader() {
+        const updates = list.headerItem as UpdatesHeader;
+        return updates !== null && updates.takeKeyboard();
+    }
+
+    // The keyboard went to something above or below the rows: it is seen.
+    readonly property Item keyboardItem: Window.activeFocusItem
+    onKeyboardItemChanged: {
+        let item = keyboardItem;
+        while (item !== null && item !== list.headerItem && item !== list.footerItem)
+            item = item.parent;
+        if (item === null)
+            return;
+        const top = keyboardItem.mapToItem(list, 0, 0).y - Theme.space.md;
+        const bottom = top + keyboardItem.height + 2 * Theme.space.md;
+        const end = list.originY + list.contentHeight + list.bottomMargin - list.height;
+        if (top < 0)
+            list.contentY = Math.max(list.originY, list.contentY + top);
+        else if (bottom > list.height)
+            list.contentY = Math.max(list.originY, Math.min(end, list.contentY + bottom - list.height));
+    }
 
     // Back on this page: the keyboard where it was.
     function restoreFocus() {
@@ -186,10 +221,8 @@ StackPage {
         placeholderText: "Search Apps"
         onTextEdited: page.searched()
         Keys.onDownPressed: {
-            if (list.count === 0 || !page.visible)
-                return;
-            list.currentIndex = Math.max(0, list.currentIndex);
-            list.forceActiveFocus();
+            if (page.visible && !page.enterHeader())
+                page.enterList();
         }
         onAccepted: {
             if (page.apps.searching)
@@ -218,13 +251,29 @@ StackPage {
         boundsBehavior: Flickable.StopAtBounds
         clip: true
         bottomMargin: Theme.space.xl
+        header: page.header
+        footer: page.footer
+
+        // A header that grows does so upwards: at the top, that is followed.
+        property bool atTop: true
+        onContentYChanged: atTop = contentY <= originY + 1
+        onOriginYChanged: {
+            if (atTop)
+                Qt.callLater(stayAtTop);
+        }
+        // Scrolling moves the origin too, before contentY says so.
+        function stayAtTop() {
+            if (atTop)
+                positionViewAtBeginning();
+        }
 
         Keys.onUpPressed: {
             if (currentIndex >= page.columns) {
                 moveCurrentIndexUp();
             } else {
                 page.reset();
-                field.forceActiveFocus();
+                if (!page.enterHeader())
+                    field.forceActiveFocus();
             }
         }
         Keys.onReturnPressed: page.open(currentIndex)
@@ -254,13 +303,13 @@ StackPage {
     Column {
         objectName: "message"
 
-        readonly property bool nothingFound: page.apps.total > 0 && page.apps.count === 0
+        readonly property bool nothingFound: page.apps.total > 0 && page.apps.count === 0 && page.header === null
 
         x: (parent.width - width) / 2
         y: top.height + Theme.space.xxxl
         width: Math.min(page.contentWidth, 480)
         spacing: Theme.space.sm
-        visible: page.store.loading || page.store.problem !== "" || nothingFound
+        visible: nothingFound || (page.header === null && (page.store.loading || page.store.problem !== ""))
 
         ActivityIndicator {
             anchors.horizontalCenter: parent.horizontalCenter

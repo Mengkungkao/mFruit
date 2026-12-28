@@ -24,6 +24,12 @@ mfruit-store music player    # a search
   Update; and Remove. It says how much is downloaded and how many packages come
   along. Escape, Alt+Left, the back button, the mouse's back button and a
   swipe from the left edge go back to the list; what was begun goes on.
+- **Updates** lists the apps with a newer version, each with Update, and below
+  them those of mFruit OS and the system. Update All installs everything, and
+  asks first when something would be removed. It says how far that is, Stop
+  ends it while it downloads, and an update that waits for a restart has a
+  button for it. It is the same code as Software Update in Settings, and
+  either says so when the other's updates wait for a restart. Pi-Apps has no updates to list: the page says so.
 - **Waiting**: only one program can install at a time. While another one does,
   the page says "Waiting for another update to finish", with Cancel, for as
   long as it takes, and then goes on by itself. mFruit Store never breaks or
@@ -71,7 +77,7 @@ something is installed or removed. mFruit Store never sees it.
 | `src/main.cpp` | The program: the command line, the one window, going on while it works |
 | `src/store.*` | `Store`: the apps and their packages, getting the lists, opening an app through `mfruitos-core` |
 | `src/appcatalogue.*` | The catalogue, read with libappstream; the list made from it is kept in `~/.cache/mfruit-store/catalogue` while the catalogue is the same |
-| `src/applist.*` | `AppList`, a list model: all apps, a category or those installed, and the search |
+| `src/applist.*` | `AppList`, a list model: all apps, a category, those installed or those with an update, and the search |
 | `src/fileicons.*` | The icons from the archives and Pi-Apps, read and drawn on another thread |
 | `src/installedpackages.*` | Which packages are installed, from dpkg's own file, which is read again when it changes. PackageKit would answer only once a running installation is done |
 | `src/softwarepackage.*` | `SoftwarePackage`: one package, what installing, updating or removing it does, and doing it |
@@ -84,7 +90,8 @@ something is installed or removed. mFruit Store never sees it.
 | `pi-apps/main.cpp`, `passwordwindow.*`, `Password*.qml` | That window, `mfruit-store-password`: the shell's password box (`PasswordPanel.qml` is a link to it) over the whole screen, or in a plain window where there is no labwc |
 | `pi-apps/hidden` | Apps that are not shown, and why |
 | `src/logging.*` | The log's category |
-| `../../desktop/common/packagekit.*`, `packagelogic.*` | One question to PackageKit or one installation, which waits while something else has apt's lock; what PackageKit's numbers and errors mean. Shared with Settings, as are the next two rows |
+| `../../desktop/common/packagekit.*`, `packagelogic.*` | One question to PackageKit or one installation, which waits while something else has apt's lock; what PackageKit's numbers and errors mean. Shared with Settings, as are the next three rows |
+| `../../desktop/common/softwareupdates.*`, `updatelogic.*` | `SoftwareUpdates`: every update there is, and installing them all |
 | `../../desktop/common/onewindow.*`, `searchtext.*` | One window; how a search reads what was typed |
 | `../../desktop/common/qml/` | The pages that slide in, their bar and rows |
 | `../../desktop/common/iconprovider.*`, `icontile.*`, `desktoplook.*` | Apps' icons as the shell shows them; light or dark and the accent. Shared with the shell |
@@ -94,6 +101,7 @@ something is installed or removed. mFruit Store never sees it.
 | `qml/CategoriesPage.qml` | The categories |
 | `qml/AppCell.qml`, `qml/RowButton.qml` | What an app's button in a list does, and the button |
 | `qml/ListPage.qml`, `qml/AppRow.qml` | A list with the search, in columns, and an app in it |
+| `qml/UpdatesHeader.qml`, `qml/UpdatesFooter.qml` | Above and below the apps on the Updates page: Update All, how far it is, the restart; and the rest of the updates |
 | `qml/AppPage.qml`, `qml/PillButton.qml` | An app's page, and its buttons |
 | `org.mfruitos.Store.desktop`, `org.mfruitos.Store.svg` | The desktop file and the icon |
 | `mfruit-store.1` | The manual page |

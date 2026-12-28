@@ -51,6 +51,8 @@ set(store_sources
     "${common_dir}/onewindow.h" "${common_dir}/onewindow.cpp"
     "${common_dir}/packagelogic.h" "${common_dir}/packagelogic.cpp"
     "${common_dir}/packagekit.h" "${common_dir}/packagekit.cpp"
+    "${common_dir}/updatelogic.h" "${common_dir}/updatelogic.cpp"
+    "${common_dir}/softwareupdates.h" "${common_dir}/softwareupdates.cpp"
 )
 set(store_qml
     qml/Main.qml
@@ -59,6 +61,8 @@ set(store_qml
     qml/CategoriesPage.qml
     qml/NavButton.qml
     qml/Navigation.qml
+    qml/UpdatesHeader.qml
+    qml/UpdatesFooter.qml
     qml/AppPage.qml
     qml/AppCell.qml
     qml/AppRow.qml
@@ -92,7 +96,9 @@ qt_add_qml_module(mfruitstore
 )
 target_include_directories(mfruitstore PUBLIC src "${common_dir}")
 target_compile_options(mfruitstore PRIVATE -Wall -Wextra)
-target_compile_definitions(mfruitstore PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING)
+target_compile_definitions(mfruitstore PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING
+    # What the shared sources log to.
+    MFRUIT_LOG_CATEGORY="mfruit.store")
 target_link_libraries(mfruitstore PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick
     PRIVATE PkgConfig::APPSTREAM PkgConfig::GIO)
 
@@ -210,7 +216,7 @@ if(BUILD_TESTING AND MFRUITOS_QML_IMPORT_PATH)
     # The window driven with the keyboard and the mouse, off screen (Qt Quick
     # Test): tests/qml/tst_*.qml.
     find_package(Qt6 6.8 REQUIRED COMPONENTS QuickTest)
-    qt_add_executable(tst_qml tests/tst_qml.cpp tests/mockcore.h)
+    qt_add_executable(tst_qml tests/tst_qml.cpp tests/mockcore.h tests/mocksystem.h)
     add_dependencies(tst_qml test-schemas)
     target_link_libraries(tst_qml PRIVATE storetests mfruitstore mfruitstoreplugin Qt6::DBus Qt6::Qml Qt6::QuickTest)
     target_compile_definitions(tst_qml PRIVATE

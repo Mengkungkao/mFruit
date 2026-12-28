@@ -2,21 +2,23 @@
 // tests/qml/tst_*.qml (Qt Quick Test). The module MFruit.Store is linked in,
 // as in mfruit-store; MFruit comes from QML_IMPORT_PATH.
 //
-// The catalogue, dpkg's file, both buses, PackageKit, mfruitos-core and
-// GNOME's settings are the tests' own (testcatalogue.h, testbus.h,
-// mockpackages.h, mockcore.h, in memory): nothing reaches the computer's. The
-// tests get them as mockPackages and mockCore, which are null without
+// The catalogue, dpkg's file, both buses, PackageKit, mfruitos-core,
+// mfruitos-system and GNOME's settings are the tests' own (testcatalogue.h,
+// testbus.h, mockpackages.h, mockcore.h, mocksystem.h, in memory): nothing reaches the computer's. The
+// tests get them as mockPackages, mockCore and mockSystem, which are null without
 // dbus-daemon, and testStore, which makes Stores.
 #include "fileicons.h"
 #include "iconprovider.h"
 #include "mockcore.h"
 #include "mockpackages.h"
+#include "mocksystem.h"
 #include "packagekit.h"
 #include "store.h"
 #include "testbus.h"
 #include "testcatalogue.h"
 #include "testpiapps.h"
 
+#include <QFile>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQmlExtensionPlugin>
@@ -51,6 +53,9 @@ public:
 
     // Whether Stores made from now on ask which updates there are.
     Q_INVOKABLE void setAsksForUpdates(bool asks) { Store::updatesMs = asks ? 10 : -1; }
+
+    // No update waits for a restart.
+    Q_INVOKABLE void forgetRestart() { QFile::remove(TestCatalogue::path() + QStringLiteral("/note")); }
 
     // See testpiapps.h.
     Q_INVOKABLE void addPiApps() { TestPiApps::add(); }
@@ -90,7 +95,8 @@ public Q_SLOTS:
             return;
         m_kit = new MockPackages(this);
         m_core = new MockCore(this);
-        if (!m_kit->start() || !m_core->start())
+        m_computer = new MockSystem(this);
+        if (!m_kit->start() || !m_core->start() || !m_computer->start())
             qFatal("The stand-ins did not start");
     }
 
@@ -100,6 +106,7 @@ public Q_SLOTS:
         engine->addImageProvider(QStringLiteral("mfruitfile"), new FileIcons);
         engine->rootContext()->setContextProperty(QStringLiteral("mockPackages"), m_kit);
         engine->rootContext()->setContextProperty(QStringLiteral("mockCore"), m_core);
+        engine->rootContext()->setContextProperty(QStringLiteral("mockSystem"), m_computer);
         engine->rootContext()->setContextProperty(QStringLiteral("testStore"), m_store);
     }
 
@@ -108,6 +115,7 @@ private:
     TestBus m_session;
     MockPackages *m_kit = nullptr;
     MockCore *m_core = nullptr;
+    MockSystem *m_computer = nullptr;
     TestStore *m_store = nullptr;
 };
 

@@ -106,10 +106,12 @@ void MockPackages::work(const QString &path, const QString &method)
     }
     if (method == u"GetUpdates"_s) {
         const QHash<QString, QString> all = TestCatalogue::installed();
-        for (auto it = all.cbegin(); it != all.cend(); ++it) {
-            const QString there = m_archive.value(it.key());
-            if (!there.isEmpty() && there != it.value())
-                emitPackage(path, {5u, id(it.key(), there), u"summary"_s});
+        QStringList names = all.keys();
+        names.sort();
+        for (const QString &name : std::as_const(names)) {
+            const QString there = m_archive.value(name);
+            if (!there.isEmpty() && there != all.value(name))
+                emitPackage(path, {5u, id(name, there), u"summary"_s});
         }
         return;
     }

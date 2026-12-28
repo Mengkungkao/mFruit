@@ -3,6 +3,7 @@
 #include "appcatalogue.h"
 #include "installedpackages.h"
 #include "piapps.h"
+#include "softwareupdates.h"
 
 #include <QDir>
 #include <QFile>
@@ -42,6 +43,8 @@ void use(const QString &path)
     // No plugin, whatever this computer has: see testpiapps.h.
     PiApps::setFolders(path + u"/no-plugin"_s, path + u"/pi-apps-data"_s);
     PiApps::setOffered(false);
+    // No restart is needed, and none noted.
+    SoftwareUpdates::setFiles(path + u"/reboot-required"_s, path + u"/updates"_s, path + u"/note"_s);
 }
 
 void isolate()

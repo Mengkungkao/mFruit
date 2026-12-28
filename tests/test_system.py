@@ -101,7 +101,7 @@ def test_unit_tests_pass(build):
                             text=True, timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "100% tests passed" in result.stdout
-    for name in ("raspi", "settings", "timezone", "clock", "boot", "firmware", "restart", "service"):
+    for name in ("raspi", "settings", "timezone", "clock", "boot", "firmware", "restart", "service", "wifi"):
         assert f" {name} " in result.stdout, name
 
 

@@ -161,6 +161,30 @@ interface file says what each means. The kernel's own files no longer have
 them: `get_throttled` in sysfs went after Linux 6.6, and `rpi_volt` only knows
 the voltage. It fails on a computer that is not a Raspberry Pi.
 
+## Keeping the Wi-Fi connection
+
+`mfruitos-wifi-keepalive` is a program of its own, with a service of its own.
+Some routers forget a computer that has been quiet for a couple of minutes
+(the owner's Raspberry Pi 4 was dropped 10 times in 22 quiet minutes, and not
+once with a ping every 45 seconds). So while the computer is on Wi-Fi it sends
+one ping to the router every 30 seconds.
+
+- It reads the kernel's IPv4 routes each time (`/proc/net/route`) and pings
+  the routers of the default routes over Wi-Fi devices (those with
+  `phy80211` in `/sys/class/net/`), each on its own device. On a network cable,
+  with Wi-Fi off, or joined to no network, it sends nothing.
+- Nothing goes further than the router, and the answer is not waited for: a
+  router that does not answer pings still hears them.
+- It runs as a user of its own with no capability (`DynamicUser=yes`).
+  `net.ipv4.ping_group_range`, which `linux-sysctl-defaults` sets, lets anyone
+  ping.
+- Its log has one line when it finds a network and one when Wi-Fi goes, and
+  nothing in between: `journalctl -u mfruitos-wifi-keepalive`.
+- `sudo systemctl disable --now mfruitos-wifi-keepalive` turns it off.
+
+Networks with only IPv6 are left out. The tests give it other files with
+`MFRUITOS_WIFI_ROUTES` and `MFRUITOS_WIFI_DEVICES`, and `--interval=SECONDS`.
+
 ## Code
 
 A C program on GLib and GIO, as mFruit OS's services are (the owner's
@@ -179,12 +203,15 @@ run time, and polkit, raspi-config, timedated and logind on the system bus.
 | `src/restart.c` | `RestartNeeded` and its file |
 | `src/authority.c` | Asking polkit |
 | `src/service.c` | D-Bus: the interfaces compiled in, the handlers, the signals, the worker threads |
+| `src/keepalive.c` | The other program (`/usr/libexec/mfruitos-wifi-keepalive`), plain C: every 30 seconds, a ping to each router on Wi-Fi |
+| `src/wifi.c` | Which routers are on Wi-Fi, and the ping |
 | `src/system.gresource.xml` | The interface files the build compiles in |
 | `tests/test-*.c` | Unit tests (GLib's test framework), run by `ctest` |
 | `tests/raspi-config.sh` | The stand-in for raspi-config that the tests use |
 | `org.mfruitos.System1.service` | D-Bus activation (`/usr/share/dbus-1/system-services/`), as root |
 | `org.mfruitos.System1.conf` | The system bus's policy (`/usr/share/dbus-1/system.d/`) |
 | `mfruitos-system.service` | The systemd unit: `Type=dbus`, `RuntimeDirectory=mfruitos-system` |
+| `mfruitos-wifi-keepalive.service` | The keep-alive's systemd unit, without any rights |
 | `org.mfruitos.system1.policy`, `org.mfruitos.system1.rules` | polkit's actions and rule |
 | `org.mfruitos.packages.rules` | polkit's rule for PackageKit: an administrator at the screen installs, updates and removes signed packages, in mFruit Store and in Settings' Software Update, without a password |
 

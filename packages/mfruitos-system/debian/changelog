@@ -1,3 +1,12 @@
+mfruitos-system (0.7) trixie; urgency=medium
+
+  * A quiet computer keeps its Wi-Fi: mfruitos-wifi-keepalive sends the
+    router one ping every 30 seconds while the computer is on Wi-Fi. A
+    router that forgets a computer after two quiet minutes dropped it again
+    and again, for a moment each time.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Mon, 28 Dec 2026 18:20:00 +1100
+
 mfruitos-system (0.6) trixie; urgency=medium
 
   * An administrator at the screen installs, updates and removes signed

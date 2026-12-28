@@ -142,7 +142,10 @@ as the update check does, is not listening.
   `desktop/`, `applications/`, `hardware/`, `packages/`,
   `build/pi-gen-stage/`) for what opens a network socket: `AF_INET` in C,
   `QTcpServer` and `QUdpSocket` in Qt, `http.server` in Python, `nc -l` in
-  shell scripts, and more.
+  shell scripts, and more. It cannot tell sending from listening, so code
+  that only sends needs a line in `build/security/exceptions.txt`, with the
+  owner's OK; the test then fails if that file ever calls `bind`, `listen` or
+  `accept`.
 - `tests/image/first-boot.sh` boots the image in a container twice and lists
   what listens after each boot: only Raspberry Pi OS's own `avahi-daemon` (it
   answers for `<hostname>.local`) and a DHCP client may. This runs in the

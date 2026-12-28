@@ -12,6 +12,7 @@ System services the desktop and apps use, over D-Bus with polkit.
   on the system bus: hostname, time zone, the clock (through
   systemd-timedated), Raspberry Pi interfaces (through
   `raspi-config nonint`), restart and shut down, each behind polkit. C on
-  GLib.
+  GLib. Beside it, `mfruitos-wifi-keepalive` keeps a quiet computer's Wi-Fi
+  connection.
 - [`dbus/`](dbus/README.md): the D-Bus interface files, the services'
   source of truth.

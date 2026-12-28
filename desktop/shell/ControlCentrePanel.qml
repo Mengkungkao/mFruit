@@ -2,14 +2,15 @@
 // Wi-Fi and Bluetooth wide on the left, the moon (Dark Mode) and the bell
 // (Do Not Disturb) beside them, then levels as tall as both rows: the
 // screen's brightness, only when it has a backlight, and the volume, whose
-// speaker mutes. Under them the output and the microphone in use; a tap on
-// one opens the list to choose from, right below. Log Out, Restart and Shut
+// speaker mutes. With several screens connected, how they work together is
+// under those (ScreensTile). Then the output and the microphone in use; a tap
+// on one opens the list to choose from, right below. Log Out, Restart and Shut
 // Down are under all of it. It shows the values it is given and asks for
 // changes through its signals; ControlCentre.qml connects them to the
 // shell's sources, the tests to their own.
 //
 // Tab goes through Wi-Fi, Bluetooth, Dark Mode, Do Not Disturb, the levels,
-// the output, the microphone, the list that is open and the power buttons;
+// the screens, the output, the microphone, the list that is open and the power buttons;
 // Space flips a switch or mutes, the arrow keys move a level, and Space or
 // Enter opens a list, chooses from it, or presses a power button.
 pragma ComponentBehavior: Bound
@@ -42,6 +43,9 @@ Item {
     // The screen has a backlight, and how bright it is, from 0 to 1.
     property bool brightnessAvailable: false
     property real brightness: 0
+    // How several screens work together (Displays.arrangements); empty with
+    // one.
+    property var arrangements: []
     property bool canLogOut: true
     property bool canReboot: true
     property bool canPowerOff: true
@@ -67,12 +71,18 @@ Item {
     signal muteRequested(bool muted)
     signal outputChosen(string device)
     signal inputChosen(string device)
+    signal arrangementChosen(string value)
     signal logOutRequested
     signal restartRequested
     signal shutDownRequested
 
     function focusFirst() {
         wifi.forceActiveFocus();
+    }
+
+    // The keyboard at how the screens work together, if there are several.
+    function focusScreens() {
+        (screens.visible ? screens : wifi).forceActiveFocus();
     }
 
     // Closes the list that is open, with the keyboard on its tile; false if
@@ -205,7 +215,7 @@ Item {
         opacity: enabled ? 1 : 0.5
         backdrop: panel.backdrop
         backdropOffset: panel.at(volumeSlider)
-        KeyNavigation.tab: outputTile
+        KeyNavigation.tab: screens.visible ? screens : outputTile
         onMoved: {
             if (panel.muted && !unmuteAsked) {
                 unmuteAsked = true;
@@ -225,12 +235,27 @@ Item {
         }
     }
 
+    ScreensTile {
+        id: screens
+        objectName: "screensTile"
+
+        y: 2 * (panel.unit + panel.gap)
+        width: panel.implicitWidth
+        height: implicitHeight
+        visible: panel.arrangements.length > 0
+        arrangements: panel.arrangements
+        backdrop: panel.backdrop
+        backdropOffset: panel.at(screens)
+        KeyNavigation.tab: outputTile
+        onChosen: value => panel.arrangementChosen(value)
+    }
+
     // The output and the microphone: a tap opens the list, or closes it.
     SoundTile {
         id: outputTile
         objectName: "outputTile"
 
-        y: 2 * (panel.unit + panel.gap)
+        y: screens.visible ? screens.y + screens.height + panel.gap : screens.y
         width: (panel.implicitWidth - panel.gap) / 2
         height: panel.unit
         title: qsTr("Output")

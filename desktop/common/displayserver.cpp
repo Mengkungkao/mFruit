@@ -507,6 +507,21 @@ DisplayServer::~DisplayServer()
     }
 }
 
+bool DisplayServer::waitForScreens(int patience)
+{
+    if (!m_wire)
+        return false;
+    return m_wire->wait([this] { return m_available; }, QDeadlineTimer(patience));
+}
+
+void DisplayServer::setTurnsOneOn(bool turns)
+{
+    if (turns == m_turnsOneOn)
+        return;
+    m_turnsOneOn = turns;
+    Q_EMIT turnsOneOnChanged();
+}
+
 QString DisplayServer::path()
 {
     return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + u"/mfruitos/displays.conf"_s;
@@ -772,7 +787,13 @@ void DisplayServer::read()
         : find(on, m_changing) == nullptr;
     if (m_asking && gone)
         stopAsking();
-    if (m_turnsOneOn && on.isEmpty() && !screens.isEmpty())
+    // One that was turned off, and is still there, is how the person wants
+    // it. One that has gone took the desktop along.
+    if (!on.isEmpty())
+        m_lastOn = on;
+    const bool oneWent = std::any_of(m_lastOn.cbegin(), m_lastOn.cend(),
+                                     [&](const Screen &screen) { return find(screens, screen.name) == nullptr; });
+    if (m_turnsOneOn && on.isEmpty() && !screens.isEmpty() && oneWent)
         m_noneOn.start(m_patience);
     else
         m_noneOn.stop();

@@ -52,9 +52,11 @@
                     "title": "Display",
                     "glyph": "display",
                     "tint": "blue",
-                    "summary": "The resolution, scale and rotation of each screen.",
+                    "summary": "How screens work together, and the resolution, scale and rotation of each.",
                     "keywords": ["screen", "monitor", "hdmi"],
                     "items": [
+                        { "id": "arrangement", "title": "Extend or Duplicate", "keywords": ["extend", "duplicate", "mirror", "second screen", "two screens", "projector", "tv"] },
+                        { "id": "place", "title": "Arrangement", "keywords": ["left", "right", "side", "arrange", "main screen", "primary"] },
                         { "id": "resolution", "title": "Resolution", "keywords": ["size", "pixels", "mode"] },
                         { "id": "scale", "title": "Scale", "keywords": ["zoom", "larger", "bigger", "smaller", "hidpi"] },
                         { "id": "rotation", "title": "Rotation", "keywords": ["rotate", "orientation", "portrait", "landscape"] },

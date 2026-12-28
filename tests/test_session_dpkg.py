@@ -494,20 +494,32 @@ def shell_pid(entry):
     return int(found[0])
 
 
+def write_as(entry, name, text):
+    """A file of the person's own, by its name in their home folder."""
+    home = Path(entry.pw_dir)
+    path = home / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    for part in (path, *path.relative_to(home).parents):
+        os.chown(home / part, entry.pw_uid, entry.pw_gid)
+    return path
+
+
+def add_probe_apps(entry):
+    """The session probe pinned in the dock, and Marker Pen, which is on the
+    home screen."""
+    write_as(entry, ".local/share/applications/mfruit-session-probe.desktop", PROBE_DESKTOP)
+    write_as(entry, ".local/share/applications/mfruit-marker.desktop", MARKER_DESKTOP)
+    # An app that is not installed is left out.
+    write_as(entry, ".config/mfruitos/shell.conf",
+             "[Dock]\npinned=mfruit-session-probe.desktop, not-installed.desktop\n")
+
+
 @pytest.fixture(scope="module")
 def shell(session, status):
     """mfruit-shell, with the session probe pinned in the dock."""
     entry, runtime, display = session
-    home = Path(entry.pw_dir)
-    for path, text in ((home / ".local/share/applications/mfruit-session-probe.desktop", PROBE_DESKTOP),
-                       (home / ".local/share/applications/mfruit-marker.desktop", MARKER_DESKTOP),
-                       # An app that is not installed is left out.
-                       (home / ".config/mfruitos/shell.conf",
-                        "[Dock]\npinned=mfruit-session-probe.desktop, not-installed.desktop\n")):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
-        for part in (path, *path.relative_to(home).parents):
-            os.chown(home / part, entry.pw_uid, entry.pw_gid)
+    add_probe_apps(entry)
     log_path = OUT / "shell.log"
     process, log = start_shell(entry, runtime, display, status, log_path)
     try:

@@ -206,12 +206,12 @@ def test_package_builds_settings_with_cmake():
     versions = re.findall(r"^mfruitos-session \(([^)]+)\)", changelog, re.M)
     # Its 0.11 leaves Settings a window.
     assert session in versions and versions.index(session) <= versions.index("0.11"), session
-    # The shell of 0.20 applies the look, writes the time as chosen and brings
-    # the window forward,
+    # The shell of 0.26 applies the look, writes the time as chosen, brings the
+    # window forward and follows the main screen,
     # mfruitos-desktop-theme 0.5 has the wallpapers and the themes for every
     # accent, and mfruitos-system 0.6 the clock, how the Pi starts, the firmware
     # and who may install updates.
-    for package, version in (("mfruitos-shell", "0.20"), ("mfruitos-desktop-theme", "0.5"),
+    for package, version in (("mfruitos-shell", "0.26"), ("mfruitos-desktop-theme", "0.5"),
                              ("mfruitos-system", "0.6")):
         assert f"{package} (>= {version})" in recommends, package
         changelog = (REPO / "packages" / package / "debian" / "changelog").read_text()

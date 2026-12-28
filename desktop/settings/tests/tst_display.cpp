@@ -637,8 +637,16 @@ void TestDisplay::neverAllOff()
     m_server.unplug(hdmi1);
     QTRY_COMPARE(m_server.state(hdmi2), u"3840x2160@30000 at 0,0 scale 1 transform 0"_s);
     QCOMPARE(m_server.applied(), 1);
-    // Something else did, in time.
+    // The person turned it off, and it is still there: that is how they want
+    // it.
     m_server.set(hdmi2, u"off"_s, 1);
+    QTest::qWait(250);
+    QCOMPARE(m_server.state(hdmi2), u"off"_s);
+    QCOMPARE(m_server.applied(), 1);
+    // Something else turned the other one on, in time.
+    plugDell();
+    QTRY_COMPARE(display.arrangement(), u"only:HDMI-A-1"_s);
+    m_server.unplug(hdmi1);
     QTest::qWait(30);
     m_server.set(hdmi2, u"off"_s, 0);
     QTest::qWait(250);

@@ -253,13 +253,11 @@ Item {
         console.debug(log, "home: dropped " + key + (onto !== "" ? " on " + onto : ""));
     }
 
-    // Size the pages: the layout holds as many per page as the grid shows.
-    Binding {
-        target: HomeLayout
-        property: "capacity"
-        value: home.columns * home.rows
-        when: home.width > 0 && home.height > 0
-    }
+    // Size the pages: the layout holds as many per page as the grid shows,
+    // here and on the other screens' home screens.
+    readonly property int capacity: width > 0 && height > 0 ? columns * rows : 0
+
+    onCapacityChanged: HomeLayout.fit(home, capacity)
 
     LoggingCategory {
         id: log

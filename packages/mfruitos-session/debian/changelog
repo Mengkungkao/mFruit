@@ -1,3 +1,10 @@
+mfruitos-session (0.12) trixie; urgency=medium
+
+  * Super+P opens Control Centre at how several screens work together: extend
+    the desktop, show the same on all of them, or use only one.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 04:00:00 +1100
+
 mfruitos-session (0.11) trixie; urgency=medium
 
   * Settings opens as a window at a size of its own, not maximised as the

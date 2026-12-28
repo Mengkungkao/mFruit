@@ -56,6 +56,11 @@ public:
     static HomeLayout *instance();
     static HomeLayout *create(QQmlEngine *, QJSEngine *);
 
+    // A home screen that shows the pages has room for this many items on
+    // each: with several, a page holds what fits all of them. 0 while it has
+    // no size, and one that is gone does not count.
+    Q_INVOKABLE void fit(QObject *home, int capacity);
+
     int capacity() const { return m_capacity; }
     void setCapacity(int capacity);
     int pageCount() const { return std::max<int>(1, m_pages.size()); }
@@ -113,6 +118,7 @@ Q_SIGNALS:
     void customisedChanged();
 
 private:
+    void fitAll();
     explicit HomeLayout(QObject *parent = nullptr);
 
     struct Item
@@ -161,6 +167,7 @@ private:
     QStringList m_pinned;
     QJsonArray m_rules;
     QJsonArray m_defaultPages;
+    QHash<QObject *, int> m_homes;
     int m_capacity = 24;
     int m_nextFolder = 1;
     int m_publishedPages = 1;

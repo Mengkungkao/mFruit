@@ -84,10 +84,10 @@ class DisplayServer : public QObject
     Q_PROPERTY(QVariantList layout READ layout NOTIFY changed)
     // The plug of the main screen, or "" when none is on.
     Q_PROPERTY(QString mainScreen READ mainScreen NOTIFY changed)
-    // Turns the screens on when some are connected and none is on: the only
-    // one in use was unplugged, and kanshi had nothing for the others. For
-    // one program in the session: the shell.
-    Q_PROPERTY(bool turnsOneOn MEMBER m_turnsOneOn NOTIFY turnsOneOnChanged)
+    // Turns the others on when the only screen in use is unplugged, and
+    // kanshi had nothing for them. For one program in the session: the
+    // shell.
+    Q_PROPERTY(bool turnsOneOn READ turnsOneOn WRITE setTurnsOneOn NOTIFY turnsOneOnChanged)
     // How long kanshi has to do it first, in ms.
     Q_PROPERTY(int patience MEMBER m_patience NOTIFY turnsOneOnChanged)
 
@@ -102,10 +102,16 @@ public:
     bool asking() const { return m_asking; }
     QString askingAbout() const { return m_askingAbout; }
     int secondsLeft() const { return m_secondsLeft; }
+    bool turnsOneOn() const { return m_turnsOneOn; }
+    void setTurnsOneOn(bool turns);
     QVariantList arrangements() const;
     QString arrangement() const { return DisplayLogic::together(m_screens); }
     QVariantList layout() const;
     QString mainScreen() const { return DisplayLogic::mainScreen(m_screens, m_main); }
+
+    // Waits until the compositor has said what screens there are, but no
+    // longer than this, in ms. Without it available says when it has.
+    bool waitForScreens(int patience);
 
     // Of a screen, by its plug: setting is "resolution", "refresh", "scale"
     // or "rotation". Each has value, text, detail and current.
@@ -182,4 +188,6 @@ private:
     bool m_turnsOneOn = false;
     int m_patience = 2000;
     QTimer m_noneOn;
+    // Those that were on when any last was.
+    QList<DisplayLogic::Screen> m_lastOn;
 };

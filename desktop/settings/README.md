@@ -142,6 +142,13 @@ mfruit-settings --list             # what can be opened (no screen needed)
     that the slider does not jump back while it is moved.
 
 - **Display**:
+  - With several screens connected, **how they work together**, as pictures to
+    choose from: Extend, Duplicate, or only one of them. One that cannot be
+    is dimmed, with the reason: Duplicate needs a size that all of them have.
+  - While they extend the desktop, **Arrangement** shows them where they
+    stand, drawn to size: drag one to the other side, above or below, or move
+    it with the arrow keys. Under it is which one is the **main screen**, where
+    search, Notification Centre and banners open.
   - A group for each screen, by its own name, with its **Resolution**,
     **Refresh Rate**, **Scale** and **Rotation**. A row opens a sheet with the
     choices, the one in use with a checkmark; a row with nothing to choose
@@ -151,7 +158,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
     Recommended; the scales, 100% to 300%, the ones that leave the desktop at
     least 800 × 480 to draw on. A resolution too small for the scale in use
     lowers the scale.
-  - After a change of resolution, refresh rate or rotation the page **asks
+  - After a change of resolution, refresh rate, rotation or arrangement the page **asks
     whether to keep it**. With no answer in 20 seconds, with Go Back or Escape,
     and when Settings is closed, the screen goes back to how it was, and
     nothing of the change was saved. A scale is applied and saved at once.
@@ -160,7 +167,8 @@ mfruit-settings --list             # what can be opened (no screen needed)
     follows its events: a screen plugged in appears by itself.
   - What is kept is written to `~/.config/mfruitos/displays.conf`, a
     [kanshi](https://git.sr.ht/~emersion/kanshi) profile for each set of
-    screens. `mfruitos-displays.service`
+    screens, first the arrangement in use, then the last extended one, and one
+    for each screen by itself. `mfruitos-displays.service`
     ([mfruitos-session](../session/README.md)) puts it back at the next login;
     Settings asks systemd to reload it. A person's own
     `~/.config/kanshi/config` is left alone.
@@ -287,7 +295,9 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `qml/DeviceRow.qml` | A Bluetooth device in a list: its status, a spinner, the (i) button |
 | `qml/SoundPage.qml` | Sound: the output, the volume, the input |
 | `qml/SliderRow.qml` | A row with a slider, for a volume |
-| `qml/DisplayPage.qml` | Display: a group for each screen, and the question whether to keep a change |
+| `qml/ScreenLayout.qml` | Display's Arrangement: the screens drawn to size, to drag |
+| `../common/qml/ScreensPicture.qml` | A small picture of an arrangement; shared with the shell |
+| `qml/DisplayPage.qml` | Display: how the screens work together, a group for each screen, and the question whether to keep a change |
 | `qml/ChoiceSheet.qml` | A sheet with one setting's choices |
 | `qml/AppearancePage.qml` | Appearance: light and dark, the accent colours, the wallpapers |
 | `qml/ChoiceGrid.qml`, `qml/ChoiceTile.qml` | Choices beside each other, of which one is in use, and one of them |

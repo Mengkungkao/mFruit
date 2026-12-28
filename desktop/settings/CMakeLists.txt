@@ -3,7 +3,7 @@
 # links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
 # Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-settings VERSION 0.19 LANGUAGES C CXX)
+project(mfruitos-settings VERSION 0.20 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 # The sound server's client library, for the Sound page.
@@ -86,6 +86,7 @@ set(settings_qml
     qml/SoundPage.qml
     qml/SliderRow.qml
     qml/DisplayPage.qml
+    qml/ScreenLayout.qml
     qml/ChoiceSheet.qml
     qml/AppearancePage.qml
     qml/ChoiceGrid.qml
@@ -102,6 +103,7 @@ set(settings_qml
     "${common_dir}/qml/InfoRow.qml"
     "${common_dir}/qml/NavigationBar.qml"
     "${common_dir}/qml/ProgressRow.qml"
+    "${common_dir}/qml/ScreensPicture.qml"
     "${common_dir}/qml/StackPage.qml"
 )
 # The QML files sit at the module's top, not in qml/.

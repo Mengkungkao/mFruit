@@ -47,6 +47,9 @@ public Q_SLOTS:
     Q_SCRIPTABLE void ToggleSwitcher();
     // Opens Control Centre, or closes it.
     Q_SCRIPTABLE void ToggleControlCentre();
+    // Super+P: opens Control Centre at how the screens work together, or
+    // closes it.
+    Q_SCRIPTABLE void ToggleScreens();
     // Opens the notifications that came, or closes them.
     Q_SCRIPTABLE void ToggleNotifications();
     // Brings the window of an app forward, and out of minimised, with the
@@ -61,6 +64,7 @@ Q_SIGNALS:
     void switchRequested(int step);
     void toggleSwitcherRequested();
     void toggleControlCentreRequested();
+    void toggleScreensRequested();
     void toggleNotificationsRequested();
 
 private:

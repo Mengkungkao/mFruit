@@ -96,6 +96,20 @@ Item {
             target: panel
             signalName: "inputChosen"
         }
+        SignalSpy {
+            id: arrangement
+
+            target: panel
+            signalName: "arrangementChosen"
+        }
+
+        // As Displays.arrangements has them, with a monitor and a TV.
+        function screens(current, possible) {
+            return [["extend", "Extend"], ["duplicate", "Duplicate"], ["only:HDMI-A-1", "ARZOPA Only"],
+                    ["only:HDMI-A-2", "TV Only"]].map(([value, text]) => ({
+                value: value, text: text, detail: "", current: value === current,
+                possible: value !== "duplicate" || (possible ?? true) }));
+        }
 
         function init() {
             panel.reset();
@@ -105,6 +119,7 @@ Item {
             outputs.append({ device: "jbl", name: "JBL Flip 5", detail: "Bluetooth", current: false });
             inputs.clear();
             inputs.append({ device: "usb", name: "AB13X Headset Adapter", detail: "USB", current: true });
+            panel.arrangements = [];
             panel.soundAvailable = true;
             panel.outputName = "ARZOPA";
             panel.inputName = "AB13X Headset Adapter";
@@ -126,7 +141,7 @@ Item {
             panel.brightnessAvailable = false;
             panel.brightness = 0;
             panel.brightness = 0.5;
-            for (const spy of [wifi, bluetooth, dark, dnd, volume, mute, brightness, logOut, output, input])
+            for (const spy of [wifi, bluetooth, dark, dnd, volume, mute, brightness, logOut, output, input, arrangement])
                 spy.clear();
             waitForRendering(panel);
         }
@@ -458,6 +473,70 @@ Item {
         }
 
         // Opened again, it is as it was at first.
+        function test_8_one_screen_has_no_screens_tile() {
+            verify(!tile("screensTile").visible);
+            compare(tile("outputTile").y, 2 * (panel.unit + panel.gap));
+            panel.arrangements = screens("extend");
+            verify(tile("screensTile").visible);
+            compare(tile("screensTile").y, 2 * (panel.unit + panel.gap));
+            compare(tile("outputTile").y, tile("screensTile").y + tile("screensTile").height + panel.gap);
+            compare(tile("screensTile").width, panel.implicitWidth);
+        }
+
+        function test_8_choose_how_the_screens_work() {
+            panel.arrangements = screens("extend");
+            const choice = value => tile("arrangement-" + value);
+            tryVerify(() => choice("only:HDMI-A-2") !== null && choice("only:HDMI-A-2").x > 0);
+            verify(choice("extend").checked && !choice("duplicate").checked);
+            compare(choice("only:HDMI-A-1").text, "ARZOPA Only");
+            mouseClick(choice("duplicate"));
+            compare(arrangement.count, 1);
+            compare(arrangement.signalArguments[0][0], "duplicate");
+            // The mark follows the source, and the tiles are the same ones.
+            const before = choice("duplicate");
+            verify(!before.checked);
+            panel.arrangements = screens("duplicate");
+            compare(choice("duplicate"), before);
+            verify(before.checked && !choice("extend").checked);
+            // The one in use is not asked for again.
+            mouseClick(choice("duplicate"));
+            compare(arrangement.count, 1);
+            // Nothing in common: greyed out, and it takes no tap.
+            panel.arrangements = screens("extend", false);
+            verify(choice("duplicate").opacity < 1);
+            mouseClick(choice("duplicate"));
+            compare(arrangement.count, 1);
+        }
+
+        function test_8_screens_with_the_keyboard() {
+            panel.arrangements = screens("duplicate", true);
+            tryVerify(() => tile("arrangement-only:HDMI-A-2") !== null);
+            tile("volumeSlider").forceActiveFocus();
+            keyClick(Qt.Key_Tab);
+            verify(tile("screensTile").activeFocus);
+            // From the one in use.
+            compare(tile("screensTile").at, 1);
+            keyClick(Qt.Key_Right);
+            keyClick(Qt.Key_Right);
+            keyClick(Qt.Key_Right);
+            compare(tile("screensTile").at, 3);
+            keyClick(Qt.Key_Return);
+            compare(arrangement.signalArguments[0][0], "only:HDMI-A-2");
+            keyClick(Qt.Key_Tab);
+            verify(tile("outputTile").activeFocus);
+            // Past the one that is not possible.
+            panel.arrangements = screens("extend", false);
+            panel.focusScreens();
+            verify(tile("screensTile").activeFocus);
+            compare(tile("screensTile").at, 0);
+            keyClick(Qt.Key_Right);
+            compare(tile("screensTile").at, 2);
+            keyClick(Qt.Key_Space);
+            compare(arrangement.signalArguments[1][0], "only:HDMI-A-1");
+            keyClick(Qt.Key_Left);
+            compare(tile("screensTile").at, 0);
+        }
+
         function test_7_closed_again() {
             tap(tile("outputTile"));
             tryCompare(panel, "settled", true);

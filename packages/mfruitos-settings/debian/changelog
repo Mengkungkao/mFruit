@@ -1,3 +1,14 @@
+mfruitos-settings (0.20) trixie; urgency=medium
+
+  * Display, with two screens connected: how they work together, as pictures
+    to choose from (Extend, Duplicate, or only one of them), and while they
+    extend the desktop, where they stand, to drag or to move with the arrow
+    keys, and which one is the main screen.
+  * What is chosen for two screens comes back when they are connected
+    together again, and a screen that is left alone turns on.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 04:00:00 +1100
+
 mfruitos-settings (0.19) trixie; urgency=medium
 
   * Settings fits its window. From 720 pixels wide the list of pages stands on

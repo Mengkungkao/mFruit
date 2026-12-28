@@ -29,7 +29,7 @@ Onscreen Keyboard option is on. One menu or panel is open at a time, and
 the status bar stays within reach under Control Centre and Notification
 Centre.
 .PP
-On the first screen the background holds the home screen: the installed
+On every screen the background holds the home screen: the installed
 apps on pages, in folders if you like. Press and hold to arrange them; drag
 an app onto another to make a folder. The layout is saved.
 .PP
@@ -48,6 +48,15 @@ Log Out, Restart and Shut Down. Dark Mode reaches GTK apps through GSettings and
 labwc's title bars through its theme. Bluetooth that rfkill blocks is
 unblocked first, through
 .IR /dev/rfkill .
+.PP
+With several screens connected, Control Centre also shows how they work
+together, as pictures to choose from: extend the desktop over them, show the
+same on all, or use only one. Super+P opens it there. A question follows; with
+no answer in 20 seconds the screens go back to how they were. When the only
+screen in use is unplugged, the shell turns another one on. The panels,
+banners and questions show on the main screen, which is chosen in
+.BR mfruit\-settings (1),
+Display.
 .PP
 The shell is the session's notification server. Notifications, from
 .BR notify\-send (1)
@@ -109,6 +118,10 @@ Opens the app switcher until a window is chosen, or closes it (Super+Tab).
 .TP
 .B ToggleControlCentre
 Opens or closes Control Centre (Super+S).
+.TP
+.B ToggleScreens
+Opens Control Centre at how several screens work together, or closes it
+(Super+P). With one screen a notification says so.
 .TP
 .B ToggleNotifications
 Opens or closes Notification Centre (Super+N).

@@ -48,7 +48,7 @@ Recommends: bluez,
             mfruitos-desktop-theme (>= 0.5),
             mfruitos-greeter (>= 0.6),
             mfruitos-session (>= 0.11),
-            mfruitos-shell (>= 0.20),
+            mfruitos-shell (>= 0.26),
             mfruitos-system (>= 0.6),
             network-manager,
             packagekit,
@@ -74,7 +74,8 @@ Description: mFruit OS Settings
  through BlueZ. The Sound page chooses where sound plays and which microphone
  records, and sets how loud, through the sound server (PipeWire's
  pipewire-pulse). The Display page sets each screen's resolution, refresh
- rate, scale and rotation through the compositor, and goes back by itself
+ rate, scale and rotation through the compositor, and how several screens
+ work together (extend, duplicate or only one), and goes back by itself
  when nobody says to keep a change. The Appearance page chooses light or
  dark, the accent colour and the wallpaper, in GNOME's settings, which the
  shell applies. The Date & Time page sets the time zone and whether the clock

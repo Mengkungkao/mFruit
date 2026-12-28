@@ -40,7 +40,10 @@ volumes, through the sound server.
 The Display page sets each screen's resolution, refresh rate, scale and
 rotation, through the compositor. After a change of resolution, refresh rate
 or rotation it asks whether to keep it; with no answer in 20 seconds, or when
-Settings is closed, the screen goes back to how it was.
+Settings is closed, the screen goes back to how it was. With several screens
+connected it also chooses how they work together (extend the desktop, show
+the same on all, or use only one), where they stand, and which one is the main
+screen, where search, notifications and questions open.
 .PP
 The Appearance page chooses light or dark, the accent colour and the
 wallpaper: a gradient into the accent, one of the drawings installed, or a
@@ -98,10 +101,13 @@ sees and does.
 .I ~/.config/mfruitos/displays.conf
 The screens as they were set on the Display page, one
 .BR kanshi (5)
-profile for each set of screens;
+profile for each set of screens and each way they were used together;
 .I mfruitos\-displays.service
 puts them back when the session starts. Without the file the compositor
 chooses, so removing it undoes the settings at the next login.
+.TP
+.I ~/.config/mfruitos/main-screen
+The name of the main screen. Without it, the first by its plug's name.
 .TP
 .I ~/.local/share/mfruitos/wallpapers/
 The copy of the person's own picture for the wallpaper.

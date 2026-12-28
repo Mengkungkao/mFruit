@@ -109,12 +109,13 @@ with `busctl`:
 | Alt+Tab, Alt+Shift+Tab | The shell's app switcher (`NextWindow`, `PreviousWindow`), in place of labwc's own: let go of Alt to switch |
 | Super+Tab | The app switcher with no Alt to hold (`ToggleSwitcher`): it stays until a window is chosen |
 | Super+S | Control Centre (`ToggleControlCentre`) |
+| Super+P | How several screens work together, in Control Centre (`ToggleScreens`) |
 | Super+N | Notification Centre (`ToggleNotifications`) |
 | Super+D | Moves every window out of the way to show the home screen, and back |
 | Super+Escape | labwc's menu with Log Out, which works without the shell |
 
 While the shell is not running (for the second it takes to come back),
-Alt+Tab, Super+Tab, Super+S and Super+N do nothing.
+Alt+Tab, Super+Tab, Super+S, Super+P and Super+N do nothing.
 
 ## Your own settings
 

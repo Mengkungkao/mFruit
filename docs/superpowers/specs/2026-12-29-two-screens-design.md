@@ -13,7 +13,8 @@ They approved the design below, after the fix for a screen that comes back
   drawn to size, dragged to where they stand, or moved with the arrow keys.
   Each screen's own settings follow, and which one is the **main** screen.
 - **Control Centre** has a **Screens** tile while two are connected, with the
-  same four choices in a list. **Super+P** opens it there.
+  same four pictures in a row: one tap, no list to open first. **Super+P**
+  opens it there.
 - **The home screen** is on every screen that is on. Search, Notification
   Centre, banners and the password prompt open on the main one.
 - **A new screen** extends the desktop. What was chosen for these two screens
@@ -43,8 +44,9 @@ They approved the design below, after the fix for a screen that comes back
   it, the last extended layout, for when Extend is chosen again. It also has
   a profile for each screen alone: that is what turns the other one on when
   the only one in use is unplugged, and it keeps each screen's own settings.
-- **With no saved file** kanshi does not run. The shell then turns screens on
-  itself if some are connected and none is on.
+- **With no saved file** kanshi does not run. The shell then turns the others
+  on itself when the only one in use has gone. One that was turned off and is
+  still connected stays off.
 - **The main screen** is named in `~/.config/mfruitos/main-screen`, by what
   the screen says of itself, else by its plug. Not connected, or none
   chosen: the first by plug, HDMI 1. It is not the one at 0,0: positions left

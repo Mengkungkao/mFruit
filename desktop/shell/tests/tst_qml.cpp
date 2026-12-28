@@ -30,6 +30,8 @@ public Q_SLOTS:
         qputenv("XDG_RUNTIME_DIR", root.toUtf8());
         qputenv("XDG_STATE_HOME", (root + u"/home/state"_s).toUtf8());
         qunsetenv("DBUS_SESSION_BUS_ADDRESS");
+        // Nor the screens of the desktop running the tests.
+        qputenv("WAYLAND_DISPLAY", "none-for-the-tests");
         qputenv("XDG_CURRENT_DESKTOP", "mFruit:wlroots");
         const QList<std::pair<const char *, const char *>> apps = {
             {"Alder", "Development;"}, {"Birch", "Graphics;Photography;"}, {"Cedar", "Graphics;Viewer;"},

@@ -55,7 +55,7 @@ Breaks: mfruitos-desktop-theme (<< 0.5),
 Description: mFruit OS shell
  The parts of the mFruit OS desktop that are not apps, drawn in QML with the
  MFruit design tokens: on every screen the desktop background, a status bar
- along the top and a dock along the bottom; the home screen; search for
+ along the top, a dock along the bottom and the home screen; search for
  apps; the app switcher; Control Centre; notifications; and the prompt for
  an administrator's password.
  .
@@ -74,7 +74,8 @@ Description: mFruit OS shell
  .
  Alt+Tab or Super+Tab shows the open windows as cards, most recently used
  first. Control Centre turns Wi-Fi, Bluetooth, Dark Mode and Do Not Disturb
- on and off, sets the volume, and logs out, restarts or shuts down. The
+ on and off, sets the volume, chooses how several screens work together,
+ and logs out, restarts or shuts down. The
  shell is the session's notification server (org.freedesktop.Notifications):
  banners, and Notification Centre with the ones that came. notify-send, in
  libnotify-bin, sends one from a terminal.

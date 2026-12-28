@@ -1,3 +1,10 @@
+mfruitos-desktop (0.11) trixie; urgency=medium
+
+  * Depends on mfruitos-gpio 0.1, GPIO & Sensors: the pins of the 40-pin
+    header and sensors on I2C, with the Python program for each.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 11:30:00 +1100
+
 mfruitos-desktop (0.10) trixie; urgency=medium
 
   * Depends on mfruitos-hardware 0.1: a board that is plugged into USB, such

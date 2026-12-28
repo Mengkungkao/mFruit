@@ -61,6 +61,8 @@ def test_it_brings_the_desktop_its_services_and_apps():
         # The notification for a board that is plugged in, and what the
         # hardware apps read.
         "mfruitos-hardware": ">= 0.1",
+        # GPIO & Sensors: the pins of the 40-pin header, and I2C sensors.
+        "mfruitos-gpio": ">= 0.1",
         # What Settings and the system service only recommend: Bluetooth,
         # Wi-Fi, Software Update, pictures for the wallpaper, and vcgencmd
         # for About.

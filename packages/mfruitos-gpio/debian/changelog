@@ -1,0 +1,14 @@
+mfruitos-gpio (0.1) trixie; urgency=medium
+
+  * First release: mfruit-gpio, GPIO & Sensors, in C++ with its views in QML
+    and a helper in Python on GPIO Zero.
+  * Pins shows the 40-pin header live. A free pin can be switched on and off,
+    blink, be dimmed with PWM, or be read. Pins that I2C, SPI, the serial
+    port, a HAT or another program has are locked. The pins go off when the
+    window is closed.
+  * Sensors scans the I2C bus and reads BME280, BMP280, SHT31, AHT20 and
+    BH1750.
+  * For each there is a Python program that does the same, to copy or to open
+    in Thonny.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 11:30:00 +1100

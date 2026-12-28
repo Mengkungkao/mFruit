@@ -42,9 +42,7 @@ Item {
     // flicker.
     readonly property bool loaded: {
         for (let i = 0; i < icons.count; i++) {
-            // An app's icon is the first thing in its place.
-            const icon = icons.itemAt(i)?.children[0] as AppIcon;
-            if (icon && icon.source.toString() !== "" && !icon.showsPicture)
+            if (!(appAt(i)?.loaded ?? true))
                 return false;
         }
         return true;
@@ -59,6 +57,10 @@ Item {
 
     signal launched(string desktopId)
     signal editingRequested
+
+    function appAt(index: int): var {
+        return icons.itemAt(index);
+    }
 
     function open(folder: HomeCell) {
         console.debug(log, "folder: open " + folder.name);
@@ -322,6 +324,7 @@ Item {
                     required property string name
                     required property string iconName
                     readonly property bool dragging: view.dragItem === app
+                    readonly property bool loaded: picture.source.toString() === "" || picture.showsPicture
                     property point grab: Qt.point(0, 0)
 
                     objectName: "folder app " + desktopId
@@ -358,6 +361,7 @@ Item {
                     }
 
                     AppIcon {
+                        id: picture
                         objectName: "icon"
 
                         y: Theme.space.xxs

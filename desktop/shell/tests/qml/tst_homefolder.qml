@@ -2,6 +2,9 @@
 // the home screen gives its folder to an item elsewhere, which stands for
 // that window here. It fades in once the window can be seen, takes the
 // keyboard while it is open, and lets taps through while it fades away.
+//
+// The files run in the order of their names, in one program: this one after
+// tst_home.qml, which sees the icons before their pictures are loaded.
 import QtQuick
 import QtTest
 import MFruit
@@ -42,12 +45,17 @@ Item {
         when: windowShown
 
         property string key: ""
+        property bool reducedBefore: false
 
         SignalSpy {
             id: launched
 
             target: home
             signalName: "launched"
+        }
+
+        function initTestCase() {
+            reducedBefore = Theme.reduceMotion;
         }
 
         function init() {
@@ -67,6 +75,7 @@ Item {
         }
 
         function cleanupTestCase() {
+            Theme.reduceMotion = reducedBefore;
             HomeLayout.reset();
         }
 
@@ -134,6 +143,8 @@ Item {
             HomeLayout.commit();
             view().patience = 10000;
             openIt();
+            verify(!view().loaded);
+            verify(view().opacity < 0.01, view().opacity);
             tryVerify(() => view().loaded);
             const icon = findChild(findChild(view(), "folder app alder.desktop"), "icon");
             verify(icon.showsPicture);

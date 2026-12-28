@@ -65,6 +65,15 @@ FocusScope {
         }
     }
 
+    // The keyboard is in a sheet or an alert.
+    function isAsking(): bool {
+        for (let item = view.Window.activeFocusItem; item !== null; item = item.parent) {
+            if (item === overlays)
+                return true;
+        }
+        return false;
+    }
+
     function putAbove(below, page) {
         if (below === rootPage)
             firstPage = page;
@@ -254,6 +263,9 @@ FocusScope {
     Shortcut {
         sequences: [StandardKey.Find]
         onActivated: {
+            // A sheet or a question beside the list is answered first.
+            if (view.wide && view.isAsking())
+                return;
             if (!view.wide)
                 navigator.home();
             rootPage.focusSearch();

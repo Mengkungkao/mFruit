@@ -287,6 +287,10 @@ Item {
             compare(place(alert), Qt.rect(0, 0, 980, 640));
             mouseClick(view, 100, 200);
             compare(view.navigator.path, ["raspberry-pi"]);
+            // Nor does Ctrl+F take the keyboard behind it.
+            keyClick(Qt.Key_F, Qt.ControlModifier);
+            verify(!view.rootPage.searchField.activeFocus);
+            verify(alert.opened);
             root.width = 600;
             compare(place(alert), Qt.rect(0, 0, 600, 640));
             verify(alert.opened);

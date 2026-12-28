@@ -358,6 +358,35 @@ def test_no_product_code_listens_on_the_network(exceptions):
                          "the owner for a line in build/security/exceptions.txt")
 
 
+# What a program calls to be reached from the network, in C: an excepted file
+# may send, and stays away from these.
+ACCEPTS = re.compile(r"\b(?:bind|bindresvport|listen|accept|accept4)\s*\(")
+
+
+def accepting_code(text):
+    code = re.sub(r"/\*.*?\*/", lambda comment: "\n" * comment.group().count("\n"), text, flags=re.S)
+    return [f"{number}: {line.strip()}" for number, line in enumerate(code.splitlines(), 1)
+            if ACCEPTS.search(line.split("//")[0])]
+
+
+def test_code_excepted_from_the_network_rule_never_listens(exceptions):
+    files = [name for name, rule in exceptions if rule == "network" and "/" in name and (REPO / name).suffix]
+    assert "platform/system/src/wifi.c" in files
+    for name in files:
+        # The check knows C only: another language needs one of its own.
+        assert language(REPO / name, "") == "c", name
+        assert accepting_code((REPO / name).read_text()) == [], \
+            f"{name} is excepted because it only sends: the owner did not approve code that listens"
+
+
+def test_the_check_for_listening_finds_it():
+    sends = "/* It never calls listen () or\n * bind (). */\nsendto (fd, &request, 8, 0, to, 16); // no accept ()\n"
+    assert accepting_code(sends) == []
+    for call in ("bind (fd, to, 16);", "listen(fd, 5);", "int c = accept (fd, NULL, NULL);",
+                 "accept4 (fd, NULL, NULL, SOCK_CLOEXEC);", "if (bind(fd, to, 16) < 0)"):
+        assert accepting_code(sends + call + "\n") == [f"4: {call}"], call
+
+
 @pytest.mark.parametrize("name, text", [
     ("server.c", "int s = socket (AF_INET, SOCK_STREAM, 0);\n"),
     ("server.cpp", "QTcpServer server;\nserver.listen(QHostAddress::Any, 8080);\n"),

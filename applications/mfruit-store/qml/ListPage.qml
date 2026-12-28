@@ -27,6 +27,11 @@ StackPage {
     // with a header says itself what there is.
     property Component header: null
     property Component footer: null
+    // Instead of the list, under the title and the search field, what is put in
+    // bodySlot; bodyScrolled says that it is not at its top.
+    property bool showsList: true
+    property bool bodyScrolled: false
+    readonly property alias bodySlot: bodySlot
     readonly property AppList apps: store.apps
     property alias searchText: field.text
     readonly property alias searchField: field
@@ -39,6 +44,8 @@ StackPage {
     signal cancelled(string appId)
     signal launched(string appId)
     signal backClicked()
+    // The keyboard is to go to what is in bodySlot.
+    signal bodyEntered()
     // Something was typed.
     signal searched()
 
@@ -204,11 +211,13 @@ StackPage {
             height: page.searchHost === null ? 36 : 0
         }
         Rectangle {
+            objectName: "separator"
+
             anchors.bottom: parent.bottom
             width: parent.width
             height: 1
             color: Theme.color.separator
-            visible: list.contentY > list.originY
+            visible: page.showsList ? list.contentY > list.originY : page.bodyScrolled
         }
     }
 
@@ -221,7 +230,11 @@ StackPage {
         placeholderText: "Search Apps"
         onTextEdited: page.searched()
         Keys.onDownPressed: {
-            if (page.visible && !page.enterHeader())
+            if (!page.visible)
+                return;
+            if (!page.showsList)
+                page.bodyEntered();
+            else if (!page.enterHeader())
                 page.enterList();
         }
         onAccepted: {
@@ -238,7 +251,9 @@ StackPage {
         y: top.height
         width: page.contentWidth + 2 * Theme.space.xs
         height: parent.height - y
-        model: page.apps
+        visible: page.showsList
+        // Nothing is made that is not seen.
+        model: page.showsList ? page.apps : null
         currentIndex: -1
         cellWidth: Math.floor(width / page.columns)
         cellHeight: 80
@@ -297,6 +312,16 @@ StackPage {
             onCancelled: page.cancelled(appId)
             onLaunched: page.launched(appId)
         }
+    }
+
+    Item {
+        id: bodySlot
+
+        x: list.x
+        y: list.y
+        width: list.width
+        height: list.height
+        visible: !page.showsList
     }
 
     // Instead of the list.

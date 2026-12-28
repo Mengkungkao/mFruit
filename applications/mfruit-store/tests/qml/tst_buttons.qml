@@ -64,6 +64,23 @@ Item {
             waitForRendering(view);
         }
 
+        function count(item, kind) {
+            let n = item instanceof kind ? 1 : 0;
+            for (const child of item.children)
+                n += count(child, kind);
+            return n;
+        }
+
+        // Lists make many rows at once: the spinner is there when it spins.
+        function test_makes_what_it_shows() {
+            start();
+            compare(count(find(vlc), ActivityIndicator), 0);
+            mockPackages.hold("InstallPackages");
+            mouseClick(button(vlc));
+            tryVerify(() => count(find(vlc), ActivityIndicator) === 1);
+            verify(count(find(vlc), Item) > 10);
+        }
+
         function test_gets_and_opens() {
             start();
             // Showing the list asks PackageKit nothing.

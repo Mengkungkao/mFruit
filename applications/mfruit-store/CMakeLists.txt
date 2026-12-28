@@ -35,6 +35,7 @@ set(store_sources
     src/logging.h src/logging.cpp
     src/appcatalogue.h src/appcatalogue.cpp
     src/applist.h src/applist.cpp
+    src/discover.h src/discover.cpp
     src/fileicons.h src/fileicons.cpp
     src/installedpackages.h src/installedpackages.cpp
     src/storelogic.h src/storelogic.cpp
@@ -59,6 +60,9 @@ set(store_qml
     qml/StoreView.qml
     qml/ListPage.qml
     qml/CategoriesPage.qml
+    qml/DiscoverPage.qml
+    qml/DiscoverCard.qml
+    qml/DiscoverSection.qml
     qml/NavButton.qml
     qml/Navigation.qml
     qml/UpdatesHeader.qml
@@ -98,7 +102,9 @@ target_include_directories(mfruitstore PUBLIC src "${common_dir}")
 target_compile_options(mfruitstore PRIVATE -Wall -Wextra)
 target_compile_definitions(mfruitstore PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING
     # What the shared sources log to.
-    MFRUIT_LOG_CATEGORY="mfruit.store")
+    MFRUIT_LOG_CATEGORY="mfruit.store"
+    # Where discover.json is.
+    MFRUIT_STORE_DATA_DIR="${CMAKE_INSTALL_FULL_DATADIR}/mfruit-store")
 target_link_libraries(mfruitstore PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick
     PRIVATE PkgConfig::APPSTREAM PkgConfig::GIO)
 
@@ -142,6 +148,7 @@ install(FILES pi-apps/hidden DESTINATION "${CMAKE_INSTALL_DATADIR}/mfruitos-stor
 install(TARGETS mfruit-store RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(FILES org.mfruitos.Store.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
 install(FILES org.mfruitos.Store.svg DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")
+install(FILES discover.json DESTINATION "${CMAKE_INSTALL_DATADIR}/mfruit-store")
 install(FILES mfruit-store.1 DESTINATION "${CMAKE_INSTALL_MANDIR}/man1")
 
 option(BUILD_TESTING "Build the tests" ON)
@@ -170,6 +177,11 @@ if(BUILD_TESTING)
     target_link_libraries(tst_applist PRIVATE storetests Qt6::Test)
     add_test(NAME applist COMMAND tst_applist)
     set_tests_properties(applist PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    # What Discover shows of it.
+    qt_add_executable(tst_discover tests/tst_discover.cpp)
+    target_compile_definitions(tst_discover PRIVATE SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(tst_discover PRIVATE storetests Qt6::Test)
+    add_test(NAME discover COMMAND tst_discover)
     # Installing, updating and removing a package; skipped without dbus-daemon.
     qt_add_executable(tst_softwarepackage tests/tst_softwarepackage.cpp)
     target_link_libraries(tst_softwarepackage PRIVATE storetests Qt6::Test)

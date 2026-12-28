@@ -35,6 +35,7 @@ void AppList::setApps(const QList<StoreApp> &apps)
     m_rows = found();
     endResetModel();
     Q_EMIT totalChanged();
+    Q_EMIT appsChanged({}, {});
     if (rowCount() != before)
         Q_EMIT countChanged();
 }
@@ -56,6 +57,8 @@ void AppList::setInstalled(const QSet<QString> &packages)
         move(changed);
     else if (!changed.isEmpty() && !m_rows.isEmpty())
         Q_EMIT dataChanged(index(0), index(rowCount() - 1), {InstalledRole, IconRole});
+    if (!changed.isEmpty())
+        Q_EMIT appsChanged({}, {InstalledRole, UpdateRole, IconRole});
 }
 
 void AppList::setUpdates(const QSet<QString> &packages)
@@ -73,6 +76,8 @@ void AppList::setUpdates(const QSet<QString> &packages)
         move(changed);
     if (!m_rows.isEmpty())
         Q_EMIT dataChanged(index(0), index(rowCount() - 1), {UpdateRole});
+    if (!changed.isEmpty())
+        Q_EMIT appsChanged({}, {UpdateRole});
 }
 
 void AppList::move(const QList<int> &apps)
@@ -124,6 +129,7 @@ void AppList::tell(const QString &package, const QList<int> &roles)
         if (m_apps.at(m_rows.at(row)).package == package)
             Q_EMIT dataChanged(index(row), index(row), roles);
     }
+    Q_EMIT appsChanged(package, roles);
 }
 
 void AppList::setFilter(const QString &filter)
@@ -164,11 +170,32 @@ void AppList::setQuery(const QString &query)
 
 void AppList::rebuild()
 {
-    const int before = rowCount();
-    beginResetModel();
-    m_rows = found();
-    endResetModel();
-    if (rowCount() != before)
+    const QList<int> rows = found();
+    const qsizetype before = m_rows.size();
+    const qsizetype both = std::min(before, rows.size());
+    // The rows that are there show other apps, and the list keeps their items;
+    // after a reset it would make every one on the screen again.
+    if (before > both) {
+        beginRemoveRows({}, int(both), int(before) - 1);
+        m_rows.resize(both);
+        endRemoveRows();
+    }
+    qsizetype first = 0;
+    while (first < both && m_rows.at(first) == rows.at(first))
+        ++first;
+    qsizetype last = both;
+    while (last > first && m_rows.at(last - 1) == rows.at(last - 1))
+        --last;
+    if (first < last) {
+        std::copy(rows.cbegin() + first, rows.cbegin() + last, m_rows.begin() + first);
+        Q_EMIT dataChanged(index(int(first)), index(int(last) - 1));
+    }
+    if (rows.size() > both) {
+        beginInsertRows({}, int(both), int(rows.size()) - 1);
+        m_rows = rows;
+        endInsertRows();
+    }
+    if (rows.size() != before)
         Q_EMIT countChanged();
 }
 
@@ -250,7 +277,24 @@ QVariant AppList::data(const QModelIndex &index, int role) const
 {
     if (!checkIndex(index, CheckIndexOption::IndexIsValid))
         return {};
-    const StoreApp &app = m_apps.at(m_rows.at(index.row()));
+    return valueAt(m_rows.at(index.row()), role);
+}
+
+QVariant AppList::value(const QString &id, int role) const
+{
+    const int at = indexOf(id);
+    return at < 0 ? QVariant() : valueAt(at, role);
+}
+
+QString AppList::packageOf(const QString &id) const
+{
+    const int at = indexOf(id);
+    return at < 0 ? QString() : m_apps.at(at).package;
+}
+
+QVariant AppList::valueAt(int place, int role) const
+{
+    const StoreApp &app = m_apps.at(place);
     switch (role) {
     case AppIdRole:
         return app.id;

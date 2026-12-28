@@ -10,12 +10,13 @@ import MFruit
 FocusScope {
     id: page
 
-    // Of AppList.categories: { id, name, count }.
+    // Of AppList.categories, and "all" for all apps: { id, name, count }.
     required property var categories
     required property int columns
     required property real margin
     readonly property alias grid: grid
     readonly property var colors: ({
+        all: Theme.color.accent,
         games: Theme.color.purple,
         graphics: Theme.color.pink,
         media: Theme.color.red,

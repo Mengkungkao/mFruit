@@ -3,6 +3,9 @@ mfruitos-store (0.6) trixie; urgency=medium
   * The window fits its width: a sidebar with the search field when it is
     wide, icons at the side when it is not, and tabs along the bottom when it
     is narrow, with one to four columns of apps.
+  * It opens with Discover: a few apps on cards, and rows of apps for making
+    things, playing, coding and more. They are chosen in
+    /usr/share/mfruit-store/discover.json.
   * Categories, and a list of the apps that are installed.
   * Get, Open and Update in the lists, with the progress there. An app of
     Pi-Apps opens its page first, and so does one that would remove another.
@@ -10,6 +13,9 @@ mfruitos-store (0.6) trixie; urgency=medium
     with Update All. How many there are is on its button in the sidebar.
     It says when they wait for a restart, and restarts once asked.
   * Scrolling waits for no icon: they are read and drawn on another thread.
+  * Typing in the search field no longer makes every row on the screen again,
+    and a row takes less than half the time to make. On a Raspberry Pi 4 the
+    first letter took 0.7 seconds, and takes 0.2.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 00:36:16 +1100
 

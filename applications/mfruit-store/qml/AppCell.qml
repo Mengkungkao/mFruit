@@ -20,8 +20,13 @@ Item {
     required property bool cancellable
     // The keyboard is on it.
     property bool current: false
+    // A list keeps the rows that went, for apps that come: until then they
+    // are not there for a screen reader either.
+    readonly property bool inUse: index >= 0
     readonly property bool busy: activity !== Software.None
     readonly property string action: !installed ? "Get" : update ? "Update" : opens ? "Open" : ""
+
+    visible: inUse
 
     // The row was tapped.
     signal clicked()
@@ -47,7 +52,7 @@ Item {
     }
 
     AppRow {
-        objectName: "app-" + cell.appId
+        objectName: cell.inUse ? "app-" + cell.appId : ""
 
         x: Theme.space.xxs
         width: parent.width - 2 * x

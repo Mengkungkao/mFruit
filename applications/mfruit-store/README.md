@@ -13,10 +13,18 @@ mfruit-store music player    # a search
 
 ## What it does
 
+- **The window** has what there is room for: a sidebar with the search field
+  when it is wide, a rail of icons when it is not, tabs along the bottom when
+  it is narrow, and one to four columns of apps.
+- **Discover** comes first: large cards and rows of apps that somebody chose,
+  in `discover.json` (below). See All opens a row's category.
 - **The list** has the desktop apps in the catalogue (AppStream) of the
   archives this computer gets its software from, about 1,950 with Debian's and
-  Raspberry Pi's, those installed first. When the catalogue or its icons are
-  not there, mFruit Store has PackageKit get apt's lists, which bring both.
+  Raspberry Pi's. When the catalogue or its icons are not there, mFruit Store
+  has PackageKit get apt's lists, which bring both.
+- **Categories** has a tile for all of them and for each category, and
+  **Installed** those that are on this computer. An app's button in a list
+  gets, opens or updates it, and shows how far that is.
 - **Search**, as you type, in names, keywords and summaries, those whose
   names begin with it first. It ignores case and accents. Down and Up move through the list, Return opens
   an app, Escape clears the field.
@@ -70,6 +78,28 @@ mFruit OS does not check them: the page says so before Install. The scripts call
 `sudo`, for which the plugin's window asks for the password, each time that
 something is installed or removed. mFruit Store never sees it.
 
+## What Discover shows
+
+`discover.json`, installed as `/usr/share/mfruit-store/discover.json`:
+
+```json
+{ "cards": [{ "app": "org.kde.krita", "heading": "Paint Something",
+              "text": "Brushes for every idea, and room to draw it.", "color": "purple" }],
+  "rows": [{ "title": "Start Coding", "category": "coding",
+             "apps": ["geany.desktop", "sonic-pi.desktop"] }] }
+```
+
+- `app` and `apps` are AppStream IDs, packages or desktop files, as on the
+  command line. One that is in no archive is left out, and the log says so:
+  `discover: 3 cards, 6 rows, not there: none`. The session test looks at that
+  line with Debian's own catalogue.
+- `color` is one of the hues in `qml/DiscoverPage.qml`; `category` one of those in
+  `src/appcatalogue.cpp`.
+- Three cards and eight apps in a row fill a wide window.
+- Leave out what a Raspberry Pi 4 cannot run well. Blender and OBS Studio are
+  not there because they need a newer OpenGL than it has.
+- Without the file mFruit Store opens with all apps.
+
 ## Files
 
 | File | What |
@@ -78,6 +108,7 @@ something is installed or removed. mFruit Store never sees it.
 | `src/store.*` | `Store`: the apps and their packages, getting the lists, opening an app through `mfruitos-core` |
 | `src/appcatalogue.*` | The catalogue, read with libappstream; the list made from it is kept in `~/.cache/mfruit-store/catalogue` while the catalogue is the same |
 | `src/applist.*` | `AppList`, a list model: all apps, a category, those installed or those with an update, and the search |
+| `src/discover.*`, `discover.json` | `Discover`: the cards and rows of the first page, and the apps for them |
 | `src/fileicons.*` | The icons from the archives and Pi-Apps, read and drawn on another thread |
 | `src/installedpackages.*` | Which packages are installed, from dpkg's own file, which is read again when it changes. PackageKit would answer only once a running installation is done |
 | `src/softwarepackage.*` | `SoftwarePackage`: one package, what installing, updating or removing it does, and doing it |
@@ -98,6 +129,7 @@ something is installed or removed. mFruit Store never sees it.
 | `qml/Main.qml` | The window |
 | `qml/StoreView.qml` | Everything in it, laid out by its width: where to go, a list, the app's page over it, the keys |
 | `qml/Navigation.qml`, `qml/NavButton.qml` | The sidebar, the rail or the tabs |
+| `qml/DiscoverPage.qml`, `qml/DiscoverCard.qml`, `qml/DiscoverSection.qml` | Discover, a card and a row of apps in it |
 | `qml/CategoriesPage.qml` | The categories |
 | `qml/AppCell.qml`, `qml/RowButton.qml` | What an app's button in a list does, and the button |
 | `qml/ListPage.qml`, `qml/AppRow.qml` | A list with the search, in columns, and an app in it |
@@ -107,6 +139,7 @@ something is installed or removed. mFruit Store never sees it.
 | `mfruit-store.1` | The manual page |
 | `tests/tst_catalogue.cpp` | The catalogue in `tests/catalogue`, and what dpkg says is installed |
 | `tests/tst_applist.cpp` | The list and its search |
+| `tests/tst_discover.cpp` | What Discover makes of a file, `tests/discover.json` |
 | `tests/tst_piapps.cpp`, `tests/tst_password.cpp` | The apps of Pi-Apps, with a stand-in for the plugin's script (`tests/testpiapps.*`), and the password window |
 | `tests/tst_softwarepackage.cpp` | Installing, updating, removing, waiting and what goes wrong, against `tests/mockpackages.*`, a stand-in for PackageKit that installs nothing |
 | `tests/tst_program.cpp` | The program itself, started, closed and started again: `src/main.cpp` with `tests/testprogram.cpp` |

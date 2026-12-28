@@ -74,7 +74,7 @@ Item {
             compare(view.layout, data.layout);
             compare(view.columns, data.columns);
             // Everything is inside the window, and nothing on top of another.
-            const parts = ["nav-apps", "nav-categories", "nav-updates", "nav-installed", "searchField",
+            const parts = ["nav-discover", "nav-categories", "nav-updates", "nav-installed", "searchField",
                            "appList"].map(
                 name => place(find(name)));
             for (const part of parts) {
@@ -125,7 +125,7 @@ Item {
             mouseClick(find("nav-categories"));
             verify(view.categoriesPage.visible);
             verify(!view.listPage.visible);
-            compare(view.categoriesPage.grid.count, 3);
+            compare(view.categoriesPage.grid.count, 4);
             mouseClick(find("category-coding"));
             compare(view.category, "coding");
             verify(view.listPage.visible);
@@ -145,7 +145,7 @@ Item {
             keyClick(Qt.Key_Right);
             keyClick(Qt.Key_Return);
             compare(view.category, "education");
-            verify(find("listBack").width > 44);
+            tryVerify(() => find("listBack").width > 44);
             mouseClick(find("listBack"));
             verify(view.categoriesPage.visible);
         }
@@ -176,7 +176,7 @@ Item {
         function test_places() {
             mockPackages.setInstalled("thonny", "4");
             start(1280);
-            verify(find("nav-apps").current);
+            verify(find("nav-discover").current);
             view.openApp("org.videolan.vlc");
             mouseClick(find("nav-installed"));
             compare(view.appPage, null);
@@ -184,7 +184,7 @@ Item {
             tryCompare(view.store.apps, "count", 1);
             mockPackages.setInstalled("thonny", "");
             keyClick(Qt.Key_1, Qt.ControlModifier);
-            compare(view.place, "apps");
+            compare(view.place, "discover");
             compare(view.store.apps.count, 11);
             keyClick(Qt.Key_2, Qt.ControlModifier);
             compare(view.place, "categories");

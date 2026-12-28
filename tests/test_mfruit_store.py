@@ -4,6 +4,7 @@ through PackageKit. The C++ and the QML have their own tests
 labwc, with the real PackageKit, in tests/test_session_dpkg.py; this checks
 what holds the pieces together."""
 
+import json
 import re
 from configparser import ConfigParser
 from pathlib import Path
@@ -39,7 +40,8 @@ def test_tests_run_in_the_build():
     programs = re.findall(r"add_test\(NAME \w+ COMMAND (tst_\w+)\)", CMAKE)
     assert sorted(programs) == sorted(p.stem for p in (STORE / "tests").glob("tst_*.cpp"))
     assert {p.name for p in (STORE / "tests" / "qml").glob("tst_*.qml")} == {
-        "tst_buttons.qml", "tst_list.qml", "tst_layout.qml", "tst_apppage.qml", "tst_updates.qml"}
+        "tst_buttons.qml", "tst_list.qml", "tst_layout.qml", "tst_apppage.qml", "tst_updates.qml",
+        "tst_discover.qml"}
     # They have buses, a catalogue and a dpkg file of their own.
     for path in (STORE / "tests").glob("tst_*.cpp"):
         assert "TestCatalogue::isolate();" in path.read_text(), path
@@ -166,3 +168,28 @@ def test_the_rule_the_store_counts_on():
     rules = (REPO / "platform" / "system" / "org.mfruitos.packages.rules").read_text()
     for action in ("package-install", "package-remove", "system-update"):
         assert f'"org.freedesktop.packagekit.{action}"' in rules, action
+
+
+def test_discover_can_be_shown():
+    # The apps that Discover shows. Whether the archives have them the session
+    # test says, with Debian's own catalogue.
+    discover = json.loads((STORE / "discover.json").read_text())
+    assert set(discover) == {"cards", "rows"}
+    page = (STORE / "qml" / "DiscoverPage.qml").read_text()
+    colors = set(re.findall(r"^        (\w+): Theme\.color\.\w+", page, re.M))
+    # As many cards as a wide window has beside each other.
+    assert len(discover["cards"]) == 3
+    for card in discover["cards"]:
+        assert set(card) == {"app", "heading", "text", "color"}, card
+        assert card["color"] in colors, card
+        # They fit the narrowest window.
+        assert len(card["heading"]) <= 24 and len(card["text"]) <= 64, card
+    categories = set(re.findall(r'\{u"(\w+)"_s, u"[^"]+"_s, \{', (STORE / "src" / "appcatalogue.cpp").read_text()))
+    assert len(categories) == 10
+    for row in discover["rows"]:
+        assert set(row) == {"title", "category", "apps"}, row
+        assert row["category"] in categories, row
+        # Two lines of four in a wide window.
+        assert len(row["apps"]) == len(set(row["apps"])) == 8, row
+    apps = [app for row in discover["rows"] for app in row["apps"]] + [card["app"] for card in discover["cards"]]
+    assert len(apps) == len(set(apps)), "an app is there twice"

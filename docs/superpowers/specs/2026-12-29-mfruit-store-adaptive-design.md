@@ -23,7 +23,8 @@ App Store prompt. mFruit OS's own colours, icons and fonts.
   Debian's 1,991 apps have screenshots; the others have no such part. The
   pictures come from Debian's web site when the page is opened.
 
-Until Discover is there the window opens with All Apps.
+The window opens with Discover. All Apps, which the window opened with until
+Discover was there, is the first tile in Categories.
 
 ## Approaches
 

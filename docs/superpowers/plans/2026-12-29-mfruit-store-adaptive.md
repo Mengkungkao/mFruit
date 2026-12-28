@@ -15,6 +15,7 @@ Each task is tested before the next one starts.
   Settings, now in `desktop/common`; `AppList::filter` `"updates"`;
   `UpdatesHeader`, `UpdatesFooter`. `tests/qml/tst_updates.qml`,
   `test_store_updates_page`.
-- [ ] **5. Discover**, from a list in the package.
+- [x] **5. Discover**, from a list in the package: `Discover`, `AppPicks`,
+  `discover.json`. All Apps is the first tile in Categories.
 - [ ] **6. An app's page**: heading, screenshots, size and version.
 - [ ] **7. On the Pi with the owner**: scrolling, start, each width.

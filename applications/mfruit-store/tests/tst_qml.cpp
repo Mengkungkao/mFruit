@@ -45,6 +45,8 @@ public:
         TestCatalogue::setEmpty(!there);
         TestCatalogue::setIcons(icons);
     }
+    // For Stores made from now on.
+    Q_INVOKABLE void setDiscover(bool there) { TestCatalogue::setDiscover(there); }
     Q_INVOKABLE void setLook(bool dark, const QString &accent)
     {
         m_look.setDark(dark);

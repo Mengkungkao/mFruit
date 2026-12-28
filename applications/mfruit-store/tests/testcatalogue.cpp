@@ -1,6 +1,7 @@
 #include "testcatalogue.h"
 
 #include "appcatalogue.h"
+#include "discover.h"
 #include "installedpackages.h"
 #include "piapps.h"
 #include "softwareupdates.h"
@@ -43,6 +44,7 @@ void use(const QString &path)
     // No plugin, whatever this computer has: see testpiapps.h.
     PiApps::setFolders(path + u"/no-plugin"_s, path + u"/pi-apps-data"_s);
     PiApps::setOffered(false);
+    Discover::setFile(path + u"/discover.json"_s);
     // No restart is needed, and none noted.
     SoftwareUpdates::setFiles(path + u"/reboot-required"_s, path + u"/updates"_s, path + u"/note"_s);
 }
@@ -80,6 +82,14 @@ void setIcons(bool there)
     QImage picture(64, 64, QImage::Format_ARGB32);
     picture.fill(QColor(255, 136, 0));
     picture.save(icons + u"/test-main/64x64/vlc_vlc.png"_s);
+}
+
+void setDiscover(bool there)
+{
+    const QString file = folder().filePath(u"discover.json"_s);
+    QFile::remove(file);
+    if (there)
+        QFile::copy(QStringLiteral(SOURCE_DIR "/tests/discover.json"), file);
 }
 
 void setInstalled(const QHash<QString, QString> &now)

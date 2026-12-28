@@ -3075,7 +3075,7 @@ def test_store_files():
     files = files_of("mfruitos-store")
     for path in ("/usr/bin/mfruit-store", "/usr/share/applications/org.mfruitos.Store.desktop",
                  "/usr/share/icons/hicolor/scalable/apps/org.mfruitos.Store.svg",
-                 "/usr/share/man/man1/mfruit-store.1.gz"):
+                 "/usr/share/mfruit-store/discover.json", "/usr/share/man/man1/mfruit-store.1.gz"):
         assert path in files, path
     assert Path("/usr/bin/mfruit-store").read_bytes()[:4] == b"\x7fELF"
     version = run("dpkg-query", "-W", "-f", "${Version}", "mfruitos-store").stdout.strip()
@@ -3132,7 +3132,9 @@ def test_store_installs_opens_and_removes_vlc(session, shell, status, system_ser
         try:
             # Debian's catalogue: well over a thousand desktop apps.
             wait_for_line(r"catalogue: \d{4,} apps", 300)
-            picture("list")
+            # It opens with Discover, and every app chosen for that is there.
+            wait_for_line(r"discover: 3 cards, 6 rows, not there: none\n")
+            picture("discover")
 
             press(session, "vlc")
             time.sleep(1)

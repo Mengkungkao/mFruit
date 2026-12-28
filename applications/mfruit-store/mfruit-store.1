@@ -7,8 +7,9 @@ mfruit-store \- mFruit Store
 .SH DESCRIPTION
 .B mfruit-store
 opens mFruit Store: the desktop apps in the archives this computer gets its
-software from, those installed first, with a search field above them. An
-app's page installs, opens, updates and removes it.
+software from. Discover shows a few that were chosen, Categories all of them,
+Updates those with a newer version and Installed those that are here. A
+button beside an app gets, opens or updates it, and its page removes it too.
 .PP
 PackageKit does the work, with
 .BR apt (8).
@@ -42,7 +43,7 @@ comes back. Updates are finished in the same way.
 Typing in the search field finds apps by their names, what they are and
 their keywords. Down and Up move through the list, Return opens an app, and
 Escape clears the field. On an app's page Escape or Alt+Left go back, and
-Ctrl+F goes back to the search field. Ctrl+1 to Ctrl+4 go to All Apps,
+Ctrl+F goes back to the search field. Ctrl+1 to Ctrl+4 go to Discover,
 Categories, Updates and Installed.
 .SH OPTIONS
 .TP
@@ -73,6 +74,9 @@ lists.
 .TP
 .I /var/lib/dpkg/status
 What is installed.
+.TP
+.I /usr/share/mfruit-store/discover.json
+The apps that Discover shows.
 .SH SEE ALSO
 .BR apt (8),
 .BR appstreamcli (1),

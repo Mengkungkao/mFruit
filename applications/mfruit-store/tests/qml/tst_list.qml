@@ -133,6 +133,39 @@ Item {
             tryCompare(view.listPage.list, "count", 11);
         }
 
+        // The rows a list has, on the screen and for a screen reader.
+        function rows(item) {
+            if (!item.visible)
+                return [];
+            if (item instanceof AppRow)
+                return [item];
+            let all = [];
+            for (const child of item.children)
+                all = all.concat(rows(child));
+            return all;
+        }
+
+        // Typing changes the rows that are there: none is made anew, and
+        // those that are not needed are put away.
+        function test_typing_keeps_the_rows() {
+            start();
+            const before = rows(view.listPage.list);
+            compare(before.length, 11);
+            for (const key of [Qt.Key_P, Qt.Key_Y])
+                keyClick(key);
+            tryCompare(view.listPage.list, "count", 3);
+            const found = rows(view.listPage.list);
+            compare(found.map(row => row.text).sort(), ["Pyzo", "Spyder", "Thonny"]);
+            verify(found.every(row => before.includes(row)));
+            verify(findChild(view, "app-org.videolan.vlc") === null);
+            keyClick(Qt.Key_Escape);
+            tryCompare(view.listPage.list, "count", 11);
+            tryVerify(() => rows(view.listPage.list).length === 11);
+            const after = rows(view.listPage.list);
+            compare(after.map(row => row.text).sort(), names().sort());
+            verify(after.every(row => before.includes(row)));
+        }
+
         function test_enter_opens_the_first() {
             start();
             keyClick(Qt.Key_Return);

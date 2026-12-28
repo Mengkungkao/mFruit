@@ -85,6 +85,9 @@ public:
 
     // The app of a row; "" past the end.
     Q_INVOKABLE QString idAt(int row) const;
+    // One of its roles, of an app that need not be in a row; and its package.
+    QVariant value(const QString &id, int role) const;
+    QString packageOf(const QString &id) const;
     // Whether a package has an app in the list.
     bool has(const QString &package) const { return m_packages.contains(package); }
     // An app by its ID, its package or its desktop file, with or without
@@ -99,6 +102,9 @@ Q_SIGNALS:
     void filterChanged();
     void countChanged();
     void totalChanged();
+    // Something about the apps of a package, or for "" of any, whether they
+    // are in a row or not.
+    void appsChanged(const QString &package, const QList<int> &roles);
 
 private:
     // Of an app: 0 is best, -1 is not found.
@@ -113,6 +119,8 @@ private:
     {
         return !searching() && (m_filter == QLatin1StringView("installed") || m_filter == QLatin1StringView("updates"));
     }
+    // Of an app by its place in m_apps.
+    QVariant valueAt(int place, int role) const;
     // The rows of a package's apps changed.
     void tell(const QString &package, const QList<int> &roles);
     bool passes(const StoreApp &app) const;

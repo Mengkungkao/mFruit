@@ -51,15 +51,11 @@ T.AbstractButton {
             color: Theme.color.accent
             text: button.text
         }
-        ActivityIndicator {
-            anchors.centerIn: parent
-            visible: button.busy && button.progress < 0
-        }
         // Made only while there is something to show: lists have many rows.
         Loader {
             anchors.centerIn: parent
-            active: button.busy && button.progress >= 0
-            sourceComponent: ring
+            active: button.busy
+            sourceComponent: button.progress < 0 ? spinner : ring
         }
         Rectangle {
             anchors.centerIn: parent
@@ -69,6 +65,12 @@ T.AbstractButton {
             visible: button.busy && button.progress >= 0 && button.cancellable
             color: Theme.color.accent
         }
+    }
+
+    Component {
+        id: spinner
+
+        ActivityIndicator {}
     }
 
     Component {

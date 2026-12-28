@@ -1,5 +1,5 @@
-// Everything in mFruit Store's window: where to go (Navigation), a list of apps
-// or the categories, the updates, and the page of the app opened from it, which
+// Everything in mFruit Store's window: where to go (Navigation), Discover, a list
+// of apps or the categories, the updates, and the page of the app opened from it, which
 // slides in over it. The window's width decides how: layout is "wide" with a sidebar,
 // "medium" with a rail of icons, or "narrow" with tabs along the bottom. What
 // is open stays open when it changes.
@@ -21,20 +21,31 @@ FocusScope {
     readonly property alias categoriesPage: categoriesPage
     readonly property string layout: width >= 900 ? "wide" : width >= 600 ? "medium" : "narrow"
     readonly property var places: [
-        { id: "apps", title: "All Apps", glyph: "grid" },
+        { id: "discover", title: "Discover", glyph: "star" },
         { id: "categories", title: "Categories", glyph: "shapes" },
         { id: "updates", title: "Updates", glyph: "update" },
         { id: "installed", title: "Installed", glyph: "checkCircle" }
     ]
-    // Which of them is shown, and which category, when one is open.
-    property string place: "apps"
+    // Which of them is shown, and which category, when one is open: "all" has
+    // all apps.
+    property string place: "discover"
     property string category: ""
+    readonly property var categories: store.apps.total === 0 ? []
+        : [{ id: "all", name: "All Apps", count: store.apps.total }].concat(store.apps.categories)
     readonly property bool showsCategories: place === "categories" && category === "" && !store.apps.searching
+    // Without a list of apps for it all of them are there.
+    readonly property bool showsDiscover: place === "discover" && category === "" && !store.apps.searching
+                                          && store.discover.rows.length > 0
+    // Made when it is first seen.
+    readonly property DiscoverPage discoverPage: discoverLoader.item as DiscoverPage
+    readonly property bool wantsDiscover: showsDiscover && appPage === null
+    onWantsDiscoverChanged: makeDiscover()
     readonly property bool showsUpdates: place === "updates" && !store.apps.searching
     readonly property real margin: layout === "narrow" ? Theme.space.margin : Theme.space.xl
     // Of apps: as many as have the room, up to four.
     readonly property int columns: layout === "narrow" ? 1
                                    : Math.max(2, Math.min(4, Math.floor((stack.width - 2 * margin) / 300)))
+    readonly property string placeTitle: places.find(p => p.id === place).title
     // The app's page, while one is open.
     property AppPage appPage: null
     readonly property string title: appPage !== null ? appPage.app.name : "mFruit Store"
@@ -47,6 +58,11 @@ FocusScope {
     // Asked for before there was a list.
     property string pendingWord: ""
 
+    function makeDiscover() {
+        if (wantsDiscover && pendingWord === "")
+            discoverLoader.active = true;
+    }
+
     // To one of the places, at its start.
     function goTo(id) {
         if (appPage !== null)
@@ -55,8 +71,19 @@ FocusScope {
         category = "";
         place = id;
         listPage.reset();
+        discoverPage?.reset();
         if (showsCategories)
             categoriesPage.forceActiveFocus();
+    }
+
+    // The keyboard goes back to where it was on what is shown.
+    function restoreFocus() {
+        if (showsCategories)
+            categoriesPage.forceActiveFocus();
+        else if (showsDiscover && discoverPage !== null && discoverPage.at >= 0)
+            discoverPage.forceActiveFocus();
+        else
+            listPage.restoreFocus();
     }
 
     function openCategory(id) {
@@ -66,7 +93,7 @@ FocusScope {
     }
 
     function categoryName(id) {
-        const found = store.apps.categories.find(c => c.id === id);
+        const found = categories.find(c => c.id === id);
         return found !== undefined ? found.name : "";
     }
 
@@ -118,7 +145,7 @@ FocusScope {
             leave(true);
         } else if (category !== "" && !store.apps.searching) {
             category = "";
-            categoriesPage.forceActiveFocus();
+            restoreFocus();
         }
     }
 
@@ -142,10 +169,7 @@ FocusScope {
                 page.slide = stack.width;
             page.finishIfGone();
         }
-        if (showsCategories)
-            categoriesPage.forceActiveFocus();
-        else
-            listPage.restoreFocus();
+        restoreFocus();
     }
 
     Keys.onPressed: event => {
@@ -160,6 +184,7 @@ FocusScope {
     Component.onCompleted: {
         listPage.searchField.forceActiveFocus();
         openWord(startWord);
+        makeDiscover();
         // Moves start with the first frame; the start page just appears.
         Qt.callLater(() => view.animated = true);
     }
@@ -168,9 +193,11 @@ FocusScope {
         target: view.store.apps
 
         function onTotalChanged() {
-            const word = view.pendingWord;
+            if (view.store.apps.total === 0)
+                return;
+            view.openWord(view.pendingWord);
             view.pendingWord = "";
-            view.openWord(word);
+            view.makeDiscover();
         }
     }
 
@@ -214,7 +241,8 @@ FocusScope {
     Binding {
         target: view.store.apps
         property: "filter"
-        value: view.place === "installed" || view.place === "updates" ? view.place : view.category
+        value: view.place === "installed" || view.place === "updates" ? view.place
+               : view.category === "all" ? "" : view.category
     }
     // It looks for updates when their page is opened.
     Binding {
@@ -262,8 +290,10 @@ FocusScope {
             animated: view.animated
             visible: !gone && !view.showsCategories
             title: view.category !== "" ? view.categoryName(view.category)
-                                        : view.places.find(p => p.id === view.place).title
-            backText: view.category !== "" ? "Categories" : ""
+                   : view.place === "discover" && view.store.discover.empty ? "All Apps" : view.placeTitle
+            backText: view.category !== "" ? view.placeTitle : ""
+            showsList: !view.showsDiscover
+            bodyScrolled: view.discoverPage !== null && !view.discoverPage.atYBeginning
             columns: view.columns
             margin: view.margin
             searchHost: view.layout === "wide" ? navigation.searchSlot : null
@@ -274,6 +304,7 @@ FocusScope {
             onCancelled: appId => view.store.cancel(appId)
             onLaunched: appId => view.store.open(appId)
             onBackClicked: view.back()
+            onBodyEntered: view.discoverPage?.enter()
             onSearched: {
                 if (view.appPage !== null)
                     view.leave(false);
@@ -286,13 +317,27 @@ FocusScope {
             width: stack.width
             height: stack.height
             visible: view.showsCategories
-            categories: view.store.apps.categories
+            categories: view.categories
             columns: view.columns
             margin: view.margin
             onOpened: id => view.openCategory(id)
         }
     }
 
+    Loader {
+        id: discoverLoader
+
+        parent: listPage.bodySlot
+        anchors.fill: parent
+        active: false
+        sourceComponent: DiscoverPage {
+            store: view.store
+            columns: view.columns
+            onOpened: appId => view.openApp(appId)
+            onCategoryWanted: id => view.openCategory(id)
+            onExited: listPage.searchField.forceActiveFocus()
+        }
+    }
     Component {
         id: updatesHeader
 
@@ -390,7 +435,7 @@ FocusScope {
             if (index === 1)
                 view.openApp(appId);
             else if (view.appPage === null && !view.showsCategories)
-                Qt.callLater(listPage.restoreFocus);
+                Qt.callLater(view.restoreFocus);
         }
     }
 

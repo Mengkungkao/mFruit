@@ -17,6 +17,7 @@
 
 #include "applist.h"
 #include "desktoplook.h"
+#include "discover.h"
 #include "installedpackages.h"
 #include "softwarepackage.h"
 #include "softwareupdates.h"
@@ -33,6 +34,8 @@ class Store : public QObject
     QML_UNCREATABLE("main() makes the one there is")
 
     Q_PROPERTY(AppList *apps READ apps CONSTANT)
+    // What is shown first.
+    Q_PROPERTY(Discover *discover READ discover CONSTANT)
     // There is no list yet; waiting while it waits for another installation
     // to get it.
     Q_PROPERTY(bool loading READ loading NOTIFY changed)
@@ -62,6 +65,7 @@ public:
     explicit Store(QObject *parent = nullptr);
 
     AppList *apps() { return &m_apps; }
+    Discover *discover() { return &m_discover; }
     bool loading() const { return m_reading || m_refreshing || !m_installed.ready() ? m_apps.total() == 0 : false; }
     bool waiting() const;
     QString problem() const { return loading() || m_apps.total() > 0 ? QString() : m_problem; }
@@ -120,6 +124,7 @@ private:
     void fetchPiApps();
 
     AppList m_apps;
+    Discover m_discover{&m_apps};
     InstalledPackages m_installed;
     DesktopLook m_look;
     QHash<QString, Software *> m_packages;

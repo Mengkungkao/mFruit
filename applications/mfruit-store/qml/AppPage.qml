@@ -55,8 +55,11 @@ StackPage {
             software.install();
     }
 
-    // The keyboard goes to the first button there is.
+    // The keyboard goes to the first button there is, but not from the page
+    // that this one is already leaving for.
     function focusButton() {
+        if (leaving)
+            return;
         const button = [getButton, openButton, cancelRow, removeRow].find(b => b.visible && b.enabled);
         if (button !== undefined)
             button.forceActiveFocus();

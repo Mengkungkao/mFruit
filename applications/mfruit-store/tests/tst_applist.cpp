@@ -118,6 +118,57 @@ private Q_SLOTS:
         QCOMPARE(list.rowCount(), 11);
     }
 
+    // Typing changes the rows that are there: a list that starts afresh makes
+    // every one on the screen again, which takes a Raspberry Pi most of a
+    // second.
+    void typing()
+    {
+        AppList list;
+        const QAbstractItemModelTester tester(&list, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        list.setApps(AppCatalogue::read());
+        QSignalSpy resets(&list, &QAbstractItemModel::modelReset);
+        QSignalSpy changes(&list, &QAbstractItemModel::dataChanged);
+        QSignalSpy counts(&list, &AppList::countChanged);
+        const QStringList all = names(list);
+
+        // Fewer: the first ones change, the others go.
+        list.setQuery(u"py"_s);
+        QCOMPARE(names(list), (QStringList{u"Pyzo"_s, u"Spyder"_s, u"Thonny"_s}));
+        QCOMPARE(changes.count(), 1);
+        QCOMPARE(changes.first().at(0).toModelIndex().row(), 0);
+        QCOMPARE(changes.first().at(1).toModelIndex().row(), 2);
+        // All that is known of them changed.
+        QVERIFY(changes.first().at(2).value<QList<int>>().isEmpty());
+        QCOMPARE(counts.count(), 1);
+
+        // The same ones: nothing.
+        list.setQuery(u"pyt"_s);
+        const QStringList found = names(list);
+        changes.clear();
+        counts.clear();
+        list.setQuery(u"pyth"_s);
+        QCOMPARE(names(list), found);
+        QCOMPARE(changes.count(), 0);
+        QCOMPARE(counts.count(), 0);
+
+        // More again, and as many of another kind.
+        list.setQuery({});
+        QCOMPARE(names(list), all);
+        QCOMPARE(counts.count(), 1);
+        list.setFilter(u"media"_s);
+        const QStringList media = names(list);
+        QCOMPARE(media.size(), 2);
+        list.setFilter(u"coding"_s);
+        QCOMPARE(names(list), (QStringList{u"Pyzo"_s, u"Thonny"_s}));
+        QCOMPARE(counts.count(), 2);
+        // None, and from none.
+        list.setQuery(u"nothing like this"_s);
+        QCOMPARE(list.rowCount(), 0);
+        list.setQuery({});
+        QCOMPARE(names(list), (QStringList{u"Pyzo"_s, u"Thonny"_s}));
+        QCOMPARE(resets.count(), 0);
+    }
+
     void installedWhileSearching()
     {
         AppList list;

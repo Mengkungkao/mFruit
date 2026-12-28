@@ -5,7 +5,7 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.23 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.24 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -61,6 +61,7 @@ set(shell_sources
     src/polkitagent.h src/polkitagent.cpp
     src/screensound.h src/screensound.cpp
     src/hdmiports.h src/hdmiports.cpp
+    src/speakersound.h src/speakersound.cpp
 )
 
 qt_add_qml_module(mfruitshell
@@ -135,7 +136,7 @@ if(BUILD_TESTING)
         DEPENDS "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml"
         VERBATIM)
     add_custom_target(test-schemas DEPENDS "${test_schemas}/gschemas.compiled")
-    foreach(name apps home notifications controls icons password screensound)
+    foreach(name apps home notifications controls icons password screensound speakersound)
         qt_add_executable(tst_${name} tests/tst_${name}.cpp ${shell_sources})
         target_include_directories(tst_${name} PRIVATE src "${common_dir}")
         target_compile_definitions(tst_${name} PRIVATE MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}"

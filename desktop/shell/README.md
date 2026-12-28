@@ -70,6 +70,7 @@ and the first screen gets, over everything:
 | `tests/tst_notifications.cpp` | The C++ test of the notification server: what it says it takes, banner times, replacing, closing and the reasons, actions, Do Not Disturb, pictures (off the bus: the session test sends from `notify-send`) |
 | `tests/tst_controls.cpp` | The C++ test of what Control Centre changes: Dark Mode in GSettings and labwc's `rc.xml`, the backlight it picks and the brightness it asks logind for, the switcher's order of windows; and of the on-screen keyboard: when it opens by itself, and which devices count as keyboards |
 | `tests/tst_screensound.cpp` | The C++ test of when a screen's sound on HDMI is brought back, and when it is left alone, with stand-ins for the ports and for systemd |
+| `tests/tst_speakersound.cpp` | The C++ test of when a Bluetooth speaker's sound is connected, and when it is left alone, with a stand-in for BlueZ |
 | `tests/tst_password.cpp` | The C++ test of the password prompt: whose password, wrong and right ones, several requests at once, and polkit's agent called as polkit's library calls it, with a stand-in for its helper |
 | `tests/tst_qml.cpp`, `tests/qml/` | Qt Quick Test: the home screen, search, the switcher, Control Centre, Notification Centre and the password prompt, driven with taps, drags, the wheel and keys |
 | `shell.conf` | The dock's pinned apps, installed as `/etc/xdg/mfruitos/shell.conf` |
@@ -441,11 +442,30 @@ had no output to choose, in Settings or anywhere else, until the next login.
 that a screen has come or gone. When a port can be opened and the sound server
 offers no output for it, twice in a row, it asks systemd to start
 `wireplumber.service` again, which tries the ports again. Sound that is
-playing stops for about a second then, and Bluetooth speakers may connect
-again. It does so at most once each half a minute, once for a screen that
+playing stops for about a second then, and a Bluetooth speaker's sound is
+connected again (below). It does so at most once each half a minute, once for a screen that
 comes, and no more after two restarts that did not help. The shell's log says
 `starting WirePlumber again`, and `the screen's sound output is back`;
 `QT_LOGGING_RULES="mfruit.shell.sound.debug=true"` shows each look.
+
+## The sound of a Bluetooth speaker
+
+A speaker connects in two steps: the link, which is when BlueZ says that it is
+connected, and the sound (A2DP) over it. When a tap in Settings connects it,
+BlueZ does both. When the speaker makes the link, as many do when they are
+switched on or when the computer comes back, it may leave the sound to the
+computer; and when WirePlumber is started again, the sound goes and the link
+stays. Neither BlueZ nor WirePlumber, as they are set, connects the sound
+then: the speaker is connected, and Settings has no output for it.
+
+`SpeakerSound`, which `Bluetooth` tells what BlueZ says, asks BlueZ to connect
+the sound (`ConnectProfile`) of a speaker that has been without it for five
+seconds, and once more ten seconds after an answer that did not help. Then it
+leaves it until the next link, or until sound that had lasted half a minute
+goes. It is for devices that are paired, trusted, and take sound but do not
+give it, which a phone or a computer does. It never makes a link: a speaker
+that the person disconnected, or that plays for a phone, stays there. The
+shell's log says `a Bluetooth speaker is linked without its sound`.
 
 ## MFruit.Shell
 
@@ -455,7 +475,7 @@ comes, and no more after two restarts that did not help. The shell's log says
 | `Windows` | The open app windows: app ID, title, focused, minimised, maximised; `showing`, what shows of them (none, windows, or a maximised or full-screen one); `activeAppId`, the app ID of the window in front (empty when none is); `activate`, `minimize`, `close`; `recent()`, most recently used first, and `activateWindow(id)`, `closeWindow(id)` for the switcher | labwc, through `wlr-foreign-toplevel-management` (version 3) |
 | `DockApps` | The dock's list: pinned apps first, then the others with windows | `Apps`, `Windows`, and `Dock/pinned` in `mfruitos/shell.conf` |
 | `Network` | `kind` (`wifi`, `ethernet`, `other`, `none`), `strength`, `name`, `wifiEnabled`; `setWifiEnabled` | NetworkManager's primary connection, on the system bus |
-| `Bluetooth` | `powered`, `connected` (how many devices), `connectedNames` (their names, sorted); `setPowered` | BlueZ, on the system bus |
+| `Bluetooth` | `powered`, `connected` (how many devices), `connectedNames` (their names, sorted); `setPowered`. It also has the sound of a speaker connected that linked without it (above) | BlueZ, on the system bus |
 | `Volume` | `volume` (0 to 1), `muted`; `setVolume`, `setMuted` | The sound server's default output, through libpulse (PipeWire's `pipewire-pulse`, or PulseAudio) |
 | `ScreenSound` | Nothing: it brings back the sound output of a screen on HDMI (above) | ALSA's HDMI cards, the sound server's cards through libpulse, udev's `drm` events; WirePlumber through systemd's `TryRestartUnit` on the session bus |
 | `Brightness` | `available`, `brightness` (0 to 1); `setBrightness`, `rescan` | The backlight in `/sys/class/backlight` (or `MFRUIT_SHELL_BACKLIGHT`), its `actual_brightness` watched for changes; set through systemd-logind's `Session.SetBrightness` on the system bus |

@@ -198,6 +198,44 @@ class StatusMocks:
         self._mock(BLUEZ, self.keyboard).UpdateProperties("org.bluez.Device1", {
             "Connected": dbus.Boolean(connected, variant_level=1)})
 
+    def speaker(self):
+        """A speaker that is paired, and not linked."""
+        import dbus
+        bluez = dbus.Interface(self.bus.get_object(BLUEZ, "/"), "org.bluez.Mock")
+        self.speaker_path = bluez.AddDevice("hci0", "AA:BB:CC:DD:EE:FF", "Speaker")
+        self._mock(BLUEZ, self.speaker_path).UpdateProperties("org.bluez.Device1", {
+            "Paired": dbus.Boolean(True, variant_level=1), "Trusted": dbus.Boolean(True, variant_level=1),
+            "UUIDs": dbus.Array(["0000110b-0000-1000-8000-00805f9b34fb", "0000110e-0000-1000-8000-00805f9b34fb"],
+                                signature="s", variant_level=1)})
+
+    def speaker_link(self, linked):
+        """The link comes or goes: BlueZ's Connected, without the sound."""
+        import dbus
+        self._mock(BLUEZ, self.speaker_path).UpdateProperties("org.bluez.Device1", {
+            "Connected": dbus.Boolean(linked, variant_level=1)})
+
+    def speaker_sound(self, on):
+        """Its sound comes or goes: a media transport of BlueZ's."""
+        import dbus
+        path = f"{self.speaker_path}/sep1/fd0"
+        interface = "org.bluez.MediaTransport1"
+        root = self._mock(BLUEZ, "/")
+        if on:
+            device = {"Device": dbus.ObjectPath(self.speaker_path, variant_level=1)}
+            root.AddObject(path, interface, device, dbus.Array([], signature="(ssss)"))
+            root.EmitSignal("org.freedesktop.DBus.ObjectManager", "InterfacesAdded", "oa{sa{sv}}", [
+                dbus.ObjectPath(path), dbus.Dictionary({interface: dbus.Dictionary(device, signature="sv")},
+                                                       signature="sa{sv}")])
+        else:
+            root.RemoveObject(path)
+            root.EmitSignal("org.freedesktop.DBus.ObjectManager", "InterfacesRemoved", "oas", [
+                dbus.ObjectPath(path), dbus.Array([interface], signature="s")])
+
+    def speaker_asked(self):
+        """The profiles that BlueZ was asked to connect on the speaker."""
+        calls = self._mock(BLUEZ, self.speaker_path).GetMethodCalls("ConnectProfile")
+        return [str(arguments[0]) for _, arguments in calls]
+
     def _setup_hwmon(self):
         monitor = self.hwmon / "hwmon0"
         monitor.mkdir(parents=True, exist_ok=True)

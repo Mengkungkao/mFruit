@@ -1264,6 +1264,38 @@ def test_control_centre_unblocks_bluetooth_first(session, status, shell, app):
         close_control_centre(session, log_path, start)
 
 
+def test_a_speaker_that_links_without_its_sound_gets_it(status, shell):
+    """A paired Bluetooth speaker that makes the link itself, and leaves the
+    sound to the computer, has no output to choose. The shell asks BlueZ for
+    the sound; also when it goes and the link stays, as when WirePlumber is
+    started again; and not once the speaker is disconnected."""
+    _, log_path = shell
+    a2dp_sink = "0000110b-0000-1000-8000-00805f9b34fb"
+    status.speaker()
+    try:
+        mark = len(log_path.read_text(errors="replace"))
+        status.speaker_link(True)
+        time.sleep(2)
+        assert status.speaker_asked() == [], "the sound may be about to come by itself"
+        assert wait_for(lambda: status.speaker_asked() == [a2dp_sink], 10), since(log_path, mark)
+        status.speaker_sound(True)
+        wait_in_log(log_path, mark, "sound: the Bluetooth speaker's sound is connected")
+        time.sleep(12)
+        assert status.speaker_asked() == [a2dp_sink], "it plays"
+
+        status.speaker_sound(False)
+        assert wait_for(lambda: status.speaker_asked() == [a2dp_sink] * 2, 10), since(log_path, mark)
+        status.speaker_sound(True)
+
+        # Disconnected: first the sound goes, then the link.
+        status.speaker_sound(False)
+        status.speaker_link(False)
+        time.sleep(7)
+        assert status.speaker_asked() == [a2dp_sink] * 2, "it was disconnected"
+    finally:
+        status.speaker_link(False)
+
+
 def gsetting(session, key, schema="org.gnome.desktop.interface"):
     entry, runtime, display = session
     done = as_person(entry, runtime, display, "gsettings", "get", schema, key)

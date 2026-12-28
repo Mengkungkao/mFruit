@@ -1,3 +1,14 @@
+mfruitos-shell (0.24) trixie; urgency=medium
+
+  * A Bluetooth speaker that is connected can be chosen for the sound. One
+    that made the link itself, as after a restart of the computer, could be
+    connected without its sound: nothing asked for it. The shell now asks
+    BlueZ for the sound of a paired speaker that is without it for five
+    seconds, and once more if that did not help. It never makes a link, so a
+    speaker that was disconnected, or that plays for a phone, stays there.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 00:50:00 +1100
+
 mfruitos-shell (0.23) trixie; urgency=medium
 
   * An open folder is in front of the apps' windows, which dim, instead of

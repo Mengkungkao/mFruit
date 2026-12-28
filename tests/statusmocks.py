@@ -236,6 +236,12 @@ class StatusMocks:
         calls = self._mock(BLUEZ, self.speaker_path).GetMethodCalls("ConnectProfile")
         return [str(arguments[0]) for _, arguments in calls]
 
+    def speaker_gone(self):
+        """BlueZ forgets it."""
+        import dbus
+        self.bus.get_object(BLUEZ, "/org/bluez/hci0").RemoveDevice(
+            dbus.ObjectPath(self.speaker_path), dbus_interface="org.bluez.Adapter1")
+
     def _setup_hwmon(self):
         monitor = self.hwmon / "hwmon0"
         monitor.mkdir(parents=True, exist_ok=True)

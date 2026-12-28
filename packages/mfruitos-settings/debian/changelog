@@ -1,3 +1,12 @@
+mfruitos-settings (0.17) trixie; urgency=medium
+
+  * Opening the Bluetooth page no longer disturbs the sound of a Bluetooth
+    speaker or headphones. The page looked for devices at once, and the radio
+    left the speaker for it. With one connected, the page now waits for a tap
+    on Search for Devices, and searches for 20 seconds.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 01:20:00 +1100
+
 mfruitos-settings (0.16) trixie; urgency=medium
 
   * A page that was left before it had begun to move, as on a computer that is

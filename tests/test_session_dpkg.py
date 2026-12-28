@@ -1294,6 +1294,7 @@ def test_a_speaker_that_links_without_its_sound_gets_it(status, shell):
         assert status.speaker_asked() == [a2dp_sink] * 2, "it was disconnected"
     finally:
         status.speaker_link(False)
+        status.speaker_gone()
 
 
 def gsetting(session, key, schema="org.gnome.desktop.interface"):

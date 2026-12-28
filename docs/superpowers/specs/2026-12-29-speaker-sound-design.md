@@ -1,7 +1,8 @@
-# The sound of a Bluetooth speaker that connects by itself
+# The sound of a Bluetooth speaker
 
 The owner approved this design on 2026-12-29, in the chat, after a trial on
-the Pi.
+the Pi. The last part, about searching, fixes what they reported later that
+night.
 
 ## Why
 
@@ -38,3 +39,22 @@ did, and the speaker was an output about five seconds later.
 
 - LE Audio, and headsets that only do calls.
 - The login screen: it plays nothing.
+
+## Looking for devices disturbs the sound
+
+The owner found on 2026-12-29 that opening Settings' Bluetooth page disturbs
+the speaker. The Pi's log had the cause: the page starts BlueZ's search as
+soon as it shows, three times in half a minute there, with the speaker
+playing. A search makes the radio go through every channel, and it leaves the
+speaker for that.
+
+While a device's sound goes over Bluetooth (BlueZ has a media transport), the
+page no longer searches by itself. A row, Search for Devices, does it for 20
+seconds, and the page says that the sound may stutter meanwhile. With no
+speaker connected the page searches as before.
+
+| Other ways | Why not |
+|---|---|
+| Search only while nothing plays | It would start and stop with every pause between songs |
+| Always wait for the tap | One more step for everyone, also without a speaker |
+| Search for low-energy devices only | Speakers and many keyboards would not be found |

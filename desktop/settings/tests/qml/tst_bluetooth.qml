@@ -114,6 +114,38 @@ Item {
             tryVerify(() => !view.bluetooth.discovering);
         }
 
+        // While a speaker plays, looking for devices waits for a tap.
+        function test_search_with_a_speaker_connected() {
+            const speaker = mockBluez.addDevice(adapter, "Speaker", { Paired: true, Connected: true });
+            mockBluez.setSound(speaker, true);
+            mockBluez.addDevice(adapter, "Phone");
+            start("bluetooth");
+            const search = find("searchButton");
+            tryVerify(() => search.visible);
+            compare(search.text, "Search for Devices");
+            verify(!view.bluetooth.discovering);
+            verify(!find("searching").visible);
+            verify(!find("noneNearby").visible);
+            verify(find("nearbyList").footer.includes("stutter"), find("nearbyList").footer);
+            mouseClick(search);
+            tryVerify(() => view.bluetooth.discovering);
+            compare(search.text, "Searching\u2026");
+            verify(find("searching").visible);
+            // With the keyboard, once it is over.
+            view.bluetooth.active = false;
+            tryVerify(() => !view.bluetooth.discovering);
+            view.bluetooth.active = true;
+            compare(search.text, "Search for Devices");
+            search.forceActiveFocus();
+            keyClick(Qt.Key_Return);
+            tryVerify(() => view.bluetooth.discovering);
+            // The speaker is off: as without one.
+            mockBluez.setSound(speaker, false);
+            tryVerify(() => !search.visible);
+            verify(view.bluetooth.discovering);
+            verify(!find("nearbyList").footer.includes("stutter"));
+        }
+
         function test_turn_off_and_on() {
             mockBluez.addDevice(adapter, "Speaker", { Paired: true });
             start("bluetooth");

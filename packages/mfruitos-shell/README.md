@@ -33,8 +33,9 @@ what is missing. It suggests `libnotify-bin`, for `notify-send`.
   to apps, mFruit OS's folder of hidden entries), `tst_home` (the home screen's layout and search's matching),
   `tst_notifications` (the notification server), `tst_controls` (Dark Mode's
   GSettings and labwc theme, the switcher's order, the rfkill request that
-  unblocks Bluetooth), the Qt Quick tests of
-  the home screen, search, the switcher, Control Centre and Notification
+  unblocks Bluetooth), `tst_screensound` (when a screen's sound on HDMI is
+  brought back), the Qt Quick tests of
+  the home screen and its folders, search, the switcher, Control Centre and Notification
   Centre, and `qmllint` on every QML file, and fails on any warning.
 - `tests/test_shell.py`: how the pieces fit: the QML files installed and
   linted, the protocol and its licence, the pinned apps, the glyphs, no

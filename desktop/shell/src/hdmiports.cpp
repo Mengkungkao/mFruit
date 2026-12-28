@@ -49,7 +49,8 @@ bool playable(int card)
     return error >= 0 || error == -EBUSY;
 }
 
-// The profiles of the sound server's cards, by ALSA's number.
+// The profiles of the sound server's cards that can be chosen now, by ALSA's
+// number.
 struct Cards {
     QHash<int, QStringList> profiles;
     bool done = false;
@@ -66,8 +67,11 @@ void onCard(pa_context *, const pa_card_info *info, int eol, void *data)
     if (!number)
         return;
     QStringList profiles;
-    for (uint32_t i = 0; i < info->n_profiles; ++i)
-        profiles.append(QString::fromUtf8(info->profiles2[i]->name));
+    for (uint32_t i = 0; i < info->n_profiles; ++i) {
+        // Not one that the server takes to be unplugged.
+        if (info->profiles2[i]->available)
+            profiles.append(QString::fromUtf8(info->profiles2[i]->name));
+    }
     cards->profiles.insert(QByteArray(number).toInt(), profiles);
 }
 

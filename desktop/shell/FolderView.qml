@@ -1,8 +1,13 @@
-// An open folder: its name and its apps on a card over the home screen,
-// which dims. A tap on an app starts it; a tap beside the card closes the
-// folder. While the icons are arranged, the name can be changed (the home
-// screen takes the keyboard when clicked meanwhile), and the apps can be
+// An open folder: its name and its apps on a card over the dimmed screen, in
+// front of the apps' windows (HomeFolder has the window it is in). A tap on
+// an app starts it; a tap beside the card, or Escape, closes the folder.
+// While the icons are arranged, the name can be changed, and the apps can be
 // dragged to another place in the folder, or out of the card onto the page.
+//
+// It fades in and out, as the dock does over windows. Fading in waits until
+// the window it is in can be seen (ready), and a moment for the apps'
+// pictures. Meanwhile it is drawn already, too faint to be seen, so that the
+// first frames of the fade have nothing left to prepare.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -10,6 +15,7 @@ import MFruit.Shell
 
 Item {
     id: view
+    objectName: "folder"
 
     // From the home screen: the grid's sizes, whether the icons are being
     // arranged, and the page shown (where an app taken out goes).
@@ -28,15 +34,41 @@ Item {
                                                           Math.floor(height * 0.6 / stepY)))
     property Item dragItem: null
     property int dragFrom: -1
+    // Whether the window it is in can be seen.
+    property bool ready: true
+    // Whether it is on the screen: open, or still fading away.
+    readonly property bool shown: cell !== null || opacity > 0
+    // Whether every app has its picture: a letter that turns into one would
+    // flicker.
+    readonly property bool loaded: {
+        for (let i = 0; i < icons.count; i++) {
+            // An app's icon is the first thing in its place.
+            const icon = icons.itemAt(i)?.children[0] as AppIcon;
+            if (icon && icon.source.toString() !== "" && !icon.showsPicture)
+                return false;
+        }
+        return true;
+    }
+    // The longest to wait for them, in milliseconds.
+    property int patience: 250
+    property bool waited: false
+    // It has everything to come in, and has begun to: it stays until it is
+    // closed.
+    readonly property bool due: cell !== null && ready && (loaded || waited)
+    property bool showing: false
 
     signal launched(string desktopId)
     signal editingRequested
 
     function open(folder: HomeCell) {
+        console.debug(log, "folder: open " + folder.name);
+        waited = false;
+        waiting.restart();
+        sync(folder);
         cell = folder;
-        sync();
         title.text = folder.name;
         list.contentY = 0;
+        forceActiveFocus();
     }
 
     function close() {
@@ -44,7 +76,16 @@ Item {
             rename();
             title.focus = false;
         }
+        // Closed while an app is dragged, for something else that opens: the
+        // app stays in the folder.
+        dragItem = null;
+        dragFrom = -1;
         cell = null;
+    }
+
+    function fadeTo(to: real) {
+        fading.to = to;
+        fading.restart();
     }
 
     function rename() {
@@ -58,8 +99,8 @@ Item {
     // The folder's apps, kept in a model of its own so that a drag moves
     // the icons instead of making them again; the same order as the
     // layout's after each drop.
-    function sync() {
-        const list = cell ? cell.apps : [];
+    function sync(folder: HomeCell) {
+        const list = folder ? folder.apps : [];
         let same = list.length === apps.count;
         for (let i = 0; same && i < list.length; ++i)
             same = apps.get(i).desktopId === list[i].desktopId && apps.get(i).name === list[i].name
@@ -105,21 +146,59 @@ Item {
     }
 
     // It takes taps as soon as it opens, and none while it fades away.
-    visible: cell !== null || opacity > 0
+    visible: shown
     enabled: cell !== null
-    opacity: cell ? 1 : 0
+    opacity: 0
 
-    Behavior on opacity {
-        NumberAnimation {
-            duration: Theme.motion.fade
+    onCellChanged: {
+        if (cell) {
+            // Drawn, and not to be seen: Qt Quick leaves out what is fainter
+            // than 0.001.
+            if (opacity === 0)
+                opacity = 0.002;
+        } else if (showing) {
+            showing = false;
+        } else {
+            // Closed before it came in.
+            opacity = 0;
         }
+    }
+    onDueChanged: {
+        if (due)
+            showing = true;
+    }
+    onShowingChanged: fadeTo(showing ? 1 : 0)
+
+    // Escape leaves the name as it was first, and closes the folder then.
+    Keys.onEscapePressed: {
+        if (title.activeFocus) {
+            title.text = cell ? cell.name : "";
+            forceActiveFocus();
+        } else {
+            close();
+        }
+    }
+
+    NumberAnimation {
+        id: fading
+
+        target: view
+        property: "opacity"
+        duration: Theme.motion.fade
+    }
+
+    Timer {
+        id: waiting
+
+        interval: view.patience
+        onTriggered: view.waited = true
     }
 
     Connections {
         target: view.cell
 
         function onAppsChanged() {
-            view.sync();
+            view.sync(view.cell);
         }
         function onNameChanged() {
             if (!title.activeFocus && view.cell)
@@ -127,31 +206,55 @@ Item {
         }
     }
 
+    LoggingCategory {
+        id: log
+
+        name: "mfruit.shell.home"
+        defaultLogLevel: LoggingCategory.Info
+    }
+
     ListModel {
         id: apps
     }
 
-    // Beside the card: dimmed, and a tap closes the folder. A MouseArea, not
-    // a TapHandler: a handler would see the taps on the card too.
+    // Beside the card: dimmed, and a tap closes the folder, once it is in: the
+    // second click of a double click on the folder's icon lands here. A
+    // MouseArea, not a TapHandler: a handler would see the taps on the card
+    // too.
     Rectangle {
         anchors.fill: parent
         color: Theme.color.scrim
 
         MouseArea {
             anchors.fill: parent
-            onClicked: view.close()
+            onClicked: {
+                if (view.opacity === 1)
+                    view.close();
+            }
         }
     }
 
     MaterialRect {
         id: card
+        objectName: "folderCard"
+
+        // For the tests: where it is.
+        readonly property string place: Math.round(x) + "," + Math.round(y) + " " + Math.round(width) + "x"
+                                        + Math.round(height) + " in " + view.width + "x" + view.height
+
+        function sayPlace() {
+            if (view.cell)
+                console.debug(log, "folder: card at " + place);
+        }
+
+        onPlaceChanged: Qt.callLater(sayPlace)
 
         anchors.centerIn: parent
         width: view.columns * view.stepX + 2 * Theme.space.lg
         height: title.height + Theme.space.md + list.height + 2 * Theme.space.lg
         radius: Theme.radius.sheet
-        material: Theme.material.regular
-        scale: view.cell ? 1 : 0.9
+        material: Theme.material.thick
+        scale: view.showing ? 1 : 0.9
 
         Behavior on scale {
             Spring {
@@ -178,10 +281,12 @@ Item {
             selectedTextColor: Theme.color.label
             horizontalAlignment: TextInput.AlignHCenter
             readOnly: !view.editing
+            activeFocusOnPress: view.editing
             selectByMouse: true
             maximumLength: 40
             clip: true
             onEditingFinished: view.rename()
+            onAccepted: view.forceActiveFocus()
 
             Rectangle {
                 anchors.top: parent.bottom
@@ -205,6 +310,8 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
 
             Repeater {
+                id: icons
+
                 model: apps
 
                 delegate: Item {
@@ -229,6 +336,11 @@ Item {
                     x: (index % view.columns) * view.stepX
                     y: Math.floor(index / view.columns) * view.stepY
                     z: dragging ? 2 : 0
+
+                    onDraggingChanged: {
+                        if (!dragging)
+                            rest();
+                    }
 
                     Behavior on x {
                         enabled: !app.dragging
@@ -307,13 +419,10 @@ Item {
                             const id = app.desktopId;
                             const index = app.index;
                             view.drop(app, index, id, mapToItem(null, event.x, event.y));
-                            app.rest();
                         }
                         onCanceled: {
-                            if (app.dragging) {
+                            if (app.dragging)
                                 view.dragItem = null;
-                                app.rest();
-                            }
                         }
                         onClicked: {
                             if (moved || view.editing)

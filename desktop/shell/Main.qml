@@ -2,9 +2,10 @@
 // app), the status bar along the top with its menus, and the dock along the
 // bottom, under the apps and, brought forward, over them, each a
 // layer-shell surface; on the first screen the home screen on the
-// background and, over everything, search, the app switcher, Control
-// Centre, Notification Centre, notification banners and the password
-// prompt. Screens that come and go get theirs made and removed.
+// background, its open folder in front of the apps and, over everything,
+// search, the app switcher, Control Centre, Notification Centre,
+// notification banners and the password prompt. Screens that come and go get
+// theirs made and removed.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -59,7 +60,8 @@ QtObject {
                 onControlCentreRequested: shell.only(shell.controlCentre)
                 onSearchRequested: shell.only(shell.search)
                 onKeyboardRequested: {
-                    shell.closeAll(null);
+                    // A folder stays: its name can be typed.
+                    shell.closeAll(shell.perScreens[0].folder);
                     Keyboard.toggle();
                 }
                 onMenuRequested: (kind, anchor) => shell.openMenu(perScreen, kind, anchor)
@@ -80,6 +82,15 @@ QtObject {
                 dock: perScreen.dock
                 visible: true
             }
+            // The home screen's folder that is open, in front of the apps.
+            property HomeFolder folder: HomeFolder {
+                screen: perScreen.screen
+                background: perScreen.background
+                onOpenChanged: {
+                    if (open)
+                        shell.closeAll(perScreen.folder);
+                }
+            }
             property Binding bar: Binding {
                 target: shell
                 property: "barHeight"
@@ -91,6 +102,8 @@ QtObject {
             // would move them to whatever screen is left.
             function retire() {
                 menu.close();
+                folder.close();
+                folder.visible = false;
                 background.visible = false;
                 statusBar.visible = false;
                 dockFront.visible = false;
@@ -201,8 +214,8 @@ QtObject {
         }
     }
 
-    // Closes what is open over everything, but `keep`: the panels and every
-    // screen's status bar menu.
+    // Closes what is open over the apps, but `keep`: the panels, and every
+    // screen's status bar menu and folder.
     function closeAll(keep: var) {
         for (const other of [search, switcher, controlCentre, notificationCentre]) {
             if (other !== keep && other.visible)
@@ -211,6 +224,8 @@ QtObject {
         for (const one of perScreens) {
             if (one.menu !== keep)
                 one.menu.close();
+            if (one.folder !== keep)
+                one.folder.close();
         }
     }
 
@@ -268,6 +283,10 @@ QtObject {
         function onToggleNotificationsRequested() {
             shell.only(shell.notificationCentre);
         }
+    }
+
+    // The sound of a screen on HDMI that the sound server missed.
+    property ScreenSound screenSound: ScreenSound {
     }
 
     // The status bar's keyboard button asked for the on-screen keyboard, and

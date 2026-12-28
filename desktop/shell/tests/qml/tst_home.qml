@@ -226,7 +226,6 @@ Item {
             const at = middle(folder);
             mouseClick(home, at.x, at.y);
             compare(home.openFolder, HomeLayout.keyAt(0, 0));
-            verify(home.wantsKeyboard);
             const app = findChild(home, "folder app cedar.desktop");
             verify(app);
             // Bigger than on the page: there is room.

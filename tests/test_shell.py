@@ -113,6 +113,7 @@ def test_shell_surfaces_are_layer_surfaces():
                               ("StatusBar.qml", "mfruit-shell-status-bar", "TopLayer"),
                               ("Dock.qml", "mfruit-shell-dock", "BottomLayer"),
                               ("DockFront.qml", "mfruit-shell-dock-front", "TopLayer"),
+                              ("HomeFolder.qml", "mfruit-shell-folder", "TopLayer"),
                               ("StatusMenu.qml", "mfruit-shell-menu", "OverlayLayer"),
                               ("Search.qml", "mfruit-shell-search", "OverlayLayer"),
                               ("Switcher.qml", "mfruit-shell-switcher", "OverlayLayer"),
@@ -133,8 +134,7 @@ def test_shell_surfaces_are_layer_surfaces():
     front = (SHELL / "DockFront.qml").read_text()
     assert "front: true" in front and "Windows.showing === Windows.Maximised ? DockShelf.Hide" in front
     assert "active: shelf.mode !== DockShelf.Rest" in front
-    # Search is over everything and takes the keyboard while it shows; the
-    # background takes it only on demand (renaming a folder).
+    # Search is over everything and takes the keyboard while it shows.
     for qml in ("Search.qml", "Switcher.qml", "ControlCentre.qml", "NotificationCentre.qml"):
         text = (SHELL / qml).read_text()
         assert "keyboard: ShellWindow.ExclusiveKeyboard" in text and "exclusiveZone: -1" in text, qml
@@ -150,9 +150,17 @@ def test_shell_surfaces_are_layer_surfaces():
     prompt = (SHELL / "PasswordPrompt.qml").read_text()
     assert "keyboard: ShellWindow.ExclusiveKeyboard" in prompt and "exclusiveZone: 0" in prompt
     assert "visible: hasScreen && PasswordAgent.asking" in prompt
-    background = (SHELL / "Background.qml").read_text()
-    assert "ShellWindow.OnDemandKeyboard" in background and "ExclusiveKeyboard" not in background
-    for qml in ("StatusBar.qml", "Dock.qml", "DockFront.qml"):
+    # An open folder is over the apps too, under the status bar and clear of
+    # the on-screen keyboard. It takes the keyboard (Escape, and its name)
+    # and the taps only while it is open, not while it fades away, and there
+    # is no surface at all without a folder.
+    folder = (SHELL / "HomeFolder.qml").read_text()
+    assert "exclusiveZone: 0" in folder
+    assert "keyboard: open ? ShellWindow.ExclusiveKeyboard : ShellWindow.NoKeyboard" in folder
+    assert "visible: home !== null && home.folderShown" in folder
+    assert "InputRegion {" in folder and "active: root.open" in folder
+    # The home screen itself never takes the keyboard.
+    for qml in ("Background.qml", "StatusBar.qml", "Dock.qml", "DockFront.qml"):
         assert "keyboard:" not in (SHELL / qml).read_text(), qml
     # ShellWindow's names are LayerShellQt's values.
     window = (SHELL / "ShellWindow.qml").read_text()
@@ -272,12 +280,12 @@ def test_build_version_is_the_changelogs():
 
 
 def test_qml_tests_run_offscreen_in_the_build():
-    for test in ("home", "search", "switcher", "controlcentre", "notifications", "dock", "entrance", "password"):
+    for test in ("home", "folder", "search", "switcher", "controlcentre", "notifications", "dock", "entrance", "password"):
         assert (SHELL / "tests" / "qml" / f"tst_{test}.qml").exists(), test
     assert "add_test(NAME qml COMMAND tst_qml)" in CMAKE
     assert "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" in CMAKE
     names = cmake_list(r"foreach\(name ([^)]*)\)")
-    assert names == ["apps", "home", "notifications", "controls", "icons", "password"]
+    assert names == ["apps", "home", "notifications", "controls", "icons", "password", "screensound"]
     for name in names:
         assert (SHELL / "tests" / f"tst_{name}.cpp").exists(), name
 
@@ -346,8 +354,9 @@ def test_package_builds_the_shell_with_cmake():
     # leave GTK apps without the theme that the shell names.
     assert re.search(r"mfruitos-theme \(>= 0\.12\)", control)
     assert re.search(r"^Breaks:.*?mfruitos-desktop-theme \(<< 0\.5\)", control, re.M | re.S)
-    for build in ("cmake", "gsettings-desktop-schemas", "libglib2.0-dev", "libpulse-dev", "libudev-dev", "qt6-base-dev", "qt6-declarative-dev", "qt6-wayland-dev",
-                  "qt6-wayland-dev-tools", "qml6-module-org-kde-layershell", "qml6-module-qttest"):
+    for build in ("cmake", "gsettings-desktop-schemas", "libasound2-dev", "libglib2.0-dev", "libpulse-dev",
+                  "libudev-dev", "qt6-base-dev", "qt6-declarative-dev", "qt6-wayland-dev", "qt6-wayland-dev-tools",
+                  "qml6-module-org-kde-layershell", "qml6-module-qttest"):
         assert re.search(rf"^\s+{re.escape(build)},?$", control.split("\n\n", 1)[0], re.M), build
     rules = (PACKAGE / "debian" / "rules").read_text()
     assert "--buildsystem=cmake --sourcedirectory=shell" in rules

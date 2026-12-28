@@ -1,8 +1,8 @@
 // The desktop's background on one screen: the wallpaper, under every app and
 // under the status bar and the dock, and on the first screen the home
-// screen. They come out of black with the bar and the dock (Entrance). When a
-// folder is open its name can be changed: the window then takes the keyboard
-// when clicked.
+// screen. They come out of black with the bar and the dock (Entrance). A
+// folder that is open has a window of its own (HomeFolder), so this one never
+// takes the keyboard.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -20,7 +20,9 @@ ShellWindow {
     required property Entrance entrance
     // Whether the wallpaper and the home screen's icons have their pictures.
     readonly property bool loaded: wallpaper.settled
-                                   && (!showsHome || (home.item !== null && (home.item as HomeScreen).loaded))
+                                   && (!showsHome || (homeScreen !== null && homeScreen.loaded))
+    // The home screen, on the screen that has it.
+    readonly property HomeScreen homeScreen: home.item as HomeScreen
 
     signal searchRequested
 
@@ -29,8 +31,6 @@ ShellWindow {
     layer: ShellWindow.BackgroundLayer
     edges: ShellWindow.TopEdge | ShellWindow.BottomEdge | ShellWindow.LeftEdge | ShellWindow.RightEdge
     exclusiveZone: -1
-    keyboard: home.item && (home.item as HomeScreen).wantsKeyboard ? ShellWindow.OnDemandKeyboard
-                                                                   : ShellWindow.NoKeyboard
     color: Theme.color.background
 
     Wallpaper {

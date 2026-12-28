@@ -1,3 +1,17 @@
+mfruitos-shell (0.23) trixie; urgency=medium
+
+  * An open folder is in front of the apps' windows, which dim, instead of
+    behind them. It fades in and out as the dock does over windows, once its
+    window is on the screen and its apps have their pictures. Escape closes
+    it, and so does anything else that opens; the status bar stays in reach.
+  * The sound of a screen on HDMI comes back by itself. PipeWire tries the
+    HDMI ports once, at the login; a screen that was still waking up then, or
+    that is plugged in later, had no sound output to choose until the next
+    login. The shell looks after its start and when a screen comes, and has
+    WirePlumber started again when a screen takes sound and has no output.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Mon, 28 Dec 2026 15:27:00 +1100
+
 mfruitos-shell (0.22) trixie; urgency=medium
 
   * Folders on the home screen show their apps large enough to tell what

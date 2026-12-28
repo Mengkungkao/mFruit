@@ -46,7 +46,7 @@ and the first screen gets, over everything:
 
 | File | What |
 |---|---|
-| `Main.qml` | For every screen (`Application.screens`), the background, the status bar and its menus, and the dock, kept by the screen's name, made when a screen comes and taken down at once when it goes (below); on the first, search, the switcher, Control Centre, Notification Centre and the banners; one menu or panel open at a time; the clock (`WallClock` in `desktop/common`, shared with Settings), which wakes once a minute and when the time or the time zone is changed; Dark Mode and the accent colour for the shell's own theme |
+| `Main.qml` | For every screen (`Application.screens`), the background, the status bar and its menus, and the dock, kept by the screen's name, made when a screen comes and taken down at once when it goes (below); on the first, the home screen's open folder, search, the switcher, Control Centre, Notification Centre and the banners; one menu, folder or panel open at a time; the clock (`WallClock` in `desktop/common`, shared with Settings), which wakes once a minute and when the time or the time zone is changed; Dark Mode and the accent colour for the shell's own theme |
 | `ShellWindow.qml` | A window that is a layer-shell surface: the `org.kde.layershell` attached properties (LayerShellQt) in one place |
 | `Background.qml`, `Wallpaper.qml` | The background window, and the wallpaper it draws: the picture chosen in Settings, or a gradient from the theme's background into its accent |
 | `StatusBar.qml`, `StatusBarContent.qml`, `StatusButton.qml` | The status bar: its window, which reads the shell's sources; what it shows, laid out for the screen's size (`sizes.js`); one of its buttons, lit under the pointer and while what it opens is open |
@@ -54,6 +54,7 @@ and the first screen gets, over everything:
 | `Dock.qml`, `DockFront.qml`, `DockShelf.qml`, `DockSlot.qml` | The dock: its layer-shell window on the desktop, under the apps; the one in front, over them, which shows only when brought forward; the shelf, which grows the icons under the pointer, shows the app's name, and in front comes forward and goes back; one app in it, with its dot and its bounce |
 | `Entrance.qml` | How a screen's desktop comes in as one when the shell starts ("The first picture") |
 | `HomeScreen.qml`, `HomeCell.qml`, `HomeLabel.qml`, `FolderIcon.qml`, `FolderView.qml` | The home screen: its pages, an app or folder on a page, the name under one, a folder's icon, and an open folder |
+| `HomeFolder.qml` | The window an open folder shows in, in front of the apps |
 | `sizes.js` | Sizes the surfaces share: an app's icon, the same on the home screen and in the dock; the status bar's height, text and icons |
 | `Search.qml`, `SearchPanel.qml` | The search window, and the field and results it shows |
 | `Switcher.qml`, `SwitcherPanel.qml` | The app switcher's window, and its cards |
@@ -68,6 +69,7 @@ and the first screen gets, over everything:
 | `tests/tst_home.cpp` | The C++ test of the home screen's layout (pages, folders, the saved file) and of search's matching |
 | `tests/tst_notifications.cpp` | The C++ test of the notification server: what it says it takes, banner times, replacing, closing and the reasons, actions, Do Not Disturb, pictures (off the bus: the session test sends from `notify-send`) |
 | `tests/tst_controls.cpp` | The C++ test of what Control Centre changes: Dark Mode in GSettings and labwc's `rc.xml`, the backlight it picks and the brightness it asks logind for, the switcher's order of windows; and of the on-screen keyboard: when it opens by itself, and which devices count as keyboards |
+| `tests/tst_screensound.cpp` | The C++ test of when a screen's sound on HDMI is brought back, and when it is left alone, with stand-ins for the ports and for systemd |
 | `tests/tst_password.cpp` | The C++ test of the password prompt: whose password, wrong and right ones, several requests at once, and polkit's agent called as polkit's library calls it, with a stand-in for its helper |
 | `tests/tst_qml.cpp`, `tests/qml/` | Qt Quick Test: the home screen, search, the switcher, Control Centre, Notification Centre and the password prompt, driven with taps, drags, the wheel and keys |
 | `shell.conf` | The dock's pinned apps, installed as `/etc/xdg/mfruitos/shell.conf` |
@@ -87,6 +89,7 @@ normal windows would end up under apps and in Alt+Tab.
 | `mfruit-shell-status-bar` | top | top, left, right | its height |
 | `mfruit-shell-dock` | bottom | bottom (centred) | 0: it reserves nothing, and apps' windows go over it |
 | `mfruit-shell-dock-front` | top | bottom (centred) | 0: over the apps, only when brought forward |
+| `mfruit-shell-folder` | top | every edge | 0: clear of the status bar and the on-screen keyboard; only while a folder is open, or fades away |
 | `mfruit-shell-menu` | overlay | every edge | none (-1); only while a status bar menu is open; one per screen |
 | `mfruit-shell-search` | overlay | every edge | none (-1); only while search is open |
 | `mfruit-shell-switcher` | overlay | every edge | none (-1); only while the switcher is open |
@@ -112,9 +115,9 @@ take the keyboard while they are open (exclusive keyboard, so keys go to
 them), and only then: a panel that is not open has no surface at all. The
 menus, Control Centre and Notification Centre leave the status bar out of
 their input region and draw nothing over it, so the bar stays as it is and
-takes its own clicks while they are open. The background takes the keyboard on demand while a
-folder is open, to rename it; the bar, the dock and the banners never take
-it. The dock's window is as wide as the screen and has room above the
+takes its own clicks while they are open. An open folder takes the keyboard
+too, for Escape and for its name; the background, the bar, the dock and the
+banners never do. The dock's window is as wide as the screen and has room above the
 shelf and the gap under it, so the icons can grow and the shelf slide
 without the surface changing size, but only the shelf (and the grown icons,
 while the pointer is on them) takes the pointer, and with the shelf in front
@@ -206,12 +209,22 @@ on a 1080-line screen:
   page's edge it moves to the next page, or to a new one past the last.
   **Done**, or a tap on an empty spot, ends arranging;
 - in an open folder, drag an app to reorder it, or out of the folder to put
-  it back on the page; while arranging, the folder's name can be changed;
+  it back on the page; while arranging, the folder's name can be changed. A
+  tap beside its card closes it, and so do **Escape** and anything else that
+  opens;
 - the **Search** pill under the pages opens search.
 
 A folder's icon shows its first four apps, two by two, at 21 pixels where an
 app on the page has 56, and one alone at 36: more of them would be too small
 to tell apart. Open, it shows all of them, a quarter larger than on the page.
+
+The home screen is under every window, so an open folder has a window of its
+own in front of them (`HomeFolder.qml`), over the dimmed screen. It fades in
+and out as the dock does over windows. The window is made when the folder
+opens, which takes a moment: the folder is drawn in it at once, too faint to
+be seen, and fades in when the window is on the screen and the apps have their
+pictures (or after a quarter of a second). From the moment it closes, taps and
+keys go to what is under it, while it fades away.
 
 The apps in the dock are left off the pages (search still finds them).
 The first layout is the apps by name, then the folders that
@@ -415,6 +428,25 @@ One agent serves a session. The shell tries again a few times when there is
 one already, as when it was restarted; when polkit starts again it registers
 again. Without polkit it goes on without.
 
+## The sound of a screen on HDMI
+
+PipeWire tries each sound card once, when WirePlumber finds it at the login,
+and leaves out the outputs that cannot be opened then. The Raspberry Pi's
+HDMI ports can be opened only while the screen on them says that it takes
+sound (the kernel's `vc4_hdmi` refuses with error 524 otherwise). So a screen
+that is still waking up in that second, or that is plugged in after the login,
+had no output to choose, in Settings or anywhere else, until the next login.
+
+`ScreenSound` looks five seconds after the shell starts, and after udev says
+that a screen has come or gone. When a port can be opened and the sound server
+offers no output for it, twice in a row, it asks systemd to start
+`wireplumber.service` again, which tries the ports again. Sound that is
+playing stops for about a second then, and Bluetooth speakers may connect
+again. It does so at most once each half a minute, once for a screen that
+comes, and no more after two restarts that did not help. The shell's log says
+`starting WirePlumber again`, and `the screen's sound output is back`;
+`QT_LOGGING_RULES="mfruit.shell.sound.debug=true"` shows each look.
+
 ## MFruit.Shell
 
 | Type | What it gives QML | Where from |
@@ -425,6 +457,7 @@ again. Without polkit it goes on without.
 | `Network` | `kind` (`wifi`, `ethernet`, `other`, `none`), `strength`, `name`, `wifiEnabled`; `setWifiEnabled` | NetworkManager's primary connection, on the system bus |
 | `Bluetooth` | `powered`, `connected` (how many devices), `connectedNames` (their names, sorted); `setPowered` | BlueZ, on the system bus |
 | `Volume` | `volume` (0 to 1), `muted`; `setVolume`, `setMuted` | The sound server's default output, through libpulse (PipeWire's `pipewire-pulse`, or PulseAudio) |
+| `ScreenSound` | Nothing: it brings back the sound output of a screen on HDMI (above) | ALSA's HDMI cards, the sound server's cards through libpulse, udev's `drm` events; WirePlumber through systemd's `TryRestartUnit` on the session bus |
 | `Brightness` | `available`, `brightness` (0 to 1); `setBrightness`, `rescan` | The backlight in `/sys/class/backlight` (or `MFRUIT_SHELL_BACKLIGHT`), its `actual_brightness` watched for changes; set through systemd-logind's `Session.SetBrightness` on the system bus |
 | `Power` | `hasBattery`, `percentage`, `charging`, `batteryLow`, `batteryCritical`, `underVoltage` | UPower's display device; the kernel's low-voltage alarms (`/sys/class/hwmon/*/in*_lcrit_alarm`, which Raspberry Pi's firmware driver gives) |
 | `Icons` | `url(name)`: an icon from the icon theme (`mFruit`, then what it inherits, then `hicolor`), or none; SVG icons through Qt's SVG icon engine (`qt6-svg-plugins`). The image provider gives each as a square tile of the size asked for, so all icons look alike in their squircles: one that fills its square to the edges fills the tile; one of another shape (a round logo, a sheet of paper, letters) sits smaller in the middle of a light plate, as a Mac does with such icons. An app with no icon gets the first letter of its name on a colour (AppIcon) | The icon themes in `~/.icons` and `icons/` in each XDG data folder, which the shell adds to Qt's search paths itself |

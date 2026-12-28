@@ -3,9 +3,9 @@
 // Alt+Tab, where a normal window would end up. The background (and the home
 // screen on it) sits on the background layer under every app; the status bar
 // and the dock sit on the top layer, over every app but full-screen ones;
-// search sits on the overlay layer, over everything. Only search takes the
-// keyboard, while it shows; the home screen takes it when clicked, while a
-// folder is open (to rename it).
+// search sits on the overlay layer, over everything. Search and the other
+// panels take the keyboard while they show, and an open folder does; the
+// background, the bar and the dock never do.
 //
 // The layer-shell settings are attached properties of LayerShellQt's QML
 // module (org.kde.layershell). Debian's copy describes none of its types to

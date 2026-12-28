@@ -49,4 +49,5 @@ dpkg-query -W -f '${Package} ${Version}\n' labwc cage greetd qml-qt6 \
 
 cd /src
 MFRUITOS_SESSION_TEST=1 MFRUITOS_TEST_OUT=/out python3 -m pytest -q -rs -p no:cacheprovider \
-	tests/test_session_dpkg.py tests/test_greeter.py tests/test_system_dpkg.py
+	tests/test_session_dpkg.py tests/test_two_screens_dpkg.py tests/test_greeter.py \
+	tests/test_system_dpkg.py

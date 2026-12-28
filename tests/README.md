@@ -192,7 +192,9 @@ with the real PackageKit from the archives the image uses, waits while the
 test has apt's lock, opens it and removes it; the password prompt, for which
 polkit is a stand-in (`fakepolkit.py`), as a container has no login session,
 but polkit's own helper checks the passwords with PAM; and the login screen in
-cage. Pictures go to `build/out/session-test/session/`. Last it runs
+cage. `test_two_screens_dpkg.py` has a desktop of its own with two headless
+screens: the same picture on both, one across both, and one of them alone.
+Pictures go to `build/out/session-test/session/`. Last it runs
 `test_system_dpkg.py`: it starts a system bus with Raspberry Pi OS's
 configuration, makes an administrator and a user who is not one, and has
 each change the time zone through `mfruitos-system`, with the real polkit and

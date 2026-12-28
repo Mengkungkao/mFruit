@@ -25,6 +25,8 @@ url=${MFRUIT_PI_APPS_URL:-https://github.com/Botspot/pi-apps}
 if [ "${1:-}" = inside ]; then
 	sudo=${MFRUIT_PI_APPS_SUDO:-/usr/bin/sudo}
 	"$sudo" -k
+	# Cancel ends all that runs here (ask): this stays, to forget the password.
+	trap : TERM
 	"$folder/manage" "$MFRUIT_PI_APPS_ACTION" "$MFRUIT_PI_APPS_APP"
 	code=$?
 	"$sudo" -k
@@ -71,7 +73,7 @@ act() { # install or uninstall, app
 		echo ::waiting
 		flock 9
 	fi
-	local run before code was
+	local run before code was halfway=
 	mkdir -p "$base/opens" "$base/unfinished"
 	run=$(mktemp -d) || return 1
 	before=$(desktop_files)
@@ -95,7 +97,8 @@ act() { # install or uninstall, app
 	[ "$code" -eq 0 ] || code=1
 	if [ -e "$run/cancelled" ]; then
 		code=3
-		# Pi-Apps takes it for a failure halfway; nothing was done.
+		[ -e "$run/cancelled.halfway" ] && halfway=yes
+		# Not a failure of the app's, if Pi-Apps came to write one.
 		if [ -n "$was" ]; then echo "$was" >"$folder/data/status/$2"; else rm -f "$folder/data/status/$2"; fi
 	fi
 	rm -rf "$run"
@@ -110,7 +113,8 @@ act() { # install or uninstall, app
 			rm -f "$base/opens/$2"
 		fi
 	fi
-	rm -f "$base/unfinished/$2"
+	# Cancelled after its first commands as root: as after a power cut.
+	[ -n "$halfway" ] || rm -f "$base/unfinished/$2"
 	return "$code"
 }
 

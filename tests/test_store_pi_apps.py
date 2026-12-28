@@ -182,6 +182,37 @@ def test_cancel_at_the_password_ends_it_and_asks_no_more(fetched):
     assert fetched.status("Asks") == ""
 
 
+def test_cancel_stops_a_script_that_does_not_mind_a_failing_sudo(fetched):
+    # Obsidian's went on, and downloaded 123 MB after Cancel.
+    fetched.script(fetched.ask, "exit 3")
+    fetched.app("Goes On", f'sudo one; touch "{fetched.tmp}/went-on"; sleep 5; exit 0')
+    fetched.commit()
+    os.utime(fetched.data / "fetched", (0, 0))
+    assert fetched.run("fetch")[0] == 0
+    before = time.monotonic()
+    code, _ = fetched.run("install", "Goes On")
+    assert code == 3 and time.monotonic() - before < 4
+    assert not (fetched.tmp / "went-on").exists()
+    assert fetched.status("Goes On") == "" and not (fetched.data / "unfinished/Goes On").exists()
+    # The password, if there was one, is forgotten all the same.
+    assert fetched.sudo_calls()[-1] == "-k"
+
+
+def test_cancel_at_a_later_password_is_halfway(fetched):
+    # sudo forgets the password after a while, and asks again: by then the first command was run.
+    fetched.script(fetched.ask, f'[ -e "{fetched.tmp}/one" ] && exit 3; echo secret')
+    fetched.app("Long", f'sudo touch "{fetched.tmp}/one"; sudo touch "{fetched.tmp}/two"; touch "{fetched.tmp}/went-on"')
+    fetched.commit()
+    os.utime(fetched.data / "fetched", (0, 0))
+    assert fetched.run("fetch")[0] == 0
+    assert fetched.run("install", "Long")[0] == 3
+    assert (fetched.tmp / "one").exists()
+    assert not (fetched.tmp / "two").exists() and not (fetched.tmp / "went-on").exists()
+    # mFruit Store says that it was interrupted, and offers Remove.
+    assert (fetched.data / "unfinished/Long").exists()
+    assert fetched.sudo_calls()[-1] == "-k"
+
+
 def test_cancel_leaves_an_installed_app_installed(fetched):
     assert fetched.run("install", "Good App")[0] == 0
     fetched.script(fetched.ask, "exit 3")

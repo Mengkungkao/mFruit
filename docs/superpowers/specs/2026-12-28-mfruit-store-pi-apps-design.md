@@ -32,7 +32,9 @@ them. The exception is for this plugin only:
 - Their page has Install, or Open and Remove. "From Pi-Apps. Its script is not
   checked by mFruit OS and gets full control of this computer."
 - While it works: what it does, its last line, Show Details for all of it, and
-  Cancel before the script has begun. One installation at a time.
+  Cancel before the script has begun. One installation at a time. Cancel at
+  the password ends the script at once; when it had run a command as root
+  before, its page says that it was interrupted, and has Remove.
 - When it fails: the end of what it said, and that Pi-Apps does not officially
   support mFruit OS.
 

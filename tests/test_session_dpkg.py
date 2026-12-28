@@ -2852,6 +2852,48 @@ def test_settings_asks_for_an_administrators_password(session, shell, status, sy
         assert KEEPER_PASSWORD not in written and "not the password" not in written, path
 
 
+PI_APPS_PASSWORD = "/opt/store-pi-apps/usr/libexec/mfruitos-store-pi-apps/mfruit-store-password"
+
+
+@pytest.mark.parametrize("again", [False, True], ids=["first", "again"])
+def test_pi_apps_password_window_is_over_the_desktop(session, shell, again):
+    """What sudo runs for a script of Pi-Apps' asks as the desktop itself does:
+    all of its box is in the middle of the dimmed screen, over every window. It
+    gives sudo what was typed, and nothing after Escape. (It once was a window
+    40 pixels high.)"""
+    entry, runtime, display = session
+    name = "again" if again else "first"
+    log_path = OUT / f"pi-apps-password-{name}.log"
+    answer = runtime / f"pi-apps-password-{name}"
+    env = {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+           "QT_LOGGING_RULES": "mfruit.store.password.debug=true", "MFRUIT_PI_APPS_APP": "Obsidian",
+           "MFRUIT_PI_APPS_ACTION": "install", **session_bus_environment(runtime)}
+    if again:
+        env["MFRUIT_PI_APPS_AGAIN"] = "1"
+    for keys, code, given in ((["-k", "Escape"], 3, ""), (["pa s"], 0, "pa s\n")):
+        with open(log_path, "w") as log:
+            process = as_user(entry, runtime, ["sh", "-c", 'exec "$0" >"$1"', PI_APPS_PASSWORD, str(answer)], env, log)
+            try:
+                assert wait_for(lambda: "password: box at" in log_path.read_text(errors="replace"), 15), \
+                    log_path.read_text(errors="replace")[-4000:]
+                time.sleep(1.5)
+                wide, tall, _ = grim(runtime, display, OUT / f"pi-apps-password-{name}.png")
+                x, y, width, height, across, down = prompt_box(log_path, 0)
+                # As wide as the screen, and as high but for the status bar.
+                assert across == wide and tall - 100 < down <= tall, (across, down, wide, tall)
+                assert width >= 300 and height >= 200, (width, height)
+                assert abs(2 * x + width - across) <= 1 and abs(2 * y + height - down) <= 1
+                press(session, *keys)
+                if code == 0:
+                    press(session, "-k", "Return")
+                assert process.wait(10) == code
+            finally:
+                stop(process)
+        assert answer.read_text() == given
+        written = log_path.read_text(errors="replace")
+        assert not re.search(r"\.qml:\d+", written) and "pa s" not in written, written[-4000:]
+
+
 def test_password_prompt_makes_room_for_the_on_screen_keyboard(session, shell, status, system_service, administrator):
     """With no keyboard connected, the prompt's field brings up squeekboard,
     or the status bar's button, which the prompt leaves in reach, does. The

@@ -80,7 +80,7 @@ something is installed or removed. mFruit Store never sees it.
 | `src/piappssoftware.*` | `PiAppsSoftware`: installing and removing one of them, with the plugin's script |
 | `pi-apps/pi-apps` | The plugin's script: fetches Pi-Apps, installs and removes, one at a time |
 | `pi-apps/bin/sudo`, `pi-apps/ask` | `sudo` as Pi-Apps' scripts find it, which asks in a window |
-| `pi-apps/main.cpp`, `passwordwindow.*`, `PasswordView.qml` | That window, `mfruit-store-password` |
+| `pi-apps/main.cpp`, `passwordwindow.*`, `Password*.qml` | That window, `mfruit-store-password`: the shell's password box (`PasswordPanel.qml` is a link to it) over the whole screen, or in a plain window where there is no labwc |
 | `pi-apps/hidden` | Apps that are not shown, and why |
 | `src/logging.*` | The log's category |
 | `../../desktop/common/packagekit.*`, `packagelogic.*` | One question to PackageKit or one installation, which waits while something else has apt's lock; what PackageKit's numbers and errors mean. Shared with Settings, as are the next two rows |

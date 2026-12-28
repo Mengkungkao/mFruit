@@ -1,177 +1,100 @@
-// The password window: which app's script wants to change the computer, a
-// field, Cancel and Allow. Enter allows, Escape cancels.
-pragma ComponentBehavior: Bound
+// Asks for the password: the desktop's own box for it (PasswordPanel, the
+// shell's), in the middle of the dimmed screen. PasswordOverlay puts it over
+// every window, and PasswordPlain in a window where there is no labwc.
 import QtQuick
-import QtQuick.Templates as T
 import MFruit
 
-Window {
-    id: window
+FocusScope {
+    id: view
 
-    required property string app
-    required property bool installing
-    // The last password was wrong.
-    required property bool wrong
-    required property bool dark
-    required property string accent
+    // Of PasswordWindow: app, installing, wrong (the last password was),
+    // person { name, realName, initials }, dark, accent.
+    required property var request
     property bool answering: false
+    property bool ready: false
 
     signal answered(string password)
     signal cancelled
 
-    function submit() {
-        if (field.text === "" || answering)
-            return;
-        answering = true;
-        const password = field.text;
-        field.clear();
-        answered(password);
-    }
-
-    width: 380
-    height: content.height + 2 * Theme.space.lg
-    minimumWidth: width
-    maximumWidth: width
-    minimumHeight: height
-    maximumHeight: height
-    title: "Administrator Password"
-    color: Theme.color.groupedBackground
-    visible: true
-    onClosing: {
+    function cancel() {
         if (!answering)
             cancelled();
+    }
+
+    // For the tests: where the box is. Not before the category has its name.
+    function logPlace() {
+        if (ready)
+            console.debug(log, "password: box at " + panel.place);
+    }
+
+    implicitWidth: panel.implicitWidth + 2 * Theme.space.lg
+    implicitHeight: panel.implicitHeight + 2 * Theme.space.lg
+
+    Component.onCompleted: {
+        panel.reset();
+        if (request.wrong)
+            panel.shake();
+        ready = true;
+        logPlace();
+    }
+
+    LoggingCategory {
+        id: log
+
+        name: "mfruit.store.password"
+        defaultLogLevel: LoggingCategory.Info
     }
 
     // The desktop's light or dark and its accent.
     Binding {
         target: Theme
         property: "colorScheme"
-        value: window.dark ? Qt.ColorScheme.Dark : Qt.ColorScheme.Light
-        when: window.accent !== ""
+        value: view.request.dark ? Qt.ColorScheme.Dark : Qt.ColorScheme.Light
+        when: view.request.accent !== ""
     }
     Binding {
         target: Theme
         property: "accent"
-        value: window.accent
-        when: window.accent !== ""
+        value: view.request.accent
+        when: view.request.accent !== ""
     }
 
-    component WindowButton: T.AbstractButton {
-        id: button
+    // A tap beside the box does nothing.
+    Rectangle {
+        anchors.fill: parent
+        color: Theme.color.scrim
 
-        property bool plain: false
-
-        width: (content.width - Theme.space.sm) / 2
-        height: Theme.space.touchTarget
-        focusPolicy: Qt.TabFocus
-        opacity: enabled ? 1 : 0.4
-        Accessible.role: Accessible.Button
-        Accessible.name: text
-        Keys.onReturnPressed: click()
-        Keys.onEnterPressed: click()
-
-        contentItem: Label {
-            textStyle: Theme.type.body
-            emphasized: true
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            color: button.plain ? Theme.color.accent : Theme.color.accentLabel
-            text: button.text
-        }
-        background: Rectangle {
-            radius: Theme.radius.card
-            color: button.plain ? Theme.color.tertiaryFill : Theme.color.accent
-            border.width: button.visualFocus ? 2 : 0
-            border.color: Theme.color.focusRing
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.AllButtons
+            onWheel: wheel => wheel.accepted = true
         }
     }
 
-    Column {
-        id: content
+    PasswordPanel {
+        id: panel
+        objectName: "panel"
 
-        x: Theme.space.lg
-        y: Theme.space.lg
-        width: window.width - 2 * Theme.space.lg
-        spacing: Theme.space.md
+        readonly property string place: Math.round(x) + "," + Math.round(y) + " " + Math.round(width) + "x"
+                                        + Math.round(height) + " in " + view.width + "x" + view.height
 
-        Keys.onEscapePressed: window.cancelled()
-
-        Label {
-            objectName: "message"
-
-            width: parent.width
-            textStyle: Theme.type.body
-            wrapMode: Text.Wrap
-            textFormat: Text.PlainText
-            text: "The script from Pi-Apps that " + (window.installing ? "installs " : "removes ") + window.app
-                  + " asks for full control of this computer. Enter your password to "
-                  + (window.installing ? "install it." : "remove it.")
+        x: Math.round((view.width - width) / 2)
+        // With too little room even so, its foot shows: the field and the
+        // buttons.
+        y: Math.min(Math.round((view.height - height) / 2), view.height - height - Theme.space.xs)
+        width: Math.min(implicitWidth, view.width - 2 * Theme.space.md)
+        room: view.height - 2 * Theme.space.xs
+        focus: true
+        people: [view.request.person]
+        message: "The Pi-Apps script that " + (view.request.installing ? "installs " : "removes ") + view.request.app
+                 + " asks for full control of this computer."
+        problem: view.request.wrong ? "That password was not right. Try again." : ""
+        onAnswered: text => {
+            view.answering = true;
+            view.answered(text);
         }
-        T.TextField {
-            id: field
-            objectName: "field"
-
-            width: parent.width
-            height: Theme.space.touchTarget
-            leftPadding: Theme.space.md
-            rightPadding: Theme.space.md
-            focus: true
-            color: Theme.color.label
-            selectionColor: Theme.color.selection
-            selectedTextColor: Theme.color.label
-            verticalAlignment: TextInput.AlignVCenter
-            font: Theme.type.body.font
-            echoMode: TextInput.Password
-            passwordCharacter: "\u2022"
-            inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-            Accessible.name: "Password"
-            Accessible.passwordEdit: true
-            Keys.onReturnPressed: window.submit()
-            Keys.onEnterPressed: window.submit()
-
-            background: Rectangle {
-                radius: Theme.radius.card
-                color: Theme.color.tertiaryFill
-                border.width: field.activeFocus ? 2 : 0
-                border.color: Theme.color.focusRing
-
-                // Templates draw no placeholder: this is it.
-                Label {
-                    x: field.leftPadding
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: field.text === "" && field.preeditText === ""
-                    textStyle: Theme.type.body
-                    color: Theme.color.placeholder
-                    text: "Password"
-                }
-            }
-        }
-        Label {
-            objectName: "again"
-
-            width: parent.width
-            visible: window.wrong
-            textStyle: Theme.type.footnote
-            color: Theme.color.danger
-            wrapMode: Text.Wrap
-            text: "That password was not right. Try again."
-            Accessible.role: Accessible.AlertMessage
-        }
-        Row {
-            spacing: Theme.space.sm
-
-            WindowButton {
-                objectName: "cancel"
-                plain: true
-                text: "Cancel"
-                onClicked: window.cancelled()
-            }
-            WindowButton {
-                objectName: "allow"
-                enabled: field.text !== ""
-                text: "Allow"
-                onClicked: window.submit()
-            }
-        }
+        onCancelled: view.cancel()
+        onPlaceChanged: view.logPlace()
     }
 }

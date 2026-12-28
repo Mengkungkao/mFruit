@@ -60,7 +60,7 @@ plugin with the reason for each.
   `__os_codename=trixie`, which mFruit OS is made from. It turns its usage
   counts off (`Enable analytics` = `No`): they send a hashed serial number.
 - **The password**: the scripts call `sudo`. A `sudo` earlier in `PATH` adds
-  `-A`, and `SUDO_ASKPASS` is a small window of the plugin's. It hands the
+  `-A`, and `SUDO_ASKPASS` is a window of the plugin's with the shell's password box. It hands the
   password to `sudo` and keeps nothing. The script has a terminal of its own
   (a pty), so `sudo` remembers it for that installation only, for the usual 15
   minutes: a longer one asks again.

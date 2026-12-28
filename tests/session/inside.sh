@@ -21,7 +21,10 @@ for package in mfruitos-theme mfruitos-desktop-theme mfruitos-shell mfruitos-ses
 	cp /src/build/out/"$package"/*.deb /tmp/debs/
 done
 # With it mFruit Store fetches Pi-Apps from the internet, which is not ours to
-# test here.
+# test here. Its password window is: that is unpacked beside the system.
+for deb in /tmp/debs/mfruitos-store-pi-apps_*.deb; do
+	dpkg-deb -x "$deb" /opt/store-pi-apps
+done
 rm -f /tmp/debs/mfruitos-store-pi-apps*.deb
 chmod -R a+rX /tmp/debs
 

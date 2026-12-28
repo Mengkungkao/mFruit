@@ -71,10 +71,11 @@ act() { # install or uninstall, app
 		echo ::waiting
 		flock 9
 	fi
-	local run before code
+	local run before code was
 	mkdir -p "$base/opens" "$base/unfinished"
 	run=$(mktemp -d) || return 1
 	before=$(desktop_files)
+	was=$(cat "$folder/data/status/$2" 2>/dev/null)
 	# Still there after a power cut: mFruit Store says so.
 	touch "$base/unfinished/$2"
 	sync -f "$base/unfinished"
@@ -92,7 +93,11 @@ act() { # install or uninstall, app
 	script -qefc '"$MFRUIT_PI_APPS_SELF" inside' /dev/null </dev/null 9>&-
 	code=$?
 	[ "$code" -eq 0 ] || code=1
-	[ -e "$run/cancelled" ] && code=3
+	if [ -e "$run/cancelled" ]; then
+		code=3
+		# Pi-Apps takes it for a failure halfway; nothing was done.
+		if [ -n "$was" ]; then echo "$was" >"$folder/data/status/$2"; else rm -f "$folder/data/status/$2"; fi
+	fi
 	rm -rf "$run"
 
 	if [ "$code" -eq 0 ]; then

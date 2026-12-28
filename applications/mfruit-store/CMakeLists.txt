@@ -99,13 +99,20 @@ target_link_libraries(mfruit-store PRIVATE mfruitstore mfruitstoreplugin Qt6::Gu
 # The plugin for Pi-Apps, a package of its own (mfruitos-store-pi-apps): its
 # script, and the window that asks for the password for sudo.
 set(plugin_dir "${CMAKE_INSTALL_LIBEXECDIR}/mfruitos-store-pi-apps")
+foreach(file PasswordView.qml PasswordPanel.qml PasswordOverlay.qml PasswordPlain.qml)
+    set_source_files_properties("pi-apps/${file}" PROPERTIES QT_RESOURCE_ALIAS "${file}")
+endforeach()
+# It is linted by itself, below: qmllint knows no types of its layer-shell
+# module.
+set_source_files_properties(pi-apps/PasswordOverlay.qml PROPERTIES QT_QML_SKIP_QMLLINT TRUE QT_QML_SKIP_CACHEGEN TRUE)
 qt_add_library(mfruitstorepassword STATIC)
 qt_add_qml_module(mfruitstorepassword
     URI MFruit.StorePassword
     VERSION 1.0
     SOURCES
         pi-apps/passwordwindow.h pi-apps/passwordwindow.cpp
-    QML_FILES pi-apps/PasswordView.qml
+    # PasswordPanel.qml is a link to the shell's: one box for both.
+    QML_FILES pi-apps/PasswordView.qml pi-apps/PasswordPanel.qml pi-apps/PasswordOverlay.qml pi-apps/PasswordPlain.qml
     DEPENDENCIES QtQuick
     IMPORT_PATH ${MFRUITOS_QML_IMPORT_PATH}
 )
@@ -173,6 +180,10 @@ if(BUILD_TESTING AND MFRUITOS_QML_IMPORT_PATH)
 
     add_test(NAME qmllint-password
         COMMAND Qt6::qmllint --max-warnings 0 "@${CMAKE_BINARY_DIR}/.rcc/qmllint/mfruitstorepassword.rsp")
+    add_test(NAME qmllint-password-overlay
+        COMMAND Qt6::qmllint --max-warnings 0 --import disable --unresolved-type disable --missing-property disable
+                --unqualified disable -I "${QT_QML_OUTPUT_DIRECTORY}" -I "${MFRUITOS_QML_IMPORT_PATH}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/pi-apps/PasswordOverlay.qml")
     # The password window, off screen.
     qt_add_executable(tst_password tests/tst_password.cpp)
     target_link_libraries(tst_password PRIVATE storetests mfruitstorepassword mfruitstorepasswordplugin Qt6::Test)

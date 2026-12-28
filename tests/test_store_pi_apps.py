@@ -178,6 +178,16 @@ def test_cancel_at_the_password_ends_it_and_asks_no_more(fetched):
     code, _ = fetched.run("install", "Asks")
     assert code == 3
     assert (fetched.tmp / "asked").read_text().split() == ["asked"]
+    # Nothing was done, so nothing failed halfway.
+    assert fetched.status("Asks") == ""
+
+
+def test_cancel_leaves_an_installed_app_installed(fetched):
+    assert fetched.run("install", "Good App")[0] == 0
+    fetched.script(fetched.ask, "exit 3")
+    fetched.script(fetched.clone / "apps/Good App/uninstall", "sudo rm x || exit 1")
+    assert fetched.run("remove", "Good App")[0] == 3
+    assert fetched.status("Good App") == "installed" and (fetched.data / "opens/Good App").exists()
 
 
 def test_a_wrong_password_is_said_to_be_one(fetched):

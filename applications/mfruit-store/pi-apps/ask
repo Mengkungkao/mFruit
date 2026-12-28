@@ -5,6 +5,8 @@
 asked=$MFRUIT_PI_APPS_CANCELLED-$PPID
 [ -e "$asked" ] && export MFRUIT_PI_APPS_AGAIN=1
 touch "$asked"
+# On the desktop itself and not through Xwayland, where it can end up behind.
+[ -n "${WAYLAND_DISPLAY:-}" ] && export QT_QPA_PLATFORM="wayland;xcb"
 "$MFRUIT_PI_APPS_ASKPASS" "$@"
 code=$?
 [ "$code" -eq 3 ] && touch "$MFRUIT_PI_APPS_CANCELLED"

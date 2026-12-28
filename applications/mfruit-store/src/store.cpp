@@ -27,8 +27,8 @@ Store::Store(QObject *parent)
         m_apps.setInstalled(QSet<QString>(versions.keyBegin(), versions.keyEnd()));
         // The others look when their page is opened.
         for (auto it = m_packages.cbegin(); it != m_packages.cend(); ++it) {
-            SoftwarePackage *package = it.value();
-            if (!package->setInstalled(versions.value(it.key())) && (package == m_shown || package->busy()))
+            auto *package = qobject_cast<SoftwarePackage *>(it.value());
+            if (package && !package->setInstalled(versions.value(it.key())) && (package == m_shown || package->busy()))
                 package->systemChanged();
         }
         Q_EMIT changed();
@@ -105,17 +105,17 @@ void Store::reload()
         refresh();
 }
 
-SoftwarePackage *Store::package(const QString &appId)
+Software *Store::package(const QString &appId)
 {
     const QVariantMap app = m_apps.app(appId);
     const QString name = app.value(u"package"_s).toString();
     if (name.isEmpty())
         return nullptr;
     qCDebug(lcStore).noquote() << "showing" << appId << "in" << name;
-    SoftwarePackage *&package = m_packages[name];
+    Software *&package = m_packages[name];
     if (package == nullptr) {
         package = new SoftwarePackage(name, app.value(u"name"_s).toString(), m_installed.versions().value(name), this);
-        connect(package, &SoftwarePackage::changed, this, &Store::updateBusy);
+        connect(package, &Software::changed, this, &Store::updateBusy);
     }
     package->look();
     m_shown = package;
@@ -125,7 +125,7 @@ SoftwarePackage *Store::package(const QString &appId)
 void Store::updateBusy()
 {
     const bool busy = std::any_of(m_packages.cbegin(), m_packages.cend(),
-                                  [](const SoftwarePackage *package) { return package->busy(); });
+                                  [](const Software *package) { return package->busy(); });
     if (busy == m_busy)
         return;
     m_busy = busy;

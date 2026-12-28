@@ -37,6 +37,7 @@ set(store_sources
     src/applist.h src/applist.cpp
     src/installedpackages.h src/installedpackages.cpp
     src/storelogic.h src/storelogic.cpp
+    src/software.h
     src/softwarepackage.h src/softwarepackage.cpp
     src/store.h src/store.cpp
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"

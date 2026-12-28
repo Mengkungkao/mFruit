@@ -1,5 +1,5 @@
 // An app's page: what it is, the buttons to install, open and update it, how
-// far that is, and removing it. SoftwarePackage does it; it goes on when the
+// far that is, and removing it. Software does it; it goes on when the
 // page is left.
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -11,8 +11,8 @@ StackPage {
     required property Store store
     // Of AppList.app(): id, name, summary, description, developer, icon...
     required property var app
-    required property SoftwarePackage software
-    readonly property bool installed: software.state === SoftwarePackage.Installed
+    required property Software software
+    readonly property bool installed: software.state === Software.Installed
     readonly property bool canUpdate: installed && software.newVersion !== ""
     readonly property bool canRemove: software.removable && !software.busy
     // For tests.
@@ -21,15 +21,15 @@ StackPage {
 
     readonly property string activityText: {
         switch (software.activity) {
-        case SoftwarePackage.Preparing:
+        case Software.Preparing:
             return "Preparing\u2026";
-        case SoftwarePackage.Waiting:
+        case Software.Waiting:
             return "Waiting for another update to finish";
-        case SoftwarePackage.Downloading:
+        case Software.Downloading:
             return "Downloading\u2026";
-        case SoftwarePackage.Installing:
+        case Software.Installing:
             return "Installing\u2026";
-        case SoftwarePackage.Removing:
+        case Software.Removing:
             return "Removing\u2026";
         default:
             return "";
@@ -190,7 +190,7 @@ StackPage {
                             objectName: "getButton"
 
                             visible: !page.software.busy && (page.canUpdate
-                                                             || page.software.state === SoftwarePackage.Available)
+                                                             || page.software.state === Software.Available)
                             text: page.canUpdate ? "Update" : "Install"
                             onClicked: page.get()
                         }
@@ -199,7 +199,7 @@ StackPage {
                             objectName: "openButton"
 
                             visible: page.installed && page.app.desktopId !== ""
-                                     && page.software.activity !== SoftwarePackage.Removing
+                                     && page.software.activity !== Software.Removing
                             plain: page.canUpdate || page.software.busy
                             text: "Open"
                             onClicked: page.store.open(page.app.id)
@@ -207,7 +207,7 @@ StackPage {
                         Label {
                             objectName: "unavailable"
 
-                            visible: page.software.state === SoftwarePackage.Unavailable && !page.software.busy
+                            visible: page.software.state === Software.Unavailable && !page.software.busy
                             textStyle: Theme.type.subheadline
                             color: Theme.color.secondaryLabel
                             text: "Not available for this computer"
@@ -222,7 +222,7 @@ StackPage {
 
                 width: parent.width
                 visible: page.software.busy
-                footer: page.software.activity === SoftwarePackage.Waiting
+                footer: page.software.activity === Software.Waiting
                         ? "Something else is being installed or updated. This goes on by itself afterwards."
                         : "Leave this computer switched on until this is finished. You can go on using it, and close "
                           + "mFruit Store."

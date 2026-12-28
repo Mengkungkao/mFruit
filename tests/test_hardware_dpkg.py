@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from test_hardware import BOARD, NAME, PATH, PROPERTIES, SERIAL, Bus, write
+from test_hardware import BOARD, NAME, PATH, PROPERTIES, SERIAL, Bus, GLib, write
 
 pytestmark = pytest.mark.skipif(os.environ.get("MFRUITOS_SESSION_TEST") != "1",
                                 reason="runs in tests/session/run.sh's container")
@@ -38,7 +38,6 @@ def test_the_installed_service_answers(tmp_path):
 
         [pins] = call(BOARD, "GetHeader")
         assert len(pins) == 40
-        from gi.repository import GLib
         assert call(PROPERTIES, "Get", GLib.Variant("(ss)", (BOARD, "Profile"))) == ("raspberry-pi-4",)
         assert call(PROPERTIES, "Get", GLib.Variant("(ss)", (SERIAL, "Devices"))) == ([],)
         assert "cannot read" not in bus.log.read_text()

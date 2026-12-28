@@ -661,6 +661,24 @@ def test_plugged_in_again_later_is_announced_again(desk, usb):
     assert shell.shown[1] == ("ESP32 board connected", "Port: /dev/ttyACM0", 41)
 
 
+def test_a_shell_that_restarted_counts_from_the_start(desk, usb):
+    """The ID of a notification from before may be another app's now."""
+    desk.env["MFRUITOS_HARDWARE_RETURN_MS"] = "0"
+    shell = log_in(desk)
+    paths = usb.plug(ESP32_C3, ["ttyACM0"])
+    desk.session.wait(lambda: shell.shown)
+    quiet(desk, 0.1)
+    bus = desk.session
+    for method, arguments in (("ReleaseName", GLib.Variant("(s)", (NOTIFICATIONS,))),
+                              ("RequestName", GLib.Variant("(su)", (NOTIFICATIONS, 0)))):
+        assert bus.call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", method,
+                        arguments) == (1,)
+    usb.unplug(paths)
+    usb.plug(ESP32_C3, ["ttyACM0"])
+    desk.session.wait(lambda: len(shell.shown) == 2)
+    assert shell.shown[1] == ("ESP32 board connected", "Port: /dev/ttyACM0", 0)
+
+
 def test_unplugged_at_once_is_not_announced(desk, usb):
     shell = log_in(desk)
     usb.unplug(usb.plug(ESP32_C3, ["ttyACM0"]))

@@ -4,12 +4,14 @@
 
 /* A device's ports come one after another: wait for the rest. */
 #define SETTLE_MS 400
+#define NOTIFICATIONS "org.freedesktop.Notifications"
 /* A notification service that does not answer. */
 #define TIMEOUT_MS 5000
 
 struct HardwareAnnouncer {
   GDBusConnection *bus;
   GCancellable *cancellable;
+  guint watch;
   char *icon;
   gint64 return_us;
   GHashTable *devices;  /* HardwarePort's device -> Device */
@@ -95,13 +97,25 @@ announce (gpointer data)
   GVariantBuilder hints;
   g_variant_builder_init (&hints, G_VARIANT_TYPE_VARDICT);
   g_variant_builder_add (&hints, "{sv}", "category", g_variant_new_string ("device.added"));
-  g_dbus_connection_call (announcer->bus, "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
-                          "org.freedesktop.Notifications", "Notify",
+  g_dbus_connection_call (announcer->bus, NOTIFICATIONS, "/org/freedesktop/Notifications", NOTIFICATIONS, "Notify",
                           g_variant_new ("(susss@asa{sv}i)", "USB", device->notification, announcer->icon, summary,
                                          body, g_variant_new_strv (NULL, 0), &hints, -1),
                           G_VARIANT_TYPE ("(u)"), G_DBUS_CALL_FLAGS_NONE, TIMEOUT_MS, announcer->cancellable,
                           notified, device);
   return G_SOURCE_REMOVE;
+}
+
+/* The shell stopped, or was never there. The next one numbers its
+ * notifications from the start, and an old ID could be another app's. */
+static void
+notifications_gone (GDBusConnection *bus, const char *name, gpointer data)
+{
+  HardwareAnnouncer *announcer = data;
+  GHashTableIter devices;
+  gpointer device;
+  g_hash_table_iter_init (&devices, announcer->devices);
+  while (g_hash_table_iter_next (&devices, NULL, &device))
+    ((Device *) device)->notification = 0;
 }
 
 HardwareAnnouncer *
@@ -113,12 +127,15 @@ hardware_announcer_new (GDBusConnection *bus, const char *icon, guint return_ms)
   announcer->icon = g_strdup (icon);
   announcer->return_us = (gint64) return_ms * 1000;
   announcer->devices = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, device_free);
+  announcer->watch = g_bus_watch_name_on_connection (bus, NOTIFICATIONS, G_BUS_NAME_WATCHER_FLAGS_NONE, NULL,
+                                                     notifications_gone, announcer, NULL);
   return announcer;
 }
 
 void
 hardware_announcer_free (HardwareAnnouncer *announcer)
 {
+  g_bus_unwatch_name (announcer->watch);
   g_cancellable_cancel (announcer->cancellable);
   g_object_unref (announcer->cancellable);
   g_hash_table_unref (announcer->devices);

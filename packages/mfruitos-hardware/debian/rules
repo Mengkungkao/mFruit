@@ -9,3 +9,7 @@
 
 override_dh_auto_configure:
 	dh_auto_configure -- -DFACTS_DIR=$(CURDIR)/facts
+
+# The unit names README.md as its documentation: it stays as it is.
+override_dh_compress:
+	dh_compress -XREADME.md

@@ -1,0 +1,25 @@
+#%PAM-1.0
+# mFruit OS: PAM for the login screen itself, which greetd runs as its own
+# user, _greetd. /etc/greetd/mfruitos.toml names it (default_session.service).
+#
+# It is LightDM's /etc/pam.d/lightdm-greeter, with two changes: it lets only
+# greetd's own user through, not anyone, and pam_unix and pam_systemd come
+# once, from common-session. Like mfruitos-login, it has no pam_motd: greetd's
+# own greetd-greeter includes /etc/pam.d/login, which would run
+# /etc/update-motd.d each time the login screen starts.
+
+# The environment from /etc/environment, and the language.
+session   required  pam_env.so readenv=1
+session   required  pam_env.so readenv=1 envfile=/etc/default/locale
+
+# greetd does not authenticate the login screen, but it does ask for its
+# credentials (pam_setcred), which pam_permit gives. Should anything ask to
+# authenticate with this file, only _greetd, which has no password and no
+# shell, passes.
+auth      required  pam_succeed_if.so quiet user = _greetd
+auth      required  pam_permit.so
+account   required  pam_permit.so
+password  required  pam_deny.so
+
+# A logind session, which gives the login screen the screen and the keyboard.
+@include common-session

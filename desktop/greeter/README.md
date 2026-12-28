@@ -11,6 +11,7 @@ field, and Restart and Shut Down, in the MFruit design (dark). It is a
 | `Main.qml` | The window, run by Qt's `qml` tool; `mfruitos-greeter` starts it |
 | `greeter-session` | What greetd runs as `_greetd`: the keyboard layout from `/etc/default/keyboard`, the VT cleared and its cursor hidden, then `cage -s -d -- mfruitos-greeter`, printing to the journal (`journalctl -t mfruitos-greeter`) |
 | `greetd/`, `start-greetd` | `/etc/greetd/mfruitos.toml` (VT 1) and the drop-in that makes `greetd.service` run `start-greetd`, which starts greetd with it, and stop the text login on tty1 |
+| `pam/mfruitos-login`, `pam/mfruitos-greeter` | `/etc/pam.d/` files that `mfruitos.toml` names: PAM for the people who log in (with a password or automatically) and for the login screen itself, made from LightDM's, the login of Raspberry Pi OS's desktop. greetd's own files include `/etc/pam.d/login`, whose `pam_motd` would run the login message where nobody sees it, using up the one-time welcome after the first boot. The login screen's file lets only `_greetd` through |
 | `plymouth/`, `plymouth-quit` | A drop-in for `plymouth-quit.service` that runs `plymouth-quit`: when greetd is starting, greetd's VT is cleared and its cursor hidden under the splash, and the splash quits with `--retain-splash`, so its last picture stays until greetd starts the login screen |
 | `systemd/mfruitos-boot-to-desktop.service`, `boot-to-desktop` | Make the graphical target the default once, after Raspberry Pi's first-boot setup |
 

@@ -5,6 +5,13 @@
 # The greeter runs as greetd's own user, without privileges; a logind
 # session gives it the screen and the keyboard.
 
+[general]
+# PAM for the people who log in, with a password or automatically:
+# /etc/pam.d/mfruitos-login, in place of greetd's own. That includes
+# /etc/pam.d/login, whose pam_motd runs /etc/update-motd.d where nobody sees
+# the message, which would use up the one-time welcome after the first boot.
+service = "mfruitos-login"
+
 [terminal]
 # VT 1, the one the boot splash is on, so no text console shows between the
 # splash and the login screen. The drop-in makes greetd.service stop the text
@@ -15,3 +22,6 @@ vt = 1
 [default_session]
 command = "/usr/libexec/mfruitos-greeter/greeter-session"
 user = "_greetd"
+# PAM for the login screen itself: /etc/pam.d/mfruitos-greeter, for the same
+# reason.
+service = "mfruitos-greeter"

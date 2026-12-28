@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 # The version is the package's (debian/changelog); tests/test_system.py
 # checks that they agree.
-project(mfruitos-system VERSION 0.6 LANGUAGES C)
+project(mfruitos-system VERSION 0.7 LANGUAGES C)
 
 include(GNUInstallDirs)
 find_package(PkgConfig REQUIRED)
@@ -49,11 +49,20 @@ add_executable(mfruitos-system src/main.c)
 target_link_libraries(mfruitos-system PRIVATE system)
 target_compile_definitions(mfruitos-system PRIVATE SYSTEM_VERSION="${PROJECT_VERSION}")
 
-install(TARGETS mfruitos-system RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR})
+# The Wi-Fi connection, kept: plain C, with nothing of GLib's.
+add_library(wifi STATIC src/wifi.c src/wifi.h)
+target_include_directories(wifi PUBLIC src)
+target_compile_definitions(wifi PRIVATE _GNU_SOURCE)
+target_compile_options(wifi PUBLIC -Wall -Wextra -Wshadow -Wstrict-prototypes)
+add_executable(mfruitos-wifi-keepalive src/keepalive.c)
+target_link_libraries(mfruitos-wifi-keepalive PRIVATE wifi)
+target_compile_definitions(mfruitos-wifi-keepalive PRIVATE _GNU_SOURCE SYSTEM_VERSION="${PROJECT_VERSION}")
+
+install(TARGETS mfruitos-system mfruitos-wifi-keepalive RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR})
 install(FILES ${INTERFACES} DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/interfaces)
 install(FILES org.mfruitos.System1.service DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/system-services)
 install(FILES org.mfruitos.System1.conf DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/system.d)
-install(FILES mfruitos-system.service DESTINATION lib/systemd/system)
+install(FILES mfruitos-system.service mfruitos-wifi-keepalive.service DESTINATION lib/systemd/system)
 install(FILES org.mfruitos.system1.policy DESTINATION ${CMAKE_INSTALL_DATADIR}/polkit-1/actions)
 install(FILES org.mfruitos.system1.rules org.mfruitos.packages.rules
     DESTINATION ${CMAKE_INSTALL_DATADIR}/polkit-1/rules.d)
@@ -61,9 +70,9 @@ install(FILES org.mfruitos.system1.rules org.mfruitos.packages.rules
 option(BUILD_TESTING "Build the unit tests" ON)
 if(BUILD_TESTING)
     enable_testing()
-    foreach(name raspi settings timezone clock boot firmware restart service)
+    foreach(name raspi settings timezone clock boot firmware restart service wifi)
         add_executable(test-${name} tests/test-${name}.c)
-        target_link_libraries(test-${name} PRIVATE system)
+        target_link_libraries(test-${name} PRIVATE system wifi)
         add_test(NAME ${name} COMMAND test-${name})
         target_compile_definitions(test-${name} PRIVATE SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
             DBUS_DIR="${DBUS_DIR}")

@@ -64,6 +64,8 @@ def test_files_and_dependencies():
                  "/usr/share/dbus-1/system-services/org.mfruitos.System1.service",
                  "/usr/share/dbus-1/system.d/org.mfruitos.System1.conf",
                  "/usr/lib/systemd/system/mfruitos-system.service",
+                 "/usr/libexec/mfruitos-wifi-keepalive",
+                 "/usr/lib/systemd/system/mfruitos-wifi-keepalive.service",
                  "/usr/share/polkit-1/actions/org.mfruitos.system1.policy",
                  "/usr/share/polkit-1/rules.d/org.mfruitos.system1.rules",
                  "/usr/share/polkit-1/rules.d/org.mfruitos.packages.rules"):
@@ -75,6 +77,39 @@ def test_files_and_dependencies():
     assert "python" not in depends
     version = run("dpkg-query", "-W", "-f", "${Version}", "mfruitos-system").stdout.strip()
     assert run("/usr/libexec/mfruitos-system", "--version").stdout.strip() == f"mfruitos-system {version}"
+
+
+def test_the_wifi_connection_is_kept_from_the_installation_on(tmp_path):
+    unit = "mfruitos-wifi-keepalive.service"
+    assert Path(f"/etc/systemd/system/multi-user.target.wants/{unit}").is_symlink()
+    # D-Bus starts the other service: it is not turned on.
+    assert not Path("/etc/systemd/system/multi-user.target.wants/mfruitos-system.service").exists()
+    verified = run("systemd-analyze", "verify", "--man=no", f"/usr/lib/systemd/system/{unit}", check=False)
+    assert verified.returncode == 0 and unit not in verified.stderr, verified.stdout + verified.stderr
+    # What lets it ping without any rights came with it.
+    allowed = [line for path in Path("/usr/lib/sysctl.d").glob("*.conf") for line in path.read_text().splitlines()
+               if "net.ipv4.ping_group_range" in line and not line.startswith("#")]
+    assert allowed == ["-net.ipv4.ping_group_range = 0 2147483647"]
+
+    # As nobody, with the loopback device standing for the Wi-Fi one.
+    (tmp_path / "net" / "lo" / "phy80211").mkdir(parents=True)
+    (tmp_path / "route").write_text("Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\n"
+                                    "lo\t00000000\t0100007F\t0003\t0\t0\t600\t00000000\n")
+    for folder in (tmp_path, *tmp_path.parents[:2]):
+        folder.chmod(0o755)
+
+    def pings():
+        names, values = [line.split() for line in Path("/proc/net/snmp").read_text().splitlines()
+                         if line.startswith("Icmp:")]
+        return int(values[names.index("InEchos")])
+
+    before = pings()
+    result = run("runuser", "-u", "nobody", "--", "env", f"MFRUITOS_WIFI_ROUTES={tmp_path / 'route'}",
+                 f"MFRUITOS_WIFI_DEVICES={tmp_path / 'net'}", "timeout", "2",
+                 "/usr/libexec/mfruitos-wifi-keepalive", "--interval=0.2", check=False)
+    assert result.returncode == 124, result.stderr  # timeout ended it
+    assert result.stderr == "keeping the connection of lo to 127.0.0.1\n"
+    assert 5 <= pings() - before <= 11
 
 
 @pytest.fixture(scope="module")

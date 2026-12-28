@@ -1,0 +1,27 @@
+# One ping to the router every 30 seconds while the computer is on Wi-Fi:
+# some routers forget a computer that has been quiet for a couple of minutes.
+# It runs as nobody in particular and without any capability: Linux lets
+# anyone ping (net.ipv4.ping_group_range, from linux-sysctl-defaults).
+[Unit]
+Description=Keep the Wi-Fi connection
+Documentation=file:///usr/share/doc/mfruitos-system/README.md
+
+[Service]
+ExecStart=/usr/libexec/mfruitos-wifi-keepalive
+DynamicUser=yes
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_INET
+SocketBindDeny=any
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+MemoryDenyWriteExecute=yes
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+# It need not wake the processor for itself alone.
+TimerSlackNSec=1s
+
+[Install]
+WantedBy=multi-user.target

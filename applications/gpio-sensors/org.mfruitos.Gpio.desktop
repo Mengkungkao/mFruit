@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=GPIO & Sensors
+GenericName=GPIO and I2C Tool
+Comment=Use the pins and I2C sensors, and get the Python program for it
+Exec=mfruit-gpio
+Icon=org.mfruitos.Gpio
+Terminal=false
+StartupNotify=true
+Categories=Development;Electronics;
+Keywords=gpio;pins;header;led;blink;pwm;button;i2c;sensor;temperature;bme280;python;gpiozero;electronics;

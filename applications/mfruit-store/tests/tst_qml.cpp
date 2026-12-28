@@ -49,6 +49,11 @@ public:
     }
     // For Stores made from now on.
     Q_INVOKABLE void setDiscover(bool there) { TestCatalogue::setDiscover(there); }
+    // VLC's icon, which setCatalogue(true, true) makes.
+    Q_INVOKABLE QUrl icon() const
+    {
+        return FileIcons::url(TestCatalogue::path() + QStringLiteral("/catalogue/icons/test-main/64x64/vlc_vlc.png"));
+    }
     Q_INVOKABLE void setLook(bool dark, const QString &accent)
     {
         m_look.setDark(dark);

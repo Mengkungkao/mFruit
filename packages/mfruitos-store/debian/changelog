@@ -19,6 +19,8 @@ mfruitos-store (0.6) trixie; urgency=medium
   * Typing in the search field no longer makes every row on the screen again,
     and a row takes less than half the time to make. On a Raspberry Pi 4 the
     first letter took 0.7 seconds, and takes 0.2.
+  * It opens at the size of the screen. The window came up small first, and
+    its page then showed in a corner of the screen for a moment.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 00:36:16 +1100
 

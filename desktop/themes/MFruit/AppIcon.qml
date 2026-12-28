@@ -2,7 +2,8 @@
 // and a white glyph, the app's name under it and, when there is something
 // new, a badge. An app with neither a picture nor a glyph shows the first
 // letter of its name, white on a colour that comes from the name, so each
-// such app keeps its own.
+// such app keeps its own. While its picture is being read an app has a plain
+// tile: a letter that turns into a picture would flicker.
 //
 //     AppIcon { source: "file:///usr/share/icons/hicolor/256x256/apps/thonny.png"; label: "Thonny" }
 //     AppIcon { glyph: "bell"; color: Theme.color.red; label: "Alerts"; badge: 3 }
@@ -34,7 +35,10 @@ Item {
     property int badge: 0
     readonly property bool pressed: tap.pressed
     readonly property bool showsPicture: source.toString() !== "" && picture.status === Image.Ready
-    readonly property bool showsLetter: !showsPicture && glyph === "" && letter !== ""
+    // The picture is on its way.
+    readonly property bool awaitsPicture: source.toString() !== "" && picture.status !== Image.Ready
+                                          && picture.status !== Image.Error
+    readonly property bool showsLetter: !showsPicture && !awaitsPicture && glyph === "" && letter !== ""
     readonly property string letter: name.trim().length > 0 ? name.trim().charAt(0).toLocaleUpperCase() : ""
     // The colour for the letter's background: one of eight hues, the same
     // for the same name.
@@ -85,6 +89,8 @@ Item {
         Squircle {
             id: shape
 
+            readonly property bool plain: root.awaitsPicture && root.glyph === ""
+
             anchors.fill: parent
             color: root.color
             gradient: root.showsPicture ? null : fade
@@ -99,11 +105,13 @@ Item {
                 y2: root.size
                 GradientStop {
                     position: 0
-                    color: root.showsLetter ? Qt.lighter(root.nameColor, 1.08) : root.color
+                    color: shape.plain ? Theme.color.tertiaryFill
+                                       : root.showsLetter ? Qt.lighter(root.nameColor, 1.08) : root.color
                 }
                 GradientStop {
                     position: 1
-                    color: root.showsLetter ? Qt.darker(root.nameColor, 1.08) : root.gradientColor
+                    color: shape.plain ? Theme.color.tertiaryFill
+                                       : root.showsLetter ? Qt.darker(root.nameColor, 1.08) : root.gradientColor
                 }
             }
         }

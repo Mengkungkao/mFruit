@@ -97,6 +97,12 @@ it restores them, and they can be moved and resized. Windows
 with a parent or a fixed size (dialogs) keep their size, and so does
 Settings, which opens as a window at a size for the screen.
 
+The rule comes once the window is there: an app shows at its own size for a
+moment, and then again at the screen's. mFruit Store asks to be maximised
+before that (`showMaximized()`), which labwc grants with the first size it
+gives the window. labwc 0.20.2 then has no size to restore it to, so mFruit
+Store has a rule with that size.
+
 ## Keys
 
 labwc's own keys (Alt+F4, Super+arrows and the rest) stay, and the session

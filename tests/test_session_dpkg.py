@@ -3294,6 +3294,56 @@ def test_store_updates_page(session, status, package_kit):
         note.unlink(missing_ok=True)
 
 
+def window_pictures(log):
+    """The sizes of the pictures that a program's window showed, one after the
+    other and each once, as (width, height); from a log with WAYLAND_DEBUG."""
+    window = re.search(r"\.get_xdg_surface\(new id xdg_surface#\d+, (wl_surface#\d+)\)", log)
+    assert window, log[-4000:]
+    sizes, shown = {}, []
+    for line in log.splitlines():
+        # In shared memory, after the offset there; or the graphics chip's.
+        made = re.search(r"\.create_buffer\(new id (wl_buffer#\d+), \d+, (\d+), (\d+), ", line) \
+            or re.search(r"\.create_immed\(new id (wl_buffer#\d+), (\d+), (\d+), ", line)
+        if made:
+            sizes[made[1]] = (int(made[2]), int(made[3]))
+        attached = re.search(rf"{window[1]}\.attach\((wl_buffer#\d+), ", line)
+        if attached and shown[-1:] != [sizes[attached[1]]]:
+            shown.append(sizes[attached[1]])
+    return shown
+
+
+def test_store_opens_at_its_size(session, status):
+    """labwc makes an app fill the screen once its window is there. mFruit
+    Store asks for that itself, before: its window does not come up small
+    first, with a page that is laid out twice. Restored, it has the size in
+    its Main.qml."""
+    entry, runtime, display = session
+    log_path = OUT / "store-opens.log"
+    with open(log_path, "w") as log:
+        process = as_user(entry, runtime, ["mfruit-store"],
+                          {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "1", "QT_QPA_PLATFORM": "wayland",
+                           "QT_QUICK_BACKEND": "software", "QT_LOGGING_RULES": "mfruit.store.debug=true",
+                           **session_bus_environment(runtime), **status.environment()}, log)
+        try:
+            text = lambda: log_path.read_text(errors="replace")  # noqa: E731
+            assert wait_for(lambda: "mfruit.store: catalogue:" in text() and ".attach(wl_buffer" in text(), 60), \
+                text()[-4000:]
+            time.sleep(2)
+            width, _, _ = grim(runtime, display, OUT / "store-opens.png")
+            shown = window_pictures(text())
+            assert len(shown) == 1, shown
+            assert shown[0][0] == width, shown
+            # labwc's key for the title bar's middle button.
+            press_after_pointer(session, "-M", "logo", "-k", "a", "-m", "logo")
+            assert wait_for(lambda: len(window_pictures(text())) > 1, 10), text()[-4000:]
+            time.sleep(1)
+            grim(runtime, display, OUT / "store-restored.png")
+            assert window_pictures(text()) == [*shown, (1100, 760)]
+            assert process.poll() is None, text()[-4000:]
+        finally:
+            stop(process)
+
+
 def test_shell_comes_back_with_the_screen(session, shell, app):
     """The screen goes and comes back, as when its cable is pulled out and
     pushed in again: labwc's output turned off and on with wlr-randr. The

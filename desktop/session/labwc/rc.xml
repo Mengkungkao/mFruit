@@ -109,6 +109,19 @@
       </action>
     </windowRule>
     <!--
+      mFruit Store asks to be maximised before its window shows, so that it
+      does not come up small first. labwc then knows no other size for it, and
+      0.20.2 gives such a window almost the whole screen when it is restored
+      ("cannot set size 0x0" in its log). This is the size in its Main.qml;
+      the window sees only the last action.
+    -->
+    <windowRule identifier="org.mfruitos.Store">
+      <action name="UnMaximize" />
+      <action name="ResizeTo" width="1100" height="760" />
+      <action name="AutoPlace" policy="center" />
+      <action name="Maximize" />
+    </windowRule>
+    <!--
       An X11 app that names no window type is not "normal" to labwc: the
       terminals (Zutty is Command and has Processing in it; xterm's wrappers
       in Debian are UXTerm and the like) and Thonny. By their window class,

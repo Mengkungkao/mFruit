@@ -40,7 +40,7 @@ def test_tests_run_in_the_build():
     programs = re.findall(r"add_test\(NAME \w+ COMMAND (tst_\w+)\)", CMAKE)
     assert sorted(programs) == sorted(p.stem for p in (STORE / "tests").glob("tst_*.cpp"))
     assert {p.name for p in (STORE / "tests" / "qml").glob("tst_*.qml")} == {
-        "tst_buttons.qml", "tst_list.qml", "tst_layout.qml", "tst_apppage.qml", "tst_updates.qml",
+        "tst_buttons.qml", "tst_list.qml", "tst_layout.qml", "tst_apppage.qml", "tst_updates.qml", "tst_icon.qml",
         "tst_discover.qml"}
     # They have buses, a catalogue and a dpkg file of their own.
     for path in (STORE / "tests").glob("tst_*.cpp"):

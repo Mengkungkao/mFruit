@@ -3,6 +3,8 @@
 #include "installedpackages.h"
 #include "testcatalogue.h"
 
+#include <QDir>
+#include <QFile>
 #include <QLocale>
 #include <QScopeGuard>
 #include <QSignalSpy>
@@ -69,6 +71,79 @@ private Q_SLOTS:
             names << one.name;
         QCOMPARE(names.value(2), u"\u00C9clair Caf\u00E9"_s);
         QCOMPARE(names.last(), u"Zither"_s);
+    }
+
+    // The list that was made is kept, and read again while the catalogue is
+    // the one it was made from.
+    void keepsTheList()
+    {
+        const QList<StoreApp> made = AppCatalogue::read();
+        QVERIFY(!AppCatalogue::wasKept());
+        const QList<StoreApp> kept = AppCatalogue::read();
+        QVERIFY(AppCatalogue::wasKept());
+        QCOMPARE(kept.size(), made.size());
+        for (qsizetype i = 0; i < made.size(); ++i)
+            QVERIFY2(kept.at(i) == made.at(i), qPrintable(made.at(i).id));
+    }
+
+    void makesItAnewForAnotherCatalogue()
+    {
+        AppCatalogue::read();
+        // libappstream's own copy would hide that the file is another.
+        QFile file(TestCatalogue::path() + u"/catalogue/yaml/test.yml"_s);
+        QVERIFY(file.setPermissions(QFile::ReadOwner | QFile::WriteOwner));
+        QVERIFY(file.open(QIODevice::Append));
+        file.write("---\nType: desktop-application\nID: org.example.New\nPackage: new\nName:\n  C: New App\n"
+                   "Summary:\n  C: It came later\n");
+        file.close();
+        QDir(TestCatalogue::path() + u"/cache/appstream"_s).removeRecursively();
+        const QList<StoreApp> apps = AppCatalogue::read();
+        QVERIFY(!AppCatalogue::wasKept());
+        QCOMPARE(app(apps, u"org.example.New"_s).name, u"New App"_s);
+    }
+
+    void makesItAnewForOtherIcons()
+    {
+        AppCatalogue::read();
+        QDir(TestCatalogue::path() + u"/catalogue/icons/test-main"_s).removeRecursively();
+        QCOMPARE(app(AppCatalogue::read(), u"org.videolan.vlc"_s).iconFile, QString());
+        QVERIFY(!AppCatalogue::wasKept());
+    }
+
+    void makesItAnewForAnotherLanguage()
+    {
+        AppCatalogue::read();
+        qputenv("LANGUAGE", "de");
+        const auto restore = qScopeGuard([] { qunsetenv("LANGUAGE"); });
+        AppCatalogue::read();
+        QVERIFY(!AppCatalogue::wasKept());
+    }
+
+    // As a power cut can leave it.
+    void makesItAnewWhenTheFileIsBroken_data()
+    {
+        QTest::addColumn<int>("left");
+        QTest::newRow("empty") << 0;
+        QTest::newRow("half") << 50;
+        QTest::newRow("nearly all") << 99;
+    }
+    void makesItAnewWhenTheFileIsBroken()
+    {
+        QFETCH(int, left);
+        const qsizetype count = AppCatalogue::read().size();
+        QFile file(AppCatalogue::keptFile());
+        QVERIFY(file.size() > 0);
+        QVERIFY(file.resize(file.size() * left / 100));
+        QCOMPARE(AppCatalogue::read().size(), count);
+        QVERIFY(!AppCatalogue::wasKept());
+    }
+
+    // Nothing is not worth keeping: the lists may come any moment.
+    void keepsNoEmptyList()
+    {
+        TestCatalogue::setEmpty(true);
+        QVERIFY(AppCatalogue::read().isEmpty());
+        QVERIFY(!QFile::exists(AppCatalogue::keptFile()));
     }
 
     void withoutIcons()

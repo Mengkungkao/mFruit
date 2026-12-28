@@ -30,12 +30,16 @@ struct StoreApp
     QStringList keywordWords;
     QStringList summaryWords;
     void index();
+
+    bool operator==(const StoreApp &other) const = default;
 };
 
 namespace AppCatalogue {
 
-// By name; empty when there is no catalogue. It takes a while, longest after
-// apt got new lists: not for the main thread. Any thread will do.
+// By name; empty when there is no catalogue. Making the list takes a second
+// on a Pi, and longer after apt got new lists, so it is kept in the person's
+// cache and read from there while the catalogue, its icons and the language
+// are the same. Not for the main thread; one thread at a time.
 QList<StoreApp> read();
 // Whether the archives' icons are there too, which apt gets when
 // apt-config-icons is installed.
@@ -44,6 +48,11 @@ bool hasIcons();
 // A description without its markup: paragraphs with an empty line between
 // them, and a bullet before each item of a list.
 QString text(const QString &markup);
+
+// For tests: whether the last read() took the list that was kept, and where
+// that is.
+bool wasKept();
+QString keptFile();
 
 // For tests: reads this folder's yaml/ and icons/, and not the system's.
 void setFolder(const QString &folder);

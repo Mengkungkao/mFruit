@@ -59,7 +59,7 @@ app's page says so.
 |---|---|
 | `src/main.cpp` | The program: the command line, the one window, going on while it works |
 | `src/store.*` | `Store`: the apps and their packages, getting the lists, opening an app through `mfruitos-core` |
-| `src/appcatalogue.*` | The catalogue, read with libappstream |
+| `src/appcatalogue.*` | The catalogue, read with libappstream; the list made from it is kept in `~/.cache/mfruit-store/catalogue` while the catalogue is the same |
 | `src/applist.*` | `AppList`, a list model: those installed first, and the search |
 | `src/installedpackages.*` | Which packages are installed, from dpkg's own file, which is read again when it changes. PackageKit would answer only once a running installation is done |
 | `src/softwarepackage.*` | `SoftwarePackage`: one package, what installing, updating or removing it does, and doing it |

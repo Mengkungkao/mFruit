@@ -32,5 +32,6 @@ greetd.service.d/mfruitos-greeter.conf         sandbox  greetd logs people in, a
 plymouth-quit.service.d/mfruitos-greeter.conf  sandbox  plymouth-quit tells the boot splash to go, as root; the command keeps its last picture
 
 # Code that uses the network and listens on nothing. The check cannot tell
-# sending from listening.
-platform/system/src/wifi.c  network  sends one ping to the router on Wi-Fi every 30 seconds and never listens; its service has SocketBindDeny=any and no rights
+# sending from listening, so tests/test_security_rules.py also fails when one
+# of these files calls bind, listen or accept.
+platform/system/src/wifi.c  network  sends one ping to the router on Wi-Fi every 30 seconds and never listens; its service has SocketBindDeny=any and no rights (the owner's OK: 2026-12-28)

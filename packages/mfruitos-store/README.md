@@ -1,7 +1,7 @@
 # mfruitos-store
 
-The mFruit OS Store. Its code is in
-[applications/store](../../applications/store/README.md); `store/` here is a
+mFruit Store. Its code is in
+[applications/mfruit-store](../../applications/mfruit-store/README.md); `mfruit-store/` here is a
 link to it, `common/` a link to what it shares with Settings and the shell,
 and `MFruit/` a link to the MFruit module, which the build's `qmllint` and QML
 tests need (the package does not install it: `mfruitos-theme` does).
@@ -37,10 +37,10 @@ driven with the keyboard and the mouse, off screen (so the build needs
 ## Tests
 
 - The build's tests, above (`ctest`).
-- `tests/test_store.py`: the files the build installs and lints, the desktop
+- `tests/test_mfruit_store.py`: the files the build installs and lints, the desktop
   file, what the package needs.
 - `tests/session/run.sh` (CI): installed on Raspberry Pi OS Lite and run in
   the mFruit OS session in labwc, where it installs and removes VLC with the
   real PackageKit and apt, and waits while something else has apt's lock
   (`tests/test_session_dpkg.py`).
-- `tests/device/store.sh`: on a Pi, with you at the screen.
+- `tests/device/mfruit-store.sh`: on a Pi, with you at the screen.

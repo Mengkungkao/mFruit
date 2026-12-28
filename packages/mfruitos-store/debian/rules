@@ -1,9 +1,9 @@
 #!/usr/bin/make -f
 
 %:
-	dh $@ --buildsystem=cmake --sourcedirectory=store
+	dh $@ --buildsystem=cmake --sourcedirectory=mfruit-store
 
-# common/ is a link to desktop/common, what the Store shares with Settings
+# common/ is a link to desktop/common, what mFruit Store shares with Settings
 # and the shell; MFruit/ to the MFruit module, which it imports: with it, the
 # build's tests lint every QML file, failing on any warning, and drive the
 # window off screen.

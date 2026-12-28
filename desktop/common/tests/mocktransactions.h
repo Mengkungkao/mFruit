@@ -2,7 +2,7 @@
 // of the test's own (DBUS_SYSTEM_BUS_ADDRESS), in this process. It makes
 // transactions, answers for their properties, says what a test wants said
 // and ends them. What the methods do is its heirs': MockPackageKit in
-// Settings' tests, MockPackages in the Store's.
+// Settings' tests, MockPackages in mFruit Store's.
 #pragma once
 
 #include <QDBusConnection>

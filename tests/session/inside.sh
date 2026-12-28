@@ -34,7 +34,7 @@ apt-get install -y -q --no-install-recommends /tmp/debs/*.deb
 # it to run in (Zutty, which the image has, wants a GPU); Tk for Python, for a
 # window like Thonny's; PackageKit, which Settings recommends, for its
 # Software Update page. The lists have no catalogue of apps, as appstream came
-# after them: the Store has to get it.
+# after them: mFruit Store has to get it.
 apt-get install -y -q --no-install-recommends python3-pytest grim fontconfig \
 	libglib2.0-bin python3-gi gir1.2-gtk-3.0 python3-dbusmock python3-dbus dbus-daemon \
 	pulseaudio pulseaudio-utils wtype wlrctl libnotify-bin wlr-randr htop xterm \

@@ -1,4 +1,4 @@
-// Only one window of an app, for Settings and the Store: the first has the
+// Only one window of an app, for Settings and mFruit Store: the first has the
 // app's name on the session bus, such as org.mfruitos.Settings, with the
 // interface of the same name at /org/mfruitos/Settings:
 //

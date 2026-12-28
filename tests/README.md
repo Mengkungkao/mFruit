@@ -164,17 +164,17 @@ and change the Wi-Fi country and put it back; it checks each change with
 `nmcli` and `busctl` on the Pi. If its SSH session runs over Wi-Fi it says
 so, and waits for the Pi to come back after a change that cuts it.
 
-`test_store.py` checks what holds the Store (`applications/store`) together:
-every file built and linted, the desktop file named for the window's app ID,
-signed packages only and nothing cleared out, no programs run and no lock
+`test_mfruit_store.py` checks what holds mFruit Store (`applications/mfruit-store`)
+together: every file built and linted, the desktop file named for the window's
+app ID, signed packages only and nothing cleared out, no programs run and no lock
 touched, and what its package brings. The app's own tests in C++ and QML run
 in its package build: the catalogue and the search; installing, updating,
 removing and waiting against a stand-in for PackageKit; the program, closed
 and started again while it installs; and the window with the keyboard and the
 mouse, off screen.
 
-`device/store.sh <user>@<address> [<.deb> ...]` starts the Store on a Pi's
-screen and asks you to install VLC while something else has apt's lock, to
+`device/mfruit-store.sh <user>@<address> [<.deb> ...]` starts mFruit Store on
+a Pi's screen and asks you to install VLC while something else has apt's lock, to
 open it and to remove it; it reads from the journal and from dpkg what
 happened. VLC must not be installed before.
 
@@ -187,7 +187,7 @@ in labwc on wlroots' headless backend, with the shell a layer-shell surface
 on the background layer and a new app's window maximised under the mFruit
 title bar; GTK and Qt apps with the mFruit accent; Settings, searched with
 the keyboard, a page slid in and out, and its Wi-Fi page turning the
-stand-in NetworkManager's Wi-Fi off and on; the Store, which installs VLC
+stand-in NetworkManager's Wi-Fi off and on; mFruit Store, which installs VLC
 with the real PackageKit from the archives the image uses, waits while the
 test has apt's lock, opens it and removes it; the password prompt, for which
 polkit is a stand-in (`fakepolkit.py`), as a container has no login session,

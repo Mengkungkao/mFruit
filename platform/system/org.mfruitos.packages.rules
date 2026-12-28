@@ -1,5 +1,5 @@
 // An administrator (a member of the group sudo) logged in at the screen
-// installs, updates and removes packages in the Store and in Settings'
+// installs, updates and removes packages in mFruit Store and in Settings'
 // Software Update without typing a password, as org.mfruitos.system1.rules
 // lets them change the computer's settings. Anyone else, and an administrator
 // logged in from elsewhere (over SSH), is asked for an administrator's

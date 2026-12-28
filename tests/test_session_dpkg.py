@@ -3026,7 +3026,7 @@ def test_settings_software_update_page(session, status, package_kit):
         note.unlink(missing_ok=True)
 
 
-# The Store --------------------------------------------------------------------------
+# mFruit Store -----------------------------------------------------------------------
 
 def test_store_files():
     files = files_of("mfruitos-store")
@@ -3052,10 +3052,10 @@ def apt_lock():
 
 
 def test_store_installs_opens_and_removes_vlc(session, shell, status, system_service):
-    """The done-when of the App Store prompt's first task, with the keyboard,
-    against the real PackageKit and apt and the archives the image uses: the
-    Store gets the catalogue, which came with no lists so far, and finds VLC;
-    waits while something else has apt's lock, for longer than PackageKit
+    """The done-when of the mFruit Store prompt's first task, with the keyboard,
+    against the real PackageKit and apt and the archives the image uses:
+    mFruit Store gets the catalogue, which came with no lists so far, and finds
+    VLC; waits while something else has apt's lock, for longer than PackageKit
     does, and then installs it by itself; starts it; and removes it, once
     asked, leaving what came along."""
     entry, runtime, display = session
@@ -3101,7 +3101,7 @@ def test_store_installs_opens_and_removes_vlc(session, shell, status, system_ser
             picture("vlc")
 
             # Something else has the lock, for longer than the ten seconds
-            # PackageKit waits: the Store says so, and goes on waiting.
+            # PackageKit waits: mFruit Store says so, and goes on waiting.
             with apt_lock():
                 press(session, "-k", "Return")
                 wait_for_line(r'"InstallPackages" waits for another installation', 30)
@@ -3145,7 +3145,7 @@ def test_store_installs_opens_and_removes_vlc(session, shell, status, system_ser
             click_at(session, sum(x for x, _ in red) // len(red), sum(y for _, y in red) // len(red))
             wait_for_line(r"package: vlc \S*Available version", 180, start)
             assert package_state("vlc") != "installed"
-            # What came along stays: the Store clears nothing out.
+            # What came along stays: mFruit Store clears nothing out.
             assert package_state("vlc-bin") == "installed"
             assert run("dpkg", "--audit").stdout == ""
             picture("removed")

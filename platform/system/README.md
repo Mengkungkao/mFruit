@@ -213,7 +213,7 @@ run time, and polkit, raspi-config, timedated and logind on the system bus.
 | `mfruitos-system.service` | The systemd unit: `Type=dbus`, `RuntimeDirectory=mfruitos-system` |
 | `mfruitos-wifi-keepalive.service` | The keep-alive's systemd unit, without any rights |
 | `org.mfruitos.system1.policy`, `org.mfruitos.system1.rules` | polkit's actions and rule |
-| `org.mfruitos.packages.rules` | polkit's rule for PackageKit: an administrator at the screen installs, updates and removes signed packages, in the Store and in Settings' Software Update, without a password |
+| `org.mfruitos.packages.rules` | polkit's rule for PackageKit: an administrator at the screen installs, updates and removes signed packages, in mFruit Store and in Settings' Software Update, without a password |
 
 Build it and run its unit tests with CMake (it needs `libglib2.0-dev`):
 

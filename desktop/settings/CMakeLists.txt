@@ -30,7 +30,7 @@ set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
 # tests.
 set(MFRUITOS_QML_IMPORT_PATH "" CACHE PATH "Directory that holds the MFruit QML module, for qmllint and tests")
 
-# What Settings shares with the shell and the Store (desktop/common).
+# What Settings shares with the shell and mFruit Store (desktop/common).
 set(common_dir "${CMAKE_CURRENT_SOURCE_DIR}/../common")
 
 set(settings_sources
@@ -165,7 +165,7 @@ option(BUILD_TESTING "Build the tests" ON)
 if(BUILD_TESTING)
     find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
     enable_testing()
-    # What the tests share with the Store's.
+    # What the tests share with mFruit Store's.
     include_directories("${common_dir}/tests")
     # The catalog, search and the navigator, in C++.
     qt_add_executable(tst_settings tests/tst_settings.cpp)

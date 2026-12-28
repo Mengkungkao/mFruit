@@ -1,5 +1,5 @@
 // What PackageKit's numbers and package names mean (pk-enum.h of PackageKit
-// 1.3), for Settings' Software Update and the Store. No D-Bus here.
+// 1.3), for Settings' Software Update and mFruit Store. No D-Bus here.
 #pragma once
 
 #include <QString>

@@ -9,7 +9,7 @@ import sensors
 
 def output(gpio, on):
     return f"led_gpio{gpio}.py", f"""\
-# Turn {"on" if on else "off"} an LED on GPIO{gpio}. Stopping the program lets go of the pin.
+# Turn {"on" if on else "off"} an LED on GPIO{gpio}.{" It can stay on after you stop the program." if on else ""}
 from gpiozero import LED
 from signal import pause
 

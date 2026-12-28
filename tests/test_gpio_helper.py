@@ -153,6 +153,15 @@ def check(condition):
     assert condition
 
 
+def test_led_program_does_not_promise_that_the_led_goes_off():
+    """Thonny's Stop button kills the program, and Raspberry Pi OS's kernel
+    then leaves the pin as it was (persist_gpio_outputs)."""
+    _, on = programs.output(17, True)
+    assert on.startswith("# Turn on an LED on GPIO17. It can stay on after you stop the program.\n")
+    _, off = programs.output(17, False)
+    assert off.startswith("# Turn off an LED on GPIO17.\n")
+
+
 def test_blink_program(factory, monkeypatch):
     file, text = programs.blink(17, 0.05, 0.05)
     assert file == "blink_gpio17.py" and "led.blink(on_time=0.05, off_time=0.05)" in text

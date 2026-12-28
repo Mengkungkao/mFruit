@@ -3203,10 +3203,7 @@ def test_gpio_blinks_a_pin_and_writes_the_program(session, shell):
     log = open(log_path, "w")
     service = as_user(entry, runtime, ["/usr/libexec/mfruitos-hardware"],
                       {"MFRUITOS_HARDWARE_ROOT": str(folder), **session_bus_environment(runtime)}, log)
-    process = as_user(entry, runtime, ["mfruit-gpio"],
-                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
-                       "QT_LOGGING_RULES": "mfruit.gpio.debug=true", "GPIOZERO_PIN_FACTORY": "mock",
-                       "MFRUIT_GPIO_TOOLS": str(folder), **session_bus_environment(runtime)}, log)
+    process = None
 
     def text():
         return log_path.read_text(errors="replace")
@@ -3218,9 +3215,21 @@ def test_gpio_blinks_a_pin_and_writes_the_program(session, shell):
         time.sleep(1.5)
         return grim(runtime, display, OUT / f"gpio-{name}.png")
 
+    def board_is_there():
+        return as_person(entry, runtime, display, "busctl", "--user", "call", "org.freedesktop.DBus",
+                         "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", "s",
+                         "org.mfruitos.Hardware1").stdout.strip() == "b true"
+
     helper = ("pgrep", "-u", PERSON, "-f", "mfruit-gpio/helper.py")
     mark = len(shell_log.read_text(errors="replace"))
     try:
+        # Before the app asks for it: D-Bus would start one that sees the
+        # container, which is no Raspberry Pi.
+        assert wait_for(board_is_there, 10) and service.poll() is None, text()
+        process = as_user(entry, runtime, ["mfruit-gpio"],
+                          {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                           "QT_LOGGING_RULES": "mfruit.gpio.debug=true", "GPIOZERO_PIN_FACTORY": "mock",
+                           "MFRUIT_GPIO_TOOLS": str(folder), **session_bus_environment(runtime)}, log)
         wait_for_line(r'hears \{"event": "ready"\}')
         wait_for_line(r'hears \{"event": "pins"')
         assert run(*helper, check=False).returncode == 0
@@ -3256,7 +3265,8 @@ def test_gpio_blinks_a_pin_and_writes_the_program(session, shell):
         assert process.poll() is None, text()[-4000:]
         assert not re.search(r"qml: |\.qml:\d+|Traceback|look-failed", text()), text()[-4000:]
     finally:
-        stop(process)
+        if process is not None:
+            stop(process)
         stop(service)
         log.close()
     assert wait_for(lambda: run(*helper, check=False).returncode == 1, 10), "the helper is still there"

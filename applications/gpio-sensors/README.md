@@ -38,6 +38,9 @@ mfruit-gpio sensors     # the sensors on I2C
   closes, which it does however the app ends. When it is the helper that is
   killed, the kernel leaves its pins as they were (`persist_gpio_outputs`), so
   the app starts it again and has it switch them off.
+- **A program that Thonny stops leaves its LED as it was**, for the same reason:
+  Thonny's Stop button kills it. In the app the pin is free then, and Output
+  switches it off.
 - **A scan sends nothing to a device but its address.** A sensor is asked for
   readings once the person chooses it, and only after the number of its chip
   was checked, where it has one.

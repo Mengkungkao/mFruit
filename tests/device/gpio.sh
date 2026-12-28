@@ -149,7 +149,7 @@ else
 	say "FAIL: nobody has GPIO17 while the program should run"
 fi
 ask "Does GPIO & Sensors say that another program uses the pin?" "the app shows that the pin is in use"
-wait_for_owner "Stop the program (the red button)."
+wait_for_owner "Stop the program (the red button). The LED may stay on: Thonny ends the program at once."
 
 say "== The sensor"
 wait_for_owner "In GPIO & Sensors choose Sensors, then Scan, and then your sensor."

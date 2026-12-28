@@ -1,0 +1,45 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!--
+  org.mfruitos.Hardware1.Serial: the USB devices with a serial port that are
+  plugged in, such as an ESP32 or an Arduino.
+
+  Service: org.mfruitos.Hardware1 on the session bus (mfruitos-hardware), at
+  the object /org/mfruitos/Hardware1. This file is the interface:
+  mfruitos-hardware is built from it and serves exactly what it says.
+
+  A device is an a{sv}:
+    port          s  its port, to open it by: "/dev/ttyACM0"
+    name          s  a name to show: "ESP32 board"
+    manufacturer  s  what the device says about itself, "" when it does not:
+    product       s  ... "USB JTAG/serial debug unit"
+    serialNumber  s  ... "84:C7:BB:F5:16:34"
+    vendorId      s  its USB IDs, four hexadecimal digits each: "303a"
+    productId     s  ... "1001"
+    link          s  a path that stays the same whatever port it gets, or
+                     "": "/dev/serial/by-id/..."
+    usable        b  whether the person may open the port (the group dialout)
+
+  A device with two serial ports is there twice, once for each. Serial ports
+  that are not USB, such as the one on the header, are not here
+  (GetInterfaces in org.mfruitos.Hardware1.Board has that one).
+
+  The name is that of the USB chip, unless hardware/usb-serial.conf has a
+  better one: many boards have a chip such as a CP210x between their
+  processor and the plug, and the computer sees only that.
+-->
+<node>
+  <interface name="org.mfruitos.Hardware1.Serial">
+    <!-- Every device there is, by port. -->
+    <property name="Devices" type="aa{sv}" access="read"/>
+
+    <!-- One was plugged in, or was there and changed. -->
+    <signal name="DeviceAdded">
+      <arg name="device" type="a{sv}"/>
+    </signal>
+    <!-- The device on this port is gone. -->
+    <signal name="DeviceRemoved">
+      <arg name="port" type="s"/>
+    </signal>
+  </interface>
+</node>

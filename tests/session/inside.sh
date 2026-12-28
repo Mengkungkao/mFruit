@@ -22,7 +22,7 @@ for package in mfruitos-theme mfruitos-desktop-theme mfruitos-shell mfruitos-ses
 done
 # With it mFruit Store fetches Pi-Apps from the internet, which is not ours to
 # test here.
-rm -f /tmp/debs/mfruitos-store-pi-apps_*.deb
+rm -f /tmp/debs/mfruitos-store-pi-apps*.deb
 chmod -R a+rX /tmp/debs
 
 apt-get update -q

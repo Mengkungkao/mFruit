@@ -118,7 +118,7 @@ target_link_libraries(mfruit-store-password PRIVATE mfruitstorepassword mfruitst
 install(TARGETS mfruit-store-password RUNTIME DESTINATION "${plugin_dir}")
 install(PROGRAMS pi-apps/pi-apps pi-apps/ask DESTINATION "${plugin_dir}")
 install(PROGRAMS pi-apps/bin/sudo DESTINATION "${plugin_dir}/bin")
-install(FILES pi-apps/hidden DESTINATION "${plugin_dir}")
+install(FILES pi-apps/hidden DESTINATION "${CMAKE_INSTALL_DATADIR}/mfruitos-store-pi-apps")
 
 install(TARGETS mfruit-store RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(FILES org.mfruitos.Store.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")

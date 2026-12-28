@@ -14,8 +14,9 @@ tests need (the package does not install it: `mfruitos-theme` does).
 | `/usr/share/man/man1/mfruit-store.1.gz` | Its manual page |
 
 A second package, `mfruitos-store-pi-apps`, is the plugin for the apps of
-Pi-Apps, in `/usr/libexec/mfruitos-store-pi-apps`: a script, the window that
-asks for the password, and the list of apps that are not shown. It depends on
+Pi-Apps: a script and the window that asks for the password, in
+`/usr/libexec/mfruitos-store-pi-apps`, and the list of apps that are not shown,
+in `/usr/share/mfruitos-store-pi-apps`. It depends on
 what Pi-Apps' scripts use. Removing it leaves the apps installed with it, and
 each person's copy of Pi-Apps in `~/.local/share/mfruit-store`.
 

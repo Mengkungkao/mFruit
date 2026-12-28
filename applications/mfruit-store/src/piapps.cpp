@@ -15,6 +15,7 @@ using namespace Qt::StringLiterals;
 
 namespace {
 QString pluginFolder = u"/usr/libexec/mfruitos-store-pi-apps"_s;
+QString hiddenFile = u"/usr/share/mfruitos-store-pi-apps/hidden"_s;
 QString ownData;
 bool isOffered = true;
 
@@ -38,7 +39,7 @@ QSet<QString> hidden()
 {
     QSet<QString> names;
     // <name>|<why>, the plugin's own.
-    for (const QString &line : linesOf(pluginFolder + u"/hidden"_s)) {
+    for (const QString &line : linesOf(hiddenFile)) {
         if (!line.startsWith(u'#'))
             names << line.section(u'|', 0, 0);
     }
@@ -182,6 +183,7 @@ QString desktopId(const QString &name)
 void setFolders(const QString &plugin, const QString &data)
 {
     pluginFolder = plugin;
+    hiddenFile = plugin + u"/hidden"_s;
     ownData = data;
 }
 

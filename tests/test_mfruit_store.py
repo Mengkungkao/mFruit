@@ -130,9 +130,13 @@ def test_package_builds_the_store_with_cmake():
 def test_the_plugin_is_a_package_of_its_own():
     plugin = CONTROL.split("\n\nPackage: mfruitos-store-pi-apps\n")[1]
     assert "mfruitos-store (= ${binary:Version})" in plugin
-    for need in ("git", "sudo", "yad", "bsdutils"):
+    for need in ("git", "sudo", "yad"):
         assert re.search(rf"\b{need},$", plugin, re.M), need
-    assert (PACKAGE / "debian/mfruitos-store-pi-apps.install").read_text() == "usr/libexec/mfruitos-store-pi-apps\n"
+    assert (PACKAGE / "debian/mfruitos-store-pi-apps.install").read_text().split() == [
+        "usr/libexec/mfruitos-store-pi-apps", "usr/share/mfruitos-store-pi-apps"]
+    # Where mFruit Store looks for them.
+    for path in ("/usr/libexec/mfruitos-store-pi-apps", "/usr/share/mfruitos-store-pi-apps/hidden"):
+        assert f'u"{path}"_s' in (STORE / "src/piapps.cpp").read_text(), path
     assert "libexec" not in (PACKAGE / "debian/mfruitos-store.install").read_text()
     # Nobody gets it unasked, and the store's own package does not name it.
     assert "pi-apps" not in CONTROL.split("\n\nPackage: mfruitos-store-pi-apps\n")[0]

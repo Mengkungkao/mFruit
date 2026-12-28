@@ -41,6 +41,11 @@ public:
         SummaryRole,
         IconRole,
         InstalledRole,
+        UpdateRole,      // there is a newer version
+        OpensRole,       // it can be opened, once it is installed
+        ActivityRole,    // Software::Activity: what is being done to it
+        ProgressRole,    // of that, from 0 to 1, or -1
+        CancellableRole, // whether that can be
         OriginRole, // "pi-apps", or "" for Debian's
     };
     Q_ENUM(Role)
@@ -52,6 +57,18 @@ public:
     // The names of the packages that are installed. The rows of apps that
     // came or went move.
     void setInstalled(const QSet<QString> &packages);
+
+    // The packages with a newer version.
+    void setUpdates(const QSet<QString> &packages);
+    // What is being done to a package.
+    struct Doing
+    {
+        int activity = 0;
+        double progress = -1;
+        bool cancellable = false;
+        bool operator==(const Doing &other) const = default;
+    };
+    void setDoing(const QString &package, const Doing &doing);
 
     QString query() const { return m_query; }
     void setQuery(const QString &query);
@@ -87,6 +104,8 @@ private:
     void rebuild();
     // Whether the rows are the installed apps.
     bool listsInstalled() const { return !searching() && m_filter == QLatin1StringView("installed"); }
+    // The rows of a package's apps changed.
+    void tell(const QString &package, const QList<int> &roles);
     bool passes(const StoreApp &app) const;
     QUrl icon(const StoreApp &app) const;
     int indexOf(const QString &id) const;
@@ -94,6 +113,8 @@ private:
     QList<StoreApp> m_apps;
     QHash<QString, int> m_byId;
     QSet<QString> m_installed;
+    QSet<QString> m_updates;
+    QHash<QString, Doing> m_doing;
     QString m_query;
     QString m_filter;
     // Whether the icon theme has an app's icon: looking takes a while.

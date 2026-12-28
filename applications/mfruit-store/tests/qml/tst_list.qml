@@ -85,12 +85,11 @@ Item {
             tryCompare(view.listPage.list, "count", 11);
             compare(names()[0], "Amusical");
             verify(!find("message").visible);
-            tryCompare(find("app-org.videolan.vlc"), "note", "Installed");
+            tryCompare(find("app-org.videolan.vlc"), "command", "Open");
+            compare(find("app-org.example.Amusical").command, "Get");
             view.goTo("installed");
             tryVerify(() => names().length === 1 && names()[0] === "VLC");
             tryVerify(() => findChild(view, "app-org.videolan.vlc") !== null);
-            // All of them are: the rows do not say so.
-            compare(find("app-org.videolan.vlc").note, "");
             verify(find("app-org.videolan.vlc").iconSource.toString().endsWith("vlc_vlc.png"));
             // Nothing was missing: PackageKit was not asked.
             compare(mockPackages.calls(), []);
@@ -160,7 +159,7 @@ Item {
             start();
             view.listPage.searchText = "thonny";
             tryVerify(() => findChild(view, "app-org.thonny.Thonny.desktop") !== null);
-            tryCompare(find("app-org.thonny.Thonny.desktop"), "note", "Installed");
+            tryCompare(find("app-org.thonny.Thonny.desktop"), "command", "Open");
         }
 
         function test_mouse() {

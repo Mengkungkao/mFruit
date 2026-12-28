@@ -259,6 +259,9 @@ FocusScope {
             margin: view.margin
             searchHost: view.layout === "wide" ? navigation.searchSlot : null
             onOpened: appId => view.openApp(appId)
+            onGot: appId => view.store.get(appId)
+            onCancelled: appId => view.store.cancel(appId)
+            onLaunched: appId => view.store.open(appId)
             onBackClicked: view.back()
             onSearched: {
                 if (view.appPage !== null)
@@ -276,6 +279,45 @@ FocusScope {
             columns: view.columns
             margin: view.margin
             onOpened: id => view.openCategory(id)
+        }
+    }
+
+    // What was asked for in a list did not work. An app's own page says so
+    // itself.
+    Connections {
+        target: view.store
+
+        function onGetFailed(appId: string, name: string, problem: string) {
+            if (view.appPage !== null && view.appPage.app.id === appId)
+                return;
+            listAlert.appId = appId;
+            listAlert.title = name;
+            listAlert.message = problem;
+            listAlert.open();
+        }
+        function onOpenFailed(message: string) {
+            if (view.appPage !== null)
+                return;
+            listAlert.appId = "";
+            listAlert.title = "Not Opened";
+            listAlert.message = message;
+            listAlert.open();
+        }
+    }
+    Alert {
+        id: listAlert
+        objectName: "listAlert"
+
+        property string appId: ""
+
+        z: 3
+        buttons: appId === "" ? [{ text: "OK", role: "default" }]
+                              : [{ text: "OK", role: "cancel" }, { text: "Show App", role: "default" }]
+        onClicked: index => {
+            if (index === 1)
+                view.openApp(appId);
+            else if (view.appPage === null && !view.showsCategories)
+                Qt.callLater(listPage.restoreFocus);
         }
     }
 

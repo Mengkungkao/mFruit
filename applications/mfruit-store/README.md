@@ -92,6 +92,7 @@ something is installed or removed. mFruit Store never sees it.
 | `qml/StoreView.qml` | Everything in it, laid out by its width: where to go, a list, the app's page over it, the keys |
 | `qml/Navigation.qml`, `qml/NavButton.qml` | The sidebar, the rail or the tabs |
 | `qml/CategoriesPage.qml` | The categories |
+| `qml/AppCell.qml`, `qml/RowButton.qml` | What an app's button in a list does, and the button |
 | `qml/ListPage.qml`, `qml/AppRow.qml` | A list with the search, in columns, and an app in it |
 | `qml/AppPage.qml`, `qml/PillButton.qml` | An app's page, and its buttons |
 | `org.mfruitos.Store.desktop`, `org.mfruitos.Store.svg` | The desktop file and the icon |

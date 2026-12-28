@@ -4,6 +4,8 @@ mfruitos-store (0.6) trixie; urgency=medium
     wide, icons at the side when it is not, and tabs along the bottom when it
     is narrow, with one to four columns of apps.
   * Categories, and a list of the apps that are installed.
+  * Get, Open and Update in the lists, with the progress there. An app of
+    Pi-Apps opens its page first, and so does one that would remove another.
   * Scrolling waits for no icon: they are read and drawn on another thread.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 00:36:16 +1100

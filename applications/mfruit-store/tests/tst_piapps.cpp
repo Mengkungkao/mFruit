@@ -27,6 +27,7 @@ class TestPiAppsSource : public QObject
 private Q_SLOTS:
     void initTestCase()
     {
+        Store::updatesMs = -1;
         TestBus::isolate();
         TestCatalogue::isolate();
     }

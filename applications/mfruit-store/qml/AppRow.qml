@@ -1,4 +1,5 @@
-// An app in one of mFruit Store's lists: its icon, its name and what it is.
+// An app in one of mFruit Store's lists: its icon, its name, what it is,
+// and a button to get, open or update it.
 import QtQuick
 import QtQuick.Templates as T
 import MFruit
@@ -8,10 +9,18 @@ T.AbstractButton {
 
     property string summary: ""
     property url iconSource: ""
-    // Said on the right, such as "Installed".
+    // Under the button, such as "Pi-Apps".
     property string note: ""
+    // What the button does, "Get", "Open" or "Update", or "" for no button;
+    // and what is being done to the app: see RowButton.
+    property string command: ""
+    property bool busy: false
+    property real progress: -1
+    property bool cancellable: false
     // The keyboard is on it.
     property bool current: false
+
+    signal acted()
 
     implicitWidth: 320
     implicitHeight: 80
@@ -77,26 +86,28 @@ T.AbstractButton {
             }
         }
 
-        Row {
+        Column {
             id: trailing
 
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.space.xs
 
+            RowButton {
+                objectName: "rowButton"
+
+                visible: row.command !== "" || row.busy
+                text: row.command
+                busy: row.busy
+                progress: row.progress
+                cancellable: row.cancellable
+                onClicked: row.acted()
+            }
             Label {
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.horizontalCenter: parent.horizontalCenter
                 visible: text !== ""
-                textStyle: Theme.type.footnote
+                textStyle: Theme.type.caption2
                 color: Theme.color.secondaryLabel
                 text: row.note
-            }
-            Glyph {
-                anchors.verticalCenter: parent.verticalCenter
-                name: "chevronRight"
-                size: 16
-                weight: 2.4
-                color: Theme.color.tertiaryLabel
             }
         }
     }

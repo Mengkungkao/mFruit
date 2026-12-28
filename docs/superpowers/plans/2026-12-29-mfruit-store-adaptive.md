@@ -9,7 +9,7 @@ Each task is tested before the next one starts.
 - [x] **2. The adaptive layout**: `StoreView.layout`, `NavButton`, the sidebar,
   the rail and the tabs; the grid; All Apps, Categories, Installed.
   `tests/qml/tst_layout.qml`, `tst_list.qml`.
-- [ ] **3. Buttons in the lists**, with progress. An app of Pi-Apps opens its
+- [x] **3. Buttons in the lists**, with progress. An app of Pi-Apps opens its
   page.
 - [ ] **4. Updates**: apps and system, Update All.
 - [ ] **5. Discover**, from a list in the package.

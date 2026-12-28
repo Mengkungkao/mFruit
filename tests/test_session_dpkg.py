@@ -3194,6 +3194,16 @@ def test_store_installs_opens_and_removes_vlc(session, shell, status, system_ser
             assert run("dpkg", "--audit").stdout == ""
             picture("removed")
 
+            # Again, from the list this time: Space presses the row's button.
+            start = len(text())
+            press(session, "-k", "Escape")
+            time.sleep(1)
+            press(session, "-k", "Down", "-k", "space")
+            wait_for_line(r"gets org\.videolan\.vlc\n", 20, start)
+            wait_for_line(r"package: vlc \S*Installed version", 300, start)
+            assert package_state("vlc") == "installed"
+            picture("list-button")
+
             asked = {json.loads(line)["action"] for line in (system_service / "polkit.jsonl").read_text().splitlines()}
             assert {"org.freedesktop.packagekit.package-install",
                     "org.freedesktop.packagekit.package-remove"} <= asked, asked
@@ -3203,6 +3213,8 @@ def test_store_installs_opens_and_removes_vlc(session, shell, status, system_ser
             run("pkill", "-u", PERSON, "-x", "vlc", check=False)
             stop(process)
             log.close()
+            # As it was, for the tests that follow.
+            run("apt-get", "remove", "-y", "-q", "vlc", check=False)
 
 
 def test_shell_comes_back_with_the_screen(session, shell, app):

@@ -47,7 +47,7 @@ QStringList MockPackages::actions() const
 {
     QStringList actions;
     for (const QString &call : calls()) {
-        if (!call.startsWith(u"Resolve"_s) && !call.startsWith(u"simulate"_s))
+        if (!call.startsWith(u"Resolve"_s) && !call.startsWith(u"simulate"_s) && call != u"GetUpdates"_s)
             actions << call;
     }
     return actions;
@@ -57,6 +57,7 @@ QString MockPackages::called(const QDBusMessage &message, QVariantMap &propertie
 {
     static const QHash<QString, uint> roles{{u"Resolve"_s, 17u},
                                             {u"RefreshCache"_s, 13u},
+                                            {u"GetUpdates"_s, 9u},
                                             {u"InstallPackages"_s, 11u},
                                             {u"UpdatePackages"_s, 22u},
                                             {u"RemovePackages"_s, 14u}};
@@ -64,7 +65,7 @@ QString MockPackages::called(const QDBusMessage &message, QVariantMap &propertie
     if (!roles.contains(member))
         return {};
     properties.insert(u"Role"_s, roles.value(member));
-    if (member == u"RefreshCache"_s)
+    if (member == u"RefreshCache"_s || member == u"GetUpdates"_s)
         return member;
     const qulonglong flags = message.arguments().value(0).toULongLong();
     const QStringList ids = message.arguments().value(1).toStringList();
@@ -101,6 +102,15 @@ void MockPackages::work(const QString &path, const QString &method)
         for (auto it = m_later.cbegin(); it != m_later.cend(); ++it)
             m_archive[it.key()] = it.value();
         m_later.clear();
+        return;
+    }
+    if (method == u"GetUpdates"_s) {
+        const QHash<QString, QString> all = TestCatalogue::installed();
+        for (auto it = all.cbegin(); it != all.cend(); ++it) {
+            const QString there = m_archive.value(it.key());
+            if (!there.isEmpty() && there != it.value())
+                emitPackage(path, {5u, id(it.key(), there), u"summary"_s});
+        }
         return;
     }
     if (method == u"Resolve"_s) {

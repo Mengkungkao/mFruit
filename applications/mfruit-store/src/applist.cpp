@@ -78,6 +78,38 @@ void AppList::setInstalled(const QSet<QString> &packages)
         Q_EMIT countChanged();
 }
 
+void AppList::setUpdates(const QSet<QString> &packages)
+{
+    if (packages == m_updates)
+        return;
+    m_updates = packages;
+    if (!m_rows.isEmpty())
+        Q_EMIT dataChanged(index(0), index(rowCount() - 1), {UpdateRole});
+}
+
+void AppList::setDoing(const QString &package, const Doing &doing)
+{
+    // The ring moves by whole percents.
+    Doing next = doing;
+    if (next.progress >= 0)
+        next.progress = qRound(next.progress * 100) / 100.0;
+    if (next == m_doing.value(package))
+        return;
+    if (next == Doing())
+        m_doing.remove(package);
+    else
+        m_doing[package] = next;
+    tell(package, {ActivityRole, ProgressRole, CancellableRole});
+}
+
+void AppList::tell(const QString &package, const QList<int> &roles)
+{
+    for (int row = 0; row < m_rows.size(); ++row) {
+        if (m_apps.at(m_rows.at(row)).package == package)
+            Q_EMIT dataChanged(index(row), index(row), roles);
+    }
+}
+
 void AppList::setFilter(const QString &filter)
 {
     if (filter == m_filter)
@@ -213,6 +245,17 @@ QVariant AppList::data(const QModelIndex &index, int role) const
         return icon(app);
     case InstalledRole:
         return m_installed.contains(app.package);
+    case UpdateRole:
+        return m_updates.contains(app.package) && m_installed.contains(app.package);
+    case OpensRole:
+        // Pi-Apps says what opens only once the app is there.
+        return !app.desktopId.isEmpty() || !app.origin.isEmpty();
+    case ActivityRole:
+        return m_doing.value(app.package).activity;
+    case ProgressRole:
+        return m_doing.value(app.package).progress;
+    case CancellableRole:
+        return m_doing.value(app.package).cancellable;
     case OriginRole:
         return app.origin;
     default:
@@ -224,6 +267,8 @@ QHash<int, QByteArray> AppList::roleNames() const
 {
     return {{AppIdRole, "appId"},         {NameRole, "name"},          {SummaryRole, "summary"},
             {IconRole, "icon"},           {InstalledRole, "installed"},
+            {UpdateRole, "update"},       {OpensRole, "opens"},        {ActivityRole, "activity"},
+            {ProgressRole, "progress"},   {CancellableRole, "cancellable"},
             {OriginRole, "origin"}};
 }
 

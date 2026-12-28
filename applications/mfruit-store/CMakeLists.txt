@@ -60,7 +60,9 @@ set(store_qml
     qml/NavButton.qml
     qml/Navigation.qml
     qml/AppPage.qml
+    qml/AppCell.qml
     qml/AppRow.qml
+    qml/RowButton.qml
     qml/PillButton.qml
     "${common_dir}/qml/BackSwipe.qml"
     "${common_dir}/qml/InfoRow.qml"

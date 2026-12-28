@@ -5,7 +5,8 @@
 //
 // Keys: typing goes into the search field, which has the focus at first; Down
 // goes to the list, where the arrows move and Enter opens; Enter in the field
-// opens the first app found. Escape clears the field.
+// opens the first app found. Escape clears the field. Space presses the button
+// of the app that the keyboard is on.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Templates as T
@@ -29,6 +30,10 @@ StackPage {
     readonly property real contentWidth: width - 2 * margin
 
     signal opened(string appId)
+    // Get or Update, for an app that needs no page for it.
+    signal got(string appId)
+    signal cancelled(string appId)
+    signal launched(string appId)
     signal backClicked()
     // Something was typed.
     signal searched()
@@ -224,38 +229,24 @@ StackPage {
         }
         Keys.onReturnPressed: page.open(currentIndex)
         Keys.onEnterPressed: page.open(currentIndex)
+        Keys.onSpacePressed: {
+            const item = currentItem as AppCell;
+            if (item !== null)
+                item.act();
+        }
 
-        delegate: Item {
-            id: item
-
-            required property int index
-            required property string appId
-            required property string name
-            required property string summary
-            required property url icon
-            required property bool installed
-            required property string origin
-
+        delegate: AppCell {
             width: list.cellWidth
             height: list.cellHeight
-
-            AppRow {
-                objectName: "app-" + item.appId
-
-                x: Theme.space.xxs
-                width: parent.width - 2 * x
-                height: parent.height
-                text: item.name
-                summary: item.summary
-                iconSource: item.icon
-                note: item.installed && page.apps.filter !== "installed" ? "Installed"
-                      : item.origin === "pi-apps" ? "Pi-Apps" : ""
-                current: item.GridView.isCurrentItem && list.activeFocus
-                onClicked: {
-                    list.currentIndex = item.index;
-                    page.open(item.index);
-                }
+            current: GridView.isCurrentItem && list.activeFocus
+            onClicked: {
+                list.currentIndex = index;
+                page.open(index);
             }
+            onOpened: page.opened(appId)
+            onGot: page.got(appId)
+            onCancelled: page.cancelled(appId)
+            onLaunched: page.launched(appId)
         }
     }
 

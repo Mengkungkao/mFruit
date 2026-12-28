@@ -16,6 +16,7 @@
 #include <QThreadPool>
 
 #include <algorithm>
+#include <memory>
 #include <utility>
 
 using namespace Qt::StringLiterals;
@@ -28,6 +29,9 @@ Store::Store(QObject *parent)
     connect(&m_installed, &InstalledPackages::changed, this, [this] {
         const QHash<QString, QString> &versions = m_installed.versions();
         showInstalled();
+        showUpdates();
+        if (updatesMs >= 0)
+            m_updatesTimer.start(updatesMs);
         if (PiApps::there() != m_piApps) {
             m_piApps = !m_piApps;
             read();
@@ -41,6 +45,8 @@ Store::Store(QObject *parent)
         }
         Q_EMIT changed();
     });
+    m_updatesTimer.setSingleShot(true);
+    connect(&m_updatesTimer, &QTimer::timeout, this, &Store::askForUpdates);
     m_piApps = PiApps::there();
     m_installed.refresh();
     read();
@@ -145,31 +151,116 @@ void Store::reload()
         refresh();
 }
 
-Software *Store::package(const QString &appId)
+Software *Store::software(const QString &appId)
 {
     const QVariantMap app = m_apps.app(appId);
     const QString name = app.value(u"package"_s).toString();
     if (name.isEmpty())
         return nullptr;
-    qCDebug(lcStore).noquote() << "showing" << appId << "in" << name;
     Software *&package = m_packages[name];
-    if (package == nullptr) {
-        const QString title = app.value(u"name"_s).toString();
-        if (app.value(u"origin"_s).toString() == PiApps::origin) {
-            package = new PiAppsSoftware(title, this);
-            // Only a script says so, not dpkg.
-            connect(package, &Software::changed, this, [this, package] {
-                if (!package->busy())
-                    showInstalled();
-            });
-        } else {
-            package = new SoftwarePackage(name, title, m_installed.versions().value(name), this);
-        }
-        connect(package, &Software::changed, this, &Store::updateBusy);
+    if (package != nullptr)
+        return package;
+    const QString title = app.value(u"name"_s).toString();
+    if (app.value(u"origin"_s).toString() == PiApps::origin) {
+        package = new PiAppsSoftware(title, this);
+        // Only a script says so, not dpkg.
+        connect(package, &Software::changed, this, [this, package] {
+            if (!package->busy())
+                showInstalled();
+        });
+    } else {
+        package = new SoftwarePackage(name, title, m_installed.versions().value(name), this);
     }
+    connect(package, &Software::changed, this, [this, package, name, title] {
+        m_apps.setDoing(name, package->busy() ? AppList::Doing{package->activity(), package->progress(),
+                                                               package->canCancel()}
+                                              : AppList::Doing{});
+        updateBusy();
+        if (package->busy())
+            return;
+        if (const QString id = m_got.take(package); !id.isEmpty() && !package->problem().isEmpty())
+            Q_EMIT getFailed(id, title, package->problem());
+    });
+    return package;
+}
+
+Software *Store::package(const QString &appId)
+{
+    Software *package = software(appId);
+    if (package == nullptr)
+        return nullptr;
+    qCDebug(lcStore).noquote() << "showing" << appId << "in" << m_packages.key(package);
     package->look();
     m_shown = package;
     return package;
+}
+
+void Store::get(const QString &appId)
+{
+    Software *package = software(appId);
+    if (package == nullptr || package->busy())
+        return;
+    // Its page asks before anything goes.
+    if (const QStringList goes = package->replaced(); !goes.isEmpty()) {
+        Q_EMIT getFailed(appId, m_apps.app(appId).value(u"name"_s).toString(),
+                         u"This would also remove %1."_s.arg(goes.join(u", "_s)));
+        return;
+    }
+    qCDebug(lcStore).noquote() << "gets" << appId;
+    m_got.insert(package, appId);
+    if (package->state() == Software::Installed)
+        package->update();
+    else
+        package->install();
+    // There was nothing to do.
+    if (!package->busy())
+        m_got.remove(package);
+}
+
+void Store::cancel(const QString &appId)
+{
+    if (Software *package = m_packages.value(m_apps.app(appId).value(u"package"_s).toString()))
+        package->cancel();
+}
+
+void Store::askForUpdates()
+{
+    // Again once what runs has ended: that changes what is installed.
+    if (m_busy || m_updatesTransaction)
+        return;
+    auto *transaction = new PackageKitTransaction(this);
+    m_updatesTransaction = transaction;
+    const auto found = std::make_shared<QHash<QString, QString>>();
+    connect(transaction, &PackageKitTransaction::package, this, [this, found](uint info, const QString &id) {
+        const QString name = packageName(id);
+        if (info != infoBlocked)
+            found->insert(name, m_installed.versions().value(name));
+    });
+    connect(transaction, &PackageKitTransaction::error, this, [](uint code, const QString &details) {
+        qCDebug(lcStore).noquote() << "updates: not known:" << code << details.trimmed();
+    });
+    connect(transaction, &PackageKitTransaction::finished, this, [this, transaction, found](uint exit) {
+        transaction->deleteLater();
+        m_updatesTransaction = nullptr;
+        if (exit != exitSuccess)
+            return;
+        qCDebug(lcStore) << "updates:" << found->size();
+        m_updates = *found;
+        showUpdates();
+    });
+    connect(transaction, &PackageKitTransaction::missing, transaction, &QObject::deleteLater);
+    transaction->run(u"GetUpdates"_s, {QVariant::fromValue(filterNone)});
+}
+
+void Store::showUpdates()
+{
+    // One that has another version by now was updated.
+    QSet<QString> packages;
+    for (auto it = m_updates.cbegin(); it != m_updates.cend(); ++it) {
+        if (!it.value().isEmpty() && m_installed.versions().value(it.key()) == it.value())
+            packages << it.key();
+    }
+    m_apps.setUpdates(packages);
 }
 
 void Store::updateBusy()
@@ -189,8 +280,13 @@ void Store::open(const QString &appId)
     QString desktopId = package != nullptr ? package->opens() : QString();
     if (desktopId.isEmpty())
         desktopId = app.value(u"desktopId"_s).toString();
-    if (desktopId.isEmpty())
+    // From a list, before its page was ever opened.
+    if (desktopId.isEmpty() && app.value(u"origin"_s).toString() == PiApps::origin)
+        desktopId = PiApps::desktopId(app.value(u"name"_s).toString());
+    if (desktopId.isEmpty()) {
+        Q_EMIT openFailed(u"%1 has nothing to open from here."_s.arg(app.value(u"name"_s).toString()));
         return;
+    }
     qCDebug(lcStore) << "opens" << desktopId;
     QDBusMessage launch = QDBusMessage::createMethodCall(u"org.mfruitos.Core1"_s, u"/org/mfruitos/Core1"_s,
                                                          u"org.mfruitos.Core1.Apps"_s, u"Launch"_s);

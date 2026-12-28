@@ -49,6 +49,9 @@ public:
         m_look.setAccent(accent);
     }
 
+    // Whether Stores made from now on ask which updates there are.
+    Q_INVOKABLE void setAsksForUpdates(bool asks) { Store::updatesMs = asks ? 10 : -1; }
+
     // See testpiapps.h.
     Q_INVOKABLE void addPiApps() { TestPiApps::add(); }
     Q_INVOKABLE void takePiAppsAway() { TestPiApps::takeAway(); }
@@ -74,6 +77,7 @@ public:
         qputenv("GSETTINGS_SCHEMA_DIR", TEST_SCHEMAS);
         // No theme's icons: which ones there are is the computer's.
         qputenv("MFRUIT_ICON_THEME", "none");
+        Store::updatesMs = -1;
         PackageKitTransaction::retryMs = 50;
         PackageKitTransaction::queuedMs = 80;
     }

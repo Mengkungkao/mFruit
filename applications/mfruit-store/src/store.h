@@ -18,6 +18,7 @@
 
 #include <QHash>
 #include <QObject>
+#include <QTimer>
 #include <QtQmlIntegration>
 
 class Store : public QObject
@@ -55,6 +56,10 @@ public:
     // The package of an app, looked at now; null for no such app. Two apps
     // can be in one.
     Q_INVOKABLE Software *package(const QString &appId);
+    // From a list: installs an app or updates it, without its page. When that
+    // would take something else away, or does not work, getFailed says so.
+    Q_INVOKABLE void get(const QString &appId);
+    Q_INVOKABLE void cancel(const QString &appId);
     // Starts an installed app, through mfruitos-core.
     Q_INVOKABLE void open(const QString &appId);
     // Gets the lists from the archives and reads them.
@@ -65,8 +70,18 @@ Q_SIGNALS:
     void busyChanged();
     void lookChanged();
     void openFailed(const QString &message);
+    void getFailed(const QString &appId, const QString &name, const QString &problem);
+
+public:
+    // How long after a change it asks which updates there are: PackageKit
+    // reads all of apt's lists for that. -1 for never, in tests.
+    static inline int updatesMs = 1500;
 
 private:
+    // The package of an app, made when there is none yet, and not looked at.
+    Software *software(const QString &appId);
+    void askForUpdates();
+    void showUpdates();
     void read();
     void refresh();
     void updateBusy();
@@ -83,6 +98,13 @@ private:
     Software *m_shown = nullptr;
     QPointer<PackageKitTransaction> m_transaction;
     QString m_problem;
+    // Those that were asked for in a list, with their app's ID.
+    QHash<Software *, QString> m_got;
+    // The packages with a newer version, and the version that was installed
+    // when PackageKit said so.
+    QHash<QString, QString> m_updates;
+    QTimer m_updatesTimer;
+    QPointer<PackageKitTransaction> m_updatesTransaction;
     bool m_reading = false;
     // Something changed meanwhile.
     bool m_readAgain = false;

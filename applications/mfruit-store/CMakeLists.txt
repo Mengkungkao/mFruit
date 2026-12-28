@@ -35,6 +35,7 @@ set(store_sources
     src/logging.h src/logging.cpp
     src/appcatalogue.h src/appcatalogue.cpp
     src/applist.h src/applist.cpp
+    src/fileicons.h src/fileicons.cpp
     src/installedpackages.h src/installedpackages.cpp
     src/storelogic.h src/storelogic.cpp
     src/software.h
@@ -55,6 +56,9 @@ set(store_qml
     qml/Main.qml
     qml/StoreView.qml
     qml/ListPage.qml
+    qml/CategoriesPage.qml
+    qml/NavButton.qml
+    qml/Navigation.qml
     qml/AppPage.qml
     qml/AppRow.qml
     qml/PillButton.qml

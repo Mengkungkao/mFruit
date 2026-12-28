@@ -10,6 +10,7 @@
 // that was asked for (OneWindow in desktop/common). Closed while something is
 // being installed or removed, the program goes on without a window until that
 // is done; started meanwhile, the window comes back.
+#include "fileicons.h"
 #include "iconprovider.h"
 #include "logging.h"
 #include "onewindow.h"
@@ -68,6 +69,7 @@ int main(int argc, char *argv[])
     Store store;
     QQmlApplicationEngine engine;
     engine.addImageProvider(u"mfruiticon"_s, new IconProvider);
+    engine.addImageProvider(u"mfruitfile"_s, new FileIcons);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.setInitialProperties({{u"store"_s, QVariant::fromValue(&store)}, {u"startWord"_s, start}});

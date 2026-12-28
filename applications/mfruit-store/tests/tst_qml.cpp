@@ -7,6 +7,7 @@
 // mockpackages.h, mockcore.h, in memory): nothing reaches the computer's. The
 // tests get them as mockPackages and mockCore, which are null without
 // dbus-daemon, and testStore, which makes Stores.
+#include "fileicons.h"
 #include "iconprovider.h"
 #include "mockcore.h"
 #include "mockpackages.h"
@@ -92,6 +93,7 @@ public Q_SLOTS:
     void qmlEngineAvailable(QQmlEngine *engine)
     {
         engine->addImageProvider(QStringLiteral("mfruiticon"), new IconProvider);
+        engine->addImageProvider(QStringLiteral("mfruitfile"), new FileIcons);
         engine->rootContext()->setContextProperty(QStringLiteral("mockPackages"), m_kit);
         engine->rootContext()->setContextProperty(QStringLiteral("mockCore"), m_core);
         engine->rootContext()->setContextProperty(QStringLiteral("testStore"), m_store);

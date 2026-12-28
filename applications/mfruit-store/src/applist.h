@@ -1,5 +1,6 @@
-// mFruit Store's list of apps, for QML: all of them, those installed first; or,
-// while something is typed, what search finds, best first.
+// mFruit Store's list of apps, for QML: all of them by name, or those that
+// filter lets through; or, while something is typed, what search finds among
+// all of them, best first.
 //
 // Search ignores case, accents and signs. Every word typed has to begin a
 // word of the app's name, or be inside its name (from three letters), or
@@ -25,6 +26,10 @@ class AppList : public QAbstractListModel
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged)
     // Whether something was typed: spaces alone are nothing.
     Q_PROPERTY(bool searching READ searching NOTIFY queryChanged)
+    // "" for all, "installed", or a category's ID. Search looks everywhere.
+    Q_PROPERTY(QString filter READ filter WRITE setFilter NOTIFY filterChanged)
+    // The categories with an app in them: id, name, count.
+    Q_PROPERTY(QVariantList categories READ categories NOTIFY totalChanged)
     // The rows, and the apps there are in all.
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
     Q_PROPERTY(int total READ total NOTIFY totalChanged)
@@ -36,8 +41,7 @@ public:
         SummaryRole,
         IconRole,
         InstalledRole,
-        SectionRole, // "Installed", "More Apps", or "" while searching
-        OriginRole,  // "pi-apps", or "" for Debian's
+        OriginRole, // "pi-apps", or "" for Debian's
     };
     Q_ENUM(Role)
 
@@ -52,6 +56,9 @@ public:
     QString query() const { return m_query; }
     void setQuery(const QString &query);
     bool searching() const { return !m_query.trimmed().isEmpty(); }
+    QString filter() const { return m_filter; }
+    void setFilter(const QString &filter);
+    QVariantList categories() const;
     int total() const { return int(m_apps.size()); }
 
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
@@ -69,6 +76,7 @@ public:
 
 Q_SIGNALS:
     void queryChanged();
+    void filterChanged();
     void countChanged();
     void totalChanged();
 
@@ -77,8 +85,9 @@ private:
     int rank(const StoreApp &app, const QStringList &words, const QString &whole) const;
     QList<int> found() const;
     void rebuild();
-    // Whether app a comes before b in the whole list.
-    bool before(int a, int b) const;
+    // Whether the rows are the installed apps.
+    bool listsInstalled() const { return !searching() && m_filter == QLatin1StringView("installed"); }
+    bool passes(const StoreApp &app) const;
     QUrl icon(const StoreApp &app) const;
     int indexOf(const QString &id) const;
 
@@ -86,6 +95,9 @@ private:
     QHash<QString, int> m_byId;
     QSet<QString> m_installed;
     QString m_query;
+    QString m_filter;
+    // Whether the icon theme has an app's icon: looking takes a while.
+    mutable QHash<QString, bool> m_themed;
     // The apps shown, as places in m_apps.
     QList<int> m_rows;
 };

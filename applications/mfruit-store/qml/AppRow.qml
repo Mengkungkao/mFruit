@@ -1,5 +1,4 @@
-// An app in mFruit Store's list: its icon, its name and what it is, on a card
-// that the first and the last row of a section round off.
+// An app in one of mFruit Store's lists: its icon, its name and what it is.
 import QtQuick
 import QtQuick.Templates as T
 import MFruit
@@ -11,15 +10,13 @@ T.AbstractButton {
     property url iconSource: ""
     // Said on the right, such as "Installed".
     property string note: ""
-    property bool first: false
-    property bool last: false
     // The keyboard is on it.
     property bool current: false
 
     implicitWidth: 320
-    implicitHeight: 64
-    leftPadding: Theme.space.md
-    rightPadding: Theme.space.md
+    implicitHeight: 80
+    leftPadding: Theme.space.xs
+    rightPadding: Theme.space.xs
     // The list has the keyboard.
     focusPolicy: Qt.NoFocus
 
@@ -28,35 +25,17 @@ T.AbstractButton {
     Accessible.description: summary
 
     background: Rectangle {
-        color: Theme.color.secondaryGroupedBackground
-        topLeftRadius: row.first ? Theme.radius.card : 0
-        topRightRadius: row.first ? Theme.radius.card : 0
-        bottomLeftRadius: row.last ? Theme.radius.card : 0
-        bottomRightRadius: row.last ? Theme.radius.card : 0
+        radius: Theme.radius.card
+        color: row.down ? Theme.color.highlight : "transparent"
+        border.width: row.current ? 2 : 0
+        border.color: Theme.color.focusRing
 
-        Rectangle {
-            anchors.fill: parent
-            visible: row.down
-            color: Theme.color.highlight
-            topLeftRadius: parent.topLeftRadius
-            topRightRadius: parent.topRightRadius
-            bottomLeftRadius: parent.bottomLeftRadius
-            bottomRightRadius: parent.bottomRightRadius
-        }
-        Rectangle {
-            anchors.fill: parent
-            visible: row.current
-            color: "transparent"
-            radius: Theme.radius.card
-            border.width: 2
-            border.color: Theme.color.focusRing
-        }
         Rectangle {
             x: row.leftPadding + texts.x
             y: parent.height - height
-            width: parent.width - x
+            width: parent.width - x - row.rightPadding
             height: 1
-            visible: !row.last
+            visible: !row.current
             color: Theme.color.separator
         }
     }
@@ -66,7 +45,7 @@ T.AbstractButton {
             id: icon
 
             anchors.verticalCenter: parent.verticalCenter
-            size: 44
+            size: 56
             source: row.iconSource
             name: row.text
             // The row takes the taps.
@@ -84,7 +63,7 @@ T.AbstractButton {
 
             Label {
                 width: parent.width
-                textStyle: Theme.type.body
+                textStyle: Theme.type.headline
                 elide: Text.ElideRight
                 text: row.text
             }

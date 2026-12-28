@@ -166,6 +166,22 @@ Item {
             stroke: "M8.5 11 L8.5 8 A3.5 3.5 0 0 1 15.5 8 L15.5 11",
             fill: "M7.5 10.5 L16.5 10.5 A1.5 1.5 0 0 1 18 12 L18 19 A1.5 1.5 0 0 1 16.5 20.5 L7.5 20.5 "
                   + "A1.5 1.5 0 0 1 6 19 L6 12 A1.5 1.5 0 0 1 7.5 10.5 Z"
+        },
+        // Four apps.
+        grid: {
+            stroke: "M4.5 4.5 L10 4.5 L10 10 L4.5 10 Z M14 4.5 L19.5 4.5 L19.5 10 L14 10 Z "
+                    + "M4.5 14 L10 14 L10 19.5 L4.5 19.5 Z M14 14 L19.5 14 L19.5 19.5 L14 19.5 Z",
+            fill: ""
+        },
+        // Things of different kinds.
+        shapes: {
+            stroke: "M12 3.5 L16 10 L8 10 Z M10.5 17 A3.25 3.25 0 1 1 4 17 A3.25 3.25 0 1 1 10.5 17 Z "
+                    + "M14 14 L20 14 L20 20 L14 20 Z",
+            fill: ""
+        },
+        checkCircle: {
+            stroke: "M20.5 12 A8.5 8.5 0 1 1 3.5 12 A8.5 8.5 0 1 1 20.5 12 Z M8.2 12.4 L11 15.2 L16 9.4",
+            fill: ""
         }
     })
     readonly property var names: Object.keys(paths)

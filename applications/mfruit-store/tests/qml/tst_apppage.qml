@@ -180,9 +180,11 @@ Item {
             tryVerify(() => mockCore.launched().length === 1);
             compare(mockCore.launched()[0], "vlc.desktop");
             verify(!page.messageAlert.opened);
-            // The list has it first now.
+            // The list says so.
             keyClick(Qt.Key_Escape);
-            tryVerify(() => view.store.apps.idAt(0) === "org.videolan.vlc");
+            view.goTo("installed");
+            tryCompare(view.store.apps, "count", 1);
+            compare(view.store.apps.idAt(0), "org.videolan.vlc");
         }
 
         function test_waits_for_another() {

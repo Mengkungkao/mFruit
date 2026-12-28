@@ -1,5 +1,6 @@
 #include "applist.h"
 
+#include "fileicons.h"
 #include "iconprovider.h"
 #include "searchtext.h"
 
@@ -24,6 +25,7 @@ void AppList::setApps(const QList<StoreApp> &apps)
     const int before = rowCount();
     beginResetModel();
     m_apps = apps;
+    m_themed.clear();
     m_byId.clear();
     for (int i = 0; i < m_apps.size(); ++i)
         m_byId.insert(m_apps.at(i).id, i);
@@ -36,39 +38,69 @@ void AppList::setApps(const QList<StoreApp> &apps)
 
 void AppList::setInstalled(const QSet<QString> &packages)
 {
-    const QSet<QString> old = m_installed;
+    if (packages == m_installed)
+        return;
     QList<int> changed;
     for (int i = 0; i < m_apps.size(); ++i) {
         const QString &package = m_apps.at(i).package;
-        if (old.contains(package) != packages.contains(package))
+        if (m_installed.contains(package) != packages.contains(package))
             changed << i;
+    }
+    m_installed = packages;
+    // An app brings its icon.
+    m_themed.clear();
+    if (!listsInstalled()) {
+        if (!changed.isEmpty() && !m_rows.isEmpty())
+            Q_EMIT dataChanged(index(0), index(rowCount() - 1), {InstalledRole, IconRole});
+        return;
     }
     // One or a few, after an installation: the list stays where it was
     // scrolled to. The first time, everything is new.
     constexpr int few = 50;
-    if (searching() || changed.size() > few) {
-        m_installed = packages;
-        if (!searching())
-            rebuild();
-        else if (!m_rows.isEmpty())
-            Q_EMIT dataChanged(index(0), index(rowCount() - 1), {InstalledRole, IconRole});
+    if (changed.size() > few) {
+        rebuild();
         return;
     }
+    const int before = rowCount();
     for (const int app : std::as_const(changed)) {
-        const int from = int(m_rows.indexOf(app));
-        beginRemoveRows({}, from, from);
-        m_rows.removeAt(from);
-        endRemoveRows();
+        const int at = int(std::lower_bound(m_rows.cbegin(), m_rows.cend(), app) - m_rows.cbegin());
+        if (packages.contains(m_apps.at(app).package)) {
+            beginInsertRows({}, at, at);
+            m_rows.insert(at, app);
+            endInsertRows();
+        } else {
+            beginRemoveRows({}, at, at);
+            m_rows.removeAt(at);
+            endRemoveRows();
+        }
     }
-    m_installed = packages;
-    for (const int app : std::as_const(changed)) {
-        const auto place = std::lower_bound(m_rows.cbegin(), m_rows.cend(), app,
-                                            [this](int a, int b) { return before(a, b); });
-        const int to = int(place - m_rows.cbegin());
-        beginInsertRows({}, to, to);
-        m_rows.insert(to, app);
-        endInsertRows();
+    if (rowCount() != before)
+        Q_EMIT countChanged();
+}
+
+void AppList::setFilter(const QString &filter)
+{
+    if (filter == m_filter)
+        return;
+    m_filter = filter;
+    if (!searching())
+        rebuild();
+    Q_EMIT filterChanged();
+}
+
+QVariantList AppList::categories() const
+{
+    QHash<QString, int> counts;
+    for (const StoreApp &app : m_apps) {
+        for (const QString &id : app.categories)
+            ++counts[id];
     }
+    QVariantList list;
+    for (const StoreCategory &category : AppCatalogue::categories()) {
+        if (const int count = counts.value(category.id))
+            list << QVariantMap{{u"id"_s, category.id}, {u"name"_s, category.name}, {u"count"_s, count}};
+    }
+    return list;
 }
 
 void AppList::setQuery(const QString &query)
@@ -92,11 +124,10 @@ void AppList::rebuild()
         Q_EMIT countChanged();
 }
 
-bool AppList::before(int a, int b) const
+bool AppList::passes(const StoreApp &app) const
 {
-    const bool first = m_installed.contains(m_apps.at(a).package);
-    const bool second = m_installed.contains(m_apps.at(b).package);
-    return first != second ? first : a < b;
+    return m_filter.isEmpty()
+           || (listsInstalled() ? m_installed.contains(app.package) : app.categories.contains(m_filter));
 }
 
 int AppList::rank(const StoreApp &app, const QStringList &words, const QString &whole) const
@@ -124,10 +155,10 @@ QList<int> AppList::found() const
 {
     QList<int> rows;
     if (!searching()) {
-        rows.reserve(m_apps.size());
-        for (int i = 0; i < m_apps.size(); ++i)
-            rows << i;
-        std::sort(rows.begin(), rows.end(), [this](int a, int b) { return before(a, b); });
+        for (int i = 0; i < m_apps.size(); ++i) {
+            if (passes(m_apps.at(i)))
+                rows << i;
+        }
         return rows;
     }
     const QStringList words = SearchText::words(m_query);
@@ -155,9 +186,14 @@ QUrl AppList::icon(const StoreApp &app) const
 {
     // The icon theme's own, as the home screen shows it; then the one from
     // the archive.
-    if (IconProvider::has(app.iconName))
-        return IconProvider::url(app.iconName);
-    return app.iconFile.isEmpty() ? QUrl() : IconProvider::url(app.iconFile);
+    if (!app.iconName.isEmpty()) {
+        auto known = m_themed.constFind(app.iconName);
+        if (known == m_themed.constEnd())
+            known = m_themed.insert(app.iconName, IconProvider::has(app.iconName));
+        if (*known)
+            return IconProvider::url(app.iconName);
+    }
+    return app.iconFile.isEmpty() ? QUrl() : FileIcons::url(app.iconFile);
 }
 
 QVariant AppList::data(const QModelIndex &index, int role) const
@@ -177,8 +213,6 @@ QVariant AppList::data(const QModelIndex &index, int role) const
         return icon(app);
     case InstalledRole:
         return m_installed.contains(app.package);
-    case SectionRole:
-        return searching() ? QString() : m_installed.contains(app.package) ? u"Installed"_s : u"More Apps"_s;
     case OriginRole:
         return app.origin;
     default:
@@ -189,7 +223,7 @@ QVariant AppList::data(const QModelIndex &index, int role) const
 QHash<int, QByteArray> AppList::roleNames() const
 {
     return {{AppIdRole, "appId"},         {NameRole, "name"},          {SummaryRole, "summary"},
-            {IconRole, "icon"},           {InstalledRole, "installed"}, {SectionRole, "section"},
+            {IconRole, "icon"},           {InstalledRole, "installed"},
             {OriginRole, "origin"}};
 }
 

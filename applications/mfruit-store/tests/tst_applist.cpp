@@ -21,38 +21,63 @@ class TestAppList : public QObject
         return names;
     }
 
-    static QString section(const AppList &list, int row)
-    {
-        return list.data(list.index(row), AppList::SectionRole).toString();
-    }
-
 private Q_SLOTS:
     void initTestCase() { TestCatalogue::isolate(); }
 
-    void installedFirst()
+    void installedOnes()
     {
         AppList list;
         const QAbstractItemModelTester tester(&list, QAbstractItemModelTester::FailureReportingMode::QtTest);
         list.setApps(AppCatalogue::read());
         QCOMPARE(list.total(), 11);
         QCOMPARE(list.rowCount(), 11);
-        QCOMPARE(section(list, 0), u"More Apps"_s);
-        list.setInstalled({u"vlc"_s, u"audacity"_s, u"bash"_s});
-        QCOMPARE(names(list).first(3), (QStringList{u"Audacity"_s, u"VLC"_s, u"Amusical"_s}));
-        QCOMPARE(section(list, 1), u"Installed"_s);
-        QCOMPARE(section(list, 2), u"More Apps"_s);
-        QVERIFY(list.data(list.index(1), AppList::InstalledRole).toBool());
-        QVERIFY(!list.data(list.index(2), AppList::InstalledRole).toBool());
-        // One more, and one gone: only their rows move.
+        // In the whole list nothing moves.
         QSignalSpy resets(&list, &QAbstractItemModel::modelReset);
-        list.setInstalled({u"vlc"_s, u"thonny"_s});
+        list.setInstalled({u"vlc"_s, u"audacity"_s, u"bash"_s});
         QCOMPARE(resets.count(), 0);
-        QCOMPARE(names(list),
-                 (QStringList{u"Thonny"_s, u"VLC"_s, u"Amusical"_s, u"Audacity"_s, u"\u00C9clair Caf\u00E9"_s,
-                              u"Music"_s, u"Music Box"_s, u"Old Music"_s, u"Pyzo"_s, u"Spyder"_s, u"Zither"_s}));
+        QCOMPARE(names(list).first(2), (QStringList{u"Amusical"_s, u"Audacity"_s}));
+        QVERIFY(!list.data(list.index(0), AppList::InstalledRole).toBool());
+        QVERIFY(list.data(list.index(1), AppList::InstalledRole).toBool());
+
+        QSignalSpy counts(&list, &AppList::countChanged);
+        list.setFilter(u"installed"_s);
+        QCOMPARE(names(list), (QStringList{u"Audacity"_s, u"VLC"_s}));
+        QCOMPARE(counts.count(), 1);
+        // One more, and one gone: only their rows come and go.
+        resets.clear();
+        list.setInstalled({u"vlc"_s, u"thonny"_s});
+        QCOMPARE(names(list), (QStringList{u"Thonny"_s, u"VLC"_s}));
         // Two apps in one package.
         list.setInstalled({u"example-old"_s});
-        QCOMPARE(names(list).first(3), (QStringList{u"Amusical"_s, u"Old Music"_s, u"Audacity"_s}));
+        QCOMPARE(names(list), (QStringList{u"Amusical"_s, u"Old Music"_s}));
+        list.setInstalled({});
+        QCOMPARE(list.rowCount(), 0);
+        QCOMPARE(resets.count(), 0);
+        QCOMPARE(counts.count(), 2);
+    }
+
+    void categories()
+    {
+        AppList list;
+        const QAbstractItemModelTester tester(&list, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        QVERIFY(list.categories().isEmpty());
+        list.setApps(AppCatalogue::read());
+        QStringList said;
+        for (const QVariant &one : list.categories()) {
+            const QVariantMap category = one.toMap();
+            said << category.value(u"id"_s).toString() + u' ' + category.value(u"count"_s).toString();
+        }
+        // Only those with an app in them.
+        QCOMPARE(said, (QStringList{u"media 2"_s, u"coding 2"_s, u"education 1"_s}));
+        list.setFilter(u"coding"_s);
+        QCOMPARE(names(list), (QStringList{u"Pyzo"_s, u"Thonny"_s}));
+        // Search looks everywhere, and the category is there again after it.
+        list.setQuery(u"vlc"_s);
+        QCOMPARE(names(list), QStringList{u"VLC"_s});
+        list.setQuery({});
+        QCOMPARE(names(list), (QStringList{u"Pyzo"_s, u"Thonny"_s}));
+        list.setFilter({});
+        QCOMPARE(list.rowCount(), 11);
     }
 
     void searches_data()
@@ -87,11 +112,9 @@ private Q_SLOTS:
         list.setQuery(query);
         QVERIFY(list.searching());
         QCOMPARE(names(list), found);
-        if (!found.isEmpty())
-            QCOMPARE(section(list, 0), QString());
         list.setQuery(u"  "_s);
         QVERIFY(!list.searching());
-        QCOMPARE(names(list).constFirst(), u"Audacity"_s);
+        QCOMPARE(names(list).constFirst(), u"Amusical"_s);
         QCOMPARE(list.rowCount(), 11);
     }
 

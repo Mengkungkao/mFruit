@@ -1,8 +1,11 @@
-// Everything in mFruit Store's window: the list of apps, and the page of the
-// app opened from it, which slides in over it.
+// Everything in mFruit Store's window: where to go (Navigation), a list of apps
+// or the categories, and the page of the app opened from it, which slides in
+// over it. The window's width decides how: layout is "wide" with a sidebar,
+// "medium" with a rail of icons, or "narrow" with tabs along the bottom. What
+// is open stays open when it changes.
 //
-// Keys: Escape, Alt+Left or the Back key leave the page; Ctrl+F goes back to
-// the list and its search field. The mouse's back button leaves a page too,
+// Keys: Escape, Alt+Left or the Back key leave a page or a category; Ctrl+F
+// goes to the search field, and Ctrl+1 to Ctrl+3 to the places. The mouse's back button leaves a page too,
 // and on a touch screen a swipe from the left edge.
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -15,6 +18,21 @@ FocusScope {
     // What to open at once, as on the command line: see openWord().
     property string startWord: ""
     readonly property alias listPage: listPage
+    readonly property alias categoriesPage: categoriesPage
+    readonly property string layout: width >= 900 ? "wide" : width >= 600 ? "medium" : "narrow"
+    readonly property var places: [
+        { id: "apps", title: "All Apps", glyph: "grid" },
+        { id: "categories", title: "Categories", glyph: "shapes" },
+        { id: "installed", title: "Installed", glyph: "checkCircle" }
+    ]
+    // Which of them is shown, and which category, when one is open.
+    property string place: "apps"
+    property string category: ""
+    readonly property bool showsCategories: place === "categories" && category === "" && !store.apps.searching
+    readonly property real margin: layout === "narrow" ? Theme.space.margin : Theme.space.xl
+    // Of apps: as many as have the room, up to four.
+    readonly property int columns: layout === "narrow" ? 1
+                                   : Math.max(2, Math.min(4, Math.floor((stack.width - 2 * margin) / 300)))
     // The app's page, while one is open.
     property AppPage appPage: null
     readonly property string title: appPage !== null ? appPage.app.name : "mFruit Store"
@@ -26,6 +44,29 @@ FocusScope {
     property bool animated: false
     // Asked for before there was a list.
     property string pendingWord: ""
+
+    // To one of the places, at its start.
+    function goTo(id) {
+        if (appPage !== null)
+            leave(false);
+        listPage.searchText = "";
+        category = "";
+        place = id;
+        listPage.reset();
+        if (showsCategories)
+            categoriesPage.forceActiveFocus();
+    }
+
+    function openCategory(id) {
+        category = id;
+        listPage.list.currentIndex = 0;
+        listPage.list.forceActiveFocus();
+    }
+
+    function categoryName(id) {
+        const found = store.apps.categories.find(c => c.id === id);
+        return found !== undefined ? found.name : "";
+    }
 
     // The page of an app, by its ID.
     function openApp(id) {
@@ -71,8 +112,12 @@ FocusScope {
     }
 
     function back() {
-        if (appPage !== null)
+        if (appPage !== null) {
             leave(true);
+        } else if (category !== "" && !store.apps.searching) {
+            category = "";
+            categoriesPage.forceActiveFocus();
+        }
     }
 
     function leave(animate) {
@@ -95,19 +140,23 @@ FocusScope {
                 page.slide = stack.width;
             page.finishIfGone();
         }
-        listPage.restoreFocus();
+        if (showsCategories)
+            categoriesPage.forceActiveFocus();
+        else
+            listPage.restoreFocus();
     }
 
     Keys.onPressed: event => {
         const back = event.key === Qt.Key_Escape || event.key === Qt.Key_Back
                      || (event.key === Qt.Key_Left && (event.modifiers & Qt.AltModifier));
-        if (back && appPage !== null) {
+        if (back && (appPage !== null || (category !== "" && !store.apps.searching))) {
             view.back();
             event.accepted = true;
         }
     }
 
     Component.onCompleted: {
+        listPage.searchField.forceActiveFocus();
         openWord(startWord);
         // Moves start with the first frame; the start page just appears.
         Qt.callLater(() => view.animated = true);
@@ -140,9 +189,30 @@ FocusScope {
     Shortcut {
         sequences: [StandardKey.Find]
         onActivated: {
-            view.back();
+            if (view.appPage !== null)
+                view.leave(true);
             listPage.focusSearch();
         }
+    }
+    Repeater {
+        model: view.places
+
+        Item {
+            id: key
+
+            required property var modelData
+            required property int index
+
+            Shortcut {
+                sequence: "Ctrl+" + (key.index + 1)
+                onActivated: view.goTo(key.modelData.id)
+            }
+        }
+    }
+    Binding {
+        target: view.store.apps
+        property: "filter"
+        value: view.place === "installed" ? "installed" : view.category
     }
 
     TapHandler {
@@ -150,10 +220,27 @@ FocusScope {
         onTapped: view.back()
     }
 
+    Navigation {
+        id: navigation
+        objectName: "navigation"
+
+        z: 1
+        y: view.layout === "narrow" ? view.height - height : 0
+        width: view.layout === "narrow" ? view.width : implicitWidth
+        height: view.layout === "narrow" ? implicitHeight : view.height
+        layout: view.layout
+        places: view.places
+        current: view.place
+        onChosen: id => view.goTo(id)
+    }
+
     Item {
         id: stack
+        objectName: "stack"
 
-        anchors.fill: parent
+        x: view.layout === "narrow" ? 0 : navigation.width
+        width: view.width - x
+        height: view.layout === "narrow" ? view.height - navigation.height : view.height
         clip: true
 
         ListPage {
@@ -164,7 +251,31 @@ FocusScope {
             focus: true
             store: view.store
             animated: view.animated
+            visible: !gone && !view.showsCategories
+            title: view.category !== "" ? view.categoryName(view.category)
+                                        : view.places.find(p => p.id === view.place).title
+            backText: view.category !== "" ? "Categories" : ""
+            columns: view.columns
+            margin: view.margin
+            searchHost: view.layout === "wide" ? navigation.searchSlot : null
             onOpened: appId => view.openApp(appId)
+            onBackClicked: view.back()
+            onSearched: {
+                if (view.appPage !== null)
+                    view.leave(false);
+            }
+        }
+
+        CategoriesPage {
+            id: categoriesPage
+
+            width: stack.width
+            height: stack.height
+            visible: view.showsCategories
+            categories: view.store.apps.categories
+            columns: view.columns
+            margin: view.margin
+            onOpened: id => view.openCategory(id)
         }
     }
 
@@ -175,7 +286,7 @@ FocusScope {
             width: stack.width
             height: stack.height
             store: view.store
-            backTitle: "mFruit Store"
+            backTitle: listPage.title
             animated: view.animated
             onBack: view.back()
         }

@@ -78,19 +78,19 @@ Item {
             return list;
         }
 
-        function test_installed_first() {
+        function test_installed_ones() {
             mockPackages.setInstalled("vlc", "1:3.0.24-1");
             mockPackages.setInstalled("bash", "5");
             start();
             tryCompare(view.listPage.list, "count", 11);
-            tryVerify(() => names()[0] === "VLC");
-            compare(names()[1], "Amusical");
+            compare(names()[0], "Amusical");
             verify(!find("message").visible);
-            // The card of the installed ones has one row.
-            tryVerify(() => find("app-org.videolan.vlc").first);
-            verify(find("app-org.videolan.vlc").last);
-            verify(find("app-org.example.Amusical").first);
-            verify(!find("app-org.example.Amusical").last);
+            tryCompare(find("app-org.videolan.vlc"), "note", "Installed");
+            view.goTo("installed");
+            tryVerify(() => names().length === 1 && names()[0] === "VLC");
+            tryVerify(() => findChild(view, "app-org.videolan.vlc") !== null);
+            // All of them are: the rows do not say so.
+            compare(find("app-org.videolan.vlc").note, "");
             verify(find("app-org.videolan.vlc").iconSource.toString().endsWith("vlc_vlc.png"));
             // Nothing was missing: PackageKit was not asked.
             compare(mockPackages.calls(), []);
@@ -103,19 +103,19 @@ Item {
                 keyClick(key);
             tryCompare(view.listPage.list, "count", 3);
             compare(names(), ["Pyzo", "Spyder", "Thonny"]);
-            verify(find("app-org.pyzo.pyzo").first);
             // Down goes into the list, and Up comes back out of it.
             keyClick(Qt.Key_Down);
             verify(view.listPage.list.activeFocus);
             compare(view.listPage.list.currentIndex, 0);
             verify(find("app-org.pyzo.pyzo").current);
+            compare(view.columns, 2);
             keyClick(Qt.Key_Down);
             keyClick(Qt.Key_Up);
             keyClick(Qt.Key_Up);
             verify(view.listPage.searchField.activeFocus);
             keyClick(Qt.Key_Down);
-            keyClick(Qt.Key_Down);
-            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Right);
+            keyClick(Qt.Key_Right);
             keyClick(Qt.Key_Return);
             tryVerify(() => view.appPage !== null);
             compare(view.title, "Thonny");

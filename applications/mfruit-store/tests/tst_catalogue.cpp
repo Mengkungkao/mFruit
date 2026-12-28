@@ -51,11 +51,15 @@ private Q_SLOTS:
         QCOMPARE(vlc.iconName, u"vlc"_s);
         QVERIFY2(vlc.iconFile.endsWith(u"/icons/test-main/64x64/vlc_vlc.png"_s), qPrintable(vlc.iconFile));
         QCOMPARE(vlc.keywords, (QStringList{u"Player"_s, u"Audio"_s}));
+        // The main categories, as ours, each once.
+        QCOMPARE(vlc.categories, QStringList{u"media"_s});
+        QCOMPARE(app(apps, u"org.thonny.Thonny.desktop"_s).categories, (QStringList{u"coding"_s, u"education"_s}));
         // Not everything says all of it.
         const StoreApp zither = app(apps, u"org.example.Zither"_s);
         QCOMPARE(zither.desktopId, QString());
         QCOMPARE(zither.developer, QString());
         QCOMPARE(zither.iconFile, QString());
+        QCOMPARE(zither.categories, QStringList());
     }
 
     // The plain "C" language, as on a computer where none was chosen, has no

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The interface files of platform/dbus/, compiled into mfruitos-hardware:
+     the service serves exactly these. -->
+<gresources>
+  <gresource prefix="/org/mfruitos/hardware">
+    <file>org.mfruitos.Hardware1.Board.xml</file>
+    <file>org.mfruitos.Hardware1.Serial.xml</file>
+  </gresource>
+</gresources>

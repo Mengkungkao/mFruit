@@ -30,17 +30,13 @@ Item {
         name: "Icon"
         when: windowShown
 
-        function init() {
-            testStore.setCatalogue(true, true);
-        }
-
         function make(source) {
             return createTemporaryObject(appIcon, root, { source: source, name: "VLC", size: 56 });
         }
 
         // A letter that turns into a picture would flicker, in every row.
         function test_no_letter_while_the_picture_is_on_the_way() {
-            const icon = make(testStore.icon());
+            const icon = make(testStore.newIcon());
             verify(!icon.showsPicture);
             verify(!icon.letterAtFirst);
             tryVerify(() => icon.showsPicture);

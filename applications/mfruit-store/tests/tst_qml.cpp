@@ -21,6 +21,7 @@
 #include "testpictures.h"
 
 #include <QFile>
+#include <QImage>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQmlExtensionPlugin>
@@ -49,10 +50,15 @@ public:
     }
     // For Stores made from now on.
     Q_INVOKABLE void setDiscover(bool there) { TestCatalogue::setDiscover(there); }
-    // VLC's icon, which setCatalogue(true, true) makes.
-    Q_INVOKABLE QUrl icon() const
+    // An icon that no test has read before: Qt keeps the pictures it has read,
+    // for the tests that follow too, and has them at once.
+    Q_INVOKABLE QUrl newIcon()
     {
-        return FileIcons::url(TestCatalogue::path() + QStringLiteral("/catalogue/icons/test-main/64x64/vlc_vlc.png"));
+        const QString file = TestCatalogue::path() + QStringLiteral("/new-icon-%1.png").arg(++m_icons);
+        QImage picture(64, 64, QImage::Format_ARGB32);
+        picture.fill(Qt::darkGreen);
+        picture.save(file);
+        return FileIcons::url(file);
     }
     Q_INVOKABLE void setLook(bool dark, const QString &accent)
     {
@@ -81,6 +87,7 @@ public:
     Q_INVOKABLE QStringList picturesAsked() { return TestPictures::asked(); }
 
 private:
+    int m_icons = 0;
     QPointer<Store> m_store;
     DesktopLook m_look;
     int m_folders = 0;

@@ -60,7 +60,11 @@ app_log() {
 	ssh "$host" "journalctl --user-unit=$unit --boot --no-pager -o short-monotonic" 2>/dev/null
 }
 
-# A property of systemd-timedated: Timezone, NTP, NTPSynchronized.
+# Not from systemd-timedated, which gives the time zone it read when it
+# started until it exits, half a minute after it was last asked.
+zone() { ssh "$host" "readlink /etc/localtime | sed 's,.*/zoneinfo/,,'" 2>/dev/null; }
+
+# A property of systemd-timedated: NTP, NTPSynchronized.
 timedated() {
 	# shellcheck disable=SC2029 # $1 expands here on purpose
 	ssh "$host" "timedatectl show --property=$1 --value" 2>/dev/null
@@ -117,7 +121,7 @@ else
 fi
 
 say "== As it is now"
-was_zone=$(timedated Timezone)
+was_zone=$(zone)
 was_ntp=$(timedated NTP)
 was_format=$(clock_format)
 say "INFO: $was_zone, network time $was_ntp (set: $(timedated NTPSynchronized)), format ${was_format:-the region\'s}"
@@ -146,7 +150,7 @@ ask "Does the page show the right date and time, large, and the time zone you ar
 
 say "== The time zone"
 wait_for_owner "On the Pi: tap Time Zone, type india and choose Kolkata. Watch the clock in the status bar."
-check "$(timedated Timezone)" Asia/Kolkata "the time zone is Kolkata's"
+check "$(zone)" Asia/Kolkata "the time zone is Kolkata's"
 ask "Did the status bar's clock change at once, with no password asked for?" "the status bar follows the time zone"
 
 say "== 12 and 24 hours"
@@ -181,7 +185,7 @@ check "$minutes" 0 "the Pi's clock is right again"
 
 say "== Putting it back"
 wait_for_owner "Tap Time Zone and choose your own again ($was_zone)."
-check "$(timedated Timezone)" "$was_zone" "the time zone is as it was"
+check "$(zone)" "$was_zone" "the time zone is as it was"
 if [ -n "$was_format" ]; then
 	# shellcheck disable=SC2029 # expands here on purpose
 	ssh "$host" "dconf write /org/gnome/desktop/interface/clock-format \"$was_format\""

@@ -15,8 +15,9 @@ is still so after the restart.
 2. Log in on the Pi's screen, and save what is open: the Pi restarts.
 3. From the computer, run `tests/device/settings-phase.sh <user>@<address>`
    and do what it says. It takes about 15 minutes. It checks each change with
-   the Pi's own tools (`nmcli`, `bluetoothctl`, `wpctl`, `timedatectl`,
-   `raspi-config`).
+   the Pi's own tools (`nmcli`, `bluetoothctl`, `wpctl`, `raspi-config`) and
+   files. To do only some of the steps again, name them:
+   `tests/device/settings-phase.sh --only sound,scale,zone <user>@<address>`.
 4. Copy the result below.
 
 The tests for each page go into detail: `tests/device/` `wifi.sh`,

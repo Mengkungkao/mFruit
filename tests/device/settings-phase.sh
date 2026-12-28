@@ -5,7 +5,11 @@
 # as the person logged in to the mFruit OS desktop on the Pi, who is an
 # administrator (in the group sudo):
 #
-#   tests/device/settings-phase.sh <user>@<address> [<.deb> ...]
+#   tests/device/settings-phase.sh [--only <step>,...] <user>@<address> [<.deb> ...]
+#
+# --only does some of the steps, after a run in which the others passed:
+# wifi, keyboard, sound, scale, zone and i2c. It restarts the Pi too, since
+# each step also has to be so afterwards.
 #
 # The .deb files, if given, are installed first: sudo on the Pi asks for the
 # password of that user; type it when asked.
@@ -23,7 +27,22 @@
 # build/out/device/; it has the names of the Wi-Fi network and the keyboard.
 set -eu
 
-usage='usage: tests/device/settings-phase.sh <user>@<address> [<.deb> ...]'
+usage='usage: tests/device/settings-phase.sh [--only <step>,...] <user>@<address> [<.deb> ...]'
+all=wifi,keyboard,sound,scale,zone,i2c
+only=$all
+if [ "${1-}" = --only ]; then
+	only=${2:?$usage}
+	shift 2
+	for step in $(echo "$only" | tr , ' '); do
+		case ",$all," in
+		*",$step,"*) ;;
+		*)
+			echo "settings-phase.sh: no step $step: the steps are $all" >&2
+			exit 2
+			;;
+		esac
+	done
+fi
 host=${1:?$usage}
 shift
 person=${host%@*}
@@ -32,6 +51,9 @@ stamp=$(date +%Y%m%d-%H%M%S)
 log=$top/build/out/device/settings-phase-$stamp.log
 unit=mfruit-settings-phase-test
 mkdir -p "$(dirname "$log")"
+
+# Whether a step is to be done.
+wanted() { case ",$only," in *",$1,"*) true ;; *) false ;; esac }
 
 say() { echo "$*" | tee -a "$log"; }
 
@@ -74,6 +96,17 @@ changed() {
 	fi
 }
 
+# same <command> <what it must print> <words>: it may take a few seconds to
+# be so again after the login.
+same() {
+	tries=5
+	while [ "$("$1")" != "$2" ] && [ "$tries" -gt 0 ]; do
+		tries=$((tries - 1))
+		sleep 4
+	done
+	check "$("$1")" "$2" "$3"
+}
+
 # The Pi's answer over SSH, for up to $1 times 5 seconds.
 wait_for_pi() {
 	tries=$1
@@ -99,9 +132,13 @@ keyboard() {
 output() { on_pi "wpctl inspect @DEFAULT_AUDIO_SINK@ | sed -n 's/.*node\.name = \"\(.*\)\"/\1/p'"; }
 # As Settings keeps it for the next login, one for each screen.
 scale() { on_pi "sed -n 's/.*scale \([0-9.]*\).*/\1/p' ~/.config/mfruitos/displays.conf | paste -sd ' '" || true; }
-zone() { on_pi timedatectl show --property=Timezone --value; }
+# Not from timedatectl: systemd-timedated reads the time zone when it starts
+# and gives that one until it exits, half a minute after it was last asked,
+# and Settings' Date & Time page asks it.
+zone() { on_pi "readlink /etc/localtime | sed 's,.*/zoneinfo/,,'"; }
 i2c() { on_pi raspi-config nonint get_i2c; }
 
+[ "$only" = "$all" ] || say "== Only these steps: $only"
 say "== The Pi"
 # shellcheck disable=SC2016 # expands on the Pi
 run 'tr -d "\0" </proc/device-tree/model; echo; . /etc/os-release; echo "$PRETTY_NAME"; uname -r'
@@ -160,71 +197,90 @@ else
 	exit 1
 fi
 
-say "== 1. Join Wi-Fi"
-if [ -n "$was_network" ]; then
-	wait_for_owner "On the Pi, in Settings: tap Wi-Fi, the (i) beside $was_network, and Forget This Network. Then join it (or \
+if wanted wifi; then
+	say "== 1. Join Wi-Fi"
+	if [ -n "$was_network" ]; then
+		wait_for_owner "On the Pi, in Settings: tap Wi-Fi, the (i) beside $was_network, and Forget This Network. Then join it (or \
 another network) with its password. This SSH session may stop for a moment."
-else
-	wait_for_owner "On the Pi, in Settings: tap Wi-Fi and join your network with its password."
-fi
-if ! wait_for_pi 24; then
-	say "FAIL: the Pi does not answer over SSH: it may have another address on that network"
-	exit 1
-fi
-now_network=$(network) || now_network=
-if [ -n "$now_network" ] && app_log | grep -qF "wifi: joined $now_network"; then
-	say "PASS: Settings joined $now_network"
-else
-	say "FAIL: Settings did not join a network (the Pi is on: ${now_network:-none})"
+	else
+		wait_for_owner "On the Pi, in Settings: tap Wi-Fi and join your network with its password."
+	fi
+	if ! wait_for_pi 24; then
+		say "FAIL: the Pi does not answer over SSH: it may have another address on that network"
+		exit 1
+	fi
+	now_network=$(network) || now_network=
+	if [ -n "$now_network" ] && app_log | grep -qF "wifi: joined $now_network"; then
+		say "PASS: Settings joined $now_network"
+	else
+		say "FAIL: Settings did not join a network (the Pi is on: ${now_network:-none})"
+	fi
 fi
 
-say "== 2. Pair a Bluetooth keyboard"
-if [ -n "$was_keyboard" ]; then
-	wait_for_owner "Tap Bluetooth, the (i) beside $was_keyboard, and Forget This Device."
-	check "$(keyboard)" "" "$was_keyboard is forgotten"
+if wanted keyboard; then
+	say "== 2. Pair a Bluetooth keyboard"
+	if [ -n "$was_keyboard" ]; then
+		wait_for_owner "Tap Bluetooth, the (i) beside $was_keyboard, and Forget This Device."
+		check "$(keyboard)" "" "$was_keyboard is forgotten"
+	fi
+	wait_for_owner "Put the keyboard in pairing mode, tap it under Nearby Devices, and type the code it asks for."
+	now_keyboard=$(keyboard) || now_keyboard=
+	if [ -n "$now_keyboard" ]; then
+		say "PASS: $now_keyboard is paired and connected"
+	else
+		say "FAIL: no Bluetooth keyboard is connected"
+	fi
+	ask "Go back to the list of settings and type in its search field with that keyboard: does it write?" "the keyboard types"
 fi
-wait_for_owner "Put the keyboard in pairing mode, tap it under Nearby Devices, and type the code it asks for."
-now_keyboard=$(keyboard) || now_keyboard=
-if [ -n "$now_keyboard" ]; then
-	say "PASS: $now_keyboard is paired and connected"
-else
-	say "FAIL: no Bluetooth keyboard is connected"
+
+if wanted sound; then
+	say "== 3. Change the audio output"
+	wait_for_owner "Tap Sound and choose another output (plug in or connect the second one first)."
+	now_output=$(output) || now_output=
+	changed "$was_output" "$now_output" "sound goes somewhere else"
+	ask "Play something: does the sound come from there?" "the new output plays"
 fi
-ask "Go back to the list of settings and type in its search field with that keyboard: does it write?" "the keyboard types"
 
-say "== 3. Change the audio output"
-wait_for_owner "Tap Sound and choose another output (plug in or connect the second one first)."
-now_output=$(output) || now_output=
-changed "$was_output" "$now_output" "sound goes somewhere else"
-ask "Play something: does the sound come from there?" "the new output plays"
-
-say "== 4. Change the display scale"
-wait_for_owner "Tap Display and choose another scale."
-now_scale=$(scale)
-changed "$was_scale" "$now_scale" "the scale changed"
-ask "Is everything on the screen larger or smaller now, and sharp?" "the screen shows the new scale"
-
-say "== 5. Change the time zone"
-wait_for_owner "Tap Date & Time, then Time Zone, and choose another city."
-now_zone=$(zone)
-changed "$was_zone" "$now_zone" "the time zone changed"
-ask "Does the clock at the top of the screen show the time there?" "the status bar follows the time zone"
-
-say "== 6. Enable I2C and restart"
-if [ "$was_i2c" = 0 ]; then
-	wait_for_owner "Tap Raspberry Pi and turn I2C off."
-	check "$(i2c)" 1 "I2C is off"
-	say "NOTE: it was on when the Pi started, so turning it on again waits for nothing: turn SPI on or off as well."
+if wanted scale; then
+	say "== 4. Change the display scale"
+	wait_for_owner "Tap Display, then Scale (not Resolution), choose another one, and tap Keep. With only one to choose, choose a \
+larger resolution first."
+	now_scale=$(scale)
+	changed "$was_scale" "$now_scale" "the scale changed"
+	ask "Is everything on the screen larger or smaller now, and sharp?" "the screen shows the new scale"
 fi
-wait_for_owner "Tap Raspberry Pi and turn I2C on. Do not restart yet."
-check "$(i2c)" 0 "I2C is on in config.txt"
+
+if wanted zone; then
+	say "== 5. Change the time zone"
+	wait_for_owner "Tap Date & Time, then Time Zone, and choose another city."
+	now_zone=$(zone)
+	changed "$was_zone" "$now_zone" "the time zone changed"
+	ask "Does the clock at the top of the screen show the time there?" "the status bar follows the time zone"
+fi
+
+if wanted i2c; then
+	say "== 6. Enable I2C and restart"
+	if [ "$was_i2c" = 0 ]; then
+		wait_for_owner "Tap Raspberry Pi and turn I2C off."
+		check "$(i2c)" 1 "I2C is off"
+		say "NOTE: it was on when the Pi started, so turning it on again waits for nothing: turn SPI on or off as well."
+	fi
+	wait_for_owner "Tap Raspberry Pi and turn I2C on. Do not restart yet."
+	check "$(i2c)" 0 "I2C is on in config.txt"
+fi
+
 if app_log | tee -a "$log" | grep -qE '\.qml:[0-9]+'; then
 	say "FAIL: QML warnings in the log"
 else
 	say "PASS: no QML warnings"
 fi
 on_pi sync
-wait_for_owner "Save what is open on the Pi. Then tap Restart Now at the bottom of the page, and Restart."
+if wanted i2c; then
+	wait_for_owner "Save what is open on the Pi. Then tap Restart Now at the bottom of the page, and Restart."
+else
+	say "== Restart"
+	wait_for_owner "Save what is open on the Pi. Then open Control Centre from the status bar, and tap Restart."
+fi
 say "Waiting for the Pi to come back (up to 4 minutes)."
 tries=0
 back=
@@ -242,27 +298,37 @@ if [ -z "$back" ]; then
 	exit 1
 fi
 say "PASS: the Pi restarted"
-wait_for_owner "Log in on the Pi's screen, press a key on the Bluetooth keyboard, and wait a few seconds."
+if wanted keyboard; then
+	wait_for_owner "Log in on the Pi's screen, press a key on the Bluetooth keyboard, and wait a few seconds."
+else
+	wait_for_owner "Log in on the Pi's screen, and wait for the desktop."
+fi
 
 say "== After the restart"
 if desktop_runs; then say "PASS: the desktop is back"; else say "FAIL: the desktop does not run"; fi
-if on_pi 'ls /dev/i2c-*' | tee -a "$log" | grep -q /dev/i2c-1; then
-	say "PASS: there is an I2C bus, /dev/i2c-1"
-else
-	say "FAIL: there is no /dev/i2c-1"
+if wanted i2c; then
+	if on_pi 'ls /dev/i2c-*' | tee -a "$log" | grep -q /dev/i2c-1; then
+		say "PASS: there is an I2C bus, /dev/i2c-1"
+	else
+		say "FAIL: there is no /dev/i2c-1"
+	fi
 fi
-check "$(network)" "$now_network" "Wi-Fi is on the same network"
-check "$(keyboard)" "$now_keyboard" "the keyboard connected by itself"
-check "$(output)" "$now_output" "sound goes to the same output"
-check "$(scale)" "$now_scale" "the scale is kept"
-ask "Does the screen still have that scale?" "the screen came back with the scale"
-check "$(zone)" "$now_zone" "the time zone is kept"
+if wanted wifi; then same network "$now_network" "Wi-Fi is on the same network"; fi
+if wanted keyboard; then same keyboard "$now_keyboard" "the keyboard connected by itself"; fi
+if wanted sound; then same output "$now_output" "sound goes to the same output"; fi
+if wanted scale; then
+	check "$(scale)" "$now_scale" "the scale is kept"
+	ask "Is everything on the screen as large as just before the restart?" "the screen came back with the scale"
+fi
+if wanted zone; then check "$(zone)" "$now_zone" "the time zone is kept"; fi
 
 say "== Result"
 ask "Did you do all of it in Settings, with no terminal on the Pi?" "all of it was done from Settings"
 on_pi sync
+what="Prompt 06's phase check"
+[ "$only" = "$all" ] || what="$what, only $only"
 if grep -q '^FAIL: ' "$log"; then
-	say "FAIL: Prompt 06's phase check. The session is in $log"
+	say "FAIL: $what. The session is in $log"
 	exit 1
 fi
-say "PASS: Prompt 06's phase check. The session is in $log"
+say "PASS: $what. The session is in $log"

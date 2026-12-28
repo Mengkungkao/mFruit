@@ -71,6 +71,8 @@ private Q_SLOTS:
 
     void arrangements();
     void duplicates();
+    void putBackWhenPushedAside();
+    void neverPutsItBackForEver();
     void anArrangementGoesBack();
     void duplicatingChangesBoth();
     void onlyOneIsUnpluggedWhileAsking();
@@ -79,6 +81,8 @@ private Q_SLOTS:
     void aScreenIsMoved();
     void backToTheExtendedDesktop();
     void kanshiTurnsTheOtherOn();
+    void theSavedPlacesAfterPluggingIn();
+    void kanshiDuplicatesAfterPluggingIn();
 
 private:
     void plugDell() { m_server.plug(hdmi1, u"Dell Inc.|DELL U2415|7MT0"_s, dellModes); }
@@ -566,6 +570,43 @@ void TestDisplay::duplicates()
     QCOMPARE(m_server.applied(), 1);
 }
 
+// The compositor may move a screen to make room for another, and still say
+// that all went well: it is asked again.
+void TestDisplay::putBackWhenPushedAside()
+{
+    plugDell();
+    plugTv();
+    DisplaySettings display;
+    QTRY_COMPARE(display.screens()->rowCount(), 2);
+    m_server.pushAside(1);
+    display.arrange(u"duplicate"_s);
+    QTRY_VERIFY(display.asking());
+    QCOMPARE(m_server.state(hdmi1), u"1920x1080@60000 at 0,0 scale 1 transform 0"_s);
+    QCOMPARE(m_server.state(hdmi2), u"1920x1080@60000 at 0,0 scale 1 transform 0"_s);
+    QCOMPARE(m_server.applied(), 2);
+    QCOMPARE(display.arrangement(), u"duplicate"_s);
+}
+
+void TestDisplay::neverPutsItBackForEver()
+{
+    plugDell();
+    plugTv();
+    DisplaySettings display;
+    QTRY_COMPARE(display.screens()->rowCount(), 2);
+    QSignalSpy failed(&display, &DisplaySettings::failed);
+    // As often as it is asked; then going back works.
+    m_server.pushAside(5);
+    display.arrange(u"duplicate"_s);
+    QTRY_COMPARE(display.arrangement(), u"extend"_s);
+    QTRY_COMPARE(failed.size(), 1);
+    QCOMPARE(failed[0][0].toString(), u"The screens did not accept that. They stay as they were."_s);
+    QTRY_COMPARE(m_server.applied(), 6);
+    QTRY_COMPARE(m_server.state(hdmi1), u"1920x1080@60000 at 0,0 scale 1 transform 0"_s);
+    QCOMPARE(m_server.state(hdmi2), u"3840x2160@30000 at 1920,0 scale 1 transform 0"_s);
+    QVERIFY(!display.asking());
+    QCOMPARE(m_server.saved(), QString());
+}
+
 void TestDisplay::anArrangementGoesBack()
 {
     plugDell();
@@ -628,7 +669,7 @@ void TestDisplay::neverAllOff()
     plugDell();
     plugTv();
     DisplaySettings display;
-    display.setProperty("turnsOneOn", true);
+    display.setProperty("caretaker", true);
     display.setProperty("patience", 100);
     QTRY_COMPARE(display.screens()->rowCount(), 2);
     // The only one in use is unplugged, and nothing else turns the other on.
@@ -769,6 +810,79 @@ void TestDisplay::kanshiTurnsTheOtherOn()
     plugDell();
     QTRY_COMPARE(m_server.state(hdmi2), u"off"_s);
     QCOMPARE(m_server.state(hdmi1), u"1920x1080@60000 at 0,0 scale 1 transform 0"_s);
+}
+
+// kanshi puts the screens how they were kept when one is plugged in, but the
+// compositor pushes one aside. The shell looks after that; Settings does not.
+void TestDisplay::theSavedPlacesAfterPluggingIn()
+{
+    plugDell();
+    plugTv();
+    DisplaySettings display;
+    display.setProperty("caretaker", true);
+    QTRY_COMPARE(display.screens()->rowCount(), 2);
+    display.arrange(u"duplicate"_s);
+    QTRY_VERIFY(display.asking());
+    display.keep();
+    QTRY_VERIFY(!m_server.saved().isEmpty());
+    m_server.unplug(hdmi2);
+    QTRY_COMPARE(display.screens()->rowCount(), 1);
+    const int before = m_server.applied();
+    // Something else gives it the size it was kept with, as kanshi does, and
+    // it stands beside the first.
+    m_server.plug(hdmi2, u"Acme|TV|1"_s, {u"1920x1080@60000"_s, u"3840x2160@30000!"_s});
+    QTRY_COMPARE(m_server.state(hdmi2), u"1920x1080@60000 at 0,0 scale 1 transform 0"_s);
+    QCOMPARE(m_server.state(hdmi1), u"1920x1080@60000 at 0,0 scale 1 transform 0"_s);
+    QCOMPARE(m_server.applied(), before + 1);
+    QVERIFY(!display.asking());
+    // Moved by another program later on: that is how the person wants it.
+    m_server.set(hdmi2, u"x"_s, 1920);
+    QTest::qWait(600);
+    QCOMPARE(m_server.applied(), before + 1);
+    QVERIFY(m_server.state(hdmi2).contains(u" at 1920,0 "_s));
+}
+
+void TestDisplay::kanshiDuplicatesAfterPluggingIn()
+{
+    const QString program = QStandardPaths::findExecutable(u"kanshi"_s);
+    if (program.isEmpty())
+        QSKIP("needs kanshi");
+    plugDell();
+    plugTv();
+    {
+        DisplaySettings display;
+        QTRY_COMPARE(display.screens()->rowCount(), 2);
+        display.arrange(u"duplicate"_s);
+        QTRY_VERIFY(display.asking());
+        display.keep();
+        QTRY_VERIFY(!m_server.saved().isEmpty());
+    }
+    // The next login, with only the first plugged in.
+    m_server.unplug(hdmi1);
+    m_server.unplug(hdmi2);
+    plugDell();
+    QProcess kanshi;
+    kanshi.setProcessChannelMode(QProcess::MergedChannels);
+    kanshi.start(program, {u"--config"_s, MockScreens::savedPath()});
+    const auto stop = qScopeGuard([&] {
+        kanshi.terminate();
+        if (!kanshi.waitForFinished(3000))
+            kanshi.kill();
+        kanshi.waitForFinished(1000);
+    });
+    QVERIFY(kanshi.waitForStarted());
+    DisplaySettings shell;
+    shell.setProperty("caretaker", true);
+    QTRY_COMPARE(shell.screens()->rowCount(), 1);
+    QTest::qWait(300);
+    plugTv();
+    QTRY_COMPARE(shell.arrangement(), u"duplicate"_s);
+    QCOMPARE(m_server.state(hdmi1), u"1920x1080@60000 at 0,0 scale 1 transform 0"_s);
+    QCOMPARE(m_server.state(hdmi2), u"1920x1080@60000 at 0,0 scale 1 transform 0"_s);
+    // And it stays so: the two do not undo each other's work.
+    const int applied = m_server.applied();
+    QTest::qWait(800);
+    QCOMPARE(m_server.applied(), applied);
 }
 
 QTEST_GUILESS_MAIN(TestDisplay)

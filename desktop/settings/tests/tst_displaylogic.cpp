@@ -128,6 +128,7 @@ private Q_SLOTS:
     void aScreenKeepsItsOwnSettings();
     void theFileRemembersEachScreenAlone();
     void theFileRemembersTheExtendedDesktop();
+    void theirPlacesInTheFile();
     void movesAScreenBeside_data();
     void movesAScreenBeside();
     void movesAScreenWithTheKeys();
@@ -626,6 +627,31 @@ void TestDisplayLogic::theFileRemembersTheExtendedDesktop()
         file = withProfile(file, side, both);
     }
     QCOMPARE(file, last);
+}
+
+void TestDisplayLogic::theirPlacesInTheFile()
+{
+    const QList<Screen> side{dell(), tv()};
+    const QList<Screen> both = arranged(side, u"duplicate"_s, u"HDMI-A-1"_s, {});
+    const QString file = withProfile({}, both, side);
+    // One was moved aside, and the rest is as it was kept.
+    QList<Screen> aside = both;
+    aside[0].x = 1920;
+    // As the compositor counts it.
+    aside[0].scale = 1.00390625;
+    const auto places = savedPlaces(aside, file);
+    QVERIFY(places);
+    QCOMPARE(places->at(0).x, 0);
+    QCOMPARE(places->at(0).scale, 1.00390625);
+    QCOMPARE(places->at(1), both[1]);
+    QVERIFY(savedPlaces(both, file) == both);
+    // Something else differs: not for us to say.
+    QVERIFY(!savedPlaces(side, file));
+    aside[1].enabled = false;
+    QVERIFY(!savedPlaces(aside, file));
+    // Nothing is kept for these.
+    QVERIFY(!savedPlaces(side, {}));
+    QVERIFY(!savedPlaces({}, file));
 }
 
 void TestDisplayLogic::movesAScreenBeside_data()

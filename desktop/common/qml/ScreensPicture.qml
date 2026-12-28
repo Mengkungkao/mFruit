@@ -1,6 +1,6 @@
 // A small picture of two screens and how they work together: one window
 // across both (extend), the same window on each (duplicate), or one of them
-// alone (only), the other dark.
+// alone (only), with its number, and the other dark.
 //
 //     ScreensPicture { width: 120; arrangement: "only"; one: 1 }
 pragma ComponentBehavior: Bound
@@ -58,10 +58,21 @@ Item {
                 clip: true
                 visible: screen.on
 
+                Label {
+                    objectName: "number"
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    height: picture.screenHeight
+                    visible: picture.arrangement === "only"
+                    color: Theme.color.accentLabel
+                    font.pixelSize: Math.round(picture.screenHeight * 0.64)
+                    emphasized: true
+                    text: screen.index + 1
+                }
                 Rectangle {
                     readonly property real across: picture.arrangement === "extend"
                                                    ? picture.width / 2 - screen.x : screen.width / 2
 
+                    visible: picture.arrangement !== "only"
                     x: Math.round(across - width / 2)
                     y: Math.round(picture.screenHeight * 0.26)
                     width: Math.round(picture.screenWidth * (picture.arrangement === "extend" ? 1 : 0.6))

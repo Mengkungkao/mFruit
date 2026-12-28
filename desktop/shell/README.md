@@ -202,7 +202,10 @@ named in `~/.config/mfruitos/main-screen` (chosen in Settings), or else the
 first by its plug's name.
 
 When every screen that is on has gone and another is connected, but off, the
-shell turns that one on. (Where a file is kept, kanshi does so first.)
+shell turns that one on. (Where a file is kept, kanshi does so first.) And
+when a screen is plugged in and kanshi gives all of them the settings that
+were kept, labwc may still move one aside for the other: the shell puts them
+back in their places.
 
 ## The first picture
 

@@ -14,7 +14,7 @@ They approved the design below, after the fix for a screen that comes back
   Each screen's own settings follow, and which one is the **main** screen.
 - **Control Centre** has a **Screens** tile while two are connected, with the
   same four pictures in a row: one tap, no list to open first. **Super+P**
-  opens it there.
+  opens it there. The pictures of one alone have its number: 1 for HDMI 1.
 - **The home screen** is on every screen that is on. Search, Notification
   Centre, banners and the password prompt open on the main one.
 - **A new screen** extends the desktop. What was chosen for these two screens
@@ -44,6 +44,13 @@ They approved the design below, after the fix for a screen that comes back
   it, the last extended layout, for when Extend is chosen again. It also has
   a profile for each screen alone: that is what turns the other one on when
   the only one in use is unplugged, and it keeps each screen's own settings.
+- **labwc moves a screen aside** that is already where it should be: it had
+  chosen that place itself, so the next one it is asked to put somewhere
+  pushes it to the right, and it still says that all went well. The first
+  Duplicate after a login was an extended desktop because of it. So those
+  that move are sent such that labwc takes them first, and where they landed
+  is checked; if one is elsewhere, all are sent again. kanshi sends once: when
+  a screen is plugged in, the shell puts right what is not where it was kept.
 - **With no saved file** kanshi does not run. The shell then turns the others
   on itself when the only one in use has gone. One that was turned off and is
   still connected stays off.

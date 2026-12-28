@@ -84,12 +84,13 @@ class DisplayServer : public QObject
     Q_PROPERTY(QVariantList layout READ layout NOTIFY changed)
     // The plug of the main screen, or "" when none is on.
     Q_PROPERTY(QString mainScreen READ mainScreen NOTIFY changed)
-    // Turns the others on when the only screen in use is unplugged, and
-    // kanshi had nothing for them. For one program in the session: the
-    // shell.
-    Q_PROPERTY(bool turnsOneOn READ turnsOneOn WRITE setTurnsOneOn NOTIFY turnsOneOnChanged)
-    // How long kanshi has to do it first, in ms.
-    Q_PROPERTY(int patience MEMBER m_patience NOTIFY turnsOneOnChanged)
+    // Looks after the screens as they come and go, where kanshi and the
+    // compositor leave off: turns the others on when the only one in use is
+    // unplugged, and puts one back that was moved aside for a new one. For
+    // one program in the session: the shell.
+    Q_PROPERTY(bool caretaker READ caretaker WRITE setCaretaker NOTIFY caretakerChanged)
+    // How long kanshi has to turn one on first, in ms.
+    Q_PROPERTY(int patience MEMBER m_patience NOTIFY caretakerChanged)
 
 public:
     explicit DisplayServer(const QLoggingCategory &log, QObject *parent = nullptr);
@@ -102,8 +103,8 @@ public:
     bool asking() const { return m_asking; }
     QString askingAbout() const { return m_askingAbout; }
     int secondsLeft() const { return m_secondsLeft; }
-    bool turnsOneOn() const { return m_turnsOneOn; }
-    void setTurnsOneOn(bool turns);
+    bool caretaker() const { return m_caretaker; }
+    void setCaretaker(bool caretaker);
     QVariantList arrangements() const;
     QString arrangement() const { return DisplayLogic::together(m_screens); }
     QVariantList layout() const;
@@ -136,14 +137,14 @@ Q_SIGNALS:
     void askingChanged();
     void secondsLeftChanged();
     void secondsToAnswerChanged();
-    void turnsOneOnChanged();
+    void caretakerChanged();
     // Something asked for did not happen; message says so to the person.
     void failed(const QString &message);
 
 private:
     friend struct DisplayWire;
     friend struct ManagerListener;
-    enum class Purpose { None, Change, GoBack, TurnOn };
+    enum class Purpose { None, Change, GoBack, TurnOn, PutBack };
 
     // From the wire: everything has been said, or the wire is gone.
     void read();
@@ -155,6 +156,7 @@ private:
     void change(const QList<DisplayLogic::Screen> &screens, const QString &screen, const QString &about, bool ask);
     void apply(const QList<DisplayLogic::Screen> &screens, Purpose purpose);
     void turnOneOn();
+    void putBack();
     void readMain();
     void ask();
     void stopAsking();
@@ -185,9 +187,13 @@ private:
     // What main-screen says.
     QString m_main;
     QFileSystemWatcher m_folder;
-    bool m_turnsOneOn = false;
+    bool m_caretaker = false;
     int m_patience = 2000;
     QTimer m_noneOn;
     // Those that were on when any last was.
     QList<DisplayLogic::Screen> m_lastOn;
+    // Others have come, and it is not clear yet that they stand where they
+    // were kept.
+    bool m_othersCame = false;
+    QTimer m_settled;
 };

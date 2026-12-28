@@ -113,6 +113,16 @@ pytestmark = [
                        reason="makes a user: needs root"),
 ]
 
+# labwc's own way to pull a screen's cable out, and to push one in, on keys, in
+# the person's own settings.
+CABLE = """<?xml version="1.0"?>
+<labwc_config>
+  <keyboard>
+    <keybind key="W-F11"><action name="VirtualOutputRemove" output_name="{screen}"/></keybind>
+    <keybind key="W-F12"><action name="VirtualOutputAdd" output_name="{screen}"/></keybind>
+  </keyboard>
+</labwc_config>
+"""
 HEADLESS = {
     "WLR_BACKENDS": "headless",
     "WLR_RENDERER": "pixman",
@@ -1018,6 +1028,30 @@ def press(session, *argv):
     entry, runtime, display = session
     done = as_person(entry, runtime, display, "wtype", *argv)
     assert done.returncode == 0, done.stderr
+
+
+@contextlib.contextmanager
+def cable(session, screen):
+    """Super+F11 pulls out this screen's cable and Super+F12 pushes one in,
+    beside what the person's own rc.xml says."""
+    entry = session[0]
+    rc = Path(entry.pw_dir) / ".config" / "labwc" / "rc.xml"
+    own = rc.read_text() if rc.exists() else None
+
+    def read_again():
+        run("pkill", "-HUP", "-u", entry.pw_name, "-x", "labwc")
+        time.sleep(1)
+
+    write_as(entry, ".config/labwc/rc.xml", CABLE.format(screen=screen))
+    read_again()
+    try:
+        yield
+    finally:
+        if own is None:
+            rc.unlink()
+        else:
+            write_as(entry, ".config/labwc/rc.xml", own)
+        read_again()
 
 
 def press_return_in_gtk(session):
@@ -3278,17 +3312,22 @@ def test_store_installs_opens_and_removes_vlc(session, shell, status, system_ser
             log.close()
 
 
-def test_shell_comes_back_with_the_screen(session, shell, app):
+@pytest.fixture
+def cable_of_the_screen(session):
+    with cable(session, "HEADLESS-1"):
+        yield
+
+
+def test_shell_comes_back_with_the_screen(session, shell, app, cable_of_the_screen):
     """The screen goes and comes back, as when its cable is pulled out and
-    pushed in again: labwc's output turned off and on with wlr-randr. The
-    shell takes its surfaces down, draws nothing on the stand-in Qt makes
-    for no screen at all, and draws them once more, once, when the screen is
-    back. The app fits under the status bar again."""
+    pushed in again. The shell takes its surfaces down, draws nothing on the
+    stand-in Qt makes for no screen at all, and draws them once more, once,
+    when the screen is back. The app fits under the status bar again."""
     entry, runtime, display = session
     _, log_path = shell
     _, app_log = app
     mark = len(log_path.read_text(errors="replace"))
-    wlr_randr(session, "--output", "HEADLESS-1", "--off")
+    press(session, "-M", "logo", "-k", "F11", "-m", "logo")
     wait_in_log(log_path, mark, "mfruit-shell: HEADLESS-1 has gone")
     wait_in_log(log_path, mark, "mfruit-shell: no screen")
     # The Super key with no screen: search waits, and the shell runs on. On
@@ -3303,7 +3342,7 @@ def test_shell_comes_back_with_the_screen(session, shell, app):
     time.sleep(2)
     assert shell[0].poll() is None, since(log_path, mark)[-4000:]
     back = len(log_path.read_text(errors="replace"))
-    wlr_randr(session, "--output", "HEADLESS-1", "--on")
+    press(session, "-M", "logo", "-k", "F12", "-m", "logo")
     wait_in_log(log_path, back, "mfruit-shell: in place on HEADLESS-1")
     time.sleep(2)
     # layershellqt warns when a surface is made for Qt's stand-in.

@@ -489,6 +489,18 @@ Item {
             tryVerify(() => choice("only:HDMI-A-2") !== null && choice("only:HDMI-A-2").x > 0);
             verify(choice("extend").checked && !choice("duplicate").checked);
             compare(choice("only:HDMI-A-1").text, "ARZOPA Only");
+            // The first and the second one, by their numbers.
+            const numbers = value => {
+                const all = [];
+                const look = item => {
+                    if (item.objectName === "number" && item.visible)
+                        all.push(item.text);
+                    Array.from(item.children).forEach(look);
+                };
+                look(choice(value));
+                return all.join();
+            };
+            compare(["extend", "duplicate", "only:HDMI-A-1", "only:HDMI-A-2"].map(numbers), ["", "", "1", "2"]);
             mouseClick(choice("duplicate"));
             compare(arrangement.count, 1);
             compare(arrangement.signalArguments[0][0], "duplicate");

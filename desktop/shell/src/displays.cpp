@@ -18,7 +18,7 @@ Displays::Displays(QObject *parent)
     m_settle.setInterval(settleTime);
     connect(&m_settle, &QTimer::timeout, this, &Displays::settled);
     connect(this, &DisplayServer::changed, this, &Displays::settle);
-    setTurnsOneOn(true);
+    setCaretaker(true);
     // Before the shell draws on the screens it knows which show the same.
     waitForScreens(firstLook);
 }

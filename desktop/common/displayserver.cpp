@@ -33,6 +33,9 @@ constexpr uint32_t newestVersion = 4;
 constexpr int tries = 5;
 // How long the program waits for the compositor as it closes, in ms.
 constexpr int patience = 2000;
+// How long after the last word about the screens it is clear where they
+// stand, in ms: kanshi answers a new one at once.
+constexpr int settling = 300;
 
 const QString arrangementName = u"arrangement"_s;
 const QStringList sideNames = {u"left"_s, u"right"_s, u"above"_s, u"below"_s};
@@ -96,6 +99,8 @@ struct DisplayWire {
     void send(const QList<Screen> &screens);
     // Sends them again if the screens have changed since; or when they do.
     void sendAgain();
+    // Whether they stand where they were sent.
+    bool inPlace() const;
     void answered(bool applied);
     void forget(Head *head);
     void forget(ModeObject *mode);
@@ -296,12 +301,14 @@ void DisplayWire::forget(ModeObject *mode)
 
 void DisplayWire::forget(Head *head)
 {
-    while (!head->modes.empty())
-        forget(head->modes.back().get());
+    // Before its modes: wlroots takes for granted that whoever knows a screen
+    // knows its mode, and ends the session if not.
     if (zwlr_output_head_v1_get_version(head->proxy) >= ZWLR_OUTPUT_HEAD_V1_RELEASE_SINCE_VERSION)
         zwlr_output_head_v1_release(head->proxy);
     else
         zwlr_output_head_v1_destroy(head->proxy);
+    while (!head->modes.empty())
+        forget(head->modes.back().get());
     std::erase_if(heads, [&](const auto &h) { return h.get() == head; });
 }
 
@@ -331,8 +338,18 @@ void DisplayWire::send(const QList<Screen> &screens)
     waitingForDone = false;
     configuration = zwlr_output_manager_v1_create_configuration(manager, serial);
     zwlr_output_configuration_v1_add_listener(configuration, &configurationListener, this);
+    // Those that move come last. labwc takes the last first, and leaves one
+    // alone that is where it should be; but if it chose that place itself, it
+    // moves it aside for the next one it puts somewhere.
+    std::vector<Head *> order;
+    for (const auto &head : heads)
+        order.push_back(head.get());
+    std::stable_partition(order.begin(), order.end(), [&](const Head *head) {
+        const Screen *screen = find(screens, head->screen.name);
+        return screen == nullptr || (screen->x == head->screen.x && screen->y == head->screen.y);
+    });
     // Each screen there is has to be in it.
-    for (const auto &head : heads) {
+    for (const Head *head : order) {
         const Screen *screen = find(screens, head->screen.name);
         if (!(screen == nullptr ? head->screen.enabled : screen->enabled)) {
             zwlr_output_configuration_v1_disable_head(configuration, head->proxy);
@@ -368,11 +385,27 @@ void DisplayWire::sendAgain()
     }
 }
 
+bool DisplayWire::inPlace() const
+{
+    return std::all_of(heads.cbegin(), heads.cend(), [&](const auto &head) {
+        const Screen *screen = find(sent, head->screen.name);
+        return screen == nullptr || !screen->enabled || (screen->x == head->screen.x && screen->y == head->screen.y);
+    });
+}
+
 void DisplayWire::answered(bool applied)
 {
     if (configuration != nullptr)
         zwlr_output_configuration_v1_destroy(configuration);
     configuration = nullptr;
+    // It has said by now where they are.
+    if (applied && !inPlace()) {
+        if (sentTimes < tries) {
+            send(sent);
+            return;
+        }
+        applied = false;
+    }
     sentTimes = 0;
     owner->answered(applied);
 }
@@ -478,6 +511,9 @@ DisplayServer::DisplayServer(const QLoggingCategory &log, QObject *parent)
     connect(&m_timer, &QTimer::timeout, this, &DisplayServer::tick);
     m_noneOn.setSingleShot(true);
     connect(&m_noneOn, &QTimer::timeout, this, &DisplayServer::turnOneOn);
+    m_settled.setSingleShot(true);
+    m_settled.setInterval(settling);
+    connect(&m_settled, &QTimer::timeout, this, &DisplayServer::putBack);
     // The folder, as the file is a new one each time.
     const QString folder = QFileInfo(mainPath()).path();
     QDir().mkpath(folder);
@@ -514,12 +550,12 @@ bool DisplayServer::waitForScreens(int patience)
     return m_wire->wait([this] { return m_available; }, QDeadlineTimer(patience));
 }
 
-void DisplayServer::setTurnsOneOn(bool turns)
+void DisplayServer::setCaretaker(bool caretaker)
 {
-    if (turns == m_turnsOneOn)
+    if (caretaker == m_caretaker)
         return;
-    m_turnsOneOn = turns;
-    Q_EMIT turnsOneOnChanged();
+    m_caretaker = caretaker;
+    Q_EMIT caretakerChanged();
 }
 
 QString DisplayServer::path()
@@ -677,6 +713,22 @@ void DisplayServer::turnOneOn()
     apply(DisplayLogic::allOn(m_screens, text), Purpose::TurnOn);
 }
 
+// Others came, kanshi gave them the settings that were kept, and labwc moved
+// one aside for another.
+void DisplayServer::putBack()
+{
+    if (!ready())
+        return;
+    const std::optional<QList<Screen>> places = DisplayLogic::savedPlaces(m_screens, savedText());
+    if (!places)
+        return;
+    m_othersCame = false;
+    if (*places == m_screens)
+        return;
+    qCInfo(m_log) << "display: back to their places";
+    apply(*places, Purpose::PutBack);
+}
+
 void DisplayServer::change(const QList<Screen> &screens, const QString &screen, const QString &about, bool ask)
 {
     m_changing = screen;
@@ -705,6 +757,11 @@ void DisplayServer::answered(bool applied)
     if (purpose == Purpose::TurnOn) {
         if (!applied)
             qCWarning(m_log) << "display: no screen could be turned on";
+        return;
+    }
+    if (purpose == Purpose::PutBack) {
+        if (!applied)
+            qCWarning(m_log) << "display: the screens did not go to their places";
         return;
     }
     if (!applied) {
@@ -772,6 +829,9 @@ void DisplayServer::read()
     if (m_available && screens == m_screens)
         return;
     m_available = true;
+    m_othersCame = m_othersCame
+        || std::any_of(screens.cbegin(), screens.cend(),
+                       [&](const Screen &screen) { return find(m_screens, screen.name) == nullptr; });
     m_screens = screens;
     const QList<Screen> on = thoseOn(screens);
     m_model->update(on);
@@ -793,10 +853,12 @@ void DisplayServer::read()
         m_lastOn = on;
     const bool oneWent = std::any_of(m_lastOn.cbegin(), m_lastOn.cend(),
                                      [&](const Screen &screen) { return find(screens, screen.name) == nullptr; });
-    if (m_turnsOneOn && on.isEmpty() && !screens.isEmpty() && oneWent)
+    if (m_caretaker && on.isEmpty() && !screens.isEmpty() && oneWent)
         m_noneOn.start(m_patience);
     else
         m_noneOn.stop();
+    if (m_caretaker && m_othersCame)
+        m_settled.start();
     Q_EMIT changed();
 }
 
@@ -808,6 +870,7 @@ void DisplayServer::lost()
     m_applying = Purpose::None;
     m_screens.clear();
     m_noneOn.stop();
+    m_settled.stop();
     m_model->update({});
     stopAsking();
     Q_EMIT changed();

@@ -10,10 +10,12 @@
 #include <QSocketNotifier>
 #include <QStandardPaths>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 
 #include "wlr-output-management-unstable-v1-server-protocol.h"
@@ -44,6 +46,8 @@ struct MockHead {
     QStringList identity;
     std::vector<std::unique_ptr<MockMode>> modes;
     MockState state;
+    // The compositor chose its place, and may choose another.
+    bool automatic = true;
     // One for each client.
     QList<wl_resource *> resources;
     QHash<wl_resource *, MockMode *> modeResources;
@@ -53,6 +57,8 @@ struct MockConfig {
     ScreensServer *server = nullptr;
     uint32_t serial = 0;
     QHash<MockHead *, MockState> heads;
+    // The last one sent is the first, as in wlroots.
+    QList<MockHead *> order;
 };
 
 struct MockConfigHead {
@@ -77,6 +83,9 @@ public:
     void sendState(MockHead *head, wl_resource *resource);
     void done();
     void apply(wl_resource *resource);
+    // As wlroots does whenever anything changes: those with an automatic
+    // place stand side by side, to the right of the others.
+    void placeAutomatic();
     void flush()
     {
         if (display != nullptr)
@@ -90,6 +99,7 @@ public:
     int refuse = 0;
     int outdate = 0;
     int applied = 0;
+    int pushAside = 0;
     QStringList mistakes;
 };
 
@@ -188,6 +198,7 @@ void enableHead(wl_client *client, wl_resource *resource, uint32_t id, wl_resour
         }
         config->heads[head] = head->state;
         config->heads[head].enabled = true;
+        config->order.prepend(head);
     }
     wl_resource *made = wl_resource_create(client, &zwlr_output_configuration_head_v1_interface,
                                            wl_resource_get_version(resource), id);
@@ -201,6 +212,7 @@ void disableHead(wl_client *, wl_resource *resource, wl_resource *headResource)
         MockState state = head->state;
         state.enabled = false;
         data<MockConfig>(resource)->heads[head] = state;
+        data<MockConfig>(resource)->order.prepend(head);
     }
 }
 
@@ -224,7 +236,7 @@ const struct zwlr_output_configuration_v1_interface configImplementation = {
 
 void createConfiguration(wl_client *client, wl_resource *manager, uint32_t id, uint32_t serial)
 {
-    auto *config = new MockConfig{data<ScreensServer>(manager), serial, {}};
+    auto *config = new MockConfig{data<ScreensServer>(manager), serial, {}, {}};
     wl_resource *made = wl_resource_create(client, &zwlr_output_configuration_v1_interface,
                                            wl_resource_get_version(manager), id);
     wl_resource_set_implementation(made, &configImplementation, config, configDestroyed);
@@ -249,8 +261,9 @@ void bindManager(wl_client *client, void *server, uint32_t version, uint32_t id)
         data<ScreensServer>(resource)->managers.removeAll(resource);
     });
     self->managers << manager;
-    for (const auto &head : self->heads)
-        self->introduce(manager, head.get());
+    // The newest first, as wlroots has them.
+    for (auto head = self->heads.crbegin(); head != self->heads.crend(); ++head)
+        self->introduce(manager, head->get());
     zwlr_output_manager_v1_send_done(manager, self->serial);
 }
 
@@ -394,13 +407,60 @@ void ScreensServer::apply(wl_resource *resource)
         return;
     }
     ++applied;
+    // As labwc does, one after the other. One that is where it was asked to
+    // be keeps an automatic place, if it had one, and then has to make room
+    // for the next.
+    for (MockHead *head : std::as_const(config->order)) {
+        const MockState asked = config->heads.value(head);
+        const MockState before = std::exchange(head->state, asked);
+        head->state.x = before.x;
+        head->state.y = before.y;
+        if (!asked.enabled || !before.enabled)
+            head->automatic = true;
+        placeAutomatic();
+        if (asked.enabled && (head->state.x != asked.x || head->state.y != asked.y)) {
+            head->state.x = asked.x;
+            head->state.y = asked.y;
+            head->automatic = false;
+            placeAutomatic();
+        }
+    }
+    if (pushAside > 0) {
+        --pushAside;
+        heads.front()->automatic = true;
+        placeAutomatic();
+    }
     for (const auto &head : heads) {
-        head->state = config->heads.value(head.get());
         for (wl_resource *headResource : std::as_const(head->resources))
             sendState(head.get(), headResource);
     }
     done();
     zwlr_output_configuration_v1_send_succeeded(resource);
+}
+
+void ScreensServer::placeAutomatic()
+{
+    const auto width = [](const MockHead &head) {
+        const int across = head.state.transform % 2 == 0 ? head.state.mode->width : head.state.mode->height;
+        return int(across / wl_fixed_to_double(head.state.scale));
+    };
+    int right = std::numeric_limits<int>::min();
+    int top = 0;
+    for (const auto &head : heads) {
+        if (head->state.enabled && !head->automatic && head->state.x + width(*head) > right) {
+            right = head->state.x + width(*head);
+            top = head->state.y;
+        }
+    }
+    if (right == std::numeric_limits<int>::min())
+        right = 0;
+    for (const auto &head : heads) {
+        if (!head->state.enabled || !head->automatic)
+            continue;
+        head->state.x = right;
+        head->state.y = top;
+        right += width(*head);
+    }
 }
 
 // MockScreens ----------------------------------------------------------------
@@ -474,7 +534,7 @@ void MockScreens::reset()
     run([this] {
         while (!m_server->heads.empty())
             m_server->remove(m_server->heads.back().get());
-        m_server->refuse = m_server->outdate = m_server->applied = 0;
+        m_server->refuse = m_server->outdate = m_server->applied = m_server->pushAside = 0;
         m_server->mistakes.clear();
         m_server->done();
     });
@@ -497,10 +557,13 @@ void MockScreens::plug(const QString &name, const QString &identity, const QStri
             head->modes.push_back(std::move(mode));
         }
         head->state.mode = head->modes.front().get();
-        for (const auto &other : m_server->heads)
-            head->state.x = std::max(head->state.x, other->state.x + other->state.mode->width);
         MockHead *made = head.get();
         m_server->heads.push_back(std::move(head));
+        m_server->placeAutomatic();
+        for (const auto &other : m_server->heads) {
+            for (wl_resource *resource : std::as_const(other->resources))
+                m_server->sendState(other.get(), resource);
+        }
         for (wl_resource *manager : std::as_const(m_server->managers))
             m_server->introduce(manager, made);
         m_server->done();
@@ -512,6 +575,11 @@ void MockScreens::unplug(const QString &name)
     run([&] {
         if (MockHead *head = m_server->head(name))
             m_server->remove(head);
+        m_server->placeAutomatic();
+        for (const auto &head : m_server->heads) {
+            for (wl_resource *resource : std::as_const(head->resources))
+                m_server->sendState(head.get(), resource);
+        }
         m_server->done();
     });
 }
@@ -545,12 +613,18 @@ void MockScreens::set(const QString &name, const QString &what, double value)
             return;
         if (what == u"scale"_s)
             head->state.scale = wl_fixed_from_double(value);
+        else if (what == u"x"_s)
+            head->state.x = int(value);
         else if (what == u"transform"_s)
             head->state.transform = int(value);
         else if (what == u"off"_s)
             head->state.enabled = value == 0;
-        for (wl_resource *resource : std::as_const(head->resources))
-            m_server->sendState(head, resource);
+        head->automatic = head->automatic && what != u"x"_s;
+        m_server->placeAutomatic();
+        for (const auto &other : m_server->heads) {
+            for (wl_resource *resource : std::as_const(other->resources))
+                m_server->sendState(other.get(), resource);
+        }
         m_server->done();
     });
 }
@@ -563,6 +637,11 @@ void MockScreens::refuse(int count)
 void MockScreens::outdate(int count)
 {
     run([&] { m_server->outdate = count; });
+}
+
+void MockScreens::pushAside(int count)
+{
+    run([&] { m_server->pushAside = count; });
 }
 
 int MockScreens::applied() const

@@ -1,6 +1,6 @@
 // The screens, for Control Centre's Screens and for Main.qml: how several
-// work together, and which is the main one. It also turns the others on when
-// the only one in use is unplugged and nothing else does.
+// work together, and which is the main one. It also looks after them as they
+// come and go.
 #pragma once
 
 #include "displayserver.h"

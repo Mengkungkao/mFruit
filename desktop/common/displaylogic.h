@@ -8,6 +8,7 @@
 #include <QPoint>
 #include <QSize>
 #include <QString>
+#include <optional>
 
 namespace DisplayLogic {
 
@@ -104,6 +105,10 @@ QList<Arrangement> arrangements(const QList<Screen> &screens);
 // which knows each screen's own settings and the last extended desktop.
 QList<Screen> arranged(const QList<Screen> &screens, const QString &arrangement, const QString &main,
                        const QString &file);
+
+// The screens in the places that the file has for them; nothing if it has
+// none for this set of screens, or if more than their places differs.
+std::optional<QList<Screen>> savedPlaces(const QList<Screen> &screens, const QString &file);
 
 // Every screen turned on: side by side, or as they last were.
 QList<Screen> allOn(const QList<Screen> &screens, const QString &file);

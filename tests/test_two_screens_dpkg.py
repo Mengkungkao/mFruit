@@ -6,7 +6,12 @@ out, and the main screen.
 
 tests/session/run.sh runs this after tests/test_session_dpkg.py, in the same
 container, with a labwc of its own that has two headless screens. Their
-pictures are taken one at a time, as each screen would show them.
+pictures are taken one at a time, as each screen would show them (onescreen).
+
+wlr-randr turns no screen on here while the shell runs: a headless screen has
+no sizes of its own, and wlroots 0.20 ends labwc when one is turned on, with
+a program there that knew it before (the shell) and one that came while it
+was off (wlr-randr). A monitor has its sizes.
 """
 
 import contextlib
@@ -20,6 +25,7 @@ import pytest
 # The person, their session bus and the stand-ins are test_session_dpkg's
 # fixtures, made afresh for this file.
 from test_session_dpkg import (  # noqa: F401
+    CABLE,
     HEADLESS,
     LAYER_SURFACE,
     MARKER_ICON,
@@ -48,7 +54,8 @@ from test_session_dpkg import (  # noqa: F401
     write_as,
     zones,
 )
-from qmltools import close_to, read_png
+from onescreen import one_screen, write_png
+from qmltools import close_to
 
 pytestmark = [
     pytest.mark.skipif(os.environ.get("MFRUITOS_SESSION_TEST") != "1",
@@ -58,16 +65,6 @@ pytestmark = [
 ]
 
 ONE, TWO = "HEADLESS-1", "HEADLESS-2"
-# labwc's own way to pull a screen's cable out, and to push one in: here on
-# keys, in the person's own settings.
-CABLE = f"""<?xml version="1.0"?>
-<labwc_config>
-  <keyboard>
-    <keybind key="W-F11"><action name="VirtualOutputRemove" output_name="{TWO}"/></keybind>
-    <keybind key="W-F12"><action name="VirtualOutputAdd" output_name="{TWO}"/></keybind>
-  </keyboard>
-</labwc_config>
-"""
 
 
 @pytest.fixture(scope="module")
@@ -75,7 +72,7 @@ def desk(person, session_bus):  # noqa: F811
     """mfruitos-session with two screens of 1280 by 720, side by side."""
     entry, runtime = person
     OUT.mkdir(parents=True, exist_ok=True)
-    write_as(entry, ".config/labwc/rc.xml", CABLE)
+    write_as(entry, ".config/labwc/rc.xml", CABLE.format(screen=TWO))
     log_path = OUT / "two-labwc.log"
     with open(log_path, "w") as log:
         labwc = as_user(entry, runtime, ["mfruitos-session"],
@@ -89,11 +86,17 @@ def desk(person, session_bus):  # noqa: F811
 def picture(desk, screen, name):
     """What one screen shows, in its own pixels."""
     _, runtime, display = desk
-    path = OUT / f"two-{name}-{screen[-1]}.png"
-    env = dict(os.environ, XDG_RUNTIME_DIR=str(runtime), WAYLAND_DISPLAY=display)
-    result = run("grim", "-o", screen, str(path), env=env, check=False)
-    assert result.returncode == 0, result.stderr
-    return read_png(path)
+    shot = one_screen(runtime / display, screen)
+    write_png(OUT / f"two-{name}-{screen[-1]}.png", shot)
+    return shot
+
+
+def at_one_place(desk):
+    """Both at 0,0. labwc leaves the first where it is, as it is there; then
+    it moves it aside for the second, as it had chosen the place itself. So
+    twice: the shell and Settings do so in one go."""
+    for _ in range(2):
+        wlr_randr(desk, "--output", ONE, "--pos", "0,0", "--output", TWO, "--pos", "0,0")
 
 
 @contextlib.contextmanager
@@ -142,7 +145,7 @@ def test_side_by_side_each_shows_its_own_part(desk):
 
 
 def test_at_one_place_both_show_the_same(desk):
-    wlr_randr(desk, "--output", ONE, "--pos", "0,0", "--output", TWO, "--pos", "0,0")
+    at_one_place(desk)
     with probe(desk, "duplicate"):
         one, two = picture(desk, ONE, "duplicate"), picture(desk, TWO, "duplicate")
     assert one[:2] == two[:2] == (1280, 720)
@@ -165,13 +168,14 @@ def test_a_screen_with_more_pixels_shows_the_same_sharper(desk):
 
 def test_the_window_stays_when_either_screen_goes(desk):
     """Turned off, as "only" the other one: what was on it is on the other."""
-    wlr_randr(desk, "--output", ONE, "--pos", "0,0", "--output", TWO, "--pos", "0,0")
+    at_one_place(desk)
     with probe(desk, "only"):
         for off, left in ((ONE, TWO), (TWO, ONE)):
             wlr_randr(desk, "--output", off, "--off")
             time.sleep(1)
             assert share(picture(desk, left, "only"), WINDOW_PROBE_COLOUR) > 0.5, left
             wlr_randr(desk, "--output", off, "--on", "--pos", "0,0")
+            at_one_place(desk)
             time.sleep(1)
             assert picture(desk, ONE, "again") == picture(desk, TWO, "again")
 
@@ -193,13 +197,16 @@ def test_from_two_side_by_side_to_one(desk):
 
 @pytest.fixture(scope="module")
 def two_shell(desk, status):  # noqa: F811
-    """mfruit-shell on both screens, side by side."""
+    """mfruit-shell on both screens, side by side, where labwc puts them by
+    itself, as after a login."""
     entry, runtime, display = desk
     add_probe_apps(entry)
     kept = [Path(entry.pw_dir) / ".config" / "mfruitos" / name for name in ("displays.conf", "main-screen")]
     for path in kept:
         path.unlink(missing_ok=True)
-    wlr_randr(desk, "--output", ONE, "--on", "--pos", "0,0", "--output", TWO, "--on", "--pos", "1280,0")
+    wlr_randr(desk, "--output", ONE, "--off", "--output", TWO, "--off")
+    wlr_randr(desk, "--output", ONE, "--on", "--pos", "0,0")
+    wlr_randr(desk, "--output", TWO, "--on", "--pos", "1280,0")
     log_path = OUT / "two-shell.log"
     process, log = start_shell(entry, runtime, display, status, log_path)
     try:
@@ -370,15 +377,24 @@ def test_the_main_screen_has_control_centre(desk, two_shell):
     """The main screen is the second one, by the file that Settings writes:
     Control Centre dims that one, and leaves the other."""
     _, log_path = two_shell
+    bar = zones(log_path)["mfruit-shell-status-bar"]
+
+    def changed(screen, before):
+        """How much of it under the bar, where the clock is."""
+        width, height, rows = picture(desk, screen, "main")
+        pairs = [(now, then) for y in range(bar, height) for now, then in zip(rows[y], before[2][y])]
+        return sum(not close_to(now, then, 8) for now, then in pairs) / len(pairs)
+
     entry = desk[0]
     write_as(entry, ".config/mfruitos/main-screen", TWO + "\n")
     time.sleep(1)
+    one, two = picture(desk, ONE, "main"), picture(desk, TWO, "main")
     start = end(log_path)
     call_shell(desk, "ToggleControlCentre")
     wait_in_log(log_path, start, "control centre: shown in")
     time.sleep(0.5)
-    assert icons(desk, log_path, ONE, "main") > 400
-    assert icons(desk, log_path, TWO, "main") < 100
+    assert changed(ONE, one) < 0.01
+    assert changed(TWO, two) > 0.9
     call_shell(desk, "ToggleControlCentre")
     wait_in_log(log_path, start, "control centre: closed")
 

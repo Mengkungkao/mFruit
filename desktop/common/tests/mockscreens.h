@@ -43,13 +43,17 @@ public:
     Q_INVOKABLE void unplug(const QString &name);
     // "1920x1080@60000 at 0,0 scale 1.25 transform 1", or "off".
     Q_INVOKABLE QString state(const QString &name) const;
-    // Changed by another program: what is one of "scale", "transform", "off".
+    // Changed by another program: what is one of "scale", "transform", "x",
+    // "off".
     Q_INVOKABLE void set(const QString &name, const QString &what, double value);
     // The next configurations are refused.
     Q_INVOKABLE void refuse(int count);
     // Something else changes just before the next ones arrive: they are too
     // late, and cancelled.
     Q_INVOKABLE void outdate(int count);
+    // The next ones are applied, but the first screen does not stay where it
+    // was put.
+    Q_INVOKABLE void pushAside(int count);
     // How many have been applied.
     Q_INVOKABLE int applied() const;
     // The protocol errors made, and there should be none.

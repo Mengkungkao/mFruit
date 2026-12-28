@@ -9,7 +9,6 @@
 #include <cmath>
 #include <cstdlib>
 #include <limits>
-#include <optional>
 #include <utility>
 
 using namespace Qt::StringLiterals;
@@ -746,6 +745,35 @@ QList<Screen> arranged(const QList<Screen> &screens, const QString &arrangement,
         return one;
     }
     return screens;
+}
+
+std::optional<QList<Screen>> savedPlaces(const QList<Screen> &screens, const QString &file)
+{
+    const QStringList names = identities(screens);
+    const QList<Piece> all = pieces(file);
+    // The first is the one that kanshi takes.
+    const auto profile = std::find_if(all.cbegin(), all.cend(), [&](const Piece &piece) {
+        return !piece.screens.isEmpty() && namesOf(piece.screens) == QSet<QString>(names.cbegin(), names.cend());
+    });
+    if (profile == all.cend())
+        return std::nullopt;
+    QList<Screen> places = screens;
+    for (qsizetype i = 0; i < screens.size(); ++i) {
+        const Screen &saved = *std::find_if(profile->screens.cbegin(), profile->screens.cend(),
+                                            [&](const Screen &s) { return s.name == names[i]; });
+        Screen &screen = places[i];
+        if (saved.enabled != screen.enabled)
+            return std::nullopt;
+        if (!saved.enabled)
+            continue;
+        // The compositor counts a scale in 256ths.
+        if (!sameMode(saved.mode, screen.mode) || std::abs(saved.scale - screen.scale) > 0.01
+            || saved.transform != screen.transform)
+            return std::nullopt;
+        screen.x = saved.x;
+        screen.y = saved.y;
+    }
+    return places;
 }
 
 QList<Screen> allOn(const QList<Screen> &screens, const QString &file)

@@ -24,6 +24,7 @@ typedef struct
   int n;
   double now;
   bool refuses;     /* Writing fails. */
+  bool let_go;      /* cmdline.txt's word counts no more. */
   bool held;
   GString *events;  /* What the compositor hears: "gone HDMI-A-1 at 2.0". */
 } Kernel;
@@ -41,21 +42,22 @@ probe (Kernel *kernel, Port *port)
     }
   if (was != port->connected)
     {
-      g_assert_true (kernel->held);
       g_string_append_printf (kernel->events, "%s%s %s at %.0f", kernel->events->len > 0 ? ", " : "",
                               port->connected ? "back" : "gone", port->name, kernel->now);
     }
 }
 
 static size_t
-silent (void *data, ScreensPort ports[SCREENS_PORTS])
+list (void *data, ScreensPort ports[SCREENS_PORTS])
 {
   Kernel *kernel = data;
-  size_t n = 0;
   for (int i = 0; i < kernel->n; i++)
-    if (kernel->ports[i].connected && !kernel->ports[i].details)
-      g_strlcpy (ports[n++].name, kernel->ports[i].name, SCREENS_NAME);
-  return n;
+    {
+      g_strlcpy (ports[i].name, kernel->ports[i].name, SCREENS_NAME);
+      ports[i].connected = kernel->ports[i].connected;
+      ports[i].answered = kernel->ports[i].connected && kernel->ports[i].details;
+    }
+  return (size_t) kernel->n;
 }
 
 static Port *
@@ -70,7 +72,13 @@ find (Kernel *kernel, const char *name)
 static bool
 forced (void *data, const char *name)
 {
-  return find (data, name)->force != NULL;
+  return !((Kernel *) data)->let_go && find (data, name)->force != NULL;
+}
+
+static void
+let_go (void *data)
+{
+  ((Kernel *) data)->let_go = true;
 }
 
 static bool
@@ -81,6 +89,8 @@ tell (void *data, const char *name, const char *word)
     return false;
   Port *port = find (kernel, name);
   const char *before = port->forced;
+  /* Off is only for a moment. */
+  g_assert_true (kernel->held || strcmp (word, "off") != 0);
   port->forced = strcmp (word, "detect") == 0 ? NULL : word;
   /* A word that changes nothing asks nothing, but for "detect". */
   if (port->forced == NULL || g_strcmp0 (before, port->forced) != 0)
@@ -126,7 +136,7 @@ kernel_new (Port first, Port second)
 static bool
 run (Kernel *kernel)
 {
-  const ScreensKernel side = { silent, forced, tell, wait_for, hold, kernel };
+  const ScreensKernel side = { list, forced, let_go, tell, wait_for, hold, kernel };
   bool ok = screens_run (&side);
   g_assert_false (kernel->held);
   return ok;
@@ -190,7 +200,8 @@ test_leaves_a_screen_that_never_answers (void)
 }
 
 /* Forced on in cmdline.txt: "on" again would ask nothing, and the port stays
- * on. An hour later the screen is switched on. */
+ * on, for a monitor that sleeps. An hour later the screen is switched on; from
+ * then on it is an ordinary port. */
 static void
 test_a_forced_port (void)
 {
@@ -198,11 +209,73 @@ test_a_forced_port (void)
     (Port) { .name = "card1-HDMI-A-1", .plugged = true, .answers = 3600, .force = "on" }, NONE);
   g_assert_true (run (kernel));
   g_assert_true (kernel->ports[0].details);
-  g_assert_cmpstr (kernel->ports[0].forced, ==, "on");
+  g_assert_null (kernel->ports[0].forced);
+  g_assert_true (kernel->let_go);
   g_assert_true (g_str_has_prefix (kernel->events->str, "gone card1-HDMI-A-1 at 36"));
   g_assert_nonnull (strstr (kernel->events->str, ", back card1-HDMI-A-1 at 36"));
   /* Once a minute by then. */
   g_assert_cmpfloat (kernel->now, <=, 3662);
+  finish (kernel);
+}
+
+/* It answered as the computer started: nothing to see, and the port follows
+ * its plug from then on. */
+static void
+test_lets_a_forced_port_go (void)
+{
+  Kernel *kernel = kernel_new (
+    (Port) { .name = "card1-HDMI-A-1", .plugged = true, .answers = 0, .force = "on" }, NONE);
+  g_assert_true (run (kernel));
+  g_assert_null (kernel->ports[0].forced);
+  g_assert_true (kernel->let_go);
+  g_assert_cmpfloat (kernel->now, ==, 0);
+  g_assert_cmpstr (kernel->events->str, ==, "");
+  g_assert_cmpint (kernel->ports[0].asked, ==, 1);
+  /* Once: the next time there is nothing to let go of. */
+  g_assert_true (run (kernel));
+  g_assert_cmpint (kernel->ports[0].asked, ==, 1);
+  finish (kernel);
+}
+
+/* The monitor is on the other port: the one that is forced on has nothing
+ * plugged in, and is no screen. */
+static void
+test_a_forced_port_with_nothing_plugged_in (void)
+{
+  Kernel *kernel = kernel_new ((Port) { .name = "card1-HDMI-A-1", .answers = -1, .force = "on" },
+                               (Port) { .name = "card1-HDMI-A-2", .plugged = true, .answers = 0 });
+  g_assert_true (run (kernel));
+  g_assert_cmpstr (kernel->events->str, ==, "gone card1-HDMI-A-1 at 0");
+  g_assert_cmpfloat (kernel->now, ==, 0);
+  g_assert_cmpint (kernel->ports[1].asked, ==, 0);
+  finish (kernel);
+}
+
+/* The same, but it takes the monitor a while: until then neither is let go. */
+static void
+test_a_forced_port_waits_for_any_screen (void)
+{
+  Kernel *kernel = kernel_new ((Port) { .name = "card1-HDMI-A-1", .answers = -1, .force = "on" },
+                               (Port) { .name = "card1-HDMI-A-2", .plugged = true, .answers = 7 });
+  g_assert_true (run (kernel));
+  g_assert_cmpstr (kernel->events->str, ==,
+                   "gone card1-HDMI-A-2 at 8, back card1-HDMI-A-2 at 9, gone card1-HDMI-A-1 at 9");
+  g_assert_true (kernel->ports[1].details);
+  finish (kernel);
+}
+
+/* Let go of, and then slow to answer: it is not forced on again, so it can be
+ * unplugged. */
+static void
+test_a_port_that_was_let_go (void)
+{
+  Kernel *kernel = kernel_new (
+    (Port) { .name = "card1-HDMI-A-1", .plugged = true, .answers = -1, .force = "on" }, NONE);
+  kernel->let_go = true;
+  kernel->ports[0].forced = NULL;
+  g_assert_true (run (kernel));
+  g_assert_null (kernel->ports[0].forced);
+  g_assert_cmpfloat (kernel->now, ==, 182);
   finish (kernel);
 }
 
@@ -211,7 +284,7 @@ static void
 test_leaves_a_screen_that_came_right (void)
 {
   Kernel *kernel = kernel_new ((Port) { .name = "card1-HDMI-A-1", .plugged = true, .answers = 1.6 }, NONE);
-  const ScreensKernel side = { silent, forced, tell, wait_for, hold, kernel };
+  const ScreensKernel side = { list, forced, let_go, tell, wait_for, hold, kernel };
   /* The first wait is over, and there is nothing silent any more. */
   kernel->ports[0].details = true;
   g_assert_true (screens_run (&side));
@@ -249,7 +322,7 @@ static void
 test_set_up_three_times_at_most (void)
 {
   moody = kernel_new ((Port) { .name = "card1-HDMI-A-1", .plugged = true, .answers = 1 }, NONE);
-  const ScreensKernel side = { silent, forced, tell_moody, wait_for, hold, moody };
+  const ScreensKernel side = { list, forced, let_go, tell_moody, wait_for, hold, moody };
   g_assert_true (screens_run (&side));
   int gone = 0;
   for (const char *at = moody->events->str; (at = strstr (at, "gone")) != NULL; at++)
@@ -291,10 +364,16 @@ test_files (void)
   write_file (version, "drm 1.1.0 20060810\n");
 
   ScreensPort ports[SCREENS_PORTS];
-  g_assert_cmpuint (screens_silent (folder, ports), ==, 2);
-  bool first = strcmp (ports[0].name, "card1-HDMI-A-1") == 0;
-  g_assert_cmpstr (ports[first ? 0 : 1].name, ==, "card1-HDMI-A-1");
-  g_assert_cmpstr (ports[first ? 1 : 0].name, ==, "card10-HDMI-A-4");
+  size_t n = screens_list (folder, ports);
+  g_assert_cmpuint (n, ==, 4);
+  g_autoptr (GString) found = g_string_new (NULL);
+  static const char *const names[] = { "card1-HDMI-A-1", "card1-HDMI-A-2", "card2-HDMI-A-3", "card10-HDMI-A-4" };
+  for (size_t i = 0; i < G_N_ELEMENTS (names); i++)
+    for (size_t j = 0; j < n; j++)
+      if (strcmp (ports[j].name, names[i]) == 0)
+        g_string_append_printf (found, "%zu:%s%s ", i + 1, ports[j].connected ? "connected" : "",
+                                ports[j].answered ? ",answered" : "");
+  g_assert_cmpstr (found->str, ==, "1:connected 2: 3:connected,answered 4:connected ");
 
   g_assert_true (screens_tell (folder, "card1-HDMI-A-1", "detect"));
   g_autofree char *status = g_build_filename (folder, "card1-HDMI-A-1", "status", NULL);
@@ -304,7 +383,7 @@ test_files (void)
   /* It makes no files of its own. */
   g_autofree char *other = g_build_filename (folder, "card1-HDMI-A-9", NULL);
   g_assert_false (g_file_test (other, G_FILE_TEST_EXISTS));
-  g_assert_cmpuint (screens_silent ("/nonexistent", ports), ==, 0);
+  g_assert_cmpuint (screens_list ("/nonexistent", ports), ==, 0);
   remove_tree (folder);
 }
 
@@ -351,6 +430,10 @@ main (int argc, char **argv)
   g_test_add_func ("/screens/again-and-again", test_asks_again_and_again);
   g_test_add_func ("/screens/never-answers", test_leaves_a_screen_that_never_answers);
   g_test_add_func ("/screens/forced-port", test_a_forced_port);
+  g_test_add_func ("/screens/lets-go", test_lets_a_forced_port_go);
+  g_test_add_func ("/screens/nothing-plugged-in", test_a_forced_port_with_nothing_plugged_in);
+  g_test_add_func ("/screens/waits-for-any", test_a_forced_port_waits_for_any_screen);
+  g_test_add_func ("/screens/was-let-go", test_a_port_that_was_let_go);
   g_test_add_func ("/screens/came-right", test_leaves_a_screen_that_came_right);
   g_test_add_func ("/screens/only-the-silent-one", test_only_the_silent_one);
   g_test_add_func ("/screens/three-times", test_set_up_three_times_at_most);

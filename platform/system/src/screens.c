@@ -5,7 +5,12 @@
  * asks: it has no sound, no name and no resolutions of its own, and the
  * compositor, which looks when the kernel says that a screen came or went,
  * does not set it up again. This asks again, and once the screen has
- * answered, has the kernel say that it went and came back. */
+ * answered, has the kernel say that it went and came back.
+ *
+ * A port that cmdline.txt forces on has a picture as the computer starts, for
+ * a monitor that sleeps until it gets one. But it counts as a screen with
+ * nothing plugged in, and the kernel says nothing when its screen goes. So it
+ * is forced on until a screen has answered, and then follows its plug. */
 
 #include "screens.h"
 
@@ -51,11 +56,38 @@ static bool
 is_silent (const ScreensKernel *kernel, const char *port)
 {
   ScreensPort ports[SCREENS_PORTS];
-  size_t n = kernel->silent (kernel->data, ports);
+  size_t n = kernel->list (kernel->data, ports);
   for (size_t i = 0; i < n; i++)
     if (strcmp (ports[i].name, port) == 0)
-      return true;
+      return ports[i].connected && !ports[i].answered;
   return false;
+}
+
+/* Once any screen has answered, the ports follow their plugs. */
+static bool
+let_go (const ScreensKernel *kernel)
+{
+  ScreensPort ports[SCREENS_PORTS];
+  size_t n = kernel->list (kernel->data, ports);
+  bool answered = false;
+  bool any = false;
+  for (size_t i = 0; i < n; i++)
+    {
+      answered = answered || ports[i].answered;
+      any = any || kernel->forced (kernel->data, ports[i].name);
+    }
+  if (!answered || !any)
+    return true;
+  for (size_t i = 0; i < n; i++)
+    {
+      if (!kernel->forced (kernel->data, ports[i].name))
+        continue;
+      if (!kernel->tell (kernel->data, ports[i].name, "detect"))
+        return false;
+      fprintf (stderr, "%s: no longer forced on: on while something is plugged in\n", ports[i].name);
+    }
+  kernel->let_go (kernel->data);
+  return true;
 }
 
 /* The silent ports that are not given up. */
@@ -63,10 +95,12 @@ static size_t
 waiting (const ScreensKernel *kernel, SetUp done[SCREENS_PORTS], ScreensPort ports[SCREENS_PORTS])
 {
   ScreensPort found[SCREENS_PORTS];
-  size_t n_found = kernel->silent (kernel->data, found);
+  size_t n_found = kernel->list (kernel->data, found);
   size_t n = 0;
   for (size_t i = 0; i < n_found; i++)
     {
+      if (!found[i].connected || found[i].answered)
+        continue;
       const int *times = times_of (done, found[i].name);
       if (times != NULL && *times < ENOUGH)
         ports[n++] = found[i];
@@ -86,14 +120,14 @@ ask (const ScreensKernel *kernel, const char *port, bool forced)
 
 /* What pulling the cable out and in does. */
 static bool
-set_up_again (const ScreensKernel *kernel, const char *port, bool forced)
+set_up_again (const ScreensKernel *kernel, const char *port)
 {
   kernel->hold (kernel->data, true);
   bool ok = kernel->tell (kernel->data, port, "off");
   if (ok)
     {
       kernel->wait (kernel->data, GONE);
-      ok = kernel->tell (kernel->data, port, forced ? "on" : "detect");
+      ok = kernel->tell (kernel->data, port, "detect");
     }
   kernel->hold (kernel->data, false);
   return ok;
@@ -104,6 +138,8 @@ screens_run (const ScreensKernel *kernel)
 {
   SetUp done[SCREENS_PORTS] = { 0 };
   ScreensPort ports[SCREENS_PORTS];
+  if (!let_go (kernel))
+    return false;
   size_t n = waiting (kernel, done, ports);
   for (size_t i = 0; i < n; i++)
     fprintf (stderr, "%s: a screen is connected and does not say what it is: asking again\n", ports[i].name);
@@ -126,16 +162,17 @@ screens_run (const ScreensKernel *kernel)
       for (size_t i = 0; i < n; i++)
         {
           const char *port = ports[i].name;
-          bool forced = kernel->forced (kernel->data, port);
-          if (!ask (kernel, port, forced))
+          if (!ask (kernel, port, kernel->forced (kernel->data, port)))
             return false;
           if (is_silent (kernel, port))
             continue;
           fprintf (stderr, "%s: the screen answered: setting it up again\n", port);
           ++*times_of (done, port);
-          if (!set_up_again (kernel, port, forced))
+          if (!set_up_again (kernel, port))
             return false;
         }
+      if (!let_go (kernel))
+        return false;
       n = waiting (kernel, done, ports);
     }
   return true;
@@ -162,7 +199,7 @@ begin (const char *path, char *bytes, size_t length)
 }
 
 size_t
-screens_silent (const char *folder, ScreensPort ports[SCREENS_PORTS])
+screens_list (const char *folder, ScreensPort ports[SCREENS_PORTS])
 {
   size_t n = 0;
   DIR *dir = opendir (folder);
@@ -178,11 +215,14 @@ screens_silent (const char *folder, ScreensPort ports[SCREENS_PORTS])
           || strlen (entry->d_name) >= SCREENS_NAME)
         continue;
       if (!path_of (path, sizeof path, folder, entry->d_name, "status")
-          || begin (path, status, sizeof status - 1) <= 0 || strcmp (status, "connected\n") != 0)
+          || begin (path, status, sizeof status - 1) <= 0)
         continue;
-      if (!path_of (path, sizeof path, folder, entry->d_name, "edid") || begin (path, &edid, 1) != 0)
-        continue;
-      strcpy (ports[n++].name, entry->d_name);
+      ScreensPort *port = &ports[n++];
+      strcpy (port->name, entry->d_name);
+      port->connected = strcmp (status, "connected\n") == 0;
+      /* One that cannot be read is not one that says nothing. */
+      port->answered = port->connected
+                       && (!path_of (path, sizeof path, folder, entry->d_name, "edid") || begin (path, &edid, 1) != 0);
     }
   closedir (dir);
   return n;

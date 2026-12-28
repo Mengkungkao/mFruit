@@ -26,25 +26,36 @@ kept for it, and the shell looks after its sound.
 - With every screen all right it ends at once. udev starts it when a screen
   comes or goes, and systemd once as the computer starts; it does not stay.
 - After ten times without an answer (three minutes) it leaves the screen as it
-  is, until the next event. A port that is forced on in `cmdline.txt`
-  (`video=HDMI-A-1:...D`) has no event when its screen comes back, so there it
-  goes on, once a minute.
+  is, until the next event. A port that is still forced on (below) has no event
+  when its screen comes back, so there it goes on, once a minute.
 - At most three times in a row is a screen set up again.
 - Stopping it in the middle does not leave a screen off.
 
 ## How
 
 The kernel's own file, `/sys/class/drm/card*-HDMI-A-*/status`, takes the words:
-`detect` asks again, `off` and `detect` are gone and back. A forced port keeps
-its force: `on-digital` and `on` ask again, `off` and `on` are gone and back.
+`detect` asks again, `off` and `detect` are gone and back. On a port that is
+still forced on, `on-digital` and `on` ask again.
 Only root may write there, so it runs as root, in systemd's sandbox, without
 any capability and without the network.
 
+## A port that is forced on (added 2026-12-29)
+
+The owner's Pi has `video=HDMI-A-1:1920x1080@60D`: port 1 is on whatever is
+plugged in, which hides from the compositor that a screen went. They took the
+`D` away to try this out. Pulling the cable out and in then worked on both
+ports, but they did not like the start ("blank color and blank black after
+login screen") and want it back to how it was; and they want a port to count
+only while something is plugged in, port 1 being the main screen.
+
+So the word stays in `cmdline.txt`, and counts for the start: a sleeping
+monitor gets a picture. Once any screen has given its details, the helper
+writes `detect` to the ports that are forced on, which ends the force and
+changes nothing on a port with a screen. It does so once after each start.
+
 ## Not in it
 
-A cable or a monitor that is broken: the screen is black while it is away. The
-owner's Pi has its port forced on, which hides from the compositor that a
-screen went; they take that away by hand.
+A cable or a monitor that is broken: the screen is black while it is away.
 
 ## Approaches
 

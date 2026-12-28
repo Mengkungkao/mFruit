@@ -15,6 +15,9 @@ StartLimitIntervalSec=0
 [Service]
 Type=exec
 ExecStart=/usr/libexec/mfruitos-screens
+# What it has done since the computer started.
+RuntimeDirectory=mfruitos-screens
+RuntimeDirectoryPreserve=yes
 CapabilityBoundingSet=
 NoNewPrivileges=yes
 RestrictAddressFamilies=none

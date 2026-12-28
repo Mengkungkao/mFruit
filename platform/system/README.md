@@ -201,9 +201,15 @@ restarted.
   second later, that it came back. The desktop then sets it up from nothing, as
   when the cable is pulled out and in, and the shell looks after its sound.
 - After ten times without an answer (three minutes) it leaves the screen as it
-  is. On a port forced on in `cmdline.txt` (`video=HDMI-A-1:...D`) it goes on,
-  once a minute, because the kernel says nothing there when a screen comes
-  back; the port stays forced on.
+  is. On a port that is still forced on it goes on, once a minute, because the
+  kernel says nothing there when a screen comes back.
+- A port forced on in `cmdline.txt` (`video=HDMI-A-1:...D`) has a picture as
+  the computer starts, for a monitor that sleeps until it gets one. But it
+  counts as a screen with nothing plugged in, so a monitor on the other port
+  would only be the second, and the desktop hears nothing when its own screen
+  goes. So once any screen has said what it is, the program lets go of it:
+  from then on, until the next start, a port is on while something is plugged
+  in. `/run/mfruitos-screens/let-go` says that it did.
 - It ends as soon as every screen is all right. udev starts it when a screen
   comes or goes, and systemd once as the computer starts.
 - Only root may write to that file, so it runs as root, in systemd's sandbox,
@@ -212,7 +218,8 @@ restarted.
   `sudo systemctl mask mfruitos-screens` turns it off.
 
 The tests give it other files with `MFRUITOS_SCREENS_DRM` and
-`MFRUITOS_SCREENS_CMDLINE`, and shorter waits with `--pace=PART`.
+`MFRUITOS_SCREENS_CMDLINE`, another place to write down that it let go with
+`MFRUITOS_SCREENS_LET_GO`, and shorter waits with `--pace=PART`.
 
 ## Code
 

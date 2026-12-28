@@ -38,7 +38,8 @@ def screens(tmp_path):
 
 def start(program, screens, *options):
     env = dict(os.environ, MFRUITOS_SCREENS_DRM=str(screens),
-               MFRUITOS_SCREENS_CMDLINE=str(screens.parent / "cmdline"))
+               MFRUITOS_SCREENS_CMDLINE=str(screens.parent / "cmdline"),
+               MFRUITOS_SCREENS_LET_GO=str(screens.parent / "let-go"))
     return subprocess.Popen([str(program), *options], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True)
 
@@ -55,6 +56,22 @@ def test_it_ends_at_once_when_every_screen_is_all_right(program, screens):
     process = start(program, screens)
     assert process.communicate(timeout=2)[0] == ""
     assert process.returncode == 0
+    assert (screens / PORT / "status").read_text() == "connected\n"
+
+
+def test_a_port_forced_on_is_let_go_once_a_screen_has_answered(program, screens):
+    (screens / PORT / "edid").write_bytes(b"details")
+    (screens.parent / "cmdline").write_text("video=HDMI-A-1:1920x1080@60D quiet\n")
+    kept = screens.parent / "let-go"
+    process = start(program, screens)
+    assert process.communicate(timeout=2)[0] == f"{PORT}: no longer forced on: on while something is plugged in\n"
+    assert process.returncode == 0
+    assert (screens / PORT / "status").read_text() == "detect"
+    assert (screens / "card1-HDMI-A-2" / "status").read_text() == "disconnected\n"
+    assert kept.exists()
+    # Until the next start of the computer.
+    (screens / PORT / "status").write_text("connected\n")
+    assert start(program, screens).communicate(timeout=2)[0] == ""
     assert (screens / PORT / "status").read_text() == "connected\n"
 
 
@@ -115,6 +132,8 @@ def test_the_service_has_only_what_it_needs():
     # With this the kernel's file could not be written.
     assert "ProtectKernelTunables" not in service
     assert unit["Unit"]["StartLimitIntervalSec"] == "0"
+    # Where it writes down that the ports were let go, until the next start.
+    assert (service["RuntimeDirectory"], service["RuntimeDirectoryPreserve"]) == ("mfruitos-screens", "yes")
 
 
 def test_udev_starts_it_when_a_screen_comes_or_goes():

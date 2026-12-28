@@ -1,36 +1,52 @@
 /* mfruitos-screens: a screen on HDMI that is connected and does not say what
- * it is, asked again and then set up again (screens.c). It ends as soon as
+ * it is, asked again and then set up again, and a port that is forced on, let
+ * go of once a screen is there (screens.c). It ends as soon as
  * every screen is all right; udev starts it when one comes or goes. See
  * platform/system/README.md. */
 
 #include "screens.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <math.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 typedef struct
 {
   const char *folder;
   const char *cmdline;
+  /* There once the ports have been let go of. */
+  const char *let_go;
   /* The tests do not wait as long. */
   double pace;
 } Files;
 
 static size_t
-silent (void *data, ScreensPort ports[SCREENS_PORTS])
+list (void *data, ScreensPort ports[SCREENS_PORTS])
 {
-  return screens_silent (((const Files *) data)->folder, ports);
+  return screens_list (((const Files *) data)->folder, ports);
 }
 
 static bool
 forced (void *data, const char *port)
 {
-  return screens_forced (((const Files *) data)->cmdline, port);
+  const Files *files = data;
+  return access (files->let_go, F_OK) != 0 && screens_forced (files->cmdline, port);
+}
+
+static void
+let_go (void *data)
+{
+  const char *path = ((const Files *) data)->let_go;
+  int fd = open (path, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
+  /* It does it again next time, then. */
+  if (fd < 0 || close (fd) != 0)
+    fprintf (stderr, "cannot make %s: %s\n", path, strerror (errno));
 }
 
 static bool
@@ -85,6 +101,7 @@ main (int argc, char **argv)
 {
   Files files = { .folder = from_environment ("MFRUITOS_SCREENS_DRM", "/sys/class/drm"),
                   .cmdline = from_environment ("MFRUITOS_SCREENS_CMDLINE", "/proc/cmdline"),
+                  .let_go = from_environment ("MFRUITOS_SCREENS_LET_GO", "/run/mfruitos-screens/let-go"),
                   .pace = 1 };
   for (int i = 1; i < argc; i++)
     {
@@ -99,6 +116,6 @@ main (int argc, char **argv)
           return 2;
         }
     }
-  const ScreensKernel kernel = { silent, forced, tell, wait_for, hold, &files };
+  const ScreensKernel kernel = { list, forced, let_go, tell, wait_for, hold, &files };
   return screens_run (&kernel) ? 0 : 1;
 }

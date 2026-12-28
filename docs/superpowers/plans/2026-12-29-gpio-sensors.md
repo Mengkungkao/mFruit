@@ -50,8 +50,8 @@
 
 ## Tasks
 
-- [ ] 1. The helper: programs and sensors (`helper/programs.py`, `helper/sensors/`), `tests/test_gpio_helper.py`
-- [ ] 2. The helper: pins, scan, the lines (`helper/pins.py`, `helper/i2c.py`, `helper/helper.py`)
-- [ ] 3. The window's C++: board, helper, pin list, what is selected, saving and opening a program
-- [ ] 4. The window's QML: Pins and Sensors, wide and narrow
-- [ ] 5. The package, `mfruitos-desktop` 0.11, the session test, the device test, docs
+- [x] 1. The helper: programs and sensors (`helper/programs.py`, `helper/sensors/`), `tests/test_gpio_helper.py`
+- [x] 2. The helper: pins, scan, the lines (`helper/pins.py`, `helper/i2c.py`, `helper/helper.py`)
+- [x] 3. The window's C++: board, helper, pin list, what is selected, saving and opening a program
+- [x] 4. The window's QML: Pins and Sensors, wide and narrow
+- [x] 5. The package, `mfruitos-desktop` 0.11, the session test, the device test, docs

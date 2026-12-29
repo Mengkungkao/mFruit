@@ -110,8 +110,12 @@ private Q_SLOTS:
         const QByteArray closed = QFile::encodeName(path(u"home/closed"_s));
         QCOMPARE(::chmod(closed.constData(), 0), 0);
         const qulonglong size = counter().count(path(u"home"_s));
+        const qulonglong files = counter().countFiles(path(u"home"_s));
         QCOMPARE(::chmod(closed.constData(), 0700), 0);
-        QVERIFY2(size >= 100'000 && size < 400'000, qPrintable(QString::number(size)));
+        // The closed folder itself is there, once; it is no file, as apt's
+        // own folder among the downloaded packages is not.
+        QCOMPARE(size, taken(u"home"_s) + taken(u"home/closed"_s) + taken(u"home/open"_s) + taken(u"home/open/b"_s));
+        QCOMPARE(files, taken(u"home/open/b"_s));
     }
 
     void stopsWhenAsked()

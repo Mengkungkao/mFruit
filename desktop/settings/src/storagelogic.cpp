@@ -107,8 +107,10 @@ qulonglong StorageLogic::Counter::count(const QString &path, const QStringList &
     while (FTSENT *file = fts_read(files.get())) {
         if (m_stop && m_stop())
             break;
-        if (file->fts_info == FTS_DP || file->fts_info == FTS_NS || file->fts_info == FTS_ERR
-            || file->fts_info == FTS_DC)
+        // A folder comes twice, as FTS_D and then as FTS_DP, or as FTS_DNR when
+        // it cannot be read: it counts the first time.
+        if (file->fts_info == FTS_DP || file->fts_info == FTS_DNR || file->fts_info == FTS_NS
+            || file->fts_info == FTS_ERR || file->fts_info == FTS_DC)
             continue;
         const struct stat &info = *file->fts_statp;
         if (file->fts_info == FTS_D

@@ -156,6 +156,10 @@ def test_package_brings_what_the_store_needs():
     # PackageKit installs; appstream and apt-config-icons have apt get the
     # catalogue and the icons; mfruitos-core starts an app.
     assert {"packagekit", "appstream", "apt-config-icons", "mfruitos-core", "qt6-wayland", "qt6-svg-plugins"} <= names
+    # Its own icon, before Discover's title, is an SVG: its test in the build
+    # needs what draws one too.
+    source = CONTROL.split("\n\n", 1)[0]
+    assert re.search(r"^\s+qt6-svg-plugins <!nocheck>,?$", source, re.M), source
     for package in ("mfruitos-system", "mfruitos-theme"):
         needed = re.search(rf"{package} \(>= ([^)]+)\)", depends).group(1)
         changelog = (REPO / "packages" / package / "debian" / "changelog").read_text()

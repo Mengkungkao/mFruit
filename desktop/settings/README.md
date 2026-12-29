@@ -110,9 +110,9 @@ mfruit-settings --list             # what can be opened (no screen needed)
     is connected; the (i) button opens them too, with Disconnect and Forget
     This Device.
   - **Nearby Devices**, looked for while the page shows and not after. With a
-    Bluetooth speaker or headphones connected, only for 20 seconds after a
-    tap on Search for Devices: a search makes their sound stutter, as the
-    radio leaves them for it. The ones that do not say a name are left out. A tap pairs one, trusts it, so
+    Bluetooth speaker or headphones connected, only once, for about 10
+    seconds, after a tap on Search for Devices and a question: a search
+    breaks up their sound, as the radio leaves them for it. The ones that do not say a name are left out. A tap pairs one, trusts it, so
     that it connects by itself from then on, and connects it. A phone that
     offers nothing to connect to is just paired.
   - A device that needs a code gets a sheet: a code to type on a keyboard,

@@ -39,9 +39,10 @@ constexpr int defaultTimeout = 25000;
 constexpr int reconnectDelay = 2000;
 // How long BlueZ may take to see that rfkill's block has gone.
 constexpr int unblockTimeout = 3000;
-// How long a search goes on that disturbs a speaker's sound: BlueZ takes ten
-// seconds to go through all channels, and a device may miss the first time.
-constexpr int searchTime = 20000;
+// How long a search goes on that disturbs a speaker's sound: once through all
+// channels, which takes BlueZ a little over ten seconds, and a moment for the
+// names. BlueZ rests for five seconds then, and would start again.
+constexpr int oneSearch = 12000;
 // BlueZ may not be ready to search right after an adapter turned on.
 constexpr int discoveryRetryInterval = 2000;
 
@@ -209,7 +210,7 @@ Bluetooth::Bluetooth(QObject *parent)
     m_discoveryRetry.setInterval(discoveryRetryInterval);
     connect(&m_discoveryRetry, &QTimer::timeout, this, &Bluetooth::updateDiscovery);
     m_searchTime.setSingleShot(true);
-    m_searchTime.setInterval(searchTime);
+    m_searchTime.setInterval(oneSearch);
     connect(&m_searchTime, &QTimer::timeout, this, &Bluetooth::updateDiscovery);
     readAll();
 }
@@ -413,6 +414,21 @@ void Bluetooth::update()
     }
     Q_EMIT changed();
     updateDiscovery();
+}
+
+QString Bluetooth::searchDisturbsWhat() const
+{
+    // A device's sound is an object below the device's own.
+    QStringList names;
+    for (auto it = m_devices.cbegin(); it != m_devices.cend(); ++it) {
+        const QString below = it.key() + u'/';
+        if (std::any_of(m_transports.cbegin(), m_transports.cend(),
+                        [&](const QString &path) { return path.startsWith(below); }))
+            names << deviceAt(it.key()).name;
+    }
+    names.removeAll(QString());
+    names.sort(Qt::CaseInsensitive);
+    return names.join(u" and "_s);
 }
 
 QVariantMap Bluetooth::device(const QString &path) const

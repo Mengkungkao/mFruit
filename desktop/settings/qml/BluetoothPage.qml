@@ -2,9 +2,10 @@
 // with this computer, forget them, and pair a device nearby.
 //
 // It is all BlueZ's (Bluetooth). BlueZ looks for devices while this page
-// shows, but with a speaker connected only after a tap: a search makes its
-// sound stutter. When a device needs a code to pair, a sheet shows it, compares it
-// or asks for it; leaving the sheet or the page cancels the pairing.
+// shows, but with a speaker connected only after a tap and a question: a
+// search breaks up its sound. When a device needs a code to pair, a sheet
+// shows it, compares it or asks for it; leaving the sheet or the page cancels
+// the pairing.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -23,6 +24,7 @@ DetailPage {
     readonly property alias deviceSheet: deviceSheet
     readonly property alias forgetAlert: forgetAlert
     readonly property alias messageAlert: messageAlert
+    readonly property alias searchAlert: searchAlert
 
     function giveBackFocus() {
         if (deviceSheet.opened)
@@ -55,6 +57,15 @@ DetailPage {
         deviceSheet.open();
     }
 
+    // A tap on Search for Devices: not without knowing what it does to the
+    // sound. Under way, it neither asks again nor starts anew.
+    function askToSearch(row) {
+        if (bluetooth.discovering)
+            return;
+        lastItem = row;
+        searchAlert.open();
+    }
+
     function tell(title, text) {
         messageAlert.title = title;
         messageAlert.message = text;
@@ -65,6 +76,12 @@ DetailPage {
         target: page.bluetooth
 
         function onChanged() {
+            // The speaker went: the page looks for devices by itself.
+            if (searchAlert.opened && !page.bluetooth.searchDisturbs) {
+                searchAlert.close();
+                page.lastItem = null;
+                page.giveBackFocus();
+            }
             if (!deviceSheet.opened)
                 return;
             const info = page.bluetooth.device(deviceSheet.path);
@@ -175,7 +192,7 @@ DetailPage {
             header: "Nearby Devices"
             footer: page.bluetooth.searchDisturbs
                     ? "To pair a keyboard, mouse, speaker or headphones, put it in pairing mode and search. "
-                      + "The sound of the speaker or headphones connected now may stutter during a search."
+                      + "The sound of the speaker or headphones connected now breaks up during a search."
                     : "To pair a keyboard, mouse, speaker or headphones, put it in pairing mode. Then choose it here."
 
             Repeater {
@@ -204,13 +221,14 @@ DetailPage {
                 hoverEnabled: false
             }
             ListRow {
+                id: searchRow
                 objectName: "searchButton"
 
                 visible: page.bluetooth.searchDisturbs
                 text: page.bluetooth.discovering ? "Searching\u2026" : "Search for Devices"
-                onClicked: page.bluetooth.search()
-                Keys.onReturnPressed: click()
-                Keys.onEnterPressed: click()
+                onClicked: page.askToSearch(searchRow)
+                Keys.onReturnPressed: page.askToSearch(searchRow)
+                Keys.onEnterPressed: page.askToSearch(searchRow)
             }
         }
 
@@ -453,6 +471,21 @@ DetailPage {
             onClicked: index => {
                 if (index === 1)
                     page.bluetooth.forget(deviceSheet.path);
+                page.giveBackFocus();
+            }
+        },
+
+        Alert {
+            id: searchAlert
+            objectName: "searchAlert"
+
+            title: "Search for devices?"
+            message: "The sound on " + (page.bluetooth.searchDisturbsWhat || "your speaker or headphones")
+                     + " will break up for about 10 seconds."
+            buttons: [{ text: "Cancel", role: "cancel" }, { text: "Search", role: "default" }]
+            onClicked: index => {
+                if (index === 1)
+                    page.bluetooth.search();
                 page.giveBackFocus();
             }
         },

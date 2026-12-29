@@ -1,3 +1,11 @@
+mfruitos-settings (0.22) trixie; urgency=medium
+
+  * Bluetooth: with a speaker or headphones connected, Search for Devices asks
+    first, as a search breaks up their sound, and takes about 10 seconds
+    instead of 20.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 13:45:00 +1100
+
 mfruitos-settings (0.21) trixie; urgency=medium
 
   * Display: a virtual screen is no choice while a real one is connected.

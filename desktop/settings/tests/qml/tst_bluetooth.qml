@@ -116,36 +116,83 @@ Item {
             tryVerify(() => !view.bluetooth.discovering);
         }
 
-        // While a speaker plays, looking for devices waits for a tap.
-        function test_search_with_a_speaker_connected() {
-            const speaker = mockBluez.addDevice(adapter, "Speaker", { Paired: true, Connected: true });
-            mockBluez.setSound(speaker, true);
+        // The page with a speaker connected, and its Search for Devices.
+        function startWithSound() {
+            thing = mockBluez.addDevice(adapter, "Speaker", { Paired: true, Connected: true });
+            mockBluez.setSound(thing, true);
             mockBluez.addDevice(adapter, "Phone");
-            start("bluetooth");
+            const page = start("bluetooth");
+            tryVerify(() => find("searchButton").visible);
+            return page;
+        }
+
+        // While a speaker is connected, looking for devices waits for a tap,
+        // and asks first.
+        function test_search_with_a_speaker_connected() {
+            const page = startWithSound();
             const search = find("searchButton");
-            tryVerify(() => search.visible);
+            const alert = page.searchAlert;
             compare(search.text, "Search for Devices");
             verify(!view.bluetooth.discovering);
             verify(!find("searching").visible);
             verify(!find("noneNearby").visible);
-            verify(find("nearbyList").footer.includes("stutter"), find("nearbyList").footer);
+            verify(find("nearbyList").footer.includes("break"), find("nearbyList").footer);
             mouseClick(search);
+            verify(alert.opened);
+            compare(alert.title, "Search for devices?");
+            compare(alert.message, "The sound on Speaker will break up for about 10 seconds.");
+            // Nothing before the answer, nor after Cancel.
+            wait(100);
+            compare(mockBluez.calls(), []);
+            alert.choose(0);
+            verify(!alert.opened);
+            wait(100);
+            compare(mockBluez.calls(), []);
+            tryVerify(() => search.activeFocus);
+            // Search.
+            mouseClick(search);
+            alert.choose(1);
             tryVerify(() => view.bluetooth.discovering);
             compare(search.text, "Searching\u2026");
             verify(find("searching").visible);
-            // With the keyboard, once it is over.
-            view.bluetooth.active = false;
-            tryVerify(() => !view.bluetooth.discovering);
-            view.bluetooth.active = true;
-            compare(search.text, "Search for Devices");
-            search.forceActiveFocus();
-            keyClick(Qt.Key_Return);
-            tryVerify(() => view.bluetooth.discovering);
+            verify(search.activeFocus);
+            // Under way, a tap neither asks again nor makes it longer.
+            mouseClick(search);
+            verify(!alert.opened);
             // The speaker is off: as without one.
-            mockBluez.setSound(speaker, false);
+            mockBluez.setSound(thing, false);
             tryVerify(() => !search.visible);
             verify(view.bluetooth.discovering);
-            verify(!find("nearbyList").footer.includes("stutter"));
+            verify(!find("nearbyList").footer.includes("break"));
+        }
+
+        function test_search_with_a_speaker_with_the_keyboard() {
+            const page = startWithSound();
+            const search = find("searchButton");
+            search.forceActiveFocus();
+            keyClick(Qt.Key_Return);
+            verify(page.searchAlert.opened);
+            keyClick(Qt.Key_Escape);
+            verify(!page.searchAlert.opened);
+            // The page is still there, with the keyboard where it was.
+            compare(view.topPage, page);
+            verify(search.activeFocus);
+            verify(!view.bluetooth.discovering);
+            keyClick(Qt.Key_Return);
+            verify(page.searchAlert.opened);
+            keyClick(Qt.Key_Return);
+            verify(!page.searchAlert.opened);
+            tryVerify(() => view.bluetooth.discovering);
+        }
+
+        // The speaker goes while the question shows: there is nothing to ask.
+        function test_speaker_goes_during_the_question() {
+            const page = startWithSound();
+            mouseClick(find("searchButton"));
+            verify(page.searchAlert.opened);
+            mockBluez.setSound(thing, false);
+            tryVerify(() => !page.searchAlert.opened);
+            tryVerify(() => view.bluetooth.discovering);
         }
 
         function test_turn_off_and_on() {

@@ -4,8 +4,11 @@
 // InterfacesRemoved and PropertiesChanged signals: nothing is polled.
 // Control Centre turns the adapters on and off through BlueZ. An adapter that
 // rfkill blocks (BlueZ's PowerState "off-blocked") is unblocked first, and
-// turned on once BlueZ says the block has gone.
+// turned on once BlueZ says the block has gone. It also has the sound of a
+// speaker connected that linked without it (SpeakerSound).
 #pragma once
+
+#include "speakersound.h"
 
 #include <QDBusMessage>
 #include <QHash>
@@ -59,11 +62,15 @@ private:
     void update();
     void setAdapterPowered(const QString &path, bool powered);
     void powerUnblocked();
+    void connectSound(const QString &path, const SpeakerSound::Done &done);
 
     QDBusServiceWatcher *m_watcher;
     // Adapters and devices: object path to their properties.
     QHash<QString, QVariantMap> m_adapters;
     QHash<QString, QVariantMap> m_devices;
+    // BlueZ's media transports, by path: one is there while a device has its
+    // sound connected.
+    QSet<QString> m_transports;
     int m_generation = 0;
     // Adapters to turn on once rfkill no longer blocks them.
     QSet<QString> m_waitingForUnblock;
@@ -72,4 +79,5 @@ private:
     bool m_powered = false;
     int m_connected = 0;
     QStringList m_connectedNames;
+    SpeakerSound m_speakerSound;
 };

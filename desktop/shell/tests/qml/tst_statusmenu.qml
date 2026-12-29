@@ -13,6 +13,17 @@ Item {
     width: 1280
     height: 720
 
+    // As SoundDevices, with the one in use marked.
+    ListModel {
+        id: outputs
+
+        ListElement { device: "hdmi"; name: "ARZOPA"; detail: "HDMI"; current: true }
+        ListElement { device: "jbl"; name: "JBL Flip 5"; detail: "Bluetooth"; current: false }
+    }
+    ListModel {
+        id: inputs
+    }
+
     StatusMenuPanel {
         id: panel
 
@@ -33,6 +44,8 @@ Item {
         bluetoothNames: ["Keyboard", "Mouse"]
         volumeAvailable: true
         volume: 0.4
+        outputs: outputs
+        inputs: inputs
         hasBattery: true
         batteryPercentage: 15
         batteryLow: true
@@ -65,6 +78,52 @@ Item {
 
             target: panel
             signalName: "muteRequested"
+        }
+
+        SignalSpy {
+            id: output
+
+            target: panel
+            signalName: "outputChosen"
+        }
+        SignalSpy {
+            id: input
+
+            target: panel
+            signalName: "inputChosen"
+        }
+
+        // The outputs, and the microphones when there are any.
+        function test_choose_the_output_and_the_microphone() {
+            output.clear();
+            input.clear();
+            panel.kind = "sound";
+            wait(0);
+            verify(item("output-ARZOPA").checked);
+            click("output-JBL Flip 5");
+            compare(output.count, 1);
+            compare(output.signalArguments[0][0], "jbl");
+            verify(!item("inputHeader").visible);
+            const card = item("menuCard");
+            const height = card.height;
+            inputs.append({ device: "usb", name: "USB Mic", detail: "USB", current: false });
+            wait(0);
+            verify(item("inputHeader").visible);
+            verify(card.height > height);
+            click("input-USB Mic");
+            compare(input.signalArguments[0][0], "usb");
+            // On a small screen the card ends above its edge, and scrolls.
+            panel.height = 300;
+            wait(0);
+            verify(card.y + card.height <= 300 - 8, card.y + card.height);
+            item("input-USB Mic").forceActiveFocus();
+            tryVerify(() => item("input-USB Mic").mapToItem(panel, 0, 0).y < 300 - 8 - 44);
+            panel.height = root.height;
+            inputs.clear();
+            // Not in the other menus.
+            panel.kind = "battery";
+            wait(0);
+            verify(!item("output-ARZOPA").visible);
         }
 
         function item(name) {

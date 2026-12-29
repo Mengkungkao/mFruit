@@ -1,3 +1,34 @@
+mfruitos-settings (0.19) trixie; urgency=medium
+
+  * Settings fits its window. From 720 pixels wide the list of pages stands on
+    the left, as mFruit Store's sidebar does, and the page is beside it: one
+    tap from page to page. Below that it is one column, with pages that slide
+    in, as before. The page that is open stays when the window becomes narrow
+    or wide.
+  * The window is up to 980 pixels wide instead of 760.
+  * A page begins with a line instead of a card, so more of its settings are
+    in sight.
+  * Settings logs how long each page took to show.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 03:00:00 +1100
+
+mfruitos-settings (0.18) trixie; urgency=medium
+
+  * The Sound page's code is shared with the shell, whose Control Centre
+    shows the same outputs and microphones by the same names. The page is as
+    it was.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 02:00:00 +1100
+
+mfruitos-settings (0.17) trixie; urgency=medium
+
+  * Opening the Bluetooth page no longer disturbs the sound of a Bluetooth
+    speaker or headphones. The page looked for devices at once, and the radio
+    left the speaker for it. With one connected, the page now waits for a tap
+    on Search for Devices, and searches for 20 seconds.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 01:20:00 +1100
+
 mfruitos-settings (0.16) trixie; urgency=medium
 
   * A page that was left before it had begun to move, as on a computer that is

@@ -72,6 +72,9 @@ private Q_SLOTS:
 
     void searchFollowsThePage();
     void searchTriesAgain();
+    void noSearchByItselfWithSound();
+    void searchWithSound();
+    void soundThatComesStopsTheSearch();
 
     void pairs();
     void pairsWhenBluezAsksLeave();
@@ -450,6 +453,80 @@ void TestBluetooth::searchTriesAgain()
     m_bluez->fail(u"StartDiscovery"_s, QString());
     QTRY_VERIFY(bluetooth.discovering());
     QCOMPARE(m_bluez->calls().size(), 2);
+}
+
+// A speaker plays over Bluetooth: a search makes it stutter, so opening the
+// page does not start one.
+void TestBluetooth::noSearchByItselfWithSound()
+{
+    m_bluez->addAdapter();
+    const QString speaker = m_bluez->addDevice(hci0, u"JBL Flip 5"_s, connected);
+    m_bluez->setSound(speaker, true);
+    Bluetooth bluetooth;
+    QTRY_VERIFY(bluetooth.searchDisturbs());
+    bluetooth.setActive(true);
+    QTest::qWait(100);
+    QCOMPARE(m_bluez->calls(), QStringList());
+    QVERIFY(!bluetooth.discovering());
+    // The speaker goes: the page looks for devices by itself again.
+    m_bluez->setSound(speaker, false);
+    QTRY_VERIFY(bluetooth.discovering());
+    QVERIFY(!bluetooth.searchDisturbs());
+}
+
+// Asked for, it searches for a while and stops by itself.
+void TestBluetooth::searchWithSound()
+{
+    m_bluez->addAdapter();
+    const QString speaker = m_bluez->addDevice(hci0, u"JBL Flip 5"_s, connected);
+    m_bluez->setSound(speaker, true);
+    Bluetooth bluetooth;
+    bluetooth.setSearchTime(300);
+    QTRY_VERIFY(bluetooth.searchDisturbs());
+    // Not while the page does not show.
+    bluetooth.search();
+    QTest::qWait(50);
+    QCOMPARE(m_bluez->calls(), QStringList());
+    bluetooth.setActive(true);
+    QTest::qWait(50);
+    QCOMPARE(m_bluez->calls(), QStringList());
+    bluetooth.search();
+    QTRY_VERIFY(bluetooth.discovering());
+    QTRY_VERIFY(!bluetooth.discovering());
+    QCOMPARE(m_bluez->calls(), (QStringList{u"StartDiscovery "_s + hci0, u"StopDiscovery "_s + hci0}));
+    // Leaving the page ends it, for good.
+    bluetooth.setSearchTime(60000);
+    bluetooth.search();
+    QTRY_VERIFY(bluetooth.discovering());
+    bluetooth.setActive(false);
+    QTRY_VERIFY(!bluetooth.discovering());
+    m_bluez->clearCalls();
+    bluetooth.setActive(true);
+    QTest::qWait(50);
+    QCOMPARE(m_bluez->calls(), QStringList());
+}
+
+// A speaker connected while the page looks for devices.
+void TestBluetooth::soundThatComesStopsTheSearch()
+{
+    m_bluez->addAdapter();
+    const QString speaker = m_bluez->addDevice(hci0, u"JBL Flip 5"_s, paired);
+    Bluetooth bluetooth;
+    bluetooth.setActive(true);
+    QTRY_VERIFY(bluetooth.discovering());
+    m_bluez->setDevice(speaker, u"Connected"_s, true);
+    m_bluez->setSound(speaker, true);
+    QTRY_VERIFY(!bluetooth.discovering());
+    QVERIFY(bluetooth.searchDisturbs());
+    // Nor does BlueZ starting anew forget it.
+    m_bluez->stop();
+    QTRY_VERIFY(!bluetooth.available());
+    QVERIFY(!bluetooth.searchDisturbs());
+    m_bluez->clearCalls();
+    QVERIFY(m_bluez->start());
+    QTRY_VERIFY(bluetooth.searchDisturbs());
+    QTest::qWait(50);
+    QCOMPARE(m_bluez->calls(), QStringList());
 }
 
 // Pairing -----------------------------------------------------------------------------

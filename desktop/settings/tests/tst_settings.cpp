@@ -246,6 +246,42 @@ private Q_SLOTS:
         QCOMPARE(navigator.path(), QStringList{u"about"_s});
         QVERIFY(!navigator.openPath(u""_s));
     }
+
+    // Beside the list: a page takes the place of the one there, and the way
+    // back is to choose another.
+    void navigatorShowsOnePageAtATime()
+    {
+        Catalog catalog;
+        Navigator navigator;
+        navigator.setCatalog(&catalog);
+        navigator.setSingle(true);
+        QStringList seen;
+        connect(&navigator, &Navigator::pushed, this,
+                [&](const QString &page, const QString &item) { seen.append(u"+"_s + page + u'/' + item); });
+        connect(&navigator, &Navigator::popped, this, [&](int count) { seen.append(u"-"_s + QString::number(count)); });
+        connect(&navigator, &Navigator::highlighted, this, [&](const QString &item) { seen.append(u"!"_s + item); });
+        QVERIFY(navigator.open(u"sound"_s));
+        QVERIFY(navigator.open(u"display"_s, u"scale"_s));
+        QCOMPARE(seen, (QStringList{u"+sound/"_s, u"-1"_s, u"+display/scale"_s}));
+        QCOMPARE(navigator.path(), QStringList{u"display/scale"_s});
+        QCOMPARE(navigator.depth(), 2);
+        // The one that is there stays, by its path too.
+        seen.clear();
+        QVERIFY(navigator.open(u"display"_s, u"rotation"_s));
+        QVERIFY(navigator.openPath(u"display/scale"_s));
+        QCOMPARE(seen, (QStringList{u"!rotation"_s, u"!scale"_s}));
+        // What does not exist takes nothing away.
+        seen.clear();
+        QTest::ignoreMessage(QtWarningMsg, "there is no page called \"nowhere\"");
+        QVERIFY(!navigator.openPath(u"nowhere"_s));
+        QVERIFY(!navigator.back());
+        QCOMPARE(seen, QStringList());
+        QCOMPARE(navigator.currentPage(), u"display"_s);
+        // In one column again, there is a way back.
+        navigator.setSingle(false);
+        QVERIFY(navigator.back());
+        QCOMPARE(navigator.depth(), 1);
+    }
 };
 
 QTEST_GUILESS_MAIN(TestSettings)

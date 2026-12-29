@@ -17,12 +17,12 @@ private Q_SLOTS:
     {
         QTest::addColumn<QSize>("screen");
         QTest::addColumn<QSize>("size");
-        QTest::newRow("1080 lines") << QSize(1920, 1080) << QSize(760, 810);
-        QTest::newRow("720 lines") << QSize(1280, 720) << QSize(760, 540);
-        QTest::newRow("768 lines") << QSize(1024, 768) << QSize(640, 576);
-        QTest::newRow("1440 lines: no taller than a page needs") << QSize(2560, 1440) << QSize(760, 860);
-        QTest::newRow("4K at 100%") << QSize(3840, 2160) << QSize(760, 860);
-        QTest::newRow("a screen on its side") << QSize(1080, 1920) << QSize(648, 860);
+        QTest::newRow("1080 lines") << QSize(1920, 1080) << QSize(980, 810);
+        QTest::newRow("720 lines") << QSize(1280, 720) << QSize(960, 540);
+        QTest::newRow("768 lines") << QSize(1024, 768) << QSize(768, 576);
+        QTest::newRow("1440 lines: no taller than a page needs") << QSize(2560, 1440) << QSize(980, 860);
+        QTest::newRow("4K at 100%") << QSize(3840, 2160) << QSize(980, 860);
+        QTest::newRow("a screen on its side") << QSize(1080, 1920) << QSize(810, 860);
         // Too small for a window with anything around it: it fills the screen.
         QTest::newRow("the 7-inch touch screen") << QSize(800, 480) << QSize();
         QTest::newRow("600 lines") << QSize(1024, 600) << QSize();
@@ -47,7 +47,7 @@ private Q_SLOTS:
         settings.open(QSize(1920, 1080));
         QVERIFY(window.isVisible());
         QCOMPARE(window.windowStates(), Qt::WindowNoState);
-        QCOMPARE(window.size(), QSize(760, 810));
+        QCOMPARE(window.size(), QSize(980, 810));
     }
 
     void fillsASmallScreen()
@@ -66,12 +66,12 @@ private Q_SLOTS:
         SettingsWindow settings(&window);
         settings.open(QSize(1920, 1080));
         settings.fit(QSize(1536, 864));
-        QCOMPARE(window.size(), QSize(760, 648));
+        QCOMPARE(window.size(), QSize(980, 648));
         settings.fit(QSize(960, 540));
         QVERIFY(window.windowStates().testFlag(Qt::WindowMaximized));
         settings.fit(QSize(1920, 1080));
         QCOMPARE(window.windowStates(), Qt::WindowNoState);
-        QCOMPARE(window.size(), QSize(760, 810));
+        QCOMPARE(window.size(), QSize(980, 810));
     }
 
     // A size somebody gave it stays, as long as it fits.

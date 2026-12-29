@@ -3212,6 +3212,12 @@ def apt_lock():
         yield
 
 
+def pictures_that_came(log, listed):
+    """How many of an app's pictures its page has: those that Debian's server
+    lists, but for each that it then did not send."""
+    return listed - log.count(": QML Image: ")
+
+
 def test_store_installs_opens_and_removes_vlc(session, shell, status, system_service):
     """The done-when of the mFruit Store prompt's first task, with the keyboard,
     against the real PackageKit and apt and the archives the image uses:
@@ -3303,9 +3309,11 @@ def test_store_installs_opens_and_removes_vlc(session, shell, status, system_ser
             time.sleep(1)
 
             # Remove, which asks first: Return does not do it, a click does.
-            # The keyboard passes the pictures, the version, the size and the
-            # package.
-            press(session, *["-k", "Tab"] * (5 if pictures else 4), "-k", "Return")
+            # The keyboard passes the pictures, if any came, the version, the
+            # size and the package.
+            came = pictures_that_came(text(), pictures)
+            print(f"{came} of the pictures came")
+            press(session, *["-k", "Tab"] * (5 if came else 4), "-k", "Return")
             width, height, rows = picture("remove")
             assert package_state("vlc") == "installed"
             # In the middle of the page, beside the sidebar.

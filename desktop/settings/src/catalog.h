@@ -2,6 +2,7 @@
 // list shows, in its groups, and what search looks through.
 #pragma once
 
+#include <QJsonObject>
 #include <QList>
 #include <QObject>
 #include <QStringList>
@@ -25,6 +26,8 @@ struct CatalogPage
     QStringList keywords;
     QList<CatalogItem> items;
     int section = 0;
+    // The page this one is inside; empty for one in the list.
+    QString parent;
 
     const CatalogItem *item(const QString &id) const;
 };
@@ -35,8 +38,10 @@ class Catalog : public QObject
     QML_ELEMENT
 
     // The groups of the list, in order: each a map with "pages", a list of
-    // page maps (id, title, glyph, tint, summary, keywords, items).
+    // page maps (id, title, glyph, tint, summary, keywords, items, parent).
+    // Pages that are inside another are not among them: see pagesIn.
     Q_PROPERTY(QVariantList sections READ sections NOTIFY loaded)
+    // Every page; those inside another come after it.
     Q_PROPERTY(QStringList pageIds READ pageIds NOTIFY loaded)
     // Another pages.json, for tests; the one built in by default.
     Q_PROPERTY(QString source READ source WRITE setSource NOTIFY loaded)
@@ -57,6 +62,8 @@ public:
     const QList<CatalogPage> &pages() const { return m_pages; }
     const CatalogPage *find(const QString &id) const;
 
+    // The pages inside a page, as maps.
+    Q_INVOKABLE QVariantList pagesIn(const QString &parent) const;
     // A page as a map, as in sections; empty if there is none.
     Q_INVOKABLE QVariantMap page(const QString &id) const;
     Q_INVOKABLE bool hasPage(const QString &id) const { return find(id) != nullptr; }
@@ -70,6 +77,8 @@ Q_SIGNALS:
 
 private:
     void load();
+    static bool parsePage(const QJsonObject &object, int section, const QString &parent, QList<CatalogPage> &pages,
+                          QString &error);
 
     QString m_source = QString::fromLatin1(builtIn);
     QString m_error;

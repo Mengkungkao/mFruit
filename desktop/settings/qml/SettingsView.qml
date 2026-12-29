@@ -3,7 +3,8 @@
 //
 // In a wide window the list is a sidebar and the page that is open is beside
 // it. There is always one, Appearance at first, and another takes its place
-// at once, with a short fade.
+// at once, with a short fade. A page inside another, such as Storage in
+// General, goes over that one, and has the way back to it.
 //
 // In a narrow one the pages are in a stack over the list, the last on top:
 // each new page slides in from the right, and each page left slides out to
@@ -11,8 +12,9 @@
 // wide, the page that is open stays, the same one.
 //
 // Keys: Ctrl+F goes to the search field. Wide, Escape goes from the page to
-// its row. Narrow, Escape, Alt+Left or the Back key leave a page, and so do
-// the mouse's back button and, on a touch screen, a swipe from the left edge.
+// its row, and Alt+Left, the Back key and the mouse's back button from a page
+// to the one it is inside. Narrow, these all leave a page, and so does, on a
+// touch screen, a swipe from the left edge.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -49,6 +51,22 @@ FocusScope {
     property bool byDefault: false
     // The page to start with is open, if there is one.
     property bool started: false
+    // The page that was open before this one.
+    property string lastPage: ""
+
+    readonly property var components: ({
+        wifi: wifiComponent,
+        bluetooth: bluetoothComponent,
+        general: generalComponent,
+        about: aboutComponent,
+        "software-update": softwareUpdateComponent,
+        storage: storageComponent,
+        datetime: dateTimeComponent,
+        appearance: appearanceComponent,
+        display: displayComponent,
+        sound: soundComponent,
+        "raspberry-pi": raspberryPiComponent
+    })
 
     // Side by side there is always a page, and in one column only one that
     // was chosen. The page at first is one that starts no radio, as Wi-Fi's
@@ -84,15 +102,7 @@ FocusScope {
     function push(pageId, itemId) {
         const animate = animated && width > 0 && !wide;
         const below = topPage;
-        const component = pageId === "wifi" ? wifiComponent
-                        : pageId === "bluetooth" ? bluetoothComponent
-                        : pageId === "sound" ? soundComponent
-                        : pageId === "display" ? displayComponent
-                        : pageId === "appearance" ? appearanceComponent
-                        : pageId === "datetime" ? dateTimeComponent
-                        : pageId === "raspberry-pi" ? raspberryPiComponent
-                        : pageId === "software-update" ? softwareUpdateComponent : aboutComponent;
-        const page = component.createObject(stack, {
+        const page = components[pageId].createObject(stack, {
             pageId: pageId,
             itemId: itemId,
             backTitle: below === rootPage ? "Settings" : (below as DetailPage).info.title,
@@ -104,6 +114,9 @@ FocusScope {
             slide: animate && !Theme.reduceMotion ? stack.width : 0,
             opacity: animate && Theme.reduceMotion ? 0 : 1
         });
+        // Back to the page the last one is inside, which was not under it.
+        if (page instanceof GeneralPage && catalog.page(lastPage).parent === pageId)
+            page.from = lastPage;
         putAbove(below, page);
         topPage = page;
         page.slide = 0;
@@ -118,6 +131,7 @@ FocusScope {
 
     function pop(count) {
         const last = (topPage as DetailPage)?.pageId ?? "";
+        lastPage = last;
         for (let i = 0; i < count && topPage !== rootPage; ++i) {
             const page = topPage;
             const below = pageBelow(page);
@@ -141,6 +155,8 @@ FocusScope {
                 page.finishIfGone();
             }
         }
+        if (wide && animated && topPage !== rootPage)
+            appear.restart();
         // The keyboard to the row of the page left, unless it is in the list.
         if (topPage === rootPage && !rootPage.activeFocus)
             rootPage.restoreFocus(last);
@@ -160,7 +176,8 @@ FocusScope {
         const back = event.key === Qt.Key_Escape || event.key === Qt.Key_Back
                      || (event.key === Qt.Key_Left && (event.modifiers & Qt.AltModifier));
         if (back && wide && topPage.activeFocus) {
-            rootPage.restoreFocus(navigator.currentPage);
+            if (event.key === Qt.Key_Escape || !navigator.back())
+                rootPage.restoreFocus(navigator.currentPage);
             event.accepted = true;
         } else if (back && !wide && navigator.depth > 1) {
             navigator.back();
@@ -322,9 +339,9 @@ FocusScope {
             search: search
             navigator: navigator
             animated: view.animated
-            values: ({ wifi: wifi.summary, bluetooth: bluetooth.summary, sound: sound.summary,
-                       display: display.summary, appearance: appearance.summary,
-                       "software-update": updates.summary })
+            // General says what there is to do in it.
+            values: ({ wifi: wifi.summary, bluetooth: bluetooth.summary, general: updates.summary,
+                       appearance: appearance.summary, display: display.summary, sound: sound.summary })
         }
 
         Rectangle {
@@ -380,6 +397,26 @@ FocusScope {
         BluetoothPage {
             catalog: catalog
             bluetooth: bluetooth
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
+        id: generalComponent
+
+        GeneralPage {
+            catalog: catalog
+            navigator: navigator
+            values: ({ "software-update": updates.summary })
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
+        id: storageComponent
+
+        StoragePage {
+            catalog: catalog
             onBack: navigator.back()
         }
     }

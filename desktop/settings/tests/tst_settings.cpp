@@ -28,13 +28,26 @@ private Q_SLOTS:
     {
         Catalog catalog;
         QVERIFY2(catalog.error().isEmpty(), qPrintable(catalog.error()));
-        // Prompt 06's pages, in its order, in four groups.
-        QCOMPARE(catalog.pageIds(), (QStringList{u"wifi"_s, u"bluetooth"_s, u"sound"_s, u"display"_s, u"appearance"_s,
-                                                 u"datetime"_s, u"raspberry-pi"_s, u"software-update"_s, u"about"_s}));
-        const QVariantList sections = catalog.sections();
-        QCOMPARE(sections.size(), 4);
-        QCOMPARE(sections.at(0).toMap().value(u"pages"_s).toList().size(), 2);
-        QCOMPARE(sections.at(1).toMap().value(u"pages"_s).toList().size(), 3);
+        // Those inside a page come after it.
+        QCOMPARE(catalog.pageIds(), (QStringList{u"wifi"_s, u"bluetooth"_s, u"general"_s, u"about"_s,
+                                                 u"software-update"_s, u"storage"_s, u"datetime"_s, u"appearance"_s,
+                                                 u"display"_s, u"sound"_s, u"raspberry-pi"_s}));
+        // The list has only the others, in three groups.
+        QStringList list;
+        for (const QVariant &section : catalog.sections()) {
+            for (const QVariant &page : section.toMap().value(u"pages"_s).toList())
+                list.append(page.toMap().value(u"id"_s).toString());
+            list.append(u"|"_s);
+        }
+        QCOMPARE(list.join(u' '), u"wifi bluetooth | general appearance display sound | raspberry-pi |"_s);
+        // A page says which one it is inside, and which are inside it.
+        QCOMPARE(catalog.page(u"storage"_s).value(u"parent"_s).toString(), u"general"_s);
+        QCOMPARE(catalog.page(u"general"_s).value(u"parent"_s).toString(), QString());
+        QStringList inside;
+        for (const QVariant &page : catalog.pagesIn(u"general"_s))
+            inside.append(page.toMap().value(u"id"_s).toString());
+        QCOMPARE(inside, (QStringList{u"about"_s, u"software-update"_s, u"storage"_s, u"datetime"_s}));
+        QVERIFY(catalog.pagesIn(u"wifi"_s).isEmpty());
         const QVariantMap pi = catalog.page(u"raspberry-pi"_s);
         QCOMPARE(pi.value(u"title"_s).toString(), u"Raspberry Pi"_s);
         QCOMPARE(pi.value(u"glyph"_s).toString(), u"chip"_s);
@@ -70,6 +83,14 @@ private Q_SLOTS:
             << QByteArray(R"({"sections":[{"pages":[)" + page
                           + R"(,"items":[{"id":"x","title":"X"},{"id":"x","title":"Y"}]}]}]})")
             << u"two settings called 'x'"_s;
+        QTest::newRow("inside a page, the same name")
+            << QByteArray(R"({"sections":[{"pages":[)" + page + R"(,"pages":[)" + page + "}]}]}]}")
+            << u"two pages are called 'a'"_s;
+        QTest::newRow("a page inside a page inside a page")
+            << QByteArray(R"({"sections":[{"pages":[)" + page
+                          + R"(,"pages":[{"id":"b","title":"B","glyph":"x","tint":"blue","summary":"S","pages":[)"
+                          + R"({"id":"c","title":"C","glyph":"x","tint":"blue","summary":"S"}]}]}]}]})")
+            << u"page 'b' is inside another: it cannot have pages of its own"_s;
     }
 
     void badCatalogsAreRefused()
@@ -135,6 +156,20 @@ private Q_SLOTS:
         const QStringList results = found(catalog, query);
         QVERIFY2(results.size() >= first.size(), qPrintable(results.join(u' ')));
         QCOMPARE(results.mid(0, first.size()), first);
+    }
+
+    // A page inside another says which; its settings say the page they are on.
+    void searchSaysWhereAPageIs()
+    {
+        Catalog catalog;
+        QStringList seen;
+        for (const SearchResult &r : searchCatalog(catalog.pages(), u"storage"_s))
+            seen.append(r.page + u'/' + r.item + u" in "_s + r.subtitle);
+        QVERIFY2(seen.contains(u"storage/ in General"_s), qPrintable(seen.join(u", "_s)));
+        seen.clear();
+        for (const SearchResult &r : searchCatalog(catalog.pages(), u"kernel"_s))
+            seen.append(r.page + u'/' + r.item + u" in "_s + r.subtitle);
+        QCOMPARE(seen, QStringList{u"about/kernel in About"_s});
     }
 
     void searchLeavesOutWhatDoesNotMatch()
@@ -281,6 +316,73 @@ private Q_SLOTS:
         navigator.setSingle(false);
         QVERIFY(navigator.back());
         QCOMPARE(navigator.depth(), 1);
+    }
+
+    // Beside the list, a page inside another is over that one: the way back
+    // is to it, and the list shows it as the page that is open.
+    void navigatorGoesBackToThePageAround()
+    {
+        Catalog catalog;
+        Navigator navigator;
+        navigator.setCatalog(&catalog);
+        navigator.setSingle(true);
+        QStringList seen;
+        connect(&navigator, &Navigator::pushed, this, [&](const QString &page) { seen.append(u"+"_s + page); });
+        connect(&navigator, &Navigator::popped, this, [&](int count) { seen.append(u"-"_s + QString::number(count)); });
+        connect(&navigator, &Navigator::highlighted, this, [&](const QString &item) { seen.append(u"!"_s + item); });
+        const auto took = [&] { return std::exchange(seen, QStringList()); };
+
+        QVERIFY(navigator.open(u"general"_s));
+        QCOMPARE(navigator.currentRoot(), u"general"_s);
+        QVERIFY(navigator.open(u"storage"_s));
+        QCOMPARE(took(), (QStringList{u"+general"_s, u"+storage"_s}));
+        QCOMPARE(navigator.path(), (QStringList{u"general"_s, u"storage"_s}));
+        QCOMPARE(navigator.currentRoot(), u"general"_s);
+        QVERIFY(navigator.back());
+        QCOMPARE(took(), QStringList{u"-1"_s});
+        QCOMPARE(navigator.currentPage(), u"general"_s);
+        QVERIFY(!navigator.back());
+
+        // General chosen in the list while one of its pages is open.
+        QVERIFY(navigator.open(u"about"_s));
+        QVERIFY(navigator.open(u"general"_s));
+        QCOMPARE(took(), (QStringList{u"+about"_s, u"-1"_s, u"!"_s}));
+        // From one inside to another, as from search: straight there.
+        QVERIFY(navigator.open(u"about"_s));
+        QVERIFY(navigator.open(u"datetime"_s, u"timezone"_s));
+        QCOMPARE(navigator.path(), (QStringList{u"general"_s, u"datetime/timezone"_s}));
+        QCOMPARE(took(), (QStringList{u"+about"_s, u"-1"_s, u"+datetime"_s}));
+        // Another page takes the place of both.
+        QVERIFY(navigator.open(u"sound"_s));
+        QCOMPARE(took(), (QStringList{u"-2"_s, u"+sound"_s}));
+        QCOMPARE(navigator.currentRoot(), u"sound"_s);
+        // Straight to one inside: the one around it is made when it is asked for.
+        QVERIFY(navigator.openPath(u"storage"_s));
+        QCOMPARE(navigator.path(), QStringList{u"storage"_s});
+        QCOMPARE(navigator.currentRoot(), u"general"_s);
+        took();
+        QVERIFY(navigator.back());
+        QCOMPARE(took(), (QStringList{u"-1"_s, u"+general"_s}));
+        QCOMPARE(navigator.path(), QStringList{u"general"_s});
+    }
+
+    // In one column, back is where one came from.
+    void navigatorGoesBackToWhereOneCameFrom()
+    {
+        Catalog catalog;
+        Navigator navigator;
+        navigator.setCatalog(&catalog);
+        QVERIFY(navigator.open(u"general"_s));
+        QVERIFY(navigator.open(u"storage"_s));
+        QVERIFY(navigator.back());
+        QCOMPARE(navigator.currentPage(), u"general"_s);
+        QVERIFY(navigator.back());
+        QCOMPARE(navigator.depth(), 1);
+        // From search or the command line: from the list.
+        QVERIFY(navigator.open(u"storage"_s));
+        QVERIFY(navigator.back());
+        QCOMPARE(navigator.depth(), 1);
+        QCOMPARE(navigator.currentRoot(), QString());
     }
 };
 

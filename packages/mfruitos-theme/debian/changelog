@@ -1,3 +1,9 @@
+mfruitos-theme (0.14) trixie; urgency=medium
+
+  * Glyphs: gear and drive, for General and Storage in Settings.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 02:30:00 +1100
+
 mfruitos-theme (0.13) trixie; urgency=medium
 
   * Glyphs: grid, shapes, checkCircle and star, for mFruit Store.

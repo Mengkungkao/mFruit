@@ -1,7 +1,8 @@
 // A page of Settings opened from the list: its icon, name and what it is
 // for on a line, and under it the page's own settings (content). Sheets and
 // alerts go in overlay, over the whole window. Beside the list, in a wide
-// window, the page has no bar, as there is nothing to go back to.
+// window, the page has no bar, as there is nothing to go back to; one that is
+// inside another page has the way back to that one.
 //
 //     DetailPage {
 //         GroupedList { objectName: "item-wifi"; ListRow { text: "Wi-Fi"; accessory: ListRow.Toggle } }
@@ -28,6 +29,9 @@ StackPage {
     readonly property alias flickable: flick
     // Beside the list, not over it.
     property bool beside: false
+    // The page this one is inside, or "".
+    readonly property string parentId: info.parent ?? ""
+    readonly property bool showsBar: !beside || parentId !== ""
     // What sheets and alerts go over: the view gives its own layer, so that
     // they cover the list beside the page too.
     property Item overlayHost: page
@@ -127,6 +131,9 @@ StackPage {
             flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, bottom + margin - flick.height));
     }
 
+    // Beside the list the page over this one covers all of it.
+    visible: !gone && !(beside && covered)
+
     Accessible.role: Accessible.Pane
     Accessible.name: info.title ?? ""
 
@@ -138,12 +145,12 @@ StackPage {
 
         width: parent.width
         z: 1
-        visible: !page.beside
+        visible: page.showsBar
         title: page.info.title ?? ""
         // The title in the bar once the heading has scrolled under it.
         titleShown: flick.contentY > header.y + header.height - Theme.space.sm
         lineShown: flick.contentY > 0
-        backTitle: page.backTitle
+        backTitle: page.beside && page.parentId !== "" ? page.catalog.page(page.parentId).title ?? "" : page.backTitle
         onBack: page.back()
     }
 
@@ -151,7 +158,7 @@ StackPage {
         id: flick
 
         anchors.fill: parent
-        anchors.topMargin: page.beside ? 0 : bar.height
+        anchors.topMargin: page.showsBar ? bar.height : 0
         anchors.bottomMargin: restartBar.height
         contentWidth: width
         contentHeight: content.y + content.height + Theme.space.xxl
@@ -171,7 +178,7 @@ StackPage {
 
             width: Math.min(flick.width - 2 * Theme.space.margin, 680)
             x: (flick.width - width) / 2
-            y: page.beside ? Theme.space.md : 0
+            y: page.showsBar ? 0 : Theme.space.md
             spacing: Theme.space.lg
 
             // The page's icon, name and summary.

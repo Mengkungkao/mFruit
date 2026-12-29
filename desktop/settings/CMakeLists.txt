@@ -78,6 +78,8 @@ set(settings_qml
     qml/SidebarRow.qml
     qml/DetailPage.qml
     qml/AboutPage.qml
+    qml/GeneralPage.qml
+    qml/StoragePage.qml
     qml/WifiPage.qml
     qml/NetworkRow.qml
     qml/EntryField.qml

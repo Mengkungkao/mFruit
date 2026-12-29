@@ -49,7 +49,7 @@ Item {
             verify(view !== null);
             settle();
             // The rows are in their places.
-            tryVerify(() => place(find("page-about")).y > place(find("page-wifi")).y);
+            tryVerify(() => place(find("page-raspberry-pi")).y > place(find("page-wifi")).y);
             tryCompare(view, "animated", true);
         }
 
@@ -97,22 +97,112 @@ Item {
             verify(!find("page-sound").current);
             verify(view.rootPage.searchField.activeFocus);
             compare(findChild(view.topPage, "backButton")?.visible ?? false, false);
-            // Every page is in the sidebar, in sight.
-            for (const id of ["wifi", "bluetooth", "sound", "display", "appearance", "datetime", "raspberry-pi",
-                              "software-update", "about"]) {
+            // Every page of the list is in the sidebar, in sight; those inside
+            // General are not.
+            for (const id of ["wifi", "bluetooth", "general", "appearance", "display", "sound", "raspberry-pi"]) {
                 const at = place(find("page-" + id));
                 verify(at.x >= 0 && at.right <= 280 && at.bottom <= 640, id + " " + at);
                 compare(at.height, 40);
             }
+            compare(findChild(view, "page-storage"), null);
+        }
+
+        // General is a list of its own: a page of it opens over it, with the
+        // way back, and the sidebar keeps saying General.
+        function test_2_general_and_the_pages_in_it() {
+            start("");
+            mouseClick(find("page-general"));
+            settle();
+            compare(view.title, "General");
+            verify(!findChild(view.topPage, "backButton").visible);
+            const ids = ["about", "software-update", "storage", "datetime"];
+            for (let i = 0; i < ids.length; ++i) {
+                verify(place(find("page-" + ids[i])).x > 281, ids[i]);
+                if (i > 0)
+                    verify(place(find("page-" + ids[i])).y > place(find("page-" + ids[i - 1])).y);
+            }
+            const general = view.topPage;
+            mouseClick(find("page-datetime"));
+            compare(view.navigator.path, ["general", "datetime"]);
+            settle();
+            compare(view.title, "Date & Time");
+            compare(place(view.topPage), Qt.rect(281, 0, 699, 640));
+            verify(view.topPage.activeFocus);
+            verify(find("page-general").current);
+            const back = findChild(view.topPage, "backButton");
+            verify(back.visible);
+            compare(back.text, "General");
+            // The heading is under the bar, not under the page's edge.
+            verify(place(findChild(view.topPage, "pageTitle")).y >= 52);
+            mouseClick(back);
+            settle();
+            compare(view.topPage, general);
+            compare(view.navigator.path, ["general"]);
+            // Back on the row one came from.
+            verify(find("page-datetime").activeFocus);
+            compare(place(view.topPage).x, 281);
+        }
+
+        // Every way back: the keys, the mouse's button, General in the sidebar.
+        function test_2_ways_back_to_general_data() {
+            return [
+                { tag: "Alt+Left", leave: () => keyClick(Qt.Key_Left, Qt.AltModifier) },
+                { tag: "Back key", leave: () => keyClick(Qt.Key_Back) },
+                { tag: "mouse", leave: () => mouseClick(view, 600, 320, Qt.BackButton) },
+                { tag: "sidebar", leave: () => mouseClick(find("page-general")) }
+            ];
+        }
+
+        function test_2_ways_back_to_general(data) {
+            start("general");
+            find("page-storage").forceActiveFocus();
+            keyClick(Qt.Key_Return);
+            settle();
+            compare(view.topPage.pageId, "storage");
+            data.leave();
+            settle();
+            compare(view.navigator.path, ["general"]);
+            compare(view.topPage.pageId, "general");
+            tryVerify(() => pages() === 1);
+        }
+
+        // From search or the command line there is no General under it yet.
+        function test_2_straight_to_a_page_in_general() {
+            start("about/kernel");
+            compare(view.navigator.path, ["about/kernel"]);
+            verify(find("page-general").current);
+            compare(findChild(view.topPage, "backButton").text, "General");
+            // Escape goes to the sidebar's row, as from any page.
+            keyClick(Qt.Key_Escape);
+            verify(find("page-general").activeFocus);
+            compare(view.topPage.pageId, "about");
+            mouseClick(findChild(view.topPage, "backButton"));
+            settle();
+            compare(view.navigator.path, ["general"]);
+            verify(find("page-about").activeFocus);
+        }
+
+        // Down and Up go through General's rows.
+        function test_2_the_keyboard_in_general() {
+            start("general");
+            verify(find("page-about").activeFocus);
+            keyClick(Qt.Key_Down);
+            verify(find("page-software-update").activeFocus);
+            keyClick(Qt.Key_Up);
+            keyClick(Qt.Key_Up);
+            verify(find("page-about").activeFocus);
         }
 
         // The heading is small: the settings begin near the top.
         function test_1_a_small_heading() {
-            start("about");
+            start("appearance");
             const title = find("pageTitle");
-            compare(title.text, "About");
+            compare(title.text, "Appearance");
             verify(place(title).bottom < 60, place(title).bottom);
-            verify(place(find("item-name")).y < 110, place(find("item-name")).y);
+            // Inside General there is a bar over it.
+            verify(view.navigator.openPath("about"));
+            settle();
+            verify(place(find("item-name")).y < 160, place(find("item-name")).y);
         }
 
         // One tap from one page to another: it is there at once, and the
@@ -130,13 +220,13 @@ Item {
             compare(view.title, "Sound");
             // The keyboard is in the page.
             verify(view.topPage.activeFocus);
-            mouseClick(find("page-about"));
-            compare(view.navigator.path, ["about"]);
+            mouseClick(find("page-raspberry-pi"));
+            compare(view.navigator.path, ["raspberry-pi"]);
             compare(pages(), 1);
             settle();
             // Tapped again, it stays.
             const page = view.topPage;
-            mouseClick(find("page-about"));
+            mouseClick(find("page-raspberry-pi"));
             compare(view.topPage, page);
         }
 
@@ -160,28 +250,28 @@ Item {
             keyClick(Qt.Key_Up);
             verify(view.rootPage.searchField.activeFocus);
             // The last row is the last: Down does not go into the page.
-            find("page-software-update").forceActiveFocus();
+            find("page-sound").forceActiveFocus();
             keyClick(Qt.Key_Down);
-            verify(find("page-about").activeFocus);
+            verify(find("page-raspberry-pi").activeFocus);
             keyClick(Qt.Key_Down);
-            verify(find("page-about").activeFocus);
+            verify(find("page-raspberry-pi").activeFocus);
             compare(view.navigator.currentPage, "appearance");
             keyClick(Qt.Key_Return);
-            compare(view.navigator.currentPage, "about");
+            compare(view.navigator.currentPage, "raspberry-pi");
             verify(view.topPage.activeFocus);
             // Escape goes back to the row, and the page stays.
             keyClick(Qt.Key_Escape);
-            verify(find("page-about").activeFocus);
-            compare(view.navigator.path, ["about"]);
+            verify(find("page-raspberry-pi").activeFocus);
+            compare(view.navigator.path, ["raspberry-pi"]);
             keyClick(Qt.Key_Escape);
-            compare(view.navigator.path, ["about"]);
+            compare(view.navigator.path, ["raspberry-pi"]);
             // Nor do the other ways back leave it.
             keyClick(Qt.Key_Left, Qt.AltModifier);
             mouseClick(view, 600, 320, Qt.BackButton);
-            compare(view.navigator.path, ["about"]);
+            compare(view.navigator.path, ["raspberry-pi"]);
             keyClick(Qt.Key_F, Qt.ControlModifier);
             verify(view.rootPage.searchField.activeFocus);
-            compare(view.navigator.path, ["about"]);
+            compare(view.navigator.path, ["raspberry-pi"]);
         }
 
         function test_5_search() {
@@ -240,6 +330,30 @@ Item {
             compare(pages(), 1);
         }
 
+        // General and the page over it, both where they were: back goes to
+        // General, and from there to the list.
+        function test_6_narrow_in_general() {
+            start("general");
+            mouseClick(find("page-about"));
+            settle();
+            root.width = 600;
+            settle();
+            const back = findChild(view.topPage, "backButton");
+            compare(back.text, "General");
+            mouseClick(back);
+            settle();
+            compare(view.topPage.pageId, "general");
+            const list = findChild(view.topPage, "backButton");
+            compare(list.text, "Settings");
+            root.width = 980;
+            verify(!list.visible);
+            root.width = 600;
+            mouseClick(list);
+            settle();
+            compare(view.topPage, view.rootPage);
+            verify(find("page-general").activeFocus);
+        }
+
         // Narrow, a page nobody chose makes way for the list.
         function test_6_narrow_before_a_page_was_chosen() {
             start("");
@@ -274,7 +388,7 @@ Item {
             verify(view.wide);
             compare(place(view.rootPage), Qt.rect(0, 0, 216, 640));
             compare(place(view.topPage), Qt.rect(217, 0, 503, 640));
-            const name = findChild(find("page-software-update"), "name");
+            const name = findChild(find("page-raspberry-pi"), "name");
             verify(!name.truncated, name.width);
         }
 
@@ -302,7 +416,7 @@ Item {
         function test_9_reduce_motion() {
             Theme.reduceMotion = true;
             start("");
-            mouseClick(find("page-about"));
+            mouseClick(find("page-display"));
             compare(view.topPage.x, 0);
             compare(pages(), 1);
             settle();

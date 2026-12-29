@@ -25,6 +25,12 @@ void Navigator::setSingle(bool single)
     Q_EMIT singleChanged();
 }
 
+QString Navigator::currentRoot() const
+{
+    const CatalogPage *page = m_catalog ? m_catalog->find(currentPage()) : nullptr;
+    return page && !page->parent.isEmpty() ? page->parent : currentPage();
+}
+
 QStringList Navigator::path() const
 {
     QStringList list;
@@ -43,6 +49,9 @@ bool Navigator::open(const QString &page, const QString &item)
         qCWarning(lcSettings, "the page \"%s\" has no setting called \"%s\"", qPrintable(page), qPrintable(item));
         return false;
     }
+    // The page this one is over, chosen in the list beside it.
+    if (m_single && m_stack.size() > 1 && m_stack.first().page == page)
+        leave(static_cast<int>(m_stack.size()) - 1);
     if (!m_stack.isEmpty() && m_stack.last().page == page) {
         m_stack.last().item = item;
         Q_EMIT changed();
@@ -51,9 +60,11 @@ bool Navigator::open(const QString &page, const QString &item)
         return true;
     }
     m_opening.start();
-    const int instead = m_single ? static_cast<int>(m_stack.size()) : 0;
-    if (instead > 0)
-        m_stack.clear();
+    // Side by side, only the page it is inside stays, under it.
+    const QString around = m_catalog->find(page)->parent;
+    const bool inside = !around.isEmpty() && !m_stack.isEmpty() && m_stack.first().page == around;
+    const int instead = m_single ? static_cast<int>(m_stack.size()) - (inside ? 1 : 0) : 0;
+    m_stack.resize(m_stack.size() - instead);
     m_stack.append({page, item});
     Q_EMIT changed();
     if (instead > 0)
@@ -78,23 +89,27 @@ bool Navigator::openPath(const QString &path)
 
 bool Navigator::back()
 {
-    if (m_stack.isEmpty() || m_single)
+    if (m_stack.isEmpty())
         return false;
-    m_stack.removeLast();
-    Q_EMIT changed();
-    Q_EMIT popped(1);
+    if (m_single && m_stack.size() == 1)
+        return currentRoot() != currentPage() && open(currentRoot());
+    leave(1);
     report();
     return true;
+}
+
+void Navigator::leave(int count)
+{
+    m_stack.resize(m_stack.size() - count);
+    Q_EMIT changed();
+    Q_EMIT popped(count);
 }
 
 void Navigator::home()
 {
     if (m_stack.isEmpty())
         return;
-    const int count = static_cast<int>(m_stack.size());
-    m_stack.clear();
-    Q_EMIT changed();
-    Q_EMIT popped(count);
+    leave(static_cast<int>(m_stack.size()));
     report();
 }
 

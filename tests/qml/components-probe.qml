@@ -35,6 +35,13 @@ Window {
         return null;
     }
 
+    function countItems(item) {
+        let n = 1;
+        for (let i = 0; i < item.children.length; i++)
+            n += countItems(item.children[i]);
+        return n;
+    }
+
     function record(key, value) {
         results[key] = value;
     }
@@ -65,7 +72,9 @@ Window {
                 record("squircle", {
                     radius: square.radius,
                     points: square.points.map(p => [p.x, p.y]),
-                    pill: pill.points.map(p => [p.x, p.y])
+                    pill: pill.points.map(p => [p.x, p.y]),
+                    shared: square.points === twin.points,
+                    other: square.points !== pill.points
                 });
                 record("glyphs", {
                     names: glyph.names,
@@ -257,11 +266,29 @@ Window {
                 });
                 return 0;
             },
+            // ActivityIndicator: a step at a time, and none when it is hidden.
+            () => {
+                ringWatch.angles = [];
+                spinner.visible = true;
+                return 700;
+            },
+            () => {
+                spinner.visible = false;
+                const angles = ringWatch.angles;
+                ringWatch.angles = [];
+                record("spinner", { angles: angles });
+                return 300;
+            },
+            () => {
+                results.spinner.hidden = ringWatch.angles;
+                return 0;
+            },
             // AppIcon: the badge and the label.
             () => {
                 record("appIcon", {
-                    badgeHidden: find(plainIcon, "badge").visible,
+                    badgeHidden: find(plainIcon, "badge") === null,
                     badgeShown: find(badgedIcon, "badge").visible,
+                    plainItems: countItems(plainIcon),
                     plainHeight: plainIcon.implicitHeight,
                     labelledHeight: badgedIcon.implicitHeight
                 });
@@ -279,6 +306,12 @@ Window {
 
     Squircle {
         id: square
+
+        width: 120
+        height: 120
+    }
+    Squircle {
+        id: twin
 
         width: 120
         height: 120
@@ -503,6 +536,22 @@ Window {
         glyph: "sun"
         onMoved: probe.count("tileMoved")
         onGlyphTapped: probe.count("tileGlyphTapped")
+    }
+
+    ActivityIndicator {
+        id: spinner
+
+        x: 10
+        y: 250
+        visible: false
+    }
+    QtObject {
+        id: ringWatch
+
+        property var angles: []
+        readonly property real angle: probe.find(spinner, "ring").rotation
+
+        onAngleChanged: angles.push(angle)
     }
 
     AppIcon {

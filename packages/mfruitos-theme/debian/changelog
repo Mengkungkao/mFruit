@@ -1,3 +1,17 @@
+mfruitos-theme (0.13) trixie; urgency=medium
+
+  * Glyphs: grid, shapes, checkCircle and star, for mFruit Store.
+  * AppIcon takes a third of the time to make: an outline is worked out once
+    for each size, and what does not show is not made.
+  * ActivityIndicator turns in eight steps a second, not smoothly: that drew
+    the whole window 60 times a second for as long as it turned.
+  * AppIcon shows a plain tile while its picture is being read, not a letter
+    that turns into the picture a moment later.
+  * AppIcon has shaped, for lists: its picture comes from the image provider
+    as a squircle already, and is drawn as it is.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 15:28:22 +1100
+
 mfruitos-theme (0.12) trixie; urgency=medium
 
   * Nine accent colours, by GNOME's names: blue, teal, green, yellow, orange

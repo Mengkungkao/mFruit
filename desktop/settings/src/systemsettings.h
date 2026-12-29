@@ -1,9 +1,9 @@
 // The computer's own settings, which only an administrator may change, from
 // mfruitos-system (org.mfruitos.System1 on the system bus): the Wi-Fi
 // country, the time zone and the clock, the Raspberry Pi's interfaces and
-// how it starts; what waits for a restart, and restarting; and what the
-// firmware says about power and heat. D-Bus starts the service on the first
-// call.
+// how it starts; what waits for a restart, and restarting; what the firmware
+// says about power and heat; and clearing the downloaded packages. D-Bus
+// starts the service on the first call.
 //
 //     SystemSettings { id: system }
 //     ... system.values.wifiCountry, system.set("wifiCountry", "AU")
@@ -66,6 +66,9 @@ public:
     // Restarts the computer; busy and failed call this "restart". It stays
     // busy until the session ends.
     Q_INVOKABLE void restart();
+    // Deletes the packages apt has downloaded; busy, done and failed call
+    // this "packages". It asks for a password, of an administrator too.
+    Q_INVOKABLE void clearPackages();
 
 Q_SIGNALS:
     void availableChanged();

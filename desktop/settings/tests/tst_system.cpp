@@ -1,6 +1,7 @@
 // mfruitos-system's settings for the pages (SystemSettings) against a
 // stand-in on a private bus: what waits for a restart, restarting, what the
-// firmware says about power and heat, and who is logged in. Changing a setting is tested with the Wi-Fi country
+// firmware says about power and heat, clearing the downloaded packages, and
+// who is logged in. Changing a setting is tested with the Wi-Fi country
 // (tst_wifi) and the clock (tst_datetime).
 #include "mockbus.h"
 #include "systemsettings.h"
@@ -106,6 +107,64 @@ private Q_SLOTS:
         system.readThrottled();
         QTRY_COMPARE(system.throttled(), -1);
         QCOMPARE(changed.count(), 3);
+    }
+
+    void clearsTheDownloadedPackages()
+    {
+        SystemSettings system;
+        QSignalSpy done(&system, &SystemSettings::done);
+        QSignalSpy failed(&system, &SystemSettings::failed);
+        const qsizetype asked = m_mock->systemCalls(u"ClearPackages"_s).size();
+        system.clearPackages();
+        QCOMPARE(system.busy(), QStringList{u"packages"_s});
+        // Once is enough, however often it is asked for.
+        system.clearPackages();
+        QTRY_COMPARE(done.count(), 1);
+        QCOMPARE(done[0], QVariantList({u"packages"_s, false}));
+        QCOMPARE(system.busy(), QStringList());
+        QCOMPARE(m_mock->systemCalls(u"ClearPackages"_s).size(), asked + 1);
+        QCOMPARE(failed.count(), 0);
+    }
+
+    void clearingRefused_data()
+    {
+        QTest::addColumn<QString>("details");
+        QTest::addColumn<QString>("message");
+        QTest::newRow("installing") << u"E: Could not get lock /var/cache/apt/archives/lock. It is held by process 412 "
+                                       "(apt-get)\nE: Unable to lock directory /var/cache/apt/archives/"_s
+                                    << u"Something is being installed or updated. Try again when it is done."_s;
+        QTest::newRow("another reason") << u"E: Read-only file system"_s << u"E: Read-only file system"_s;
+    }
+
+    void clearingRefused()
+    {
+        QFETCH(QString, details);
+        QFETCH(QString, message);
+        m_mock->failClearing(details);
+        SystemSettings system;
+        QSignalSpy failed(&system, &SystemSettings::failed);
+        system.clearPackages();
+        QTRY_COMPARE(failed.count(), 1);
+        QCOMPARE(failed[0], QVariantList({u"packages"_s, message, false}));
+        QCOMPARE(system.busy(), QStringList());
+    }
+
+    void clearingNeedsAPassword()
+    {
+        SystemSettings system;
+        QSignalSpy done(&system, &SystemSettings::done);
+        QSignalSpy failed(&system, &SystemSettings::failed);
+        // Put away: nothing to say.
+        m_mock->cancelPrompts();
+        system.clearPackages();
+        QTRY_COMPARE(system.busy(), QStringList());
+        QCOMPARE(failed.count(), 0);
+        QCOMPARE(done.count(), 0);
+        // Wrong.
+        m_mock->configureSystem({}, true);
+        system.clearPackages();
+        QTRY_COMPARE(failed.count(), 1);
+        QCOMPARE(failed[0], QVariantList({u"packages"_s, u"Only an administrator can change this."_s, true}));
     }
 
     void whoIsLoggedIn()

@@ -478,7 +478,7 @@ void MockBus::configureSystem(const QVariantMap &values, bool denySet)
     mock(system1Path, u"AddMethod"_s,
          {testInterface, u"Configure"_s, u"a{sv}b"_s, QString(),
           u"self.values = dict(args[0])\nself.started = dict(args[0])\nself.deny = bool(args[1])\n"
-           "self.refuse = False\nself.cancel = False\nself.throttled = 0\n"
+           "self.refuse = False\nself.cancel = False\nself.throttled = 0\nself.apt = ''\n"
            "self.waiting = (lambda me: lambda: dbus.Array(sorted(\n"
            "    n for n in ('hostname', 'i2c', 'spi', 'serial', 'camera') if me.values.get(n) != me.started.get(n)),\n"
            "    signature='s'))(self)"_s});
@@ -488,6 +488,13 @@ void MockBus::configureSystem(const QVariantMap &values, bool denySet)
          {testInterface, u"CancelPrompts"_s, QString(), QString(), u"self.cancel = True"_s});
     mock(system1Path, u"AddMethod"_s,
          {testInterface, u"SetThrottled"_s, u"i"_s, QString(), u"self.throttled = int(args[0])"_s});
+    mock(system1Path, u"AddMethod"_s,
+         {testInterface, u"FailClearing"_s, u"s"_s, QString(), u"self.apt = str(args[0])"_s});
+    mock(system1Path, u"AddMethod"_s,
+         {u"org.mfruitos.System1.Storage"_s, u"ClearPackages"_s, QString(), QString(),
+          deny
+              + u"if self.apt:\n"
+                "    raise dbus.exceptions.DBusException(self.apt, name='org.freedesktop.DBus.Error.Failed')"_s});
     // Its Power interface: what waits for a restart, restarting, and what the
     // firmware says.
     mock(system1Path, u"AddMethod"_s,
@@ -530,6 +537,12 @@ void MockBus::configureSystem(const QVariantMap &values, bool denySet)
 void MockBus::refuseRestart()
 {
     bus().call(QDBusMessage::createMethodCall(system1, system1Path, testInterface, u"RefuseRestart"_s));
+}
+
+void MockBus::failClearing(const QString &details)
+{
+    QDBusMessage message = QDBusMessage::createMethodCall(system1, system1Path, testInterface, u"FailClearing"_s);
+    bus().call(message << details);
 }
 
 void MockBus::cancelPrompts()

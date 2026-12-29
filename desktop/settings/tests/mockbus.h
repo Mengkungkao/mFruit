@@ -91,16 +91,19 @@ public:
     // Its settings; Set changes them and sends Changed. A Set of denied
     // fails with AccessDenied.
     Q_INVOKABLE void resetSystem(const QString &wifiCountry, bool denySet = false);
-    // The same with these settings, by name, and SetTime, which denied
-    // refuses too.
+    // The same with these settings, by name, and SetTime and ClearPackages,
+    // which denied refuses too.
     Q_INVOKABLE void configureSystem(const QVariantMap &values, bool denySet = false);
-    // From now on Set, SetTime and Reboot say the person put the password
+    // From now on Set, SetTime, Reboot and ClearPackages say the person put the password
     // prompt away.
     Q_INVOKABLE void cancelPrompts();
     // Restart, which refused by logind (an app blocks it, say) fails.
     // What waits for a restart: hostname, i2c, spi, serial and camera, once
     // Set gave them another value than configureSystem did.
     Q_INVOKABLE void refuseRestart();
+    // Clearing the downloaded packages: apt says this instead, as while an
+    // app is being installed ("" for clearing them again).
+    Q_INVOKABLE void failClearing(const QString &details);
     // What the firmware says about power and heat from now on: 0 after
     // configureSystem; -1 for a computer that is not a Raspberry Pi.
     Q_INVOKABLE void setThrottled(int flags);

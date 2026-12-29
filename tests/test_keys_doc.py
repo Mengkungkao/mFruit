@@ -169,10 +169,6 @@ def run_in_pty(script, env, cwd, timeout=180):
     return os.waitstatus_to_exitcode(status), output.decode(errors="replace")
 
 
-def shm_entries():
-    return set(SHM.glob("mfruitos-*"))
-
-
 def kill_agents(path):
     for home in [path, *[p for p in path.rglob("*") if p.is_dir()]]:
         if (home / "gpg-agent.conf").exists() or (home / "pubring.kbx").exists():
@@ -193,6 +189,9 @@ class World:
 
     def __init__(self, base):
         self.base = base
+        # The page works in /dev/shm. This run's part of it, so that it finds,
+        # and removes, only what its own commands left there.
+        self.shm = Path(tempfile.mkdtemp(prefix="mfk-shm.", dir=SHM))
         self.bin = base / "bin"
         self.home = base / "home"
         for path in (self.bin, self.home):
@@ -227,9 +226,9 @@ class World:
             "TEST_GH_LOG": str(gh_log),
             **{key: str(value) for key, value in extra.items()},
         }
-        before = shm_entries()
-        code, output = run_in_pty("set -eux\n" + adapt(script) + "\n", env, clone)
-        left = shm_entries() - before
+        script = adapt(script).replace(f"{SHM}/", f"{self.shm}/")
+        code, output = run_in_pty("set -eux\n" + script + "\n", env, clone)
+        left = list(self.shm.iterdir())
         for path in left:
             remove(path)
         if code != 0:
@@ -324,9 +323,11 @@ def check_signature(world, signing_key, public_key):
 @pytest.fixture(scope="module")
 def world():
     base = Path(tempfile.mkdtemp(prefix="mfk."))
+    world = World(base)
     try:
-        yield World(base)
+        yield world
     finally:
+        remove(world.shm)
         remove(base)
 
 
@@ -366,6 +367,20 @@ def test_page_has_every_marked_step():
     assert text.count("<!-- test:") == len(doc_blocks()), "a marker is not followed by a sh block"
     for old in SUBSTITUTIONS:
         assert old in text, f"the tests expect this line in the page: {old}"
+    assert re.findall(r"mktemp -d (\S+)/", text) == [str(SHM)] * 4, "private keys are made in memory only"
+
+
+def test_a_key_made_at_the_same_time_is_left_alone(world):
+    """The owner may be making the real key on this computer, or another test
+    run may be on its way: their folders in /dev/shm are not this run's."""
+    elsewhere = Path(tempfile.mkdtemp(prefix="mfruitos-key.", dir=SHM))
+    elsewhere.rmdir()
+    try:
+        world.run('mkdir "$TEST_ELSEWHERE"', world.place("stick-elsewhere"), world.clone("clone-elsewhere"),
+                  world.place("gh-elsewhere"), TEST_ELSEWHERE=elsewhere)
+        assert elsewhere.is_dir()
+    finally:
+        shutil.rmtree(elsewhere, ignore_errors=True)
 
 
 def test_nothing_is_left_in_memory(created):

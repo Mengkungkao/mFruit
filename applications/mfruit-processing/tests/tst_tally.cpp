@@ -162,6 +162,8 @@ private Q_SLOTS:
         // Not in the list: systemd's description.
         QVERIFY(named(entries, u"Network Time Service"_s) != nullptr);
         QVERIFY(named(entries, u"Network Time Service"_s)->about.isEmpty());
+        // Plain, and not a letter as an app without an icon has.
+        QCOMPARE(named(entries, u"Network Time Service"_s)->glyph, u"chip"_s);
         // One that says nothing: the program's name.
         QVERIFY(named(entries, u"mfruit-gpio"_s, u"You"_s) != nullptr);
         QVERIFY(!named(entries, u"mfruit-gpio"_s)->canQuit);

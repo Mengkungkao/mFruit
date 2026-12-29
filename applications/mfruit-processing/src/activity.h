@@ -109,6 +109,7 @@ Q_SIGNALS:
 private:
     void look();
     void take(const Snapshot &snapshot);
+    void logList();
     void showFigures(const Snapshot &snapshot);
     void showChosen();
     void followWindow();
@@ -132,6 +133,8 @@ private:
     bool m_looking = false;
     int m_looks = 0;
     bool m_ready = false;
+    // The names in the list as they were logged.
+    QStringList m_logged;
     bool m_watching = false;
     // Watching, and not minimised.
     bool m_awake = false;

@@ -314,6 +314,20 @@ Item {
             compare(systemd.killed().length, 0);
         }
 
+        // Down, Return, Return.
+        function test_quit_with_the_keyboard() {
+            windows.add(4, "chromium", "A page");
+            open();
+            tryVerify(() => find("list").activeFocus);
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Return);
+            tryCompare(find("sheet"), "opened", true);
+            compare(view.activity.chosen.name, "Chromium");
+            tryVerify(() => find("quit").activeFocus);
+            keyClick(Qt.Key_Return);
+            compare(windows.closed().length, 1);
+        }
+
         function test_without_a_window_it_asks_first() {
             open();
             openDetails("VLC");

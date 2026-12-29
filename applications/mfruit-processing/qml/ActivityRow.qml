@@ -18,6 +18,8 @@ T.AbstractButton {
     property real whoWidth: 0
     property real cpuWidth: 0
     property real memoryWidth: 0
+    // No rule under it.
+    property bool last: false
     // The keyboard is on it.
     property bool current: false
 
@@ -50,7 +52,7 @@ T.AbstractButton {
             y: parent.height - height
             width: parent.width - x - row.rightPadding
             height: 1
-            visible: !row.current && !row.hovered
+            visible: !row.last && !row.current && !row.hovered
             color: Theme.color.separator
         }
     }
@@ -64,7 +66,6 @@ T.AbstractButton {
             source: row.iconSource
             shaped: true
             glyph: row.glyph
-            // A service without a glyph of its own is plain, not a letter.
             name: row.glyph === "" ? row.text : ""
             color: Theme.color.gray
             // The row takes the taps.

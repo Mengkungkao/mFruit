@@ -177,5 +177,10 @@ QList<Entry> Tally::add(const Snapshot &snapshot, const Directory &directory)
         // Until systemd has answered: the unit's name.
         entry.name = known ? firstName(entry) : it.value().section(u'.', 0, -2);
     }
+    // A letter in a colour is for apps.
+    for (Entry &entry : entries) {
+        if (entry.kind == Entry::Background && entry.icon.isEmpty() && entry.glyph.isEmpty())
+            entry.glyph = u"chip"_s;
+    }
     return entries;
 }

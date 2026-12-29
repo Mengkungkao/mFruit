@@ -176,8 +176,8 @@ FocusScope {
         id: headings
 
         readonly property real whoWidth: view.narrow ? 0 : 160
-        readonly property real cpuWidth: view.narrow ? 92 : 120
-        readonly property real memoryWidth: view.narrow ? 92 : 120
+        readonly property real cpuWidth: view.narrow ? 64 : 120
+        readonly property real memoryWidth: view.narrow ? 84 : 120
 
         anchors.top: top.bottom
         anchors.topMargin: Theme.space.xs
@@ -276,6 +276,7 @@ FocusScope {
                 whoWidth: headings.whoWidth
                 cpuWidth: headings.cpuWidth
                 memoryWidth: headings.memoryWidth
+                last: index === ListView.view.count - 1
                 current: ListView.isCurrentItem && list.activeFocus
                 onClicked: view.openRow(index)
             }

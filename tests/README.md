@@ -199,6 +199,18 @@ a Pi's screen and asks you to install VLC while something else has apt's lock, t
 open it and to remove it; it reads from the journal and from dpkg what
 happened. VLC must not be installed before.
 
+`test_mfruit_processing.py` checks what holds Processing
+(`applications/mfruit-processing`) together: every file built and linted, the
+desktop file named for the window's app ID, nothing run as root and no signal
+sent by itself, and what its package brings. The app's own tests in C++ and QML
+run in its package build, with a `/proc` in a folder and stand-ins for systemd,
+`mfruitos-core` and the compositor.
+
+`device/processing.sh <user>@<address> [<.deb> ...]` opens Processing on a
+Pi's screen, compares its figures with the Pi's, measures what it takes itself,
+and asks you to quit the file manager in it, and to force one to quit that
+hangs. The file manager must be closed before.
+
 `session/run.sh` is the session test. It installs the desktop packages from
 `build/out/` with apt in a container made from the Raspberry Pi OS Lite image
 (`conversion/raspios-image.sh` makes it), so labwc, cage, greetd and Qt are
@@ -210,7 +222,8 @@ title bar; GTK and Qt apps with the mFruit accent; Settings, searched with
 the keyboard, a page slid in and out, and its Wi-Fi page turning the
 stand-in NetworkManager's Wi-Fi off and on; mFruit Store, which installs VLC
 with the real PackageKit from the archives the image uses, waits while the
-test has apt's lock, opens it and removes it; the password prompt, for which
+test has apt's lock, opens it and removes it; Processing, which lists the file
+manager and quits it; the password prompt, for which
 polkit is a stand-in (`fakepolkit.py`), as a container has no login session,
 but polkit's own helper checks the passwords with PAM; and the login screen in
 cage. Pictures go to `build/out/session-test/session/`. Last it runs

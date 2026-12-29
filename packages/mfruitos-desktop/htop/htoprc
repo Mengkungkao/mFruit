@@ -1,4 +1,4 @@
-# How Processing (htop) is laid out for whoever has no settings of their own:
+# How htop is laid out for whoever has no settings of their own:
 # one line for each app, its name first and the busiest on top. htop copies
 # this to ~/.config/htop/htoprc when it is left for the first time, and F2
 # (Setup) changes that copy; remove it to have this layout again.

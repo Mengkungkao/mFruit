@@ -58,7 +58,9 @@ int main(int argc, char *argv[])
     }
 
     WaylandWindows windows;
-    Activity activity(u"/"_s, int(getuid()), &windows);
+    // The session test has a /proc in a folder: its container has no systemd to
+    // give each app a unit (tests/test_session_dpkg.py).
+    Activity activity(qEnvironmentVariable("MFRUIT_PROCESSING_ROOT", u"/"_s), int(getuid()), &windows);
     QQmlApplicationEngine engine;
     engine.addImageProvider(u"mfruiticon"_s, new IconProvider);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,

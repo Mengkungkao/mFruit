@@ -132,6 +132,7 @@ void Activity::take(const Snapshot &snapshot)
     m_timer.start(m_tally.primed() ? everyMs : firstMs);
     if (m_tally.primed()) {
         m_list->update(entries);
+        logList();
         showFigures(snapshot);
         showChosen();
         if (!m_ready) {
@@ -140,6 +141,19 @@ void Activity::take(const Snapshot &snapshot)
         }
     }
     m_last = snapshot;
+}
+
+void Activity::logList()
+{
+    if (!lcProcessing().isDebugEnabled())
+        return;
+    QStringList names;
+    for (int row = 0; row < m_list->rowCount(); ++row)
+        names << m_list->data(m_list->index(row), ActivityList::NameRole).toString();
+    if (names == m_logged && m_ready)
+        return;
+    m_logged = names;
+    qCDebug(lcProcessing).noquote() << "list:" << (names.isEmpty() ? u"nothing"_s : names.join(u", "_s));
 }
 
 void Activity::showFigures(const Snapshot &now)
@@ -173,6 +187,7 @@ void Activity::showChosen()
     }
     const QString name = m_chosen->name();
     m_chosen->clear();
+    qCDebug(lcProcessing).noquote() << "ended:" << name;
     Q_EMIT ended(name);
 }
 
@@ -183,7 +198,9 @@ void Activity::choose(const QString &key)
         m_chosen->clear();
         return;
     }
-    m_chosen->set(*entry, !AppWindows::of(entry->appId, m_windows->windows(), m_names->directory()).isEmpty());
+    const auto windows = AppWindows::of(entry->appId, m_windows->windows(), m_names->directory());
+    qCDebug(lcProcessing).noquote() << "details:" << entry->name << "with" << windows.size() << "windows";
+    m_chosen->set(*entry, !windows.isEmpty());
 }
 
 void Activity::unchoose()

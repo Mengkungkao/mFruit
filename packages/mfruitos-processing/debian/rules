@@ -1,0 +1,12 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@ --buildsystem=cmake --sourcedirectory=mfruit-processing
+
+# common/ is a link to desktop/common, what Processing shares with Settings,
+# mFruit Store and the shell; MFruit/ to the MFruit module, which it imports:
+# with it, the build's tests lint every QML file, failing on any warning, and
+# drive the window off screen.
+override_dh_auto_configure:
+	dh_auto_configure -- -DMFRUITOS_COMMON_DIR=$(CURDIR)/common \
+		-DMFRUITOS_QML_IMPORT_PATH=$(CURDIR)

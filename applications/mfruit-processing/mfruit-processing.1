@@ -1,0 +1,58 @@
+.TH MFRUIT-PROCESSING 1 2026-12-30 "mFruit OS" "mFruit OS"
+.SH NAME
+mfruit-processing \- what is running on this computer
+.SH SYNOPSIS
+.B mfruit-processing
+.SH DESCRIPTION
+.B mfruit-processing
+opens Processing: which apps are running, who runs them, and how much of the
+processor and the memory each takes. Everything adds the services that work in
+the background, and what the system itself runs.
+.PP
+Four figures are at the top, each with its last two minutes: the processor,
+the memory, the network and the temperature, all of the whole computer. How
+much of the network one app uses is not known.
+.PP
+An app has one line, however many processes it has. Its share of the processor
+is of the whole computer: 25% is one core of four. Its memory is the fair share
+of what its processes have together; for the system's services and for what
+other people run it is an estimate.
+.PP
+A click on a line shows how long it has run and its processes, and has Quit
+and Force Quit for the apps of the person who looks. Quit closes the app's
+windows, so that it can ask to save. An app without a window is told to end,
+once asked. Force Quit ends every process of the app at once, once asked: what
+is not saved in it is lost. The system's services and other people's apps are
+only shown.
+.PP
+There is one Processing window. Started again, it comes forward. It looks at
+the computer every two seconds, and not while its window is minimised or
+closed.
+.PP
+Down and Up move through the list and Return opens a line. Typing goes into the
+search field, as does Ctrl+F; Escape clears it. Ctrl+Shift+Esc opens Processing
+from anywhere on the mFruit OS desktop.
+.SH OPTIONS
+.TP
+.B \-\-version
+Print the version and exit.
+.SH EXIT STATUS
+0 when the window is closed; 1 when Processing is open already and does not
+answer.
+.SH ENVIRONMENT
+.TP
+.B QT_LOGGING_RULES
+.B mfruit.processing.debug=true
+logs the list, the line that is opened and what is asked to quit.
+.SH FILES
+.TP
+.I /proc/
+Where the processes, the processor and the memory are read.
+.TP
+.I /sys/class/thermal/
+The temperature.
+.SH SEE ALSO
+.BR htop (1),
+.BR ps (1),
+.BR systemd\-cgtop (1),
+.BR mfruit\-settings (1)

@@ -206,7 +206,7 @@ def test_apps_with_one_window_ask_for_it_as_the_shell_offers():
     assert "Q_SCRIPTABLE bool ShowApp(const QString &desktopId);" in service
     # It asks by its desktop file, which has the app's name.
     assert 'show << QString(m_app + u".desktop"_s);' in asks
-    for folder in ("desktop/settings", "applications/mfruit-store"):
+    for folder in ("desktop/settings", "applications/mfruit-store", "applications/mfruit-processing"):
         main = (REPO / folder / "src" / "main.cpp").read_text()
         [app] = re.findall(r'OneWindow one\(u"([^"]+)"_s', main)
         assert (REPO / folder / f"{app}.desktop").is_file(), app

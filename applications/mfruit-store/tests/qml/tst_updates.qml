@@ -133,6 +133,39 @@ Item {
             compare(mockPackages.calls(), ["GetUpdates"]);
         }
 
+        // PackageKit lists these too, where the archives would put an older
+        // version in place of a newer one: nobody is to be told to update.
+        function test_older_versions_are_no_updates() {
+            mockPackages.addPackage("thonny", "4.0");
+            mockPackages.addListed(20, "thonny", "3.0");
+            mockPackages.addListed(13, "bash", "5");
+            testStore.setAsksForUpdates(true);
+            start();
+            tryVerify(() => view.store.updateCount > 0);
+            compare(mockPackages.calls(), ["GetUpdates"]);
+            compare(view.store.updateCount, 2);
+            compare(find("nav-updates").badge, 2);
+            mouseClick(find("nav-installed"));
+            waitForRendering(view);
+            compare(find(vlc).command, "Update");
+            verify(find(thonny).command !== "Update");
+        }
+
+        // How many there are is said once it has looked, with new lists.
+        function test_says_how_many_after_the_check() {
+            testStore.setAsksForUpdates(true);
+            start();
+            tryCompare(find("nav-updates"), "badge", 3);
+            mockPackages.hold("RefreshCache");
+            mouseClick(find("nav-updates"));
+            tryVerify(() => mockPackages.holding());
+            waitForRendering(view);
+            compare(title(), "Checking for Updates\u2026");
+            compare(find("updatesDetail").text, "");
+            mockPackages.finish();
+            tryVerify(() => title() === "3 Updates Available", 5000, "the title");
+        }
+
         function test_updates_all() {
             open("3 Updates Available");
             mockPackages.hold("UpdatePackages");

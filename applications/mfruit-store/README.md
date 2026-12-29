@@ -39,7 +39,11 @@ mfruit-store music player    # a search
   asks first when something would be removed. It says how far that is, Stop
   ends it while it downloads, and an update that waits for a restart has a
   button for it. It is the same code as Software Update in Settings, and
-  either says so when the other's updates wait for a restart. Pi-Apps has no updates to list: the page says so.
+  either says so when the other's updates wait for a restart. How many there
+  are is on its button in the sidebar soon after the start, by the lists that
+  are here; the page says it once it has got new lists and looked again. What
+  the archives have in an older version only is no update. Pi-Apps has no
+  updates to list: the page says so.
 - **Waiting**: only one program can install at a time. While another one does,
   the page says "Waiting for another update to finish", with Cancel, for as
   long as it takes, and then goes on by itself. mFruit Store never breaks or
@@ -136,7 +140,8 @@ apps of Pi-Apps have none.
 | `src/applist.*` | `AppList`, a list model: all apps, a category, those installed or those with an update, and the search |
 | `src/discover.*`, `discover.json` | `Discover`: the cards and rows of the first page, and the apps for them |
 | `src/pictures.*` | `AppPictures`, an app's screenshots: where the server has them now, getting and keeping them |
-| `src/fileicons.*` | The icons from the archives and Pi-Apps, read and drawn on another thread |
+| `src/fileicons.*` | The icons from the archives and Pi-Apps, read, drawn and given their round corners on another thread |
+| `src/wheel.*` | How far one click of the mouse's wheel scrolls |
 | `src/installedpackages.*` | Which packages are installed and what they take, from dpkg's own file, which is read again when it changes. PackageKit would answer only once a running installation is done |
 | `src/softwarepackage.*` | `SoftwarePackage`: one package, what installing, updating or removing it does, and doing it |
 | `src/storelogic.*` | What mFruit Store decides without PackageKit: whether an app is needed, what to say of an error |
@@ -168,6 +173,7 @@ apps of Pi-Apps have none.
 | `tests/tst_catalogue.cpp` | The catalogue in `tests/catalogue`, and what dpkg says is installed |
 | `tests/tst_applist.cpp` | The list and its search |
 | `tests/tst_discover.cpp` | What Discover makes of a file, `tests/discover.json` |
+| `tests/tst_icons.cpp` | The icons for the lists, square or a squircle already |
 | `tests/tst_pictures.cpp` | Finding an app's pictures and keeping them, with a stand-in for the internet (`tests/testpictures.*`) and a small web server |
 | `tests/tst_piapps.cpp`, `tests/tst_password.cpp` | The apps of Pi-Apps, with a stand-in for the plugin's script (`tests/testpiapps.*`), and the password window |
 | `tests/tst_softwarepackage.cpp` | Installing, updating, removing, waiting and what goes wrong, against `tests/mockpackages.*`, a stand-in for PackageKit that installs nothing |

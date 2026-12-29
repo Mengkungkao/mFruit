@@ -1,7 +1,8 @@
 // App icons for QML, from the icon theme: image://mfruiticon/<name>, where
 // name is a .desktop file's Icon (a theme icon name or an absolute path).
 // Each comes as a square tile of the size asked for (icontile.h): full
-// bleed, or a figure on a light plate.
+// bleed, or a figure on a light plate; with ?shape=light or ?shape=dark after
+// the name, as AppIcon's shaped asks for it, a squircle.
 // The theme is mFruit (mfruitos-desktop-theme), which falls back to Adwaita
 // and hicolor, where apps put their icons.
 #pragma once

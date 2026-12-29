@@ -50,6 +50,9 @@ class Store : public QObject
     // {name, version, summary, added}.
     Q_PROPERTY(SoftwareUpdates *updates READ updates CONSTANT)
     Q_PROPERTY(int updateCount READ updateCount NOTIFY updatesChanged)
+    // updates has looked, with new lists: until then the count is of the lists
+    // that were here.
+    Q_PROPERTY(bool updatesChecked READ updatesChecked NOTIFY updatesChanged)
     Q_PROPERTY(QVariantList otherUpdates READ otherUpdates NOTIFY updatesChanged)
     // They can be installed: they are known, and no app is being changed.
     Q_PROPERTY(bool canUpdateAll READ canUpdateAll NOTIFY updatesChanged)
@@ -72,6 +75,7 @@ public:
     bool busy() const { return m_busy; }
     SoftwareUpdates *updates() { return &m_all; }
     int updateCount() const { return m_updateCount; }
+    bool updatesChecked() const { return m_updatesChecked; }
     QVariantList otherUpdates() const;
     bool canUpdateAll() const { return m_all.state() == SoftwareUpdates::Available && !m_busy; }
     bool hasPiApps() const { return m_hasPiApps; }
@@ -138,6 +142,7 @@ private:
     // when PackageKit said so.
     QHash<QString, QString> m_updates;
     int m_updateCount = 0;
+    bool m_updatesChecked = false;
     SoftwareUpdates m_all;
     // Those that are shown as being updated by it.
     QStringList m_updating;

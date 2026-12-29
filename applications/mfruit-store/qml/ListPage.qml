@@ -17,6 +17,8 @@ StackPage {
 
     required property Store store
     property string title: "All Apps"
+    // mFruit Store's own icon goes before the title.
+    property bool showsLogo: false
     // Where its back button goes, or "" for none.
     property string backText: ""
     property int columns: 1
@@ -190,13 +192,26 @@ StackPage {
                 }
             }
         }
+        AppIcon {
+            id: logo
+            objectName: "listLogo"
+
+            x: page.margin
+            y: largeTitle.y + (largeTitle.height - height) / 2
+            visible: page.showsLogo && !page.apps.searching
+            size: 36
+            source: Qt.resolvedUrl("org.mfruitos.Store.svg")
+            // The title says it.
+            enabled: false
+            Accessible.ignored: true
+        }
         Label {
             id: largeTitle
             objectName: "listTitle"
 
-            x: page.margin
+            x: logo.visible ? logo.x + logo.width + Theme.space.sm : page.margin
             y: backButton.shown ? backButton.y + backButton.height : Theme.space.md
-            width: page.contentWidth
+            width: page.margin + page.contentWidth - x
             textStyle: Theme.type.largeTitle
             elide: Text.ElideRight
             text: page.apps.searching ? "Search" : page.title

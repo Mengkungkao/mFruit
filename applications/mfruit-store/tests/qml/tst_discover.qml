@@ -315,6 +315,43 @@ Item {
             verify(page !== null);
         }
 
+        // One click of the wheel: a row of apps and a half, not less than one.
+        function test_a_click_of_the_wheel() {
+            start();
+            view.height = 400;
+            // The first only tells Qt when the next one comes.
+            mouseWheel(page, 200, 200, 0, -120);
+            wait(20);
+            tryCompare(page, "moving", false);
+            const before = page.contentY;
+            mouseWheel(page, 200, 200, 0, -120);
+            tryVerify(() => page.contentY > before);
+            tryCompare(page, "moving", false);
+            fuzzyCompare(page.contentY - before, 120, 6);
+        }
+
+        // mFruit Store's own icon, before the title of its first page.
+        function test_has_the_logo() {
+            start();
+            const logo = find("listLogo"), title = find("listTitle");
+            verify(logo.visible);
+            tryVerify(() => logo.showsPicture, 5000, "the picture");
+            const place = logo.mapToItem(view, 0, 0, logo.width, logo.height);
+            const words = title.mapToItem(view, 0, 0, title.width, title.height);
+            verify(place.x + place.width < words.x);
+            fuzzyCompare(place.y + place.height / 2, words.y + words.height / 2, 1);
+            // The other places have only their name, where it always was.
+            mouseClick(find("nav-installed"));
+            verify(!logo.visible);
+            verify(title.mapToItem(view, 0, 0).x < words.x);
+            compare(title.x, view.margin);
+            mouseClick(find("nav-discover"));
+            verify(logo.visible);
+            find("searchField").text = "vlc";
+            compare(title.text, "Search");
+            verify(!logo.visible);
+        }
+
         function test_no_catalogue() {
             mockPackages.fail("RefreshCache", 5, "no network");
             testStore.setCatalogue(false, false);

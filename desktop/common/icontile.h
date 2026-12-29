@@ -7,11 +7,13 @@
 //   - an icon that already fills its square to the edges (full bleed) is
 //     scaled to fill the tile;
 //   - any other is drawn smaller, in the middle of a light plate that fills
-//     the tile, which AppIcon then clips to the squircle.
+//     the tile, which AppIcon then clips to the squircle, unless it was asked
+//     for with that shape.
 #pragma once
 
 #include <QColor>
 #include <QImage>
+#include <QString>
 
 namespace icontile {
 
@@ -29,5 +31,24 @@ bool fullBleed(const QImage &picture);
 
 // The picture as a square tile of side pixels, scaled smoothly up or down.
 QImage tile(const QImage &picture, int side);
+
+// A tile with the outline of Squircle.qml, clear outside it, and just inside
+// it the hairline that AppIcon has round a picture, for a light or a dark
+// background. AppIcon shows it as it is (shaped), which costs the graphics
+// chip far less than a shape for each icon of a list that scrolls. It asks for
+// pictures twice the size of the icon: the hairline is two pixels wide.
+QImage shaped(const QImage &tile, bool dark);
+
+// What an image provider was asked for: an icon, by its name or path, and the
+// shape after it, as in "vlc?shape=light"; Plain without one.
+enum class Shape { Plain, Light, Dark };
+struct Request
+{
+    QString icon;
+    Shape shape = Shape::Plain;
+};
+Request request(const QString &id);
+// The tile for it.
+QImage tile(const QImage &picture, int side, Shape shape);
 
 } // namespace icontile

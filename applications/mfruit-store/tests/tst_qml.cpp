@@ -19,6 +19,7 @@
 #include "testcatalogue.h"
 #include "testpiapps.h"
 #include "testpictures.h"
+#include "wheel.h"
 
 #include <QFile>
 #include <QImage>
@@ -117,6 +118,7 @@ public:
 public Q_SLOTS:
     void applicationAvailable()
     {
+        wheel::setUp();
         m_store = new TestStore(this);
         if (!m_system.start() || !m_session.start())
             return;

@@ -16,6 +16,7 @@
 #include "onewindow.h"
 #include "pictures.h"
 #include "store.h"
+#include "wheel.h"
 
 #include <QCommandLineParser>
 #include <QGuiApplication>
@@ -67,6 +68,7 @@ int main(int argc, char *argv[])
         return 1;
     }
 
+    wheel::setUp();
     Store store;
     // The engine asks it for as long as it lives.
     PictureNetwork network;

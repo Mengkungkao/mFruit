@@ -10,6 +10,7 @@ void MockPackages::reset()
     m_archive.clear();
     m_later.clear();
     m_consequences.clear();
+    m_listed.clear();
     m_downloadSize = 0;
     m_flags = 0;
     m_removeOptions.clear();
@@ -113,6 +114,8 @@ void MockPackages::work(const QString &path, const QString &method)
             if (!there.isEmpty() && there != all.value(name))
                 emitPackage(path, {5u, id(name, there), u"summary"_s});
         }
+        for (const Listed &listed : std::as_const(m_listed))
+            emitPackage(path, {listed.info, id(listed.name, listed.version), u"summary"_s});
         return;
     }
     if (method == u"Resolve"_s) {

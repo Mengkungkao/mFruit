@@ -110,6 +110,7 @@ T.AbstractButton {
             anchors.verticalCenter: parent.verticalCenter
             size: 72
             source: card.iconSource
+            shaped: true
             name: card.text
             // The card takes the taps.
             enabled: false

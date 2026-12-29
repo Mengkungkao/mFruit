@@ -291,6 +291,7 @@ FocusScope {
             visible: !gone && !view.showsCategories
             title: view.category !== "" ? view.categoryName(view.category)
                    : view.place === "discover" && view.store.discover.empty ? "All Apps" : view.placeTitle
+            showsLogo: view.place === "discover" && view.category === ""
             backText: view.category !== "" ? view.placeTitle : ""
             showsList: !view.showsDiscover
             bodyScrolled: view.discoverPage !== null && !view.discoverPage.atYBeginning

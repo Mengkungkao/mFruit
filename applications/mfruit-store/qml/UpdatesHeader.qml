@@ -16,6 +16,10 @@ Item {
     property int appCount: 0
     readonly property int added: store.otherUpdates.filter(update => update.added).length
 
+    // From an earlier check. How many there were by the lists that were here
+    // before the first one is not said: they may be old.
+    readonly property bool knowsSome: store.updatesChecked && store.updateCount > 0
+
     readonly property string title: {
         switch (all.state) {
         case SoftwareUpdates.Available:
@@ -32,7 +36,7 @@ Item {
         case SoftwareUpdates.Installing:
             return "Installing\u2026";
         case SoftwareUpdates.Checking:
-            return store.updateCount > 0 ? available() : "Checking for Updates\u2026";
+            return knowsSome ? available() : "Checking for Updates\u2026";
         default:
             return all.missing ? "Updates Are Not Available"
                                : all.problem !== "" ? "Could Not Check for Updates" : "Checking for Updates\u2026";
@@ -47,7 +51,7 @@ Item {
                 parts.push(Math.round(all.progress * 100) + "%");
             if (all.current !== "")
                 parts.push(all.current);
-        } else if (all.state === SoftwareUpdates.Checking && store.updateCount > 0) {
+        } else if (all.state === SoftwareUpdates.Checking && knowsSome) {
             parts.push("Checking for more\u2026");
         } else if (all.state === SoftwareUpdates.Available) {
             if (all.downloadSize !== "")

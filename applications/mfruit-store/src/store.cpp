@@ -5,6 +5,7 @@
 #include "packagelogic.h"
 #include "piapps.h"
 #include "piappssoftware.h"
+#include "updatelogic.h"
 
 #include <QCoreApplication>
 #include <QDBusConnection>
@@ -251,8 +252,9 @@ void Store::askForUpdates()
     m_updatesTransaction = transaction;
     const auto found = std::make_shared<QHash<QString, QString>>();
     connect(transaction, &PackageKitTransaction::package, this, [this, found](uint info, const QString &id) {
+        // Not one that would go back to an older version, or be removed.
         const QString name = packageName(id);
-        if (info != infoBlocked)
+        if (updatelogic::isUpdate(info))
             found->insert(name, m_installed.versions().value(name));
     });
     connect(transaction, &PackageKitTransaction::error, this, [](uint code, const QString &details) {
@@ -290,6 +292,7 @@ void Store::takeUpdates()
     // It could not ask: what was known stays.
     if (m_all.state() == SoftwareUpdates::Unknown)
         return;
+    m_updatesChecked = true;
     m_updates.clear();
     const QVariantList changes = m_all.changes();
     for (const QVariant &change : changes) {

@@ -52,6 +52,37 @@ Item {
             compare(findChild(icon, "letter").text, "V");
         }
 
+        // Its provider has made it a squircle: nothing draws one for it, which
+        // took longer than all the rest of a row, for each of them.
+        function test_shaped_by_its_provider() {
+            const was = Theme.colorScheme;
+            const icon = createTemporaryObject(appIcon, root, { source: testStore.newIcon(), name: "VLC", size: 56,
+                                                                shaped: true });
+            verify(!icon.showsLetter);
+            verify(findChild(icon, "waits").visible);
+            verify(findChild(icon, "squircle") === null);
+            tryVerify(() => icon.showsPicture);
+            const picture = findChild(icon, "picture");
+            verify(picture.visible);
+            verify(!findChild(icon, "waits").visible);
+            verify(findChild(icon, "squircle") === null && findChild(icon, "edge") === null);
+            verify(picture.source.toString().endsWith("?shape=light"));
+            Theme.colorScheme = Qt.ColorScheme.Dark;
+            verify(picture.source.toString().endsWith("?shape=dark"));
+            tryVerify(() => icon.showsPicture);
+            Theme.colorScheme = was;
+        }
+
+        function test_shaped_without_a_picture() {
+            let icon = createTemporaryObject(appIcon, root, { name: "VLC", size: 56, shaped: true });
+            verify(icon.showsLetter);
+            verify(findChild(icon, "squircle") !== null);
+            icon = createTemporaryObject(appIcon, root, { source: "image://mfruitfile//nonexistent/a.png", name: "VLC",
+                                                          size: 56, shaped: true });
+            tryVerify(() => icon.showsLetter);
+            verify(findChild(icon, "squircle") !== null);
+        }
+
         function test_a_letter_at_once_without_a_picture() {
             const icon = make("");
             verify(icon.letterAtFirst);

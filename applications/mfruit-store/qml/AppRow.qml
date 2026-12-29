@@ -56,6 +56,7 @@ T.AbstractButton {
             anchors.verticalCenter: parent.verticalCenter
             size: 56
             source: row.iconSource
+            shaped: true
             name: row.text
             // The row takes the taps.
             enabled: false

@@ -21,6 +21,14 @@ mfruitos-store (0.6) trixie; urgency=medium
     first letter took 0.7 seconds, and takes 0.2.
   * It opens at the size of the screen. The window came up small first, and
     its page then showed in a corner of the screen for a moment.
+  * Lists scroll without a stop: the icons get their round corners once, while
+    they are read, and not for each picture on the screen. On a Raspberry Pi 4
+    the list of all apps went from 40 pictures a second to 60.
+  * One click of the wheel scrolls a row of apps and a half, in an even glide.
+  * The Updates page says how many updates there are once it has looked for
+    them. What the archives have in an older version, or would remove, was
+    counted as an update for a moment.
+  * mFruit Store's icon is before the title of Discover.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 00:36:16 +1100
 

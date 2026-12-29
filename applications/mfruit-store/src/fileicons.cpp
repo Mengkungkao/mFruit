@@ -12,12 +12,13 @@ FileIcons::FileIcons()
 QImage FileIcons::requestImage(const QString &id, QSize *size, const QSize &requestedSize)
 {
     const int side = requestedSize.isEmpty() ? 128 : qMax(requestedSize.width(), requestedSize.height());
-    QImage picture(id);
+    const icontile::Request asked = icontile::request(id);
+    QImage picture(asked.icon);
     if (!picture.isNull()) {
         // As IconProvider: never larger than it is, on a tile of the size.
         if (picture.width() > side || picture.height() > side)
             picture = picture.scaled(side, side, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-        picture = icontile::tile(picture, side);
+        picture = icontile::tile(picture, side, asked.shape);
     }
     if (size)
         *size = picture.size();

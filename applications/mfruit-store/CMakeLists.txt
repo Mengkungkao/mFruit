@@ -45,6 +45,7 @@ set(store_sources
     src/piappssoftware.h src/piappssoftware.cpp
     src/pictures.h src/pictures.cpp
     src/store.h src/store.cpp
+    src/wheel.h src/wheel.cpp
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
     "${common_dir}/searchtext.h" "${common_dir}/searchtext.cpp"
@@ -94,6 +95,8 @@ qt_add_qml_module(mfruitstore
     VERSION 1.0
     SOURCES ${store_sources}
     QML_FILES ${store_qml}
+    # For the title of its first page.
+    RESOURCES org.mfruitos.Store.svg
     # AppList is a QAbstractListModel, which QtQml.Models describes.
     DEPENDENCIES
         QtQml.Models
@@ -186,6 +189,11 @@ if(BUILD_TESTING)
     target_compile_definitions(tst_discover PRIVATE SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(tst_discover PRIVATE storetests Qt6::Test)
     add_test(NAME discover COMMAND tst_discover)
+    # The icons for the lists.
+    qt_add_executable(tst_icons tests/tst_icons.cpp)
+    target_link_libraries(tst_icons PRIVATE storetests Qt6::Test)
+    add_test(NAME icons COMMAND tst_icons)
+    set_tests_properties(icons PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     # An app's pictures, with a small web server of its own.
     qt_add_executable(tst_pictures tests/tst_pictures.cpp)
     target_link_libraries(tst_pictures PRIVATE storetests Qt6::Network Qt6::Test)

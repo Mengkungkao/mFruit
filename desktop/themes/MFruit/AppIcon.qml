@@ -9,6 +9,12 @@
 //     AppIcon { glyph: "bell"; color: Theme.color.red; label: "Alerts"; badge: 3 }
 //     AppIcon { source: Icons.url(app.icon); name: app.name }
 //
+// A list of many icons scrolls faster when their pictures come with the shape:
+// with shaped, the source is asked for with ?shape=light or ?shape=dark after
+// it, which the image providers of desktop/common know, and drawn as it is.
+//
+//     AppIcon { source: Icons.url(app.icon); shaped: true; name: app.name }
+//
 // It shrinks a little while pressed and emits clicked when tapped.
 //
 // Lists and home screens have many: what does not show is not made.
@@ -23,6 +29,8 @@ Item {
     property int size: 60
     // A picture to fill the squircle with.
     property url source: ""
+    // The source's provider can make it a squircle, hairline and all.
+    property bool shaped: false
     // Without a picture: the background, from color at the top to
     // gradientColor at the bottom, and a glyph in the middle.
     property color color: Theme.color.gray
@@ -51,6 +59,9 @@ Item {
         return hues[hash % hues.length];
     }
 
+    // Nothing is drawn round or under the picture.
+    readonly property bool comesShaped: shaped && source.toString() !== "" && picture.status !== Image.Error
+
     signal clicked
 
     implicitWidth: label !== "" ? size + 2 * Theme.space.md : size
@@ -76,42 +87,59 @@ Item {
 
         Image {
             id: picture
+            objectName: "picture"
 
             width: root.size
             height: root.size
-            visible: false
-            source: root.source
+            visible: root.shaped && root.showsPicture
+            source: root.shaped && root.source.toString() !== ""
+                    ? root.source + (Theme.dark ? "?shape=dark" : "?shape=light") : root.source
             sourceSize: Qt.size(2 * root.size, 2 * root.size)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
         }
 
-        Squircle {
-            id: shape
-
-            readonly property bool plain: root.awaitsPicture && root.glyph === ""
+        // Until a picture that is a squircle is there: a plain tile, which is
+        // cheap to draw.
+        Rectangle {
+            objectName: "waits"
 
             anchors.fill: parent
-            color: root.color
-            gradient: root.showsPicture ? null : fade
-            fillItem: root.showsPicture ? picture : null
+            visible: root.shaped && root.awaitsPicture
+            radius: root.size * Theme.radius.iconRatio
+            color: Theme.color.tertiaryFill
+        }
 
-            LinearGradient {
-                id: fade
+        Loader {
+            anchors.fill: parent
+            active: !root.comesShaped
+            sourceComponent: Squircle {
+                id: shape
+                objectName: "squircle"
 
-                x1: 0
-                y1: 0
-                x2: 0
-                y2: root.size
-                GradientStop {
-                    position: 0
-                    color: shape.plain ? Theme.color.tertiaryFill
-                                       : root.showsLetter ? Qt.lighter(root.nameColor, 1.08) : root.color
-                }
-                GradientStop {
-                    position: 1
-                    color: shape.plain ? Theme.color.tertiaryFill
-                                       : root.showsLetter ? Qt.darker(root.nameColor, 1.08) : root.gradientColor
+                readonly property bool plain: root.awaitsPicture && root.glyph === ""
+
+                color: root.color
+                gradient: root.showsPicture ? null : fade
+                fillItem: root.showsPicture ? picture : null
+
+                LinearGradient {
+                    id: fade
+
+                    x1: 0
+                    y1: 0
+                    x2: 0
+                    y2: root.size
+                    GradientStop {
+                        position: 0
+                        color: shape.plain ? Theme.color.tertiaryFill
+                                           : root.showsLetter ? Qt.lighter(root.nameColor, 1.08) : root.color
+                    }
+                    GradientStop {
+                        position: 1
+                        color: shape.plain ? Theme.color.tertiaryFill
+                                           : root.showsLetter ? Qt.darker(root.nameColor, 1.08) : root.gradientColor
+                    }
                 }
             }
         }
@@ -122,7 +150,7 @@ Item {
         Loader {
             anchors.fill: parent
             anchors.margins: 0.5
-            active: root.showsPicture
+            active: root.showsPicture && !root.shaped
             sourceComponent: Squircle {
                 objectName: "edge"
                 borderColor: Theme.dark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.12)

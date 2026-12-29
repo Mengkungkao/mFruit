@@ -42,6 +42,8 @@ public:
     Q_INVOKABLE bool hasDevice(const QString &path) const;
     // Its battery, 0 to 100; -1 takes it away.
     Q_INVOKABLE void setBattery(const QString &path, int percentage);
+    // Its sound goes over Bluetooth, as a connected speaker's, or no longer.
+    Q_INVOKABLE void setSound(const QString &path, bool on);
 
     // What Pair does from now on: "works" (nothing to ask), "authorize",
     // "type" (a passkey to type on the device), "type-pin" (a PIN to type on
@@ -84,6 +86,8 @@ private:
     QMap<QString, QVariantMap> m_adapters;
     QMap<QString, QVariantMap> m_devices;
     QMap<QString, int> m_batteries;
+    // The devices with sound, by path.
+    QStringList m_sounds;
     QHash<QString, QPair<QString, QString>> m_failures;
     QStringList m_calls;
     QString m_kind;

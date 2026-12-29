@@ -5,6 +5,8 @@
 // is none, or the apps' icons are not there, it gets the lists once, through
 // PackageKit, which anyone at the screen may do.
 //
+// With the plugin for Pi-Apps its apps are in the list too (PiApps).
+//
 // It is made by main(), which keeps the program alive while busy: what was
 // asked for is finished when the window is closed.
 #pragma once
@@ -52,7 +54,7 @@ public:
 
     // The package of an app, looked at now; null for no such app. Two apps
     // can be in one.
-    Q_INVOKABLE SoftwarePackage *package(const QString &appId);
+    Q_INVOKABLE Software *package(const QString &appId);
     // Starts an installed app, through mfruitos-core.
     Q_INVOKABLE void open(const QString &appId);
     // Gets the lists from the archives and reads them.
@@ -68,18 +70,26 @@ private:
     void read();
     void refresh();
     void updateBusy();
+    // What is installed, for the list: dpkg's and Pi-Apps'.
+    void showInstalled();
+    // The plugin came or went, or it is time to look for new apps in it.
+    void fetchPiApps();
 
     AppList m_apps;
     InstalledPackages m_installed;
     DesktopLook m_look;
-    QHash<QString, SoftwarePackage *> m_packages;
+    QHash<QString, Software *> m_packages;
     // The one whose page was opened last.
-    SoftwarePackage *m_shown = nullptr;
+    Software *m_shown = nullptr;
     QPointer<PackageKitTransaction> m_transaction;
     QString m_problem;
     bool m_reading = false;
+    // Something changed meanwhile.
+    bool m_readAgain = false;
     bool m_refreshing = false;
     // The lists were got since the program started.
     bool m_refreshed = false;
     bool m_busy = false;
+    // The plugin is installed.
+    bool m_piApps = false;
 };

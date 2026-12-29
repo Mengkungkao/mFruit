@@ -12,7 +12,7 @@ using namespace packagelogic;
 using namespace storelogic;
 
 SoftwarePackage::SoftwarePackage(const QString &name, const QString &title, const QString &installed, QObject *parent)
-    : QObject(parent)
+    : Software(parent)
     , m_name(name)
     , m_title(title)
     , m_state(installed.isEmpty() ? Available : Installed)

@@ -34,7 +34,8 @@ what is missing. It suggests `libnotify-bin`, for `notify-send`.
   `tst_notifications` (the notification server), `tst_controls` (Dark Mode's
   GSettings and labwc theme, the switcher's order, the rfkill request that
   unblocks Bluetooth), `tst_screensound` (when a screen's sound on HDMI is
-  brought back), the Qt Quick tests of
+  brought back), `tst_speakersound` (when a Bluetooth speaker's sound is
+  connected), `tst_volume` (choosing the output and the microphone), the Qt Quick tests of
   the home screen and its folders, search, the switcher, Control Centre and Notification
   Centre, and `qmllint` on every QML file, and fails on any warning.
 - `tests/test_shell.py`: how the pieces fit: the QML files installed and
@@ -51,8 +52,8 @@ what is missing. It suggests `libnotify-bin`, for `notify-send`.
   and Return start an app, timed), `notify-send` showing a banner and
   Notification Centre listing it, Alt+Tab switching between two windows and
   Super+Tab's switcher staying open and closing one, Control Centre turning
-  the stand-in Wi-Fi and Bluetooth off and on and unblocking Bluetooth that
-  rfkill blocks, Dark Mode reaching GSettings, labwc's title bars and the
+  the stand-in Wi-Fi and Bluetooth off and on, unblocking Bluetooth that
+  rfkill blocks, and choosing the output and the microphone, Dark Mode reaching GSettings, labwc's title bars and the
   shell, Do Not Disturb holding banners back, Chromium and the file manager
   on the home screen and the file manager started from search, the screen
   turned off and on (the shell draws nothing on Qt's stand-in screen, and

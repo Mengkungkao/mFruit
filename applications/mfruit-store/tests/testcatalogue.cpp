@@ -2,6 +2,7 @@
 
 #include "appcatalogue.h"
 #include "installedpackages.h"
+#include "piapps.h"
 
 #include <QDir>
 #include <QFile>
@@ -38,6 +39,9 @@ void use(const QString &path)
     AppCatalogue::setFolder(path + u"/catalogue"_s);
     InstalledPackages::folder = path + u"/dpkg"_s;
     InstalledPackages::quietMs = 20;
+    // No plugin, whatever this computer has: see testpiapps.h.
+    PiApps::setFolders(path + u"/no-plugin"_s, path + u"/pi-apps-data"_s);
+    PiApps::setOffered(false);
 }
 
 void isolate()

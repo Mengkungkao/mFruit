@@ -3,6 +3,8 @@
 #include "logging.h"
 #include "packagekit.h"
 #include "packagelogic.h"
+#include "piapps.h"
+#include "piappssoftware.h"
 
 #include <QCoreApplication>
 #include <QDBusConnection>
@@ -14,6 +16,7 @@
 #include <QThreadPool>
 
 #include <algorithm>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 using namespace packagelogic;
@@ -24,17 +27,40 @@ Store::Store(QObject *parent)
     connect(&m_look, &DesktopLook::changed, this, &Store::lookChanged);
     connect(&m_installed, &InstalledPackages::changed, this, [this] {
         const QHash<QString, QString> &versions = m_installed.versions();
-        m_apps.setInstalled(QSet<QString>(versions.keyBegin(), versions.keyEnd()));
+        showInstalled();
+        if (PiApps::there() != m_piApps) {
+            m_piApps = !m_piApps;
+            read();
+            fetchPiApps();
+        }
         // The others look when their page is opened.
         for (auto it = m_packages.cbegin(); it != m_packages.cend(); ++it) {
-            SoftwarePackage *package = it.value();
-            if (!package->setInstalled(versions.value(it.key())) && (package == m_shown || package->busy()))
+            auto *package = qobject_cast<SoftwarePackage *>(it.value());
+            if (package && !package->setInstalled(versions.value(it.key())) && (package == m_shown || package->busy()))
                 package->systemChanged();
         }
         Q_EMIT changed();
     });
+    m_piApps = PiApps::there();
     m_installed.refresh();
     read();
+    fetchPiApps();
+}
+
+void Store::showInstalled()
+{
+    const QHash<QString, QString> &versions = m_installed.versions();
+    m_apps.setInstalled(QSet<QString>(versions.keyBegin(), versions.keyEnd()) + PiApps::installed());
+}
+
+void Store::fetchPiApps()
+{
+    if (!m_piApps)
+        return;
+    PiAppsSoftware::fetch(this, [this](bool changed) {
+        if (changed)
+            read();
+    });
 }
 
 bool Store::waiting() const
@@ -44,10 +70,22 @@ bool Store::waiting() const
 
 void Store::read()
 {
+    // The catalogue is read by one thread at a time.
+    if (m_reading) {
+        m_readAgain = true;
+        return;
+    }
     m_reading = true;
     Q_EMIT changed();
     QThreadPool::globalInstance()->start([self = QPointer(this)] {
-        const QList<StoreApp> apps = AppCatalogue::read();
+        QList<StoreApp> apps = AppCatalogue::read();
+        // Without the archives' apps, the page says why there are none.
+        if (!apps.isEmpty()) {
+            apps << PiApps::read(apps);
+            if (PiApps::offered())
+                apps << PiApps::itself();
+            AppCatalogue::sort(&apps);
+        }
         const bool icons = AppCatalogue::hasIcons();
         QMetaObject::invokeMethod(
             qApp,
@@ -63,6 +101,8 @@ void Store::read()
                     qCWarning(lcStore).noquote() << self->m_problem;
                 }
                 Q_EMIT self->changed();
+                if (std::exchange(self->m_readAgain, false))
+                    self->read();
             },
             Qt::QueuedConnection);
     });
@@ -105,17 +145,27 @@ void Store::reload()
         refresh();
 }
 
-SoftwarePackage *Store::package(const QString &appId)
+Software *Store::package(const QString &appId)
 {
     const QVariantMap app = m_apps.app(appId);
     const QString name = app.value(u"package"_s).toString();
     if (name.isEmpty())
         return nullptr;
     qCDebug(lcStore).noquote() << "showing" << appId << "in" << name;
-    SoftwarePackage *&package = m_packages[name];
+    Software *&package = m_packages[name];
     if (package == nullptr) {
-        package = new SoftwarePackage(name, app.value(u"name"_s).toString(), m_installed.versions().value(name), this);
-        connect(package, &SoftwarePackage::changed, this, &Store::updateBusy);
+        const QString title = app.value(u"name"_s).toString();
+        if (app.value(u"origin"_s).toString() == PiApps::origin) {
+            package = new PiAppsSoftware(title, this);
+            // Only a script says so, not dpkg.
+            connect(package, &Software::changed, this, [this, package] {
+                if (!package->busy())
+                    showInstalled();
+            });
+        } else {
+            package = new SoftwarePackage(name, title, m_installed.versions().value(name), this);
+        }
+        connect(package, &Software::changed, this, &Store::updateBusy);
     }
     package->look();
     m_shown = package;
@@ -125,7 +175,7 @@ SoftwarePackage *Store::package(const QString &appId)
 void Store::updateBusy()
 {
     const bool busy = std::any_of(m_packages.cbegin(), m_packages.cend(),
-                                  [](const SoftwarePackage *package) { return package->busy(); });
+                                  [](const Software *package) { return package->busy(); });
     if (busy == m_busy)
         return;
     m_busy = busy;
@@ -135,7 +185,10 @@ void Store::updateBusy()
 void Store::open(const QString &appId)
 {
     const QVariantMap app = m_apps.app(appId);
-    const QString desktopId = app.value(u"desktopId"_s).toString();
+    const Software *package = m_packages.value(app.value(u"package"_s).toString());
+    QString desktopId = package != nullptr ? package->opens() : QString();
+    if (desktopId.isEmpty())
+        desktopId = app.value(u"desktopId"_s).toString();
     if (desktopId.isEmpty())
         return;
     qCDebug(lcStore) << "opens" << desktopId;

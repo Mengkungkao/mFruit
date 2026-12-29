@@ -1,0 +1,16 @@
+# Apps of Pi-Apps that mFruit Store does not show, and why: <name>|<reason>.
+# They change the system, or do what mFruit OS does already in another way.
+# Besides these it leaves out what Pi-Apps hides itself, what does not run on
+# a 64-bit system, and what Debian's catalogue has.
+All Is Well|updates every package from a terminal, beside Software Update
+Autostar|starts programs at boot in ways the desktop does not know
+Better Chromium|replaces Chromium's settings, which come with mFruit OS
+CommanderPi|overclocks and changes the boot settings, beside Settings
+Command Not Found|changes every terminal, and adds a hook to apt
+Downgrade Chromium|puts an old Chromium without security updates in place
+Gnome Software|another app store, which updates packages beside mFruit Store
+More RAM|replaces how mFruit OS swaps memory
+Pi-Apps Terminal Plugin (bash)|is for Pi-Apps' own window, which is not here
+Plasma Discover|another app store, which updates packages beside mFruit Store
+Snap Store|another app store, with a service that updates by itself
+Update Buddy|checks for updates at boot, beside Software Update

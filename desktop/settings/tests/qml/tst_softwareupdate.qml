@@ -35,6 +35,7 @@ Item {
         }
 
         function init() {
+            root.width = 760;
             Theme.reduceMotion = true;
             mockPackageKit.reset();
             mockBus.configureSystem({ hostname: "kitchen", i2c: false });
@@ -253,6 +254,7 @@ Item {
         }
 
         function test_goes_on_when_the_page_is_left() {
+            root.width = 700; // one column
             mockPackageKit.addUpdate("chromium", "143", "web browser");
             startWithUpdates();
             mockPackageKit.hold("UpdatePackages");
@@ -271,6 +273,7 @@ Item {
         }
 
         function test_count_in_the_list() {
+            root.width = 700; // one column
             mockPackageKit.setFiles(false, 12);
             start("");
             const row = find("page-software-update");

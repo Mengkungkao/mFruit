@@ -66,6 +66,9 @@ def test_files_and_dependencies():
                  "/usr/lib/systemd/system/mfruitos-system.service",
                  "/usr/libexec/mfruitos-wifi-keepalive",
                  "/usr/lib/systemd/system/mfruitos-wifi-keepalive.service",
+                 "/usr/libexec/mfruitos-screens",
+                 "/usr/lib/systemd/system/mfruitos-screens.service",
+                 "/usr/lib/udev/rules.d/60-mfruitos-screens.rules",
                  "/usr/share/polkit-1/actions/org.mfruitos.system1.policy",
                  "/usr/share/polkit-1/rules.d/org.mfruitos.system1.rules",
                  "/usr/share/polkit-1/rules.d/org.mfruitos.packages.rules"):
@@ -110,6 +113,19 @@ def test_the_wifi_connection_is_kept_from_the_installation_on(tmp_path):
     assert result.returncode == 124, result.stderr  # timeout ended it
     assert result.stderr == "keeping the connection of lo to 127.0.0.1\n"
     assert 5 <= pings() - before <= 11
+
+
+def test_a_screen_that_comes_back_is_looked_after(tmp_path):
+    unit = "mfruitos-screens.service"
+    assert Path(f"/etc/systemd/system/multi-user.target.wants/{unit}").is_symlink()
+    verified = run("systemd-analyze", "verify", "--man=no", f"/usr/lib/systemd/system/{unit}", check=False)
+    assert verified.returncode == 0 and unit not in verified.stderr, verified.stdout + verified.stderr
+    if shutil.which("udevadm"):
+        verified = run("udevadm", "verify", "/usr/lib/udev/rules.d/60-mfruitos-screens.rules", check=False)
+        assert verified.returncode == 0, verified.stdout + verified.stderr
+    # Without a screen there is nothing to do.
+    result = run("env", f"MFRUITOS_SCREENS_DRM={tmp_path}", "timeout", "2", "/usr/libexec/mfruitos-screens")
+    assert result.stdout + result.stderr == ""
 
 
 @pytest.fixture(scope="module")

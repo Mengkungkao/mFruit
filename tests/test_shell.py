@@ -285,9 +285,26 @@ def test_qml_tests_run_offscreen_in_the_build():
     assert "add_test(NAME qml COMMAND tst_qml)" in CMAKE
     assert "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" in CMAKE
     names = cmake_list(r"foreach\(name ([^)]*)\)")
-    assert names == ["apps", "home", "notifications", "controls", "icons", "password", "screensound"]
+    assert names == ["apps", "home", "notifications", "controls", "icons", "password", "screensound",
+                     "speakersound"]
     for name in names:
         assert (SHELL / "tests" / f"tst_{name}.cpp").exists(), name
+
+
+def test_control_centre_and_the_sound_menu_offer_the_same_devices():
+    # The list, and the server's devices behind it, are Settings' too: the
+    # names are the same everywhere (desktop/common/soundlogic.cpp).
+    for name in ("ControlCentre.qml", "StatusMenu.qml"):
+        text = (SHELL / name).read_text()
+        for line in ("outputs: Volume.outputs", "inputs: Volume.inputs",
+                     "onOutputChosen: device => Volume.chooseOutput(device)",
+                     "onInputChosen: device => Volume.chooseInput(device)"):
+            assert line in text, (name, line)
+    for name in ("ControlCentrePanel.qml", "StatusMenuPanel.qml"):
+        assert (SHELL / name).read_text().count("SoundList {") == 2, name
+    # The build's test uses a sound server of its own, never the computer's.
+    assert "MockSound::isolate();" in (SHELL / "tests" / "tst_volume.cpp").read_text()
+    assert "add_test(NAME volume COMMAND tst_volume)" in CMAKE
 
 
 def test_apps_get_the_sessions_qt_settings_back():

@@ -164,6 +164,7 @@ StackPage {
             required property string summary
             required property url icon
             required property bool installed
+            required property string origin
 
             width: list.width
             height: row.implicitHeight
@@ -177,7 +178,7 @@ StackPage {
                 text: item.name
                 summary: item.summary
                 iconSource: item.icon
-                note: page.apps.searching && item.installed ? "Installed" : ""
+                note: page.apps.searching && item.installed ? "Installed" : item.origin === "pi-apps" ? "Pi-Apps" : ""
                 first: item.index === 0 || item.ListView.previousSection !== item.ListView.section
                 last: item.index === list.count - 1 || item.ListView.nextSection !== item.ListView.section
                 current: item.ListView.isCurrentItem && list.activeFocus

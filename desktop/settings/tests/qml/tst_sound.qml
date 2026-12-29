@@ -59,6 +59,7 @@ Item {
         }
 
         function init() {
+            root.width = 760;
             if (typeof mockSound === "undefined" || mockSound === null)
                 skip("needs pulseaudio and pactl");
             Theme.reduceMotion = true;
@@ -70,6 +71,7 @@ Item {
         }
 
         function test_output_in_the_list_and_on_the_page() {
+            root.width = 700; // one column
             mockSound.addOutput("jack", "Headphones");
             mockSound.addOutput("jbl", "JBL Flip 5", "device.api=bluez");
             mockSound.setOutput("jbl");
@@ -161,6 +163,7 @@ Item {
         }
 
         function test_alt_left_goes_back_from_the_slider() {
+            root.width = 700; // one column
             startWithOutputs();
             tryVerify(() => find("volumeSlider").activeFocus);
             keyClick(Qt.Key_Left, Qt.AltModifier);
@@ -193,6 +196,7 @@ Item {
         }
 
         function test_nothing_to_play_on() {
+            root.width = 700; // one column
             start("sound");
             tryCompare(view.sound, "available", true);
             verify(find("noOutput").visible);

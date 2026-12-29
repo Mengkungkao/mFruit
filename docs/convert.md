@@ -43,8 +43,8 @@ sudo apt update
 sudo apt install mfruitos-minimal
 ```
 
-- Compare the fingerprint that `gpg --show-keys` prints with the one under
-  [Current key](security/keys.md#current-key). If they differ, stop and
+- Compare the fingerprints that `gpg --show-keys` prints with the table under
+  [Current key](security/keys.md#current-key). If one is not in it, stop and
   delete the file.
 - Type the file exactly as shown, or copy it. `mfruitos-archive` installs the
   same file at the same path; if yours differs, `apt` asks which version to

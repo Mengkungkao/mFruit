@@ -169,10 +169,6 @@ def run_in_pty(script, env, cwd, timeout=180):
     return os.waitstatus_to_exitcode(status), output.decode(errors="replace")
 
 
-def shm_entries():
-    return set(SHM.glob("mfruitos-*"))
-
-
 def kill_agents(path):
     for home in [path, *[p for p in path.rglob("*") if p.is_dir()]]:
         if (home / "gpg-agent.conf").exists() or (home / "pubring.kbx").exists():
@@ -193,6 +189,9 @@ class World:
 
     def __init__(self, base):
         self.base = base
+        # The page works in /dev/shm. This run's part of it, so that it finds,
+        # and removes, only what its own commands left there.
+        self.shm = Path(tempfile.mkdtemp(prefix="mfk-shm.", dir=SHM))
         self.bin = base / "bin"
         self.home = base / "home"
         for path in (self.bin, self.home):
@@ -227,9 +226,9 @@ class World:
             "TEST_GH_LOG": str(gh_log),
             **{key: str(value) for key, value in extra.items()},
         }
-        before = shm_entries()
-        code, output = run_in_pty("set -eux\n" + adapt(script) + "\n", env, clone)
-        left = shm_entries() - before
+        script = adapt(script).replace(f"{SHM}/", f"{self.shm}/")
+        code, output = run_in_pty("set -eux\n" + script + "\n", env, clone)
+        left = list(self.shm.iterdir())
         for path in left:
             remove(path)
         if code != 0:
@@ -324,9 +323,11 @@ def check_signature(world, signing_key, public_key):
 @pytest.fixture(scope="module")
 def world():
     base = Path(tempfile.mkdtemp(prefix="mfk."))
+    world = World(base)
     try:
-        yield World(base)
+        yield world
     finally:
+        remove(world.shm)
         remove(base)
 
 
@@ -360,12 +361,26 @@ def test_page_has_every_marked_step():
     names = {(name, step) for name, step, _ in doc_blocks()}
     for step in range(1, 11):
         assert ("create", step) in names, f"step {step} has no marked block"
-    for name in ("test-key", "restore", "extend", "replace", "revoke"):
+    for name in ("test-key", "drop-test-key", "missed-get", "missed-install", "restore", "extend", "replace", "revoke"):
         assert (name, None) in names, f"no block marked {name}"
     text = DOC.read_text()
     assert text.count("<!-- test:") == len(doc_blocks()), "a marker is not followed by a sh block"
     for old in SUBSTITUTIONS:
         assert old in text, f"the tests expect this line in the page: {old}"
+    assert re.findall(r"mktemp -d (\S+)/", text) == [str(SHM)] * 4, "private keys are made in memory only"
+
+
+def test_a_key_made_at_the_same_time_is_left_alone(world):
+    """The owner may be making the real key on this computer, or another test
+    run may be on its way: their folders in /dev/shm are not this run's."""
+    elsewhere = Path(tempfile.mkdtemp(prefix="mfruitos-key.", dir=SHM))
+    elsewhere.rmdir()
+    try:
+        world.run('mkdir "$TEST_ELSEWHERE"', world.place("stick-elsewhere"), world.clone("clone-elsewhere"),
+                  world.place("gh-elsewhere"), TEST_ELSEWHERE=elsewhere)
+        assert elsewhere.is_dir()
+    finally:
+        shutil.rmtree(elsewhere, ignore_errors=True)
 
 
 def test_nothing_is_left_in_memory(created):
@@ -527,11 +542,45 @@ def test_planned_subkey_replacement(world, created):
         assert sqv.returncode == 0, sqv.stderr
 
 
+def test_change_from_the_test_key(world):
+    """"Change from the test key to the real key": until step c, CI keeps
+    signing with the test key and the repository holds both public keys."""
+    keys = "packages/mfruitos-keyring/keys"
+    stick, clone, gh_log = world.place("stick-change"), world.clone("clone-change"), world.place("gh-change-a")
+    test_key = (REPO / "tests/fixtures/test-key/mfruitos-archive-test.asc").read_bytes()
+    (clone / keys / "mfruitos-archive-test.asc").write_bytes(test_key)
+
+    # a: make the key and put its public half beside the test key's.
+    world.run(blocks("create", [1, 2, 3, 4, 5, 7, 8, 10]), stick, clone, gh_log)
+    assert list(gh_log.glob("*.json")) == [], "CI must keep the test key"
+    assert sorted(p.name for p in (clone / keys).iterdir()) == ["mfruitos-archive-test.asc", "mfruitos-archive.asc"]
+    assert (clone / keys / "mfruitos-archive-test.asc").read_bytes() == test_key
+
+    # c, days later: the subkey comes from the backup.
+    gh_log = world.place("gh-change-c")
+    script = "\n".join([blocks("create", [1]), blocks("restore"), blocks("create", [6, 8, 9])])
+    world.run(script, stick, clone, gh_log, TEST_BACKUP_FILE=latest_backup(stick))
+    calls = [json.loads(p.read_text()) for p in sorted(gh_log.glob("*.json"))]
+    (upload,) = secret_uploads(calls, gh_log)
+    gpgv, sqv = check_signature(world, upload, clone / keys / "mfruitos-archive.asc")
+    assert "[GNUPG:] GOODSIG" in gpgv.stdout, gpgv.stderr
+    if sqv is not None:
+        assert sqv.returncode == 0, sqv.stderr
+
+    # d: the test key goes, the real one stays.
+    run_git = ["git", "-C", str(clone), "-c", "user.name=t", "-c", "user.email=t@example.org"]
+    subprocess.run([*run_git, "init", "--quiet"], check=True)
+    subprocess.run([*run_git, "add", "."], check=True)
+    subprocess.run([*run_git, "commit", "--quiet", "-m", "both keys"], check=True)
+    world.run(blocks("drop-test-key"), stick, clone, gh_log)
+    assert [p.name for p in (clone / keys).iterdir()] == ["mfruitos-archive.asc"]
+
+
 def test_test_key(world):
     clone, gh_log = world.clone("clone-test-key"), world.place("gh-test-key")
     left = world.run(blocks("test-key"), world.place("stick-test-key"), clone, gh_log)
     assert left == []
-    public = clone / "packages/mfruitos-keyring/keys/mfruitos-archive.asc"
+    public = clone / "packages/mfruitos-keyring/keys/mfruitos-archive-test.asc"
     colons = world.keyring().colons("--show-keys", str(public))
     (pub,) = records(colons, "pub")
     (sub,) = records(colons, "sub")

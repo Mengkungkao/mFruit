@@ -22,6 +22,18 @@ every other run keeps it. It also checks the package
 files against the pages that repeat them. It needs reprepro and debhelper,
 which the build container has.
 
+It also goes through the change from the test key to the real key as
+[docs/security/keys.md](../docs/security/keys.md) orders it, with stand-in
+keys: a system that takes every update keeps updating, one that missed the new
+public key is refused until it runs the page's commands, and what the real
+test key signed (`fixtures/test-key/`) is refused by a keyring without that
+key.
+
+`device/archive-key.sh <user>@<address> ready|done` checks which key a Pi
+trusts, before CI switches to the real key and after the test key is gone. It
+needs no password and changes nothing on the Pi. `device/archive-key-pi.sh` is
+its part that runs on the Pi.
+
 `test_imager_list.py` makes the Raspberry Pi Imager list with
 [build/imager/os-list.py](../build/imager/README.md) for a small image: every
 field, the boards from the hardware profiles, every board showing the image

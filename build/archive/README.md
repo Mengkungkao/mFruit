@@ -46,7 +46,9 @@ CI publishes. Nobody runs `publish.sh` by hand with the real key.
   `mfruitos-keyring mfruitos-archive mfruitos-branding mfruitos-minimal`.
   A name alone promotes the version that is in `trixie-testing`;
   `name/version` promotes that version.
-- **After the signing key changes:** run **Sign the archive again**.
+- **After the signing key changes:** run **Sign the archive again**. The new
+  public key must be on every device before that; follow the order in
+  [docs/security/keys.md](../../docs/security/keys.md#change-from-the-test-key-to-the-real-key).
 
 Only these workflows can read the signing key: it is a secret of the
 `archive` environment, which accepts only the `main` branch and tags that
@@ -102,4 +104,5 @@ ARCHIVE_REMOTE=/tmp/archive.git ARCHIVE_KEYS=/path/to/keys GNUPGHOME=/path/to/ke
 
 `tests/test_archive.py` does this for every case: a new archive, include,
 promote, a newer version, refused changes, a damaged archive, two runs at
-once, and `wait-for-pages.sh` when another run pushes while it waits.
+once, `wait-for-pages.sh` when another run pushes while it waits, and the
+change from the test key to the real key.

@@ -259,7 +259,7 @@ def test_image_sh_runs_pi_gens_build_docker_sh(tmp_path):
         if f.is_file():
             assert copy.read_bytes() == f.read_bytes(), copy
             assert (copy.stat().st_mode & stat.S_IXUSR) == (f.stat().st_mode & stat.S_IXUSR), copy
-    assert (built / "00-mfruitos-archive" / "files" / "keys" / "mfruitos-archive.asc").is_file()
+    assert list((built / "00-mfruitos-archive" / "files" / "keys").glob("*.asc"))
 
     # Only stage-mfruitos exports an image: stage2's export is turned off.
     assert (context / "stage2" / "SKIP_IMAGES").exists()

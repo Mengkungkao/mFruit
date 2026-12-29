@@ -32,7 +32,7 @@ Homepage: https://github.com/Mengkungkao/mFruit
 
 Package: mfruitos-settings
 Architecture: any
-Depends: mfruitos-theme (>= 0.12),
+Depends: mfruitos-theme (>= 0.14),
          qml6-module-qtquick,
          qml6-module-qtquick-dialogs,
          qml6-module-qtquick-shapes,
@@ -45,15 +45,17 @@ Depends: mfruitos-theme (>= 0.12),
          ${shlibs:Depends}
 Recommends: bluez,
             gsettings-desktop-schemas,
+            mfruitos-core,
             mfruitos-desktop-theme (>= 0.5),
             mfruitos-greeter (>= 0.6),
             mfruitos-session (>= 0.11),
             mfruitos-shell (>= 0.26),
-            mfruitos-system (>= 0.6),
+            mfruitos-system (>= 0.10),
             network-manager,
             packagekit,
             pipewire-pulse,
-            qt6-image-formats-plugins
+            qt6-image-formats-plugins,
+            udisks2
 Description: mFruit OS Settings
  Settings for the mFruit OS desktop: a searchable list of pages in groups,
  drawn in QML with the MFruit design tokens. Choosing a page slides it in
@@ -61,10 +63,11 @@ Description: mFruit OS Settings
  swipe from the left edge slide it out again. There is one window, at a size
  for the screen: opened again, it comes forward.
  .
- The pages are Wi-Fi, Bluetooth, Sound, Display, Appearance, Date & Time,
+ The pages are Wi-Fi, Bluetooth, General, Appearance, Display, Sound and
  Raspberry Pi (I2C, SPI, the serial port, the camera, SSH, VNC and how it
- starts), Software Update and About. Search finds them, and the settings on
- them, by name and by other words for them, as they are typed.
+ starts); in General are About, Software Update, Storage and Date & Time.
+ Search finds them, and the settings on them, by name and by other words for
+ them, as they are typed.
  .
  The Wi-Fi page works: it turns Wi-Fi on and off, joins networks in range
  (asking for a password when one is needed) and networks that do not show
@@ -85,4 +88,7 @@ Description: mFruit OS Settings
  mfruitos-system, and restarts it when a change needs that. The Software
  Update page finds updates and installs them, through PackageKit. The About
  page has the computer's name, model, memory, system and temperature, and
- whether a weak power supply or heat slows it down.
+ whether a weak power supply or heat slows it down. The Storage page says how
+ much space is in use and by what, empties the Bin, clears the packages apt
+ has downloaded, through mfruitos-system, and ejects USB drives, through
+ UDisks.

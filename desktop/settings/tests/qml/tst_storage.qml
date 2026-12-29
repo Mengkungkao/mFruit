@@ -259,9 +259,30 @@ Item {
             verify(button("item-bin").activeFocus);
             keyClick(Qt.Key_Return);
             tryVerify(() => page.binAlert.opened);
+            // Enter alone does nothing that cannot be undone.
+            keyClick(Qt.Key_Return);
+            verify(page.binAlert.opened);
             keyClick(Qt.Key_Escape);
             tryVerify(() => !page.binAlert.opened);
             verify(find("item-bin").activeFocus);
+            verify(mockPlaces.exists("home/.local/share/Trash/files/old"));
+
+            // Along the alert's buttons, and round again: none of the page's.
+            keyClick(Qt.Key_Tab);
+            keyClick(Qt.Key_Return);
+            tryVerify(() => page.binAlert.opened);
+            compare(page.binAlert.current, -1);
+            for (const step of [[Qt.Key_Tab, 0], [Qt.Key_Tab, 1], [Qt.Key_Tab, 0], [Qt.Key_Left, 1],
+                                [Qt.Key_Left, 0], [Qt.Key_Right, 1]]) {
+                keyClick(step[0]);
+                compare(page.binAlert.current, step[1]);
+            }
+            keyClick(Qt.Key_Tab, Qt.ShiftModifier);
+            compare(page.binAlert.current, 0);
+            keyClick(Qt.Key_Tab);
+            keyClick(Qt.Key_Return);
+            tryCompare(find("item-bin"), "value", "Empty");
+            verify(!mockPlaces.exists("home/.local/share/Trash/files/old"));
         }
 
         function test_no_drives() {

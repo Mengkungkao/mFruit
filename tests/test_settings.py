@@ -27,7 +27,9 @@ def cmake_list(pattern):
 
 
 def pages():
-    return [page for section in PAGES["sections"] for page in section["pages"]]
+    """Every page, one inside another right after it."""
+    top = [page for section in PAGES["sections"] for page in section["pages"]]
+    return [page for first in top for page in (first, *first.get("pages", []))]
 
 
 def test_every_qml_file_is_in_the_module():
@@ -46,11 +48,15 @@ def test_every_source_file_is_built():
 
 
 def test_the_pages_are_the_ones_milestone_0_3_asks_for():
-    # Prompt 06's pages, in its order, in four groups.
-    assert [page["id"] for page in pages()] == ["wifi", "bluetooth", "sound", "display", "appearance", "datetime",
-                                                "raspberry-pi", "software-update", "about"]
-    assert [len(section["pages"]) for section in PAGES["sections"]] == [2, 3, 2, 2]
-    items = {page["id"]: [item["id"] for item in page["items"]] for page in pages()}
+    # Prompt 06's pages, and Storage. Four of them are inside General, so
+    # that the list stays short: seven rows, in three groups.
+    assert [[page["id"] for page in section["pages"]] for section in PAGES["sections"]] == [
+        ["wifi", "bluetooth"], ["general", "appearance", "display", "sound"], ["raspberry-pi"]]
+    inside = {page["id"]: [inner["id"] for inner in page["pages"]] for page in pages() if "pages" in page}
+    assert inside == {"general": ["about", "software-update", "storage", "datetime"]}
+    assert len({page["id"] for page in pages()}) == len(pages()) == 11
+    items = {page["id"]: [item["id"] for item in page.get("items", [])] for page in pages()}
+    assert items["storage"] == ["used", "apps", "files", "packages", "bin", "drives"]
     assert items["raspberry-pi"] == ["i2c", "spi", "serial", "camera", "ssh", "vnc", "boot", "autologin"]
     assert items["software-update"] == ["check"]
     assert {"model", "memory", "version", "kernel", "temperature", "throttling"} <= set(items["about"])
@@ -58,8 +64,9 @@ def test_the_pages_are_the_ones_milestone_0_3_asks_for():
     assert {"output"} <= set(items["sound"]) and {"mode", "accent", "wallpaper"} <= set(items["appearance"])
     for page in pages():
         assert re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", page["id"]), page["id"]
-        assert page["title"] and page["summary"] and page["items"], page["id"]
-        assert len({item["id"] for item in page["items"]}) == len(page["items"]), page["id"]
+        # General has pages; the others have settings.
+        assert page["title"] and page["summary"] and bool(items[page["id"]]) != ("pages" in page), page["id"]
+        assert len(set(items[page["id"]])) == len(items[page["id"]]), page["id"]
 
 
 def test_pages_use_glyphs_and_hues_that_exist():
@@ -110,11 +117,13 @@ def test_tests_run_in_the_build():
                           ("soundlogic", "tst_soundlogic"), ("sound", "tst_sound"),
                           ("displaylogic", "tst_displaylogic"), ("display", "tst_display"),
                           ("appearance", "tst_appearance"), ("clock", "tst_clock"), ("datetime", "tst_datetime"),
-                          ("system", "tst_system"), ("qml", "tst_qml")):
+                          ("system", "tst_system"), ("storagelogic", "tst_storagelogic"),
+                          ("storage", "tst_storage"), ("qml", "tst_qml")):
         assert f"add_test(NAME {name} COMMAND {program})" in CMAKE, name
         assert (SETTINGS / "tests" / f"{program}.cpp").exists(), program
     assert "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" in CMAKE
-    for name in ("settings", "wifi", "bluetooth", "sound", "display", "appearance", "datetime", "raspberrypi"):
+    for name in ("settings", "wifi", "bluetooth", "sound", "display", "appearance", "datetime", "raspberrypi",
+                 "storage"):
         assert (SETTINGS / "tests" / "qml" / f"tst_{name}.qml").exists(), name
     # --list prints what can be opened, and an unknown page is an error.
     assert 'PASS_REGULAR_EXPRESSION "raspberry-pi/i2c\\tI2C"' in CMAKE
@@ -130,11 +139,18 @@ def app_files():
 
 def test_nothing_runs_as_root():
     # Settings is an app the person runs: no sudo, pkexec or setuid, and no
-    # programs started. The pages change the system through D-Bus services
-    # that ask polkit: NetworkManager, and mfruitos-system for the rest.
+    # programs started but one. The pages change the system through D-Bus
+    # services that ask polkit: NetworkManager, and mfruitos-system for the
+    # rest.
     for path in app_files():
         # What it tells the reader to type in Terminal is only text.
         text = path.read_text().replace("\\u201Csudo dpkg --configure -a\\u201D", "")
+        if path == SETTINGS / "src" / "storage.cpp":
+            # Storage asks dpkg-query how large the apps are; it only reads.
+            programs = re.findall(r"outputOf\(([^,]+),", text)
+            assert programs == ["const QString &program", "places.dpkgQuery", "places.dpkgQuery"], programs
+            assert text.count('u"dpkg-query"_s') == 1
+            text = text.replace("QProcess", "")
         for word in ("sudo", "pkexec", "setuid", "QProcess", "nmcli", "wpctl", "pactl", "wlr-randr", "system(",
                      "popen"):
             assert word not in text, (path, word)
@@ -185,14 +201,14 @@ def test_package_builds_settings_with_cmake():
     assert "-DMFRUITOS_QML_IMPORT_PATH=$(CURDIR)" in rules
     assert (PACKAGE / "settings").resolve() == SETTINGS and (PACKAGE / "MFruit").resolve() == THEME
     assert (PACKAGE / "common").resolve() == REPO / "desktop" / "common"
-    # The Appearance page needs what mfruitos-theme 0.12 added (the accents):
-    # it depends on that version, or a later one the theme's changelog has;
+    # The Storage page needs what mfruitos-theme 0.14 added (its glyphs): it
+    # depends on that version, or a later one the theme's changelog has;
     # and on Wayland, the tz database's countries, the file chooser's module
     # and what reads the wallpapers.
     changelog = (REPO / "packages" / "mfruitos-theme" / "debian" / "changelog").read_text()
     versions = re.findall(r"^mfruitos-theme \(([^)]+)\)", changelog, re.M)
     needed = re.search(r"mfruitos-theme \(>= ([^)]+)\)", binary).group(1)
-    assert needed in versions and versions.index(needed) <= versions.index("0.12"), needed
+    assert needed in versions and versions.index(needed) <= versions.index("0.14"), needed
     for need in ("qt6-wayland", "tzdata", "qml6-module-qtquick-dialogs", "qt6-svg-plugins"):
         assert re.search(rf"^\s+{need},?$", binary, re.M), need
     # Wi-Fi needs NetworkManager and the country mfruitos-system, Bluetooth
@@ -209,10 +225,13 @@ def test_package_builds_settings_with_cmake():
     # The shell of 0.26 applies the look, writes the time as chosen, brings the
     # window forward and follows the main screen,
     # mfruitos-desktop-theme 0.5 has the wallpapers and the themes for every
-    # accent, and mfruitos-system 0.6 the clock, how the Pi starts, the firmware
-    # and who may install updates.
+    # accent, and mfruitos-system 0.10 the clock, how the Pi starts, the
+    # firmware, who may install updates, and clearing the downloaded packages.
+    # mfruitos-core opens mFruit Store and the file manager for the Storage
+    # page, and UDisks has the USB drives.
+    assert {"mfruitos-core", "udisks2"} <= {d.strip() for d in recommends.split(",")}
     for package, version in (("mfruitos-shell", "0.26"), ("mfruitos-desktop-theme", "0.5"),
-                             ("mfruitos-system", "0.6")):
+                             ("mfruitos-system", "0.10")):
         assert f"{package} (>= {version})" in recommends, package
         changelog = (REPO / "packages" / package / "debian" / "changelog").read_text()
         assert f"{package} ({version})" in changelog, package
@@ -429,13 +448,41 @@ def test_about_reads_files_and_asks_the_system_service():
         assert path in sources, path
     assert "/dev/" not in sources
     recommends = (REPO / "packages" / "mfruitos-settings" / "debian" / "control").read_text().split("Recommends:")[1]
-    assert "mfruitos-system (>= 0.6)," in recommends
+    assert "mfruitos-system (>= 0.10)," in recommends
+
+
+def test_storage_leaves_what_needs_root_to_the_system_service():
+    # Settings counts and empties the person's own Bin itself. apt's packages
+    # are root's: mfruitos-system clears them, for a password. UDisks takes
+    # the drives out, and mfruitos-core opens the other apps.
+    page_text = (SETTINGS / "qml" / "StoragePage.qml").read_text()
+    assert "system.clearPackages()" in page_text
+    system = (SETTINGS / "src" / "systemsettings.cpp").read_text()
+    interface = (REPO / "platform" / "dbus" / "org.mfruitos.System1.Storage.xml").read_text()
+    assert 'u"ClearPackages"_s' in system and '<method name="ClearPackages">' in interface
+    # What cannot be undone is asked about first.
+    assert "storage.emptyBin()" in page_text
+    assert page_text.index("binAlert.open()") < page_text.index("storage.emptyBin()")
+    drives = (SETTINGS / "src" / "drives.cpp").read_text()
+    assert 'u"org.freedesktop.UDisks2"_s' in drives
+    for path in ("storage.cpp", "storagelogic.cpp", "drives.cpp"):
+        assert "/dev/" not in (SETTINGS / "src" / path).read_text(), path
+    # The tests must neither count nor empty what is this computer's.
+    for name in ("tst_storage.cpp", "tst_qml.cpp"):
+        assert "MockPlaces::isolate();" in (SETTINGS / "tests" / name).read_text(), name
+    # What search can open on the page is there to be lit up.
+    page = next(page for page in pages() if page["id"] == "storage")
+    for item in page["items"]:
+        assert f'objectName: "item-{item["id"]}"' in page_text, item["id"]
 
 
 def test_every_page_works():
     view = (SETTINGS / "qml" / "SettingsView.qml").read_text()
-    for page in pages():
-        assert f'pageId === "{page["id"]}"' in view or page["id"] == "about", page["id"]
+    components = re.search(r"readonly property var components: \(\{(.*?)\}\)", view, re.S).group(1)
+    made = dict(re.findall(r'"?([a-z-]+)"?: (\w+)', components))
+    assert set(made) == {page["id"] for page in pages()}
+    for page, component in made.items():
+        assert f"id: {component}\n" in view, page
     assert not list((SETTINGS / "qml").glob("Placeholder*"))
     for path in (SETTINGS / "README.md", SETTINGS / "mfruit-settings.1",
                  REPO / "packages" / "mfruitos-settings" / "debian" / "control"):

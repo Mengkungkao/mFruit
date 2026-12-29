@@ -1,4 +1,4 @@
-.TH MFRUIT-SETTINGS 1 2026-12-26 "mFruit OS" "mFruit OS"
+.TH MFRUIT-SETTINGS 1 2026-12-30 "mFruit OS" "mFruit OS"
 .SH NAME
 mfruit-settings \- the mFruit OS Settings app
 .SH SYNOPSIS
@@ -8,11 +8,12 @@ mfruit-settings \- the mFruit OS Settings app
 .B mfruit-settings \-\-list
 .SH DESCRIPTION
 .B mfruit-settings
-opens Settings: a list of pages in groups (Wi-Fi and Bluetooth; Sound,
-Display and Appearance; Date & Time and Raspberry Pi; Software Update and
-About) with a search field at the top. Choosing a page slides it in from the
-right; its back button, Escape, Alt+Left or the mouse's back button slide it
-out again, and on a touch screen so does a swipe from the left edge.
+opens Settings: a list of pages in groups (Wi-Fi and Bluetooth; General,
+Appearance, Display and Sound; Raspberry Pi) with a search field at the top.
+General holds About, Software Update, Storage and Date & Time. Choosing a page
+slides it in from the right; its back button, Escape, Alt+Left or the mouse's
+back button slide it out again, and on a touch screen so does a swipe from the
+left edge.
 .PP
 There is one Settings window, at a size for the screen. Started again, it
 comes forward, at
@@ -70,6 +71,15 @@ The Software Update page lists the updates there are, with what installing
 them adds and removes, and installs them, through PackageKit and
 .BR apt (8).
 An installation goes on when Settings is closed.
+.PP
+The Storage page says how much of the disk is in use, and by what: apps, the
+person's own files, the packages
+.BR apt\-get (8)
+has downloaded, the Bin, and the system, which is the rest. It empties the Bin,
+and clears the downloaded packages through
+.BR mfruitos-system ,
+which asks for an administrator's password. USB drives that are connected are
+under it, to eject through UDisks.
 .PP
 The About page has this computer's name, which can be changed there, its
 model and memory, the version of the system and the kernel, the processor's

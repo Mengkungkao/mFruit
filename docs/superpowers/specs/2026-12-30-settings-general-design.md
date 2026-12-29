@@ -13,8 +13,8 @@ part. The last two get a design of their own first.
 - **General** is a short list: About, Software Update, Storage, Date & Time.
   Each opens in the same place, with a way back to General. Updates that wait
   and the space in use are said beside their rows.
-- **Search** still goes straight to any setting, and says General under the
-  pages and settings that are in there.
+- **Search** still goes straight to any setting. Under a page that is in
+  General it says General; under a setting, the name of its page, as before.
 - **Storage**: how much is in use, with a bar in colours, and what uses it:
   Apps (opens mFruit Store), Your Files (opens the file manager), Downloaded
   Packages (Clear, which asks for the password), Bin (Empty, which asks

@@ -1993,7 +1993,7 @@ def test_settings_searches_and_opens_pages_beside_the_list(session, shell):
         time.sleep(0.3)
         press(session, "-M", "ctrl", "-k", "f", "-m", "ctrl")
         press(session, "-k", "Escape")
-        for _ in range(3):
+        for _ in range(6):
             press(session, "-k", "Down")
             time.sleep(0.3)
         press(session, "-k", "Return")
@@ -2097,14 +2097,15 @@ def test_settings_has_one_window_at_its_own_size(session, shell, app):
         time.sleep(1.5)
         grim(runtime, display, OUT / "settings-window-from-home.png")
         assert text().count("showing about") == 1, text()[-4000:]
-        # It has the keyboard: Escape goes to the page's row, and Up from
-        # there to the page before it.
+        # It has the keyboard: Escape goes to the row of the page it is
+        # inside, General, and Down from there to the page after it, which
+        # was there at first.
         press(session, "-k", "Escape")
         time.sleep(0.3)
-        press(session, "-k", "Up")
+        press(session, "-k", "Down")
         time.sleep(0.3)
         press(session, "-k", "Return")
-        wait_for_line("mfruit.settings: showing software-update")
+        wait_for_line("mfruit.settings: showing appearance", 2)
 
         # A screen too small for it, and back.
         mark = len(shell_log.read_text(errors="replace"))
@@ -2592,7 +2593,7 @@ def system_service(status):
     # Nothing waits for a restart from an earlier test.
     waiting = Path("/run/mfruitos-system/restart-needed")
     waiting.unlink(missing_ok=True)
-    actions = ("set-hostname", "set-timezone", "set-time", "raspberry-pi", "power")
+    actions = ("set-hostname", "set-timezone", "set-time", "raspberry-pi", "power", "clear-packages")
     (folder / "polkit.json").write_text(json.dumps(
         {**ALLOWED, **{f"org.mfruitos.system1.{action}": "yes" for action in actions}}))
     # The container's root file system has no boot partition; raspi-config
@@ -2770,6 +2771,101 @@ def test_settings_about_page(session, status, system_service):
     finally:
         stop(process)
         log.close()
+
+
+def test_settings_storage_page(session, status, system_service):
+    """The Storage page with the keyboard: what uses the space in the image,
+    counted by the person; the packages apt has downloaded, which the real
+    mfruitos-system clears with the real apt-get; and the person's Bin, which
+    asks first. Nothing else goes."""
+    entry, runtime, display = session
+    log_path = OUT / "settings-storage.log"
+    log = open(log_path, "w")
+    archives = Path("/var/cache/apt/archives")
+    archives.mkdir(parents=True, exist_ok=True)
+    package = archives / "mfruit-session-test_1.0_all.deb"
+    package.write_bytes(b"x" * 3_000_000)
+    bin_folder, letter = Path(entry.pw_dir) / ".local/share/Trash", Path(entry.pw_dir) / "letter"
+    was_there = bin_folder.exists()
+
+    def as_theirs(path, data=None):
+        """A folder of the person's, or a file with the data."""
+        for folder in reversed([path, *path.parents] if data is None else [*path.parents]):
+            if not folder.exists():
+                folder.mkdir()
+                os.chown(folder, entry.pw_uid, entry.pw_gid)
+        if data is not None:
+            path.write_bytes(data)
+            os.chown(path, entry.pw_uid, entry.pw_gid)
+
+    as_theirs(bin_folder / "files" / "film", b"x" * 5_000_000)
+    as_theirs(bin_folder / "info" / "film.trashinfo", b"[Trash Info]\nPath=film\nDeletionDate=2026-12-30T10:00:00\n")
+    as_theirs(letter, b"keep")
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def counted(part, times=1):
+        """The size of a part, once it was counted so often."""
+        pattern = rf"mfruit\.settings: storage: {part} (.*?) after \d+ ms"
+        assert wait_for(lambda: len(re.findall(pattern, text())) >= times, 60), (part, text()[-4000:])
+        return re.findall(pattern, text())[times - 1]
+
+    process = as_user(entry, runtime, ["mfruit-settings", "storage"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime),
+                       **status.environment()}, log)
+    try:
+        assert wait_for(lambda: "mfruit.settings: showing storage" in text(), 15), text()[-4000:]
+        assert re.fullmatch(r"\d+ MB", counted("packages")) and counted("bin") == "5 MB"
+        # The apps of the desktop are here: hundreds of MB at the least.
+        apps = counted("apps")
+        assert re.fullmatch(r"\d{3} MB|\d+\.\d GB", apps), apps
+        print("; ".join(re.findall(r"storage: (\w+ .* after \d+ ms)", text())))
+        counted("files")
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-storage.png")
+
+        # The keyboard starts on Apps; two rows on are the packages, and
+        # their button.
+        for _ in range(3):
+            press(session, "-k", "Tab")
+        press(session, "-k", "Return")
+        assert wait_for(lambda: "mfruit.settings: system: cleared the downloaded packages" in text(), 30), \
+            text()[-4000:]
+        assert not package.exists() and archives.is_dir()
+        assert counted("packages", 2) == "0 KB"
+
+        # The Bin, and its button: it asks. Its buttons are Cancel and Empty.
+        counted("files", 2)
+        time.sleep(1)
+        press(session, "-k", "Tab")
+        press(session, "-k", "Tab")
+        time.sleep(0.5)
+        press(session, "-k", "Return")
+        time.sleep(1)
+        press(session, "-k", "Tab")
+        press(session, "-k", "Tab")
+        time.sleep(0.5)
+        grim(runtime, display, OUT / "settings-storage-bin.png")
+        assert (bin_folder / "files" / "film").exists()
+        press(session, "-k", "Return")
+        assert wait_for(lambda: "mfruit.settings: storage: emptied the Bin" in text(), 15), text()[-4000:]
+        assert not list((bin_folder / "files").iterdir()) and not list((bin_folder / "info").iterdir())
+        assert letter.read_bytes() == b"keep"
+        assert counted("bin", 3) == "0 KB"
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-storage-emptied.png")
+
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+    finally:
+        stop(process)
+        log.close()
+        package.unlink(missing_ok=True)
+        letter.unlink(missing_ok=True)
+        if not was_there:
+            shutil.rmtree(bin_folder, ignore_errors=True)
 
 
 def test_settings_datetime_page(session, shell, status, system_service):

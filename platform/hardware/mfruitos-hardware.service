@@ -1,0 +1,19 @@
+# mfruitos-hardware: org.mfruitos.Hardware1 on the session bus, for the board
+# and the USB serial devices, and the notification when one is plugged in. It
+# has to run before that, so the desktop session starts it; a call from
+# somewhere else starts it too (org.mfruitos.Hardware1.service). It stops with
+# the session.
+[Unit]
+Description=mFruit OS hardware service (the board and USB serial devices)
+Documentation=file:///usr/share/doc/mfruitos-hardware/README.md
+PartOf=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=org.mfruitos.Hardware1
+ExecStart=/usr/libexec/mfruitos-hardware
+Restart=on-failure
+Slice=session.slice
+
+[Install]
+WantedBy=mfruitos-session.target

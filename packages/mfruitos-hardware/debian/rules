@@ -1,0 +1,15 @@
+#!/usr/bin/make -f
+
+# hardware/ is platform/hardware, dbus/ platform/dbus, the D-Bus interface
+# files, which the build compiles into the program, and facts/ hardware/ of
+# the repository, what is known about boards. dh_auto_test runs the unit
+# tests (ctest).
+%:
+	dh $@ --buildsystem=cmake --sourcedirectory=hardware
+
+override_dh_auto_configure:
+	dh_auto_configure -- -DFACTS_DIR=$(CURDIR)/facts
+
+# The unit names README.md as its documentation: it stays as it is.
+override_dh_compress:
+	dh_compress -XREADME.md

@@ -17,7 +17,7 @@ mkdir -p /tmp/debs
 # PCManFM, PipeWire, UPower, Xwayland.
 for package in mfruitos-theme mfruitos-desktop-theme mfruitos-shell mfruitos-session \
 	mfruitos-greeter mfruitos-desktop mfruitos-core mfruitos-system mfruitos-settings \
-	mfruitos-store; do
+	mfruitos-store mfruitos-hardware; do
 	cp /src/build/out/"$package"/*.deb /tmp/debs/
 done
 chmod -R a+rX /tmp/debs
@@ -49,4 +49,5 @@ dpkg-query -W -f '${Package} ${Version}\n' labwc cage greetd qml-qt6 \
 
 cd /src
 MFRUITOS_SESSION_TEST=1 MFRUITOS_TEST_OUT=/out python3 -m pytest -q -rs -p no:cacheprovider \
-	tests/test_session_dpkg.py tests/test_greeter.py tests/test_system_dpkg.py
+	tests/test_session_dpkg.py tests/test_greeter.py tests/test_hardware_dpkg.py \
+	tests/test_system_dpkg.py

@@ -1,0 +1,17 @@
+mfruitos-hardware (0.1) trixie; urgency=medium
+
+  * First release: org.mfruitos.Hardware1 on the session bus, a C program on
+    GLib and libgudev that the desktop session starts and that runs as the
+    person logged in.
+  * A USB serial device that is plugged in, such as an ESP32, shows a
+    notification with its port. One that was there at login, or that is back
+    within three seconds because it restarted, does not.
+  * org.mfruitos.Hardware1.Serial: Devices, the USB serial devices there are,
+    with DeviceAdded and DeviceRemoved.
+  * org.mfruitos.Hardware1.Board: the board's Model, Profile and Memory;
+    GetHeader, the pins of its 40-pin header; GetInterfaces, whether I2C, SPI,
+    the serial port and camera detection are on.
+  * The profile of the Raspberry Pi 4 Model B and 400, in
+    /usr/share/mfruitos/hardware/.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 02:00:00 +1100

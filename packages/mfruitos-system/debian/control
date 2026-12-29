@@ -40,6 +40,10 @@ Description: mFruit OS system service: settings that need an administrator
  computer that has been quiet for a couple of minutes. It runs without any
  rights.
  .
+ Its third, mfruitos-screens, sets up a screen on HDMI again that came back
+ without saying what it is, as a slow monitor does: it asks until the screen
+ answers, and ends.
+ .
  Changes are up to polkit: an administrator at the screen may make them;
  anyone else is asked for an administrator's password. D-Bus starts the
  service, as root, on the first call. Its interfaces are described in

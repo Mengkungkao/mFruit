@@ -185,6 +185,42 @@ one ping to the router every 30 seconds.
 Networks with only IPv6 are left out. The tests give it other files with
 `MFRUITOS_WIFI_ROUTES` and `MFRUITOS_WIFI_DEVICES`, and `--interval=SECONDS`.
 
+## Setting up a screen that came back
+
+`mfruitos-screens` is a program of its own too. The kernel asks a screen on
+HDMI what it is (its EDID) once, when the hot-plug line comes up. A monitor may
+take a second or two longer, and then nobody asks again: it has no sound, no
+name and no resolutions of its own, and the desktop does not set it up again.
+The owner's monitor stayed black or silent like that until the Raspberry Pi was
+restarted.
+
+- While a connected HDMI screen has said nothing (`status` is `connected` and
+  `edid` empty in `/sys/class/drm/card*-HDMI-A-*/`), it has the kernel ask
+  again, after 2, 2, 4, 8, 16 and then 30 seconds.
+- Once the screen answers, it has the kernel say that the screen went and, a
+  second later, that it came back. The desktop then sets it up from nothing, as
+  when the cable is pulled out and in, and the shell looks after its sound.
+- After ten times without an answer (three minutes) it leaves the screen as it
+  is. On a port that is still forced on it goes on, once a minute, because the
+  kernel says nothing there when a screen comes back.
+- A port forced on in `cmdline.txt` (`video=HDMI-A-1:...D`) has a picture as
+  the computer starts, for a monitor that sleeps until it gets one. But it
+  counts as a screen with nothing plugged in, so a monitor on the other port
+  would only be the second, and the desktop hears nothing when its own screen
+  goes. So once any screen has said what it is, the program lets go of it:
+  from then on, until the next start, a port is on while something is plugged
+  in. `/run/mfruitos-screens/let-go` says that it did.
+- It ends as soon as every screen is all right. udev starts it when a screen
+  comes or goes, and systemd once as the computer starts.
+- Only root may write to that file, so it runs as root, in systemd's sandbox,
+  without any capability, and off the network.
+- `journalctl -u mfruitos-screens` says what it did.
+  `sudo systemctl mask mfruitos-screens` turns it off.
+
+The tests give it other files with `MFRUITOS_SCREENS_DRM` and
+`MFRUITOS_SCREENS_CMDLINE`, another place to write down that it let go with
+`MFRUITOS_SCREENS_LET_GO`, and shorter waits with `--pace=PART`.
+
 ## Code
 
 A C program on GLib and GIO, as mFruit OS's services are (the owner's
@@ -205,6 +241,8 @@ run time, and polkit, raspi-config, timedated and logind on the system bus.
 | `src/service.c` | D-Bus: the interfaces compiled in, the handlers, the signals, the worker threads |
 | `src/keepalive.c` | The other program (`/usr/libexec/mfruitos-wifi-keepalive`), plain C: every 30 seconds, a ping to each router on Wi-Fi |
 | `src/wifi.c` | Which routers are on Wi-Fi, and the ping |
+| `src/screens_main.c` | The third program (`/usr/libexec/mfruitos-screens`), plain C: a screen that came back without a word, set up again |
+| `src/screens.c` | When it asks and what it tells the kernel, and the kernel's files |
 | `src/system.gresource.xml` | The interface files the build compiles in |
 | `tests/test-*.c` | Unit tests (GLib's test framework), run by `ctest` |
 | `tests/raspi-config.sh` | The stand-in for raspi-config that the tests use |
@@ -212,6 +250,7 @@ run time, and polkit, raspi-config, timedated and logind on the system bus.
 | `org.mfruitos.System1.conf` | The system bus's policy (`/usr/share/dbus-1/system.d/`) |
 | `mfruitos-system.service` | The systemd unit: `Type=dbus`, `RuntimeDirectory=mfruitos-system` |
 | `mfruitos-wifi-keepalive.service` | The keep-alive's systemd unit, without any rights |
+| `mfruitos-screens.service`, `60-mfruitos-screens.rules` | The third program's systemd unit, and udev's rule that starts it |
 | `org.mfruitos.system1.policy`, `org.mfruitos.system1.rules` | polkit's actions and rule |
 | `org.mfruitos.packages.rules` | polkit's rule for PackageKit: an administrator at the screen installs, updates and removes signed packages, in mFruit Store and in Settings' Software Update, without a password |
 

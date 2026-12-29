@@ -1,0 +1,3 @@
+# A screen came or went: mfruitos-screens looks whether every one that is
+# connected says what it is.
+ACTION=="change", SUBSYSTEM=="drm", ENV{HOTPLUG}=="1", RUN+="/usr/bin/systemctl --no-block start mfruitos-screens.service"

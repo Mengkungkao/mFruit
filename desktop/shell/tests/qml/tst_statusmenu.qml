@@ -109,13 +109,13 @@ Item {
             inputs.append({ device: "usb", name: "USB Mic", detail: "USB", current: false });
             wait(0);
             verify(item("inputHeader").visible);
-            verify(card.height > height);
+            // The card is laid out with the next picture, not at once.
+            tryVerify(() => card.height > height);
             click("input-USB Mic");
             compare(input.signalArguments[0][0], "usb");
             // On a small screen the card ends above its edge, and scrolls.
             panel.height = 300;
-            wait(0);
-            verify(card.y + card.height <= 300 - 8, card.y + card.height);
+            tryVerify(() => card.y + card.height <= 300 - 8);
             item("input-USB Mic").forceActiveFocus();
             tryVerify(() => item("input-USB Mic").mapToItem(panel, 0, 0).y < 300 - 8 - 44);
             panel.height = root.height;
@@ -137,6 +137,10 @@ Item {
         }
 
         function init() {
+            // What a test that failed left.
+            inputs.clear();
+            panel.height = root.height;
+            panel.muted = false;
             panel.screenWidth = root.width;
             panel.kind = "wifi";
             panel.anchor = Qt.rect(1000, 0, 30, 32);

@@ -59,6 +59,7 @@ set(settings_sources
     src/softwareupdates.h src/softwareupdates.cpp
     src/computerlogic.h src/computerlogic.cpp
     src/computerinfo.h src/computerinfo.cpp
+    src/storagelogic.h src/storagelogic.cpp
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
     "${common_dir}/wallclock.h" "${common_dir}/wallclock.cpp"
@@ -254,6 +255,11 @@ if(BUILD_TESTING)
     target_include_directories(tst_updates PRIVATE tests "${common_dir}/tests")
     target_link_libraries(tst_updates PRIVATE mfruitsettings Qt6::DBus Qt6::Test)
     add_test(NAME updates COMMAND tst_updates)
+    # What the Storage page counts, and the Bin emptied, in the test's own
+    # folders.
+    qt_add_executable(tst_storagelogic tests/tst_storagelogic.cpp)
+    target_link_libraries(tst_storagelogic PRIVATE mfruitsettings Qt6::Test)
+    add_test(NAME storagelogic COMMAND tst_storagelogic)
     # What the About page says, of a computer whose files are the test's own.
     qt_add_executable(tst_computer tests/tst_computer.cpp tests/mockcomputer.h)
     target_include_directories(tst_computer PRIVATE tests)

@@ -99,21 +99,27 @@ Item {
             asynchronous: true
         }
 
-        // Until a picture that is a squircle is there: a plain tile, which is
-        // cheap to draw.
-        Rectangle {
-            objectName: "waits"
-
-            anchors.fill: parent
-            visible: root.shaped && root.awaitsPicture
-            radius: root.size * Theme.radius.iconRatio
-            color: Theme.color.tertiaryFill
-        }
-
+        // Under the picture. One that is a squircle itself needs nothing.
         Loader {
             anchors.fill: parent
-            active: !root.comesShaped
-            sourceComponent: Squircle {
+            sourceComponent: !root.comesShaped ? tile : root.awaitsPicture ? waits : null
+        }
+
+        // Until such a picture is there: a plain tile, which is cheap to draw.
+        Component {
+            id: waits
+
+            Rectangle {
+                objectName: "waits"
+                radius: root.size * Theme.radius.iconRatio
+                color: Theme.color.tertiaryFill
+            }
+        }
+
+        Component {
+            id: tile
+
+            Squircle {
                 id: shape
                 objectName: "squircle"
 
@@ -144,25 +150,36 @@ Item {
             }
         }
 
+        // On top, never both: a picture's edge, or a glyph.
+        Loader {
+            // The edge is half a pixel in, the glyph in the middle on whole
+            // pixels, as centerIn would have it.
+            x: root.showsPicture ? 0.5 : Math.ceil(root.size / 2) - Math.ceil(width / 2)
+            y: root.showsPicture ? 0.5 : Math.ceil(root.size / 2) - Math.ceil(height / 2)
+            sourceComponent: !root.showsPicture ? (root.glyph !== "" ? glyphMark : null)
+                                                : (root.shaped ? null : edge)
+        }
+
         // A hairline round an app's picture, inside its edge: a light
         // picture keeps its outline on a light background, a dark one on a
         // dark background.
-        Loader {
-            anchors.fill: parent
-            anchors.margins: 0.5
-            active: root.showsPicture && !root.shaped
-            sourceComponent: Squircle {
+        Component {
+            id: edge
+
+            Squircle {
                 objectName: "edge"
+                width: root.size - 1
+                height: root.size - 1
                 borderColor: Theme.dark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.12)
                 borderWidth: 1
             }
         }
 
         // Glyphs are white on the hues, in light and in dark.
-        Loader {
-            anchors.centerIn: parent
-            active: !root.showsPicture && root.glyph !== ""
-            sourceComponent: Glyph {
+        Component {
+            id: glyphMark
+
+            Glyph {
                 name: root.glyph
                 size: Math.round(root.size * 0.55)
                 color: "#ffffff"

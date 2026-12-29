@@ -28,6 +28,8 @@ mfruitos-store (0.6) trixie; urgency=medium
   * The Updates page says how many updates there are once it has looked for
     them. What the archives have in an older version, or would remove, was
     counted as an update for a moment.
+  * Cancel, pressed just as an attempt ended that had found something else
+    installing packages, was lost: the app was installed later all the same.
   * mFruit Store's icon is before the title of Discover.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 00:36:16 +1100

@@ -281,6 +281,26 @@ private Q_SLOTS:
         QCOMPARE(package->problem(), QString());
     }
 
+    // Just as an attempt ends that found the lock taken: PackageKit has nothing
+    // to cancel any more, and it would ask again.
+    void cancelledAsAnAttemptEnds()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_kit->hold(u"InstallPackages"_s);
+        package->install();
+        QTRY_VERIFY(m_kit->holding());
+        m_kit->step(waitingForLock, 101, true);
+        QTRY_COMPARE(package->activity(), SoftwarePackage::Waiting);
+        m_kit->finish(26, lockHeld);
+        package->cancel();
+        QTRY_VERIFY_WITH_TIMEOUT(!package->busy(), 1000);
+        // Nothing is installed later.
+        QTest::qWait(3 * PackageKitTransaction::retryMs);
+        QCOMPARE(m_kit->installed(u"vlc"_s), QString());
+        QCOMPARE(package->problem(), QString());
+    }
+
     void cancelledWhileItDownloads()
     {
         const auto package = vlc();

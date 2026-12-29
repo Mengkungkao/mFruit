@@ -64,7 +64,7 @@ Item {
             tryVerify(() => icon.showsPicture);
             const picture = findChild(icon, "picture");
             verify(picture.visible);
-            verify(!findChild(icon, "waits").visible);
+            verify(findChild(icon, "waits") === null);
             verify(findChild(icon, "squircle") === null && findChild(icon, "edge") === null);
             verify(picture.source.toString().endsWith("?shape=light"));
             Theme.colorScheme = Qt.ColorScheme.Dark;

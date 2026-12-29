@@ -58,6 +58,9 @@ def test_it_brings_the_desktop_its_services_and_apps():
         "mfruitos-settings": ">= 0.14",
         "mfruitos-core": ">= 0.1",
         "mfruitos-system": ">= 0.5",
+        # The notification for a board that is plugged in, and what the
+        # hardware apps read.
+        "mfruitos-hardware": ">= 0.1",
         # What Settings and the system service only recommend: Bluetooth,
         # Wi-Fi, Software Update, pictures for the wallpaper, and vcgencmd
         # for About.

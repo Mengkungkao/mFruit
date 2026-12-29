@@ -1,0 +1,8 @@
+# D-Bus starts mfruitos-hardware on the first call to org.mfruitos.Hardware1
+# on the session bus, if the desktop session has not started it yet: through
+# systemd (mfruitos-hardware.service) where a systemd user manager runs the
+# bus, directly otherwise.
+[D-BUS Service]
+Name=org.mfruitos.Hardware1
+Exec=/usr/libexec/mfruitos-hardware
+SystemdService=mfruitos-hardware.service

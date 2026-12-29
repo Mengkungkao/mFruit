@@ -3,7 +3,7 @@
 # links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
 # Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-settings VERSION 0.16 LANGUAGES C CXX)
+project(mfruitos-settings VERSION 0.19 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 # The sound server's client library, for the Sound page.
@@ -49,7 +49,6 @@ set(settings_sources
     src/rfkill.h src/rfkill.cpp
     src/bluetoothagent.h src/bluetoothagent.cpp
     src/bluetooth.h src/bluetooth.cpp
-    src/soundlogic.h src/soundlogic.cpp
     src/sound.h src/sound.cpp
     src/displaylogic.h src/displaylogic.cpp
     src/displaysettings.h src/displaysettings.cpp
@@ -63,6 +62,8 @@ set(settings_sources
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
     "${common_dir}/wallclock.h" "${common_dir}/wallclock.cpp"
     "${common_dir}/searchtext.h" "${common_dir}/searchtext.cpp"
+    "${common_dir}/soundlogic.h" "${common_dir}/soundlogic.cpp"
+    "${common_dir}/soundserver.h" "${common_dir}/soundserver.cpp"
     "${common_dir}/onewindow.h" "${common_dir}/onewindow.cpp"
     "${common_dir}/packagelogic.h" "${common_dir}/packagelogic.cpp"
     "${common_dir}/packagekit.h" "${common_dir}/packagekit.cpp"
@@ -73,6 +74,7 @@ set(settings_qml
     qml/Main.qml
     qml/SettingsView.qml
     qml/RootPage.qml
+    qml/SidebarRow.qml
     qml/DetailPage.qml
     qml/AboutPage.qml
     qml/WifiPage.qml
@@ -167,7 +169,7 @@ option(BUILD_TESTING "Build the tests" ON)
 if(BUILD_TESTING)
     find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
     enable_testing()
-    # What the tests share with mFruit Store's.
+    # What the tests share with the shell's and mFruit Store's.
     include_directories("${common_dir}/tests")
     # The catalog, search and the navigator, in C++.
     qt_add_executable(tst_settings tests/tst_settings.cpp)
@@ -208,7 +210,8 @@ if(BUILD_TESTING)
     target_link_libraries(tst_soundlogic PRIVATE mfruitsettings Qt6::Test)
     add_test(NAME soundlogic COMMAND tst_soundlogic)
     # The sound against a PulseAudio of the test's own; skipped without it.
-    qt_add_executable(tst_sound tests/tst_sound.cpp tests/mocksound.h tests/mocksound.cpp)
+    set(mock_sound "${common_dir}/tests/mocksound.h" "${common_dir}/tests/mocksound.cpp")
+    qt_add_executable(tst_sound tests/tst_sound.cpp ${mock_sound})
     target_include_directories(tst_sound PRIVATE tests)
     target_link_libraries(tst_sound PRIVATE mfruitsettings Qt6::Test)
     add_test(NAME sound COMMAND tst_sound)
@@ -306,7 +309,7 @@ if(MFRUITOS_QML_IMPORT_PATH)
     if(BUILD_TESTING)
         find_package(Qt6 6.8 REQUIRED COMPONENTS QuickTest)
         qt_add_executable(tst_qml tests/tst_qml.cpp tests/mockbus.h tests/mockbus.cpp
-            tests/mockbluez.h tests/mockbluez.cpp tests/mocksound.h tests/mocksound.cpp
+            tests/mockbluez.h tests/mockbluez.cpp ${mock_sound}
             tests/mockscreens.h tests/mockscreens.cpp tests/mocklook.h tests/mocklook.cpp
             tests/mockcomputer.h ${mock_packagekit})
         target_include_directories(tst_qml PRIVATE tests "${common_dir}/tests")

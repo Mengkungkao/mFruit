@@ -1,6 +1,7 @@
 // A page of Settings opened from the list: its icon, name and what it is
-// for on a card, and under it the page's own settings (content). Sheets and
-// alerts go in overlay, over the whole page with its bar.
+// for on a line, and under it the page's own settings (content). Sheets and
+// alerts go in overlay, over the whole window. Beside the list, in a wide
+// window, the page has no bar, as there is nothing to go back to.
 //
 //     DetailPage {
 //         GroupedList { objectName: "item-wifi"; ListRow { text: "Wi-Fi"; accessory: ListRow.Toggle } }
@@ -25,9 +26,14 @@ StackPage {
     property string itemId: ""
     readonly property var info: catalog.page(pageId)
     readonly property alias flickable: flick
-    // The page's settings, under its card.
+    // Beside the list, not over it.
+    property bool beside: false
+    // What sheets and alerts go over: the view gives its own layer, so that
+    // they cover the list beside the page too.
+    property Item overlayHost: page
+    // The page's settings, under its heading.
     default property alias content: content.data
-    // Over the whole page: its sheets and alerts.
+    // Over everything: its sheets and alerts.
     property alias overlay: overlayLayer.data
     // The computer's settings, on a page where some wait for a restart.
     property SystemSettings restartSystem: null
@@ -132,9 +138,10 @@ StackPage {
 
         width: parent.width
         z: 1
+        visible: !page.beside
         title: page.info.title ?? ""
-        // The small title once the large one has scrolled under the bar.
-        titleShown: flick.contentY > header.y + header.height - Theme.space.xl
+        // The title in the bar once the heading has scrolled under it.
+        titleShown: flick.contentY > header.y + header.height - Theme.space.sm
         lineShown: flick.contentY > 0
         backTitle: page.backTitle
         onBack: page.back()
@@ -144,10 +151,10 @@ StackPage {
         id: flick
 
         anchors.fill: parent
-        anchors.topMargin: bar.height
+        anchors.topMargin: page.beside ? 0 : bar.height
         anchors.bottomMargin: restartBar.height
         contentWidth: width
-        contentHeight: content.height + Theme.space.xxl
+        contentHeight: content.y + content.height + Theme.space.xxl
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
@@ -164,46 +171,45 @@ StackPage {
 
             width: Math.min(flick.width - 2 * Theme.space.margin, 680)
             x: (flick.width - width) / 2
-            spacing: Theme.space.xl
+            y: page.beside ? Theme.space.md : 0
+            spacing: Theme.space.lg
 
-            // The page's icon, name and summary, on a card.
-            Rectangle {
+            // The page's icon, name and summary.
+            Item {
                 id: header
 
                 width: parent.width
-                height: headerColumn.height + 2 * Theme.space.xl
-                radius: Theme.radius.card
-                color: Theme.color.secondaryGroupedBackground
+                height: Math.max(icon.height, names.height)
 
+                AppIcon {
+                    id: icon
+
+                    x: Theme.space.xxs
+                    anchors.verticalCenter: parent.verticalCenter
+                    size: 40
+                    glyph: page.info.glyph ?? ""
+                    color: Theme.color[page.info.tint ?? "gray"]
+                    enabled: false
+                }
                 Column {
-                    id: headerColumn
+                    id: names
 
-                    y: Theme.space.xl
-                    x: Theme.space.lg
-                    width: parent.width - 2 * Theme.space.lg
-                    spacing: Theme.space.sm
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: icon.x + icon.width + Theme.space.sm
+                    width: parent.width - x
 
-                    AppIcon {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        size: 64
-                        glyph: page.info.glyph ?? ""
-                        color: Theme.color[page.info.tint ?? "gray"]
-                        enabled: false
-                    }
                     Label {
                         objectName: "pageTitle"
 
                         width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        textStyle: Theme.type.title2
+                        textStyle: Theme.type.title3
                         wrapMode: Text.Wrap
                         text: page.info.title ?? ""
                         Accessible.role: Accessible.Heading
                     }
                     Label {
                         width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        textStyle: Theme.type.callout
+                        textStyle: Theme.type.subheadline
                         color: Theme.color.secondaryLabel
                         wrapMode: Text.Wrap
                         text: page.info.summary ?? ""
@@ -252,6 +258,7 @@ StackPage {
 
     BackSwipe {
         target: page
+        visible: !page.beside
         onBack: page.back()
     }
 
@@ -266,18 +273,21 @@ StackPage {
         onAsked: restartAlert.open()
     }
 
-    // Sheets and alerts, over everything else on the page.
+    // Sheets and alerts, over everything else. They go with the page.
     Item {
         id: overlayLayer
 
+        parent: page.overlayHost
         anchors.fill: parent
         z: 3
+        visible: !page.gone
     }
 
     Alert {
         id: restartAlert
         objectName: "restartAlert"
 
+        parent: page.overlayHost
         z: 4
         title: "Restart now?"
         message: "Apps that are open are closed. Save your work in them first."

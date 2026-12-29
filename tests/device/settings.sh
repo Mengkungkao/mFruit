@@ -10,9 +10,11 @@
 # type it when asked. Otherwise mfruitos-settings must be installed already.
 #
 # The test starts Settings on the Pi's screen with its debug messages on,
-# asks the owner to search, open pages and go back with the keyboard, the
-# mouse and, on a touch screen, a swipe, and reads what the app did from
-# the journal. The owner answers whether it looked right.
+# asks the owner to search and open pages with the keyboard and the mouse, to
+# make the window narrow and wide and, on a touch screen, to swipe back, and
+# reads what the app did, and how long each page took to show, from the
+# journal. The owner answers whether it looked right. The screen must be wide
+# enough for the list and a page side by side, as one of 1920 by 1080 is.
 #
 # The session is saved in build/out/device/.
 set -eu
@@ -114,7 +116,8 @@ else
 	app_log | tail -n 20 | tee -a "$log"
 	exit 1
 fi
-ask "Is the Settings window open, with a list of pages in groups and a search field?" "the list shows"
+ask "Is the Settings window open, with the list of pages and a search field on the left, and Appearance beside it?" \
+	"the list and a page show side by side"
 expect "window: " "it chose a size for the screen"
 ask "Is it a window in the middle of the screen, with the dock in sight under it? (On a small screen it fills it.)" \
 	"Settings opens as a window"
@@ -133,18 +136,28 @@ if [ "$open" = 1 ]; then
 else
 	say "FAIL: $open Settings are running"
 fi
-wait_for_owner "On the Pi, press Escape: Settings goes back to its list."
 
-wait_for_owner "On the Pi, with the keyboard: type i2c, press Return, then press Escape."
+wait_for_owner "On the Pi, with the keyboard: press Ctrl+F, type i2c and press Return."
 expect 'search "i2c": 1 found: raspberry-pi/i2c' "search finds I2C as it is typed"
 expect "showing raspberry-pi at i2c" "Return opens the Raspberry Pi page at I2C"
-expect "showing the list" "Escape goes back to the list"
-ask "Did the Raspberry Pi page slide in from the right, with I2C picked out, and slide out again?" \
-	"pages slide in and out"
+ask "Did the Raspberry Pi page show beside the list, with I2C picked out?" "search opens a page at a setting"
 
-wait_for_owner "On the Pi, with the mouse: click Bluetooth, then the < Settings button at the top left."
-expect "showing bluetooth" "a click opens a page"
-ask "Did Bluetooth's page open, and the back button take you back to the list?" "the back button works"
+wait_for_owner "On the Pi: clear the search field (its x), then click every page in the list, one after another."
+for page in wifi bluetooth sound display appearance datetime raspberry-pi software-update about; do
+	expect "showing $page" "a click shows $page"
+done
+ask "Did each page show at once in the place of the one before, smoothly, its row marked in the list?" \
+	"one click from page to page"
+say "== How long the pages took to show"
+app_log | grep -oE "showed [a-z-]+ after [0-9]+ ms" | tee -a "$log"
+
+wait_for_owner "Click Sound. Then drag the window's right edge to the left until it is narrow."
+ask "Is it one column now, still with Sound's page, and < Settings at its top left?" "narrow, the page stays"
+wait_for_owner "Click < Settings, then click About."
+expect "showing the list" "the back button goes to the list"
+ask "Did Sound slide out to the right, and About slide in from there?" "narrow, pages slide in and out"
+wait_for_owner "Drag the right edge back to make the window wide."
+ask "Is the list on the left again, with About beside it?" "wide again, the page stays"
 
 wait_for_owner "Type something that is not a setting, such as xyzzy, look at the window, then clear the field."
 expect 'search "xyzzy": 0 found' "search finds nothing for nonsense"
@@ -154,8 +167,8 @@ printf 'Does the Pi have a touch screen? [y/N] '
 read -r touch </dev/tty
 case $touch in
 y | Y | yes)
-	wait_for_owner "Tap About, then swipe from the window's left edge to the right."
-	expect "showing about" "a tap opens a page"
+	wait_for_owner "Make the window narrow, go to the list, tap Display, then swipe from the window's left edge to the right."
+	expect "showing display" "a tap opens a page"
 	ask "Did the page follow your finger and go back to the list?" "a swipe from the edge goes back"
 	;;
 *) say "SKIP: no touch screen, so no swipe" ;;

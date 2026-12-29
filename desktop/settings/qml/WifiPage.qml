@@ -88,6 +88,7 @@ DetailPage {
         if (system.busy.includes("wifiCountry"))
             return;
         countrySearch.clear();
+        countrySheet.used = true;
         countryView.positionViewAtIndex(Math.max(0, countryView.indexOf(page.country)), ListView.Center);
         countrySheet.open();
         countrySearch.forceActiveFocus();
@@ -565,6 +566,10 @@ DetailPage {
             id: countrySheet
             objectName: "countrySheet"
 
+            // Opened once: its rows are not made with the page, which would
+            // take longer to show.
+            property bool used: false
+
             function choose(code) {
                 close();
                 page.giveBackFocus();
@@ -608,7 +613,7 @@ DetailPage {
                 width: parent.width
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                model: countries.matching(countrySearch.text)
+                model: countrySheet.used ? countries.matching(countrySearch.text) : []
                 keyNavigationEnabled: true
                 Keys.onUpPressed: event => {
                     if (currentIndex <= 0)

@@ -1234,6 +1234,56 @@ def test_control_centre_turns_wifi_and_bluetooth_off_and_on(session, status, she
     close_control_centre(session, log_path, start)
 
 
+def test_control_centre_chooses_output_and_microphone(session, status, shell, app):
+    """The outputs and the microphones of the session's PulseAudio open under
+    Control Centre's tiles, with the keyboard, and the one chosen is used.
+    Escape closes the list first."""
+    entry, runtime, display = session
+    _, log_path = shell
+    volume = re.search(r"\d+%", pactl(entry, runtime, "get-sink-volume", "null").stdout).group()
+    muted = "yes" in pactl(entry, runtime, "get-sink-mute", "null").stdout
+    modules = [pactl(entry, runtime, "load-module", "module-null-sink", "sink_name=jbl",
+                     "sink_properties=\"device.description='JBL Flip 5' device.api=bluez\"").stdout.strip(),
+               pactl(entry, runtime, "load-module", "module-null-source", "source_name=desk",
+                     "description='Desk Mic'").stdout.strip(),
+               pactl(entry, runtime, "load-module", "module-null-source", "source_name=usb",
+                     "description='USB Mic'").stdout.strip()]
+    assert all(modules), modules
+    pactl(entry, runtime, "set-default-sink", "null")
+    pactl(entry, runtime, "set-default-source", "desk")
+    try:
+        start, _ = open_control_centre(session, log_path)
+        # Wi-Fi, Bluetooth, Dark Mode, Do Not Disturb, the volume, the output.
+        press(session, *["-k", "Tab"] * 5, "-k", "space")
+        time.sleep(1)
+        width, _, rows = grim(runtime, display, OUT / "control-centre-output.png")
+        # The microphone, then the first output of the list.
+        press(session, "-k", "Tab", "-k", "Tab", "-k", "space")
+        wait_in_log(log_path, start, "sound: choosing output jbl")
+        assert wait_for(lambda: pactl(entry, runtime, "get-default-sink").stdout.strip() == "jbl", 5)
+        wait_in_log(log_path, start, "sound: output JBL Flip 5")
+        # Back to the microphone: its list, and the second one there.
+        press(session, "-M", "shift", "-k", "Tab", "-m", "shift")
+        press(session, "-k", "space")
+        time.sleep(1)
+        press(session, "-k", "Tab", "-k", "Tab", "-k", "space")
+        wait_in_log(log_path, start, "sound: choosing input usb")
+        assert wait_for(lambda: pactl(entry, runtime, "get-default-source").stdout.strip() == "usb", 5)
+        time.sleep(0.5)
+        grim(runtime, display, OUT / "control-centre-microphone.png")
+        # The list goes, and Control Centre stays.
+        press(session, "-k", "Escape")
+        time.sleep(0.5)
+        assert "control centre: closed" not in since(log_path, start)
+        close_control_centre(session, log_path, start)
+    finally:
+        for module in modules:
+            pactl(entry, runtime, "unload-module", module)
+        pactl(entry, runtime, "set-default-sink", "null")
+        pactl(entry, runtime, "set-sink-volume", "null", volume)
+        pactl(entry, runtime, "set-sink-mute", "null", "1" if muted else "0")
+
+
 def test_control_centre_unblocks_bluetooth_first(session, status, shell, app):
     """Bluetooth off and blocked by rfkill, as Raspberry Pi OS can leave it:
     BlueZ cannot turn the adapter on until the block is lifted. Control
@@ -1262,6 +1312,39 @@ def test_control_centre_unblocks_bluetooth_first(session, status, shell, app):
     finally:
         status.bluetooth_power("on", True)
         close_control_centre(session, log_path, start)
+
+
+def test_a_speaker_that_links_without_its_sound_gets_it(status, shell):
+    """A paired Bluetooth speaker that makes the link itself, and leaves the
+    sound to the computer, has no output to choose. The shell asks BlueZ for
+    the sound; also when it goes and the link stays, as when WirePlumber is
+    started again; and not once the speaker is disconnected."""
+    _, log_path = shell
+    a2dp_sink = "0000110b-0000-1000-8000-00805f9b34fb"
+    status.speaker()
+    try:
+        mark = len(log_path.read_text(errors="replace"))
+        status.speaker_link(True)
+        time.sleep(2)
+        assert status.speaker_asked() == [], "the sound may be about to come by itself"
+        assert wait_for(lambda: status.speaker_asked() == [a2dp_sink], 10), since(log_path, mark)
+        status.speaker_sound(True)
+        wait_in_log(log_path, mark, "sound: the Bluetooth speaker's sound is connected")
+        time.sleep(12)
+        assert status.speaker_asked() == [a2dp_sink], "it plays"
+
+        status.speaker_sound(False)
+        assert wait_for(lambda: status.speaker_asked() == [a2dp_sink] * 2, 10), since(log_path, mark)
+        status.speaker_sound(True)
+
+        # Disconnected: first the sound goes, then the link.
+        status.speaker_sound(False)
+        status.speaker_link(False)
+        time.sleep(7)
+        assert status.speaker_asked() == [a2dp_sink] * 2, "it was disconnected"
+    finally:
+        status.speaker_link(False)
+        status.speaker_gone()
 
 
 def gsetting(session, key, schema="org.gnome.desktop.interface"):
@@ -1808,12 +1891,13 @@ def test_settings_files():
     assert wrong.returncode == 2 and "see mfruit-settings --list" in wrong.stderr, wrong
 
 
-def test_settings_searches_and_slides_pages_in_and_out(session, shell):
+def test_settings_searches_and_opens_pages_beside_the_list(session, shell):
     """Prompt 06's done-when for the Settings shell, in labwc: the window
-    opens with the search field ready; typing finds a setting, Return slides
-    its page in with the setting picked out, and Escape slides it out to the
-    list again. The dock shows the window as Settings', and the home screen
-    has the app."""
+    opens with the search field ready and a page beside the list; typing
+    finds a setting, and Return shows its page with the setting picked out.
+    Escape goes back to the list, where the keyboard chooses another page.
+    The dock shows the window as Settings', and the home screen has the
+    app."""
     entry, runtime, display = session
     _, shell_log = shell
     assert "Settings" in home_layouts(shell_log.read_text(errors="replace"))[-1]
@@ -1834,6 +1918,7 @@ def test_settings_searches_and_slides_pages_in_and_out(session, shell):
         # Its window, with the keyboard: the dock knows it by its app ID.
         assert wait_for(lambda: re.search(r"dock: .*org\.mfruitos\.Settings\.desktop \[running 1 window\(s\) active",
                                           since(shell_log, mark)), 30), since(shell_log, mark)[-4000:] + text()
+        wait_for_line("mfruit.settings: showing appearance")
         time.sleep(1)
         width, height, rows = grim(runtime, display, OUT / "settings-list.png")
         reserved = zones(shell_log)
@@ -1842,19 +1927,34 @@ def test_settings_searches_and_slides_pages_in_and_out(session, shell):
         wait_for_line('mfruit.settings: search "i2c": 1 found: raspberry-pi/i2c')
         time.sleep(0.5)
         _, _, rows = grim(runtime, display, OUT / "settings-search.png")
-        # One result, with the Raspberry Pi page's small red icon.
-        found = count(rows, RED, 24, 0, width, bar, height - dock)
+        # One result, with the Raspberry Pi page's small red icon, on the
+        # left; the page beside it is still Appearance, whose heading is not
+        # red. The window is 960 wide, its sidebar 280.
+        left, page = width // 2 - 480, width // 2 - 480 + 281
+        heading = (page, width, bar, height // 3)
+        assert count(rows, RED, 24, left, page, bar, height - dock) > 200
+        assert count(rows, RED, 24, *heading) < 20
         press(session, "-k", "Return")
         wait_for_line("mfruit.settings: showing raspberry-pi at i2c")
         time.sleep(1.5)
         _, _, rows = grim(runtime, display, OUT / "settings-page.png")
-        # The page, slid in: its large red icon at the top.
-        shown = count(rows, RED, 24, 0, width, bar, height - dock)
-        assert shown > found + 1500, (found, shown)
+        # The page, in its place: its red icon at the top.
+        assert count(rows, RED, 24, *heading) > 700, count(rows, RED, 24, *heading)
+        assert re.search(r"mfruit\.settings: showed raspberry-pi after \d+ ms", text()), text()[-4000:]
+        # Back in the list, at what was found; from the field, the pages.
         press(session, "-k", "Escape")
-        wait_for_line("mfruit.settings: showing the list")
-        time.sleep(1.5)
-        grim(runtime, display, OUT / "settings-back.png")
+        time.sleep(0.3)
+        press(session, "-M", "ctrl", "-k", "f", "-m", "ctrl")
+        press(session, "-k", "Escape")
+        for _ in range(3):
+            press(session, "-k", "Down")
+            time.sleep(0.3)
+        press(session, "-k", "Return")
+        wait_for_line("mfruit.settings: showing sound")
+        time.sleep(1)
+        _, _, rows = grim(runtime, display, OUT / "settings-another.png")
+        assert count(rows, RED, 24, *heading) < 20
+        assert "showing the list" not in text(), text()[-4000:]
         assert process.poll() is None, text()[-4000:]
         # Nothing went wrong in QML on the way.
         assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
@@ -1904,7 +2004,7 @@ def test_settings_has_one_window_at_its_own_size(session, shell, app):
         """What shows beside the window, and just inside its left edge."""
         time.sleep(1.5)
         width, height, rows = grim(runtime, display, OUT / f"settings-window-{name}.png")
-        return rows[height // 2][width // 10], rows[height // 2][width // 2 - 760 // 2 + 10]
+        return rows[height // 2][width // 10], rows[height // 2][width // 2 - 960 // 2 + 10]
 
     def is_a_window(name):
         beside, inside = sides(name)
@@ -1923,7 +2023,7 @@ def test_settings_has_one_window_at_its_own_size(session, shell, app):
     mark = len(shell_log.read_text(errors="replace"))
     process = as_user(entry, runtime, ["mfruit-settings"], environment, log)
     try:
-        wait_for_line("mfruit.settings: window: 760 × 540 on a screen of 1280 × 720")
+        wait_for_line("mfruit.settings: window: 960 × 540 on a screen of 1280 × 720")
         wait_for_windows("org.mfruitos.Settings (active)", mark)
         is_a_window("first")
 
@@ -1949,10 +2049,15 @@ def test_settings_has_one_window_at_its_own_size(session, shell, app):
         wait_for_windows("org.mfruitos.Settings (active)", mark)
         time.sleep(1.5)
         grim(runtime, display, OUT / "settings-window-from-home.png")
-        assert "showing the list" not in text(), text()[-4000:]
-        # It has the keyboard: Escape leaves the page.
+        assert text().count("showing about") == 1, text()[-4000:]
+        # It has the keyboard: Escape goes to the page's row, and Up from
+        # there to the page before it.
         press(session, "-k", "Escape")
-        wait_for_line("mfruit.settings: showing the list")
+        time.sleep(0.3)
+        press(session, "-k", "Up")
+        time.sleep(0.3)
+        press(session, "-k", "Return")
+        wait_for_line("mfruit.settings: showing software-update")
 
         # A screen too small for it, and back.
         mark = len(shell_log.read_text(errors="replace"))
@@ -1963,7 +2068,7 @@ def test_settings_has_one_window_at_its_own_size(session, shell, app):
         grim(runtime, display, OUT / "settings-window-small-screen.png")
         mark = len(shell_log.read_text(errors="replace"))
         wlr_randr(session, "--output", "HEADLESS-1", "--scale", "1")
-        wait_for_line("mfruit.settings: window: 760 × 540 on a screen of 1280 × 720", 2)
+        wait_for_line("mfruit.settings: window: 960 × 540 on a screen of 1280 × 720", 2)
         wait_for_windows("org.mfruitos.Settings (active)", mark)
         app_in_front()
         open_again()

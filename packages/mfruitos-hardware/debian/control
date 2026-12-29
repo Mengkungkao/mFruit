@@ -1,0 +1,34 @@
+Source: mfruitos-hardware
+Section: misc
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake,
+               libglib2.0-dev,
+               libgudev-1.0-dev,
+               pkgconf
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-hardware
+Architecture: any
+Depends: dbus-user-session | default-dbus-session-bus | dbus-session-bus,
+         ${misc:Depends},
+         ${shlibs:Depends}
+Recommends: mfruitos-system (>= 0.1)
+Description: mFruit OS hardware service: the board and USB serial devices
+ mfruitos-hardware serves org.mfruitos.Hardware1 on the D-Bus session bus,
+ for the mFruit OS desktop and its apps:
+ .
+  - the USB devices with a serial port, such as an ESP32 or an Arduino, as
+    they are plugged in and unplugged, with a notification that names the
+    port of a new one;
+  - the board: its name, its memory and the pins of its 40-pin header;
+  - whether I2C, SPI, the serial port and camera detection are on.
+ .
+ The desktop session starts it, and it runs as the person logged in, without
+ any other rights. What it knows about boards is in
+ /usr/share/mfruitos/hardware/. Its interfaces are described in
+ /usr/share/dbus-1/interfaces/org.mfruitos.Hardware1.Board.xml and
+ org.mfruitos.Hardware1.Serial.xml, and busctl calls them from a terminal.

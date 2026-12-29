@@ -15,6 +15,7 @@ const QString service = u"org.bluez"_s;
 const QString adapterInterface = u"org.bluez.Adapter1"_s;
 const QString deviceInterface = u"org.bluez.Device1"_s;
 const QString batteryInterface = u"org.bluez.Battery1"_s;
+const QString transportInterface = u"org.bluez.MediaTransport1"_s;
 const QString agentInterface = u"org.bluez.Agent1"_s;
 const QString managerInterface = u"org.freedesktop.DBus.ObjectManager"_s;
 const QString propertiesInterface = u"org.freedesktop.DBus.Properties"_s;
@@ -28,6 +29,17 @@ QVariant objectPath(const QString &path)
 QVariantMap battery(int percentage)
 {
     return {{u"Percentage"_s, QVariant::fromValue(uchar(percentage))}};
+}
+
+// A device's sound is an object of its own, below the device's.
+QString transportPath(const QString &device)
+{
+    return device + u"/sep1/fd0"_s;
+}
+
+QVariantMap transport(const QString &device)
+{
+    return {{u"Device"_s, objectPath(device)}, {u"State"_s, u"idle"_s}};
 }
 } // namespace
 
@@ -63,6 +75,7 @@ void MockBluez::reset()
     m_adapters.clear();
     m_devices.clear();
     m_batteries.clear();
+    m_sounds.clear();
     m_failures.clear();
     m_calls.clear();
     m_kind = u"works"_s;
@@ -153,6 +166,17 @@ void MockBluez::setBattery(const QString &path, int percentage)
         interfacesAdded(path, {{batteryInterface, battery(percentage)}});
 }
 
+void MockBluez::setSound(const QString &path, bool on)
+{
+    m_sounds.removeAll(path);
+    if (on) {
+        m_sounds << path;
+        interfacesAdded(transportPath(path), {{transportInterface, transport(path)}});
+    } else {
+        interfacesRemoved(transportPath(path), {transportInterface});
+    }
+}
+
 void MockBluez::fail(const QString &method, const QString &error, const QString &message)
 {
     if (error.isEmpty())
@@ -205,6 +229,8 @@ bool MockBluez::handleMessage(const QDBusMessage &message, const QDBusConnection
             objects[QDBusObjectPath(it.key())][deviceInterface] = it.value();
         for (auto it = m_batteries.cbegin(); it != m_batteries.cend(); ++it)
             objects[QDBusObjectPath(it.key())][batteryInterface] = battery(it.value());
+        for (const QString &device : std::as_const(m_sounds))
+            objects[QDBusObjectPath(transportPath(device))][transportInterface] = transport(device);
         m_bus.send(message.createReply(QVariant::fromValue(objects)));
         return true;
     }

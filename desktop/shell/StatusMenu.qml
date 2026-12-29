@@ -8,8 +8,8 @@
 // bar.
 //
 // The menus follow the shell's sources and ask them for changes: Wi-Fi
-// (NetworkManager), Bluetooth (BlueZ), the volume and mute (the sound
-// server). Battery only shows the charge (UPower).
+// (NetworkManager), Bluetooth (BlueZ), the volume, mute, the output and the
+// microphone (the sound server). Battery only shows the charge (UPower).
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -97,9 +97,11 @@ ShellWindow {
         bluetoothAvailable: Bluetooth.available
         bluetoothPowered: Bluetooth.powered
         bluetoothNames: Bluetooth.connectedNames
-        volumeAvailable: Volume.available
+        volumeAvailable: Volume.hasOutput
         volume: Volume.volume
         muted: Volume.muted
+        outputs: Volume.outputs
+        inputs: Volume.inputs
         hasBattery: Power.hasBattery
         batteryPercentage: Power.percentage
         batteryLow: Power.batteryLow
@@ -115,6 +117,8 @@ ShellWindow {
         }
         onVolumeMoved: volume => Volume.setVolume(volume)
         onMuteRequested: muted => Volume.setMuted(muted)
+        onOutputChosen: device => Volume.chooseOutput(device)
+        onInputChosen: device => Volume.chooseInput(device)
 
         Keys.onEscapePressed: root.close()
     }

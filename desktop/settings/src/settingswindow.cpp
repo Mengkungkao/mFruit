@@ -14,10 +14,11 @@ QSize SettingsWindow::openingSize(const QSize &screen)
     // than a page needs.
     if (screen.width() < 800 || screen.height() < 640)
         return {};
-    // A page is a column of rows: past this width their two ends are only
+    // The list and a page beside it, when there is room (SettingsView). A
+    // page is a column of rows: past this width their two ends are only
     // further apart. Three quarters of the height, in the middle, leaves the
     // dock in sight.
-    return {qBound(640, screen.width() * 3 / 5, 760), qMin(screen.height() * 3 / 4, 860)};
+    return {qBound(640, screen.width() * 3 / 4, 980), qMin(screen.height() * 3 / 4, 860)};
 }
 
 void SettingsWindow::open()

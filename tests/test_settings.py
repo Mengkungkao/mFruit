@@ -258,20 +258,22 @@ def test_bluetooth_unblocks_the_radio_as_the_shell_does():
 
 
 def test_sound_goes_through_the_sound_server():
-    # libpulse, as the shell's volume: the two show the same output's.
-    code = (SETTINGS / "src" / "sound.cpp").read_text()
-    shell = (REPO / "desktop" / "shell" / "src" / "volume.cpp").read_text()
-    for text in (code, shell):
-        assert "#include <pulse/pulseaudio.h>" in text
-        # Waits for the session's sound server and never starts one.
-        assert "PA_CONTEXT_NOFAIL | PA_CONTEXT_NOAUTOSPAWN" in text
-        assert "pa_context_subscribe" in text
+    # libpulse, in one piece of code with the shell: the two offer the same
+    # outputs and microphones, under the same names.
+    code = (COMMON / "soundserver.cpp").read_text()
+    for cmake in (CMAKE, (REPO / "desktop" / "shell" / "CMakeLists.txt").read_text()):
+        for name in ("soundserver", "soundlogic"):
+            assert f'"${{common_dir}}/{name}.cpp"' in cmake, name
+    assert "#include <pulse/pulseaudio.h>" in code
+    # Waits for the session's sound server and never starts one.
+    assert "PA_CONTEXT_NOFAIL | PA_CONTEXT_NOAUTOSPAWN" in code
+    assert "pa_context_subscribe" in code
     for call in ("set_default_sink", "set_default_source", "set_sink_volume_by_name", "set_sink_mute_by_name",
                  "set_source_volume_by_name", "set_source_mute_by_name"):
         assert f"pa_context_{call}(" in code, call
     # The tests must not reach the sound of the computer they run on: they
     # point libpulse nowhere before the application is made.
-    helper = (SETTINGS / "tests" / "mocksound.cpp").read_text()
+    helper = (COMMON / "tests" / "mocksound.cpp").read_text()
     assert 'qputenv("PULSE_SERVER", "unix:/nonexistent/mfruit-tests")' in helper
     for name in ("tst_sound.cpp", "tst_qml.cpp"):
         assert "MockSound::isolate();" in (SETTINGS / "tests" / name).read_text(), name

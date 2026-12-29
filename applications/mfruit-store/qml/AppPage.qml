@@ -1,5 +1,5 @@
 // An app's page: what it is, the buttons to install, open and update it, how
-// far that is, and removing it. SoftwarePackage does it; it goes on when the
+// far that is, and removing it. Software does it; it goes on when the
 // page is left.
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -11,25 +11,27 @@ StackPage {
     required property Store store
     // Of AppList.app(): id, name, summary, description, developer, icon...
     required property var app
-    required property SoftwarePackage software
-    readonly property bool installed: software.state === SoftwarePackage.Installed
+    required property Software software
+    readonly property bool installed: software.state === Software.Installed
     readonly property bool canUpdate: installed && software.newVersion !== ""
     readonly property bool canRemove: software.removable && !software.busy
+    // Its own script installs it: see PiApps.
+    readonly property bool fromPiApps: app.origin === "pi-apps"
     // For tests.
     readonly property alias confirmAlert: confirmAlert
     readonly property alias messageAlert: messageAlert
 
     readonly property string activityText: {
         switch (software.activity) {
-        case SoftwarePackage.Preparing:
+        case Software.Preparing:
             return "Preparing\u2026";
-        case SoftwarePackage.Waiting:
+        case Software.Waiting:
             return "Waiting for another update to finish";
-        case SoftwarePackage.Downloading:
+        case Software.Downloading:
             return "Downloading\u2026";
-        case SoftwarePackage.Installing:
+        case Software.Installing:
             return "Installing\u2026";
-        case SoftwarePackage.Removing:
+        case Software.Removing:
             return "Removing\u2026";
         default:
             return "";
@@ -190,7 +192,7 @@ StackPage {
                             objectName: "getButton"
 
                             visible: !page.software.busy && (page.canUpdate
-                                                             || page.software.state === SoftwarePackage.Available)
+                                                             || page.software.state === Software.Available)
                             text: page.canUpdate ? "Update" : "Install"
                             onClicked: page.get()
                         }
@@ -198,8 +200,8 @@ StackPage {
                             id: openButton
                             objectName: "openButton"
 
-                            visible: page.installed && page.app.desktopId !== ""
-                                     && page.software.activity !== SoftwarePackage.Removing
+                            visible: page.installed && (page.app.desktopId !== "" || page.software.opens !== "")
+                                     && page.software.activity !== Software.Removing
                             plain: page.canUpdate || page.software.busy
                             text: "Open"
                             onClicked: page.store.open(page.app.id)
@@ -207,7 +209,7 @@ StackPage {
                         Label {
                             objectName: "unavailable"
 
-                            visible: page.software.state === SoftwarePackage.Unavailable && !page.software.busy
+                            visible: page.software.state === Software.Unavailable && !page.software.busy
                             textStyle: Theme.type.subheadline
                             color: Theme.color.secondaryLabel
                             text: "Not available for this computer"
@@ -222,7 +224,7 @@ StackPage {
 
                 width: parent.width
                 visible: page.software.busy
-                footer: page.software.activity === SoftwarePackage.Waiting
+                footer: page.software.activity === Software.Waiting
                         ? "Something else is being installed or updated. This goes on by itself afterwards."
                         : "Leave this computer switched on until this is finished. You can go on using it, and close "
                           + "mFruit Store."
@@ -249,6 +251,75 @@ StackPage {
                     onClicked: page.software.cancel()
                     Keys.onReturnPressed: click()
                     Keys.onEnterPressed: click()
+                }
+            }
+
+            Label {
+                objectName: "piAppsWarning"
+
+                width: parent.width
+                visible: page.fromPiApps
+                textStyle: Theme.type.subheadline
+                color: Theme.color.secondaryLabel
+                wrapMode: Text.Wrap
+                text: "From Pi-Apps, not from Debian. A script by the people of Pi-Apps installs it. mFruit OS does not "
+                      + "check that script, and it gets full control of this computer once you enter your password."
+            }
+
+            // What the app's own script says, while it works and afterwards.
+            GroupedList {
+                width: parent.width
+                visible: page.software.lastLine !== ""
+
+                ListRow {
+                    id: detailsRow
+                    objectName: "detailsRow"
+
+                    property bool open: false
+
+                    text: open ? "Hide Details" : "Show Details"
+                    onClicked: open = !open
+                    Keys.onReturnPressed: click()
+                    Keys.onEnterPressed: click()
+                }
+                Item {
+                    width: parent.width
+                    height: lastLine.height + 2 * Theme.space.sm
+                    visible: !detailsRow.open
+
+                    Label {
+                        id: lastLine
+                        objectName: "lastLine"
+
+                        x: Theme.space.md
+                        y: Theme.space.sm
+                        width: parent.width - 2 * Theme.space.md
+                        textStyle: Theme.type.footnote
+                        color: Theme.color.secondaryLabel
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                        text: page.software.lastLine
+                    }
+                }
+                Item {
+                    width: parent.width
+                    height: details.height + 2 * Theme.space.sm
+                    visible: detailsRow.open
+
+                    Label {
+                        id: details
+                        objectName: "details"
+
+                        x: Theme.space.md
+                        y: Theme.space.sm
+                        width: parent.width - 2 * Theme.space.md
+                        textStyle: Theme.type.footnote
+                        color: Theme.color.secondaryLabel
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        // Only laid out while it is seen.
+                        text: detailsRow.open ? page.software.output : ""
+                    }
                 }
             }
 
@@ -339,8 +410,16 @@ StackPage {
                     value: page.software.extraCount === 1 ? "1 package" : page.software.extraCount + " packages"
                 }
                 InfoRow {
+                    objectName: "originRow"
+
+                    visible: page.fromPiApps
+                    text: "From"
+                    value: "Pi-Apps"
+                }
+                InfoRow {
                     objectName: "packageRow"
 
+                    visible: !page.fromPiApps
                     text: "Debian Package"
                     value: page.app.package
                 }

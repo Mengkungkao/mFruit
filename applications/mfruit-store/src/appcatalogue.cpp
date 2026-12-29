@@ -4,10 +4,15 @@
 #include "searchtext.h"
 
 #include <QCollator>
+#include <QCryptographicHash>
+#include <QDataStream>
+#include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFileInfo>
 #include <QLocale>
+#include <QSaveFile>
+#include <QStandardPaths>
 #include <QXmlStreamReader>
 
 #include <algorithm>
@@ -27,6 +32,21 @@ void StoreApp::index()
     for (const QString &keyword : std::as_const(keywords))
         keywordWords << SearchText::words(keyword);
     summaryWords = SearchText::words(summary);
+}
+
+// For the list that is kept. Outside the namespace, where QList finds them.
+static QDataStream &operator<<(QDataStream &stream, const StoreApp &app)
+{
+    return stream << app.id << app.package << app.name << app.summary << app.description << app.developer
+                  << app.desktopId << app.iconName << app.iconFile << app.keywords << app.nameWords << app.nameCompact
+                  << app.keywordWords << app.summaryWords;
+}
+
+static QDataStream &operator>>(QDataStream &stream, StoreApp &app)
+{
+    return stream >> app.id >> app.package >> app.name >> app.summary >> app.description >> app.developer
+           >> app.desktopId >> app.iconName >> app.iconFile >> app.keywords >> app.nameWords >> app.nameCompact
+           >> app.keywordWords >> app.summaryWords;
 }
 
 namespace {
@@ -75,9 +95,104 @@ StoreApp appOf(AsComponent *component)
     return app;
 }
 
+bool lastWasKept = false;
+
+// What the file begins with; another number for another layout of StoreApp.
+constexpr quint32 keptMark = 0x6d465301;
+
+// What the list is made from: the catalogue's files, the folders of its
+// icons, and the language.
+QByteArray fingerprint()
+{
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    const auto add = [&hash](const QFileInfo &file) {
+        hash.addData(file.filePath().toUtf8());
+        hash.addData(file.canonicalFilePath().toUtf8());
+        hash.addData(QByteArray::number(file.lastModified().toMSecsSinceEpoch()) + ' '
+                     + QByteArray::number(file.isDir() ? 0 : file.size()) + '\n');
+    };
+    const QStringList roots = ownFolder.isEmpty()
+                                  ? QStringList{u"/usr/share/swcatalog"_s, u"/var/lib/swcatalog"_s,
+                                                u"/var/cache/swcatalog"_s}
+                                  : QStringList{ownFolder};
+    for (const QString &root : roots) {
+        for (const QString &part : {u"/yaml"_s, u"/xml"_s}) {
+            const QFileInfoList files = QDir(root + part).entryInfoList(QDir::Files, QDir::Name);
+            for (const QFileInfo &file : files)
+                add(file);
+        }
+        // icons/<archive>/<size>
+        const QFileInfoList archives =
+            QDir(root + u"/icons"_s).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+        for (const QFileInfo &archive : archives) {
+            add(archive);
+            const QFileInfoList sizes =
+                QDir(archive.filePath()).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+            for (const QFileInfo &size : sizes)
+                add(size);
+        }
+    }
+    for (const char *name : {"LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"})
+        hash.addData(qgetenv(name) + '\n');
+    hash.addData(QLocale().collation().name().toUtf8());
+    return hash.result();
+}
+
+QList<StoreApp> kept(const QByteArray &made)
+{
+    QFile file(AppCatalogue::keptFile());
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    const QByteArray all = file.readAll();
+    QDataStream stream(all);
+    stream.setVersion(QDataStream::Qt_6_8);
+    quint32 mark = 0;
+    QByteArray from;
+    quint32 length = 0;
+    stream >> mark >> from >> length;
+    // The whole of it is there: a power cut can leave less.
+    if (stream.status() != QDataStream::Ok || mark != keptMark || from != made
+        || stream.device()->bytesAvailable() != length)
+        return {};
+    QList<StoreApp> apps;
+    stream >> apps;
+    return stream.status() == QDataStream::Ok ? apps : QList<StoreApp>();
+}
+
+void keep(const QList<StoreApp> &apps, const QByteArray &made)
+{
+    QByteArray list;
+    QDataStream inner(&list, QIODevice::WriteOnly);
+    inner.setVersion(QDataStream::Qt_6_8);
+    inner << apps;
+    const QString path = AppCatalogue::keptFile();
+    QDir().mkpath(QFileInfo(path).path());
+    QSaveFile file(path);
+    if (file.open(QIODevice::WriteOnly)) {
+        QDataStream stream(&file);
+        stream.setVersion(QDataStream::Qt_6_8);
+        stream << keptMark << made << quint32(list.size());
+        stream.writeRawData(list.constData(), int(list.size()));
+        if (file.commit())
+            return;
+    }
+    // It is made again next time.
+    qCDebug(lcStore).noquote() << "the list cannot be kept:" << file.errorString();
+}
+
 } // namespace
 
 namespace AppCatalogue {
+
+bool wasKept()
+{
+    return lastWasKept;
+}
+
+QString keptFile()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + u"/mfruit-store/catalogue"_s;
+}
 
 void setFolder(const QString &folder)
 {
@@ -94,6 +209,14 @@ QList<StoreApp> read()
 {
     QElapsedTimer timer;
     timer.start();
+    // Before reading: what changes meanwhile is news next time.
+    const QByteArray made = fingerprint();
+    if (const QList<StoreApp> apps = kept(made); !apps.isEmpty()) {
+        lastWasKept = true;
+        qCDebug(lcStore) << "catalogue:" << apps.size() << "apps in" << timer.elapsed() << "ms, kept";
+        return apps;
+    }
+    lastWasKept = false;
     g_autoptr(AsPool) pool = as_pool_new();
     if (ownFolder.isEmpty()) {
         as_pool_set_flags(pool, AS_POOL_FLAG_LOAD_OS_CATALOG);
@@ -117,16 +240,23 @@ QList<StoreApp> read()
         app.index();
         apps << app;
     }
-    // By name as the language has it. "C", where none was chosen, would put
-    // every accented letter after Z: English order there.
+    sort(&apps);
+    qCDebug(lcStore) << "catalogue:" << apps.size() << "apps in" << timer.elapsed() << "ms";
+    if (!apps.isEmpty())
+        keep(apps, made);
+    return apps;
+}
+
+void sort(QList<StoreApp> *apps)
+{
+    // "C", where no language was chosen, would put every accented letter
+    // after Z: English order there.
     const QLocale language = QLocale().collation();
     QCollator collator(language.language() == QLocale::C ? QLocale(QLocale::English) : language);
     collator.setCaseSensitivity(Qt::CaseInsensitive);
-    std::stable_sort(apps.begin(), apps.end(), [&collator](const StoreApp &a, const StoreApp &b) {
+    std::stable_sort(apps->begin(), apps->end(), [&collator](const StoreApp &a, const StoreApp &b) {
         return collator.compare(a.name, b.name) < 0;
     });
-    qCDebug(lcStore) << "catalogue:" << apps.size() << "apps in" << timer.elapsed() << "ms";
-    return apps;
 }
 
 QString text(const QString &markup)

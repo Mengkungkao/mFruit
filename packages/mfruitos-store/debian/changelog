@@ -1,3 +1,15 @@
+mfruitos-store (0.5) trixie; urgency=medium
+
+  * Apps from Pi-Apps are in the list, with the plugin for it, the new package
+    mfruitos-store-pi-apps, which "Pi-Apps" in mFruit Store installs. Their
+    pages say that mFruit OS does not check their scripts, which get full
+    control of the computer. Each asks for the password.
+  * It starts faster: the list of apps is kept in the person's cache, and
+    made again only when the catalogue, its icons or the language changed.
+    On a Raspberry Pi 4 it is there after 0.2 seconds, not 1.1.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Mon, 28 Dec 2026 19:49:49 +1100
+
 mfruitos-store (0.4) trixie; urgency=medium
 
   * The app is called mFruit Store: on the home screen, in the dock, at the

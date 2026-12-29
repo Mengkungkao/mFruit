@@ -39,6 +39,7 @@ Item {
             mockPackages.reset();
             mockCore.reset();
             testStore.setCatalogue(true, true);
+            testStore.takePiAppsAway();
             testStore.setLook(false, "orange");
             mockPackages.addPackage("vlc", "1:3.0.24-0+deb13u1");
         }
@@ -94,6 +95,57 @@ Item {
             compare(find("downloadRow").value, "84 MB");
             compare(find("extraRow").value, "2 packages");
             compare(find("packageRow").value, "vlc");
+        }
+
+        function test_an_app_of_pi_apps() {
+            testStore.addPiApps();
+            const page = start("pi-apps:Obsidian");
+            compare(find("appName").text, "Obsidian");
+            // Before Install, what its script may do.
+            verify(find("piAppsWarning").visible);
+            verify(find("piAppsWarning").text.includes("full control of this computer"));
+            compare(find("originRow").value, "Pi-Apps");
+            verify(!find("packageRow").visible);
+            verify(!find("versionRow").visible);
+            verify(!find("removeRow").visible);
+            verify(!find("detailsRow").visible);
+            click("getButton");
+            tryCompare(find("activityRow"), "text", "Installing\u2026");
+            tryCompare(find("detailsRow"), "visible", true);
+            tryCompare(find("lastLine"), "text", "100%");
+            verify(!find("cancelRow").visible);
+            verify(!find("details").visible);
+            click("detailsRow");
+            tryCompare(find("details"), "visible", true);
+            tryCompare(find("details"), "text", "Installing Obsidian\n100%");
+            testStore.releasePiApps();
+            tryCompare(find("openButton"), "visible", true);
+            verify(!find("problem").visible);
+            click("openButton");
+            tryVerify(() => mockCore.launched().length === 1);
+            compare(mockCore.launched()[0], "obsidian.desktop");
+            click("removeRow");
+            tryCompare(page.confirmAlert, "opened", true);
+            page.confirmAlert.clicked(1);
+            tryCompare(find("getButton"), "visible", true);
+        }
+
+        function test_an_app_of_pi_apps_that_fails() {
+            testStore.addPiApps();
+            start("pi-apps:Broken");
+            click("getButton");
+            tryCompare(find("problem"), "visible", true);
+            verify(find("problemText").text.startsWith("Broken could not be installed."));
+            verify(find("detailsRow").visible);
+            click("detailsRow");
+            verify(find("details").text.endsWith("E: it went wrong"));
+        }
+
+        function test_debians_apps_say_nothing_of_pi_apps() {
+            start();
+            verify(!find("piAppsWarning").visible);
+            verify(!find("originRow").visible);
+            verify(!find("detailsRow").visible);
         }
 
         function test_installs_and_opens() {

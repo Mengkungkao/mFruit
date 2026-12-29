@@ -14,6 +14,7 @@
 #include "store.h"
 #include "testbus.h"
 #include "testcatalogue.h"
+#include "testpiapps.h"
 
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -46,6 +47,11 @@ public:
         m_look.setDark(dark);
         m_look.setAccent(accent);
     }
+
+    // See testpiapps.h.
+    Q_INVOKABLE void addPiApps() { TestPiApps::add(); }
+    Q_INVOKABLE void takePiAppsAway() { TestPiApps::takeAway(); }
+    Q_INVOKABLE void releasePiApps() { TestPiApps::release(); }
 
 private:
     QPointer<Store> m_store;

@@ -37,6 +37,7 @@ public:
         IconRole,
         InstalledRole,
         SectionRole, // "Installed", "More Apps", or "" while searching
+        OriginRole,  // "pi-apps", or "" for Debian's
     };
     Q_ENUM(Role)
 
@@ -63,7 +64,7 @@ public:
     // ".desktop"; "" when there is none.
     Q_INVOKABLE QString find(const QString &word) const;
     // Everything about one: id, package, name, summary, description (as
-    // text), developer, desktopId, icon. Empty when there is none.
+    // text), developer, desktopId, icon, origin. Empty when there is none.
     Q_INVOKABLE QVariantMap app(const QString &id) const;
 
 Q_SIGNALS:

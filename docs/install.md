@@ -12,6 +12,12 @@ https://mengkungkao.github.io/mFruit/imager/os-list.json
 
 Each release replaces it with the newest image.
 
+> **mFruit OS 0.1 (v0.1.0) is for test devices only.** It trusts only the
+> throwaway test key that signs the archive today. Once the archive is signed
+> with the real key, a card with this image gets no mFruit OS updates until you
+> run the commands under
+> [A device that missed step a](security/keys.md#a-device-that-missed-step-a).
+
 ## Add the list to Imager
 
 **Imager 2.0 or later:**

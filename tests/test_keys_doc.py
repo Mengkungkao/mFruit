@@ -360,7 +360,7 @@ def test_page_has_every_marked_step():
     names = {(name, step) for name, step, _ in doc_blocks()}
     for step in range(1, 11):
         assert ("create", step) in names, f"step {step} has no marked block"
-    for name in ("test-key", "restore", "extend", "replace", "revoke"):
+    for name in ("test-key", "drop-test-key", "missed-get", "missed-install", "restore", "extend", "replace", "revoke"):
         assert (name, None) in names, f"no block marked {name}"
     text = DOC.read_text()
     assert text.count("<!-- test:") == len(doc_blocks()), "a marker is not followed by a sh block"
@@ -527,11 +527,45 @@ def test_planned_subkey_replacement(world, created):
         assert sqv.returncode == 0, sqv.stderr
 
 
+def test_change_from_the_test_key(world):
+    """"Change from the test key to the real key": until step c, CI keeps
+    signing with the test key and the repository holds both public keys."""
+    keys = "packages/mfruitos-keyring/keys"
+    stick, clone, gh_log = world.place("stick-change"), world.clone("clone-change"), world.place("gh-change-a")
+    test_key = (REPO / "tests/fixtures/test-key/mfruitos-archive-test.asc").read_bytes()
+    (clone / keys / "mfruitos-archive-test.asc").write_bytes(test_key)
+
+    # a: make the key and put its public half beside the test key's.
+    world.run(blocks("create", [1, 2, 3, 4, 5, 7, 8, 10]), stick, clone, gh_log)
+    assert list(gh_log.glob("*.json")) == [], "CI must keep the test key"
+    assert sorted(p.name for p in (clone / keys).iterdir()) == ["mfruitos-archive-test.asc", "mfruitos-archive.asc"]
+    assert (clone / keys / "mfruitos-archive-test.asc").read_bytes() == test_key
+
+    # c, days later: the subkey comes from the backup.
+    gh_log = world.place("gh-change-c")
+    script = "\n".join([blocks("create", [1]), blocks("restore"), blocks("create", [6, 8, 9])])
+    world.run(script, stick, clone, gh_log, TEST_BACKUP_FILE=latest_backup(stick))
+    calls = [json.loads(p.read_text()) for p in sorted(gh_log.glob("*.json"))]
+    (upload,) = secret_uploads(calls, gh_log)
+    gpgv, sqv = check_signature(world, upload, clone / keys / "mfruitos-archive.asc")
+    assert "[GNUPG:] GOODSIG" in gpgv.stdout, gpgv.stderr
+    if sqv is not None:
+        assert sqv.returncode == 0, sqv.stderr
+
+    # d: the test key goes, the real one stays.
+    run_git = ["git", "-C", str(clone), "-c", "user.name=t", "-c", "user.email=t@example.org"]
+    subprocess.run([*run_git, "init", "--quiet"], check=True)
+    subprocess.run([*run_git, "add", "."], check=True)
+    subprocess.run([*run_git, "commit", "--quiet", "-m", "both keys"], check=True)
+    world.run(blocks("drop-test-key"), stick, clone, gh_log)
+    assert [p.name for p in (clone / keys).iterdir()] == ["mfruitos-archive.asc"]
+
+
 def test_test_key(world):
     clone, gh_log = world.clone("clone-test-key"), world.place("gh-test-key")
     left = world.run(blocks("test-key"), world.place("stick-test-key"), clone, gh_log)
     assert left == []
-    public = clone / "packages/mfruitos-keyring/keys/mfruitos-archive.asc"
+    public = clone / "packages/mfruitos-keyring/keys/mfruitos-archive-test.asc"
     colons = world.keyring().colons("--show-keys", str(public))
     (pub,) = records(colons, "pub")
     (sub,) = records(colons, "sub")

@@ -3180,7 +3180,7 @@ def test_store_files():
     files = files_of("mfruitos-store")
     for path in ("/usr/bin/mfruit-store", "/usr/share/applications/org.mfruitos.Store.desktop",
                  "/usr/share/icons/hicolor/scalable/apps/org.mfruitos.Store.svg",
-                 "/usr/share/man/man1/mfruit-store.1.gz"):
+                 "/usr/share/mfruit-store/discover.json", "/usr/share/man/man1/mfruit-store.1.gz"):
         assert path in files, path
     assert Path("/usr/bin/mfruit-store").read_bytes()[:4] == b"\x7fELF"
     version = run("dpkg-query", "-W", "-f", "${Version}", "mfruitos-store").stdout.strip()
@@ -3237,7 +3237,9 @@ def test_store_installs_opens_and_removes_vlc(session, shell, status, system_ser
         try:
             # Debian's catalogue: well over a thousand desktop apps.
             wait_for_line(r"catalogue: \d{4,} apps", 300)
-            picture("list")
+            # It opens with Discover, and every app chosen for that is there.
+            wait_for_line(r"discover: 3 cards, 6 rows, not there: none\n")
+            picture("discover")
 
             press(session, "vlc")
             time.sleep(1)
@@ -3246,6 +3248,11 @@ def test_store_installs_opens_and_removes_vlc(session, shell, status, system_ser
             wait_for_line(r"showing org\.videolan\.vlc in vlc\n")
             found = wait_for_line(r"package: vlc \S*Available version (\S+) new  download (.+) extras (\d+) ", 120)
             print(f"VLC {found[1]}: {found[2]} to download, with {found[3]} other packages")
+            # Its pictures come from Debian's web site, which is not what is
+            # tested here: there may be none.
+            pictures = int(wait_for_line(r"pictures: org\.videolan\.vlc (\d+)\n", 90)[1])
+            print(f"{pictures} pictures")
+            time.sleep(5 if pictures else 0)
             picture("vlc")
 
             # Something else has the lock, for longer than the ten seconds
@@ -3283,10 +3290,13 @@ def test_store_installs_opens_and_removes_vlc(session, shell, status, system_ser
             time.sleep(1)
 
             # Remove, which asks first: Return does not do it, a click does.
-            press(session, "-k", "Tab", "-k", "Tab", "-k", "Tab", "-k", "Return")
+            # The keyboard passes the pictures, the version, the size and the
+            # package.
+            press(session, *["-k", "Tab"] * (5 if pictures else 4), "-k", "Return")
             width, height, rows = picture("remove")
             assert package_state("vlc") == "installed"
-            x0, x1, y0, y1 = width // 2 - 150, width // 2 + 150, height // 4, height * 3 // 4
+            # In the middle of the page, beside the sidebar.
+            x0, x1, y0, y1 = width // 2 - 150, width // 2 + 300, height // 4, height * 3 // 4
             red = [(x, y) for y in range(y0, y1) for x in range(x0, x1) if close_to(rows[y][x], RED, 24)]
             assert red, "no Remove button in store-remove.png"
             start = len(text())
@@ -3298,15 +3308,145 @@ def test_store_installs_opens_and_removes_vlc(session, shell, status, system_ser
             assert run("dpkg", "--audit").stdout == ""
             picture("removed")
 
+            # Again, from the list this time: Space presses the row's button.
+            start = len(text())
+            press(session, "-k", "Escape")
+            time.sleep(1)
+            press(session, "-k", "Down", "-k", "space")
+            wait_for_line(r"gets org\.videolan\.vlc\n", 20, start)
+            wait_for_line(r"package: vlc \S*Installed version", 300, start)
+            assert package_state("vlc") == "installed"
+            picture("list-button")
+
             asked = {json.loads(line)["action"] for line in (system_service / "polkit.jsonl").read_text().splitlines()}
             assert {"org.freedesktop.packagekit.package-install",
                     "org.freedesktop.packagekit.package-remove"} <= asked, asked
             assert process.poll() is None, text()[-4000:]
-            assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+            # But for a picture that did not come.
+            own = "".join(line for line in text().splitlines(True) if "QML Image: " not in line)
+            assert not re.search(r"qml: |\.qml:\d+", own), own[-4000:]
         finally:
             run("pkill", "-u", PERSON, "-x", "vlc", check=False)
             stop(process)
             log.close()
+            # As it was, for the tests that follow.
+            run("apt-get", "remove", "-y", "-q", "vlc", check=False)
+
+
+def test_store_updates_page(session, status, package_kit):
+    """mFruit Store's Updates page with the keyboard, against the real
+    PackageKit and apt: it finds the new version of a package that is no app,
+    lists it with the system's, installs it with Update All, and restarts the
+    computer for it once asked."""
+    entry, runtime, display = session
+    log_path = OUT / "store-updates.log"
+    log = open(log_path, "w")
+    note = Path(runtime) / "mfruit-settings-restart-for-updates"
+    asked = STATUS_DIR / "system" / "logind.jsonl"
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line, seconds=60):
+        assert wait_for(lambda: line in text(), seconds), \
+            (line, text()[-4000:], (OUT / "packagekit.log").read_text(errors="replace")[-4000:])
+
+    def installed():
+        return run("dpkg-query", "-W", "-f", "${Version}", package_kit).stdout
+
+    def restarts():
+        return asked.read_text().splitlines() if asked.exists() else []
+
+    assert installed() == "1.0"
+    before = len(restarts())
+    process = as_user(entry, runtime, ["mfruit-store"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.store.debug=true;mfruit.packagekit.debug=true",
+                       **session_bus_environment(runtime), **status.environment()}, log)
+    try:
+        wait_for_line("mfruit.store: catalogue:")
+        time.sleep(1.5)
+        press_after_pointer(session, "-M", "ctrl", "-k", "3", "-m", "ctrl")
+        wait_for_line("mfruit.store: updates: 1 to install, 0 to remove, 0 held back")
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "store-updates.png")
+        assert installed() == "1.0"
+
+        # Down from the search field goes to Update All.
+        press(session, "-k", "Down", "-k", "Return")
+        wait_for_line("mfruit.store: updates: installed 1 exit 1")
+        assert installed() == "2.0"
+        wait_for_line("mfruit.store: updates: SoftwareUpdates::UpToDate")
+        # Settings says so too, from the same note.
+        assert note.exists()
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "store-updates-done.png")
+
+        # Restart is next, and asks first.
+        press(session, "-k", "Tab", "-k", "Return")
+        time.sleep(1)
+        grim(runtime, display, OUT / "store-updates-restart.png")
+        assert len(restarts()) == before
+        press(session, "-k", "Return")
+        assert wait_for(lambda: len(restarts()) > before), text()[-4000:]
+        assert json.loads(restarts()[-1])["method"] == "Reboot"
+
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+    finally:
+        stop(process)
+        log.close()
+        note.unlink(missing_ok=True)
+
+
+def window_pictures(log):
+    """The sizes of the pictures that a program's window showed, one after the
+    other and each once, as (width, height); from a log with WAYLAND_DEBUG."""
+    window = re.search(r"\.get_xdg_surface\(new id xdg_surface#\d+, (wl_surface#\d+)\)", log)
+    assert window, log[-4000:]
+    sizes, shown = {}, []
+    for line in log.splitlines():
+        # In shared memory, after the offset there; or the graphics chip's.
+        made = re.search(r"\.create_buffer\(new id (wl_buffer#\d+), \d+, (\d+), (\d+), ", line) \
+            or re.search(r"\.create_immed\(new id (wl_buffer#\d+), (\d+), (\d+), ", line)
+        if made:
+            sizes[made[1]] = (int(made[2]), int(made[3]))
+        attached = re.search(rf"{window[1]}\.attach\((wl_buffer#\d+), ", line)
+        if attached and shown[-1:] != [sizes[attached[1]]]:
+            shown.append(sizes[attached[1]])
+    return shown
+
+
+def test_store_opens_at_its_size(session, status):
+    """labwc makes an app fill the screen once its window is there. mFruit
+    Store asks for that itself, before: its window does not come up small
+    first, with a page that is laid out twice. Restored, it has the size in
+    its Main.qml."""
+    entry, runtime, display = session
+    log_path = OUT / "store-opens.log"
+    with open(log_path, "w") as log:
+        process = as_user(entry, runtime, ["mfruit-store"],
+                          {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "1", "QT_QPA_PLATFORM": "wayland",
+                           "QT_QUICK_BACKEND": "software", "QT_LOGGING_RULES": "mfruit.store.debug=true",
+                           **session_bus_environment(runtime), **status.environment()}, log)
+        try:
+            text = lambda: log_path.read_text(errors="replace")  # noqa: E731
+            assert wait_for(lambda: "mfruit.store: catalogue:" in text() and ".attach(wl_buffer" in text(), 60), \
+                text()[-4000:]
+            time.sleep(2)
+            width, _, _ = grim(runtime, display, OUT / "store-opens.png")
+            shown = window_pictures(text())
+            assert len(shown) == 1, shown
+            assert shown[0][0] == width, shown
+            # labwc's key for the title bar's middle button.
+            press_after_pointer(session, "-M", "logo", "-k", "a", "-m", "logo")
+            assert wait_for(lambda: len(window_pictures(text())) > 1, 10), text()[-4000:]
+            time.sleep(1)
+            grim(runtime, display, OUT / "store-restored.png")
+            assert window_pictures(text()) == [*shown, (1100, 760)]
+            assert process.poll() is None, text()[-4000:]
+        finally:
+            stop(process)
 
 
 def test_shell_comes_back_with_the_screen(session, shell, app):

@@ -2,8 +2,48 @@
 
 #include <QLinearGradient>
 #include <QPainter>
+#include <QPainterPath>
+
+#include <cmath>
+
+using namespace Qt::StringLiterals;
 
 namespace icontile {
+
+namespace {
+
+// The corner, in parts of the side: Theme.radius.iconRatio.
+constexpr qreal cornerRatio = 0.2237;
+
+// outlines.js, for a square: a quarter of a superellipse at each corner, which
+// goes through the point where a round corner has its middle.
+QPainterPath squircle(const QRectF &square)
+{
+    const qreal side = square.width();
+    const qreal extent = qMin(1.5287 * cornerRatio * side, side / 2);
+    const qreal corner = qMin(cornerRatio * side, extent / 1.5287);
+    const qreal n = M_LN2 / -std::log(1 - corner * (1 - M_SQRT1_2) / extent);
+    constexpr int steps = 24;
+    QPolygonF points;
+    // From the end of each corner's curve to its other end, clockwise.
+    const auto add = [&](qreal x, qreal y, qreal dx, qreal dy, bool back) {
+        for (int k = 0; k <= steps; ++k) {
+            const qreal t = qreal(back ? steps - k : k) / steps * M_PI_2;
+            points << QPointF(x + dx * extent * (1 - std::pow(std::cos(t), 2 / n)),
+                              y + dy * extent * (1 - std::pow(std::sin(t), 2 / n)));
+        }
+    };
+    add(square.left(), square.top(), 1, 1, false);
+    add(square.right(), square.top(), -1, 1, true);
+    add(square.right(), square.bottom(), -1, -1, false);
+    add(square.left(), square.bottom(), 1, -1, true);
+    QPainterPath path;
+    path.addPolygon(points);
+    path.closeSubpath();
+    return path;
+}
+
+} // namespace
 
 bool fullBleed(const QImage &picture)
 {
@@ -73,6 +113,39 @@ QImage tile(const QImage &picture, int side)
     const QSizeF drawn = size * s;
     painter.drawImage(QRectF(QPointF((side - drawn.width()) / 2, (side - drawn.height()) / 2), drawn), picture);
     return out;
+}
+
+QImage shaped(const QImage &tile, bool dark)
+{
+    QImage out(tile.size(), QImage::Format_ARGB32_Premultiplied);
+    out.fill(Qt::transparent);
+    if (tile.isNull())
+        return out;
+    QPainter painter(&out);
+    painter.setRenderHint(QPainter::Antialiasing);
+    const QRectF square(QPointF(0, 0), QSizeF(tile.size()));
+    painter.fillPath(squircle(square), QBrush(tile));
+    constexpr qreal hairline = 2;
+    constexpr qreal half = hairline / 2;
+    painter.setPen(QPen(dark ? QColor::fromRgbF(1, 1, 1, 0.14f) : QColor::fromRgbF(0, 0, 0, 0.12f), hairline));
+    painter.drawPath(squircle(square.adjusted(half, half, -half, -half)));
+    return out;
+}
+
+Request request(const QString &id)
+{
+    const auto asked = [&id](QLatin1StringView end) { return id.endsWith(end) ? id.chopped(end.size()) : QString(); };
+    if (const QString icon = asked("?shape=light"_L1); !icon.isEmpty())
+        return {icon, Shape::Light};
+    if (const QString icon = asked("?shape=dark"_L1); !icon.isEmpty())
+        return {icon, Shape::Dark};
+    return {id, Shape::Plain};
+}
+
+QImage tile(const QImage &picture, int side, Shape shape)
+{
+    const QImage plain = tile(picture, side);
+    return shape == Shape::Plain ? plain : shaped(plain, shape == Shape::Dark);
 }
 
 } // namespace icontile

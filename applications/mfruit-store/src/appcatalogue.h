@@ -24,6 +24,12 @@ struct StoreApp
     QString iconFile;    // from the archive's own icons; or ""
     QStringList keywords;
     QString origin;      // "pi-apps", or "" for Debian's; see PiApps
+    QStringList categories; // of AppCatalogue::categories(), such as "games"
+    // Its screenshots: the server and the section (PictureSource), or "" for
+    // an app without any; and what is on each, or "".
+    QString media;
+    QString section;
+    QStringList captions;
 
     // What search compares, made by index(): folded words.
     QStringList nameWords;
@@ -35,7 +41,17 @@ struct StoreApp
     bool operator==(const StoreApp &other) const = default;
 };
 
+struct StoreCategory
+{
+    QString id;
+    QString name;
+    QStringList has; // the desktop entry specification's main categories
+};
+
 namespace AppCatalogue {
+
+// The categories that apps are in, in the order that they are shown.
+const QList<StoreCategory> &categories();
 
 // By name; empty when there is no catalogue. Making the list takes a second
 // on a Pi, and longer after apt got new lists, so it is kept in the person's

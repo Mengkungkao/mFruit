@@ -443,8 +443,9 @@ def test_every_page_works():
 
 def test_updates_go_through_packagekit():
     # PackageKit runs apt as root, and its polkit rules decide: Settings asks
-    # on the system bus, for signed packages only.
-    source = (SETTINGS / "src" / "softwareupdates.cpp").read_text()
+    # on the system bus, for signed packages only. So does mFruit Store, with
+    # the same code.
+    source = (REPO / "desktop" / "common" / "softwareupdates.cpp").read_text()
     assert "flagOnlyTrusted | flagSimulate" in source
     assert source.count('run(u"UpdatePackages"_s, {QVariant::fromValue(flagOnlyTrusted') == 2
     control = (REPO / "packages" / "mfruitos-settings" / "debian" / "control").read_text()

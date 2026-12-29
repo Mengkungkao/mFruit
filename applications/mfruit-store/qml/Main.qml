@@ -14,8 +14,8 @@ Window {
         view.openWord(word);
     }
 
-    width: 900
-    height: 700
+    width: 1100
+    height: 760
     minimumWidth: 360
     minimumHeight: 420
     title: view.title

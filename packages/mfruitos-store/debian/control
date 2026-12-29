@@ -17,7 +17,8 @@ Build-Depends: debhelper-compat (= 13),
                qml6-module-qttest,
                qt6-base-dev,
                qt6-declarative-dev,
-               qt6-declarative-dev-tools
+               qt6-declarative-dev-tools,
+               qt6-svg-plugins <!nocheck>
 Standards-Version: 4.7.2
 Rules-Requires-Root: no
 Homepage: https://github.com/Mengkungkao/mFruit
@@ -28,7 +29,7 @@ Depends: apt-config-icons,
          appstream,
          mfruitos-core,
          mfruitos-system (>= 0.6),
-         mfruitos-theme (>= 0.12),
+         mfruitos-theme (>= 0.13),
          packagekit,
          qml6-module-qtquick,
          qml6-module-qtquick-shapes,
@@ -38,7 +39,8 @@ Depends: apt-config-icons,
          qt6-wayland,
          ${misc:Depends},
          ${shlibs:Depends}
-Recommends: gsettings-desktop-schemas,
+Recommends: ca-certificates,
+            gsettings-desktop-schemas,
             mfruitos-shell (>= 0.20)
 Description: mFruit Store
  mFruit Store is where people on the mFruit OS desktop find, install, update
@@ -47,7 +49,8 @@ Description: mFruit Store
  It lists the desktop apps in the catalogue (AppStream) of the archives this
  computer gets its software from, those installed first, with a search. An
  app's page says what the app is, which version there is and how much is
- downloaded for it, and installs, opens, updates and removes it.
+ downloaded for it, shows its screenshots from Debian's web site, and
+ installs, opens, updates and removes it.
  .
  PackageKit does the work, through apt, and only with signed packages. While
  something else installs packages, mFruit Store says so, waits and goes on by

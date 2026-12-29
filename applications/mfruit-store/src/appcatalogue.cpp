@@ -1,6 +1,7 @@
 #include "appcatalogue.h"
 
 #include "logging.h"
+#include "pictures.h"
 #include "searchtext.h"
 
 #include <QCollator>
@@ -39,14 +40,14 @@ static QDataStream &operator<<(QDataStream &stream, const StoreApp &app)
 {
     return stream << app.id << app.package << app.name << app.summary << app.description << app.developer
                   << app.desktopId << app.iconName << app.iconFile << app.keywords << app.nameWords << app.nameCompact
-                  << app.keywordWords << app.summaryWords;
+                  << app.keywordWords << app.summaryWords << app.categories << app.media << app.section << app.captions;
 }
 
 static QDataStream &operator>>(QDataStream &stream, StoreApp &app)
 {
     return stream >> app.id >> app.package >> app.name >> app.summary >> app.description >> app.developer
            >> app.desktopId >> app.iconName >> app.iconFile >> app.keywords >> app.nameWords >> app.nameCompact
-           >> app.keywordWords >> app.summaryWords;
+           >> app.keywordWords >> app.summaryWords >> app.categories >> app.media >> app.section >> app.captions;
 }
 
 namespace {
@@ -92,13 +93,35 @@ StoreApp appOf(AsComponent *component)
         for (guint i = 0; i < keywords->len; ++i)
             app.keywords << string(static_cast<const char *>(g_ptr_array_index(keywords, i)));
     }
+    for (const StoreCategory &category : AppCatalogue::categories()) {
+        if (std::any_of(category.has.cbegin(), category.has.cend(), [component](const QString &name) {
+                return as_component_has_category(component, name.toUtf8().constData());
+            }))
+            app.categories << category.id;
+    }
+    if (GPtrArray *screenshots = as_component_get_screenshots_all(component)) {
+        for (guint i = 0; i < screenshots->len; ++i) {
+            auto *screenshot = static_cast<AsScreenshot *>(g_ptr_array_index(screenshots, i));
+            app.captions << string(as_screenshot_get_caption(screenshot)).simplified();
+            const GPtrArray *images = as_screenshot_get_images_all(screenshot);
+            if (!app.media.isEmpty() || images == nullptr || images->len == 0)
+                continue;
+            auto *image = static_cast<AsImage *>(g_ptr_array_index(images, 0));
+            const PictureSource source =
+                PictureSource::of(string(as_image_get_url(image)), string(as_component_get_origin(component)));
+            app.media = source.media;
+            app.section = source.section;
+        }
+        if (app.media.isEmpty())
+            app.captions.clear();
+    }
     return app;
 }
 
 bool lastWasKept = false;
 
 // What the file begins with; another number for another layout of StoreApp.
-constexpr quint32 keptMark = 0x6d465301;
+constexpr quint32 keptMark = 0x6d465303;
 
 // What the list is made from: the catalogue's files, the folders of its
 // icons, and the language.
@@ -183,6 +206,23 @@ void keep(const QList<StoreApp> &apps, const QByteArray &made)
 } // namespace
 
 namespace AppCatalogue {
+
+const QList<StoreCategory> &categories()
+{
+    static const QList<StoreCategory> all{
+        {u"games"_s, u"Games"_s, {u"Game"_s}},
+        {u"graphics"_s, u"Graphics & Photos"_s, {u"Graphics"_s}},
+        {u"media"_s, u"Music & Video"_s, {u"AudioVideo"_s, u"Audio"_s, u"Video"_s}},
+        {u"office"_s, u"Office"_s, {u"Office"_s}},
+        {u"coding"_s, u"Coding"_s, {u"Development"_s}},
+        {u"internet"_s, u"Internet"_s, {u"Network"_s}},
+        {u"education"_s, u"Education"_s, {u"Education"_s}},
+        {u"science"_s, u"Science"_s, {u"Science"_s}},
+        {u"tools"_s, u"Tools"_s, {u"Utility"_s}},
+        {u"system"_s, u"System"_s, {u"System"_s, u"Settings"_s}},
+    };
+    return all;
+}
 
 bool wasKept()
 {

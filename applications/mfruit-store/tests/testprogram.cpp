@@ -7,12 +7,14 @@
 //     look                  prints "window: <shown or hidden> <title>"
 #include "packagekit.h"
 #include "testcatalogue.h"
+#include "testpictures.h"
 
 #include <QCoreApplication>
 #include <QGuiApplication>
+#include <QQuickItem>
+#include <QQuickWindow>
 #include <QSocketNotifier>
 #include <QTimer>
-#include <QWindow>
 
 #include <cstdio>
 #include <string>
@@ -22,6 +24,20 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
+// By what is in what on the screen: a Repeater's items are not children of
+// anything there.
+QQuickItem *itemNamed(QQuickItem *item, const QString &name)
+{
+    if (item == nullptr || item->objectName() == name)
+        return item;
+    const auto children = item->childItems();
+    for (QQuickItem *child : children) {
+        if (QQuickItem *found = itemNamed(child, name))
+            return found;
+    }
+    return nullptr;
+}
+
 void obey(const QString &line)
 {
     const QWindowList windows = QGuiApplication::topLevelWindows();
@@ -30,7 +46,8 @@ void obey(const QString &line)
     } else if (line == u"close"_s) {
         windows.first()->close();
     } else if (line.startsWith(u"press "_s)) {
-        QObject *button = windows.first()->findChild<QObject *>(line.sliced(6));
+        auto *window = qobject_cast<QQuickWindow *>(windows.first());
+        QQuickItem *button = window != nullptr ? itemNamed(window->contentItem(), line.sliced(6)) : nullptr;
         std::printf("%s\n", button != nullptr && QMetaObject::invokeMethod(button, "click") ? "pressed" : "no button");
     } else if (line == u"look"_s) {
         std::printf("window: %s %s\n", windows.first()->isVisible() ? "shown" : "hidden",
@@ -56,6 +73,7 @@ void read()
 void setUp()
 {
     TestCatalogue::use(qEnvironmentVariable("MFRUIT_TEST_FOLDER"));
+    TestPictures::takeAway();
     PackageKitTransaction::retryMs = 50;
     PackageKitTransaction::queuedMs = 80;
     QTimer::singleShot(0, qApp, [] {

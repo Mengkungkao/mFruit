@@ -50,6 +50,21 @@ QSet<QString> hidden()
     return names;
 }
 
+// Pi-Apps' own categories, "<name>|<category>/<finer one>", as ours.
+QHash<QString, QString> categories()
+{
+    static const QHash<QString, QString> ours{
+        {u"Appearance"_s, u"system"_s},        {u"Creative Arts"_s, u"graphics"_s}, {u"Engineering"_s, u"science"_s},
+        {u"Games"_s, u"games"_s},              {u"Internet"_s, u"internet"_s},      {u"Multimedia"_s, u"media"_s},
+        {u"Office"_s, u"office"_s},            {u"Programming"_s, u"coding"_s},     {u"Terminals"_s, u"system"_s},
+        {u"System Management"_s, u"system"_s}, {u"Tools"_s, u"tools"_s},
+    };
+    QHash<QString, QString> of;
+    for (const QString &line : linesOf(PiApps::dataFolder() + u"/pi-apps/etc/categories"_s))
+        of.insert(line.section(u'|', 0, 0), ours.value(line.section(u'|', 1).section(u'/', 0, 0), u"tools"_s));
+    return of;
+}
+
 // Its scripts are for ARM; the ones for 32 bits are left out.
 bool runsHere(const QString &folder)
 {
@@ -94,6 +109,7 @@ QList<StoreApp> read(const QList<StoreApp> &debian)
         packages << app.package;
     }
     const QSet<QString> without = hidden();
+    const QHash<QString, QString> in = categories();
 
     QList<StoreApp> apps;
     const QStringList folders = QDir(appsFolder()).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
@@ -110,6 +126,7 @@ QList<StoreApp> read(const QList<StoreApp> &debian)
         app.package = app.id;
         app.name = name;
         app.origin = origin;
+        app.categories = {in.value(name, u"tools"_s)};
         QStringList lines = textOf(folder + u"/description"_s).trimmed().split(u'\n');
         app.summary = lines.takeFirst().simplified();
         // The menu that it speaks of is Raspberry Pi OS's.
@@ -140,6 +157,7 @@ StoreApp itself()
         "full control of this computer: that is why your password is asked for each one. Pi-Apps does not officially "
         "support mFruit OS, so some of them may not work.</p>"
         "<p>Removing Pi-Apps leaves the apps that you installed from it on this computer. Remove those first.</p>"_s;
+    app.categories = {u"tools"_s};
     app.keywords = {u"more"_s, u"extra"_s, u"plugin"_s};
     app.index();
     return app;

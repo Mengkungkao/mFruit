@@ -281,6 +281,26 @@ private Q_SLOTS:
         QCOMPARE(package->problem(), QString());
     }
 
+    // Just as an attempt ends that found the lock taken: PackageKit has nothing
+    // to cancel any more, and it would ask again.
+    void cancelledAsAnAttemptEnds()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_kit->hold(u"InstallPackages"_s);
+        package->install();
+        QTRY_VERIFY(m_kit->holding());
+        m_kit->step(waitingForLock, 101, true);
+        QTRY_COMPARE(package->activity(), SoftwarePackage::Waiting);
+        m_kit->finish(26, lockHeld);
+        package->cancel();
+        QTRY_VERIFY_WITH_TIMEOUT(!package->busy(), 1000);
+        // Nothing is installed later.
+        QTest::qWait(3 * PackageKitTransaction::retryMs);
+        QCOMPARE(m_kit->installed(u"vlc"_s), QString());
+        QCOMPARE(package->problem(), QString());
+    }
+
     void cancelledWhileItDownloads()
     {
         const auto package = vlc();
@@ -361,6 +381,22 @@ private Q_SLOTS:
         QCOMPARE(package->version(), u"3.0.24"_s);
         QCOMPARE(m_kit->actions(), QStringList{u"UpdatePackages vlc 1:3.0.24-0+deb13u1+rpt4"_s});
         QCOMPARE(m_kit->flags(), 2.0);
+    }
+
+    // What it takes on this computer, once it is there.
+    void installedSize()
+    {
+        const auto package = vlc();
+        QSignalSpy changed(package.get(), &Software::changed);
+        package->setInstalledSize(0);
+        QCOMPARE(changed.count(), 0);
+        QCOMPARE(package->installedSize(), QString());
+        m_kit->setInstalled(u"vlc"_s, u"1:3.0.24-0+deb13u1+rpt4"_s);
+        package->setInstalledSize(372'000'768);
+        QCOMPARE(changed.count(), 1);
+        package->setInstalled(u"1:3.0.24-0+deb13u1+rpt4"_s);
+        QCOMPARE(package->installedSize(), u"372 MB"_s);
+        QTRY_VERIFY(!package->looking());
     }
 
     // Debian's own part of the version is all that differs.

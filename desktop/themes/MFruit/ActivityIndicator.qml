@@ -3,10 +3,10 @@
 //
 //     ActivityIndicator { running: client.busy }
 //
-// It turns on the render thread (a RotationAnimator), so it keeps turning
-// smoothly while the rest of the window is busy, and it stops when it is
-// hidden or not running. A spinner is small movement, so it turns under
-// Reduce Motion too.
+// It turns a bar at a time, eight times a second, and stops when it is hidden
+// or not running. Each step draws the whole window: turning smoothly, 60 times
+// a second, took a Raspberry Pi 4 half a processor for as long as an app
+// installed. A spinner is small movement, so it turns under Reduce Motion too.
 pragma ComponentBehavior: Bound
 import QtQuick
 
@@ -26,6 +26,7 @@ Item {
 
     Item {
         id: ring
+        objectName: "ring"
 
         anchors.fill: parent
 
@@ -51,13 +52,12 @@ Item {
                 }
             }
         }
+    }
 
-        RotationAnimator on rotation {
-            from: 0
-            to: 360
-            duration: 1000
-            loops: Animation.Infinite
-            running: root.running && root.visible
-        }
+    Timer {
+        interval: 125
+        repeat: true
+        running: root.running && root.visible
+        onTriggered: ring.rotation = (ring.rotation + 45) % 360
     }
 }

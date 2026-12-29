@@ -16,7 +16,7 @@ Item {
     // For tests: how much of the bar is filled.
     readonly property real filled: known ? fill.width / track.width : 0
     // Where it is in its column, for the line under it.
-    readonly property bool last: Positioner.isLastItem
+    property bool last: Positioner.isLastItem
 
     implicitWidth: 320
     implicitHeight: Theme.space.touchTarget

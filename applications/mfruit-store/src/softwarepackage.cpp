@@ -39,6 +39,11 @@ QString SoftwarePackage::newVersion() const
     return versionText(m_candidateId.section(u';', 1, 1), m_installedVersion);
 }
 
+QString SoftwarePackage::installedSize() const
+{
+    return m_state == Installed ? sizeText(m_installedSize) : QString();
+}
+
 QString SoftwarePackage::downloadSize() const
 {
     return sizeText(m_change.download);
@@ -112,6 +117,14 @@ bool SoftwarePackage::setInstalled(const QString &version)
     m_removal = {};
     look();
     return true;
+}
+
+void SoftwarePackage::setInstalledSize(qulonglong bytes)
+{
+    if (bytes == m_installedSize)
+        return;
+    m_installedSize = bytes;
+    Q_EMIT changed();
 }
 
 void SoftwarePackage::systemChanged()

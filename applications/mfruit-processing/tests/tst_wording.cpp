@@ -17,9 +17,10 @@ private Q_SLOTS:
     void percent()
     {
         QCOMPARE(Wording::percent(0), u"0%"_s);
-        QCOMPARE(Wording::percent(0.04), u"0%"_s);
-        QCOMPARE(Wording::percent(0.1), u"0.1%"_s);
-        QCOMPARE(Wording::percent(3.44), u"3.4%"_s);
+        // Tenths flicker, and tell nobody anything.
+        QCOMPARE(Wording::percent(0.4), u"0%"_s);
+        QCOMPARE(Wording::percent(0.6), u"1%"_s);
+        QCOMPARE(Wording::percent(3.44), u"3%"_s);
         QCOMPARE(Wording::percent(9.97), u"10%"_s);
         QCOMPARE(Wording::percent(57.4), u"57%"_s);
         QCOMPARE(Wording::percent(100), u"100%"_s);

@@ -9,10 +9,11 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-// In tenths of a percent, as it is shown: smaller differences do not count.
+// As it is shown: smaller differences do not count, or two apps that do next to
+// nothing would change places at every look.
 int shownCpu(const Entry &entry)
 {
-    return qRound(entry.cpu * 10);
+    return qRound(entry.cpu);
 }
 
 // What shows of a row is the same.

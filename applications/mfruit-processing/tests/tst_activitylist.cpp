@@ -92,7 +92,7 @@ private Q_SLOTS:
     void whatLooksTheSameIsInOrderOfMemory()
     {
         ActivityList list;
-        list.update({entry(u"A"_s, 0.02, 10), entry(u"B"_s, 0.01, 30), entry(u"C"_s, 0.04, 20)});
+        list.update({entry(u"A"_s, 0.4, 10), entry(u"B"_s, 0.1, 30), entry(u"C"_s, 0.3, 20)});
         QCOMPARE(names(list), (QStringList{u"B"_s, u"C"_s, u"A"_s}));
     }
 

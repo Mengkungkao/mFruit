@@ -30,7 +30,7 @@ bool inGigabytes(quint64 bytes)
 
 QString Wording::percent(double percent)
 {
-    return (percent < 0.05 ? u"0"_s : number(percent)) + u'%';
+    return QString::number(qRound(percent)) + u'%';
 }
 
 QString Wording::memory(quint64 bytes)

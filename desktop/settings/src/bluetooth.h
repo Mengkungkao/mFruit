@@ -2,7 +2,9 @@
 // paired with this computer and the ones nearby. It reads BlueZ's objects
 // once and follows its signals: nothing is polled. BlueZ looks for devices
 // while the page shows (active), and not while one is being paired or
-// connected, which the search can disturb.
+// connected, which the search can disturb. It also makes the sound of a
+// Bluetooth speaker stutter, as the radio is busy elsewhere: while a device's
+// sound goes over Bluetooth it searches only when asked to, for a while.
 //
 // Pairing a device also trusts it, so it may connect by itself from then on,
 // and connects it. While it pairs, BluetoothAgent answers BlueZ's questions;
@@ -74,6 +76,9 @@ class Bluetooth : public QObject
     Q_PROPERTY(QString summary READ summary NOTIFY changed)
     // BlueZ is looking for devices for this page.
     Q_PROPERTY(bool discovering READ discovering NOTIFY changed)
+    // A device's sound goes over Bluetooth and a search would disturb it: the
+    // page does not look for devices by itself, but with search().
+    Q_PROPERTY(bool searchDisturbs READ searchDisturbs NOTIFY changed)
     // Something is being paired, connected or disconnected.
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
     // The devices paired with this computer.
@@ -91,6 +96,7 @@ public:
     bool powered() const;
     QString summary() const;
     bool discovering() const { return !m_discoveryOn.isEmpty(); }
+    bool searchDisturbs() const { return !m_transports.isEmpty(); }
     bool busy() const { return !m_doing.isEmpty(); }
     BluetoothDevices *devices() const { return m_paired; }
     BluetoothDevices *nearby() const { return m_nearby; }
@@ -98,6 +104,10 @@ public:
     void setActive(bool active);
 
     Q_INVOKABLE void setPowered(bool powered);
+    // Looks for devices for a while, although it disturbs the sound.
+    Q_INVOKABLE void search();
+    // How long that is, in milliseconds.
+    void setSearchTime(int time) { m_searchTime.setInterval(time); }
     // Pairs a nearby device, trusts it and connects it. One at a time.
     Q_INVOKABLE void pair(const QString &path);
     Q_INVOKABLE void cancelPairing();
@@ -186,6 +196,8 @@ private:
     QHash<QString, QVariantMap> m_adapters;
     QHash<QString, QVariantMap> m_devices;
     QHash<QString, int> m_batteries;
+    // The object paths of the sound that goes over Bluetooth.
+    QSet<QString> m_transports;
     // What is being done, by the device's path.
     QHash<QString, QString> m_doing;
     // What the switch was set to, until every adapter has followed.
@@ -199,6 +211,8 @@ private:
     // BlueZ has yet to answer StartDiscovery or StopDiscovery.
     bool m_discoveryAsked = false;
     QTimer m_discoveryRetry;
+    // Runs while a search that was asked for does.
+    QTimer m_searchTime;
     std::optional<Pairing> m_pairing;
     // A code or question of m_pairing's shows.
     bool m_question = false;

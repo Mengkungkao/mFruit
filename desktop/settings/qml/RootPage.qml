@@ -1,7 +1,9 @@
 // The first page of Settings: a large title, a search field, and the pages in
 // their groups, each a row with its icon. While something is typed in the
 // field, the list gives way to what search finds: pages, and the settings on
-// them with their page's name under them.
+// them with their page's name under them. In a wide window it is the sidebar
+// beside the page that is open (compact): the field and the pages, without
+// the large title, the cards and the values.
 //
 // Keys: typing goes into the field, which has the focus at first; Down and
 // Up move through the rows, Enter opens one, and Enter in the field opens
@@ -16,6 +18,8 @@ StackPage {
     required property Catalog catalog
     required property SettingsSearch search
     required property Navigator navigator
+    // A sidebar.
+    property bool compact: false
     // What a page's row shows on the right, by page: { wifi: "Home" }.
     property var values: ({})
     property alias searchText: field.text
@@ -24,12 +28,27 @@ StackPage {
     // The row last opened, to come back to.
     property Item lastRow: null
 
-    // Back on this page: the keyboard where it was.
-    function restoreFocus() {
-        if (lastRow !== null && lastRow.visible)
-            lastRow.forceActiveFocus();
+    // Back on this page: the keyboard where it was, or on the row of pageId,
+    // the page that was open.
+    function restoreFocus(pageId: string) {
+        const row = lastRow !== null && lastRow.visible ? lastRow : rowOf(pageId);
+        if (row !== null)
+            row.forceActiveFocus();
         else
             field.forceActiveFocus();
+    }
+
+    // The row of a page, or null.
+    function rowOf(pageId: string): Item {
+        const find = parent => {
+            for (const child of parent.children) {
+                const found = child.objectName === "page-" + pageId ? child : find(child);
+                if (found !== null)
+                    return found;
+            }
+            return null;
+        };
+        return pageId === "" ? null : find(content);
     }
 
     function focusSearch() {
@@ -51,12 +70,20 @@ StackPage {
 
     // Down and Up between the field and the rows.
     function move(from, forward) {
-        let next = from.nextItemInFocusChain(forward);
-        // The chain wraps round: from the first row Up goes to the field,
+        const next = from.nextItemInFocusChain(forward);
+        // The chain goes on into the page beside the list, or wraps round:
         // from the last row Down stays.
-        if (next === null || (forward && next === field))
+        if (next === null || (forward && next === field) || !isMine(next))
             return;
         next.forceActiveFocus();
+    }
+
+    function isMine(item): bool {
+        for (let above = item; above !== null; above = above.parent) {
+            if (above === content)
+                return true;
+        }
+        return false;
     }
 
     function open(row, pageId, itemId) {
@@ -64,11 +91,19 @@ StackPage {
         navigator.open(pageId, itemId);
     }
 
+    // The sidebar's own background, and the line beside it.
+    Rectangle {
+        anchors.fill: parent
+        visible: page.compact
+        color: Theme.color.secondaryGroupedBackground
+    }
+
     NavigationBar {
         id: bar
 
         width: parent.width
         z: 1
+        visible: !page.compact
         title: "Settings"
         // The small title once the large one has scrolled under the bar.
         titleShown: flick.contentY > largeTitle.y + largeTitle.height - Theme.space.xs
@@ -79,22 +114,24 @@ StackPage {
         id: flick
 
         anchors.fill: parent
-        anchors.topMargin: bar.height
+        anchors.topMargin: page.compact ? 0 : bar.height
         contentWidth: width
-        contentHeight: content.height + Theme.space.xxl
+        contentHeight: content.y + content.height + (page.compact ? Theme.space.sm : Theme.space.xxl)
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
         Column {
             id: content
 
-            width: Math.min(flick.width - 2 * Theme.space.margin, 680)
+            width: page.compact ? flick.width - 2 * Theme.space.sm : Math.min(flick.width - 2 * Theme.space.margin, 680)
             x: (flick.width - width) / 2
-            spacing: Theme.space.lg
+            y: page.compact ? Theme.space.sm : 0
+            spacing: page.compact ? Theme.space.sm : Theme.space.lg
 
             Label {
                 id: largeTitle
 
+                visible: !page.compact
                 textStyle: Theme.type.largeTitle
                 text: "Settings"
                 Accessible.role: Accessible.Heading
@@ -119,7 +156,7 @@ StackPage {
 
             // The pages, in their groups.
             Repeater {
-                model: page.search.active ? [] : page.catalog.sections
+                model: page.search.active || page.compact ? [] : page.catalog.sections
 
                 GroupedList {
                     id: group
@@ -157,16 +194,93 @@ StackPage {
                 }
             }
 
+            // The same in the sidebar.
+            Repeater {
+                model: page.search.active || !page.compact ? [] : page.catalog.sections
+
+                Column {
+                    id: sidebarGroup
+
+                    required property var modelData
+
+                    width: content.width
+                    spacing: 2
+
+                    Repeater {
+                        model: sidebarGroup.modelData.pages
+
+                        SidebarRow {
+                            id: sidebarRow
+
+                            required property var modelData
+
+                            objectName: "page-" + modelData.id
+                            width: sidebarGroup.width
+                            text: modelData.title
+                            glyph: modelData.glyph
+                            glyphColor: Theme.color[modelData.tint]
+                            current: page.navigator.currentPage === modelData.id
+
+                            Keys.onDownPressed: page.move(sidebarRow, true)
+                            Keys.onUpPressed: page.move(sidebarRow, false)
+                            Keys.onReturnPressed: page.open(sidebarRow, modelData.id, "")
+                            Keys.onEnterPressed: page.open(sidebarRow, modelData.id, "")
+                            onActiveFocusChanged: {
+                                if (activeFocus)
+                                    page.reveal(sidebarRow);
+                            }
+                            onClicked: page.open(sidebarRow, modelData.id, "")
+                        }
+                    }
+                }
+            }
+
             // What search finds.
+            Column {
+                objectName: "sidebarResults"
+
+                width: content.width
+                spacing: 2
+                visible: page.compact && page.search.active && page.search.count > 0
+
+                Repeater {
+                    model: page.compact ? page.search : null
+
+                    SidebarRow {
+                        id: sidebarResult
+
+                        required property var model
+
+                        objectName: "result-" + model.page + (model.item !== "" ? "/" + model.item : "")
+                        width: content.width
+                        text: model.title
+                        subtitle: model.subtitle
+                        glyph: model.glyph
+                        glyphColor: Theme.color[model.tint]
+                        current: page.navigator.currentPage === model.page
+                                 && page.navigator.currentItem === model.item
+
+                        Keys.onDownPressed: page.move(sidebarResult, true)
+                        Keys.onUpPressed: page.move(sidebarResult, false)
+                        Keys.onReturnPressed: page.open(sidebarResult, model.page, model.item)
+                        Keys.onEnterPressed: page.open(sidebarResult, model.page, model.item)
+                        onActiveFocusChanged: {
+                            if (activeFocus)
+                                page.reveal(sidebarResult);
+                        }
+                        onClicked: page.open(sidebarResult, model.page, model.item)
+                    }
+                }
+            }
             GroupedList {
                 id: results
                 objectName: "results"
 
                 width: content.width
-                visible: page.search.active && page.search.count > 0
+                visible: !page.compact && page.search.active && page.search.count > 0
 
                 Repeater {
-                    model: page.search
+                    model: page.compact ? null : page.search
 
                     ListRow {
                         id: result
@@ -198,21 +312,21 @@ StackPage {
                 objectName: "noResults"
 
                 width: content.width
-                topPadding: Theme.space.xxxl
+                topPadding: page.compact ? Theme.space.lg : Theme.space.xxxl
                 spacing: Theme.space.xs
                 visible: page.search.active && page.search.count === 0
 
                 Label {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
-                    textStyle: Theme.type.title3
+                    textStyle: page.compact ? Theme.type.headline : Theme.type.title3
                     wrapMode: Text.Wrap
                     text: "No Results for \u201c" + page.searchText.trim() + "\u201d"
                 }
                 Label {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
-                    textStyle: Theme.type.body
+                    textStyle: page.compact ? Theme.type.subheadline : Theme.type.body
                     color: Theme.color.secondaryLabel
                     wrapMode: Text.Wrap
                     text: "Check the spelling, or search for something else."

@@ -3,13 +3,15 @@
 // top right, under the status bar, over the dimmed screen; the bar stays
 // as it is, within reach. The status bar's Control Centre button opens and
 // closes it, and so does Super+S (labwc asks the shell over D-Bus:
-// ShellService). Escape or a tap beside the tiles closes it.
+// ShellService). Escape or a tap beside the tiles closes it; Escape closes
+// the list of outputs or microphones first, when one is open.
 //
 // The tiles follow the shell's sources and ask them for changes: Wi-Fi
 // (NetworkManager), Bluetooth (BlueZ), Dark Mode (Appearance), Do Not
 // Disturb (Notifications), the screen's brightness when it has a backlight
-// (Brightness), the volume and mute (Volume), and Log Out, Restart and
-// Shut Down (SessionControl), which ask first.
+// (Brightness), the volume and mute, the output and the microphone
+// (Volume), and Log Out, Restart and Shut Down (SessionControl), which ask
+// first.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -32,6 +34,7 @@ ShellWindow {
         opened = true;
         // A screen with a backlight may have come or gone since.
         Brightness.rescan();
+        panel.reset();
         visible = true;
         panel.focusFirst();
     }
@@ -129,6 +132,7 @@ ShellWindow {
         height: implicitHeight
         backdrop: blurred.texture
         origin: Qt.point(x, y)
+        maxHeight: root.height - y - Theme.space.xs
 
         wifiAvailable: Network.available
         wifiEnabled: Network.wifiEnabled
@@ -139,9 +143,14 @@ ShellWindow {
         bluetoothConnected: Bluetooth.connected
         dark: Appearance.dark
         doNotDisturb: Notifications.doNotDisturb
-        volumeAvailable: Volume.available
+        volumeAvailable: Volume.hasOutput
         volume: Volume.volume
         muted: Volume.muted
+        soundAvailable: Volume.available
+        outputs: Volume.outputs
+        inputs: Volume.inputs
+        outputName: Volume.outputName
+        inputName: Volume.inputName
         brightnessAvailable: Brightness.available
         brightness: Brightness.brightness
         canLogOut: SessionControl.canLogOut
@@ -158,11 +167,16 @@ ShellWindow {
         onVolumeMoved: volume => Volume.setVolume(volume)
         onBrightnessMoved: brightness => Brightness.setBrightness(brightness)
         onMuteRequested: muted => Volume.setMuted(muted)
+        onOutputChosen: device => Volume.chooseOutput(device)
+        onInputChosen: device => Volume.chooseInput(device)
         onLogOutRequested: root.ask("logOut")
         onRestartRequested: root.ask("restart")
         onShutDownRequested: root.ask("shutDown")
 
-        Keys.onEscapePressed: root.close()
+        Keys.onEscapePressed: {
+            if (!panel.closeList())
+                root.close();
+        }
     }
 
     Alert {

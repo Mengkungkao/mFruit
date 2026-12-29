@@ -17,6 +17,14 @@ void Navigator::setCatalog(Catalog *catalog)
     Q_EMIT catalogChanged();
 }
 
+void Navigator::setSingle(bool single)
+{
+    if (single == m_single)
+        return;
+    m_single = single;
+    Q_EMIT singleChanged();
+}
+
 QStringList Navigator::path() const
 {
     QStringList list;
@@ -42,8 +50,14 @@ bool Navigator::open(const QString &page, const QString &item)
         report();
         return true;
     }
+    m_opening.start();
+    const int instead = m_single ? static_cast<int>(m_stack.size()) : 0;
+    if (instead > 0)
+        m_stack.clear();
     m_stack.append({page, item});
     Q_EMIT changed();
+    if (instead > 0)
+        Q_EMIT popped(instead);
     Q_EMIT pushed(page, item);
     report();
     return true;
@@ -57,13 +71,14 @@ bool Navigator::openPath(const QString &path)
     const QString item = slash < 0 ? QString() : trimmed.mid(slash + 1);
     if (page.isEmpty())
         return false;
-    home();
+    if (!m_single)
+        home();
     return open(page, item);
 }
 
 bool Navigator::back()
 {
-    if (m_stack.isEmpty())
+    if (m_stack.isEmpty() || m_single)
         return false;
     m_stack.removeLast();
     Q_EMIT changed();
@@ -81,6 +96,15 @@ void Navigator::home()
     Q_EMIT changed();
     Q_EMIT popped(count);
     report();
+}
+
+void Navigator::shown()
+{
+    if (!m_opening.isValid())
+        return;
+    if (!m_stack.isEmpty())
+        qCDebug(lcSettings, "showed %s after %lld ms", qPrintable(currentPage()), m_opening.elapsed());
+    m_opening.invalidate();
 }
 
 void Navigator::report() const

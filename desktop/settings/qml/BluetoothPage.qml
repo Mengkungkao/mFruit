@@ -2,7 +2,8 @@
 // with this computer, forget them, and pair a device nearby.
 //
 // It is all BlueZ's (Bluetooth). BlueZ looks for devices while this page
-// shows. When a device needs a code to pair, a sheet shows it, compares it
+// shows, but with a speaker connected only after a tap: a search makes its
+// sound stutter. When a device needs a code to pair, a sheet shows it, compares it
 // or asks for it; leaving the sheet or the page cancels the pairing.
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -168,10 +169,14 @@ DetailPage {
 
         GroupedList {
             id: nearbyList
+            objectName: "nearbyList"
 
             width: parent.width
             header: "Nearby Devices"
-            footer: "To pair a keyboard, mouse, speaker or headphones, put it in pairing mode. Then choose it here."
+            footer: page.bluetooth.searchDisturbs
+                    ? "To pair a keyboard, mouse, speaker or headphones, put it in pairing mode and search. "
+                      + "The sound of the speaker or headphones connected now may stutter during a search."
+                    : "To pair a keyboard, mouse, speaker or headphones, put it in pairing mode. Then choose it here."
 
             Repeater {
                 model: page.bluetooth.nearby
@@ -193,10 +198,19 @@ DetailPage {
             ListRow {
                 objectName: "noneNearby"
 
-                visible: page.bluetooth.nearby.count === 0
+                visible: page.bluetooth.nearby.count === 0 && !page.bluetooth.searchDisturbs
                 text: "Looking for devices\u2026"
                 focusPolicy: Qt.NoFocus
                 hoverEnabled: false
+            }
+            ListRow {
+                objectName: "searchButton"
+
+                visible: page.bluetooth.searchDisturbs
+                text: page.bluetooth.discovering ? "Searching\u2026" : "Search for Devices"
+                onClicked: page.bluetooth.search()
+                Keys.onReturnPressed: click()
+                Keys.onEnterPressed: click()
             }
         }
 

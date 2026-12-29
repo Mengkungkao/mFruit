@@ -18,6 +18,11 @@ const QString service = u"org.bluez"_s;
 const QString objectManager = u"org.freedesktop.DBus.ObjectManager"_s;
 const QString adapterInterface = u"org.bluez.Adapter1"_s;
 const QString deviceInterface = u"org.bluez.Device1"_s;
+const QString transportInterface = u"org.bluez.MediaTransport1"_s;
+// A2DP's end that takes sound: the speaker's.
+const QString speakerProfile = u"0000110b-0000-1000-8000-00805f9b34fb"_s;
+// Reaching for a speaker that is out of reach takes BlueZ a while.
+constexpr int connectMs = 40000;
 
 // BlueZ's PowerState for an adapter that rfkill blocks.
 bool blocked(const QVariantMap &adapter)
@@ -33,6 +38,7 @@ Bluetooth::Bluetooth(QObject *parent)
     : QObject(parent)
     , m_watcher(new QDBusServiceWatcher(service, QDBusConnection::systemBus(),
                                         QDBusServiceWatcher::WatchForOwnerChange, this))
+    , m_speakerSound([this](const QString &path, const SpeakerSound::Done &done) { connectSound(path, done); })
 {
     qDBusRegisterMetaType<InterfaceMap>();
     qDBusRegisterMetaType<ObjectMap>();
@@ -58,6 +64,7 @@ void Bluetooth::readAll()
         const QDBusPendingReply<ObjectMap> reply = *watcher;
         m_adapters.clear();
         m_devices.clear();
+        m_transports.clear();
         if (reply.isValid()) {
             const ObjectMap objects = reply.value();
             for (auto it = objects.cbegin(); it != objects.cend(); ++it) {
@@ -65,6 +72,8 @@ void Bluetooth::readAll()
                     m_adapters.insert(it.key().path(), it->value(adapterInterface));
                 if (it->contains(deviceInterface))
                     m_devices.insert(it.key().path(), it->value(deviceInterface));
+                if (it->contains(transportInterface))
+                    m_transports.insert(it.key().path());
             }
         }
         update();
@@ -83,6 +92,8 @@ void Bluetooth::onInterfacesAdded(const QDBusMessage &message)
         m_adapters.insert(path, interfaces.value(adapterInterface));
     if (interfaces.contains(deviceInterface))
         m_devices.insert(path, interfaces.value(deviceInterface));
+    if (interfaces.contains(transportInterface))
+        m_transports.insert(path);
     update();
 }
 
@@ -97,6 +108,8 @@ void Bluetooth::onInterfacesRemoved(const QDBusMessage &message)
         m_adapters.remove(path);
     if (interfaces.contains(deviceInterface))
         m_devices.remove(path);
+    if (interfaces.contains(transportInterface))
+        m_transports.remove(path);
     update();
 }
 
@@ -136,8 +149,21 @@ void Bluetooth::powerUnblocked()
     }
 }
 
+void Bluetooth::connectSound(const QString &path, const SpeakerSound::Done &done)
+{
+    QDBusMessage message = QDBusMessage::createMethodCall(service, path, deviceInterface, u"ConnectProfile"_s);
+    message << speakerProfile;
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message, connectMs), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [watcher, done] {
+        watcher->deleteLater();
+        const QDBusPendingReply<> reply = *watcher;
+        done(reply.isError() ? reply.error().message() : QString());
+    });
+}
+
 void Bluetooth::update()
 {
+    m_speakerSound.update(SpeakerSound::speakers(m_devices, m_transports));
     bool powered = false;
     for (const QVariantMap &adapter : std::as_const(m_adapters))
         powered = powered || adapter.value(u"Powered"_s).toBool();

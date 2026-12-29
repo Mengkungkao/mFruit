@@ -26,6 +26,7 @@ const QString managerPath = u"/org/bluez"_s;
 const QString adapterInterface = u"org.bluez.Adapter1"_s;
 const QString deviceInterface = u"org.bluez.Device1"_s;
 const QString batteryInterface = u"org.bluez.Battery1"_s;
+const QString transportInterface = u"org.bluez.MediaTransport1"_s;
 const QString agentManagerInterface = u"org.bluez.AgentManager1"_s;
 const QString objectManagerInterface = u"org.freedesktop.DBus.ObjectManager"_s;
 const QString propertiesInterface = u"org.freedesktop.DBus.Properties"_s;
@@ -38,6 +39,9 @@ constexpr int defaultTimeout = 25000;
 constexpr int reconnectDelay = 2000;
 // How long BlueZ may take to see that rfkill's block has gone.
 constexpr int unblockTimeout = 3000;
+// How long a search goes on that disturbs a speaker's sound: BlueZ takes ten
+// seconds to go through all channels, and a device may miss the first time.
+constexpr int searchTime = 20000;
 // BlueZ may not be ready to search right after an adapter turned on.
 constexpr int discoveryRetryInterval = 2000;
 
@@ -204,6 +208,9 @@ Bluetooth::Bluetooth(QObject *parent)
     m_discoveryRetry.setSingleShot(true);
     m_discoveryRetry.setInterval(discoveryRetryInterval);
     connect(&m_discoveryRetry, &QTimer::timeout, this, &Bluetooth::updateDiscovery);
+    m_searchTime.setSingleShot(true);
+    m_searchTime.setInterval(searchTime);
+    connect(&m_searchTime, &QTimer::timeout, this, &Bluetooth::updateDiscovery);
     readAll();
 }
 
@@ -224,6 +231,8 @@ void Bluetooth::forgetAll()
     m_adapters.clear();
     m_devices.clear();
     m_batteries.clear();
+    m_transports.clear();
+    m_searchTime.stop();
     m_turning.reset();
     m_turnsLeft = 0;
     m_unblocking.clear();
@@ -271,6 +280,8 @@ void Bluetooth::readAll()
                      m_devices.insert(path, it->value(deviceInterface));
                  if (it->contains(batteryInterface))
                      m_batteries.insert(path, percentage(it->value(batteryInterface)));
+                 if (it->contains(transportInterface))
+                     m_transports.insert(path);
              }
              update();
          });
@@ -290,6 +301,8 @@ void Bluetooth::onInterfacesAdded(const QDBusMessage &message)
         m_devices.insert(path, interfaces.value(deviceInterface));
     if (interfaces.contains(batteryInterface))
         m_batteries.insert(path, percentage(interfaces.value(batteryInterface)));
+    if (interfaces.contains(transportInterface))
+        m_transports.insert(path);
     update();
 }
 
@@ -305,6 +318,8 @@ void Bluetooth::onInterfacesRemoved(const QDBusMessage &message)
         m_devices.remove(path);
     if (interfaces.contains(batteryInterface))
         m_batteries.remove(path);
+    if (interfaces.contains(transportInterface))
+        m_transports.remove(path);
     if (m_unblocking.remove(path))
         turned();
     update();
@@ -390,7 +405,8 @@ void Bluetooth::update()
                              .arg(paired.size())
                              .arg(connected)
                              .arg(nearby.size())
-                             .arg(discovering() ? u", searching"_s : QString());
+                             .arg(discovering() ? u", searching"_s : QString())
+        + (searchDisturbs() ? u", with sound"_s : QString());
     if (line != m_logged) {
         m_logged = line;
         qCDebug(lcSettings).noquote() << "bluetooth:" << line;
@@ -525,8 +541,19 @@ void Bluetooth::setActive(bool active)
         return;
     m_active = active;
     Q_EMIT activeChanged();
-    if (!active)
+    if (!active) {
+        m_searchTime.stop();
         cancelPairing();
+    }
+    updateDiscovery();
+}
+
+void Bluetooth::search()
+{
+    if (!m_active)
+        return;
+    qCDebug(lcSettings) << "bluetooth: searching for a while";
+    m_searchTime.start();
     updateDiscovery();
 }
 
@@ -539,7 +566,8 @@ void Bluetooth::updateDiscovery()
     if (!m_discoveryOn.isEmpty() && !m_adapters.contains(m_discoveryOn))
         m_discoveryOn.clear();
     const QString used = adapter();
-    const QString wanted = m_active && !busy() && adapterOn(used) ? used : QString();
+    const bool may = !searchDisturbs() || m_searchTime.isActive();
+    const QString wanted = m_active && may && !busy() && adapterOn(used) ? used : QString();
     const bool start = m_discoveryOn.isEmpty();
     if (wanted == m_discoveryOn || (start && m_discoveryRetry.isActive())) {
         pairWhenReady();

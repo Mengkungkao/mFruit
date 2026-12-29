@@ -1,8 +1,9 @@
 # mfruit-settings
 
-The mFruit OS Settings app, in the manner of a phone's: a list of pages in
-groups, with a search field above it, and pages that slide in from the
-right. It is a C++ program (`src/`); its views are QML (`qml/`), in the
+The mFruit OS Settings app: a list of pages in groups, with a search field
+above it. In a wide window the list is a sidebar with the page that is open
+beside it, as on a Mac or an iPad; in a narrow one pages slide in over the
+list from the right, as on a phone. It is a C++ program (`src/`); its views are QML (`qml/`), in the
 module `MFruit.Settings`, which the build links into it, drawn with the
 [MFruit module](../themes/MFruit/README.md).
 
@@ -21,11 +22,21 @@ mfruit-settings --list             # what can be opened (no screen needed)
   bus, whose `Open` takes the page; the shell brings the window forward
   (`ShowApp`), as a Wayland window cannot do that itself.
 - **Its size**: a window in the middle of the screen, three quarters of its
-  height and up to 760 by 860, so that the dock stays in sight; labwc's rule
-  that maximises apps leaves Settings out (`mfruitos-session`). On a screen
-  smaller than 800 by 640 it fills the screen. It follows the screen when its
-  size, scale or rotation changes, as the Display page can do, unless a
-  person gave it another size that still fits, or maximised it.
+  width and height and up to 980 by 860, so that the dock stays in sight;
+  labwc's rule that maximises apps leaves Settings out (`mfruitos-session`).
+  On a screen smaller than 800 by 640 it fills the screen. It follows the
+  screen when its size, scale or rotation changes, as the Display page can do,
+  unless a person gave it another size that still fits, or maximised it.
+- **Wide, from 720 pixels**: the list stands on the left, three tenths of the
+  window and at most 280 pixels wide, as mFruit Store's sidebar does, with the
+  current page marked; the page is on the right. A tap on another page shows
+  it in the place of the one there, at once, with a short fade. There is
+  always a page: Appearance at first, with the keyboard in the search field.
+  Return in the list goes into the page, Escape goes back to its row, and Up
+  and Down stay in the list. Sheets and questions cover the whole window.
+- **Narrow**: one column, as the next two points tell. When the window crosses
+  720 pixels the page that is open stays, the same one, with what was typed on
+  it; one that nobody chose makes way for the list.
 - **The list**: a large title, the search field, and the pages in four
   groups, each with its icon, a glyph on a squircle of its colour: Wi-Fi and
   Bluetooth; Sound, Display and Appearance; Date & Time and Raspberry Pi;
@@ -44,8 +55,11 @@ mfruit-settings --list             # what can be opened (no screen needed)
   or, from three letters, be inside one. A name that begins with what was
   typed comes first. Down and Up move through what was found, Return opens
   it (Return in the field opens the first), Escape clears the field.
-  Ctrl+F goes back to the list and the field from anywhere. With nothing
+  Ctrl+F goes to the field from anywhere. With nothing
   found, it says so.
+- **A page** begins with a line: its icon, its name and what it is for. Only
+  the pages that are open exist. Settings logs how long each took, from being
+  opened to its first frame ("showed sound after 85 ms").
 - **A page opened at a setting**, from search or the command line, scrolls
   to it and lights it up for a moment; opening the page on top at another
   setting lights that one up instead of opening it again.
@@ -95,8 +109,10 @@ mfruit-settings --list             # what can be opened (no screen needed)
     those that report it: a tap connects one, or opens its details once it
     is connected; the (i) button opens them too, with Disconnect and Forget
     This Device.
-  - **Nearby Devices**, looked for while the page shows and not after. The
-    ones that do not say a name are left out. A tap pairs one, trusts it, so
+  - **Nearby Devices**, looked for while the page shows and not after. With a
+    Bluetooth speaker or headphones connected, only for 20 seconds after a
+    tap on Search for Devices: a search makes their sound stutter, as the
+    radio leaves them for it. The ones that do not say a name are left out. A tap pairs one, trusts it, so
     that it connects by itself from then on, and connects it. A phone that
     offers nothing to connect to is just paired.
   - A device that needs a code gets a sheet: a code to type on a keyboard,
@@ -231,7 +247,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `src/main.cpp` | The program: its command line, the window |
 | `src/catalog.*` | `Catalog`: reads and checks `pages.json` |
 | `src/search.*` | `SettingsSearch` (a list model) and the matching and ranking; how text is compared is `../common/searchtext.*`, shared with mFruit Store |
-| `src/navigator.*` | `Navigator`: which pages are open, the last on top; the view follows its signals |
+| `src/navigator.*` | `Navigator`: which pages are open, the last on top or one at a time; the view follows its signals |
 | `src/logging.*` | The log category `mfruit.settings` |
 | `src/wifi.*` | `Wifi`: Wi-Fi from NetworkManager on the system bus, and `WifiNetworks`, the networks in range as a list model |
 | `src/polkitask.*` | Asks polkit whether Settings may do something, so that it knows a refusal from a password prompt that was put away |
@@ -239,8 +255,9 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `src/bluetooth.*` | `Bluetooth`: adapters, devices, pairing and connecting, from BlueZ on the system bus, and `BluetoothDevices`, a list model |
 | `src/bluetoothagent.*` | BlueZ's pairing agent (`org.bluez.Agent1`): what BlueZ asks while a device is being paired |
 | `src/bluetoothlogic.*` | What Bluetooth decides without BlueZ: a device's name and status, pairing codes and PINs, why something failed |
-| `src/sound.*` | `Sound`: outputs, inputs and their volumes, from the sound server through libpulse, and `SoundDevices`, a list model |
-| `src/soundlogic.*` | What Sound decides without the server: which devices to offer and what to call them |
+| `src/sound.*` | `Sound`: the Sound page's `SoundServer`, and what the list says beside Sound |
+| `../common/soundserver.*` | `SoundServer`: outputs, inputs and their volumes, from the sound server through libpulse, and `SoundDevices`, a list model; shared with the shell |
+| `../common/soundlogic.*` | What it decides without the server: which devices to offer and what to call them |
 | `src/displaysettings.*` | `DisplaySettings`: the screens, changing them, the question with its countdown, and what is kept, from the compositor through `wlr-output-management`; and `Screens`, a list model |
 | `src/displaylogic.*` | What Display decides without the compositor: the choices for a screen, what to call it, where the others go when one changes size, `kanshi`'s profiles |
 | `src/appearancesettings.*` | `AppearanceSettings`: how the desktop looks, from GNOME's settings through `DesktopLook` ([desktop/common](../common), shared with the shell), and `Wallpapers`, a list model |
@@ -259,9 +276,10 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `../common/qml/` | `StackPage`: a page of the stack, with its slide, the dimming under the page above and the fade under Reduce Motion; `BackSwipe`: the swipe from the left edge that leaves it; `NavigationBar`: the bar with the back button and the title; `ProgressRow`: a row with a bar, or a spinner while how far it is is not known; `InfoRow`: a row that only tells something |
 | `src/countries.*`, `src/countrylist.*` | The countries of the tz database's `iso3166.tab`, and `CountryList` for QML, with its search |
 | `qml/Main.qml` | The window |
-| `qml/SettingsView.qml` | Everything in it: the stack of pages, the keys |
-| `qml/RootPage.qml` | The list and search |
-| `qml/DetailPage.qml` | A page's frame: its card, its settings, its sheets and alerts, the setting lit up, the swipe back |
+| `qml/SettingsView.qml` | Everything in it: the list and the page side by side, or the stack of pages; the keys |
+| `qml/RootPage.qml` | The list and search, also as the sidebar |
+| `qml/SidebarRow.qml` | A row of the sidebar |
+| `qml/DetailPage.qml` | A page's frame: its heading, its settings, its sheets and alerts, the setting lit up, the swipe back |
 | `qml/WifiPage.qml` | Wi-Fi, with its details, password, Other Network and country sheets |
 | `qml/NetworkRow.qml` | A network in a list: checkmark, spinner, lock, signal, the (i) button |
 | `qml/BluetoothPage.qml` | Bluetooth, with its details, code and PIN sheets |
@@ -290,7 +308,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `tests/tst_bluetoothlogic.cpp` | Unit tests: `BluetoothLogic` |
 | `tests/tst_bluetooth.cpp` | `Bluetooth` and its agent against `tests/mockbluez.*`, a stand-in for BlueZ on that bus that holds a pairing open and asks the agent for codes, which python-dbusmock's cannot |
 | `tests/tst_soundlogic.cpp` | Unit tests: `SoundLogic` |
-| `tests/tst_sound.cpp` | `Sound` against `tests/mocksound.*`, a PulseAudio of the tests' own, in a folder of its own, with outputs and inputs that do nothing |
+| `tests/tst_sound.cpp` | `Sound` against `../common/tests/mocksound.*`, a PulseAudio of the tests' own, in a folder of its own, with outputs and inputs that do nothing |
 | `tests/tst_displaylogic.cpp` | Unit tests: `DisplayLogic` |
 | `tests/tst_display.cpp` | `DisplaySettings` against `tests/mockscreens.*`, a Wayland compositor of the tests' own that has only this protocol and screens that are not there, and a stand-in for systemd; and the real `kanshi` on that compositor, with what Settings kept |
 | `tests/tst_appearance.cpp` | `AppearanceSettings` and the copy of a picture against `tests/mocklook.*`: GNOME's settings in memory, and folders of the tests' own |

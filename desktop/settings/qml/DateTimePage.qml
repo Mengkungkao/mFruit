@@ -39,6 +39,7 @@ DetailPage {
             return;
         lastSetting = row;
         zoneSearch.clear();
+        zoneSheet.used = true;
         zoneView.currentIndex = -1;
         zoneView.positionViewAtIndex(Math.max(0, zoneView.model.findIndex(place => place.id === page.zone)),
                                      ListView.Center);
@@ -224,6 +225,10 @@ DetailPage {
         Sheet {
             id: zoneSheet
 
+            // Opened once: its rows are not made with the page, which would
+            // take longer to show.
+            property bool used: false
+
             function choose(id) {
                 close();
                 page.giveBackKeyboard();
@@ -266,7 +271,7 @@ DetailPage {
                 width: parent.width
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                model: page.zones.matching(zoneSearch.text)
+                model: zoneSheet.used ? page.zones.matching(zoneSearch.text) : []
                 keyNavigationEnabled: true
                 Keys.onUpPressed: event => {
                     if (currentIndex <= 0)

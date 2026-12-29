@@ -99,6 +99,7 @@ Item {
         }
 
         function init() {
+            root.width = 760;
             Theme.reduceMotion = true;
             mockScreens.reset();
         }
@@ -109,6 +110,7 @@ Item {
         }
 
         function test_in_the_list_and_on_the_page() {
+            root.width = 700; // one column
             plugDell();
             start("");
             tryCompare(find("page-display"), "value", "1920 \u00d7 1080");
@@ -124,6 +126,7 @@ Item {
         }
 
         function test_two_screens() {
+            root.width = 700; // one column
             startWithScreens(true);
             compare(find("page-display").value, "2 screens");
             compare(find("screen-HDMI-A-2").header, "HDMI 2");
@@ -249,6 +252,7 @@ Item {
         }
 
         function test_no_screen_and_no_compositor() {
+            root.width = 700; // one column
             start("display");
             tryCompare(view.display, "available", true);
             tryVerify(() => find("noScreen").visible);

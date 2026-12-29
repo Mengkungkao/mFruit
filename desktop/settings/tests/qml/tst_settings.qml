@@ -9,7 +9,7 @@ import MFruit.Settings
 Item {
     id: root
 
-    width: 760
+    width: 700
     height: 640
 
     SettingsView {
@@ -101,7 +101,7 @@ Item {
         // The window made wider, or narrower, while a page slides out: it goes
         // all the same. It stayed, over the list.
         function test_2_a_page_slides_out_of_a_window_that_changes_data() {
-            return [{ tag: "wider", width: 1024 }, { tag: "narrower", width: 500 }];
+            return [{ tag: "wider", width: 716 }, { tag: "narrower", width: 500 }];
         }
 
         function test_2_a_page_slides_out_of_a_window_that_changes(data) {
@@ -118,7 +118,7 @@ Item {
         }
 
         function cleanup() {
-            root.width = 760;
+            root.width = 700;
         }
 
         function test_3_search_and_enter_open_a_setting() {

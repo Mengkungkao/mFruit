@@ -1,7 +1,8 @@
 // Control Centre's tiles with the mouse and the keyboard: where they are
 // (as on the Gallery's page), what they say, a tap or Space asks for the
 // other value and the tile shows it until the source follows (or goes back
-// if it does not), Tab goes through them in order, the arrow keys move the
+// if it does not), Tab goes through them in order, the outputs and the
+// microphones to choose from open under their tiles, the arrow keys move the
 // volume, a tap on its speaker or Space mutes, brightness only with a
 // backlight, and the power buttons ask.
 import QtQuick
@@ -11,13 +12,23 @@ import "../.."
 
 Item {
     width: 480
-    height: 400
+    height: 800
+
+    // As SoundDevices, with the one in use marked.
+    ListModel {
+        id: outputs
+    }
+    ListModel {
+        id: inputs
+    }
 
     ControlCentrePanel {
         id: panel
 
         x: 20
         y: 20
+        outputs: outputs
+        inputs: inputs
     }
 
     TestCase {
@@ -73,7 +84,30 @@ Item {
             signalName: "logOutRequested"
         }
 
+        SignalSpy {
+            id: output
+
+            target: panel
+            signalName: "outputChosen"
+        }
+        SignalSpy {
+            id: input
+
+            target: panel
+            signalName: "inputChosen"
+        }
+
         function init() {
+            panel.reset();
+            panel.maxHeight = 700;
+            outputs.clear();
+            outputs.append({ device: "hdmi", name: "ARZOPA", detail: "HDMI", current: true });
+            outputs.append({ device: "jbl", name: "JBL Flip 5", detail: "Bluetooth", current: false });
+            inputs.clear();
+            inputs.append({ device: "usb", name: "AB13X Headset Adapter", detail: "USB", current: true });
+            panel.soundAvailable = true;
+            panel.outputName = "ARZOPA";
+            panel.inputName = "AB13X Headset Adapter";
             panel.wifiAvailable = true;
             panel.wifiEnabled = false;
             panel.wifiConnected = false;
@@ -92,7 +126,7 @@ Item {
             panel.brightnessAvailable = false;
             panel.brightness = 0;
             panel.brightness = 0.5;
-            for (const spy of [wifi, bluetooth, dark, dnd, volume, mute, brightness, logOut])
+            for (const spy of [wifi, bluetooth, dark, dnd, volume, mute, brightness, logOut, output, input])
                 spy.clear();
             waitForRendering(panel);
         }
@@ -112,7 +146,8 @@ Item {
 
         // Wi-Fi and Bluetooth wide on the left, the moon (Dark Mode) and the
         // bell (Do Not Disturb) beside them, then the levels as tall as both
-        // rows, and the power buttons under all of it.
+        // rows, the output and the microphone side by side under them, and the
+        // power buttons under all of it.
         function test_0_layout() {
             compare(at("wifiTile"), [0, 0, 156, 72]);
             compare(at("bluetoothTile"), [0, 84, 156, 72]);
@@ -127,7 +162,10 @@ Item {
             compare(at("volumeSlider"), [252, 0, 72, 156]);
             compare(tile("volumeSlider").glyph, "speakerLow");
             compare(panel.implicitWidth, 324);
-            compare(tile("logOutButton").parent.parent.y, 168);
+            compare(at("outputTile"), [0, 168, 156, 72]);
+            compare(at("inputTile"), [168, 168, 156, 72]);
+            verify(!tile("soundList").visible);
+            compare(tile("logOutButton").parent.parent.y, 252);
             compare(tile("logOutButton").parent.parent.width, 324);
             panel.brightnessAvailable = true;
             verify(tile("brightnessSlider").visible);
@@ -135,6 +173,8 @@ Item {
             compare(tile("brightnessSlider").glyph, "sun");
             compare(at("volumeSlider"), [336, 0, 72, 156]);
             compare(panel.implicitWidth, 408);
+            compare(at("outputTile"), [0, 168, 198, 72]);
+            compare(at("inputTile"), [210, 168, 198, 72]);
             compare(tile("logOutButton").parent.parent.width, 408);
         }
 
@@ -246,6 +286,10 @@ Item {
             compare(mute.count, 1);
             compare(mute.signalArguments[0][0], true);
             keyClick(Qt.Key_Tab);
+            verify(tile("outputTile").activeFocus);
+            keyClick(Qt.Key_Tab);
+            verify(tile("inputTile").activeFocus);
+            keyClick(Qt.Key_Tab);
             verify(tile("logOutButton").activeFocus);
             keyClick(Qt.Key_Return);
             compare(logOut.count, 1);
@@ -268,6 +312,158 @@ Item {
             compare(brightness.signalArguments[0][0].toFixed(2), "0.40");
             keyClick(Qt.Key_Tab);
             verify(tile("volumeSlider").activeFocus);
+        }
+
+        function power() {
+            return tile("logOutButton").parent.parent;
+        }
+
+        // The rows of the list that is open.
+        function row(name) {
+            const found = findChild(tile("soundList"), name);
+            verify(found, name);
+            return found;
+        }
+
+        function test_7_what_plays_and_what_records() {
+            compare(tile("outputTile").name, "ARZOPA");
+            compare(tile("inputTile").name, "AB13X Headset Adapter");
+            panel.inputName = "";
+            compare(tile("inputTile").name, "None");
+            panel.soundAvailable = false;
+            compare(tile("outputTile").name, "Unavailable");
+        }
+
+        // A tap opens the outputs under the tiles, and the power buttons make
+        // room; a tap on one asks for it, and the tick follows the source.
+        function test_7_choose_an_output() {
+            tap(tile("outputTile"));
+            compare(panel.soundOpen, "output");
+            const list = tile("soundList");
+            tryCompare(panel, "settled", true);
+            verify(list.visible);
+            compare([list.x, list.y, list.width], [0, 252, 324]);
+            verify(list.height > 88, list.height);
+            compare(power().y, 252 + list.height + 12);
+            verify(row("output-ARZOPA").checked);
+            verify(!row("output-JBL Flip 5").checked);
+            compare(row("output-JBL Flip 5").subtitle, "Bluetooth");
+            tap(row("output-JBL Flip 5"));
+            compare(output.count, 1);
+            compare(output.signalArguments[0][0], "jbl");
+            // Not before the source says so; and the list stays.
+            verify(!row("output-JBL Flip 5").checked);
+            outputs.setProperty(0, "current", false);
+            outputs.setProperty(1, "current", true);
+            verify(row("output-JBL Flip 5").checked);
+            compare(panel.soundOpen, "output");
+            // The one in use is not asked for again.
+            tap(row("output-JBL Flip 5"));
+            compare(output.count, 1);
+            // A device that comes is in the list at once, and there is room.
+            const before = list.height;
+            outputs.append({ device: "jack", name: "Headphones", detail: "Built-in", current: false });
+            tryVerify(() => panel.settled && list.height > before);
+            tap(tile("outputTile"));
+            compare(panel.soundOpen, "");
+            tryCompare(panel, "settled", true);
+            verify(!list.visible);
+            compare(power().y, 252);
+        }
+
+        function test_7_choose_a_microphone() {
+            tap(tile("outputTile"));
+            tryCompare(panel, "settled", true);
+            // From one list to the other.
+            tap(tile("inputTile"));
+            compare(panel.soundOpen, "input");
+            tryCompare(panel, "settled", true);
+            inputs.append({ device: "desk", name: "Desk Mic", detail: "USB", current: false });
+            tryCompare(panel, "settled", true);
+            verify(row("input-AB13X Headset Adapter").checked);
+            tap(row("input-Desk Mic"));
+            compare(input.count, 1);
+            compare(input.signalArguments[0][0], "desk");
+            compare(output.count, 0);
+        }
+
+        function test_7_nothing_to_choose() {
+            inputs.clear();
+            tap(tile("inputTile"));
+            tryCompare(panel, "settled", true);
+            verify(findChild(row("inputList"), "none").visible);
+            compare(findChild(row("inputList"), "none").text, "No Microphone");
+        }
+
+        function test_7_choose_with_the_keyboard() {
+            tile("outputTile").forceActiveFocus();
+            keyClick(Qt.Key_Space);
+            compare(panel.soundOpen, "output");
+            keyClick(Qt.Key_Tab);
+            verify(tile("inputTile").activeFocus);
+            keyClick(Qt.Key_Tab);
+            verify(row("output-ARZOPA").activeFocus);
+            keyClick(Qt.Key_Tab);
+            verify(row("output-JBL Flip 5").activeFocus);
+            keyClick(Qt.Key_Return);
+            compare(output.count, 1);
+            // The device goes with the keyboard on it: the keys still reach
+            // the panel.
+            outputs.remove(1);
+            tryVerify(() => tile("soundList").activeFocus || tile("outputTile").activeFocus);
+            // Escape closes the list first, and the keyboard is on its tile.
+            verify(panel.closeList());
+            compare(panel.soundOpen, "");
+            verify(tile("outputTile").activeFocus);
+            verify(!panel.closeList());
+            tryCompare(panel, "settled", true);
+            keyClick(Qt.Key_Tab);
+            keyClick(Qt.Key_Tab);
+            verify(tile("logOutButton").activeFocus);
+        }
+
+        // A small screen: the list scrolls, and shows what the keyboard is on.
+        function test_7_many_on_a_small_screen() {
+            for (let i = 0; i < 6; ++i)
+                outputs.append({ device: "more" + i, name: "More " + i, detail: "USB", current: false });
+            panel.maxHeight = 432;
+            tap(tile("outputTile"));
+            tryCompare(panel, "settled", true);
+            const list = tile("soundList");
+            verify(panel.implicitHeight <= 432, panel.implicitHeight);
+            const last = row("output-More 5");
+            verify(last.mapToItem(list, 0, 0).y > list.height);
+            last.forceActiveFocus();
+            tryVerify(() => last.mapToItem(list, 0, last.height).y <= list.height);
+        }
+
+        // The one in use is in view when the list opens, also when it is far
+        // down.
+        function test_7_opens_at_the_one_in_use() {
+            for (let i = 0; i < 6; ++i)
+                outputs.append({ device: "more" + i, name: "More " + i, detail: "USB", current: false });
+            outputs.setProperty(0, "current", false);
+            outputs.setProperty(5, "current", true);
+            panel.maxHeight = 432;
+            const list = tile("soundList");
+            const seen = r => r.mapToItem(list, 0, 0).y >= 0 && r.mapToItem(list, 0, r.height).y <= list.height;
+            tap(tile("outputTile"));
+            tryCompare(panel, "settled", true);
+            verify(seen(row("output-More 3")));
+            verify(!seen(row("output-ARZOPA")));
+            // The microphones are few: from the top.
+            tap(tile("inputTile"));
+            tryCompare(panel, "settled", true);
+            verify(seen(row("input-AB13X Headset Adapter")));
+        }
+
+        // Opened again, it is as it was at first.
+        function test_7_closed_again() {
+            tap(tile("outputTile"));
+            tryCompare(panel, "settled", true);
+            panel.reset();
+            verify(!tile("soundList").visible);
+            compare(power().y, 252);
         }
 
         function test_5_power_buttons() {

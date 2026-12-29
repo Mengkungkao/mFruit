@@ -53,6 +53,7 @@ Item {
         }
 
         function init() {
+            root.width = 760;
             if (typeof mockBus === "undefined" || mockBus === null)
                 skip("needs dbus-daemon and python3-dbusmock");
             Theme.reduceMotion = true;
@@ -65,6 +66,7 @@ Item {
         }
 
         function test_joined_network_in_the_list_and_on_the_page() {
+            root.width = 700; // one column
             mockBus.addWifiDevice();
             const home = mockBus.addAccessPoint("AP1", "Home", 70, psk);
             mockBus.addAccessPoint("AP2", "Library", 40, open);
@@ -293,6 +295,7 @@ Item {
         }
 
         function test_join_with_a_password() {
+            root.width = 700; // one column
             mockBus.addWifiDevice();
             mockBus.addAccessPoint("AP1", "Home", 80, psk);
             const page = start("wifi");
@@ -465,6 +468,7 @@ Item {
         }
 
         function test_no_wifi() {
+            root.width = 700; // one column
             const page = start("wifi");
             tryVerify(() => view.wifi.available);
             const toggle = find("item-wifi");

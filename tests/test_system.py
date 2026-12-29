@@ -48,8 +48,10 @@ NAME = "org.mfruitos.System1"
 PATH = "/org/mfruitos/System1"
 SETTINGS = "org.mfruitos.System1.Settings"
 POWER = "org.mfruitos.System1.Power"
+STORAGE = "org.mfruitos.System1.Storage"
 PI_ACTION = "org.mfruitos.system1.raspberry-pi"
 TIME_ACTION = "org.mfruitos.system1.set-time"
+CLEAR_ACTION = "org.mfruitos.system1.clear-packages"
 
 INVALID = "org.freedesktop.DBus.Error.InvalidArgs"
 DENIED = "org.freedesktop.DBus.Error.AccessDenied"
@@ -101,7 +103,8 @@ def test_unit_tests_pass(build):
                             text=True, timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "100% tests passed" in result.stdout
-    for name in ("raspi", "settings", "timezone", "clock", "boot", "firmware", "restart", "service", "wifi"):
+    for name in ("raspi", "settings", "timezone", "clock", "boot", "firmware", "packages", "restart", "service",
+                 "wifi"):
         assert f" {name} " in result.stdout, name
 
 
@@ -126,7 +129,7 @@ def test_version_is_the_packages(program):
 
 def interfaces():
     infos = {}
-    for name in (SETTINGS, POWER):
+    for name in (SETTINGS, POWER, STORAGE):
         node = Gio.DBusNodeInfo.new_for_xml((DBUS / f"{name}.xml").read_text())
         infos[name] = node.lookup_interface(name)
         assert infos[name] is not None, name
@@ -139,6 +142,7 @@ def test_interface_files_name_their_interfaces():
     assert sorted(s.name for s in infos[SETTINGS].signals) == ["Changed"]
     assert sorted(m.name for m in infos[POWER].methods) == ["GetThrottled", "PowerOff", "Reboot"]
     assert [(p.name, p.signature) for p in infos[POWER].properties] == [("RestartNeeded", "as")]
+    assert sorted(m.name for m in infos[STORAGE].methods) == ["ClearPackages"]
     # The settings the file describes are the service's.
     text = (DBUS / f"{SETTINGS}.xml").read_text()
     for setting in ("hostname", "timezone", "networkTime", "i2c", "spi", "serial", "camera", "ssh", "vnc", "bootTo",
@@ -186,6 +190,7 @@ def test_polkit_actions():
         "org.mfruitos.system1.set-timezone": admin,
         "org.mfruitos.system1.set-time": admin,
         "org.mfruitos.system1.raspberry-pi": admin,
+        "org.mfruitos.system1.clear-packages": admin,
         # As systemd-logind: anyone at the screen may restart.
         "org.mfruitos.system1.power": ("auth_admin_keep", "auth_admin_keep", "yes"),
     }
@@ -197,11 +202,14 @@ def test_polkit_actions():
 
 
 def test_polkit_rule_lets_administrators_at_the_screen_go_ahead():
+    """With everything but clearing the downloaded packages: Settings says
+    that it asks for a password, so it does."""
     rule = (SYSTEM / "org.mfruitos.system1.rules").read_text()
     code = "\n".join(line for line in rule.splitlines() if not line.startswith("//"))
     assert 'action.id.indexOf("org.mfruitos.system1.") == 0' in code
     for condition in ("subject.local", "subject.active", 'subject.isInGroup("sudo")'):
         assert condition in code
+    assert 'action.id != "org.mfruitos.system1.clear-packages"' in code
     assert code.count("polkit.Result.YES") == 1 and "polkit.Result.NO" not in code
     if shutil.which("node"):
         # The rule as polkit runs it, with a stand-in for polkit.
@@ -217,10 +225,11 @@ def test_polkit_rule_lets_administrators_at_the_screen_go_ahead():
                 ask("org.mfruitos.system1.raspberry-pi", false, true, ["sudo"]),
                 ask("org.mfruitos.system1.raspberry-pi", true, false, ["sudo"]),
                 ask("org.mfruitos.system1.raspberry-pi", true, true, ["users"]),
+                ask("org.mfruitos.system1.clear-packages", true, true, ["sudo"]),
                 ask("org.freedesktop.login1.reboot", true, true, ["sudo"])]));
         """ % rule
         result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
-        assert json.loads(result.stdout) == ["yes", "yes", None, None, None, None], result.stderr
+        assert json.loads(result.stdout) == ["yes", "yes", None, None, None, None, None], result.stderr
 
 
 def test_polkit_rule_lets_administrators_at_the_screen_install():
@@ -294,6 +303,13 @@ class SystemBus:
             [ "$*" = get_throttled ] || exit 2
             cat "$(dirname "$0")/throttled"
             """).chmod(0o755)
+        # apt-get, which notes how it was called.
+        write(self.tools / "apt-get", """
+            #!/bin/sh
+            here=$(dirname "$0")
+            echo "$*" >>"$here/apt-calls"
+            if [ -e "$here/apt-fails" ]; then cat "$here/apt-fails" >&2; exit 100; fi
+            """).chmod(0o755)
         for name, value in STATE.items():
             write(self.state / name, value + "\n" if value else "")
         for zone in ZONES:
@@ -326,7 +342,7 @@ class SystemBus:
             "DBUS_SYSTEM_BUS_ADDRESS": self.address,
             "MFRUITOS_SYSTEM_RASPI_CONFIG": str(self.tools / ("raspi-config" if raspi_config else "missing")),
             "MFRUITOS_SYSTEM_ROOT": str(self.sysroot),
-            "MFRUITOS_SYSTEM_APT_GET": str(self.tools / "no-apt-get"),
+            "MFRUITOS_SYSTEM_APT_GET": str(self.tools / "apt-get"),
             "MFRUITOS_SYSTEM_VCGENCMD": str(self.tools / "vcgencmd"),
             "RUNTIME_DIRECTORY": str(self.run),
         }
@@ -448,6 +464,13 @@ class SystemBus:
         path.unlink(missing_ok=True)
         return calls
 
+    def apt_calls(self):
+        """The arguments apt-get was called with since the last time."""
+        path = self.tools / "apt-calls"
+        calls = path.read_text().splitlines() if path.exists() else []
+        path.unlink(missing_ok=True)
+        return calls
+
     def close(self):
         for process in reversed(self.processes):
             process.terminate()
@@ -490,6 +513,8 @@ def system(bus):
         (bus.root / name).unlink(missing_ok=True)
     (bus.tools / "calls").unlink(missing_ok=True)
     (bus.tools / "order").unlink(missing_ok=True)
+    (bus.tools / "apt-calls").unlink(missing_ok=True)
+    (bus.tools / "apt-fails").unlink(missing_ok=True)
     bus.signals.clear()
     return bus
 
@@ -720,6 +745,7 @@ ARGUMENTS = {
     (POWER, "Reboot"): None,
     (POWER, "PowerOff"): None,
     (POWER, "GetThrottled"): None,
+    (STORAGE, "ClearPackages"): None,
 }
 # Set is called for each setting, with a value it takes. A new setting needs
 # its value here.
@@ -778,6 +804,7 @@ def test_every_method_obeys_polkit(system, interface, method, actions):
             assert records == [], (method, parameters)
     assert asked == set(actions)
     assert [c for _, c in system.calls() if c.startswith("do_")] == []
+    assert system.apt_calls() == []
     for name, changes in CHANGES.items():
         assert [r for r in system.records(name) if r["method"] in changes] == [], name
 
@@ -938,6 +965,38 @@ def test_what_the_firmware_says_about_power_and_heat(system):
     name, message = system.call(POWER, "GetThrottled")
     assert name == FAILED
     assert message.startswith("vcgencmd get_throttled failed with exit status 1: "), message
+
+
+@needs_busctl
+def test_clearing_the_downloaded_packages(system):
+    system.polkit({CLEAR_ACTION: "password"}, password="right")
+    assert system.busctl(STORAGE, "ClearPackages") == []
+    assert system.apt_calls() == ["clean"]
+    assert [r["action"] for r in system.records("polkit.jsonl")] == [CLEAR_ACTION]
+
+
+def test_no_password_no_clearing(system):
+    # Being let through for the rest is not enough.
+    system.polkit({PI_ACTION: "yes", CLEAR_ACTION: "password"}, password="cancelled")
+    assert system.call(STORAGE, "ClearPackages", interactive=True) == (
+        CANCELLED, f"the password prompt for {CLEAR_ACTION} was put away")
+    system.polkit({CLEAR_ACTION: "password"}, password="wrong")
+    assert system.call(STORAGE, "ClearPackages", interactive=True)[0] == DENIED
+    assert system.call(STORAGE, "ClearPackages")[0] == INTERACTIVE
+    assert system.apt_calls() == []
+
+
+def test_clearing_while_something_is_being_installed(system):
+    """apt keeps its folder while it works in it. Its own words come back:
+    Settings knows them."""
+    system.polkit({CLEAR_ACTION: "yes"})
+    says = ("E: Could not get lock /var/cache/apt/archives/lock. It is held by process 412 (apt-get)\n"
+            "E: Unable to lock directory /var/cache/apt/archives/")
+    (system.tools / "apt-fails").write_text(says + "\n")
+    assert system.call(STORAGE, "ClearPackages") == (FAILED, says)
+    assert "cannot clear the downloaded packages, as " in system.log.read_text()
+    (system.tools / "apt-fails").unlink()
+    assert system.call(STORAGE, "ClearPackages") == ()
 
 
 def test_introspection_is_the_files(system):

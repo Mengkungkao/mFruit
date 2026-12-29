@@ -1,0 +1,42 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!--
+  org.mfruitos.System1.Storage: making room on the disk where only root can.
+
+  Service: org.mfruitos.System1 on the system bus (mfruitos-system), at the
+  object /org/mfruitos/System1. This file is the interface: mfruitos-system
+  loads it and serves exactly what it says, and D-Bus checks every call
+  against it.
+
+  Clearing the downloaded packages is up to polkit's action
+  org.mfruitos.system1.clear-packages, which asks for an administrator's
+  password, of an administrator at the screen too.
+
+  Errors:
+    org.freedesktop.DBus.Error.AccessDenied  polkit said no, or the
+                                             password was wrong
+    org.mfruitos.System1.Error.Cancelled     the person put the password
+                                             prompt away: nothing changed,
+                                             and there is nothing to tell
+                                             them
+    org.freedesktop.DBus.Error.InteractiveAuthorizationRequired
+                                             a password is needed, and the
+                                             call did not allow asking for
+                                             one, or no one could be asked
+    org.freedesktop.DBus.Error.Failed        apt could not clear them, such
+                                             as while an app is being
+                                             installed; the message is apt's
+                                             own
+-->
+<node>
+  <interface name="org.mfruitos.System1.Storage">
+    <!--
+      Deletes the packages apt has downloaded and installed already, as
+      `apt-get clean` does. No app and none of a person's files are touched;
+      apt downloads a package again when it is needed.
+    -->
+    <method name="ClearPackages">
+      <annotation name="org.mfruitos.Polkit.Action" value="org.mfruitos.system1.clear-packages"/>
+    </method>
+  </interface>
+</node>

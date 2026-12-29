@@ -12,6 +12,7 @@ G_BEGIN_DECLS
 #define SYSTEM_OBJECT_PATH "/org/mfruitos/System1"
 #define SYSTEM_SETTINGS "org.mfruitos.System1.Settings"
 #define SYSTEM_POWER "org.mfruitos.System1.Power"
+#define SYSTEM_STORAGE "org.mfruitos.System1.Storage"
 /* The polkit actions, in org.mfruitos.system1.policy. */
 #define SYSTEM_ACTION "org.mfruitos.system1."
 

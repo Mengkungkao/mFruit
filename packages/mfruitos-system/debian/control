@@ -33,7 +33,8 @@ Description: mFruit OS system service: settings that need an administrator
   - which changed settings wait for a restart;
   - whether the power supply or heat slows the computer down, as Raspberry
     Pi's vcgencmd says;
-  - restarting and shutting down.
+  - restarting and shutting down;
+  - clearing the packages apt has downloaded.
  .
  Its second service, mfruitos-wifi-keepalive, sends the router one ping
  every 30 seconds while the computer is on Wi-Fi: some routers forget a
@@ -45,7 +46,9 @@ Description: mFruit OS system service: settings that need an administrator
  answers, and ends.
  .
  Changes are up to polkit: an administrator at the screen may make them;
- anyone else is asked for an administrator's password. D-Bus starts the
+ anyone else, and anyone who clears the packages, is asked for an
+ administrator's password. D-Bus starts the
  service, as root, on the first call. Its interfaces are described in
- /usr/share/dbus-1/interfaces/org.mfruitos.System1.Settings.xml and
- org.mfruitos.System1.Power.xml, and busctl calls them from a terminal.
+ /usr/share/dbus-1/interfaces/org.mfruitos.System1.Settings.xml,
+ org.mfruitos.System1.Power.xml and org.mfruitos.System1.Storage.xml, and
+ busctl calls them from a terminal.

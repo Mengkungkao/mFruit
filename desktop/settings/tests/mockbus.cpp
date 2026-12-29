@@ -95,6 +95,7 @@ bool MockBus::available()
 void MockBus::isolate()
 {
     qputenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent/mfruit-settings-test-bus");
+    qputenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent/mfruit-settings-test-bus");
 }
 
 QProcess *MockBus::spawn(const QStringList &arguments, const QString &log)
@@ -145,6 +146,8 @@ bool MockBus::start()
     }
     m_address = u"unix:path="_s + socket;
     qputenv("DBUS_SYSTEM_BUS_ADDRESS", m_address.toUtf8());
+    // libdbus reads both addresses once, when either bus is first used.
+    qputenv("DBUS_SESSION_BUS_ADDRESS", m_address.toUtf8());
     if (!QDBusConnection::connectToBus(m_address, u"mockbus"_s).isConnected()) {
         m_why = u"cannot connect to the bus"_s;
         return false;

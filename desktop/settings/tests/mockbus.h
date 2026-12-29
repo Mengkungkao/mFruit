@@ -2,8 +2,9 @@
 // python-dbusmock's stand-in NetworkManager on it and stand-ins for polkit
 // and mfruitos-system, and calls to set them up and see what they were asked.
 //
-// start() sets DBUS_SYSTEM_BUS_ADDRESS, so it must run before anything
-// uses the system bus. Without dbus-daemon or python3-dbusmock, available()
+// It plays the session bus too, for what a test puts on it. start() sets
+// DBUS_SYSTEM_BUS_ADDRESS and DBUS_SESSION_BUS_ADDRESS, so it must run before
+// anything uses either bus. Without dbus-daemon or python3-dbusmock, available()
 // is false and the tests that need them skip.
 #pragma once
 
@@ -26,7 +27,7 @@ public:
     static bool available();
     // Starts the bus and the stand-ins; false (with why()) if one did not.
     bool start();
-    // Points the system bus nowhere, so tests without the stand-ins cannot
+    // Points both buses nowhere, so tests without the stand-ins cannot
     // reach the computer's own services.
     static void isolate();
     QString why() const { return m_why; }

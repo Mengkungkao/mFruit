@@ -60,6 +60,9 @@ set(settings_sources
     src/computerlogic.h src/computerlogic.cpp
     src/computerinfo.h src/computerinfo.cpp
     src/storagelogic.h src/storagelogic.cpp
+    src/storage.h src/storage.cpp
+    src/drives.h src/drives.cpp
+    src/applauncher.h src/applauncher.cpp
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
     "${common_dir}/wallclock.h" "${common_dir}/wallclock.cpp"
@@ -260,6 +263,14 @@ if(BUILD_TESTING)
     qt_add_executable(tst_storagelogic tests/tst_storagelogic.cpp)
     target_link_libraries(tst_storagelogic PRIVATE mfruitsettings Qt6::Test)
     add_test(NAME storagelogic COMMAND tst_storagelogic)
+    # The same against folders and a dpkg-query of the test's own, the USB
+    # drives against a stand-in for UDisks, and opening apps against one for
+    # mfruitos-core; the last two are skipped without python3-dbusmock.
+    set(mock_storage tests/mockplaces.h tests/mockplaces.cpp tests/mockudisks.h tests/mockudisks.cpp)
+    qt_add_executable(tst_storage tests/tst_storage.cpp tests/mockbus.h tests/mockbus.cpp ${mock_storage})
+    target_include_directories(tst_storage PRIVATE tests)
+    target_link_libraries(tst_storage PRIVATE mfruitsettings Qt6::DBus Qt6::Test)
+    add_test(NAME storage COMMAND tst_storage)
     # What the About page says, of a computer whose files are the test's own.
     qt_add_executable(tst_computer tests/tst_computer.cpp tests/mockcomputer.h)
     target_include_directories(tst_computer PRIVATE tests)
@@ -303,7 +314,7 @@ if(MFRUITOS_QML_IMPORT_PATH)
         qt_add_executable(tst_qml tests/tst_qml.cpp tests/mockbus.h tests/mockbus.cpp
             tests/mockbluez.h tests/mockbluez.cpp ${mock_sound}
             ${mock_screens} tests/mocklook.h tests/mocklook.cpp
-            tests/mockcomputer.h ${mock_packagekit})
+            tests/mockcomputer.h ${mock_packagekit} ${mock_storage})
         target_include_directories(tst_qml PRIVATE tests "${common_dir}/tests")
         add_dependencies(tst_qml test-schemas)
         target_link_libraries(tst_qml PRIVATE mfruitsettings mfruitsettingsplugin outputprotocol

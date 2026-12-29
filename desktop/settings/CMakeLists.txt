@@ -84,6 +84,8 @@ set(settings_qml
     qml/AboutPage.qml
     qml/GeneralPage.qml
     qml/StoragePage.qml
+    qml/SpaceRow.qml
+    qml/ActionRow.qml
     qml/WifiPage.qml
     qml/NetworkRow.qml
     qml/EntryField.qml

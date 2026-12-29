@@ -197,8 +197,8 @@ void Storage::count(const StoragePlaces &places, int run)
     };
     StorageLogic::Counter counter(places.root, stopped);
     // The quick ones first.
-    say(u"packages"_s, counter.count(places.packages));
-    say(u"bin"_s, counter.count(places.bin));
+    say(u"packages"_s, counter.countFiles(places.packages));
+    say(u"bin"_s, counter.countFiles(places.bin));
     say(u"apps"_s, countApps(places, counter, stopped));
     say(u"files"_s, counter.count(places.home, QStringList(places.programs) << places.bin));
     QMetaObject::invokeMethod(this, [this, run] {

@@ -200,6 +200,20 @@ private Q_SLOTS:
         QTRY_COMPARE(measuring.count(), 2);
         QVERIFY(!storage.measuring());
         QCOMPARE(failed.count(), 0);
+        // The Bin's own folders, which stay, are not something in it.
+        QCOMPARE(size(storage, u"bin"_s), u"0 KB"_s);
+    }
+
+    // Cleared, apt's folder is still there, with an empty one in it.
+    void noPackages()
+    {
+        m_places->remove(u"archives/vlc.deb"_s);
+        m_places->write(u"archives/lock"_s, 0);
+        m_places->write(u"archives/partial/rest"_s, 0);
+        Storage storage;
+        storage.setActive(true);
+        QTRY_VERIFY(!storage.measuring());
+        QCOMPARE(size(storage, u"packages"_s), u"0 KB"_s);
     }
 
     void saysWhyTheBinIsNotEmpty()

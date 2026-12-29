@@ -4,23 +4,27 @@
 //
 // The system bus is a private one with stand-ins for NetworkManager and
 // mfruitos-system (MockBus), for BlueZ (MockBluez) and for PackageKit
-// (MockPackageKit), given to the tests as mockBus, mockBluez and
-// mockPackageKit; without dbus-daemon or python3-dbusmock they are null, the system bus points nowhere, and the tests that need the
-// stand-ins skip. It points nowhere from the start, before the application
+// (MockPackageKit) and for UDisks (MockUDisks), given to the tests as
+// mockBus, mockBluez, mockPackageKit and mockDisks; without dbus-daemon or
+// python3-dbusmock they are null, the system bus points nowhere, and the
+// tests that need the stand-ins skip. It points nowhere from the start, before the application
 // is made, so that nothing can reach the computer's own NetworkManager or
 // BlueZ. The sound server is one of the tests' own too (MockSound, given as
 // mockSound), or nowhere without pulseaudio. So is the compositor that sets
 // the screens (MockScreens, given as mockScreens), and the folder that what
 // is kept is saved in. And so are GNOME's settings and the folders with the
-// wallpapers (MockLook, given as mockLook), and the files that say what
-// computer this is (MockComputer, given as mockComputer).
+// wallpapers (MockLook, given as mockLook), the files that say what computer
+// this is (MockComputer, given as mockComputer), and the folders that Storage
+// counts, and empties, with the Bin in them (MockPlaces, given as mockPlaces).
 #include "mockbluez.h"
 #include "mockbus.h"
 #include "mockcomputer.h"
 #include "mocklook.h"
 #include "mockpackagekit.h"
+#include "mockplaces.h"
 #include "mockscreens.h"
 #include "mocksound.h"
+#include "mockudisks.h"
 
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -41,6 +45,7 @@ public:
         MockScreens::isolate();
         MockLook::isolate(qEnvironmentVariable("XDG_CONFIG_HOME"));
         MockPackageKit::isolate();
+        MockPlaces::isolate();
     }
 
 public Q_SLOTS:
@@ -52,6 +57,7 @@ public Q_SLOTS:
                 qFatal("The tests' sound server did not start: %s", qPrintable(m_sound->why()));
         }
         m_look = new MockLook(this);
+        m_places = new MockPlaces(this);
         m_screens = new MockScreens(this);
         if (!m_screens->start())
             qFatal("The tests' compositor did not start: %s", qPrintable(m_screens->why()));
@@ -62,6 +68,9 @@ public Q_SLOTS:
             qFatal("The stand-in system bus did not start: %s", qPrintable(m_bus->why()));
         m_bluez = new MockBluez(m_bus->bus(), this);
         m_kit = new MockPackageKit(this);
+        m_disks = new MockUDisks(m_bus->bus(), this);
+        if (!m_disks->start())
+            qFatal("The stand-in for UDisks did not start");
     }
 
     void qmlEngineAvailable(QQmlEngine *engine)
@@ -69,6 +78,8 @@ public Q_SLOTS:
         engine->rootContext()->setContextProperty(QStringLiteral("mockBus"), m_bus);
         engine->rootContext()->setContextProperty(QStringLiteral("mockBluez"), m_bluez);
         engine->rootContext()->setContextProperty(QStringLiteral("mockPackageKit"), m_kit);
+        engine->rootContext()->setContextProperty(QStringLiteral("mockDisks"), m_disks);
+        engine->rootContext()->setContextProperty(QStringLiteral("mockPlaces"), m_places);
         engine->rootContext()->setContextProperty(QStringLiteral("mockSound"), m_sound);
         engine->rootContext()->setContextProperty(QStringLiteral("mockScreens"), m_screens);
         engine->rootContext()->setContextProperty(QStringLiteral("mockLook"), m_look);
@@ -79,6 +90,8 @@ private:
     MockBus *m_bus = nullptr;
     MockBluez *m_bluez = nullptr;
     MockPackageKit *m_kit = nullptr;
+    MockUDisks *m_disks = nullptr;
+    MockPlaces *m_places = nullptr;
     MockSound *m_sound = nullptr;
     MockScreens *m_screens = nullptr;
     MockLook *m_look = nullptr;

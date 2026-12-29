@@ -35,8 +35,13 @@ public:
     // A folder and all that is in it, or a file; without holds folders that
     // are not to be counted.
     qulonglong count(const QString &path, const QStringList &without = {});
+    // The files in a folder, without what the folders themselves take: 0
+    // when there are only folders.
+    qulonglong countFiles(const QString &folder);
 
 private:
+    qulonglong count(const QString &path, const QStringList &without, bool folders);
+
     dev_t m_device = 0;
     std::function<bool()> m_stop;
     std::set<ino_t> m_seen;

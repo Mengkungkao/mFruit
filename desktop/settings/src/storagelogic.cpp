@@ -86,6 +86,16 @@ StorageLogic::Counter::Counter(const QString &root, std::function<bool()> stop)
 
 qulonglong StorageLogic::Counter::count(const QString &path, const QStringList &without)
 {
+    return count(path, without, true);
+}
+
+qulonglong StorageLogic::Counter::countFiles(const QString &folder)
+{
+    return count(folder, {}, false);
+}
+
+qulonglong StorageLogic::Counter::count(const QString &path, const QStringList &without, bool folders)
+{
     QByteArray start = QFile::encodeName(QDir::cleanPath(path));
     const Walk files = walk(start);
     if (!files)
@@ -107,6 +117,8 @@ qulonglong StorageLogic::Counter::count(const QString &path, const QStringList &
             continue;
         }
         if (info.st_dev != m_device)
+            continue;
+        if (file->fts_info == FTS_D && !folders)
             continue;
         // A folder's count of names is of the folders in it.
         if (file->fts_info != FTS_D && info.st_nlink > 1 && !m_seen.insert(info.st_ino).second)

@@ -36,6 +36,7 @@ FocusScope {
     readonly property alias display: display
     readonly property alias appearance: appearance
     readonly property alias updates: updates
+    readonly property alias storage: storage
     // The list and the page are side by side.
     readonly property bool wide: width >= 720
     // The page on top, and whether every page is where it is going.
@@ -186,6 +187,11 @@ FocusScope {
     }
 
     onWideChanged: arrange()
+    // How much is in use may have changed since.
+    onTopPageChanged: {
+        if (topPage instanceof GeneralPage)
+            storage.refresh();
+    }
 
     Component.onCompleted: {
         navigator.single = wide;
@@ -254,6 +260,14 @@ FocusScope {
         id: updates
 
         active: (view.topPage as DetailPage)?.pageId === "software-update"
+    }
+
+    // The space in use, for the Storage page, which has it counted while it
+    // is open, and for General.
+    Storage {
+        id: storage
+
+        active: (view.topPage as DetailPage)?.pageId === "storage"
     }
 
     // Settings itself looks so at once, as the shell does.
@@ -407,7 +421,7 @@ FocusScope {
         GeneralPage {
             catalog: catalog
             navigator: navigator
-            values: ({ "software-update": updates.summary })
+            values: ({ "software-update": updates.summary, storage: storage.summary })
             onBack: navigator.back()
         }
     }
@@ -417,6 +431,7 @@ FocusScope {
 
         StoragePage {
             catalog: catalog
+            storage: storage
             onBack: navigator.back()
         }
     }

@@ -1,6 +1,7 @@
 // For the tests: a stand-in for UDisks on MockBus' private bus, in this
 // process, with drives and the volumes on them; and one for mfruitos-core,
-// which opens apps.
+// which opens apps. It has a connection of its own: MockBluez answers for
+// every path of the one it is given.
 #pragma once
 
 #include <QDBusConnection>
@@ -18,7 +19,8 @@ class MockUDisks : public QDBusVirtualObject
     Q_OBJECT
 
 public:
-    explicit MockUDisks(const QDBusConnection &bus, QObject *parent = nullptr);
+    // Once MockBus has started.
+    explicit MockUDisks(QObject *parent = nullptr);
 
     QString introspect(const QString &path) const override;
     bool handleMessage(const QDBusMessage &message, const QDBusConnection &connection) override;

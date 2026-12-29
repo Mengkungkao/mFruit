@@ -54,7 +54,7 @@ private Q_SLOTS:
         if (!MockBus::available())
             return;
         QVERIFY2(m_bus.start(), qPrintable(m_bus.why()));
-        m_disks = new MockUDisks(m_bus.bus(), this);
+        m_disks = new MockUDisks(this);
         QVERIFY(m_disks->start());
     }
 

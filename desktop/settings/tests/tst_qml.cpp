@@ -68,7 +68,7 @@ public Q_SLOTS:
             qFatal("The stand-in system bus did not start: %s", qPrintable(m_bus->why()));
         m_bluez = new MockBluez(m_bus->bus(), this);
         m_kit = new MockPackageKit(this);
-        m_disks = new MockUDisks(m_bus->bus(), this);
+        m_disks = new MockUDisks(this);
         if (!m_disks->start())
             qFatal("The stand-in for UDisks did not start");
     }

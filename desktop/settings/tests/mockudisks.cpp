@@ -18,9 +18,9 @@ const QString filesystemInterface = u"org.freedesktop.UDisks2.Filesystem"_s;
 const QString managerInterface = u"org.freedesktop.DBus.ObjectManager"_s;
 } // namespace
 
-MockUDisks::MockUDisks(const QDBusConnection &bus, QObject *parent)
+MockUDisks::MockUDisks(QObject *parent)
     : QDBusVirtualObject(parent)
-    , m_bus(bus)
+    , m_bus(QDBusConnection::connectToBus(qEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS"), u"mockudisks"_s))
 {
     qDBusRegisterMetaType<DiskInterfaceMap>();
     qDBusRegisterMetaType<DiskObjectMap>();

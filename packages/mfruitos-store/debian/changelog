@@ -32,7 +32,7 @@ mfruitos-store (0.6) trixie; urgency=medium
     installing packages, was lost: the app was installed later all the same.
   * mFruit Store's icon is before the title of Discover.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 00:36:16 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 15:28:22 +1100
 
 mfruitos-store (0.5) trixie; urgency=medium
 

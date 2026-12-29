@@ -76,3 +76,8 @@ root in a throwaway container, and renders the boot splash. CI runs it after
 
 The workflow stops before it builds anything unless the tag names the version
 at the top of that package's `debian/changelog`, on a commit that is on `main`.
+
+A package that is installed for a test and then built again with the same
+version needs a new date in its changelog entry. Every file in a package has the
+date of that entry, and Qt goes by it: it keeps a compiled copy of each QML file
+in `~/.cache`, and with the same date it goes on using the old copy.

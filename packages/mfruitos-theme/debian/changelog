@@ -10,7 +10,7 @@ mfruitos-theme (0.13) trixie; urgency=medium
   * AppIcon has shaped, for lists: its picture comes from the image provider
     as a squircle already, and is drawn as it is.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 00:36:16 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 15:28:22 +1100
 
 mfruitos-theme (0.12) trixie; urgency=medium
 

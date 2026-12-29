@@ -13,7 +13,10 @@ the **Release** workflow (`.github/workflows/release.yml`) does the rest.
    `packages/mfruitos-branding/os-release`, and in the image. `v0.1.0` and
    `v0.1.1` are both mFruit OS 0.1. The workflow refuses any other tag.
 3. **Image build:** the **Image** workflow on `main` passes.
-4. **Repository visibility:** the repository must be public. Imager, and
+4. **Archive key:** the change to the real key is finished, step d included
+   ([security/keys.md](security/keys.md#change-from-the-test-key-to-the-real-key)).
+   An image keeps the keys it was made with.
+5. **Repository visibility:** the repository must be public. Imager, and
    anyone without access to it, downloads the image from the release page.
 
 ## Tag

@@ -33,6 +33,10 @@ KEYS = TOP / "packages/mfruitos-keyring/keys"
 SOURCES = TOP / "packages/mfruitos-archive/apt/mfruitos.sources"
 PREFERENCES = TOP / "packages/mfruitos-archive/apt/mfruitos.pref"
 OS_RELEASE = TOP / "packages/mfruitos-branding/os-release"
+KEYS_PAGE = TOP / "docs/security/keys.md"
+DEVICE_CHECK = TOP / "tests/device/archive-key-pi.sh"
+# The public half of the real test key, and an archive that key signed.
+TEST_KEY = TOP / "tests/fixtures/test-key"
 URL = "https://mengkungkao.github.io/mFruit/"
 
 needs_reprepro = pytest.mark.skipif(not shutil.which("reprepro"), reason="reprepro is not installed")
@@ -214,10 +218,10 @@ class Archive:
         self.remote = base / "remote.git"
         run("git", "init", "--quiet", "--bare", self.remote)
 
-    def publish(self, *args, check=True, key=None, **env):
+    def publish(self, *args, check=True, key=None, keys=None, **env):
         key = key or self.key
         environ = dict(os.environ, GNUPGHOME=str(key.home), ARCHIVE_REMOTE=str(self.remote),
-                       ARCHIVE_KEYS=str(self.key.keys), **env)
+                       ARCHIVE_KEYS=str(keys or self.key.keys), **env)
         return run(PUBLISH, *args, env=environ, check=check)
 
     def commits(self):
@@ -240,7 +244,7 @@ class Apt:
     """APT as an ordinary user, in a directory of its own, reading the archive
     over HTTP."""
 
-    def __init__(self, base, site, keyring, suites="trixie trixie-testing"):
+    def __init__(self, base, site, keyring, suites="trixie trixie-testing", types="deb deb-src"):
         self.root = base / "apt"
         for d in ("etc/sources.list.d", "etc/preferences.d", "etc/trusted.gpg.d", "etc/apt.conf.d",
                   "state/lists/partial", "cache/archives/partial"):
@@ -251,12 +255,12 @@ class Apt:
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         url = f"http://127.0.0.1:{self.server.server_port}/"
         text = SOURCES.read_text().replace(URL, url)
-        text = text.replace("Types: deb\n", "Types: deb deb-src\n").replace("Suites: trixie\n", f"Suites: {suites}\n")
+        text = text.replace("Types: deb\n", f"Types: {types}\n").replace("Suites: trixie\n", f"Suites: {suites}\n")
         text = text.replace("/usr/share/keyrings/mfruitos-archive-keyring.pgp", str(keyring))
         (self.root / "etc/sources.list.d/mfruitos.sources").write_text(text)
         shutil.copy(PREFERENCES, self.root / "etc/preferences.d/")
 
-    def __call__(self, command, *args, check=True):
+    def options(self):
         options = []
         for name, value in {
             "Dir::Etc": self.root / "etc", "Dir::Etc::sourcelist": "/dev/null",
@@ -265,7 +269,14 @@ class Apt:
             "APT::Architecture": "arm64", "APT::Architectures::": "arm64",
         }.items():
             options += ["-o", f"{name}={value}"]
-        return run(command, *options, *args, check=check)
+        return options
+
+    def __call__(self, command, *args, check=True):
+        return run(command, *self.options(), *args, check=check)
+
+    def accepts_the_archive(self):
+        """Whether `apt update` takes the archive, signature and all."""
+        return self("apt-get", "update", "--error-on=any", check=False).returncode == 0
 
     def close(self):
         self.server.shutdown()
@@ -540,3 +551,201 @@ def test_imager_list_is_published_and_kept(tmp_path, archive, key):
     assert result.returncode != 0 and "not a list Imager can use" in result.stderr
     assert json.loads((archive.tree() / "imager/os-list.json").read_text())["os_list"][0]["init_format"] == \
         "cloudinit-rpi"
+
+
+# The change from the test key to the real key (docs/security/keys.md)
+
+
+def write_keyring(path, *keys):
+    path.write_bytes(run("sh", DEARMOR, *keys, text=False).stdout)
+    return path
+
+
+def keys_folder(base, name, *keys):
+    """packages/mfruitos-keyring/keys/ with the public halves of these keys."""
+    folder = base / f"keys-in-{name}"
+    folder.mkdir()
+    for key in keys:
+        shutil.copy(key.keys / "mfruitos-archive.asc", folder / f"{key.fpr}.asc")
+    return folder
+
+
+def release_keyring(archive, version, folder, signed_by):
+    """Publish mfruitos-keyring, as it is in the repository but with the keys
+    in folder, and promote it."""
+    work = archive.base / f"keyring-{version}" / f"mfruitos-keyring-{version}"
+    shutil.copytree(TOP / "packages/mfruitos-keyring", work)
+    shutil.rmtree(work / "keys")
+    shutil.copytree(folder, work / "keys")
+    (work / "debian/changelog").write_text(
+        f"mfruitos-keyring ({version}) trixie; urgency=medium\n\n  * Test.\n\n"
+        " -- Test <test@example.org>  Fri, 18 Dec 2026 12:00:00 +0000\n"
+    )
+    run("dpkg-buildpackage", "--no-sign", "-d", cwd=work)
+    (changes,) = work.parent.glob("*.changes")
+    archive.publish("include", changes, key=signed_by, keys=folder)
+    archive.publish("promote", "mfruitos-keyring", key=signed_by, keys=folder)
+    return archive.tree()
+
+
+class Device:
+    """A system that trusts the keys in its keyring, and gets its next keyring
+    from the archive, if it accepts the archive."""
+
+    def __init__(self, base, site, *keys):
+        base.mkdir()
+        self.base = base
+        self.keyring = write_keyring(base / "keyring.pgp", *(k.keys / "mfruitos-archive.asc" for k in keys))
+        self.apt = Apt(base, site, self.keyring, suites="trixie", types="deb")
+
+    def upgrade(self):
+        assert self.apt.accepts_the_archive()
+        run("apt-get", *self.apt.options(), "download", "mfruitos-keyring", cwd=self.base)
+        (deb,) = self.base.glob("mfruitos-keyring_*.deb")
+        run("dpkg-deb", "-x", deb, self.base / "root")
+        deb.unlink()
+        shutil.copy(self.base / "root/usr/share/keyrings/mfruitos-archive-keyring.pgp", self.keyring)
+
+
+@pytest.fixture
+def real_key(tmp_path):
+    key = Key(tmp_path, "mFruit OS stand-in for the real")
+    yield key
+    key.close()
+
+
+def test_the_test_key_is_trusted_only_while_the_keyring_holds_it(tmp_path):
+    """Once mfruitos-archive-test.asc is gone from the package, a system must
+    refuse what the real test key signed. The archive here is one it signed."""
+    old = TEST_KEY / "mfruitos-archive-test.asc"
+    keyrings = {
+        "holds": write_keyring(tmp_path / "holds.pgp", old),
+        "package": write_keyring(tmp_path / "package.pgp", *sorted(KEYS.glob("*.asc"))),
+    }
+    accepted = {}
+    for name, keyring in keyrings.items():
+        (tmp_path / name).mkdir()
+        apt = Apt(tmp_path / name, TEST_KEY / "archive", keyring, suites="trixie", types="deb")
+        try:
+            accepted[name] = apt.accepts_the_archive()
+        finally:
+            apt.close()
+    assert accepted["holds"], "the archive must be good but for its key, or its refusal proves nothing"
+    packaged = KEYS / "mfruitos-archive-test.asc"
+    assert accepted["package"] == packaged.exists()
+    if packaged.exists():
+        assert packaged.read_bytes() == old.read_bytes()
+
+
+@needs_reprepro
+@needs_debhelper
+def test_change_from_the_test_key_to_the_real_key(tmp_path, archive, key, real_key):
+    """The four steps, with a system that takes every update and one that was
+    switched off during step a."""
+    only_test = keys_folder(tmp_path, "only-test", key)
+    both = keys_folder(tmp_path, "both", key, real_key)
+    only_real = keys_folder(tmp_path, "only-real", real_key)
+
+    site = release_keyring(archive, "0.1", only_test, signed_by=key)
+    follows, missed = Device(tmp_path / "follows", site, key), Device(tmp_path / "missed", site, key)
+    try:
+        # a: both public keys, still signed with the test key.
+        release_keyring(archive, "0.2", both, signed_by=key)
+        # b: the system takes the update.
+        follows.upgrade()
+        # c: CI signs with the real key.
+        archive.publish("export", key=real_key, keys=both)
+        archive.tree()
+        assert follows.apt.accepts_the_archive()
+        assert not missed.apt.accepts_the_archive()
+        # d: without the test key.
+        release_keyring(archive, "0.3", only_real, signed_by=real_key)
+        follows.upgrade()
+        assert follows.apt.accepts_the_archive()
+
+        # Nothing signed with the test key is published or accepted any more.
+        refused = archive.publish("export", key=key, keys=only_real, check=False)
+        assert refused.returncode != 0 and "devices would reject it" in refused.stderr
+        archive.publish("export", key=key, keys=only_test)
+        archive.tree()
+        assert not follows.apt.accepts_the_archive()
+    finally:
+        follows.apt.close()
+        missed.apt.close()
+
+
+@needs_reprepro
+@needs_debhelper
+def test_commands_for_a_system_that_missed_the_new_key(tmp_path, archive, key, real_key):
+    """The page's commands, on a system that trusts only the test key while the
+    archive is signed with the real one."""
+    site = release_keyring(archive, "0.3", keys_folder(tmp_path, "only-real", real_key), signed_by=real_key)
+    device = Device(tmp_path / "device", site, key)
+    try:
+        assert not device.apt.accepts_the_archive()
+
+        # The commands, with this device's files and addresses. sudo runs the
+        # command as it is, and apt has the device's own folders.
+        tools = tmp_path / "tools"
+        tools.mkdir()
+        options = " ".join(f"'{option}'" for option in device.apt.options())
+        for name, body in {
+            "sudo": 'exec "$@"',
+            "apt": 'case $1 in update) set -- update --error-on=any ;; *) set -- "$1" --simulate ;; esac\n'
+                   f'exec apt-get {options} "$@"',
+        }.items():
+            (tools / name).write_text(f"#!/bin/sh\n{body}\n")
+            (tools / name).chmod(0o755)
+        env = dict(os.environ, PATH=f"{tools}:{os.environ['PATH']}")
+        site = f"http://127.0.0.1:{device.apt.server.server_port}/"
+
+        def follow(name):
+            script = doc_block(KEYS_PAGE, name)
+            assert URL in script or "/usr/share/keyrings/mfruitos-archive-keyring.pgp" in script
+            script = script.replace(URL, site)
+            script = script.replace("/usr/share/keyrings/mfruitos-archive-keyring.pgp", str(device.keyring))
+            return run("sh", "-eu", "-c", script, cwd=device.base, env=env).stdout
+
+        before = device.keyring.read_bytes()
+        shown = follow("missed-get")
+        assert real_key.fpr in shown.replace(" ", ""), "the reader compares this with the page"
+        assert device.keyring.read_bytes() == before, "nothing is trusted before the reader has compared it"
+        follow("missed-install")
+        assert device.apt.accepts_the_archive()
+        assert device.keyring.stat().st_mode & 0o777 == 0o644
+    finally:
+        device.apt.close()
+
+
+@needs_reprepro
+def test_device_check_tells_the_steps_apart(tmp_path, archive, key, real_key):
+    """tests/device/archive-key-pi.sh, on systems at each step. `ready`: CI may
+    switch to the real key. `done`: the test key counts for nothing here."""
+    archive.publish("export", key=real_key, keys=keys_folder(tmp_path, "real", real_key))
+    test_public, real_public = TEST_KEY / "mfruitos-archive-test.asc", real_key.keys / "mfruitos-archive.asc"
+    signed_by_test, signed_by_real = TEST_KEY / "archive", archive.tree()
+
+    def check(name, wanted, site, *keys):
+        base = tmp_path / f"check-{name}"
+        base.mkdir()
+        apt = Apt(base, site, write_keyring(base / "keyring.pgp", *keys), suites="trixie", types="deb")
+        try:
+            result = run("sh", DEVICE_CHECK, wanted, real_key.fpr, TEST_KEY, check=False,
+                         env=dict(os.environ, MFRUITOS_SOURCES=str(apt.root / "etc/sources.list.d/mfruitos.sources")))
+        finally:
+            apt.close()
+        failed = [line for line in result.stdout.splitlines() if line.startswith("FAIL: ")]
+        assert (result.returncode != 0) == bool(failed), result.stdout + result.stderr
+        assert "PASS: " in result.stdout or failed, result.stdout + result.stderr
+        return failed
+
+    assert check("upgraded", "ready", signed_by_test, test_public, real_public) == []
+    assert any("does not trust the real key" in line for line in check("missed-a", "ready", signed_by_test, test_public))
+
+    assert check("finished", "done", signed_by_real, real_public) == []
+    kept = check("kept-test-key", "done", signed_by_real, test_public, real_public)
+    assert any("still trusts the test key" in line for line in kept)
+    assert any("accepts an archive signed with the test key" in line for line in kept)
+    assert any("does not accept" in line for line in check("cut-off", "done", signed_by_real, test_public))
+    unsigned = check("not-switched", "done", signed_by_test, test_public, real_public)
+    assert any("not signed with the real key" in line for line in unsigned)

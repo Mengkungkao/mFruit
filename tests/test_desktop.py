@@ -62,13 +62,14 @@ def test_it_brings_the_desktop_its_services_and_apps():
         # hardware apps read.
         "mfruitos-hardware": ">= 0.1",
         # What Settings and the system service only recommend: Bluetooth,
-        # Wi-Fi, Software Update, pictures for the wallpaper, and vcgencmd
-        # for About.
+        # Wi-Fi, Software Update, pictures for the wallpaper, vcgencmd for
+        # About, and ejecting USB drives in Storage.
         "bluez": "",
         "network-manager": "",
         "packagekit": "",
         "qt6-image-formats-plugins": "",
         "raspi-utils": "",
+        "udisks2": "",
         # What the shell only recommends, which an image built without
         # recommendations would leave out.
         "pipewire-pulse": "",

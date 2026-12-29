@@ -1965,7 +1965,7 @@ def test_settings_searches_and_opens_pages_beside_the_list(session, shell):
         # Its window, with the keyboard: the dock knows it by its app ID.
         assert wait_for(lambda: re.search(r"dock: .*org\.mfruitos\.Settings\.desktop \[running 1 window\(s\) active",
                                           since(shell_log, mark)), 30), since(shell_log, mark)[-4000:] + text()
-        wait_for_line("mfruit.settings: showing appearance")
+        wait_for_line("mfruit.settings: showing general")
         time.sleep(1)
         width, height, rows = grim(runtime, display, OUT / "settings-list.png")
         reserved = zones(shell_log)
@@ -1975,7 +1975,7 @@ def test_settings_searches_and_opens_pages_beside_the_list(session, shell):
         time.sleep(0.5)
         _, _, rows = grim(runtime, display, OUT / "settings-search.png")
         # One result, with the Raspberry Pi page's small red icon, on the
-        # left; the page beside it is still Appearance, whose heading is not
+        # left; the page beside it is still General, whose heading is not
         # red. The window is 960 wide, its sidebar 280.
         left, page = width // 2 - 480, width // 2 - 480 + 281
         heading = (page, width, bar, height // 3)
@@ -2098,14 +2098,13 @@ def test_settings_has_one_window_at_its_own_size(session, shell, app):
         grim(runtime, display, OUT / "settings-window-from-home.png")
         assert text().count("showing about") == 1, text()[-4000:]
         # It has the keyboard: Escape goes to the row of the page it is
-        # inside, General, and Down from there to the page after it, which
-        # was there at first.
+        # inside, General, and Down from there to the page after it.
         press(session, "-k", "Escape")
         time.sleep(0.3)
         press(session, "-k", "Down")
         time.sleep(0.3)
         press(session, "-k", "Return")
-        wait_for_line("mfruit.settings: showing appearance", 2)
+        wait_for_line("mfruit.settings: showing appearance")
 
         # A screen too small for it, and back.
         mark = len(shell_log.read_text(errors="replace"))

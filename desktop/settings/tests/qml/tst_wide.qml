@@ -84,16 +84,16 @@ Item {
             init();
         }
 
-        // The list on the left, Appearance beside it, and the keyboard in the
+        // The list on the left, General beside it, and the keyboard in the
         // search field.
         function test_1_side_by_side() {
             start("");
             verify(view.wide);
             compare(place(view.rootPage), Qt.rect(0, 0, 280, 640));
-            compare(view.topPage.pageId, "appearance");
+            compare(view.topPage.pageId, "general");
             compare(place(view.topPage), Qt.rect(281, 0, 699, 640));
-            compare(view.title, "Appearance");
-            verify(find("page-appearance").current);
+            compare(view.title, "General");
+            verify(find("page-general").current);
             verify(!find("page-sound").current);
             verify(view.rootPage.searchField.activeFocus);
             compare(findChild(view.topPage, "backButton")?.visible ?? false, false);
@@ -104,7 +104,7 @@ Item {
                 verify(at.x >= 0 && at.right <= 280 && at.bottom <= 640, id + " " + at);
                 compare(at.height, 40);
             }
-            compare(findChild(view, "page-storage"), null);
+            verify(place(find("page-storage")).x > 281);
         }
 
         // General is a list of its own: a page of it opens over it, with the
@@ -141,6 +141,35 @@ Item {
             // Back on the row one came from.
             verify(find("page-datetime").activeFocus);
             compare(place(view.topPage).x, 281);
+        }
+
+        // A page opened from General as it is at first was chosen: it has the
+        // keyboard, and stays when the window becomes narrow.
+        function test_2_from_general_at_first() {
+            start("");
+            mouseClick(find("page-storage"));
+            settle();
+            compare(view.navigator.path, ["general", "storage"]);
+            verify(view.topPage.activeFocus);
+            const page = view.topPage;
+            root.width = 600;
+            settle();
+            compare(view.topPage, page);
+            compare(findChild(page, "backButton").text, "General");
+            mouseClick(findChild(page, "backButton"));
+            settle();
+            compare(view.topPage.pageId, "general");
+        }
+
+        // Found by search, or asked for by a second mfruit-settings.
+        function test_2_another_way_from_general_at_first() {
+            start("");
+            verify(view.navigator.openPath("about/kernel"));
+            settle();
+            tryCompare(view.topPage, "highlightedItem", "kernel");
+            verify(view.topPage.activeFocus);
+            keyClick(Qt.Key_Escape);
+            verify(find("page-general").activeFocus);
         }
 
         // Every way back: the keys, the mouse's button, General in the sidebar.
@@ -216,7 +245,7 @@ Item {
             compare(pages(), 1);
             settle();
             verify(find("page-sound").current);
-            verify(!find("page-appearance").current);
+            verify(!find("page-general").current);
             compare(view.title, "Sound");
             // The keyboard is in the page.
             verify(view.topPage.activeFocus);
@@ -255,7 +284,7 @@ Item {
             verify(find("page-raspberry-pi").activeFocus);
             keyClick(Qt.Key_Down);
             verify(find("page-raspberry-pi").activeFocus);
-            compare(view.navigator.currentPage, "appearance");
+            compare(view.navigator.currentPage, "general");
             keyClick(Qt.Key_Return);
             compare(view.navigator.currentPage, "raspberry-pi");
             verify(view.topPage.activeFocus);
@@ -326,7 +355,7 @@ Item {
             verify(find("page-raspberry-pi").activeFocus);
             // Wide again: there is a page.
             root.width = 980;
-            compare(view.topPage.pageId, "appearance");
+            compare(view.topPage.pageId, "general");
             compare(pages(), 1);
         }
 
@@ -374,7 +403,7 @@ Item {
             verify(!view.settled);
             root.width = 980;
             settle();
-            compare(view.topPage.pageId, "appearance");
+            compare(view.topPage.pageId, "general");
             tryVerify(() => pages() === 1);
             compare(place(view.rootPage), Qt.rect(0, 0, 280, 640));
         }

@@ -31,7 +31,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
   window and at most 280 pixels wide, as mFruit Store's sidebar does, with the
   current page marked; the page is on the right. A tap on another page shows
   it in the place of the one there, at once, with a short fade. There is
-  always a page: Appearance at first, with the keyboard in the search field.
+  always a page: General at first, with the keyboard in the search field.
   Return in the list goes into the page, Escape goes back to its row, and Up
   and Down stay in the list. Sheets and questions cover the whole window.
 - **Narrow**: one column, as the next two points tell. When the window crosses

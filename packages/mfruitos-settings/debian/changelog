@@ -1,3 +1,9 @@
+mfruitos-settings (0.24) trixie; urgency=medium
+
+  * Opens at General, where it opened at Appearance.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 09:48:58 +1100
+
 mfruitos-settings (0.23) trixie; urgency=medium
 
   * General: a short list with About, Software Update, Storage and Date &

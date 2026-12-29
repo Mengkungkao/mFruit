@@ -2,7 +2,7 @@
 // from it. The Navigator says which pages are open; this view follows it.
 //
 // In a wide window the list is a sidebar and the page that is open is beside
-// it. There is always one, Appearance at first, and another takes its place
+// it. There is always one, General at first, and another takes its place
 // at once, with a short fade. A page inside another, such as Storage in
 // General, goes over that one, and has the way back to it.
 //
@@ -78,7 +78,7 @@ FocusScope {
         navigator.single = wide;
         if (wide && navigator.depth === 1) {
             byDefault = true;
-            navigator.open("appearance");
+            navigator.open("general");
         } else if (!wide && byDefault) {
             navigator.home();
         }
@@ -211,7 +211,12 @@ FocusScope {
         id: navigator
 
         catalog: catalog
-        onPushed: (page, item) => view.push(page, item)
+        onPushed: (page, item) => {
+            // One over the page at first, which stays under it.
+            if (navigator.depth > 2)
+                view.byDefault = false;
+            view.push(page, item);
+        }
         onPopped: count => {
             view.byDefault = false;
             view.pop(count);

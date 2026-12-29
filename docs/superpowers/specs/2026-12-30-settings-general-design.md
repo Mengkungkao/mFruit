@@ -63,6 +63,10 @@ part. The last two get a design of their own first.
   closed, then it is turned off, so that it can be unplugged. A drive the
   system itself runs from is not in the list.
 
+- **General is the page at first** in a wide window, where Appearance was: the
+  owner asked for it on 2026-12-30, after trying it on the Pi. A page opened
+  from it counts as chosen, so it stays when the window becomes narrow.
+
 ## Left out
 
 - Which files are large, or old: that is a file manager's work.

@@ -116,7 +116,7 @@ else
 	app_log | tail -n 20 | tee -a "$log"
 	exit 1
 fi
-ask "Is the Settings window open, with the list of pages and a search field on the left, and Appearance beside it?" \
+ask "Is the Settings window open, with the list of pages and a search field on the left, and General beside it?" \
 	"the list and a page show side by side"
 expect "window: " "it chose a size for the screen"
 ask "Is it a window in the middle of the screen, with the dock in sight under it? (On a small screen it fills it.)" \

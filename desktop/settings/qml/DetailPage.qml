@@ -177,7 +177,8 @@ StackPage {
             id: content
 
             width: Math.min(flick.width - 2 * Theme.space.margin, 680)
-            x: (flick.width - width) / 2
+            // On whole pixels: half of one blurs every edge.
+            x: Math.round((flick.width - width) / 2)
             y: page.showsBar ? 0 : Theme.space.md
             spacing: Theme.space.lg
 

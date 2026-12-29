@@ -53,7 +53,7 @@ Item {
             Rectangle {
                 objectName: "barUsed"
 
-                width: parent.width * row.storage.fullness
+                width: Math.round(parent.width * row.storage.fullness)
                 height: parent.height
                 radius: parent.radius
                 color: Theme.color.gray
@@ -67,7 +67,7 @@ Item {
                     // ones there and does not make others.
                     model: row.parts.length
 
-                    Rectangle {
+                    Item {
                         id: part
 
                         required property int index
@@ -76,20 +76,29 @@ Item {
 
                         objectName: "bar-" + info.id
                         // Something always shows.
-                        width: info.bytes > 0 ? Math.max(3, bar.width * info.share) : 0
+                        width: info.bytes > 0 ? Math.max(3, Math.round(bar.width * info.share)) : 0
                         height: bar.height
                         visible: width > 0
-                        topLeftRadius: x === 0 ? bar.radius : 0
-                        bottomLeftRadius: topLeftRadius
-                        // The line to the next one.
-                        color: Theme.color.secondaryGroupedBackground
 
+                        // The first has the bar's corners.
                         Rectangle {
-                            width: parent.width - 1
+                            width: Math.min(parent.width - 1, 2 * bar.radius)
                             height: parent.height
-                            topLeftRadius: part.topLeftRadius
-                            bottomLeftRadius: part.topLeftRadius
+                            radius: part.x < 1 ? bar.radius : 0
                             color: part.shade
+                        }
+                        Rectangle {
+                            x: Math.min(parent.width - 1, bar.radius)
+                            width: parent.width - 1 - x
+                            height: parent.height
+                            color: part.shade
+                        }
+                        // The line to the next one.
+                        Rectangle {
+                            x: parent.width - 1
+                            width: 1
+                            height: parent.height
+                            color: Theme.color.secondaryGroupedBackground
                         }
 
                         Behavior on width {

@@ -434,6 +434,7 @@ def test_alert(probe):
     assert alert["cancelIndex"] == 0 and alert["defaultIndex"] == -1
     # The same box above the buttons, whether they stack or not.
     assert alert["threeHeightOver"] == alert["oneHeightOver"] > 0
+    assert alert["steps"] == [0, 1, 0, 1]
     assert not alert["afterChoose"] and not alert["visibleAfterFade"]
     assert probe["signals"]["alert0"] == 1
 

@@ -189,7 +189,7 @@ draws the rest.
 | `GroupedList` | Rows on a rounded card, with a header and a footer | `header`, `footer`; its children are the rows |
 | `ListRow` | A row: icon, title, subtitle, value, accessory | `text`, `subtitle`, `value`, `glyph`, `iconSource`, `accessory` (`ListRow.None`, `Chevron`, `Checkmark`, `Toggle`), `checked`; `clicked`, `toggled` |
 | `Sheet` | A card that slides up over a dimmed background; Cancel and Done | `title`, `cancelText`, `doneText`, `doneEnabled`, `detent`, `opened`; `open()`, `close()`; `accepted`, `rejected` |
-| `Alert`, `AlertPanel` | A question in the middle of a dimmed window, and its box alone | `title`, `message`, `buttons` (roles `cancel`, `default`, `destructive`); `open()`; `clicked(index)` |
+| `Alert`, `AlertPanel` | A question in the middle of a dimmed window, and its box alone | `title`, `message`, `buttons` (roles `cancel`, `default`, `destructive`), `current` (the button the keyboard is on); `open()`; `clicked(index)` |
 | `SearchField` | A text field with a magnifier and a clear button (a `TextField`) | `text`, `placeholderText`; `accepted` |
 | `NotificationBanner` | A notification that slides down from the top | `appName`, `time`, `title`, `body`, `glyph`, `iconSource`, `timeout`, `backdrop`; `show()`, `dismiss()`; `clicked`, `dismissed` |
 | `ControlCentreTile` | A tile of Control Centre: a button, a wide button, or a level | `kind` (`ControlCentreTile.Button`, `Wide`, `Slider`), `glyph`, `title`, `subtitle`, `checked`, `value`, `backdrop`, `dragging`; `toggled`, `moved`, `glyphTapped` (a tap on a level's glyph, or Space) |

@@ -45,8 +45,9 @@ qt_add_qml_module(mfruitgreeter
         src/greetdclient.h src/greetdclient.cpp
         src/usermodel.h src/usermodel.cpp
         src/power.h src/power.cpp
-        src/keyboards.h
+        "${common_dir}/keyboards.h"
         "${common_dir}/keyboarddevices.h" "${common_dir}/keyboarddevices.cpp"
+        "${common_dir}/personname.h" "${common_dir}/personname.cpp"
     QML_FILES ${greeter_qml}
     # UserModel is a QAbstractListModel, which QtQml.Models describes.
     DEPENDENCIES

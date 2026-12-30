@@ -1,0 +1,9 @@
+#%PAM-1.0
+# mFruit OS: PAM for the lock screen, mfruit-lock, which runs as the person
+# who is logged in. It asks for their password and nothing else: the session
+# is theirs already, so there is no account or session step, and a password
+# cannot be changed here.
+@include common-auth
+account   required  pam_deny.so
+password  required  pam_deny.so
+session   required  pam_deny.so

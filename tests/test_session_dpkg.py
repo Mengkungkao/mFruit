@@ -2819,12 +2819,16 @@ def test_rest(session, shell):
 
         # Asked for: Rest is before Log Out, which is before the first tile, for
         # nobody may restart or shut down here and those two are passed over.
+        # ISO_Left_Tab is what a keyboard sends for Shift+Tab; wtype's Tab with
+        # Shift stays a Tab, which KeyNavigation takes for the way forward.
         start = len(log_path.read_text(errors="replace"))
         call_shell(session, "ToggleControlCentre")
         wait_in_log(log_path, start, "control centre: open")
         time.sleep(1)
+        press_after_pointer(session, *["-M", "shift", "-k", "ISO_Left_Tab", "-m", "shift"] * 2)
+        time.sleep(0.5)
         grim(runtime, display, OUT / "control-centre-rest.png")
-        press(session, "-s", "300", *["-M", "shift", "-k", "Tab", "-m", "shift"] * 2, "-k", "Return")
+        press_after_pointer(session, "-k", "Return")
         wait_in_log(log_path, start, "rest: the screens fade, asked for")
         found = wait_in_log(log_path, start, "rest: HEADLESS-1 is off", 10)
         assert "control centre: closed" in found, found[-3000:]

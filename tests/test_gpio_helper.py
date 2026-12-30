@@ -33,10 +33,12 @@ import programs  # noqa: E402
 import sensors  # noqa: E402
 
 CHIPS = {"BME280": (0x76, fakei2c.bme280), "BMP280": (0x77, fakei2c.bmp280), "SHT31": (0x44, fakei2c.Sht31),
-         "AHT20": (0x38, fakei2c.Aht20), "BH1750": (0x23, fakei2c.Bh1750)}
+         "AHT20": (0x38, fakei2c.Aht20), "BH1750": (0x23, fakei2c.Bh1750),
+         "MPU6050": (0x68, fakei2c.Mpu6050)}
 # What each says with the numbers of fakei2c.py.
 READINGS = {"BME280": [25.08, None, 1006.53], "BMP280": [25.08, 1006.53], "SHT31": [25.0, 50.0],
-            "AHT20": [25.0, 50.0], "BH1750": [28066.7]}
+            "AHT20": [25.0, 50.0], "BH1750": [28066.7],
+            "MPU6050": [0.5, -0.25, 1.0, 10.0, -5.0, 0.0, 25.0]}
 
 
 class Stop(Exception):
@@ -581,7 +583,8 @@ def test_scan(tmp_path, monkeypatch):
     [line] = said
     assert line["event"] == "found" and line["bus"] == 1
     assert line["devices"] == [
-        {"address": 0x23, "sensors": ["BH1750"], "used": False}, {"address": 0x68, "sensors": [], "used": True},
+        {"address": 0x23, "sensors": ["BH1750"], "used": False},
+        {"address": 0x68, "sensors": ["MPU6050"], "used": True},
         {"address": 0x75, "sensors": [], "used": False},
         {"address": 0x76, "sensors": ["BME280", "BMP280"], "used": False}]
     assert (line["file"], line["program"]) == programs.scan(1)

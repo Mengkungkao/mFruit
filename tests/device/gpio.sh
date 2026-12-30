@@ -10,7 +10,7 @@
 # installed.
 #
 # It needs an LED, a resistor of about 330 ohms, a sensor (BME280, BMP280,
-# SHT31, AHT20 or BH1750) and jumper wires. It says where each goes. It asks
+# SHT31, AHT20, BH1750 or MPU6050) and jumper wires. It says where each goes. It asks
 # what you see, and reads from the journal and from the kernel what happened.
 #
 # The session is saved in build/out/device/.
@@ -158,7 +158,7 @@ wait_for_owner "In GPIO & Sensors choose Sensors, then Scan, and then your senso
 check_log '"event": "found"' "the bus was scanned"
 check_log '"event": "reading"' "the sensor is read"
 app_log | grep -E '"event": "(found|sensor|reading)"' | cut -c1-260 | awk '!seen[substr($0, 1, 60)]++' | tee -a "$log"
-ask "Do the numbers look right, and change when you breathe on the sensor (or cover it, for light)?" "the readings are real"
+ask "Do the numbers look right, and change when you breathe on the sensor (cover it for light, turn it for a gyro)?" "the readings are real"
 wait_for_owner "Choose Open in Thonny, and start the program, unchanged."
 ask "Does it print the same kind of numbers?" "the sensor's program runs, unchanged"
 

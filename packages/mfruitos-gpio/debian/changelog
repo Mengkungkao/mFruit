@@ -1,3 +1,12 @@
+mfruitos-gpio (0.2) trixie; urgency=medium
+
+  * Open in Thonny brings Thonny forward when it is open already.
+  * Sensors reads the MPU6050, a gyroscope: acceleration and turning on
+    three axes, and its temperature.
+  * It says so when nothing on the I2C bus is a sensor that it can read.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 19:36:29 +1100
+
 mfruitos-gpio (0.1) trixie; urgency=medium
 
   * First release: mfruit-gpio, GPIO & Sensors, in C++ with its views in QML

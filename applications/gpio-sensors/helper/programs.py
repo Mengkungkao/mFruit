@@ -103,10 +103,13 @@ def sensor(name, bus, address):
     known = sensors.SENSORS[name]
     source = Path(known.code().__file__).read_text(encoding="utf-8")
     code = source.split('"""\n', 1)[1].strip()
-    names = ", ".join(value.name.lower() for value in known.values)
-    shown = "  ".join(f"{{{value.name.lower()}:.{value.decimals}f}} {value.unit}" for value in known.values)
+    names = [value.name.lower().replace(" ", "_") for value in known.values]
+    parts = [f"{{{name}:.{value.decimals}f}} {value.unit}" for name, value in zip(names, known.values)]
+    # Three to a line of the program; Python puts them together.
+    lines = ["  ".join(parts[i:i + 3]) for i in range(0, len(parts), 3)]
+    shown = '  "\n          f"'.join(lines)
     return f"read_{name.lower()}.py", f"""\
-# Read a {name} sensor on I2C once a second, until you stop the program.
+# Read the {name} sensor on I2C once a second, until you stop the program.
 {code}
 
 
@@ -115,7 +118,7 @@ address = 0x{address:02x}
 setup(bus, address)
 
 while True:
-    {names} = read(bus, address)
+    {", ".join(names)} = read(bus, address)
     print(f"{shown}")
     sleep(1)
 """

@@ -45,6 +45,11 @@ SENSORS = {sensor.name: sensor for sensor in (
     Sensor("SHT31", (0x44, 0x45), (TEMPERATURE, HUMIDITY)),
     Sensor("AHT20", (0x38,), (TEMPERATURE, HUMIDITY)),
     Sensor("BH1750", (0x23, 0x5C), (Value("Light", "lx", 0),)),
+    # Clock chips have this address too.
+    Sensor("MPU6050", (0x68, 0x69), (
+        Value("Accel X", "g", 2), Value("Accel Y", "g", 2), Value("Accel Z", "g", 2),
+        Value("Gyro X", "°/s", 1), Value("Gyro Y", "°/s", 1), Value("Gyro Z", "°/s", 1),
+        TEMPERATURE), chip=(0x75, 0x68)),
 )}
 
 

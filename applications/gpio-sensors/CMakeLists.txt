@@ -3,7 +3,7 @@
 # Python (helper/), which has the pins. Needs Qt 6.8, as Debian Trixie ships
 # it, and at run time the MFruit QML module (mfruitos-theme) and GPIO Zero.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-gpio VERSION 0.1 LANGUAGES CXX)
+project(mfruitos-gpio VERSION 0.2 LANGUAGES CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 find_package(PkgConfig REQUIRED)

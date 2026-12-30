@@ -18,7 +18,8 @@ mfruit-gpio sensors     # the sensors on I2C
   can be an output (on, off, blinking), dimmed with PWM, or an input with a
   pull-up, a pull-down or neither.
 - **Sensors** scans the I2C bus and reads a sensor once a second: BME280,
-  BMP280, SHT31, AHT20 (temperature and more) and BH1750 (light).
+  BMP280, SHT31, AHT20 (temperature and more), BH1750 (light) and
+  MPU6050 (acceleration and turning).
 - **The program** for what was just done can be copied, or opened in Thonny. It
   is saved in `Documents/GPIO Programs/`, never over another one.
 

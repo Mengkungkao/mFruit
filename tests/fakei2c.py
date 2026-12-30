@@ -91,6 +91,18 @@ class Bh1750:
         return ([0x83, 0x90] if self.measured else [0, 0])[:length]
 
 
+class Mpu6050(Registers):
+    """Held at an angle and turning. Asleep until it is woken: all zeros."""
+
+    def __init__(self):
+        super().__init__({0x75: 0x68, 0x6B: 0x40})
+
+    def read(self, length):
+        if self.at == 0x3B and not self.registers[0x6B] & 0x40:
+            return list(struct.pack(">7h", 8192, -4096, 16384, -3920, 1310, -655, 0))[:length]
+        return super().read(length)
+
+
 class Unknown:
     """Something that is no sensor, and notes what is written to it."""
 

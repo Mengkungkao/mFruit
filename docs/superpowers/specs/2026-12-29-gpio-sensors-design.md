@@ -17,7 +17,8 @@ generated program runs unchanged in Thonny.
 - **Pins.** The 40-pin header, live. A free pin can be an output (on, off,
   blinking), dimmed with PWM, or an input with a pull resistor.
 - **Sensors.** Scans the I2C bus on the header. Reads BME280, BMP280, SHT31,
-  AHT20 (temperature and more) and BH1750 (light) once a second.
+  AHT20 (temperature and more), BH1750 (light) and, since 2026-12-30,
+  MPU6050 (acceleration and turning) once a second.
 - **Program.** For what was just done, a Python program that does the same,
   with GPIO Zero for pins and smbus2 for I2C. Copy it, or open it in Thonny.
 

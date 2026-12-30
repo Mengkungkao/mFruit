@@ -70,7 +70,7 @@ def test_the_readme_has_every_line_they_say():
 def test_every_sensor_is_named_everywhere():
     names = set(re.findall(r'"([A-Z]+\d+)": Sensor\(|Sensor\("([A-Z]+\d+)"', (HELPER / "sensors" / "__init__.py").read_text()))
     names = {name for pair in names for name in pair if name}
-    assert len(names) == 5, names
+    assert len(names) == 6, names
     for path in (GPIO / "README.md", GPIO / "mfruit-gpio.1", PACKAGE / "debian" / "control"):
         text = path.read_text()
         assert all(name in text for name in names), path

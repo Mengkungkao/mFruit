@@ -8,6 +8,10 @@
 #include "testbus.h"
 #include "testcatalogue.h"
 
+#include <QDBusConnection>
+#include <QDBusObjectPath>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -37,6 +41,19 @@ class TestSoftwarePackage : public QObject
         auto package = std::make_unique<SoftwarePackage>(u"vlc"_s, u"VLC"_s, m_kit->installed(u"vlc"_s));
         package->look();
         return package;
+    }
+
+    // PackageKit has no transaction, and has told the Store how each ended: its
+    // answer comes after that.
+    static bool noAttemptRuns()
+    {
+        const QDBusMessage question = QDBusMessage::createMethodCall(
+            PackageKitTransaction::service, PackageKitTransaction::path, PackageKitTransaction::service,
+            u"GetTransactionList"_s);
+        QDBusPendingCallWatcher watcher(QDBusConnection::systemBus().asyncCall(question));
+        QSignalSpy answered(&watcher, &QDBusPendingCallWatcher::finished);
+        const QDBusPendingReply<QList<QDBusObjectPath>> reply = watcher;
+        return answered.wait() && reply.isValid() && reply.value().isEmpty();
     }
 
     // Something else installs a package that needs VLC.
@@ -346,6 +363,9 @@ private Q_SLOTS:
         PackageKitTransaction::retryMs = 300;
         package->install();
         QTRY_COMPARE(package->activity(), SoftwarePackage::Waiting);
+        // It says so before the attempt has ended; cancelledWhileItTries is
+        // about that. This is between two attempts.
+        QTRY_VERIFY(noAttemptRuns());
         package->cancel();
         QVERIFY(!package->busy());
         m_kit->fail(u"InstallPackages"_s, 0);

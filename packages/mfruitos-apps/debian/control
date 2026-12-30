@@ -1,0 +1,30 @@
+Source: mfruitos-apps
+Section: admin
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake,
+               libarchive-dev,
+               libglib2.0-dev,
+               libjson-glib-dev,
+               pkgconf
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-apps
+Architecture: any
+Depends: mfruitos-hardware,
+         ${misc:Depends},
+         ${shlibs:Depends}
+Description: mFruit OS app manager: install, update and roll back apps
+ mfruit-app installs, updates, rolls back, uninstalls and starts apps in the
+ format of mFruit OS, from a terminal. They are kept in the home folder of the
+ person who installs them, and nothing runs as root.
+ .
+ A new version is unpacked beside the one in use, which is switched in one
+ step: a power cut leaves the old version or the new one. If a new version does
+ not start, the one before is used again, with the data from before the update.
+ .
+ Apps are not kept apart from the person's files: an app can read and change
+ what the person can.

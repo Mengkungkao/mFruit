@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Mengkungkao/mFruit/blob/main/platform/api/manifest.schema.json",
+  "title": "mFruit OS app manifest",
+  "description": "manifest.json at the top of an mFruit OS app. It is not a sandbox: an app runs as the person who opens it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "version", "category", "entrypoint", "icon", "permissions", "minimum_os_version", "supported_editions", "supported_boards", "network_ports"],
+  "properties": {
+    "id": {
+      "description": "The app's name for the system, from a domain or account of its author, backwards. It never changes.",
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*){2,}$"
+    },
+    "name": {
+      "description": "What people see.",
+      "type": "string",
+      "maxLength": 40,
+      "pattern": "^[^\\u0000-\\u0020\\u007f]([^\\u0000-\\u001f\\u007f]*[^\\u0000-\\u0020\\u007f])?$"
+    },
+    "description": {
+      "description": "One line about it.",
+      "type": "string",
+      "maxLength": 160,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+    },
+    "version": { "$ref": "#/$defs/version" },
+    "category": {
+      "enum": ["games", "graphics", "internet", "media", "office", "coding", "science", "education", "utilities", "system"]
+    },
+    "entrypoint": {
+      "description": "The program to start: a file in the app that may be run.",
+      "$ref": "#/$defs/path"
+    },
+    "icon": {
+      "description": "A PNG or SVG picture in the app.",
+      "$ref": "#/$defs/path",
+      "pattern": "\\.(png|svg)$"
+    },
+    "permissions": {
+      "description": "What the app uses, to be shown. Nothing stops it from using more.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["network", "bluetooth", "camera", "microphone", "gpio", "usb-serial", "files"] }
+    },
+    "minimum_os_version": {
+      "description": "VERSION_ID in /etc/os-release, or older.",
+      "$ref": "#/$defs/version"
+    },
+    "supported_editions": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["desktop", "touch"] }
+    },
+    "supported_boards": {
+      "description": "Names of folders in hardware/profiles/.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "maxLength": 60, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" }
+    },
+    "network_ports": {
+      "description": "Every port on which the app accepts connections. With any, the permissions have network.",
+      "type": "array",
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["port", "protocol"],
+        "properties": {
+          "port": { "type": "integer", "minimum": 1024, "maximum": 65535 },
+          "protocol": { "enum": ["tcp", "udp"] }
+        }
+      }
+    }
+  },
+  "if": { "properties": { "network_ports": { "minItems": 1 } }, "required": ["network_ports"] },
+  "then": { "properties": { "permissions": { "contains": { "const": "network" } } } },
+  "$defs": {
+    "version": {
+      "description": "Two or three numbers: 1.0 or 1.0.2.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,5})(\\.(0|[1-9][0-9]{0,5})){1,2}$"
+    },
+    "path": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^(?!\\.{1,2}(/|$))[A-Za-z0-9._-]+(/(?!\\.{1,2}(/|$))[A-Za-z0-9._-]+)*$"
+    }
+  }
+}

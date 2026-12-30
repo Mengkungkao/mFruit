@@ -70,16 +70,19 @@ def test_settings_opens_as_a_window():
     assert not [i for i in others if fnmatch("org.mfruitos.settings", i.lower())], others
 
 
-def test_the_store_has_a_size_to_go_back_to():
-    """mFruit Store asks to be maximised before its window shows, so that it
-    does not come up small first. labwc knows no other size for such a window,
-    and 0.20.2 gives it almost the whole screen when it is restored: a rule
-    gives it the one in its Main.qml, in the middle, and maximises it again."""
+@pytest.mark.parametrize("app,folder", [("Store", "mfruit-store"), ("Processing", "mfruit-processing")])
+def test_apps_that_ask_to_be_maximised_have_a_size_to_go_back_to(app, folder):
+    """mFruit Store and Processing ask to be maximised before their window
+    shows, so that it does not come up small first. labwc knows no other size
+    for such a window, and 0.20.2 gives it almost the whole screen when it is
+    restored: a rule gives it the one in its Main.qml, in the middle, and
+    maximises it again."""
+    assert "window->showMaximized();" in (REPO / "applications" / folder / "src" / "main.cpp").read_text()
     rules = rc().find("windowRules").findall("windowRule")
-    [rule] = [r for r in rules if r.get("identifier") == "org.mfruitos.Store"]
+    [rule] = [r for r in rules if r.get("identifier") == f"org.mfruitos.{app}"]
     assert [a.get("name") for a in rule.findall("action")] == ["UnMaximize", "ResizeTo", "AutoPlace", "Maximize"]
     resize, place = rule.findall("action")[1:3]
-    main = (REPO / "applications" / "mfruit-store" / "qml" / "Main.qml").read_text()
+    main = (REPO / "applications" / folder / "qml" / "Main.qml").read_text()
     for side in ("width", "height"):
         assert re.search(rf"^    {side}: (\d+)$", main, re.M)[1] == resize.get(side)
     assert place.get("policy") == "center"
@@ -87,7 +90,7 @@ def test_the_store_has_a_size_to_go_back_to():
 
 @pytest.mark.parametrize("window_class", ["Zutty", "XTerm", "UXTerm", "KOI8RXTerm", "Thonny"])
 def test_x11_apps_that_name_no_window_type_open_maximised(window_class):
-    """The terminals (Command, and Processing in it) and Thonny set no window
+    """The terminals (Command, and apps that run in it) and Thonny set no window
     type, so for labwc their windows are not "normal" ones. A rule by their
     window class maximises them, but not their dialogs. Debian's
     x-terminal-emulator may be any of xterm's wrappers, each with a class of
@@ -126,9 +129,25 @@ def test_keeps_labwc_keys_and_adds_the_menu():
     # Super on its own (search), Super+D, Alt+Tab and Alt+Shift+Tab (the
     # shell's switcher, in place of labwc's), Super+Tab (the switcher that
     # stays), Super+S and Super+N (tests/test_shell.py checks the commands
-    # against the shell).
+    # against the shell), and Ctrl+Shift+Escape (Processing).
     keys = [k.get("key") for k in keyboard.findall("keybind")]
-    assert keys == ["W-Escape", "Super_L", "Super_R", "W-d", "A-Tab", "A-S-Tab", "W-Tab", "W-s", "W-n"]
+    assert keys == ["W-Escape", "Super_L", "Super_R", "W-d", "A-Tab", "A-S-Tab", "W-Tab", "W-s", "W-n", "C-S-Escape"]
+
+
+def test_ctrl_shift_escape_opens_processing():
+    """Through mfruitos-core, which starts it in a unit of its own; when it is
+    open, it comes forward (it has one window). It works without the shell."""
+    [bind] = [k for k in rc().find("keyboard").findall("keybind") if k.get("key") == "C-S-Escape"]
+    [action] = bind.findall("action")
+    assert action.get("name") == "Execute"
+    words = action.get("command").split()
+    assert words == ["busctl", "--user", "call", "org.mfruitos.Core1", "/org/mfruitos/Core1", "org.mfruitos.Core1.Apps",
+                     "Launch", "s", "org.mfruitos.Processing.desktop"]
+    core = ET.parse(REPO / "platform" / "dbus" / f"{words[5]}.xml").getroot()
+    [apps] = [i for i in core.findall("interface") if i.get("name") == words[5]]
+    [launch] = [m for m in apps.findall("method") if m.get("name") == "Launch"]
+    assert [a.get("type") for a in launch.findall("arg") if a.get("direction") != "out"] == ["s"]
+    assert (REPO / "applications" / "mfruit-processing" / words[-1]).is_file()
 
 
 def test_menu_has_log_out():

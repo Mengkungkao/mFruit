@@ -98,10 +98,10 @@ with a parent or a fixed size (dialogs) keep their size, and so does
 Settings, which opens as a window at a size for the screen.
 
 The rule comes once the window is there: an app shows at its own size for a
-moment, and then again at the screen's. mFruit Store asks to be maximised
-before that (`showMaximized()`), which labwc grants with the first size it
-gives the window. labwc 0.20.2 then has no size to restore it to, so mFruit
-Store has a rule with that size.
+moment, and then again at the screen's. mFruit Store and Processing ask to be
+maximised before that (`showMaximized()`), which labwc grants with the first
+size it gives the window. labwc 0.20.2 then has no size to restore it to, so
+each has a rule with that size.
 
 ## Keys
 
@@ -117,6 +117,7 @@ with `busctl`:
 | Super+S | Control Centre (`ToggleControlCentre`) |
 | Super+N | Notification Centre (`ToggleNotifications`) |
 | Super+D | Moves every window out of the way to show the home screen, and back |
+| Ctrl+Shift+Escape | Processing, to see what is busy and end an app that hangs. `mfruitos-core` starts it (`org.mfruitos.Core1.Apps`), so it works without the shell |
 | Super+Escape | labwc's menu with Log Out, which works without the shell |
 
 While the shell is not running (for the second it takes to come back),

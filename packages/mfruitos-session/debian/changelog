@@ -1,3 +1,12 @@
+mfruitos-session (0.13) trixie; urgency=medium
+
+  * Ctrl+Shift+Escape opens Processing, to see what is busy and to end an app
+    that hangs.
+  * Processing, which opens at the size of the screen at once, has a size to
+    go back to when its window is restored.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 10:31:20 +1100
+
 mfruitos-session (0.12) trixie; urgency=medium
 
   * mFruit Store, which now opens at the size of the screen at once, has a

@@ -1,0 +1,25 @@
+mfruitos-processing (0.3) trixie; urgency=medium
+
+  * Apps that do next to nothing keep their places in the list. On a Pi, one
+    that used about half a percent went up and down every few seconds.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 16:06:58 +1100
+
+mfruitos-processing (0.2) trixie; urgency=medium
+
+  * The icon in an app's details is drawn as the ones in the list are, which
+    works without a graphics chip too.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 11:21:01 +1100
+
+mfruitos-processing (0.1) trixie; urgency=medium
+
+  * New: Processing, an app of mFruit OS's own in place of htop in a terminal.
+    One line for each app with who runs it, its share of the processor and
+    its memory, the busiest first; the services too, by plain names; and the
+    processor, the memory, the network and the temperature of the last two
+    minutes.
+  * Quit closes an app's windows, so that it can ask to save. Force Quit ends
+    one that hangs, once asked.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 10:29:38 +1100

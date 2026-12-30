@@ -1,0 +1,54 @@
+Source: mfruitos-processing
+Section: utils
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake,
+               dbus-daemon <!nocheck>,
+               libglib2.0-dev,
+               libwayland-dev,
+               pkgconf,
+               qml6-module-qtqml-models,
+               qml6-module-qtquick,
+               qml6-module-qtquick-effects,
+               qml6-module-qtquick-shapes,
+               qml6-module-qtquick-templates,
+               qml6-module-qtquick-window,
+               qml6-module-qttest,
+               qt6-base-dev,
+               qt6-declarative-dev,
+               qt6-declarative-dev-tools,
+               qt6-svg-plugins <!nocheck>,
+               qt6-wayland-dev,
+               qt6-wayland-dev-tools
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-processing
+Architecture: any
+Depends: mfruitos-core,
+         mfruitos-theme (>= 0.13),
+         qml6-module-qtquick,
+         qml6-module-qtquick-shapes,
+         qml6-module-qtquick-templates,
+         qml6-module-qtquick-window,
+         qt6-svg-plugins,
+         qt6-wayland,
+         ${misc:Depends},
+         ${shlibs:Depends}
+Recommends: gsettings-desktop-schemas,
+            mfruitos-shell (>= 0.20)
+Description: mFruit OS app that shows what is running
+ Processing is the task manager of the mFruit OS desktop: it shows which apps
+ and services are running, who runs them, and how much of the processor and the
+ memory each takes, drawn in QML with the MFruit design tokens.
+ .
+ Four figures with the last two minutes are at the top: the processor, the
+ memory, the network and the temperature. Below them is one line for each app,
+ however many processes it has, the busiest first, with a search. Everything
+ adds the services, by plain names.
+ .
+ An app that a person opened can be quit, which closes its windows so that it
+ can ask to save, or forced to. Nothing runs as root: the system's services
+ and other people's apps are only shown.

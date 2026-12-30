@@ -3,7 +3,7 @@
 # Python (helper/), which has the pins. Needs Qt 6.8, as Debian Trixie ships
 # it, and at run time the MFruit QML module (mfruitos-theme) and GPIO Zero.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-gpio VERSION 0.2 LANGUAGES CXX)
+project(mfruitos-gpio VERSION 0.5 LANGUAGES CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 find_package(PkgConfig REQUIRED)
@@ -33,6 +33,7 @@ set(gpio_sources
     src/helper.h src/helper.cpp
     src/pinlist.h src/pinlist.cpp
     src/board.h src/board.cpp
+    src/history.h src/history.cpp
     src/i2c.h src/i2c.cpp
     src/programs.h src/programs.cpp
     src/bench.h src/bench.cpp
@@ -48,6 +49,14 @@ set(gpio_qml
     qml/PinCell.qml
     qml/PinDetail.qml
     qml/SensorsPage.qml
+    qml/GraphCard.qml
+    qml/BoardView.qml
+    qml/SpaceView.qml
+    qml/NumbersView.qml
+    qml/XyView.qml
+    qml/WayCard.qml
+    qml/ControlCard.qml
+    qml/ChoiceRow.qml
     qml/ProgramCard.qml
     qml/Message.qml
     qml/PillButton.qml
@@ -99,6 +108,10 @@ if(BUILD_TESTING)
     qt_add_executable(tst_pinlist tests/tst_pinlist.cpp)
     target_link_libraries(tst_pinlist PRIVATE mfruitgpio Qt6::Test)
     add_test(NAME pinlist COMMAND tst_pinlist)
+    # The last minute of a sensor, as lines.
+    qt_add_executable(tst_history tests/tst_history.cpp)
+    target_link_libraries(tst_history PRIVATE mfruitgpio Qt6::Test)
+    add_test(NAME history COMMAND tst_history)
     # Saving the programs for Thonny.
     qt_add_executable(tst_programs tests/tst_programs.cpp)
     target_link_libraries(tst_programs PRIVATE mfruitgpio Qt6::Test)

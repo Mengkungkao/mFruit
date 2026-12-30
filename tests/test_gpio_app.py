@@ -57,7 +57,7 @@ def test_the_readme_has_every_line_they_say():
     app = "".join(path.read_text() for path in (GPIO / "src").glob("*.cpp"))
     asked = set(re.findall(r'\{u"do"_s, u"(\w+)"_s\}', app))
     assert asked == set(re.findall(r'"do":"(\w+)"', README)) == {
-        "watch", "output", "blink", "pwm", "input", "release", "scan", "sensor"}
+        "watch", "output", "blink", "pwm", "input", "release", "scan", "sensor", "calibrate", "rule"}
     for word in asked:
         assert f'"{word}"' in (HELPER / "helper.py").read_text(), word
     said = set(re.findall(r'\b_?say\("([\w-]+)"', helper))

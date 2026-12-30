@@ -34,6 +34,7 @@ Bench::Bench(Helper *helper, QObject *parent)
             Q_EMIT pinChanged();
     });
     m_board.ask();
+    connect(&m_pins, &PinList::pinChanged, this, &Bench::findFreePins);
 }
 
 Bench::~Bench()
@@ -177,6 +178,21 @@ void Bench::setNotice(const QString &notice)
     Q_EMIT noticeChanged();
 }
 
+void Bench::findFreePins()
+{
+    QVariantList free;
+    for (const int gpio : m_pins.gpios()) {
+        const QVariantMap pin = m_pins.pinOfGpio(gpio);
+        if (pin.value(u"state"_s) == u"free"_s)
+            free.append(QVariantMap{{u"gpio"_s, gpio}, {u"name"_s, pin.value(u"name"_s)},
+                                    {u"number"_s, pin.value(u"number"_s)}});
+    }
+    if (free == m_freePins)
+        return;
+    m_freePins = free;
+    Q_EMIT freePinsChanged();
+}
+
 void Bench::setSelected(int number)
 {
     if (number == m_selected)
@@ -266,8 +282,11 @@ void Bench::openI2cProgram()
     if (m_i2c.program().isEmpty())
         return;
     // Two programs that ask one sensor get in each other's way.
-    m_i2c.pause();
-    open(m_i2c.file(), m_i2c.program());
+    // As it is before: without the pin, the program is another one.
+    const QString file = m_i2c.file();
+    const QString program = m_i2c.program();
+    m_i2c.lend();
+    open(file, program);
 }
 
 void Bench::open(const QString &file, const QString &program)

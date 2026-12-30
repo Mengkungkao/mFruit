@@ -1,8 +1,17 @@
 """The pins this program has, with GPIO Zero on lgpio."""
 
 import os
+import threading
 
 import programs
+
+
+def _patient(factory):
+    """GPIO Zero reserves a pin under a lock, and a device asks for it again when
+    Python clears it up, which can be while another one is being made. With its
+    own lock that would wait for itself for ever."""
+    factory._res_lock = threading.RLock()
+    return factory
 
 
 def make_factory():
@@ -10,7 +19,7 @@ def make_factory():
     if os.environ.get("GPIOZERO_PIN_FACTORY") == "mock":
         from gpiozero.pins.mock import MockFactory, MockPWMPin
 
-        return MockFactory(pin_class=MockPWMPin)
+        return _patient(MockFactory(pin_class=MockPWMPin))
 
     import lgpio
     from gpiozero.pins.lgpio import LGPIOFactory
@@ -24,7 +33,7 @@ def make_factory():
                 if self.pins.pop(info, None) is not None:
                     lgpio.gpio_free(self._handle, gpio)
 
-    return Factory()
+    return _patient(Factory())
 
 
 class Pins:
@@ -36,10 +45,12 @@ class Pins:
         self._devices = {}
 
     def output(self, gpio, on):
+        """Whether it could."""
         led = self._device(gpio, "led")
         if led is not None:
             led.on() if on else led.off()
             self._did(gpio, "output", programs.output(gpio, on), on=on)
+        return led is not None
 
     def blink(self, gpio, on_time, off_time):
         if min(on_time, off_time) <= 0:

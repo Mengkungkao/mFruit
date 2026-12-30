@@ -48,6 +48,7 @@ class Helper:
         import i2c
         import look
         import pins
+        import rule
 
         # For tests: where pinctrl and i2cdetect are.
         tools = os.environ.get("MFRUIT_GPIO_TOOLS")
@@ -60,13 +61,22 @@ class Helper:
         self._reader = i2c.Reader(say)
         self._look = look.Look(say, look.Lines())
         self._pins = pins.Pins(say, self._look, pins.make_factory())
+        self._rule = rule.Rule(say, self._pins, self._reader)
+        self._sensor = None
 
     def do(self, line):
         what = line.pop("do")
         if what == "watch":
             self._look.watch([int(gpio) for gpio in line["gpios"]])
         elif what in ("output", "blink", "pwm", "input", "release"):
-            getattr(self._pins, what)(**line)
+            with self._rule.lock:
+                self._rule.taken(line.get("gpio"))
+                getattr(self._pins, what)(**line)
+        elif what == "rule":
+            if line.get("gpio") is None:
+                self._rule.end()
+            else:
+                self._rule.begin(int(line["value"]), bool(line["above"]), float(line["limit"]), int(line["gpio"]))
         elif what == "scan":
             if self._scanning is None or not self._scanning.is_alive():
                 self._scanning = threading.Thread(target=self._scan, args=(self._say, int(line["bus"])), daemon=True)
@@ -75,11 +85,20 @@ class Helper:
             if line.get("address") is None:
                 self._reader.stop()
             else:
-                self._reader.start(int(line["bus"]), int(line["address"]))
+                sensor = int(line["bus"]), int(line["address"])
+                if sensor != self._sensor:
+                    # The rule was for another one.
+                    self._rule.end()
+                    self._sensor = sensor
+                self._reader.start(*sensor)
+        elif what == "calibrate":
+            self._reader.calibrate()
         else:
             raise ValueError(f"nothing it can do: {what}")
 
     def close(self):
+        # Before the pins, or a reading could switch one on again.
+        self._rule.end()
         self._pins.close()
         self._look.watch([])
 

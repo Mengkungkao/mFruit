@@ -30,6 +30,9 @@ class Sensor:
     values: tuple
     # The register that says which chip it is, and what it says there.
     chip: tuple | None = None
+    # Its first six values are acceleration in g and turning in degrees a second,
+    # on X, Y and Z: how it is held can be told, and it can be calibrated.
+    motion: bool = False
 
     def code(self):
         return importlib.import_module(f"{__name__}.{self.name.lower()}")
@@ -49,7 +52,7 @@ SENSORS = {sensor.name: sensor for sensor in (
     Sensor("MPU6050", (0x68, 0x69), (
         Value("Accel X", "g", 2), Value("Accel Y", "g", 2), Value("Accel Z", "g", 2),
         Value("Gyro X", "°/s", 1), Value("Gyro Y", "°/s", 1), Value("Gyro Z", "°/s", 1),
-        TEMPERATURE), chip=(0x75, 0x68)),
+        TEMPERATURE), chip=(0x75, 0x68), motion=True),
 )}
 
 

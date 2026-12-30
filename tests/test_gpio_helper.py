@@ -3,11 +3,14 @@ the pins with GPIO Zero, scans I2C, reads sensors, and writes the programs for
 Thonny. No real pin and no real bus: GPIO Zero's mock pins, and the made-up
 sensors of fakei2c.py. Every program it can write is run here, unchanged."""
 
+import math
 import os
 import re
 import signal
+import struct
 import subprocess
 import sys
+import threading
 import time
 from importlib.metadata import version
 from pathlib import Path
@@ -48,6 +51,7 @@ class Stop(Exception):
 @pytest.fixture
 def factory(monkeypatch):
     factory = MockFactory(pin_class=MockPWMPin)
+    factory._res_lock = threading.RLock()
     monkeypatch.setattr(gpiozero.Device, "pin_factory", factory)
     yield factory
     factory.reset()
@@ -251,7 +255,9 @@ def test_programs_compile_with_this_python(tmp_path):
 
 import i2c  # noqa: E402
 import look  # noqa: E402
+import motion  # noqa: E402
 import pins  # noqa: E402
+import rule  # noqa: E402
 
 # `pinctrl get` on the Raspberry Pi 4B of the owner, 2026-12-29, and as it is
 # on a Raspberry Pi 5.
@@ -583,10 +589,10 @@ def test_scan(tmp_path, monkeypatch):
     [line] = said
     assert line["event"] == "found" and line["bus"] == 1
     assert line["devices"] == [
-        {"address": 0x23, "sensors": ["BH1750"], "used": False},
-        {"address": 0x68, "sensors": ["MPU6050"], "used": True},
-        {"address": 0x75, "sensors": [], "used": False},
-        {"address": 0x76, "sensors": ["BME280", "BMP280"], "used": False}]
+        {"address": 0x23, "sensors": ["BH1750"], "used": False, "values": 1, "turns": False},
+        {"address": 0x68, "sensors": ["MPU6050"], "used": True, "values": 7, "turns": True},
+        {"address": 0x75, "sensors": [], "used": False, "values": 0, "turns": False},
+        {"address": 0x76, "sensors": ["BME280", "BMP280"], "used": False, "values": 3, "turns": False}]
     assert (line["file"], line["program"]) == programs.scan(1)
 
 
@@ -617,7 +623,7 @@ def test_reads_a_sensor_that_is_pulled_out_and_put_back(monkeypatch):
     reader = i2c.Reader(said, every=0.02)
     reader.start(1, 0x76)
     try:
-        assert said.wait("sensor") == {"event": "sensor", "address": 0x76, "sensor": "BME280",
+        assert said.wait("sensor") == {"event": "sensor", "address": 0x76, "sensor": "BME280", "calibrates": False,
                                        **dict(zip(("file", "program"), programs.sensor("BME280", 1, 0x76)))}
         reading = said.wait("reading")
         assert reading["address"] == 0x76
@@ -632,13 +638,358 @@ def test_reads_a_sensor_that_is_pulled_out_and_put_back(monkeypatch):
         said.wait("reading", count + 1)
         # Another one takes its place.
         bus.chips[0x44] = fakei2c.Sht31()
+        known = len(said.of("sensor"))
         reader.start(1, 0x44)
-        assert said.wait("sensor", len(said.of("sensor")) + 1)["sensor"] == "SHT31"
+        assert said.wait("sensor", known + 1)["sensor"] == "SHT31"
     finally:
         reader.stop()
     count = len(said)
     time.sleep(0.1)
     assert len(said) == count
+
+
+def test_clearing_up_an_old_led_while_a_new_one_is_made(monkeypatch):
+    """Python may clear up a closed device at any moment, also while GPIO Zero
+    reserves a pin, and that device asks for the same lock. It would wait for
+    itself for ever."""
+    monkeypatch.setenv("GPIOZERO_PIN_FACTORY", "mock")
+    factory = pins.make_factory()
+    old = gpiozero.LED(4, pin_factory=factory)
+
+    def both():
+        with factory._res_lock:
+            old.close()
+
+    thread = threading.Thread(target=both, daemon=True)
+    thread.start()
+    thread.join(2)
+    assert not thread.is_alive()
+    # The one for real pins has it too.
+    assert "return _patient(Factory())" in Path(pins.__file__).read_text()
+
+
+# Turning ----------------------------------------------------------------------------
+
+class Gyro(fakei2c.Mpu6050):
+    """One that is held as the test says: acceleration in g, turning in degrees a
+    second."""
+
+    def __init__(self, accel=(0, 0, 1), gyro=(0, 0, 0)):
+        super().__init__()
+        self.accel, self.gyro = accel, gyro
+        self.reads = 0
+
+    def read(self, length):
+        if self.at == 0x3B and not self.registers[0x6B] & 0x40:
+            self.reads += 1
+            numbers = [round(n * 16384) for n in self.accel] + [-3920] + [round(n * 131) for n in self.gyro]
+            return list(struct.pack(">7h", *numbers))[:length]
+        return super().read(length)
+
+
+def angles(q):
+    """Roll, pitch and heading in degrees."""
+    w, x, y, z = q
+    return [math.degrees(a) for a in (math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y)),
+                                      math.asin(max(-1, min(1, 2 * (w * y - z * x)))),
+                                      math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)))]
+
+
+def test_attitude_starts_as_the_sensor_lies():
+    for accel, expected in (((0, 0, 1), (0, 0, 0)), ((0, 1, 0), (90, 0, 0)), ((-0.5, 0, math.sqrt(0.75)), (0, 30, 0)),
+                            ((0, 0.5, math.sqrt(0.75)), (30, 0, 0))):
+        attitude = motion.Attitude()
+        assert angles(attitude.add(accel, (0, 0, 0), 0)) == pytest.approx(expected, abs=0.1)
+    # Upside down has no one way to turn, and is still upside down.
+    w, x, y, z = motion.Attitude().add((0, 0, -1), (0, 0, 0), 0)
+    assert 1 - 2 * (x * x + y * y) == pytest.approx(-1)
+
+
+def test_attitude_turns_with_the_gyro():
+    attitude = motion.Attitude()
+    attitude.add((0, 0, 1), (0, 0, 0), 0)
+    for _ in range(100):
+        q = attitude.add((0, 0, 1), (0, 0, 90), 0.01)
+    assert angles(q) == pytest.approx((0, 0, 90), abs=0.5)
+    assert sum(n * n for n in q) == pytest.approx(1)
+
+
+def test_attitude_finds_down_again():
+    """A gyro that is a little off does not tip it over: gravity says where
+    down is."""
+    attitude = motion.Attitude()
+    for _ in range(3000):
+        q = attitude.add((0, 0, 1), (2, 0, 0), 0.01)
+    assert abs(angles(q)[0]) < 2
+    # Shaken, or falling, gravity cannot be told: only the gyro counts.
+    attitude = motion.Attitude()
+    attitude.add((0, 0, 1), (0, 0, 0), 0)
+    for _ in range(100):
+        q = attitude.add((3, 0, 0), (0, 0, 0), 0.01)
+    assert angles(q) == pytest.approx((0, 0, 0), abs=0.1)
+    attitude.add((0, 0, 0), (0, 0, 0), 0.01)
+
+
+@pytest.fixture
+def turning(monkeypatch):
+    chip = Gyro()
+    bus = fakei2c.Bus({0x68: chip})
+    monkeypatch.setattr(smbus2, "SMBus", bus.open)
+    said = Said()
+    reader = i2c.Reader(said, every=0.02, fast=0.002, still=0.05)
+    reader.start(1, 0x68)
+    said.wait("reading")
+    yield reader, chip, said, bus
+    reader.stop()
+
+
+def numbers(reading):
+    return [float(value["value"]) for value in reading["values"]]
+
+
+def test_says_how_a_gyro_is_held(turning):
+    reader, chip, said, _ = turning
+    q = said.wait("motion")["q"]
+    assert len(q) == 4 and angles(q) == pytest.approx((0, 0, 0), abs=1)
+    chip.accel = (0, 1, 0)
+    reader.start(1, 0x68)
+    said.clear()
+    assert angles(said.wait("motion", 3)["q"])[0] == pytest.approx(90, abs=1)
+    # More often than its numbers, so that it moves smoothly.
+    said.wait("reading", 3)
+    assert len(said.of("motion")) > len(said.of("reading"))
+
+
+def test_a_sensor_that_does_not_turn_says_no_motion(monkeypatch):
+    monkeypatch.setattr(smbus2, "SMBus", fakei2c.Bus({0x44: fakei2c.Sht31()}).open)
+    said = Said()
+    reader = i2c.Reader(said, every=0.02)
+    reader.start(1, 0x44)
+    try:
+        said.wait("reading", 2)
+        assert said.of("sensor")[0]["calibrates"] is False
+        reader.calibrate()
+        said.wait("reading", 5)
+        assert not said.of("motion") and not said.of("calibrated") and not said.of("calibration-failed")
+    finally:
+        reader.stop()
+
+
+def test_calibrates_a_gyro(turning, monkeypatch, capsys):
+    reader, chip, said, bus = turning
+    assert said.of("sensor")[0]["calibrates"] is True
+    chip.accel, chip.gyro = (0.05, -0.03, 1.04), (2, -1, 3)
+    said.clear()
+    assert numbers(said.wait("reading", 2))[3:6] == pytest.approx([2, -1, 3], abs=0.1)
+    reader.calibrate()
+    said.wait("calibrated")
+    count = len(said.of("reading"))
+    assert numbers(said.wait("reading", count + 2))[:6] == pytest.approx([0, 0, 1, 0, 0, 0], abs=0.02)
+    # The program does the same, and is told again.
+    sensor = said.of("sensor")[-1]
+    assert "offsets = (0.05, -0.03, 0.04, 2.0, -1.0, 3.0, 0)" in sensor["program"]
+    # It holds when it is read again, and for this sensor only.
+    said.clear()
+    reader.start(1, 0x68)
+    assert said.wait("sensor")["program"] == sensor["program"]
+    assert numbers(said.wait("reading"))[2] == pytest.approx(1, abs=0.02)
+    reader.stop()
+    run(sensor["program"], monkeypatch, loops=2)
+    line = capsys.readouterr().out.splitlines()[0]
+    found = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", line)]
+    assert found == pytest.approx([0, 0, 1, 0, 0, 0, 25], abs=0.1)
+
+
+@pytest.mark.parametrize("accel, gyro, why", [
+    ((0, 1, 0), (0, 0, 0), "tilted"), ((0, 0, -1), (0, 0, 0), "tilted"), ((0, 0, 1), None, "moved")])
+def test_a_calibration_that_cannot_be_right(accel, gyro, why, turning):
+    reader, chip, said, _ = turning
+    chip.accel = accel
+    if gyro is None:
+        # Someone turns it.
+        read = chip.read
+
+        def turned(length):
+            chip.gyro = (40 * (-1) ** chip.reads, 0, 0)
+            return read(length)
+        chip.read = turned
+    reader.calibrate()
+    assert said.wait("calibration-failed") == {"event": "calibration-failed", "address": 0x68, "why": why}
+    assert not said.of("calibrated") and "offsets" not in said.of("sensor")[-1]["program"]
+
+
+def test_a_gyro_pulled_out_while_it_is_calibrated(turning):
+    reader, chip, said, bus = turning
+    reader.calibrate()
+    del bus.chips[0x68]
+    said.wait("sensor-failed")
+    assert said.wait("calibration-failed")["why"] == "gone"
+    bus.chips[0x68] = Gyro()
+    said.wait("reading", len(said.of("reading")) + 2)
+    assert not said.of("calibrated")
+    # Nobody reads: nothing to calibrate.
+    reader.stop()
+    reader.calibrate()
+
+
+# A pin that goes with a sensor -------------------------------------------------------
+
+@pytest.fixture
+def ruled(bench, monkeypatch):
+    """A rule for the light that a BH1750 sees, whose numbers are easy."""
+    pins_, said = bench
+    light = {"lx": 100.0}
+    code = sensors.SENSORS["BH1750"].code()
+    bus = fakei2c.Bus({0x23: fakei2c.Bh1750()})
+    monkeypatch.setattr(code, "read", lambda _, address: bus.chip(address) and light["lx"])
+    monkeypatch.setattr(smbus2, "SMBus", bus.open)
+    reader = i2c.Reader(said, every=0.01)
+    made = rule.Rule(said, pins_, reader)
+    reader.start(1, 0x23)
+    said.wait("reading")
+    yield made, reader, light, said, bus, pins_
+    reader.stop()
+
+
+def switches(said):
+    return [line["on"] for line in said.of("rule")]
+
+
+def test_a_pin_goes_on_above_a_number(ruled, factory):
+    made, reader, light, said, bus, _ = ruled
+    made.begin(value=0, above=True, limit=200, gpio=17)
+    first = said.wait("rule")
+    assert {k: first[k] for k in ("value", "above", "limit", "back", "gpio", "on")} == {
+        "value": 0, "above": True, "limit": 200, "back": 195, "gpio": 17, "on": False}
+    assert first["file"] == "bh1750_gpio17.py"
+    pin = factory.pin(17)
+    assert not pin.state
+    light["lx"] = 201
+    said.wait("rule", 2)
+    assert pin.state
+    # A little less is not off yet: it does not flicker.
+    light["lx"] = 197
+    said.wait("reading", len(said.of("reading")) + 5)
+    assert pin.state
+    light["lx"] = 194
+    said.wait("rule", 3)
+    assert not pin.state and switches(said) == [False, True, False]
+    light["lx"] = 198
+    said.wait("reading", len(said.of("reading")) + 5)
+    assert not pin.state
+
+
+def test_a_pin_goes_on_below_a_number(ruled, factory):
+    made, reader, light, said, bus, _ = ruled
+    made.begin(value=0, above=False, limit=50, gpio=17)
+    assert said.wait("rule")["back"] == 55
+    light["lx"] = 49
+    said.wait("rule", 2)
+    light["lx"] = 53
+    said.wait("reading", len(said.of("reading")) + 5)
+    assert factory.pin(17).state
+    light["lx"] = 56
+    said.wait("rule", 3)
+    assert not factory.pin(17).state
+
+
+def test_the_pin_goes_off_without_its_sensor(ruled, factory):
+    """Nobody knows how warm it is then: a heater must not stay on."""
+    made, reader, light, said, bus, _ = ruled
+    light["lx"] = 500
+    made.begin(value=0, above=True, limit=200, gpio=17)
+    said.wait("rule", 2)
+    pin = factory.pin(17)
+    assert pin.state
+    chip = bus.chips.pop(0x23)
+    said.wait("rule", 3)
+    assert not pin.state
+    bus.chips[0x23] = chip
+    said.wait("rule", 4)
+    assert pin.state
+    # Stopped by the person: off, and on again when it goes on.
+    reader.stop()
+    assert not pin.state and switches(said)[-1] is False
+    reader.start(1, 0x23)
+    said.wait("rule", 6)
+    assert pin.state
+    made.end()
+    assert said.of("rule-ended") == [{"event": "rule-ended", "why": "asked"}]
+    assert said.of("released")[-1]["gpio"] == 17
+    made.end()
+    assert len(said.of("rule-ended")) == 1
+    count = len(said.of("rule"))
+    said.wait("reading", len(said.of("reading")) + 5)
+    assert len(said.of("rule")) == count
+
+
+def test_a_rule_that_cannot_have_its_pin(ruled):
+    made, reader, light, said, bus, pins_ = ruled
+    made.begin(value=0, above=True, limit=200, gpio=2)
+    assert said.wait("rule-ended")["why"] == "busy"
+    assert not said.of("rule")
+    with pytest.raises(ValueError):
+        made.begin(value=3, above=True, limit=200, gpio=17)
+    reader.stop()
+    made.begin(value=0, above=True, limit=200, gpio=17)
+    assert said.wait("rule-ended", 2)["why"] == "error"
+
+
+def test_a_pin_that_the_person_takes_back(ruled, factory):
+    made, reader, light, said, bus, _ = ruled
+    light["lx"] = 500
+    made.begin(value=0, above=True, limit=200, gpio=17)
+    said.wait("rule", 2)
+    made.taken(4)
+    assert not said.of("rule-ended")
+    made.taken(17)
+    assert said.of("rule-ended") == [{"event": "rule-ended", "why": "pin"}]
+    # Whoever took it says what becomes of it.
+    assert not said.of("released") and factory.pin(17).state
+
+
+def test_a_second_rule_takes_the_place_of_the_first(ruled, factory):
+    made, reader, light, said, bus, _ = ruled
+    light["lx"] = 500
+    made.begin(value=0, above=True, limit=200, gpio=17)
+    said.wait("rule", 2)
+    made.begin(value=0, above=True, limit=200, gpio=18)
+    said.wait("rule", 4)
+    assert said.of("released")[-1]["gpio"] == 17 and factory.pin(18).state
+
+
+@pytest.mark.parametrize("above, light, on", [(True, [100, 201, 197, 194], [0, 1, 1, 0]),
+                                              (False, [300, 199, 203, 206], [0, 1, 1, 0])])
+def test_the_rules_program_does_the_same(above, light, on, factory, monkeypatch, capsys):
+    file, text = programs.sensor("BH1750", 1, 0x23, rule=programs.When(0, above, 200, 195 if above else 205, 17))
+    assert file == "bh1750_gpio17.py"
+    assert text.startswith("# Turn GPIO17 on with the BH1750 sensor") and text.endswith("\n")
+    chip = fakei2c.Bh1750()
+    monkeypatch.setattr(smbus2, "SMBus", fakei2c.Bus({0x23: chip}).open)
+    numbers_, states = iter(light), []
+    text = text.replace("light = read(bus, address)", "light = next(numbers)")
+    names = {"__name__": "__main__", "numbers": numbers_}
+
+    def sleep(seconds):
+        if seconds == 1:
+            states.append(int(factory.pin(17).state))
+            if len(states) == len(light):
+                raise Stop
+
+    monkeypatch.setattr(time, "sleep", sleep)
+    with pytest.raises(Stop):
+        exec(compile(text, file, "exec"), names)
+    assert states == on
+
+
+def test_the_helper_ends_a_rule_when_its_pin_is_used(helper):
+    """No sensor here: that the words arrive, and that a rule needs one."""
+    helper.hear("ready")
+    helper.tell(do="rule", value=0, above=True, limit=30, gpio=17)
+    assert helper.hear("rule-ended")["why"] == "error"
+    helper.tell(do="rule")
+    helper.tell(do="output", gpio=17, on=True)
+    assert helper.hear("pin")["on"] is True
 
 
 @pytest.mark.parametrize("address", [0x75, 0x76])
@@ -717,6 +1068,10 @@ def test_helper_talks_in_lines(helper):
     helper.hear("released")
     helper.tell(do="scan", bus=1)
     assert len(helper.hear("found")["devices"]) == 4
+    # With no sensor there is nothing to calibrate, and it goes on.
+    helper.tell(do="calibrate")
+    helper.tell(do="release", gpio=17)
+    helper.hear("released")
 
 
 def test_helper_ends_with_the_app(helper):

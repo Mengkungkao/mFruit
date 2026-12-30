@@ -3,8 +3,20 @@ in the app, with GPIO Zero for the pins and smbus2 for I2C, and runs unchanged i
 Thonny. Each function gives the program's file name and its text."""
 
 from pathlib import Path
+from typing import NamedTuple
 
 import sensors
+
+
+class When(NamedTuple):
+    """A pin is on while a sensor's value (its place among them) is above, or
+    below, a limit; it goes off again at another number, a little back."""
+
+    value: int
+    above: bool
+    limit: float
+    back: float
+    gpio: int
 
 
 def output(gpio, on):
@@ -99,7 +111,7 @@ with SMBus({bus}) as bus:
 """
 
 
-def sensor(name, bus, address):
+def sensor(name, bus, address, offsets=None, rule=None):
     known = sensors.SENSORS[name]
     source = Path(known.code().__file__).read_text(encoding="utf-8")
     code = source.split('"""\n', 1)[1].strip()
@@ -108,17 +120,40 @@ def sensor(name, bus, address):
     # Three to a line of the program; Python puts them together.
     lines = ["  ".join(parts[i:i + 3]) for i in range(0, len(parts), 3)]
     shown = '  "\n          f"'.join(lines)
-    return f"read_{name.lower()}.py", f"""\
-# Read the {name} sensor on I2C once a second, until you stop the program.
+    reads, correction = f"{', '.join(names)} = read(bus, address)", ""
+    if offsets:
+        # As it was calibrated in the app; the values after those are as they are.
+        offsets = [*offsets, *[0] * (len(names) - len(offsets))]
+        correction = f"# What the sensor says when it lies still and flat, from Calibrate.\noffsets = ({', '.join(map(str, offsets))})\n"
+        reads = (f"values = [value - offset for value, offset in zip(read(bus, address), offsets)]\n"
+                 f"    {', '.join(names)} = values")
+    file, first = f"read_{name.lower()}.py", f"# Read the {name} sensor on I2C once a second, until you stop the program."
+    led = switch = ""
+    if rule:
+        value = known.values[rule.value]
+        file = f"{name.lower()}_gpio{rule.gpio}.py"
+        first = f"# Turn GPIO{rule.gpio} on with the {name} sensor on I2C, until you stop the program."
+        code = f"from gpiozero import LED\n{code}"
+        led = f"led = LED({rule.gpio})\n"
+        more, less = (">", "<") if rule.above else ("<", ">")
+        switch = f"""\
+    # Off again only at {value.text(rule.back)}, so that it does not flicker.
+    if {names[rule.value]} {more} {value.text(rule.limit)}:
+        led.on()
+    elif {names[rule.value]} {less} {value.text(rule.back)}:
+        led.off()
+"""
+    return file, f"""\
+{first}
 {code}
 
 
 bus = SMBus({bus})
 address = 0x{address:02x}
 setup(bus, address)
-
+{led}{correction}
 while True:
-    {", ".join(names)} = read(bus, address)
+    {reads}
     print(f"{shown}")
-    sleep(1)
+{switch}    sleep(1)
 """

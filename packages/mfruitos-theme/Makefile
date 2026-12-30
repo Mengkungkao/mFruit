@@ -17,7 +17,7 @@ check:
 
 install:
 	install -d $(QML_DIR) $(GALLERY_DIR) $(BIN_DIR)
-	install -m 0644 MFruit/qmldir MFruit/*.qml $(QML_DIR)/
+	install -m 0644 MFruit/qmldir MFruit/*.qml MFruit/*.js $(QML_DIR)/
 	install -m 0644 gallery/*.qml gallery/*.js $(GALLERY_DIR)/
 	install -m 0755 gallery/mfruit-gallery $(BIN_DIR)/
 

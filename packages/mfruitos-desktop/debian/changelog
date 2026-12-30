@@ -1,9 +1,17 @@
-mfruitos-desktop (0.11) trixie; urgency=medium
+mfruitos-desktop (0.13) trixie; urgency=medium
 
   * Depends on mfruitos-gpio 0.1, GPIO & Sensors: the pins of the 40-pin
     header and sensors on I2C, with the Python program for each.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 10:35:01 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 19:35:37 +1100
+
+mfruitos-desktop (0.12) trixie; urgency=medium
+
+  * Processing is an app of mFruit OS's own (mfruitos-processing), which this
+    package brings. It was htop in a terminal, whose entry is hidden now;
+    htop still runs in Command.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 10:31:20 +1100
 
 mfruitos-desktop (0.10) trixie; urgency=medium
 

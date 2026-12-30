@@ -1,5 +1,4 @@
 #include "softwareupdates.h"
-#include "logging.h"
 #include "packagekit.h"
 
 #include <QDBusConnection>
@@ -9,6 +8,7 @@
 #include <QDBusPendingReply>
 #include <QDir>
 #include <QFile>
+#include <QLoggingCategory>
 
 #include <algorithm>
 #include <memory>
@@ -16,6 +16,9 @@
 using namespace Qt::StringLiterals;
 using namespace packagelogic;
 using namespace updatelogic;
+
+// Warnings always; what it finds and does at debug level.
+Q_LOGGING_CATEGORY(lcUpdates, MFRUIT_LOG_CATEGORY, QtInfoMsg)
 
 namespace {
 // Opened again within this, the page shows what it found.
@@ -26,8 +29,8 @@ QString rebootRequiredFile = u"/run/reboot-required"_s;
 // Written by the daily check of mfruitos-update, removed when apt runs.
 QString countFile = u"/var/lib/mfruitos/updates"_s;
 
-// Settings' own note that updates wait for a restart, for when it is opened
-// again. In the person's runtime directory, which a restart empties.
+// The note that updates wait for a restart, for when Settings or mFruit Store
+// is opened again. In the person's runtime directory, which a restart empties.
 QString noteFile = []() -> QString {
     const QString folder = qEnvironmentVariable("XDG_RUNTIME_DIR");
     return folder.isEmpty() ? QString() : QDir(folder).filePath(u"mfruit-settings-restart-for-updates"_s);
@@ -65,6 +68,34 @@ void SoftwareUpdates::setActive(bool active)
         joinOrCheck();
     else if (!m_checked.isValid() || m_checked.elapsed() > freshMs)
         check();
+    else if (m_stale)
+        list();
+}
+
+void SoftwareUpdates::setInstalled(const QHash<QString, QString> &versions)
+{
+    m_versions = versions;
+    // It may be about to show what was there before.
+    if (busy())
+        m_compare = true;
+    else
+        compareInstalled();
+}
+
+void SoftwareUpdates::compareInstalled()
+{
+    m_compare = false;
+    const bool made = std::any_of(m_changes.cbegin(), m_changes.cend(), [this](const Change &change) {
+        if (change.kind != Kind::Update)
+            return false;
+        const QString there = m_versions.value(change.name);
+        return there.isEmpty() || packageVersion(change.name + u';' + there) == change.version;
+    });
+    if (!made)
+        return;
+    m_stale = true;
+    if (m_active)
+        list();
 }
 
 double SoftwareUpdates::progress() const
@@ -116,7 +147,7 @@ void SoftwareUpdates::setState(State state)
     if (state == m_state)
         return;
     m_state = state;
-    qCDebug(lcSettings) << "updates:" << state;
+    qCDebug(lcUpdates) << "updates:" << state;
     Q_EMIT stateChanged();
 }
 
@@ -126,7 +157,7 @@ void SoftwareUpdates::setProblem(const QString &problem)
         return;
     m_problem = problem;
     if (!problem.isEmpty())
-        qCWarning(lcSettings).noquote() << "updates:" << problem;
+        qCWarning(lcUpdates).noquote() << "updates:" << problem;
     Q_EMIT problemChanged();
 }
 
@@ -135,7 +166,7 @@ void SoftwareUpdates::needRestart()
     if (!noteFile.isEmpty()) {
         QFile file(noteFile);
         if (!file.open(QIODevice::WriteOnly))
-            qCWarning(lcSettings) << "updates: cannot write" << noteFile << file.errorString();
+            qCWarning(lcUpdates) << "updates: cannot write" << noteFile << file.errorString();
     }
     if (m_restartNeeded)
         return;
@@ -206,7 +237,7 @@ void SoftwareUpdates::joinFirst(QStringList paths)
             joinFirst(paths);
             return;
         }
-        qCDebug(lcSettings) << "updates: an installation is running";
+        qCDebug(lcUpdates) << "updates: an installation is running";
         follow(begin());
         setState(Preparing);
         m_transaction->join(path);
@@ -242,6 +273,8 @@ void SoftwareUpdates::list()
     m_ids.clear();
     m_next.clear();
     m_heldBack = 0;
+    m_compare = false;
+    m_stale = false;
     connect(transaction, &PackageKitTransaction::package, this,
             [this](uint info, const QString &id, const QString &summary) {
                 if (info == infoBlocked) {
@@ -289,8 +322,10 @@ void SoftwareUpdates::simulate()
         m_downloadSize = transaction->downloadSize();
         setState(Available);
         Q_EMIT changesChanged();
-        qCDebug(lcSettings).noquote() << "updates:" << changes().size() << "to install," << removals().size()
+        qCDebug(lcUpdates).noquote() << "updates:" << changes().size() << "to install," << removals().size()
                                       << "to remove," << m_heldBack << "held back, download" << downloadSize();
+        if (m_compare)
+            compareInstalled();
     });
     transaction->run(u"UpdatePackages"_s, {QVariant::fromValue(flagOnlyTrusted | flagSimulate), m_ids});
 }
@@ -362,7 +397,7 @@ void SoftwareUpdates::follow(PackageKitTransaction *transaction)
         if ((exit == exitSuccess || (exit != exitCancelled && m_state != Downloading))
             && std::any_of(touched->cbegin(), touched->cend(), wantsRestart))
             needRestart();
-        qCDebug(lcSettings) << "updates: installed" << m_installed << "exit" << exit;
+        qCDebug(lcUpdates) << "updates: installed" << m_installed << "exit" << exit;
         list();
     });
 }

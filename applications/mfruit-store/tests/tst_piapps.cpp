@@ -27,6 +27,7 @@ class TestPiAppsSource : public QObject
 private Q_SLOTS:
     void initTestCase()
     {
+        Store::updatesMs = -1;
         TestBus::isolate();
         TestCatalogue::isolate();
     }
@@ -58,6 +59,7 @@ private Q_SLOTS:
         QCOMPARE(app.description, u"Notes & <links>.\n\nTo run from Terminal: obsidian"_s);
         QVERIFY(app.iconFile.endsWith(u"/apps/Obsidian/icon-64.png"_s));
         QCOMPARE(app.nameWords, QStringList{u"obsidian"_s});
+        QCOMPARE(app.categories, QStringList{u"office"_s});
         // It is text already, not AppStream's markup.
         AppList list;
         list.setApps({app});
@@ -152,7 +154,8 @@ private Q_SLOTS:
         Store store;
         QTRY_COMPARE(store.apps()->total(), 16);
         const QString zoo = store.apps()->find(u"pi-apps:Zoo"_s);
-        QTRY_VERIFY(store.apps()->data(store.apps()->index(0), AppList::InstalledRole).toBool());
+        store.apps()->setFilter(u"installed"_s);
+        QTRY_COMPARE(store.apps()->rowCount(), 1);
         QCOMPARE(store.apps()->idAt(0), zoo);
         Software *obsidian = store.package(u"pi-apps:Obsidian"_s);
         QVERIFY(obsidian != nullptr);
@@ -160,7 +163,7 @@ private Q_SLOTS:
         QVERIFY(store.busy());
         TestPiApps::release();
         QTRY_VERIFY(!store.busy());
-        // Its row moves up.
+        // It is there too, in its place by name.
         QTRY_COMPARE(store.apps()->idAt(0), u"pi-apps:Obsidian"_s);
     }
 

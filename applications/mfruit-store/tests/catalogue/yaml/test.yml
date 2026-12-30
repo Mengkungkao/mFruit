@@ -2,10 +2,14 @@
 File: DEP-11
 Version: '1.0'
 Origin: test-main
-MediaBaseUrl: https://example.org/media
+MediaBaseUrl: https://example.org/media/test
 ---
 Type: desktop-application
 ID: org.videolan.vlc
+Categories:
+- AudioVideo
+- Player
+- Qt
 Package: vlc
 Name:
   C: VLC
@@ -23,6 +27,26 @@ Description:
       <li>records the screen</li>
     </ul>
     <p>Have fun.</p>
+Screenshots:
+- default: true
+  caption:
+    C: A film
+  thumbnails:
+  - url: org/videolan/vlc/0ld/screenshots/image-1_752x423@1.png
+    width: 752
+    height: 423
+  source-image:
+    url: org/videolan/vlc/0ld/screenshots/image-1_orig.png
+    width: 1920
+    height: 1080
+- thumbnails:
+  - url: org/videolan/vlc/0ld/screenshots/image-2_752x423@1.png
+    width: 752
+    height: 423
+  source-image:
+    url: org/videolan/vlc/0ld/screenshots/image-2_orig.png
+    width: 1920
+    height: 1080
 Developer:
   name:
     C: VideoLAN et al.
@@ -42,6 +66,9 @@ Launchable:
 ---
 Type: desktop-application
 ID: org.thonny.Thonny.desktop
+Categories:
+- Development
+- Education
 Package: thonny
 Name:
   C: Thonny
@@ -59,6 +86,8 @@ Launchable:
 ---
 Type: desktop-application
 ID: org.pyzo.pyzo
+Categories:
+- Development
 Package: pyzo
 Name:
   C: Pyzo
@@ -128,6 +157,9 @@ Launchable:
 ---
 Type: desktop-application
 ID: org.audacityteam.Audacity
+Categories:
+- Audio
+- AudioVideo
 Package: audacity
 Name:
   C: Audacity

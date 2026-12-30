@@ -27,6 +27,12 @@ public:
     // another.
     Q_INVOKABLE void addConsequence(const QString &method, const QString &name, const QString &what,
                                     const QString &other);
+    // What GetUpdates lists besides, with PackageKit's number for it: 20 for one
+    // that would go back to an older version, 13 for one that would be removed.
+    Q_INVOKABLE void addListed(uint info, const QString &name, const QString &version)
+    {
+        m_listed << Listed{info, name, version};
+    }
     Q_INVOKABLE void setDownloadSize(double bytes) { m_downloadSize = qulonglong(bytes); }
 
     // calls() has "Resolve vlc", "simulate InstallPackages vlc", and
@@ -53,6 +59,13 @@ private:
     QMap<QString, QString> m_archive;
     QMap<QString, QString> m_later;
     QList<Consequence> m_consequences;
+    struct Listed
+    {
+        uint info;
+        QString name;
+        QString version;
+    };
+    QList<Listed> m_listed;
     qulonglong m_downloadSize = 0;
     qulonglong m_flags = 0;
     QStringList m_removeOptions;

@@ -29,7 +29,6 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 PKG = REPO / "packages" / "mfruitos-desktop"
 CONF = PKG / "NetworkManager" / "mfruitos-wifi-powersave.conf"
-HIDDEN = PKG / "applications" / "pcmanfm-desktop-pref.desktop"
 THONNY = PKG / "thonny" / "mfruit_dark_mode.py"
 
 
@@ -63,6 +62,8 @@ def test_it_brings_the_desktop_its_services_and_apps():
         "mfruitos-hardware": ">= 0.1",
         # GPIO & Sensors: the pins of the 40-pin header, and I2C sensors.
         "mfruitos-gpio": ">= 0.1",
+        # What is running, in place of htop in a terminal.
+        "mfruitos-processing": ">= 0.1",
         # What Settings and the system service only recommend: Bluetooth,
         # Wi-Fi, Software Update, pictures for the wallpaper, and vcgencmd
         # for About.
@@ -155,7 +156,7 @@ def test_the_file_managers_side_pane_has_room_for_names():
     assert {s: dict(parser[s]) for s in parser.sections()} == {"ui": {"splitter_pos": "220"}}
 
 
-def test_processing_is_laid_out_for_people():
+def test_htop_is_laid_out_for_people():
     """htop's settings for whoever has none of their own (/etc/htoprc): one
     line for each app, its name first, the busiest on top, and only the
     figures people look for. htop writes the person's own copy when they
@@ -209,24 +210,26 @@ def test_htop_takes_the_layout(tmp_path):
     assert "[Main]" not in text and "I/O" not in text and "PRI" not in text, text[:2000]
 
 
-def test_desktop_preferences_are_hidden():
+@pytest.mark.parametrize("name,shown", [("pcmanfm-desktop-pref", "Desktop Preferences"), ("htop", "htop")])
+def test_entries_that_mfruit_os_hides(name, shown):
     """The shell reads /usr/share/mfruitos/applications/ before
     /usr/share/applications/, and an entry with Hidden=true there hides the
-    one with the same name from PCManFM."""
+    one with the same name from PCManFM or htop. Processing is an app of its
+    own now; htop still runs in Command."""
     parser = configparser.ConfigParser(interpolation=None)
     parser.optionxform = str
-    parser.read_string(HIDDEN.read_text())
+    parser.read_string((PKG / "applications" / f"{name}.desktop").read_text())
     assert parser.sections() == ["Desktop Entry"]
-    assert dict(parser["Desktop Entry"]) == {"Type": "Application", "Name": "Desktop Preferences", "Hidden": "true"}
+    assert dict(parser["Desktop Entry"]) == {"Type": "Application", "Name": shown, "Hidden": "true"}
     apps = (REPO / "desktop" / "shell" / "src" / "apps.cpp").read_text()
     assert 'u"/usr/share/mfruitos/applications"_s' in apps
 
 
-@pytest.mark.parametrize("name,shown,icon", [("htop", "Processing", "htop"), ("zutty", "Command", "zutty")])
+@pytest.mark.parametrize("name,shown,icon", [("zutty", "Command", "zutty")])
 def test_apps_shown_under_mfruit_names(name, shown, icon):
-    """htop and Zutty under mFruit OS's names, with the icon theme's
-    drawings: copies of their entries, which the shell reads first, that
-    keep how they start and show only when the app is installed."""
+    """Zutty under mFruit OS's name, with the icon theme's drawing: a copy of
+    its entry, which the shell reads first, that keeps how it starts and
+    shows only when the app is installed."""
     parser = configparser.ConfigParser(interpolation=None)
     parser.optionxform = str
     parser.read_string((PKG / "applications" / f"{name}.desktop").read_text())

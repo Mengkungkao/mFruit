@@ -1,6 +1,6 @@
 // An app's page with the keyboard and the mouse, against a stand-in for
 // PackageKit: installing, waiting, cancelling, opening, updating, removing,
-// and what goes wrong.
+// what goes wrong, and its pictures.
 import QtQuick
 import QtTest
 import MFruit
@@ -40,6 +40,9 @@ Item {
             mockCore.reset();
             testStore.setCatalogue(true, true);
             testStore.takePiAppsAway();
+            testStore.takePicturesAway();
+            root.width = 760;
+            root.height = 1000;
             testStore.setLook(false, "orange");
             mockPackages.addPackage("vlc", "1:3.0.24-0+deb13u1");
         }
@@ -95,6 +98,205 @@ Item {
             compare(find("downloadRow").value, "84 MB");
             compare(find("extraRow").value, "2 packages");
             compare(find("packageRow").value, "vlc");
+            compare(find("summary").text, "VLC media player, the open-source multimedia player");
+            compare(facts(), ["Version: 3.0.24", "Download: 84 MB", "Category: Music & Video"]);
+        }
+
+        function facts() {
+            return find("facts").facts.map(fact => fact.label + ": " + fact.value);
+        }
+
+        // Once it is there, what it takes, and with an update what that
+        // downloads.
+        function test_its_size() {
+            mockPackages.setInstalled("vlc", "1:3.0.24-0+deb13u1");
+            start();
+            tryVerify(() => facts()[1] === "Size: 372 MB");
+            compare(find("sizeRow").value, "372 MB");
+            mockPackages.setDownloadSize(3000000);
+            mockPackages.addPackage("vlc", "1:3.0.25-1");
+            mockPackages.setInstalled("example", "1");
+            tryVerify(() => facts()[1] === "Download: 3 MB");
+        }
+
+        // While it is not known yet, they keep their places.
+        function test_facts_that_come_later() {
+            mockPackages.setDownloadSize(84000000);
+            view = createTemporaryObject(storeView, root, { store: testStore.make(), startWord: "vlc" });
+            tryVerify(() => view.appPage !== null);
+            verify(view.appPage.software.looking);
+            compare(facts(), ["Version: \u2026", "Download: \u2026", "Category: Music & Video"]);
+            tryVerify(() => facts()[0] === "Version: 3.0.24");
+        }
+
+        function pictures() {
+            tryVerify(() => find("screenshots").visible && !find("screenshots").pictures.looking);
+            return find("screenshots");
+        }
+
+        function test_pictures() {
+            testStore.addPictures();
+            // The list has none of them.
+            view = createTemporaryObject(storeView, root, { store: testStore.make() });
+            tryVerify(() => view.store.apps.count > 0);
+            waitForRendering(view, 200);
+            compare(testStore.picturesAsked(), []);
+            view.openWord("vlc");
+            const strip = pictures();
+            compare(strip.pictures.list.length, 3);
+            const first = find("picture-0");
+            const second = find("picture-1");
+            tryCompare(first, "ready", true);
+            tryCompare(second, "ready", true);
+            // In their own shapes, beside each other, all of the same height.
+            fuzzyCompare(first.width / first.height, 752 / 423, 0.02);
+            fuzzyCompare(second.width / second.height, 752 / 564, 0.02);
+            compare(first.height, second.height);
+            verify(second.x > first.x + first.width);
+            compare(first.Accessible.name, "Screenshot 1: A film");
+            compare(second.Accessible.name, "Screenshot 2");
+            // As far left as the words, and from edge to edge.
+            compare(first.mapToItem(view, 0, 0).x, find("appName").parent.parent.mapToItem(view, 0, 0).x);
+            compare(strip.width, view.appPage.width);
+            // The third, which is not seen yet, came after those that are.
+            const third = find("picture-2");
+            tryCompare(third, "ready", true);
+            const asked = testStore.picturesAsked();
+            verify(asked[asked.length - 1].endsWith("/image-3_624x1100@1.png"), asked);
+            // Between the buttons and the words about it.
+            const top = strip.mapToItem(view, 0, 0).y;
+            verify(top > find("getButton").mapToItem(view, 0, 0).y);
+            verify(top + strip.height < find("description").mapToItem(view, 0, 0).y);
+        }
+
+        // Room is kept for them, until the server says that there are none.
+        function test_no_pictures() {
+            view = createTemporaryObject(storeView, root, { store: testStore.make(), startWord: "vlc" });
+            tryVerify(() => view.appPage !== null);
+            verify(find("screenshots").pictures.looking);
+            verify(find("screenshots").visible);
+            tryCompare(find("screenshots"), "visible", false);
+            // The catalogue has none for this one, so nobody is asked.
+            testStore.picturesAsked();
+            view.openWord("thonny");
+            tryVerify(() => view.appPage.app.name === "Thonny");
+            const strips = view.appPage;
+            verify(!findChild(strips, "screenshots").visible);
+            compare(testStore.picturesAsked(), []);
+        }
+
+        function test_a_broken_picture() {
+            testStore.addPictures(true);
+            ignoreWarning(/QML Image: Error decoding.*image-1/);
+            start();
+            const strip = pictures();
+            tryCompare(find("picture-1"), "ready", true);
+            tryCompare(find("picture-0"), "visible", false);
+            verify(strip.visible);
+            verify(find("picture-1").visible);
+            // Where the first one was.
+            tryVerify(() => Math.abs(find("picture-1").mapToItem(view, 0, 0).x
+                                     - find("description").mapToItem(view, 0, 0).x) < 1);
+            compare(strip.current, 1);
+        }
+
+        function test_pictures_with_the_keyboard() {
+            testStore.addPictures();
+            root.width = 500;
+            start();
+            const strip = pictures();
+            tryCompare(find("getButton"), "activeFocus", true);
+            keyClick(Qt.Key_Tab);
+            verify(strip.activeFocus);
+            compare(strip.current, 0);
+            compare(strip.position, 0);
+            const seen = name => {
+                const picture = find(name);
+                const left = picture.mapToItem(view, 0, 0).x;
+                return left >= 0 && left + picture.width <= view.width;
+            };
+            verify(!seen("picture-2"));
+            keyClick(Qt.Key_Right);
+            keyClick(Qt.Key_Right);
+            compare(strip.current, 2);
+            tryVerify(() => seen("picture-2"));
+            tryCompare(find("picture-2"), "ready", true);
+            keyClick(Qt.Key_Right);
+            compare(strip.current, 2);
+            keyClick(Qt.Key_Left);
+            keyClick(Qt.Key_Left);
+            tryCompare(strip, "position", 0);
+            keyClick(Qt.Key_Tab);
+            verify(find("versionRow").activeFocus);
+            keyClick(Qt.Key_Backtab);
+            verify(strip.activeFocus);
+            keyClick(Qt.Key_Escape);
+            compare(view.appPage, null);
+        }
+
+        // Its buttons for the mouse, and the wheel, which is the page's.
+        function test_pictures_with_the_mouse() {
+            testStore.addPictures();
+            root.width = 500;
+            root.height = 500;
+            start();
+            const strip = pictures();
+            const later = find("laterPictures");
+            const earlier = find("earlierPictures");
+            verify(!later.visible);
+            waitForRendering(view, 200);
+            mouseMove(strip, strip.width / 2, strip.height / 2);
+            tryCompare(later, "visible", true);
+            verify(!earlier.visible);
+            mouseClick(later);
+            tryVerify(() => strip.position > 0);
+            tryCompare(earlier, "visible", true);
+            // To the end, and no further.
+            for (let i = 0; i < 5 && later.visible; i++)
+                mouseClick(later);
+            verify(!later.visible);
+            for (let i = 0; i < 5 && earlier.visible; i++)
+                mouseClick(earlier);
+            compare(strip.position, 0);
+            const flick = find("scroller");
+            compare(flick.contentY, 0);
+            mouseWheel(strip, strip.width / 2, 20, 0, -120);
+            tryVerify(() => flick.contentY > 0);
+            compare(strip.position, 0);
+        }
+
+        // Beside each other where there is room for it.
+        function test_wide() {
+            root.width = 1280;
+            start();
+            const words = find("description");
+            const row = find("packageRow");
+            const across = item => item.mapToItem(view, 0, 0);
+            verify(across(row).x > across(words).x + words.width);
+            verify(Math.abs(across(find("versionRow")).y - across(words).y) < 60);
+            verify(words.width >= 380 && words.width <= 680, "words " + words.width);
+            // The same page, made narrower.
+            root.width = 700;
+            tryVerify(() => across(find("versionRow")).y > across(words).y + words.height);
+            compare(across(find("versionRow")).x, across(words).x);
+        }
+
+        // What the keyboard is on is seen.
+        function test_the_page_follows_the_keyboard() {
+            mockPackages.setInstalled("vlc", "1:3.0.24-0+deb13u1");
+            root.height = 420;
+            start();
+            tryCompare(find("openButton"), "activeFocus", true);
+            const flick = find("scroller");
+            const seen = name => {
+                const y = find(name).mapToItem(flick, 0, 0).y;
+                return y >= 0 && y + find(name).height <= flick.height;
+            };
+            verify(!seen("removeRow"));
+            find("removeRow").forceActiveFocus(Qt.TabFocusReason);
+            tryVerify(() => seen("removeRow"));
+            find("openButton").forceActiveFocus(Qt.BacktabFocusReason);
+            tryVerify(() => seen("openButton"));
         }
 
         function test_an_app_of_pi_apps() {
@@ -180,9 +382,11 @@ Item {
             tryVerify(() => mockCore.launched().length === 1);
             compare(mockCore.launched()[0], "vlc.desktop");
             verify(!page.messageAlert.opened);
-            // The list has it first now.
+            // The list says so.
             keyClick(Qt.Key_Escape);
-            tryVerify(() => view.store.apps.idAt(0) === "org.videolan.vlc");
+            view.goTo("installed");
+            tryCompare(view.store.apps, "count", 1);
+            compare(view.store.apps.idAt(0), "org.videolan.vlc");
         }
 
         function test_waits_for_another() {
@@ -294,7 +498,7 @@ Item {
             mockPackages.setInstalled("vlc", "1:3.0.24-0+deb13u1");
             const page = start();
             tryCompare(find("openButton"), "activeFocus", true);
-            for (const row of ["versionRow", "packageRow", "removeRow"]) {
+            for (const row of ["versionRow", "sizeRow", "packageRow", "removeRow"]) {
                 keyClick(Qt.Key_Tab);
                 verify(find(row).activeFocus, row);
             }
@@ -428,7 +632,6 @@ Item {
             const label = labelOf(find("activityRow"), find("activityRow").text);
             verify(label !== null);
             verify(!label.truncated, "cut off at " + label.width);
-            root.width = 760;
         }
     }
 }

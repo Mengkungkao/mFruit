@@ -66,7 +66,7 @@ def installed(tmp_path_factory):
 
 def test_installs_the_module_and_the_gallery(installed):
     files = set(run("dpkg", "-L", "mfruitos-theme").stdout.split())
-    module = sorted(p.name for p in (REPO / "desktop/themes/MFruit").iterdir() if p.suffix == ".qml")
+    module = sorted(p.name for p in (REPO / "desktop/themes/MFruit").iterdir() if p.suffix in (".qml", ".js"))
     for name in ["qmldir", *module]:
         assert str(QML_DIR / name) in files
         assert (QML_DIR / name).read_bytes() == (REPO / "desktop/themes/MFruit" / name).read_bytes()

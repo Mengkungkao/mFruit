@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Processing
+GenericName=System Monitor
+Comment=See what is running, and quit an app that hangs
+Exec=mfruit-processing
+Icon=org.mfruitos.Processing
+Terminal=false
+StartupNotify=true
+Categories=System;Monitor;
+Keywords=processing;process;processes;task;manager;activity;monitor;running;apps;cpu;processor;memory;ram;network;temperature;quit;kill;htop;top;

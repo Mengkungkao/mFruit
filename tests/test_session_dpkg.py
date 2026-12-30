@@ -1,6 +1,7 @@
 """The mFruit OS desktop packages, installed with apt on Raspberry Pi OS Lite:
 mfruitos-greeter, mfruitos-session, mfruitos-shell, mfruitos-desktop-theme,
-mfruitos-theme, mfruitos-core, mfruitos-settings and mfruitos-store, with
+mfruitos-theme, mfruitos-core, mfruitos-settings, mfruitos-store and
+mfruitos-processing, with
 labwc, cage, greetd and Qt from Raspberry Pi OS's own sources.
 
 tests/session/run.sh runs this in a container made from the official image,
@@ -49,14 +50,15 @@ THONNY_PROBE = REPO / "tests" / "session" / "thonny_probe.py"
 ICON_PROBE = REPO / "tests" / "qml" / "icon-probe.qml"
 TEXT_FIELD = REPO / "tests" / "gtk" / "text-field.py"
 PACKAGES = ["mfruitos-greeter", "mfruitos-session", "mfruitos-shell", "mfruitos-desktop-theme", "mfruitos-theme",
-            "mfruitos-core", "mfruitos-settings", "mfruitos-store", "mfruitos-hardware", "mfruitos-gpio"]
+            "mfruitos-core", "mfruitos-settings", "mfruitos-store", "mfruitos-processing", "mfruitos-hardware",
+            "mfruitos-gpio"]
 PERSON = "mfruit-test"
 # The colours of the MFruit tokens (light) that the pictures should show.
 TITLE_BAR = (0xf5, 0xf4, 0xf2)       # secondaryBackground; the thin material's plain colour too
 WINDOW_PROBE_COLOUR = (0x3c, 0x4f, 0xa2)
 SECOND_PROBE_COLOUR = (0x2f, 0x8f, 0x5b)  # a second window, for the switcher
 ACCENT = (0xb9, 0x4d, 0x00)           # light; a Control Centre tile that is on
-HTOP_HEADER = (0x6a, 0x67, 0x63)      # light; the header of Processing's list
+HTOP_HEADER = (0x6a, 0x67, 0x63)      # light; the header of htop's list
 DARK_ACCENT = (0xff, 0x9a, 0x3c)      # the greeter is dark
 ORANGE = (0xf0, 0x8a, 0x24)           # the low-voltage bolt
 RED = (0xe5, 0x37, 0x2c)              # a low battery
@@ -103,6 +105,16 @@ Name=Marker Pen
 GenericName=Drawing
 Comment=Leaves a mark, for the session test
 Exec=/usr/bin/touch {MARKER}
+"""
+# An app that runs in a terminal: htop, whose own entry mFruit OS hides.
+TERMINAL_APP = "mfruit-busy-list.desktop"
+TERMINAL_DESKTOP = """[Desktop Entry]
+Type=Application
+Name=Busy List
+Comment=htop in a terminal, for the session test
+Icon=htop
+Exec=htop
+Terminal=true
 """
 SEARCH_LOG = re.compile(r'search: "([^"]*)" -> (\d+) apps in ([\d.]+) ms')
 
@@ -501,6 +513,7 @@ def shell(session, status):
     home = Path(entry.pw_dir)
     for path, text in ((home / ".local/share/applications/mfruit-session-probe.desktop", PROBE_DESKTOP),
                        (home / ".local/share/applications/mfruit-marker.desktop", MARKER_DESKTOP),
+                       (home / ".local/share/applications" / TERMINAL_APP, TERMINAL_DESKTOP),
                        # An app that is not installed is left out.
                        (home / ".config/mfruitos/shell.conf",
                         "[Dock]\npinned=mfruit-session-probe.desktop, not-installed.desktop\n")):
@@ -1679,10 +1692,11 @@ def test_everyday_apps_are_there_and_start(session, shell, app):
     layout = home_layouts(log_path.read_text(errors="replace"))[-1]
     assert "Chromium Web Browser" in layout and "PCMan File Manager" in layout, layout
     assert "Desktop Preferences" not in layout, layout
-    # htop, which Raspberry Pi OS Lite has, is Processing (mfruitos-desktop's
-    # copy of its entry wins over htop's own).
-    if Path("/usr/bin/htop").exists():
-        assert "Processing" in layout and "Htop" not in layout, layout
+    # Processing is an app of mFruit OS's own, and htop, which Raspberry Pi OS
+    # Lite has, stays off the home screen (mfruitos-desktop's Hidden copy of
+    # its entry wins over htop's own).
+    assert Path("/usr/share/applications/htop.desktop").is_file()
+    assert layout.count("Processing") == 1 and "htop" not in layout.lower(), layout
     assert Path("/usr/lib/NetworkManager/conf.d/mfruitos-wifi-powersave.conf").is_file()
     # Their icons, as the dock and the home screen ask for them: Chromium's
     # PNG from hicolor, the file manager's SVG from the mFruit icon theme
@@ -1716,10 +1730,10 @@ def test_everyday_apps_are_there_and_start(session, shell, app):
         since(log_path, mark)[-4000:]
 
 
-def test_processing_has_a_place_of_its_own(session, shell):
+def test_a_terminal_app_has_a_place_of_its_own(session, shell):
     """htop runs in a terminal, whose window would show in the dock as the
     terminal. The shell opens it with the app's name as its title and knows
-    it by that, so it is Processing there, as on the home screen, and never
+    it by that, so it has that name there, as on the home screen, and is never
     the terminal, not even at first."""
     entry, runtime, display = session
     _, log_path = shell
@@ -1727,16 +1741,16 @@ def test_processing_has_a_place_of_its_own(session, shell):
     try:
         call_shell(session, "ToggleSearch")
         wait_in_log(log_path, mark, "search: shown in")
-        typed = as_person(entry, runtime, display, "wtype", "processing")
+        typed = as_person(entry, runtime, display, "wtype", "busy list")
         assert typed.returncode == 0, typed.stderr
-        wait_in_log(log_path, mark, 'search: "processing" -> ')
+        wait_in_log(log_path, mark, 'search: "busy list" -> ')
         entered = as_person(entry, runtime, display, "wtype", "-k", "Return")
         assert entered.returncode == 0, entered.stderr
-        wait_in_log(log_path, mark, "search: started htop.desktop")
-        assert wait_for(lambda: re.search(r"dock: .*htop\.desktop \[running 1 window\(s\)",
+        wait_in_log(log_path, mark, f"search: started {TERMINAL_APP}")
+        assert wait_for(lambda: re.search(r"dock: .*mfruit-busy-list\.desktop \[running 1 window\(s\)",
                                           since(log_path, mark)), 30), since(log_path, mark)[-4000:]
         time.sleep(2)
-        width, height, rows = grim(runtime, display, OUT / "processing.png")
+        width, height, rows = grim(runtime, display, OUT / "terminal-app.png")
         # In its own layout and colours: the chosen line, the accent all the
         # way across, right under the grey header.
         chosen = [y for y in range(height) if count(rows, ACCENT, 12, width // 3, width - 40, y, y + 1) > width // 3]
@@ -1747,7 +1761,7 @@ def test_processing_has_a_place_of_its_own(session, shell):
         assert count(rows, HTOP_HEADER, 12, width // 3, width - 40, chosen[0] - 8, chosen[0]) > width, chosen[0]
         docks = re.findall(r"dock: .*", since(log_path, mark))
         assert not [line for line in docks if re.search(r"(xterm|zutty)\S*\.desktop \[[^]]*running", line)], docks
-        assert "status bar: front app Processing" in since(log_path, mark)
+        assert "status bar: front app Busy List" in since(log_path, mark)
         # Light or dark, as the shell is: xterm has the file in its environment.
         pid = run("pgrep", "-u", PERSON, "-x", "htop").stdout.split()[0]
         # Read as the person: root in the container may not.
@@ -1758,7 +1772,7 @@ def test_processing_has_a_place_of_its_own(session, shell):
         assert "RESOURCE_NAME=htop" in environment
     finally:
         run("pkill", "-u", PERSON, "-x", "htop", check=False)
-    assert wait_for(lambda: not re.search(r"htop\.desktop \[running",
+    assert wait_for(lambda: not re.search(r"mfruit-busy-list\.desktop \[running",
                                           since(log_path, mark).rsplit("dock: ", 1)[-1]), 10), \
         since(log_path, mark)[-4000:]
 
@@ -1847,11 +1861,11 @@ def test_core_lists_and_starts_apps_with_busctl(session, shell):
     assert wait_for(lambda: core_running(session) == [], 10)
 
     # An app in a terminal: the window has the app's name, so the dock shows
-    # Processing and not the terminal.
+    # the app and not the terminal.
     mark = len(log_path.read_text(errors="replace"))
-    core(session, "call", "org.mfruitos.Core1.Apps", "Launch", "s", "htop")
+    core(session, "call", "org.mfruitos.Core1.Apps", "Launch", "s", TERMINAL_APP)
     try:
-        assert wait_for(lambda: re.search(r"dock: .*htop\.desktop \[running 1 window\(s\)",
+        assert wait_for(lambda: re.search(r"dock: .*mfruit-busy-list\.desktop \[running 1 window\(s\)",
                                           since(log_path, mark)), 30), since(log_path, mark)[-4000:]
     finally:
         run("pkill", "-u", PERSON, "-x", "htop", check=False)
@@ -3291,7 +3305,7 @@ def test_store_files():
     files = files_of("mfruitos-store")
     for path in ("/usr/bin/mfruit-store", "/usr/share/applications/org.mfruitos.Store.desktop",
                  "/usr/share/icons/hicolor/scalable/apps/org.mfruitos.Store.svg",
-                 "/usr/share/man/man1/mfruit-store.1.gz"):
+                 "/usr/share/mfruit-store/discover.json", "/usr/share/man/man1/mfruit-store.1.gz"):
         assert path in files, path
     assert Path("/usr/bin/mfruit-store").read_bytes()[:4] == b"\x7fELF"
     version = run("dpkg-query", "-W", "-f", "${Version}", "mfruitos-store").stdout.strip()
@@ -3308,6 +3322,12 @@ def apt_lock():
     with open("/var/lib/dpkg/lock-frontend", "a") as lock:
         fcntl.lockf(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         yield
+
+
+def pictures_that_came(log, listed):
+    """How many of an app's pictures its page has: those that Debian's server
+    lists, but for each that it then did not send."""
+    return listed - log.count(": QML Image: ")
 
 
 def test_store_installs_opens_and_removes_vlc(session, shell, status, system_service):
@@ -3348,7 +3368,9 @@ def test_store_installs_opens_and_removes_vlc(session, shell, status, system_ser
         try:
             # Debian's catalogue: well over a thousand desktop apps.
             wait_for_line(r"catalogue: \d{4,} apps", 300)
-            picture("list")
+            # It opens with Discover, and every app chosen for that is there.
+            wait_for_line(r"discover: 3 cards, 6 rows, not there: none\n")
+            picture("discover")
 
             press(session, "vlc")
             time.sleep(1)
@@ -3357,6 +3379,11 @@ def test_store_installs_opens_and_removes_vlc(session, shell, status, system_ser
             wait_for_line(r"showing org\.videolan\.vlc in vlc\n")
             found = wait_for_line(r"package: vlc \S*Available version (\S+) new  download (.+) extras (\d+) ", 120)
             print(f"VLC {found[1]}: {found[2]} to download, with {found[3]} other packages")
+            # Its pictures come from Debian's web site, which is not what is
+            # tested here: there may be none.
+            pictures = int(wait_for_line(r"pictures: org\.videolan\.vlc (\d+)\n", 90)[1])
+            print(f"{pictures} pictures")
+            time.sleep(5 if pictures else 0)
             picture("vlc")
 
             # Something else has the lock, for longer than the ten seconds
@@ -3394,10 +3421,15 @@ def test_store_installs_opens_and_removes_vlc(session, shell, status, system_ser
             time.sleep(1)
 
             # Remove, which asks first: Return does not do it, a click does.
-            press(session, "-k", "Tab", "-k", "Tab", "-k", "Tab", "-k", "Return")
+            # The keyboard passes the pictures, if any came, the version, the
+            # size and the package.
+            came = pictures_that_came(text(), pictures)
+            print(f"{came} of the pictures came")
+            press(session, *["-k", "Tab"] * (5 if came else 4), "-k", "Return")
             width, height, rows = picture("remove")
             assert package_state("vlc") == "installed"
-            x0, x1, y0, y1 = width // 2 - 150, width // 2 + 150, height // 4, height * 3 // 4
+            # In the middle of the page, beside the sidebar.
+            x0, x1, y0, y1 = width // 2 - 150, width // 2 + 300, height // 4, height * 3 // 4
             red = [(x, y) for y in range(y0, y1) for x in range(x0, x1) if close_to(rows[y][x], RED, 24)]
             assert red, "no Remove button in store-remove.png"
             start = len(text())
@@ -3409,15 +3441,273 @@ def test_store_installs_opens_and_removes_vlc(session, shell, status, system_ser
             assert run("dpkg", "--audit").stdout == ""
             picture("removed")
 
+            # Again, from the list this time: Space presses the row's button.
+            start = len(text())
+            press(session, "-k", "Escape")
+            time.sleep(1)
+            press(session, "-k", "Down", "-k", "space")
+            wait_for_line(r"gets org\.videolan\.vlc\n", 20, start)
+            wait_for_line(r"package: vlc \S*Installed version", 300, start)
+            assert package_state("vlc") == "installed"
+            picture("list-button")
+
             asked = {json.loads(line)["action"] for line in (system_service / "polkit.jsonl").read_text().splitlines()}
             assert {"org.freedesktop.packagekit.package-install",
                     "org.freedesktop.packagekit.package-remove"} <= asked, asked
             assert process.poll() is None, text()[-4000:]
-            assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+            # But for a picture that did not come.
+            own = "".join(line for line in text().splitlines(True) if "QML Image: " not in line)
+            assert not re.search(r"qml: |\.qml:\d+", own), own[-4000:]
         finally:
             run("pkill", "-u", PERSON, "-x", "vlc", check=False)
             stop(process)
             log.close()
+            # As it was, for the tests that follow.
+            run("apt-get", "remove", "-y", "-q", "vlc", check=False)
+
+
+def test_store_updates_page(session, status, package_kit):
+    """mFruit Store's Updates page with the keyboard, against the real
+    PackageKit and apt: it finds the new version of a package that is no app,
+    lists it with the system's, installs it with Update All, and restarts the
+    computer for it once asked."""
+    entry, runtime, display = session
+    log_path = OUT / "store-updates.log"
+    log = open(log_path, "w")
+    note = Path(runtime) / "mfruit-settings-restart-for-updates"
+    asked = STATUS_DIR / "system" / "logind.jsonl"
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line, seconds=60):
+        assert wait_for(lambda: line in text(), seconds), \
+            (line, text()[-4000:], (OUT / "packagekit.log").read_text(errors="replace")[-4000:])
+
+    def installed():
+        return run("dpkg-query", "-W", "-f", "${Version}", package_kit).stdout
+
+    def restarts():
+        return asked.read_text().splitlines() if asked.exists() else []
+
+    assert installed() == "1.0"
+    before = len(restarts())
+    process = as_user(entry, runtime, ["mfruit-store"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.store.debug=true;mfruit.packagekit.debug=true",
+                       **session_bus_environment(runtime), **status.environment()}, log)
+    try:
+        wait_for_line("mfruit.store: catalogue:")
+        time.sleep(1.5)
+        press_after_pointer(session, "-M", "ctrl", "-k", "3", "-m", "ctrl")
+        wait_for_line("mfruit.store: updates: 1 to install, 0 to remove, 0 held back")
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "store-updates.png")
+        assert installed() == "1.0"
+
+        # Down from the search field goes to Update All.
+        press(session, "-k", "Down", "-k", "Return")
+        wait_for_line("mfruit.store: updates: installed 1 exit 1")
+        assert installed() == "2.0"
+        wait_for_line("mfruit.store: updates: SoftwareUpdates::UpToDate")
+        # Settings says so too, from the same note.
+        assert note.exists()
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "store-updates-done.png")
+
+        # Restart is next, and asks first.
+        press(session, "-k", "Tab", "-k", "Return")
+        time.sleep(1)
+        grim(runtime, display, OUT / "store-updates-restart.png")
+        assert len(restarts()) == before
+        press(session, "-k", "Return")
+        assert wait_for(lambda: len(restarts()) > before), text()[-4000:]
+        assert json.loads(restarts()[-1])["method"] == "Reboot"
+
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+    finally:
+        stop(process)
+        log.close()
+        note.unlink(missing_ok=True)
+
+
+def window_pictures(log):
+    """The sizes of the pictures that a program's window showed, one after the
+    other and each once, as (width, height); from a log with WAYLAND_DEBUG."""
+    window = re.search(r"\.get_xdg_surface\(new id xdg_surface#\d+, (wl_surface#\d+)\)", log)
+    assert window, log[-4000:]
+    sizes, shown = {}, []
+    for line in log.splitlines():
+        # In shared memory, after the offset there; or the graphics chip's.
+        made = re.search(r"\.create_buffer\(new id (wl_buffer#\d+), \d+, (\d+), (\d+), ", line) \
+            or re.search(r"\.create_immed\(new id (wl_buffer#\d+), (\d+), (\d+), ", line)
+        if made:
+            sizes[made[1]] = (int(made[2]), int(made[3]))
+        attached = re.search(rf"{window[1]}\.attach\((wl_buffer#\d+), ", line)
+        if attached and shown[-1:] != [sizes[attached[1]]]:
+            shown.append(sizes[attached[1]])
+    return shown
+
+
+@pytest.mark.parametrize("program,ready,size", [("store", "mfruit.store: catalogue:", (1100, 760)),
+                                                ("processing", "mfruit.processing: list:", (1000, 720))])
+def test_apps_that_open_at_their_size(session, status, program, ready, size):
+    """labwc makes an app fill the screen once its window is there. mFruit
+    Store and Processing ask for that themselves, before: their window does
+    not come up small first, with a page that is laid out twice. Restored, it
+    has the size in its Main.qml."""
+    entry, runtime, display = session
+    log_path = OUT / f"{program}-opens.log"
+    with open(log_path, "w") as log:
+        process = as_user(entry, runtime, [f"mfruit-{program}"],
+                          {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "1", "QT_QPA_PLATFORM": "wayland",
+                           "QT_QUICK_BACKEND": "software", "QT_LOGGING_RULES": f"mfruit.{program}.debug=true",
+                           **session_bus_environment(runtime), **status.environment()}, log)
+        try:
+            text = lambda: log_path.read_text(errors="replace")  # noqa: E731
+            assert wait_for(lambda: ready in text() and ".attach(wl_buffer" in text(), 60), \
+                text()[-4000:]
+            time.sleep(2)
+            width, _, _ = grim(runtime, display, OUT / f"{program}-opens.png")
+            shown = window_pictures(text())
+            assert len(shown) == 1, shown
+            assert shown[0][0] == width, shown
+            # labwc's key for the title bar's middle button.
+            press_after_pointer(session, "-M", "logo", "-k", "a", "-m", "logo")
+            assert wait_for(lambda: len(window_pictures(text())) > 1, 10), text()[-4000:]
+            time.sleep(1)
+            grim(runtime, display, OUT / f"{program}-restored.png")
+            assert window_pictures(text()) == [*shown, size]
+            assert process.poll() is None, text()[-4000:]
+        finally:
+            stop(process)
+
+
+# Processing -------------------------------------------------------------------------
+
+def test_processing_files():
+    files = files_of("mfruitos-processing")
+    for path in ("/usr/bin/mfruit-processing", "/usr/share/applications/org.mfruitos.Processing.desktop",
+                 "/usr/share/icons/hicolor/scalable/apps/org.mfruitos.Processing.svg",
+                 "/usr/share/man/man1/mfruit-processing.1.gz"):
+        assert path in files, path
+    assert Path("/usr/bin/mfruit-processing").read_bytes()[:4] == b"\x7fELF"
+    version = run("dpkg-query", "-W", "-f", "${Version}", "mfruitos-processing").stdout.strip()
+    assert run("mfruit-processing", "--version").stdout.strip() == f"mfruit-processing {version}"
+
+
+def processing_pids():
+    return run("pgrep", "-u", PERSON, "-x", "mfruit-processi", check=False).stdout.split()
+
+
+def test_ctrl_shift_escape_opens_processing(session, shell):
+    """From anywhere, through mfruitos-core. Pressed again, the window that is
+    open comes forward."""
+    entry, runtime, display = session
+    _, log_path = shell
+    # What labwc does on a real screen: hand the session's variables to D-Bus,
+    # for the apps that mfruitos-core starts. It starts again, to have them.
+    update = as_person(entry, runtime, display, "dbus-update-activation-environment", f"WAYLAND_DISPLAY={display}",
+                       "XDG_CURRENT_DESKTOP=mFruit:wlroots", f"DISPLAY={x_display(entry, labwc_pid(entry))}",
+                       "QT_QPA_PLATFORM=wayland", "QT_QUICK_BACKEND=software")
+    assert update.returncode == 0, update.stderr
+    run("pkill", "-u", PERSON, "-x", "mfruitos-core", check=False)
+    mark = len(log_path.read_text(errors="replace"))
+    keys = ("-M", "ctrl", "-M", "shift", "-k", "Escape", "-m", "shift", "-m", "ctrl")
+    active = r"dock: .*org\.mfruitos\.Processing\.desktop \[running 1 window\(s\) active"
+    try:
+        press(session, *keys)
+        assert wait_for(lambda: re.search(active, since(log_path, mark)), 30), since(log_path, mark)[-4000:]
+        assert core_running(session) == ["org.mfruitos.Processing.desktop"]
+        [pid] = processing_pids()
+        time.sleep(2)
+        grim(runtime, display, OUT / "processing.png")
+        press(session, *keys)
+        time.sleep(3)
+        assert processing_pids() == [pid]
+        assert "2 window(s)" not in since(log_path, mark), since(log_path, mark)[-4000:]
+    finally:
+        run("pkill", "-u", PERSON, "-x", "mfruit-processi", check=False)
+    assert wait_for(lambda: core_running(session) == [], 10)
+
+
+def computer_with_units(folder, units):
+    """A /proc for Processing where the processes in units ({pid: control
+    group}) have a systemd unit, as every app has on a Raspberry Pi: this
+    container has no systemd. The rest is real, links to the files there."""
+    shutil.rmtree(folder, ignore_errors=True)
+    (folder / "proc").mkdir(parents=True)
+    (folder / "sys").symlink_to("/sys")
+    for name in ("stat", "meminfo", "net", "uptime"):
+        (folder / "proc" / name).symlink_to(f"/proc/{name}")
+    for pid, group in units.items():
+        place = folder / "proc" / str(pid)
+        place.mkdir()
+        for name in ("stat", "statm", "cmdline", "smaps_rollup"):
+            (place / name).symlink_to(f"/proc/{pid}/{name}")
+        (place / "cgroup").write_text(f"0::{group}\n")
+    return folder
+
+
+def test_processing_lists_an_app_and_quits_it(session, shell):
+    """The file manager, started by mfruitos-core: Processing names it, finds
+    its window among labwc's, and Quit closes that, all with the keyboard.
+    The process ends, and its line and its details with it."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    log_path = OUT / "processing.log"
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line, seconds=20):
+        assert wait_for(lambda: f"mfruit.processing: {line}\n" in text(), seconds), (line, text()[-4000:])
+
+    mark = len(shell_log.read_text(errors="replace"))
+    [pid] = core(session, "call", "org.mfruitos.Core1.Apps", "Launch", "s", "pcmanfm.desktop")
+    slices = f"/user.slice/user-{entry.pw_uid}.slice/user@{entry.pw_uid}.service"
+    root = computer_with_units(Path("/tmp/processing-root"), {
+        pid: f"{slices}/app.slice/app-mfruit-pcmanfm-1f.scope",
+        shell_pid(entry): f"{slices}/session.slice/mfruit-shell.service"})
+    with open(log_path, "w") as log:
+        process = None
+        try:
+            assert wait_for(lambda: re.search(r"dock: .*pcmanfm\.desktop \[running 1 window\(s\)",
+                                              since(shell_log, mark)), 30), since(shell_log, mark)[-4000:]
+            process = as_user(entry, runtime, ["mfruit-processing"],
+                              {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland",
+                               "QT_QUICK_BACKEND": "software", "MFRUIT_PROCESSING_ROOT": str(root),
+                               "QT_LOGGING_RULES": "mfruit.processing.debug=true",
+                               **session_bus_environment(runtime)}, log)
+            wait_for_line("windows: listed by the compositor")
+            # The shell is no app: it is in Everything.
+            wait_for_line("list: PCMan File Manager")
+            time.sleep(3)
+            grim(runtime, display, OUT / "processing-list.png")
+            press(session, "-k", "Down", "-k", "Return")
+            wait_for_line("details: PCMan File Manager with 1 windows")
+            time.sleep(1)
+            width, height, rows = grim(runtime, display, OUT / "processing-details.png")
+            # Its icon, and not the plain grey tile that is there without one.
+            assert count(rows, GRAY, 8, width // 4, width // 2, height // 3, height * 2 // 3) < 500
+            # The keyboard is on Quit.
+            press(session, "-k", "Return")
+            wait_for_line("quit pcmanfm.desktop with 1 windows")
+            wait_for_line("ended: PCMan File Manager")
+            wait_for_line("list: nothing")
+            assert not Path(f"/proc/{pid}").exists()
+            assert wait_for(lambda: not re.search(r"pcmanfm\.desktop \[running",
+                                                  since(shell_log, mark).rsplit("dock: ", 1)[-1]), 10)
+            time.sleep(1)
+            grim(runtime, display, OUT / "processing-quit.png")
+            assert process.poll() is None and not QML_ERROR.search(text()), text()[-4000:]
+        finally:
+            if process:
+                stop(process)
+            run("pkill", "-u", PERSON, "-x", "pcmanfm", check=False)
+            shutil.rmtree(root, ignore_errors=True)
+    assert wait_for(lambda: core_running(session) == [], 10)
 
 
 def test_shell_comes_back_with_the_screen(session, shell, app):

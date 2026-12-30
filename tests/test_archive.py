@@ -283,6 +283,12 @@ class Apt:
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def send_head(self):
+        """Always send the file. HTTP counts whole seconds: a file replaced
+        within the same second would be "not modified"."""
+        del self.headers["If-Modified-Since"]
+        return super().send_head()
+
     def log_message(self, format, *args):
         pass
 
@@ -635,6 +641,25 @@ def test_the_test_key_is_trusted_only_while_the_keyring_holds_it(tmp_path):
     assert accepted["package"] == packaged.exists()
     if packaged.exists():
         assert packaged.read_bytes() == old.read_bytes()
+
+
+def test_an_archive_replaced_within_the_same_second_is_read_again(tmp_path):
+    """The tests publish twice within a second. APT must then check the new
+    archive, not the one it already has."""
+    site = shutil.copytree(TEST_KEY / "archive", tmp_path / "site")
+    release = site / "dists/trixie/InRelease"
+    keyring = write_keyring(tmp_path / "keyring.pgp", TEST_KEY / "mfruitos-archive-test.asc")
+    apt = Apt(tmp_path, site, keyring, suites="trixie", types="deb")
+    try:
+        assert apt.accepts_the_archive()
+        when = release.stat().st_mtime
+        signed = release.read_text()
+        release.write_text(signed.replace("\nDate: Mon,", "\nDate: Tue,"))
+        assert release.read_text() != signed
+        os.utime(release, (when, when))
+        assert not apt.accepts_the_archive()
+    finally:
+        apt.close()
 
 
 @needs_reprepro

@@ -134,6 +134,28 @@ private Q_SLOTS:
         QVERIFY(!m_kit->calls().contains(u"Cancel"_s));
     }
 
+    // Updating everything is finished too.
+    void closedWhileItUpdatesAllItFinishesFirst()
+    {
+        m_kit->setInstalled(u"thonny"_s, u"4.0"_s);
+        m_kit->setInstalled(u"bash"_s, u"5.1"_s);
+        m_kit->addPackage(u"bash"_s, u"5.2"_s);
+        m_kit->hold(u"UpdatePackages"_s);
+        const auto store = start({});
+        press(*store, "nav-updates");
+        QTRY_VERIFY_WITH_TIMEOUT(m_kit->calls().contains(u"simulate UpdatePackages bash thonny"_s), 15000);
+        QTRY_VERIFY_WITH_TIMEOUT((ask(*store, "press updateAll"), m_kit->holding()), 15000);
+        store->write("close\n");
+        QTRY_COMPARE(look(*store), u"window: hidden mFruit Store"_s);
+        QTest::qWait(300);
+        QCOMPARE(store->state(), QProcess::Running);
+        m_kit->finish();
+        QTRY_COMPARE_WITH_TIMEOUT(store->state(), QProcess::NotRunning, 5000);
+        QCOMPARE(m_kit->installed(u"thonny"_s), u"4.1.7-1"_s);
+        QCOMPARE(m_kit->installed(u"bash"_s), u"5.2"_s);
+        QVERIFY(!m_kit->calls().contains(u"Cancel"_s));
+    }
+
     // So does one that waits for another installation.
     void closedWhileItWaitsItGoesOn()
     {

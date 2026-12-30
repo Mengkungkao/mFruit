@@ -56,8 +56,6 @@ set(settings_sources
     src/appearancesettings.h src/appearancesettings.cpp
     src/timezones.h src/timezones.cpp
     src/clockstate.h src/clockstate.cpp
-    src/updatelogic.h src/updatelogic.cpp
-    src/softwareupdates.h src/softwareupdates.cpp
     src/computerlogic.h src/computerlogic.cpp
     src/computerinfo.h src/computerinfo.cpp
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
@@ -69,6 +67,8 @@ set(settings_sources
     "${common_dir}/onewindow.h" "${common_dir}/onewindow.cpp"
     "${common_dir}/packagelogic.h" "${common_dir}/packagelogic.cpp"
     "${common_dir}/packagekit.h" "${common_dir}/packagekit.cpp"
+    "${common_dir}/updatelogic.h" "${common_dir}/updatelogic.cpp"
+    "${common_dir}/softwareupdates.h" "${common_dir}/softwareupdates.cpp"
 )
 set(settings_qml
     qml/Main.qml
@@ -147,6 +147,8 @@ qt_add_qml_module(mfruitsettings
         ${MFRUITOS_QML_IMPORT_PATH}
 )
 target_include_directories(mfruitsettings PUBLIC src "${common_dir}")
+# What the shared sources log to.
+target_compile_definitions(mfruitsettings PRIVATE MFRUIT_LOG_CATEGORY="mfruit.settings")
 target_compile_options(mfruitsettings PRIVATE -Wall -Wextra)
 target_compile_definitions(mfruitsettings PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING)
 target_link_libraries(mfruitsettings PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick

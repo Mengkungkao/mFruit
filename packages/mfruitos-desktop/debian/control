@@ -21,6 +21,7 @@ Depends: bluez,
          mfruitos-gpio (>= 0.1),
          mfruitos-greeter (>= 0.6),
          mfruitos-hardware (>= 0.1),
+         mfruitos-processing (>= 0.1),
          mfruitos-session (>= 0.11),
          mfruitos-settings (>= 0.14),
          mfruitos-shell (>= 0.22),
@@ -42,10 +43,10 @@ Description: mFruit OS desktop and its everyday apps
  Installs the whole mFruit OS desktop: the login screen, the session and the
  shell, with the sound (Bluetooth headphones and speakers included), battery
  and settings services the status bar and Control Centre read, Settings with
- the mFruit OS core and system services behind it, Raspberry Pi's on-screen
- keyboard (squeekboard), GPIO & Sensors for the 40-pin header, and the apps
- people expect on a Raspberry Pi desktop: the Chromium web browser and the
- PCManFM file manager.
+ the mFruit OS core and system services behind it, Processing, which shows
+ what is running, Raspberry Pi's on-screen keyboard (squeekboard), GPIO &
+ Sensors for the 40-pin header, and the apps people expect on a Raspberry Pi
+ desktop: the Chromium web browser and the PCManFM file manager.
  .
  It turns Wi-Fi power saving off in NetworkManager, because with it on,
  access points can drop a Raspberry Pi every few minutes. A connection's own

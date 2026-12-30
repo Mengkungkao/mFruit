@@ -4,9 +4,9 @@
 # 6.8, as Debian Trixie ships it, and the MFruit QML module (mfruitos-theme)
 # at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-store VERSION 0.5 LANGUAGES CXX)
+project(mfruitos-store VERSION 0.6 LANGUAGES CXX)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Network Qml Quick)
 find_package(PkgConfig REQUIRED)
 # The catalogue of Debian's archives.
 pkg_check_modules(APPSTREAM REQUIRED IMPORTED_TARGET appstream>=1.0)
@@ -35,13 +35,17 @@ set(store_sources
     src/logging.h src/logging.cpp
     src/appcatalogue.h src/appcatalogue.cpp
     src/applist.h src/applist.cpp
+    src/discover.h src/discover.cpp
+    src/fileicons.h src/fileicons.cpp
     src/installedpackages.h src/installedpackages.cpp
     src/storelogic.h src/storelogic.cpp
     src/software.h
     src/softwarepackage.h src/softwarepackage.cpp
     src/piapps.h src/piapps.cpp
     src/piappssoftware.h src/piappssoftware.cpp
+    src/pictures.h src/pictures.cpp
     src/store.h src/store.cpp
+    src/wheel.h src/wheel.cpp
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
     "${common_dir}/searchtext.h" "${common_dir}/searchtext.cpp"
@@ -50,13 +54,27 @@ set(store_sources
     "${common_dir}/onewindow.h" "${common_dir}/onewindow.cpp"
     "${common_dir}/packagelogic.h" "${common_dir}/packagelogic.cpp"
     "${common_dir}/packagekit.h" "${common_dir}/packagekit.cpp"
+    "${common_dir}/updatelogic.h" "${common_dir}/updatelogic.cpp"
+    "${common_dir}/softwareupdates.h" "${common_dir}/softwareupdates.cpp"
 )
 set(store_qml
     qml/Main.qml
     qml/StoreView.qml
     qml/ListPage.qml
+    qml/CategoriesPage.qml
+    qml/DiscoverPage.qml
+    qml/DiscoverCard.qml
+    qml/DiscoverSection.qml
+    qml/NavButton.qml
+    qml/Navigation.qml
+    qml/UpdatesHeader.qml
+    qml/UpdatesFooter.qml
     qml/AppPage.qml
+    qml/Facts.qml
+    qml/Screenshots.qml
+    qml/AppCell.qml
     qml/AppRow.qml
+    qml/RowButton.qml
     qml/PillButton.qml
     "${common_dir}/qml/BackSwipe.qml"
     "${common_dir}/qml/InfoRow.qml"
@@ -77,6 +95,8 @@ qt_add_qml_module(mfruitstore
     VERSION 1.0
     SOURCES ${store_sources}
     QML_FILES ${store_qml}
+    # For the title of its first page.
+    RESOURCES org.mfruitos.Store.svg
     # AppList is a QAbstractListModel, which QtQml.Models describes.
     DEPENDENCIES
         QtQml.Models
@@ -86,8 +106,12 @@ qt_add_qml_module(mfruitstore
 )
 target_include_directories(mfruitstore PUBLIC src "${common_dir}")
 target_compile_options(mfruitstore PRIVATE -Wall -Wextra)
-target_compile_definitions(mfruitstore PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING)
-target_link_libraries(mfruitstore PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick
+target_compile_definitions(mfruitstore PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING
+    # What the shared sources log to.
+    MFRUIT_LOG_CATEGORY="mfruit.store"
+    # Where discover.json is.
+    MFRUIT_STORE_DATA_DIR="${CMAKE_INSTALL_FULL_DATADIR}/mfruit-store")
+target_link_libraries(mfruitstore PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick
     PRIVATE PkgConfig::APPSTREAM PkgConfig::GIO)
 
 qt_add_executable(mfruit-store src/main.cpp)
@@ -130,6 +154,7 @@ install(FILES pi-apps/hidden DESTINATION "${CMAKE_INSTALL_DATADIR}/mfruitos-stor
 install(TARGETS mfruit-store RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(FILES org.mfruitos.Store.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
 install(FILES org.mfruitos.Store.svg DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")
+install(FILES discover.json DESTINATION "${CMAKE_INSTALL_DATADIR}/mfruit-store")
 install(FILES mfruit-store.1 DESTINATION "${CMAKE_INSTALL_MANDIR}/man1")
 
 option(BUILD_TESTING "Build the tests" ON)
@@ -143,11 +168,12 @@ if(BUILD_TESTING)
         tests/testbus.h tests/testbus.cpp
         tests/mockpackages.h tests/mockpackages.cpp
         tests/testpiapps.h tests/testpiapps.cpp
+        tests/testpictures.h tests/testpictures.cpp
         "${common_dir}/tests/mocktransactions.h" "${common_dir}/tests/mocktransactions.cpp")
     target_include_directories(storetests PUBLIC tests "${common_dir}/tests")
     target_compile_options(storetests PRIVATE -Wall -Wextra)
     target_compile_definitions(storetests PRIVATE SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
-    target_link_libraries(storetests PUBLIC mfruitstore Qt6::DBus Qt6::Gui)
+    target_link_libraries(storetests PUBLIC mfruitstore Qt6::DBus Qt6::Gui PRIVATE PkgConfig::GIO)
 
     # Reading the catalogue, and what dpkg says is installed.
     qt_add_executable(tst_catalogue tests/tst_catalogue.cpp)
@@ -158,6 +184,20 @@ if(BUILD_TESTING)
     target_link_libraries(tst_applist PRIVATE storetests Qt6::Test)
     add_test(NAME applist COMMAND tst_applist)
     set_tests_properties(applist PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    # What Discover shows of it.
+    qt_add_executable(tst_discover tests/tst_discover.cpp)
+    target_compile_definitions(tst_discover PRIVATE SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(tst_discover PRIVATE storetests Qt6::Test)
+    add_test(NAME discover COMMAND tst_discover)
+    # The icons for the lists.
+    qt_add_executable(tst_icons tests/tst_icons.cpp)
+    target_link_libraries(tst_icons PRIVATE storetests Qt6::Test)
+    add_test(NAME icons COMMAND tst_icons)
+    set_tests_properties(icons PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    # An app's pictures, with a small web server of its own.
+    qt_add_executable(tst_pictures tests/tst_pictures.cpp)
+    target_link_libraries(tst_pictures PRIVATE storetests Qt6::Network Qt6::Test)
+    add_test(NAME pictures COMMAND tst_pictures)
     # Installing, updating and removing a package; skipped without dbus-daemon.
     qt_add_executable(tst_softwarepackage tests/tst_softwarepackage.cpp)
     target_link_libraries(tst_softwarepackage PRIVATE storetests Qt6::Test)
@@ -204,7 +244,7 @@ if(BUILD_TESTING AND MFRUITOS_QML_IMPORT_PATH)
     # The window driven with the keyboard and the mouse, off screen (Qt Quick
     # Test): tests/qml/tst_*.qml.
     find_package(Qt6 6.8 REQUIRED COMPONENTS QuickTest)
-    qt_add_executable(tst_qml tests/tst_qml.cpp tests/mockcore.h)
+    qt_add_executable(tst_qml tests/tst_qml.cpp tests/mockcore.h tests/mocksystem.h)
     add_dependencies(tst_qml test-schemas)
     target_link_libraries(tst_qml PRIVATE storetests mfruitstore mfruitstoreplugin Qt6::DBus Qt6::Qml Qt6::QuickTest)
     target_compile_definitions(tst_qml PRIVATE

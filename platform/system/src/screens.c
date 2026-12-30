@@ -10,7 +10,12 @@
  * A port that cmdline.txt forces on has a picture as the computer starts, for
  * a monitor that sleeps until it gets one. But it counts as a screen with
  * nothing plugged in, and the kernel says nothing when its screen goes. So it
- * is forced on until a screen has answered, and then follows its plug. */
+ * is forced on until a screen has answered, and then follows its plug.
+ *
+ * The compositor may also look a moment before the kernel has the screen's
+ * resolutions. It then has a screen without any, which it cannot turn on, and
+ * does not look again. So when a screen is there and nothing draws on any,
+ * that one is set up again too. */
 
 #include "screens.h"
 
@@ -31,6 +36,9 @@ static const double waits[] = { 2, 2, 4, 8, 16, 30, 30, 30, 30, 30 };
 #define GONE 1.0
 /* How often a screen is set up again before it is left. */
 #define ENOUGH 3
+/* How long the desktop has to take a screen: the shell tries after two
+ * seconds itself. */
+#define UNUSED_WAIT 5.0
 
 typedef struct
 {
@@ -133,6 +141,52 @@ set_up_again (const ScreensKernel *kernel, const char *port)
   return ok;
 }
 
+/* The screens that are there while nothing draws on any. */
+static size_t
+unused (const ScreensKernel *kernel, ScreensPort ports[SCREENS_PORTS])
+{
+  ScreensPort found[SCREENS_PORTS];
+  size_t n_found = kernel->list (kernel->data, found);
+  size_t n = 0;
+  for (size_t i = 0; i < n_found; i++)
+    {
+      if (found[i].used)
+        return 0;
+      if (found[i].connected && found[i].answered)
+        ports[n++] = found[i];
+    }
+  return n;
+}
+
+static bool
+set_up_the_unused (const ScreensKernel *kernel)
+{
+  ScreensPort ports[SCREENS_PORTS];
+  for (int times = 0; unused (kernel, ports) > 0; times++)
+    {
+      if (kernel->gave_up (kernel->data))
+        return true;
+      if (times == ENOUGH)
+        {
+          fprintf (stderr, "%s: still not in use: left as it is\n", ports[0].name);
+          kernel->give_up (kernel->data, true);
+          return true;
+        }
+      kernel->wait (kernel->data, UNUSED_WAIT);
+      size_t n = unused (kernel, ports);
+      for (size_t i = 0; i < n; i++)
+        {
+          fprintf (stderr, "%s: a screen is there and none is in use: setting it up again\n", ports[i].name);
+          if (!set_up_again (kernel, ports[i].name))
+            return false;
+        }
+    }
+  /* In use, or gone: the next one is tried again. */
+  if (kernel->gave_up (kernel->data))
+    kernel->give_up (kernel->data, false);
+  return true;
+}
+
 bool
 screens_run (const ScreensKernel *kernel)
 {
@@ -175,7 +229,7 @@ screens_run (const ScreensKernel *kernel)
         return false;
       n = waiting (kernel, done, ports);
     }
-  return true;
+  return set_up_the_unused (kernel);
 }
 
 /* The path of a port's file. */
@@ -210,6 +264,7 @@ screens_list (const char *folder, ScreensPort ports[SCREENS_PORTS])
     {
       char path[512];
       char status[16] = "";
+      char enabled[16] = "";
       char edid;
       if (strncmp (entry->d_name, "card", 4) != 0 || strstr (entry->d_name, "-HDMI-A-") == NULL
           || strlen (entry->d_name) >= SCREENS_NAME)
@@ -220,6 +275,10 @@ screens_list (const char *folder, ScreensPort ports[SCREENS_PORTS])
       ScreensPort *port = &ports[n++];
       strcpy (port->name, entry->d_name);
       port->connected = strcmp (status, "connected\n") == 0;
+      /* One that does not say so is not touched. */
+      port->used = port->connected
+                   && (!path_of (path, sizeof path, folder, entry->d_name, "enabled")
+                       || begin (path, enabled, sizeof enabled - 1) <= 0 || strcmp (enabled, "disabled\n") != 0);
       /* One that cannot be read is not one that says nothing. */
       port->answered = port->connected
                        && (!path_of (path, sizeof path, folder, entry->d_name, "edid") || begin (path, &edid, 1) != 0);

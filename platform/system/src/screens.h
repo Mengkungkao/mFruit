@@ -17,6 +17,8 @@ typedef struct
   /* The kernel counts a screen on it, and that has given its details. */
   bool connected;
   bool answered;
+  /* Something draws on it: the desktop, the login screen or the console. */
+  bool used;
 } ScreensPort;
 
 /* What this asks of the kernel and the clock; the tests have their own. */
@@ -34,6 +36,10 @@ typedef struct
   void (*wait) (void *data, double seconds);
   /* Between these two, nothing ends the program. */
   void (*hold) (void *data, bool on);
+  /* That setting up a screen that nobody uses was no use, for the next time
+   * that udev starts this. */
+  bool (*gave_up) (void *data);
+  void (*give_up) (void *data, bool on);
   void *data;
 } ScreensKernel;
 

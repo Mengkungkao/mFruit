@@ -22,6 +22,8 @@ typedef struct
   const char *cmdline;
   /* There once the ports have been let go of. */
   const char *let_go;
+  /* There while setting up a screen that nobody uses was no use. */
+  const char *gave_up;
   /* The tests do not wait as long. */
   double pace;
 } Files;
@@ -40,13 +42,34 @@ forced (void *data, const char *port)
 }
 
 static void
-let_go (void *data)
+make (const char *path)
 {
-  const char *path = ((const Files *) data)->let_go;
   int fd = open (path, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
   /* It does it again next time, then. */
   if (fd < 0 || close (fd) != 0)
     fprintf (stderr, "cannot make %s: %s\n", path, strerror (errno));
+}
+
+static void
+let_go (void *data)
+{
+  make (((const Files *) data)->let_go);
+}
+
+static bool
+gave_up (void *data)
+{
+  return access (((const Files *) data)->gave_up, F_OK) == 0;
+}
+
+static void
+give_up (void *data, bool on)
+{
+  const char *path = ((const Files *) data)->gave_up;
+  if (on)
+    make (path);
+  else if (unlink (path) != 0 && errno != ENOENT)
+    fprintf (stderr, "cannot remove %s: %s\n", path, strerror (errno));
 }
 
 static bool
@@ -102,6 +125,7 @@ main (int argc, char **argv)
   Files files = { .folder = from_environment ("MFRUITOS_SCREENS_DRM", "/sys/class/drm"),
                   .cmdline = from_environment ("MFRUITOS_SCREENS_CMDLINE", "/proc/cmdline"),
                   .let_go = from_environment ("MFRUITOS_SCREENS_LET_GO", "/run/mfruitos-screens/let-go"),
+                  .gave_up = from_environment ("MFRUITOS_SCREENS_GAVE_UP", "/run/mfruitos-screens/gave-up"),
                   .pace = 1 };
   for (int i = 1; i < argc; i++)
     {
@@ -116,6 +140,6 @@ main (int argc, char **argv)
           return 2;
         }
     }
-  const ScreensKernel kernel = { list, forced, let_go, tell, wait_for, hold, &files };
+  const ScreensKernel kernel = { list, forced, let_go, tell, wait_for, hold, gave_up, give_up, &files };
   return screens_run (&kernel) ? 0 : 1;
 }

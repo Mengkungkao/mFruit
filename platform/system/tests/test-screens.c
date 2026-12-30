@@ -11,10 +11,12 @@ typedef struct
   bool plugged;     /* The hot-plug line is high. */
   double answers;   /* When the monitor gives its details, in seconds; -1 never. */
   const char *force; /* From cmdline.txt: "on", or NULL. */
+  int missed;       /* So often the compositor does not take it when it comes. */
   /* The kernel's side. */
   const char *forced;
   bool connected;
   bool details;
+  bool used;
   int asked;
 } Port;
 
@@ -25,6 +27,7 @@ typedef struct
   double now;
   bool refuses;     /* Writing fails. */
   bool let_go;      /* cmdline.txt's word counts no more. */
+  bool gave_up;
   bool held;
   GString *events;  /* What the compositor hears: "gone HDMI-A-1 at 2.0". */
 } Kernel;
@@ -42,6 +45,7 @@ probe (Kernel *kernel, Port *port)
     }
   if (was != port->connected)
     {
+      port->used = port->connected && port->missed-- <= 0;
       g_string_append_printf (kernel->events, "%s%s %s at %.0f", kernel->events->len > 0 ? ", " : "",
                               port->connected ? "back" : "gone", port->name, kernel->now);
     }
@@ -56,6 +60,7 @@ list (void *data, ScreensPort ports[SCREENS_PORTS])
       g_strlcpy (ports[i].name, kernel->ports[i].name, SCREENS_NAME);
       ports[i].connected = kernel->ports[i].connected;
       ports[i].answered = kernel->ports[i].connected && kernel->ports[i].details;
+      ports[i].used = kernel->ports[i].used;
     }
   return (size_t) kernel->n;
 }
@@ -79,6 +84,18 @@ static void
 let_go (void *data)
 {
   ((Kernel *) data)->let_go = true;
+}
+
+static bool
+gave_up (void *data)
+{
+  return ((Kernel *) data)->gave_up;
+}
+
+static void
+give_up (void *data, bool on)
+{
+  ((Kernel *) data)->gave_up = on;
 }
 
 static bool
@@ -129,6 +146,7 @@ kernel_new (Port first, Port second)
       port->forced = port->force;
       port->connected = port->forced != NULL || port->plugged;
       port->details = port->plugged && port->answers == 0;
+      port->used = port->connected && port->missed-- <= 0;
     }
   return kernel;
 }
@@ -136,7 +154,7 @@ kernel_new (Port first, Port second)
 static bool
 run (Kernel *kernel)
 {
-  const ScreensKernel side = { list, forced, let_go, tell, wait_for, hold, kernel };
+  const ScreensKernel side = { list, forced, let_go, tell, wait_for, hold, gave_up, give_up, kernel };
   bool ok = screens_run (&side);
   g_assert_false (kernel->held);
   return ok;
@@ -284,7 +302,7 @@ static void
 test_leaves_a_screen_that_came_right (void)
 {
   Kernel *kernel = kernel_new ((Port) { .name = "card1-HDMI-A-1", .plugged = true, .answers = 1.6 }, NONE);
-  const ScreensKernel side = { list, forced, let_go, tell, wait_for, hold, kernel };
+  const ScreensKernel side = { list, forced, let_go, tell, wait_for, hold, gave_up, give_up, kernel };
   /* The first wait is over, and there is nothing silent any more. */
   kernel->ports[0].details = true;
   g_assert_true (screens_run (&side));
@@ -322,7 +340,7 @@ static void
 test_set_up_three_times_at_most (void)
 {
   moody = kernel_new ((Port) { .name = "card1-HDMI-A-1", .plugged = true, .answers = 1 }, NONE);
-  const ScreensKernel side = { list, forced, let_go, tell_moody, wait_for, hold, moody };
+  const ScreensKernel side = { list, forced, let_go, tell_moody, wait_for, hold, gave_up, give_up, moody };
   g_assert_true (screens_run (&side));
   int gone = 0;
   for (const char *at = moody->events->str; (at = strstr (at, "gone")) != NULL; at++)
@@ -330,6 +348,53 @@ test_set_up_three_times_at_most (void)
   g_assert_cmpint (gone, ==, 3);
   g_assert_true (moody->ports[0].connected);
   finish (moody);
+}
+
+/* Plugged in, and the compositor looked before the kernel had its resolutions:
+ * nothing is on. Seen on the owner's Pi on 2026-12-30. */
+static void
+test_a_screen_that_nobody_uses (void)
+{
+  Kernel *kernel = kernel_new ((Port) { .name = "card1-HDMI-A-1", .plugged = true, .missed = 1 },
+                               (Port) { .name = "card1-HDMI-A-2" });
+  g_assert_true (run (kernel));
+  g_assert_cmpstr (kernel->events->str, ==, "gone card1-HDMI-A-1 at 5, back card1-HDMI-A-1 at 6");
+  g_assert_true (kernel->ports[0].used);
+  g_assert_false (kernel->gave_up);
+  finish (kernel);
+}
+
+/* Someone turned it off in Settings and has the other. */
+static void
+test_one_of_two_is_enough (void)
+{
+  Kernel *kernel = kernel_new ((Port) { .name = "card1-HDMI-A-1", .plugged = true, .missed = 1 },
+                               (Port) { .name = "card1-HDMI-A-2", .plugged = true });
+  g_assert_true (run (kernel));
+  g_assert_cmpstr (kernel->events->str, ==, "");
+  g_assert_cmpfloat (kernel->now, ==, 0);
+  finish (kernel);
+}
+
+/* Nothing wants it: three times, and udev, which hears of each, does not
+ * start it all over. */
+static void
+test_gives_up_a_screen_that_nobody_uses (void)
+{
+  Kernel *kernel = kernel_new ((Port) { .name = "card1-HDMI-A-1", .plugged = true, .missed = 100 }, NONE);
+  g_assert_true (run (kernel));
+  g_assert_cmpstr (kernel->events->str, ==,
+                   "gone card1-HDMI-A-1 at 5, back card1-HDMI-A-1 at 6, gone card1-HDMI-A-1 at 11, "
+                   "back card1-HDMI-A-1 at 12, gone card1-HDMI-A-1 at 17, back card1-HDMI-A-1 at 18");
+  g_assert_true (kernel->gave_up && kernel->ports[0].connected);
+  double then = kernel->now;
+  g_assert_true (run (kernel));
+  g_assert_cmpfloat (kernel->now, ==, then);
+  /* Pulled out, it counts from the start again. */
+  kernel->ports[0].plugged = kernel->ports[0].connected = kernel->ports[0].details = false;
+  g_assert_true (run (kernel));
+  g_assert_false (kernel->gave_up);
+  finish (kernel);
 }
 
 static void
@@ -360,6 +425,10 @@ test_files (void)
       write_file (status, made[i].status);
       write_file (edid, made[i].edid);
     }
+  g_autofree char *off = g_build_filename (folder, "card2-HDMI-A-3", "enabled", NULL);
+  write_file (off, "disabled\n");
+  g_autofree char *on = g_build_filename (folder, "card10-HDMI-A-4", "enabled", NULL);
+  write_file (on, "enabled\n");
   g_autofree char *version = g_build_filename (folder, "version", NULL);
   write_file (version, "drm 1.1.0 20060810\n");
 
@@ -371,9 +440,9 @@ test_files (void)
   for (size_t i = 0; i < G_N_ELEMENTS (names); i++)
     for (size_t j = 0; j < n; j++)
       if (strcmp (ports[j].name, names[i]) == 0)
-        g_string_append_printf (found, "%zu:%s%s ", i + 1, ports[j].connected ? "connected" : "",
-                                ports[j].answered ? ",answered" : "");
-  g_assert_cmpstr (found->str, ==, "1:connected 2: 3:connected,answered 4:connected ");
+        g_string_append_printf (found, "%zu:%s%s%s ", i + 1, ports[j].connected ? "connected" : "",
+                                ports[j].answered ? ",answered" : "", ports[j].used ? ",used" : "");
+  g_assert_cmpstr (found->str, ==, "1:connected,used 2: 3:connected,answered 4:connected,used ");
 
   g_assert_true (screens_tell (folder, "card1-HDMI-A-1", "detect"));
   g_autofree char *status = g_build_filename (folder, "card1-HDMI-A-1", "status", NULL);
@@ -437,6 +506,9 @@ main (int argc, char **argv)
   g_test_add_func ("/screens/came-right", test_leaves_a_screen_that_came_right);
   g_test_add_func ("/screens/only-the-silent-one", test_only_the_silent_one);
   g_test_add_func ("/screens/three-times", test_set_up_three_times_at_most);
+  g_test_add_func ("/screens/nobody-uses-it", test_a_screen_that_nobody_uses);
+  g_test_add_func ("/screens/one-of-two", test_one_of_two_is_enough);
+  g_test_add_func ("/screens/gives-up", test_gives_up_a_screen_that_nobody_uses);
   g_test_add_func ("/screens/refused", test_the_kernel_refuses);
   g_test_add_func ("/screens/files", test_files);
   g_test_add_func ("/screens/forced", test_forced);

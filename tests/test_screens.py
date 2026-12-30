@@ -39,7 +39,8 @@ def screens(tmp_path):
 def start(program, screens, *options):
     env = dict(os.environ, MFRUITOS_SCREENS_DRM=str(screens),
                MFRUITOS_SCREENS_CMDLINE=str(screens.parent / "cmdline"),
-               MFRUITOS_SCREENS_LET_GO=str(screens.parent / "let-go"))
+               MFRUITOS_SCREENS_LET_GO=str(screens.parent / "let-go"),
+               MFRUITOS_SCREENS_GAVE_UP=str(screens.parent / "gave-up"))
     return subprocess.Popen([str(program), *options], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True)
 
@@ -57,6 +58,26 @@ def test_it_ends_at_once_when_every_screen_is_all_right(program, screens):
     assert process.communicate(timeout=2)[0] == ""
     assert process.returncode == 0
     assert (screens / PORT / "status").read_text() == "connected\n"
+
+
+def test_a_screen_that_nobody_uses_is_set_up_again(program, screens):
+    (screens / PORT / "edid").write_bytes(b"details")
+    (screens / PORT / "enabled").write_text("disabled\n")
+    process = start(program, screens, "--pace=0.02")
+    # The file keeps the word, which is no "connected": the screen has gone.
+    assert process.communicate(timeout=5)[0] == (
+        f"{PORT}: a screen is there and none is in use: setting it up again\n")
+    assert process.returncode == 0
+    assert (screens / PORT / "status").read_text() == "detect"
+    assert not (screens.parent / "gave-up").exists()
+    # Given up before, and not in use still: left alone.
+    (screens / PORT / "status").write_text("connected\n")
+    (screens.parent / "gave-up").touch()
+    assert start(program, screens).communicate(timeout=2)[0] == ""
+    # In use: the next time counts again.
+    (screens / PORT / "enabled").write_text("enabled\n")
+    assert start(program, screens).communicate(timeout=2)[0] == ""
+    assert not (screens.parent / "gave-up").exists()
 
 
 def test_a_port_forced_on_is_let_go_once_a_screen_has_answered(program, screens):

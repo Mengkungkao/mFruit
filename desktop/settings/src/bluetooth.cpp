@@ -583,17 +583,19 @@ void Bluetooth::updateDiscovery()
         m_discoveryOn.clear();
     const QString used = adapter();
     const bool may = !searchDisturbs() || m_searchTime.isActive();
-    const QString wanted = m_active && may && !busy() && adapterOn(used) ? used : QString();
+    // powered() is false from the moment that it is being turned off.
+    const bool on = powered() && adapterOn(used);
+    const QString wanted = m_active && may && !busy() && on ? used : QString();
     const bool start = m_discoveryOn.isEmpty();
     if (wanted == m_discoveryOn || (start && m_discoveryRetry.isActive())) {
         pairWhenReady();
         return;
     }
     m_discoveryAsked = true;
-    const QString on = start ? wanted : m_discoveryOn;
+    const QString path = start ? wanted : m_discoveryOn;
     const int generation = m_generation;
-    call(this, on, adapterInterface, start ? u"StartDiscovery"_s : u"StopDiscovery"_s, {}, defaultTimeout,
-         [this, on, start, generation](const QDBusMessage &reply) {
+    call(this, path, adapterInterface, start ? u"StartDiscovery"_s : u"StopDiscovery"_s, {}, defaultTimeout,
+         [this, path, start, generation](const QDBusMessage &reply) {
              if (generation != m_generation)
                  return;
              m_discoveryAsked = false;
@@ -601,7 +603,7 @@ void Bluetooth::updateDiscovery()
                  // It may have stopped by itself, as when the adapter turns off.
                  m_discoveryOn.clear();
              } else if (!failedReply(reply) || reply.errorName() == u"org.bluez.Error.InProgress"_s) {
-                 m_discoveryOn = on;
+                 m_discoveryOn = path;
              } else {
                  qCDebug(lcSettings).noquote() << "bluetooth: cannot search yet:" << reply.errorMessage();
                  m_discoveryRetry.start();

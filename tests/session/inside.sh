@@ -17,9 +17,15 @@ mkdir -p /tmp/debs
 # PCManFM, PipeWire, UPower, Xwayland.
 for package in mfruitos-theme mfruitos-desktop-theme mfruitos-shell mfruitos-session \
 	mfruitos-greeter mfruitos-desktop mfruitos-core mfruitos-system mfruitos-settings \
-	mfruitos-store mfruitos-hardware; do
+	mfruitos-store mfruitos-processing mfruitos-hardware; do
 	cp /src/build/out/"$package"/*.deb /tmp/debs/
 done
+# With it mFruit Store fetches Pi-Apps from the internet, which is not ours to
+# test here. Its password window is: that is unpacked beside the system.
+for deb in /tmp/debs/mfruitos-store-pi-apps_*.deb; do
+	dpkg-deb -x "$deb" /opt/store-pi-apps
+done
+rm -f /tmp/debs/mfruitos-store-pi-apps*.deb
 chmod -R a+rX /tmp/debs
 
 apt-get update -q
@@ -44,7 +50,7 @@ dbus-uuidgen --ensure
 dpkg-query -W -f '${Package} ${Version}\n' labwc cage greetd qml-qt6 \
 	qml6-module-org-kde-layershell mfruitos-greeter mfruitos-session mfruitos-shell \
 	mfruitos-desktop-theme mfruitos-theme mfruitos-desktop mfruitos-core mfruitos-system \
-	mfruitos-settings mfruitos-store polkitd packagekit appstream \
+	mfruitos-settings mfruitos-store mfruitos-processing polkitd packagekit appstream \
 	raspi-config chromium pcmanfm
 
 cd /src

@@ -3,6 +3,8 @@
 #include "installedpackages.h"
 #include "testcatalogue.h"
 
+#include <QDir>
+#include <QFile>
 #include <QLocale>
 #include <QScopeGuard>
 #include <QSignalSpy>
@@ -49,11 +51,21 @@ private Q_SLOTS:
         QCOMPARE(vlc.iconName, u"vlc"_s);
         QVERIFY2(vlc.iconFile.endsWith(u"/icons/test-main/64x64/vlc_vlc.png"_s), qPrintable(vlc.iconFile));
         QCOMPARE(vlc.keywords, (QStringList{u"Player"_s, u"Audio"_s}));
+        // The main categories, as ours, each once.
+        QCOMPARE(vlc.categories, QStringList{u"media"_s});
+        QCOMPARE(app(apps, u"org.thonny.Thonny.desktop"_s).categories, (QStringList{u"coding"_s, u"education"_s}));
+        // Where its pictures are, and what is on them.
+        QCOMPARE(vlc.media, u"https://example.org/media/test"_s);
+        QCOMPARE(vlc.section, u"main"_s);
+        QCOMPARE(vlc.captions, (QStringList{u"A film"_s, QString()}));
         // Not everything says all of it.
         const StoreApp zither = app(apps, u"org.example.Zither"_s);
         QCOMPARE(zither.desktopId, QString());
         QCOMPARE(zither.developer, QString());
         QCOMPARE(zither.iconFile, QString());
+        QCOMPARE(zither.categories, QStringList());
+        QCOMPARE(zither.media, QString());
+        QCOMPARE(zither.captions, QStringList());
     }
 
     // The plain "C" language, as on a computer where none was chosen, has no
@@ -69,6 +81,79 @@ private Q_SLOTS:
             names << one.name;
         QCOMPARE(names.value(2), u"\u00C9clair Caf\u00E9"_s);
         QCOMPARE(names.last(), u"Zither"_s);
+    }
+
+    // The list that was made is kept, and read again while the catalogue is
+    // the one it was made from.
+    void keepsTheList()
+    {
+        const QList<StoreApp> made = AppCatalogue::read();
+        QVERIFY(!AppCatalogue::wasKept());
+        const QList<StoreApp> kept = AppCatalogue::read();
+        QVERIFY(AppCatalogue::wasKept());
+        QCOMPARE(kept.size(), made.size());
+        for (qsizetype i = 0; i < made.size(); ++i)
+            QVERIFY2(kept.at(i) == made.at(i), qPrintable(made.at(i).id));
+    }
+
+    void makesItAnewForAnotherCatalogue()
+    {
+        AppCatalogue::read();
+        // libappstream's own copy would hide that the file is another.
+        QFile file(TestCatalogue::path() + u"/catalogue/yaml/test.yml"_s);
+        QVERIFY(file.setPermissions(QFile::ReadOwner | QFile::WriteOwner));
+        QVERIFY(file.open(QIODevice::Append));
+        file.write("---\nType: desktop-application\nID: org.example.New\nPackage: new\nName:\n  C: New App\n"
+                   "Summary:\n  C: It came later\n");
+        file.close();
+        QDir(TestCatalogue::path() + u"/cache/appstream"_s).removeRecursively();
+        const QList<StoreApp> apps = AppCatalogue::read();
+        QVERIFY(!AppCatalogue::wasKept());
+        QCOMPARE(app(apps, u"org.example.New"_s).name, u"New App"_s);
+    }
+
+    void makesItAnewForOtherIcons()
+    {
+        AppCatalogue::read();
+        QDir(TestCatalogue::path() + u"/catalogue/icons/test-main"_s).removeRecursively();
+        QCOMPARE(app(AppCatalogue::read(), u"org.videolan.vlc"_s).iconFile, QString());
+        QVERIFY(!AppCatalogue::wasKept());
+    }
+
+    void makesItAnewForAnotherLanguage()
+    {
+        AppCatalogue::read();
+        qputenv("LANGUAGE", "de");
+        const auto restore = qScopeGuard([] { qunsetenv("LANGUAGE"); });
+        AppCatalogue::read();
+        QVERIFY(!AppCatalogue::wasKept());
+    }
+
+    // As a power cut can leave it.
+    void makesItAnewWhenTheFileIsBroken_data()
+    {
+        QTest::addColumn<int>("left");
+        QTest::newRow("empty") << 0;
+        QTest::newRow("half") << 50;
+        QTest::newRow("nearly all") << 99;
+    }
+    void makesItAnewWhenTheFileIsBroken()
+    {
+        QFETCH(int, left);
+        const qsizetype count = AppCatalogue::read().size();
+        QFile file(AppCatalogue::keptFile());
+        QVERIFY(file.size() > 0);
+        QVERIFY(file.resize(file.size() * left / 100));
+        QCOMPARE(AppCatalogue::read().size(), count);
+        QVERIFY(!AppCatalogue::wasKept());
+    }
+
+    // Nothing is not worth keeping: the lists may come any moment.
+    void keepsNoEmptyList()
+    {
+        TestCatalogue::setEmpty(true);
+        QVERIFY(AppCatalogue::read().isEmpty());
+        QVERIFY(!QFile::exists(AppCatalogue::keptFile()));
     }
 
     void withoutIcons()
@@ -120,6 +205,8 @@ private Q_SLOTS:
         QCOMPARE(changed.count(), 1);
         // Not one that was removed, nor words in a description.
         QCOMPARE(installed.versions(), (QHash<QString, QString>{{u"vlc"_s, u"1:3.0.24-1"_s}, {u"zlib"_s, u"2"_s}}));
+        QCOMPARE(installed.size(u"vlc"_s), 372'000'768ull);
+        QCOMPARE(installed.size(u"gone"_s), 0ull);
         // apt in a terminal.
         TestCatalogue::setInstalled({{u"vlc"_s, u"1:3.0.25-1"_s}});
         QTRY_COMPARE(changed.count(), 2);
@@ -132,7 +219,7 @@ private Q_SLOTS:
 
     void withoutDpkg()
     {
-        QVERIFY(InstalledPackages::read(u"/nonexistent/status"_s).isEmpty());
+        QVERIFY(InstalledPackages::read(u"/nonexistent/status"_s).versions.isEmpty());
     }
 };
 

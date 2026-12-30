@@ -1,0 +1,21 @@
+#!/bin/bash
+# What sudo runs for the password: the window, whose answer goes to sudo alone.
+# The same sudo asks again when the password was wrong, and the window says so.
+# Put away (3), it is noted, for bin/sudo and pi-apps, and everything in this
+# terminal ends: many scripts go on after a sudo that failed, and download.
+asked=$MFRUIT_PI_APPS_CANCELLED-$PPID
+[ -e "$asked" ] && export MFRUIT_PI_APPS_AGAIN=1
+touch "$asked"
+# On the desktop itself and not through Xwayland, where it can end up behind.
+[ -n "${WAYLAND_DISPLAY:-}" ] && export QT_QPA_PLATFORM="wayland;xcb"
+"$MFRUIT_PI_APPS_ASKPASS" "$@"
+code=$?
+if [ "$code" -eq 3 ]; then
+	# Another sudo got its password before this one: something was done.
+	for other in "$MFRUIT_PI_APPS_CANCELLED"-*; do
+		[ "$other" = "$asked" ] || touch "$MFRUIT_PI_APPS_CANCELLED.halfway"
+	done
+	touch "$MFRUIT_PI_APPS_CANCELLED"
+	pkill -TERM -s 0
+fi
+exit "$code"

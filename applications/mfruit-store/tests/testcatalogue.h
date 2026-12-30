@@ -17,7 +17,10 @@ void use(const QString &path);
 void setEmpty(bool empty);
 // Whether the archives' icons are there.
 void setIcons(bool there);
-// What is installed from now on, with versions.
+// Whether there are apps for Discover: those of tests/discover.json. Not at
+// first, and mFruit Store then opens with all apps.
+void setDiscover(bool there);
+// What is installed from now on, with versions; each has 372 MB.
 void setInstalled(const QHash<QString, QString> &packages);
 QHash<QString, QString> installed();
 

@@ -29,18 +29,18 @@ void InstalledPackages::refresh()
     m_reading = true;
     const QString file = folder + u"/status"_s;
     QThreadPool::globalInstance()->start([self = QPointer(this), file] {
-        const QHash<QString, QString> versions = read(file);
+        const Packages packages = read(file);
         QMetaObject::invokeMethod(
             qApp,
-            [self, versions] {
+            [self, packages] {
                 if (!self)
                     return;
                 self->m_reading = false;
-                const bool different = !self->m_ready || versions != self->m_versions;
+                const bool different = !self->m_ready || packages.versions != self->versions();
                 self->m_ready = true;
-                self->m_versions = versions;
+                self->m_packages = packages;
                 if (different) {
-                    qCDebug(lcStore) << "installed:" << versions.size() << "packages";
+                    qCDebug(lcStore) << "installed:" << packages.versions.size() << "packages";
                     Q_EMIT self->changed();
                 }
                 if (std::exchange(self->m_again, false))
@@ -50,22 +50,26 @@ void InstalledPackages::refresh()
     });
 }
 
-QHash<QString, QString> InstalledPackages::read(const QString &path)
+InstalledPackages::Packages InstalledPackages::read(const QString &path)
 {
-    QHash<QString, QString> versions;
+    Packages packages;
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
         qCWarning(lcStore) << "installed: cannot read" << path << file.errorString();
-        return versions;
+        return packages;
     }
     QByteArray name;
     QByteArray version;
+    uint size = 0;
     bool installed = false;
     const auto end = [&] {
-        if (installed && !name.isEmpty())
-            versions.insert(QString::fromLatin1(name), QString::fromLatin1(version));
+        if (installed && !name.isEmpty()) {
+            packages.versions.insert(QString::fromLatin1(name), QString::fromLatin1(version));
+            packages.sizes.insert(QString::fromLatin1(name), size);
+        }
         name.clear();
         version.clear();
+        size = 0;
         installed = false;
     };
     while (!file.atEnd()) {
@@ -80,8 +84,10 @@ QHash<QString, QString> InstalledPackages::read(const QString &path)
             installed = line.trimmed().endsWith(" installed");
         } else if (line.startsWith("Version: ")) {
             version = line.mid(9).trimmed();
+        } else if (line.startsWith("Installed-Size: ")) {
+            size = line.mid(16).trimmed().toUInt();
         }
     }
     end();
-    return versions;
+    return packages;
 }

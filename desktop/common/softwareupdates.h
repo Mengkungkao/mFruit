@@ -7,12 +7,16 @@
 // Looks for updates when active turns true: it gets the lists of the
 // archives, asks what there is, and has the installation simulated, so what
 // it shows is what install() does, removals included. An installation goes
-// on when Settings is closed, and is picked up again when it is opened.
+// on when the program ends, and is picked up again when it is started. For
+// Settings' Software Update and mFruit Store's Updates.
+//
+// It logs to the program's own category, MFRUIT_LOG_CATEGORY.
 #pragma once
 
 #include "updatelogic.h"
 
 #include <QElapsedTimer>
+#include <QHash>
 #include <QObject>
 #include <QStringList>
 #include <QVariantList>
@@ -84,9 +88,15 @@ public:
     // Stops the download; what is being installed is finished.
     Q_INVOKABLE void cancel();
 
+    // For a program that installs some of them by itself: what is installed
+    // now, with versions. When one of the updates was made, or its package
+    // went, it looks at what is left, without getting the lists; at once, or
+    // once it is active again.
+    void setInstalled(const QHash<QString, QString> &versions);
+
     // Where the system says that a restart is needed, how many updates the
-    // daily check of mfruitos-update found, and where Settings notes that
-    // updates wait for a restart. For tests.
+    // daily check of mfruitos-update found, and where it notes that updates
+    // wait for a restart. For tests.
     static void setFiles(const QString &rebootRequired, const QString &count, const QString &note);
 
 Q_SIGNALS:
@@ -110,6 +120,7 @@ private:
     void list();
     void simulate();
     void gone();
+    void compareInstalled();
 
     PackageKitTransaction *m_transaction = nullptr;
     State m_state = Unknown;
@@ -126,4 +137,8 @@ private:
     QString m_current;
     QString m_problem;
     QElapsedTimer m_checked;
+    QHash<QString, QString> m_versions;
+    // m_versions came while it was busy; and what it shows is old.
+    bool m_compare = false;
+    bool m_stale = false;
 };

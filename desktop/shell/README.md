@@ -565,7 +565,7 @@ and for terminals themselves, unless the person has `~/.Xdefaults` or an
 `XENVIRONMENT` of their own. A window already open keeps the colours it
 started with. An app in a terminal has its program's name in `RESOURCE_NAME`
 (`htop`), under which Zutty and xterm look the colours up: the lines that
-start with `htop*` in those files are Processing's own, an orange line for
+start with `htop*` in those files are htop's own, an orange line for
 what is chosen under a quiet grey header.
 
 To pin other apps, list their desktop files in `~/.config/mfruitos/shell.conf`:

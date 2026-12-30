@@ -10,10 +10,13 @@
 // that was asked for (OneWindow in desktop/common). Closed while something is
 // being installed or removed, the program goes on without a window until that
 // is done; started meanwhile, the window comes back.
+#include "fileicons.h"
 #include "iconprovider.h"
 #include "logging.h"
 #include "onewindow.h"
+#include "pictures.h"
 #include "store.h"
+#include "wheel.h"
 
 #include <QCommandLineParser>
 #include <QGuiApplication>
@@ -65,9 +68,14 @@ int main(int argc, char *argv[])
         return 1;
     }
 
+    wheel::setUp();
     Store store;
+    // The engine asks it for as long as it lives.
+    PictureNetwork network;
     QQmlApplicationEngine engine;
+    engine.setNetworkAccessManagerFactory(&network);
     engine.addImageProvider(u"mfruiticon"_s, new IconProvider);
+    engine.addImageProvider(u"mfruitfile"_s, new FileIcons);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.setInitialProperties({{u"store"_s, QVariant::fromValue(&store)}, {u"startWord"_s, start}});
@@ -78,7 +86,10 @@ int main(int argc, char *argv[])
     one.setWindow(window);
     QObject::connect(&one, &OneWindow::pageRequested, window,
                      [window](const QString &word) { QMetaObject::invokeMethod(window, "openWord", word); });
-    window->show();
+    // It fills the screen in mFruit OS (labwc's rule in desktop/session). The
+    // rule comes after the window: asked for here, it opens at that size, not
+    // small first, with a page that is laid out twice.
+    window->showMaximized();
 
     const auto endWhenDone = [window, &store] {
         if (!window->isVisible() && !store.busy())

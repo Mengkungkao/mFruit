@@ -107,11 +107,18 @@ void PackageKitTransaction::cancel()
         end(exitCancelled);
         return;
     }
-    const QDBusMessage message = QDBusMessage::createMethodCall(service, m_path, transactionInterface, u"Cancel"_s);
+    const QString attempt = m_path;
+    const QDBusMessage message = QDBusMessage::createMethodCall(service, attempt, transactionInterface, u"Cancel"_s);
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, attempt] {
         watcher->deleteLater();
         if (watcher->isError()) {
+            // That attempt had just ended, without the lock, and the next one
+            // is on its way: not any more.
+            if (!m_ended && m_path != attempt) {
+                cancel();
+                return;
+            }
             qCWarning(lcPackageKit) << "cannot cancel:" << watcher->reply().errorMessage();
             return;
         }

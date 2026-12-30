@@ -1,0 +1,16 @@
+#!/bin/bash
+# sudo for the scripts of Pi-Apps, first in their PATH: the same, but the
+# password is asked in a window (sudo -A). Once that was cancelled it asks no
+# more, and every command that wants root fails.
+sudo=${MFRUIT_PI_APPS_SUDO:-/usr/bin/sudo}
+[ -e "$MFRUIT_PI_APPS_CANCELLED" ] && exit 1
+for word in "$@"; do
+	case $word in
+	# Asks nothing, or only forgets the password.
+	-n | --non-interactive | -k | -K) exec "$sudo" "$@" ;;
+	-*) ;;
+	*) break ;;
+	esac
+done
+export MFRUIT_PI_APPS_ASKPASS=$SUDO_ASKPASS
+SUDO_ASKPASS=$(dirname "$(readlink -f "$0")")/../ask exec "$sudo" -A "$@"

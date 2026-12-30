@@ -1,0 +1,20 @@
+{
+    "cards": [
+        { "app": "thonny", "heading": "Learn to Code", "text": "Write your first program.", "color": "indigo" },
+        { "app": "not-there", "heading": "Gone", "text": "It is in no archive.", "color": "red" },
+        { "app": "org.videolan.vlc", "heading": "Watch", "text": "It plays nearly everything.", "color": "red" },
+        { "app": "org.audacityteam.Audacity", "heading": "Record", "text": "Your own voice.", "color": "purple" }
+    ],
+    "rows": [
+        {
+            "title": "Music and Sound",
+            "category": "media",
+            "apps": ["org.videolan.vlc", "audacity", "not-there", "org.example.Music", "org.example.MusicBox",
+                     "org.example.OldMusic", "org.example.Amusical", "org.example.Zither", "org.pyzo.pyzo",
+                     "org.spyder_ide.spyder"]
+        },
+        { "title": "Nothing Here", "category": "coding", "apps": ["not-there"] },
+        { "title": "Learn to Code", "category": "coding", "apps": ["thonny", "pyzo", "thonny"] },
+        { "title": "Games", "category": "games", "apps": ["org.example.Zither"] }
+    ]
+}

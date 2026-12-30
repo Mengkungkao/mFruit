@@ -17,7 +17,8 @@ Build-Depends: debhelper-compat (= 13),
                qml6-module-qttest,
                qt6-base-dev,
                qt6-declarative-dev,
-               qt6-declarative-dev-tools
+               qt6-declarative-dev-tools,
+               qt6-svg-plugins <!nocheck>
 Standards-Version: 4.7.2
 Rules-Requires-Root: no
 Homepage: https://github.com/Mengkungkao/mFruit
@@ -28,7 +29,7 @@ Depends: apt-config-icons,
          appstream,
          mfruitos-core,
          mfruitos-system (>= 0.6),
-         mfruitos-theme (>= 0.12),
+         mfruitos-theme (>= 0.13),
          packagekit,
          qml6-module-qtquick,
          qml6-module-qtquick-shapes,
@@ -38,7 +39,8 @@ Depends: apt-config-icons,
          qt6-wayland,
          ${misc:Depends},
          ${shlibs:Depends}
-Recommends: gsettings-desktop-schemas,
+Recommends: ca-certificates,
+            gsettings-desktop-schemas,
             mfruitos-shell (>= 0.20)
 Description: mFruit Store
  mFruit Store is where people on the mFruit OS desktop find, install, update
@@ -47,7 +49,8 @@ Description: mFruit Store
  It lists the desktop apps in the catalogue (AppStream) of the archives this
  computer gets its software from, those installed first, with a search. An
  app's page says what the app is, which version there is and how much is
- downloaded for it, and installs, opens, updates and removes it.
+ downloaded for it, shows its screenshots from Debian's web site, and
+ installs, opens, updates and removes it.
  .
  PackageKit does the work, through apt, and only with signed packages. While
  something else installs packages, mFruit Store says so, waits and goes on by
@@ -56,3 +59,47 @@ Description: mFruit Store
  .
  Apps are not kept apart from a person's files: an app can read and change
  what the person who runs it can.
+
+Package: mfruitos-store-pi-apps
+Architecture: any
+Depends: apt-utils,
+         aria2,
+         bc,
+         binutils,
+         bzip2,
+         ca-certificates,
+         curl,
+         git,
+         gnupg,
+         imagemagick,
+         librsvg2-bin,
+         locales,
+         lsb-release,
+         mfruitos-store (= ${binary:Version}),
+         procps,
+         psmisc,
+         qml6-module-org-kde-layershell,
+         rsync,
+         sudo,
+         unzip,
+         wget,
+         wmctrl,
+         x11-utils,
+         xdotool,
+         yad,
+         zstd,
+         ${misc:Depends},
+         ${shlibs:Depends}
+Description: mFruit Store - apps from Pi-Apps
+ With this plugin the apps of Pi-Apps are in mFruit Store too: about 190 for
+ the Raspberry Pi that Debian does not have, such as Obsidian and Visual
+ Studio Code.
+ .
+ Pi-Apps is a project of its own (https://github.com/Botspot/pi-apps). mFruit
+ Store gets a copy of it for each person who opens the Store, and looks for new
+ apps once a day.
+ .
+ Each app is installed by a script of Pi-Apps', which mFruit OS does not check
+ and which runs commands as root. A window asks for the password of an
+ administrator each time. Pi-Apps does not officially support mFruit OS, so
+ some of its apps may not work.

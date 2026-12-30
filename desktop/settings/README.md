@@ -298,8 +298,8 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `src/systemsettings.*` | `SystemSettings`: the computer's settings from `mfruitos-system` (`org.mfruitos.System1`), such as the Wi-Fi country, the time zone and the Raspberry Pi's interfaces, its clock, what waits for a restart, restarting, and clearing the packages apt has downloaded |
 | `src/timezones.*` | `TimeZones`: the places of the tz database, with their countries, the search and the time there |
 | `src/clockstate.*` | `ClockState`: whether the kernel says the clock was set from the network, and whether the computer has a clock of its own |
-| `src/softwareupdates.*` | `SoftwareUpdates`: finding updates and installing them, through PackageKit |
-| `src/updatelogic.*` | What Software Update decides without PackageKit: which updates want a restart, their order, and what to say of an error |
+| `../common/softwareupdates.*` | `SoftwareUpdates`: finding updates and installing them, through PackageKit. Shared with mFruit Store |
+| `../common/updatelogic.*` | What it decides without PackageKit: which updates want a restart, their order, and what to say of an error |
 | `src/computerinfo.*` | `ComputerInfo`: the model, the memory, the version, the kernel and the temperature, from the kernel's files and os-release |
 | `src/computerlogic.*` | What About makes of them: the memory as it is sold, the firmware's flags in words, what a name may be |
 | `src/storage.*` | `Storage`: how much is in use and by what, counted in a thread, and emptying the Bin. It runs `dpkg-query`, the only program Settings starts, which only reads |

@@ -29,17 +29,150 @@ Other parts of mFruit OS rely on these names:
 | User ID | `mFruit OS Archive Signing Key` |
 | GitHub environment | `archive`. Only the branch `main` and tags that match `mfruitos-*/*` can use it. Package release tags are named `<source package>/<version>`. |
 | GitHub secret in that environment | `MFRUITOS_ARCHIVE_SIGNING_KEY`: the signing subkey, ASCII-armored, without a passphrase |
-| Public key file | `packages/mfruitos-keyring/keys/mfruitos-archive.asc`. Every `.asc` file in that folder goes into the keyring, and `build/archive/publish.sh` refuses to publish an archive that those keys do not accept. |
+| Public key file | `packages/mfruitos-keyring/keys/mfruitos-archive.asc`. Every `.asc` file in that folder goes into the keyring, and `build/archive/publish.sh` refuses to publish an archive that those keys do not accept. The test key's is `mfruitos-archive-test.asc`, in the same folder. |
 
 ## Current key
 
-| | |
-|---|---|
-| State | No real key yet. CI signs with the throwaway test key below (see [The test key](#the-test-key)), created 2026-12-18. Only test devices should trust it. |
-| User ID | `mFruit OS TEST archive key - not for users` |
-| Primary key fingerprint | `50595585BCA2B9A9FCB99374B8D3DCEB61E48F9D` |
-| Signing subkey fingerprint | `AA5F75F8B5EC92792046716B0112152440FF5CAF` |
-| Signing subkey expires | 2027-12-18 |
+CI signs with the **test key**. There is no real key yet: the next step is
+[step a](#a-release-both-public-keys) of the change to it.
+
+| | Real key | Test key |
+|---|---|---|
+| User ID | `mFruit OS Archive Signing Key` | `mFruit OS TEST archive key - not for users` |
+| Primary key fingerprint | not made yet | `50595585BCA2B9A9FCB99374B8D3DCEB61E48F9D` |
+| Signing subkey fingerprint | not made yet | `AA5F75F8B5EC92792046716B0112152440FF5CAF` |
+| Signing subkey expires | | 2027-12-18 |
+| Who trusts it | | Test devices only |
+
+A system may show only fingerprints that are in this table.
+
+## Change from the test key to the real key
+
+A system trusts only the keys in its own `mfruitos-keyring`, and it gets a new
+`mfruitos-keyring` only from an archive it trusts. So the order matters: the
+real public key goes out first, signed with the test key, and CI switches when
+every device has it. The other way round, every device is cut off from updates
+at once.
+
+| Step | Who | CI signs with | Devices trust |
+|---|---|---|---|
+| [a. Release both public keys](#a-release-both-public-keys) | You make the key; the rest can be an agent's work | Test key | Test key |
+| [b. Upgrade every test device](#b-upgrade-every-test-device) | You | Test key | Both |
+| [c. Switch CI to the real key](#c-switch-ci-to-the-real-key) | You alone | **Real key** | Both |
+| [d. Take the test key out](#d-take-the-test-key-out) | An agent can do it | Real key | Real key |
+
+**There is no way back after step c.** GitHub never shows a secret again, and
+the secret was the only copy of the test key. A device that step b missed then
+needs [the commands below](#a-device-that-missed-step-a).
+
+### a. Release both public keys
+
+1. Do steps 1, 2, 3, 4, 5, 7, 8 and 10 of [Create the key](#create-the-key).
+   **Leave out steps 6 and 9.** Step 9 switches CI to the real key, which is
+   too early now, and step 6 only makes the copy for it.
+2. If an agent does the rest, give it one file, `mfruitos-archive.asc`: the
+   public key. Never give it the backup, the passphrase or the USB sticks.
+3. `packages/mfruitos-keyring/keys/` now holds two files, one for each key.
+   Fill in the table under [Current key](#current-key), add a new version to
+   the changelog, and release `mfruitos-keyring`: **Publish package**, then
+   **Promote to stable**.
+
+### b. Upgrade every test device
+
+On every device that runs mFruit OS, also the ones in a drawer:
+
+```sh
+sudo apt update && sudo apt full-upgrade
+```
+
+Then check each one from your clone of the repository:
+
+```sh
+tests/device/archive-key.sh <user>@<address> ready
+```
+
+It asks for no password and changes nothing on the device. Go on to step c
+only when it ends with `all checks passed` for every device.
+
+### c. Switch CI to the real key
+
+Do this yourself: the subkey has no passphrase between steps 6 and 9.
+
+1. Follow [Restore the backup](#restore-the-backup), then do steps 6, 8 and 9
+   of [Create the key](#create-the-key).
+2. In the repository's Actions tab, run **Sign the archive again** on `main`
+   and approve it. From then on the archive is signed with the real key.
+3. On each device, run `sudo apt update`. It must show no error and no
+   warning about the mFruit OS archive.
+
+Nothing else needs a new signature. mFruit Store has no catalogue of its own:
+it shows Debian's, which Debian signs, and it installs through APT, which
+checks every archive with that archive's own key. If mFruit OS gets its own
+catalogue of apps before this change is made, sign that again here too.
+
+From now on a package's release tag must be on a commit that has the real
+public key. For an older commit the **Publish package** workflow stops with
+`devices would reject it`, and nothing is published.
+
+### d. Take the test key out
+
+As long as a device trusts the test key, whoever has a copy of it can sign
+packages for that device. In your clone of the repository:
+
+<!-- test: drop-test-key -->
+```sh
+git rm packages/mfruitos-keyring/keys/mfruitos-archive-test.asc
+```
+
+Take the test key out of the [Current key](#current-key) table, add a new
+version to the changelog, and release `mfruitos-keyring` as in step a. Upgrade
+every device as in step b. Then:
+
+```sh
+tests/device/archive-key.sh <user>@<address> done
+```
+
+It checks that the device updates with the real key only, and that it refuses
+an archive that was signed with the test key.
+
+### A device that missed step a
+
+Such a device still trusts only the test key. After step c it gets no more
+mFruit OS updates; Debian's and Raspberry Pi's still work. `sudo apt update`
+shows `Missing key ..., which is needed to verify signature` for
+`mengkungkao.github.io/mFruit`. That may be only a warning, as APT goes on
+with the package lists it already has, so the daily update check and the login
+message do not notice it.
+
+On that device, in your home folder, fetch the new keyring and look at it:
+
+<!-- test: missed-get -->
+```sh
+curl -fsSL -o mfruitos-archive-keyring.pgp https://mengkungkao.github.io/mFruit/mfruitos-archive-keyring.pgp
+gpg --show-keys mfruitos-archive-keyring.pgp
+```
+
+Compare every fingerprint it prints with the [Current key](#current-key) table
+of this page **on GitHub**, not with a copy on the device. If one is not in the
+table, stop and delete the file. Otherwise:
+
+<!-- test: missed-install -->
+```sh
+sudo install -m 644 mfruitos-archive-keyring.pgp /usr/share/keyrings/mfruitos-archive-keyring.pgp
+rm mfruitos-archive-keyring.pgp
+sudo apt update
+sudo apt full-upgrade
+```
+
+### The v0.1.0 image trusts only the test key
+
+The image of [release v0.1.0](https://github.com/Mengkungkao/mFruit/releases/tag/v0.1.0)
+was made on 2026-12-20 and has the test key inside. A card written with it
+updates until step c, and never again by itself after that: every new card with
+v0.1.0 then needs [the commands above](#a-device-that-missed-step-a) before its
+first update. Raspberry Pi Imager offers v0.1.0 until a newer release replaces
+it in the list. Make that release after step d, so that its image trusts only
+the real key.
 
 ## Create the key
 
@@ -52,6 +185,10 @@ switch the computer off (that erases everything in memory) and start again.
 - A Linux computer that you own, running Debian, Ubuntu or Raspberry Pi OS,
   with GnuPG 2.2 or later (`gpg --version`). The commands were tested with
   GnuPG 2.4.4 on Ubuntu 24.04 and GnuPG 2.4.7 on Debian Trixie.
+- No coding agent on that computer while you do this. An agent runs as you,
+  so it can read every file you can, the private key included. Use a computer
+  without one, such as a Raspberry Pi with a freshly written card, or close
+  every agent session first (`pgrep -af claude` must print nothing).
 - The GitHub CLI (`gh`), logged in as the owner of `Mengkungkao/mFruit`
   (`gh auth status`).
 - A clone of this repository.
@@ -70,7 +207,12 @@ sudo apt install gnupg
 ```
 
 Then disconnect the computer from the network: unplug the cable and switch off
-Wi-Fi. Keep it offline until step 9.
+Wi-Fi. Keep it offline until step 9. Switch off swap until the next restart,
+so that nothing in memory is written to the disk:
+
+```sh
+sudo swapoff -a
+```
 
 ### 1. Open a keyring in memory
 
@@ -244,10 +386,15 @@ ls "$online"
 ```
 
 The list must show only `ci-signing-subkey.asc`, `mfruitos-archive.asc` and
-`mfruitos-archive-revocation.asc`. Now connect the computer to the network
-again.
+`mfruitos-archive-revocation.asc`. The first is missing if you left out step 6,
+the other two if you started from the backup. Now connect the computer to the
+network again.
 
 ### 9. Store the subkey in GitHub
+
+**This switches CI to the new key.** For the first real key, do it only in
+[step c](#c-switch-ci-to-the-real-key) of the change from the test key: a
+device that does not have the new public key yet gets no more updates.
 
 Check whether the `archive` environment exists:
 
@@ -288,7 +435,9 @@ on a matching tag. A workflow must never print it.
 
 ### 10. Publish the public key
 
-Go to your clone of this repository and run:
+Go to your clone of this repository and run the block below. If it is on
+another computer, take `mfruitos-archive.asc` there on a USB stick; it is not
+secret.
 
 <!-- test: create 10 -->
 ```sh
@@ -301,8 +450,8 @@ two fingerprints and the subkey's expiry date. Add a new version at the top of
 `packages/mfruitos-keyring/debian/changelog`. Commit the three files and open a
 pull request. Once it is merged, release the new `mfruitos-keyring` as
 [packages/README.md](../../packages/README.md) describes. CI signs that release
-with the subkey from step 9, and checks first that the public key in the
-repository accepts the signature.
+with the subkey it has at that moment, and checks first that the public keys in
+the repository accept the signature.
 
 Save `$online/mfruitos-archive-revocation.asc` as a secure note in your
 password manager. If both sticks fail or the passphrase is lost, that copy is
@@ -334,7 +483,7 @@ gpg --batch --passphrase '' --quick-generate-key "mFruit OS TEST archive key - n
 fpr=$(gpg --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')
 gpg --batch --passphrase '' --quick-add-key "$fpr" ed25519 sign 1y
 sub=$(gpg --with-colons --list-keys "$fpr" | awk -F: '$1 == "sub" { s = 1 } s && $1 == "fpr" { print $10; s = 0 }' | tail -n 1)
-gpg --armor --export "$fpr" > packages/mfruitos-keyring/keys/mfruitos-archive.asc
+gpg --armor --export "$fpr" > packages/mfruitos-keyring/keys/mfruitos-archive-test.asc
 gpg --armor --export-secret-subkeys "$sub!" |
   gh secret set MFRUITOS_ARCHIVE_SIGNING_KEY --env archive --repo Mengkungkao/mFruit
 gpgconf --kill gpg-agent
@@ -344,13 +493,15 @@ unset GNUPGHOME
 
 Then fill in the [Current key](#current-key) table, add a new version to
 `packages/mfruitos-keyring/debian/changelog`, and commit both with the new
-`packages/mfruitos-keyring/keys/mfruitos-archive.asc`. Release that version of
-`mfruitos-keyring` as [packages/README.md](../../packages/README.md) describes.
+`packages/mfruitos-keyring/keys/mfruitos-archive-test.asc`. Release that
+version of `mfruitos-keyring` as [packages/README.md](../../packages/README.md)
+describes. Devices that trusted the old test key need
+[the commands above](#a-device-that-missed-step-a).
 
-When you create the real key, step 9 replaces the secret and step 10 replaces
-the public key file. Test devices that trusted the test key then need the new
-`mfruitos-keyring` installed by hand, because the archive is signed by a key
-they do not know.
+The real key replaces the test key in the order of
+[Change from the test key to the real key](#change-from-the-test-key-to-the-real-key).
+Do not make a new test key after that: this block would switch CI back to a
+key that no device should trust.
 
 ## Later
 

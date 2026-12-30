@@ -1,0 +1,108 @@
+{
+    "cards": [
+        {
+            "app": "org.thonny.Thonny.desktop",
+            "heading": "Learn to Code",
+            "text": "Write your first Python program, and watch it run line by line.",
+            "color": "indigo"
+        },
+        {
+            "app": "supertuxkart.desktop",
+            "heading": "Ready, Set, Go",
+            "text": "Race Tux and his friends, alone or side by side.",
+            "color": "red"
+        },
+        {
+            "app": "org.kde.krita",
+            "heading": "Paint Something",
+            "text": "Brushes for every idea, and room to draw it.",
+            "color": "purple"
+        }
+    ],
+    "rows": [
+        {
+            "title": "Great for Making Things",
+            "category": "graphics",
+            "apps": [
+                "org.gimp.GIMP",
+                "org.inkscape.Inkscape",
+                "org.openscad.OpenSCAD",
+                "org.freecad.FreeCAD",
+                "org.pencil2d.Pencil2D",
+                "org.mypaint.mypaint",
+                "scribus.desktop",
+                "librecad.desktop"
+            ]
+        },
+        {
+            "title": "Play Something",
+            "category": "games",
+            "apps": [
+                "net.minetest.minetest",
+                "org.supertuxproject.SuperTux",
+                "net.sourceforge.extremetuxracer",
+                "org.gnome.Chess",
+                "hedgewars.desktop",
+                "pingus.desktop",
+                "neverball.desktop",
+                "org.gnome.Mahjongg"
+            ]
+        },
+        {
+            "title": "Music and Video",
+            "category": "media",
+            "apps": [
+                "org.videolan.vlc",
+                "org.audacityteam.Audacity",
+                "org.kde.kdenlive.desktop",
+                "org.musescore.MuseScore3",
+                "lmms.desktop",
+                "org.hydrogenmusic.Hydrogen",
+                "org.mixxx.Mixxx",
+                "org.gnome.Rhythmbox3.desktop"
+            ]
+        },
+        {
+            "title": "Start Coding",
+            "category": "coding",
+            "apps": [
+                "sonic-pi.desktop",
+                "geany.desktop",
+                "arduino.desktop",
+                "org.fritzing.Fritzing.desktop",
+                "bluefish.desktop",
+                "org.spyder_ide.spyder",
+                "org.qt-project.qtcreator",
+                "org.kde.kdevelop.desktop"
+            ]
+        },
+        {
+            "title": "Learn and Explore",
+            "category": "education",
+            "apps": [
+                "org.stellarium.Stellarium",
+                "geogebra.desktop",
+                "org.kde.ktouch.desktop",
+                "org.kde.step.desktop",
+                "org.kiwix.desktop",
+                "pianobooster.desktop",
+                "org.leocad.LeoCAD",
+                "org.kde.marble-qt"
+            ]
+        },
+        {
+            "title": "For School and Work",
+            "category": "office",
+            "apps": [
+                "libreoffice-writer.desktop",
+                "libreoffice-calc.desktop",
+                "libreoffice-impress.desktop",
+                "com.github.xournalpp.xournalpp",
+                "org.kde.okular.desktop",
+                "focuswriter.desktop",
+                "com.calibre_ebook.calibre",
+                "net.thunderbird.Thunderbird"
+            ]
+        }
+    ]
+}

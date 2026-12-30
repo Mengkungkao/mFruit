@@ -1,3 +1,51 @@
+mfruitos-store (0.6) trixie; urgency=medium
+
+  * The window fits its width: a sidebar with the search field when it is
+    wide, icons at the side when it is not, and tabs along the bottom when it
+    is narrow, with one to four columns of apps.
+  * It opens with Discover: a few apps on cards, and rows of apps for making
+    things, playing, coding and more. They are chosen in
+    /usr/share/mfruit-store/discover.json.
+  * Categories, and a list of the apps that are installed.
+  * Get, Open and Update in the lists, with the progress there. An app of
+    Pi-Apps opens its page first, and so does one that would remove another.
+  * Updates: the newer versions of apps, and of mFruit OS and the system,
+    with Update All. How many there are is on its button in the sidebar.
+    It says when they wait for a restart, and restarts once asked.
+  * An app's page has a larger heading, the app's screenshots, its version
+    and what it takes on the disk. The screenshots come from Debian's web
+    site, https://appstream.debian.org, when the page is opened, and are kept.
+  * Scrolling waits for no icon: they are read and drawn on another thread.
+  * Typing in the search field no longer makes every row on the screen again,
+    and a row takes less than half the time to make. On a Raspberry Pi 4 the
+    first letter took 0.7 seconds, and takes 0.2.
+  * It opens at the size of the screen. The window came up small first, and
+    its page then showed in a corner of the screen for a moment.
+  * Lists scroll without a stop: the icons get their round corners once, while
+    they are read, and not for each picture on the screen. On a Raspberry Pi 4
+    the list of all apps went from 40 pictures a second to 60.
+  * One click of the wheel scrolls a row of apps and a half, in an even glide.
+  * The Updates page says how many updates there are once it has looked for
+    them. What the archives have in an older version, or would remove, was
+    counted as an update for a moment.
+  * Cancel, pressed just as an attempt ended that had found something else
+    installing packages, was lost: the app was installed later all the same.
+  * mFruit Store's icon is before the title of Discover.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 15:28:22 +1100
+
+mfruitos-store (0.5) trixie; urgency=medium
+
+  * Apps from Pi-Apps are in the list, with the plugin for it, the new package
+    mfruitos-store-pi-apps, which "Pi-Apps" in mFruit Store installs. Their
+    pages say that mFruit OS does not check their scripts, which get full
+    control of the computer. Each asks for the password.
+  * It starts faster: the list of apps is kept in the person's cache, and
+    made again only when the catalogue, its icons or the language changed.
+    On a Raspberry Pi 4 it is there after 0.2 seconds, not 1.1.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Mon, 28 Dec 2026 19:49:49 +1100
+
 mfruitos-store (0.4) trixie; urgency=medium
 
   * The app is called mFruit Store: on the home screen, in the dock, at the

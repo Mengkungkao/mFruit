@@ -26,6 +26,7 @@ One Debian source package per folder: `packages/<name>/` holds the source and
 | [`mfruitos-hardware`](mfruitos-hardware/README.md) | `mfruitos-hardware`, the hardware service on the session bus (`org.mfruitos.Hardware1`): the board, its pins and its interfaces, and the USB serial devices, with a notification that names the port when one is plugged in. A C program on GLib and libgudev that the desktop session starts. `mfruitos-desktop` brings it. |
 | [`mfruitos-settings`](mfruitos-settings/README.md) | `mfruit-settings`, the Settings app: a searchable list of pages in groups, each sliding in from the right. A C++ program with its QML inside, drawn with the MFruit module. Its Wi-Fi, Bluetooth and Sound pages work; the others are placeholders. Its code is in `desktop/settings/`. Not in `mfruitos-desktop` or the image yet. |
 | [`mfruitos-store`](mfruitos-store/README.md) | `mfruit-store`, mFruit Store: the desktop apps in Debian's catalogue, with a search, which it installs, opens, updates and removes through PackageKit, waiting while something else installs. A C++ program with its QML inside. Its code is in `applications/mfruit-store/`. Not in `mfruitos-desktop` or the image yet. |
+| [`mfruitos-processing`](mfruitos-processing/README.md) | `mfruit-processing`, Processing: which apps and services are running, who runs them, what they take of the processor and the memory, and quitting an app that hangs. A C++ program with its QML inside. Its code is in `applications/mfruit-processing/`. `mfruitos-desktop` brings it. |
 | `mfruitos-hello` | A sample program that shows the build works. It is not released. |
 
 ## Build
@@ -76,3 +77,8 @@ root in a throwaway container, and renders the boot splash. CI runs it after
 
 The workflow stops before it builds anything unless the tag names the version
 at the top of that package's `debian/changelog`, on a commit that is on `main`.
+
+A package that is installed for a test and then built again with the same
+version needs a new date in its changelog entry. Every file in a package has the
+date of that entry, and Qt goes by it: it keeps a compiled copy of each QML file
+in `~/.cache`, and with the same date it goes on using the old copy.

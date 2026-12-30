@@ -4,6 +4,7 @@ through PackageKit. The C++ and the QML have their own tests
 labwc, with the real PackageKit, in tests/test_session_dpkg.py; this checks
 what holds the pieces together."""
 
+import json
 import re
 from configparser import ConfigParser
 from pathlib import Path
@@ -40,7 +41,9 @@ def test_every_file_is_built():
 def test_tests_run_in_the_build():
     programs = re.findall(r"add_test\(NAME \w+ COMMAND (tst_\w+)\)", CMAKE)
     assert sorted(programs) == sorted(p.stem for p in (STORE / "tests").glob("tst_*.cpp"))
-    assert {p.name for p in (STORE / "tests" / "qml").glob("tst_*.qml")} == {"tst_list.qml", "tst_apppage.qml"}
+    assert {p.name for p in (STORE / "tests" / "qml").glob("tst_*.qml")} == {
+        "tst_buttons.qml", "tst_list.qml", "tst_layout.qml", "tst_apppage.qml", "tst_updates.qml", "tst_icon.qml",
+        "tst_discover.qml"}
     # They have buses, a catalogue and a dpkg file of their own.
     for path in (STORE / "tests").glob("tst_*.cpp"):
         assert "TestCatalogue::isolate();" in path.read_text(), path
@@ -52,6 +55,11 @@ def test_nothing_runs_as_root():
     for path in app_files():
         # What it tells the reader to type in Terminal is only text.
         text = path.read_text().replace("\\u201Csudo dpkg --configure -a\\u201D", "")
+        if path.name in ("piappssoftware.h", "piappssoftware.cpp"):
+            # The one exception (docs/decisions.md, 2026-12-28): it runs the
+            # script of the plugin for Pi-Apps, and nothing else, as the person.
+            assert set(re.findall(r"->start\(([^,]+),", text)) <= {"PiApps::script()"}
+            text = text.replace("QProcess", "").replace("runs commands as root, for which sudo asks", "")
         for word in ("sudo", "pkexec", "setuid", "QProcess", "system(", "popen", "unlink", "flock", "fcntl"):
             assert word not in text, (path, word)
     assert "/usr/lib/systemd" not in CMAKE and not list((PACKAGE / "debian").glob("*.service"))
@@ -124,12 +132,36 @@ def test_package_builds_the_store_with_cmake():
     assert (PACKAGE / "common").resolve() == COMMON
 
 
+def test_the_plugin_is_a_package_of_its_own():
+    plugin = CONTROL.split("\n\nPackage: mfruitos-store-pi-apps\n")[1]
+    assert "mfruitos-store (= ${binary:Version})" in plugin
+    for need in ("git", "sudo", "yad"):
+        assert re.search(rf"\b{need},$", plugin, re.M), need
+    assert (PACKAGE / "debian/mfruitos-store-pi-apps.install").read_text().split() == [
+        "usr/libexec/mfruitos-store-pi-apps", "usr/share/mfruitos-store-pi-apps"]
+    # Where mFruit Store looks for them.
+    for path in ("/usr/libexec/mfruitos-store-pi-apps", "/usr/share/mfruitos-store-pi-apps/hidden"):
+        assert f'u"{path}"_s' in (STORE / "src/piapps.cpp").read_text(), path
+    assert "libexec" not in (PACKAGE / "debian/mfruitos-store.install").read_text()
+    # Nobody gets it unasked, and the store's own package does not name it.
+    assert "pi-apps" not in CONTROL.split("\n\nPackage: mfruitos-store-pi-apps\n")[0]
+    for control in (REPO / "packages").glob("*/debian/control"):
+        assert control.parent.parent == PACKAGE or "mfruitos-store-pi-apps" not in control.read_text(), control
+    # Before Install, and in Pi-Apps' own entry, what its scripts may do.
+    assert "full control of this computer" in (STORE / "qml/AppPage.qml").read_text()
+    assert "full control of this computer" in re.sub(r'"\s+"', "", (STORE / "src/piapps.cpp").read_text())
+
+
 def test_package_brings_what_the_store_needs():
     depends = re.search(r"^Depends: (.*?)\n(?!\s)", CONTROL, re.M | re.S).group(1)
     names = {need.strip().split(" ")[0] for need in depends.split(",")}
     # PackageKit installs; appstream and apt-config-icons have apt get the
     # catalogue and the icons; mfruitos-core starts an app.
     assert {"packagekit", "appstream", "apt-config-icons", "mfruitos-core", "qt6-wayland", "qt6-svg-plugins"} <= names
+    # Its own icon, before Discover's title, is an SVG: its test in the build
+    # needs what draws one too.
+    source = CONTROL.split("\n\n", 1)[0]
+    assert re.search(r"^\s+qt6-svg-plugins <!nocheck>,?$", source, re.M), source
     for package in ("mfruitos-system", "mfruitos-theme"):
         needed = re.search(rf"{package} \(>= ([^)]+)\)", depends).group(1)
         changelog = (REPO / "packages" / package / "debian" / "changelog").read_text()
@@ -142,3 +174,28 @@ def test_the_rule_the_store_counts_on():
     rules = (REPO / "platform" / "system" / "org.mfruitos.packages.rules").read_text()
     for action in ("package-install", "package-remove", "system-update"):
         assert f'"org.freedesktop.packagekit.{action}"' in rules, action
+
+
+def test_discover_can_be_shown():
+    # The apps that Discover shows. Whether the archives have them the session
+    # test says, with Debian's own catalogue.
+    discover = json.loads((STORE / "discover.json").read_text())
+    assert set(discover) == {"cards", "rows"}
+    page = (STORE / "qml" / "DiscoverPage.qml").read_text()
+    colors = set(re.findall(r"^        (\w+): Theme\.color\.\w+", page, re.M))
+    # As many cards as a wide window has beside each other.
+    assert len(discover["cards"]) == 3
+    for card in discover["cards"]:
+        assert set(card) == {"app", "heading", "text", "color"}, card
+        assert card["color"] in colors, card
+        # They fit the narrowest window.
+        assert len(card["heading"]) <= 24 and len(card["text"]) <= 64, card
+    categories = set(re.findall(r'\{u"(\w+)"_s, u"[^"]+"_s, \{', (STORE / "src" / "appcatalogue.cpp").read_text()))
+    assert len(categories) == 10
+    for row in discover["rows"]:
+        assert set(row) == {"title", "category", "apps"}, row
+        assert row["category"] in categories, row
+        # Two lines of four in a wide window.
+        assert len(row["apps"]) == len(set(row["apps"])) == 8, row
+    apps = [app for row in discover["rows"] for app in row["apps"]] + [card["app"] for card in discover["cards"]]
+    assert len(apps) == len(set(apps)), "an app is there twice"

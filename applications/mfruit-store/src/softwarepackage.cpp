@@ -12,7 +12,7 @@ using namespace packagelogic;
 using namespace storelogic;
 
 SoftwarePackage::SoftwarePackage(const QString &name, const QString &title, const QString &installed, QObject *parent)
-    : QObject(parent)
+    : Software(parent)
     , m_name(name)
     , m_title(title)
     , m_state(installed.isEmpty() ? Available : Installed)
@@ -37,6 +37,11 @@ QString SoftwarePackage::newVersion() const
     if (m_state != Installed || m_candidateId.isEmpty())
         return {};
     return versionText(m_candidateId.section(u';', 1, 1), m_installedVersion);
+}
+
+QString SoftwarePackage::installedSize() const
+{
+    return m_state == Installed ? sizeText(m_installedSize) : QString();
 }
 
 QString SoftwarePackage::downloadSize() const
@@ -112,6 +117,14 @@ bool SoftwarePackage::setInstalled(const QString &version)
     m_removal = {};
     look();
     return true;
+}
+
+void SoftwarePackage::setInstalledSize(qulonglong bytes)
+{
+    if (bytes == m_installedSize)
+        return;
+    m_installedSize = bytes;
+    Q_EMIT changed();
 }
 
 void SoftwarePackage::systemChanged()

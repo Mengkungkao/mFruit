@@ -22,6 +22,18 @@ every other run keeps it. It also checks the package
 files against the pages that repeat them. It needs reprepro and debhelper,
 which the build container has.
 
+It also goes through the change from the test key to the real key as
+[docs/security/keys.md](../docs/security/keys.md) orders it, with stand-in
+keys: a system that takes every update keeps updating, one that missed the new
+public key is refused until it runs the page's commands, and what the real
+test key signed (`fixtures/test-key/`) is refused by a keyring without that
+key.
+
+`device/archive-key.sh <user>@<address> ready|done` checks which key a Pi
+trusts, before CI switches to the real key and after the test key is gone. It
+needs no password and changes nothing on the Pi. `device/archive-key-pi.sh` is
+its part that runs on the Pi.
+
 `test_imager_list.py` makes the Raspberry Pi Imager list with
 [build/imager/os-list.py](../build/imager/README.md) for a small image: every
 field, the boards from the hardware profiles, every board showing the image
@@ -187,6 +199,18 @@ a Pi's screen and asks you to install VLC while something else has apt's lock, t
 open it and to remove it; it reads from the journal and from dpkg what
 happened. VLC must not be installed before.
 
+`test_mfruit_processing.py` checks what holds Processing
+(`applications/mfruit-processing`) together: every file built and linted, the
+desktop file named for the window's app ID, nothing run as root and no signal
+sent by itself, and what its package brings. The app's own tests in C++ and QML
+run in its package build, with a `/proc` in a folder and stand-ins for systemd,
+`mfruitos-core` and the compositor.
+
+`device/processing.sh <user>@<address> [<.deb> ...]` opens Processing on a
+Pi's screen, compares its figures with the Pi's, measures what it takes itself,
+and asks you to quit the file manager in it, and to force one to quit that
+hangs. The file manager must be closed before.
+
 `session/run.sh` is the session test. It installs the desktop packages from
 `build/out/` with apt in a container made from the Raspberry Pi OS Lite image
 (`conversion/raspios-image.sh` makes it), so labwc, cage, greetd and Qt are
@@ -198,7 +222,8 @@ title bar; GTK and Qt apps with the mFruit accent; Settings, searched with
 the keyboard, a page slid in and out, and its Wi-Fi page turning the
 stand-in NetworkManager's Wi-Fi off and on; mFruit Store, which installs VLC
 with the real PackageKit from the archives the image uses, waits while the
-test has apt's lock, opens it and removes it; the password prompt, for which
+test has apt's lock, opens it and removes it; Processing, which lists the file
+manager and quits it; the password prompt, for which
 polkit is a stand-in (`fakepolkit.py`), as a container has no login session,
 but polkit's own helper checks the passwords with PAM; and the login screen in
 cage. `test_two_screens_dpkg.py` has a desktop of its own with two headless

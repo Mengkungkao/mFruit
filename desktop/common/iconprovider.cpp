@@ -64,7 +64,8 @@ QIcon IconProvider::icon(const QString &id)
 QPixmap IconProvider::requestPixmap(const QString &id, QSize *size, const QSize &requestedSize)
 {
     const QSize wanted = requestedSize.isValid() && !requestedSize.isEmpty() ? requestedSize : QSize(128, 128);
-    const QIcon found = icon(id);
+    const icontile::Request asked = icontile::request(id);
+    const QIcon found = icon(asked.icon);
     if (found.isNull()) {
         if (size)
             *size = QSize();
@@ -75,7 +76,7 @@ QPixmap IconProvider::requestPixmap(const QString &id, QSize *size, const QSize 
     // on a plate.
     const int side = qMax(wanted.width(), wanted.height());
     const QPixmap pixmap = found.pixmap(QSize(side, side));
-    const QPixmap tile = QPixmap::fromImage(icontile::tile(pixmap.toImage(), side));
+    const QPixmap tile = QPixmap::fromImage(icontile::tile(pixmap.toImage(), side, asked.shape));
     if (size)
         *size = tile.size();
     return tile;

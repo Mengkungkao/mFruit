@@ -40,6 +40,18 @@ Column {
         radius: Theme.radius.card
         color: Theme.color.secondaryGroupedBackground
 
+        // Over the rows, whose highlight would hide it.
+        Rectangle {
+            objectName: "edge"
+            anchors.fill: parent
+            z: 1
+            radius: parent.radius
+            color: "transparent"
+            border.width: 1
+            border.color: Theme.color.separator
+            visible: Theme.highContrast
+        }
+
         Column {
             id: rowColumn
 

@@ -39,6 +39,9 @@ T.Switch {
             anchors.fill: parent
             radius: Theme.radius.pill
             color: control.checked ? Theme.color.accent : Theme.color.fill
+            // On or off has to show without the colour too.
+            border.width: Theme.highContrast ? 1 : 0
+            border.color: Theme.color.label
 
             Behavior on color {
                 ColorAnimation {

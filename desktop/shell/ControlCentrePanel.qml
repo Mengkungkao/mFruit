@@ -446,13 +446,14 @@ Item {
 
             visible: panel.canRest
 
+            // No KeyNavigation, which stops at a button that is not there when
+            // going backwards: the order that they are in does it.
             PowerButton {
                 id: rest
                 objectName: "restButton"
 
                 width: power.width
                 text: qsTr("Rest")
-                KeyNavigation.tab: logOut
                 onClicked: panel.restRequested()
             }
         }

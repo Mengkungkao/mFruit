@@ -368,6 +368,21 @@ Item {
             return found;
         }
 
+        // Backwards from Log Out, past the buttons that are not there.
+        function test_backwards_data() {
+            return [
+                { tag: "neither", rest: false, order: ["inputTile"] },
+                { tag: "rest", rest: true, order: ["restButton", "inputTile"] },
+            ];
+        }
+        function test_backwards(data) {
+            panel.canRest = data.rest;
+            tile("logOutButton").forceActiveFocus();
+            for (const name of data.order) {
+                keyClick(Qt.Key_Backtab, Qt.ShiftModifier);
+                verify(tile(name).activeFocus, name);
+            }
+        }
         function test_7_what_plays_and_what_records() {
             compare(tile("outputTile").name, "ARZOPA");
             compare(tile("inputTile").name, "AB13X Headset Adapter");

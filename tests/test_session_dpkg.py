@@ -2770,8 +2770,9 @@ def test_rest(session, shell):
     def back(start):
         # labwc has the key only once its keyboard is there.
         press_after_pointer(session, "-k", "a")
-        found = wait_in_log(log_path, start, "rest: HEADLESS-1 is on")
-        assert "rest: over, somebody is there" in found, found[-3000:]
+        wait_in_log(log_path, start, "rest: over, somebody is there")
+        assert wait_for(lambda: since(log_path, start).rfind("rest: HEADLESS-1 is on")
+                        > since(log_path, start).rfind("rest: over"), 5), since(log_path, start)[-3000:]
         time.sleep(1.5)
 
     try:
@@ -2816,14 +2817,14 @@ def test_rest(session, shell):
         # The clock may have moved on.
         assert differing < 0.1, differing
 
-        # Asked for: Rest is above the others, the last of which is before the
-        # first tile.
+        # Asked for: Rest is before Log Out, which is before the first tile, for
+        # nobody may restart or shut down here and those two are passed over.
         start = len(log_path.read_text(errors="replace"))
         call_shell(session, "ToggleControlCentre")
         wait_in_log(log_path, start, "control centre: open")
         time.sleep(1)
         grim(runtime, display, OUT / "control-centre-rest.png")
-        press(session, "-s", "300", *["-M", "shift", "-k", "Tab", "-m", "shift"] * 4, "-k", "Return")
+        press(session, "-s", "300", *["-M", "shift", "-k", "Tab", "-m", "shift"] * 2, "-k", "Return")
         wait_in_log(log_path, start, "rest: the screens fade, asked for")
         found = wait_in_log(log_path, start, "rest: HEADLESS-1 is off", 10)
         assert "control centre: closed" in found, found[-3000:]
@@ -2836,8 +2837,11 @@ def test_rest(session, shell):
             stop(settings)
         log.close()
         as_person(entry, runtime, display, "gsettings", "reset", schema, "idle-delay")
-        # Nothing is left dark for the tests after this one.
+        # Nothing is left dark, or open, for the tests after this one.
         press_after_pointer(session, "-k", "Shift_L")
+        said = log_path.read_text(errors="replace")
+        if said.count("control centre: open") > said.count("control centre: closed"):
+            press(session, "-k", "Escape")
     grim(runtime, display, OUT / "rest-done.png")
 
 

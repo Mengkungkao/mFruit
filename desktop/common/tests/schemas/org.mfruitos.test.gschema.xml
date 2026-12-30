@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  The part of GNOME's settings that DesktopLook and WallClock use, as in
+  The part of GNOME's settings that DesktopLook, AccessChoices and WallClock
+  use, as in
   gsettings-desktop-schemas 48 (Debian Trixie), with mFruit OS's defaults
   (desktop/themes/system/mfruitos.gschema.override): the tests' own, so that
   they run the same where the installed ones are older. The session test uses
@@ -48,6 +49,26 @@
     </key>
     <key name="gtk-theme" type="s">
       <default>'mFruit'</default>
+    </key>
+    <key name="text-scaling-factor" type="d">
+      <range min="0.5" max="3.0"/>
+      <default>1.0</default>
+    </key>
+    <key name="cursor-size" type="i">
+      <default>24</default>
+    </key>
+    <key name="enable-animations" type="b">
+      <default>true</default>
+    </key>
+  </schema>
+  <schema id="org.gnome.desktop.a11y.interface" path="/org/gnome/desktop/a11y/interface/">
+    <key name="high-contrast" type="b">
+      <default>false</default>
+    </key>
+  </schema>
+  <schema id="org.gnome.desktop.a11y.magnifier" path="/org/gnome/desktop/a11y/magnifier/">
+    <key name="lens-mode" type="b">
+      <default>false</default>
     </key>
   </schema>
   <schema id="org.gnome.desktop.background" path="/org/gnome/desktop/background/">

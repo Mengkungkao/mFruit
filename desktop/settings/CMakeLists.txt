@@ -63,8 +63,10 @@ set(settings_sources
     src/storage.h src/storage.cpp
     src/drives.h src/drives.cpp
     src/applauncher.h src/applauncher.cpp
+    src/screenkeyboard.h src/screenkeyboard.cpp
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
+    "${common_dir}/accesschoices.h" "${common_dir}/accesschoices.cpp"
     "${common_dir}/wallclock.h" "${common_dir}/wallclock.cpp"
     "${common_dir}/searchtext.h" "${common_dir}/searchtext.cpp"
     "${common_dir}/soundlogic.h" "${common_dir}/soundlogic.cpp"
@@ -224,8 +226,10 @@ if(BUILD_TESTING)
     set(test_schemas "${CMAKE_BINARY_DIR}/schemas")
     add_custom_command(OUTPUT "${test_schemas}/gschemas.compiled"
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${test_schemas}"
-        COMMAND "${COMPILE_SCHEMAS}" --strict "--targetdir=${test_schemas}" "${common_dir}/tests/schemas"
-        DEPENDS "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml"
+        COMMAND "${CMAKE_COMMAND}" -E copy "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml"
+                "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml" "${test_schemas}"
+        COMMAND "${COMPILE_SCHEMAS}" --strict "${test_schemas}"
+        DEPENDS "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml" "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
         VERBATIM)
     add_custom_target(test-schemas DEPENDS "${test_schemas}/gschemas.compiled")
     # How the desktop looks, in those settings, and the copy of a picture.
@@ -236,6 +240,12 @@ if(BUILD_TESTING)
     add_dependencies(tst_appearance test-schemas)
     add_test(NAME appearance COMMAND tst_appearance)
     set_tests_properties(appearance PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    # What the person chose on the Accessibility page, in those settings.
+    qt_add_executable(tst_accessibility tests/tst_accessibility.cpp)
+    target_compile_definitions(tst_accessibility PRIVATE TEST_SCHEMAS="${test_schemas}")
+    target_link_libraries(tst_accessibility PRIVATE mfruitsettings PkgConfig::GIO Qt6::Test)
+    add_dependencies(tst_accessibility test-schemas)
+    add_test(NAME accessibility COMMAND tst_accessibility)
     # The clock that the shell and Settings show.
     qt_add_executable(tst_clock tests/tst_clock.cpp)
     target_compile_definitions(tst_clock PRIVATE TEST_SCHEMAS="${test_schemas}")

@@ -57,6 +57,7 @@ set(shell_sources
     src/keyboard.h src/keyboard.cpp
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
+    "${common_dir}/accesschoices.h" "${common_dir}/accesschoices.cpp"
     "${common_dir}/wallclock.h" "${common_dir}/wallclock.cpp"
     "${common_dir}/keyboarddevices.h" "${common_dir}/keyboarddevices.cpp"
     src/bluetooth.h src/bluetooth.cpp
@@ -141,6 +142,8 @@ install(FILES terminal-light.xresources terminal-dark.xresources
     DESTINATION "${CMAKE_INSTALL_DATADIR}/mfruitos-shell")
 install(PROGRAMS mfruit-shell DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(FILES systemd/mfruit-shell.service DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/systemd/user")
+install(FILES "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/glib-2.0/schemas")
 install(FILES shell.conf DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/mfruitos")
 
 option(BUILD_TESTING "Build the tests" ON)
@@ -152,8 +155,10 @@ if(BUILD_TESTING)
     set(test_schemas "${CMAKE_BINARY_DIR}/schemas")
     add_custom_command(OUTPUT "${test_schemas}/gschemas.compiled"
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${test_schemas}"
-        COMMAND "${COMPILE_SCHEMAS}" --strict "--targetdir=${test_schemas}" "${common_dir}/tests/schemas"
-        DEPENDS "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml"
+        COMMAND "${CMAKE_COMMAND}" -E copy "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml"
+                "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml" "${test_schemas}"
+        COMMAND "${COMPILE_SCHEMAS}" --strict "${test_schemas}"
+        DEPENDS "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml" "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
         VERBATIM)
     add_custom_target(test-schemas DEPENDS "${test_schemas}/gschemas.compiled")
     foreach(name apps home notifications controls icons password screensound speakersound)

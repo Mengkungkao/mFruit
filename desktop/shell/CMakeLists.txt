@@ -53,6 +53,7 @@ set(shell_sources
     src/recency.h
     src/notifications.h src/notifications.cpp
     src/appearance.h src/appearance.cpp
+    src/labwcfile.h src/labwcfile.cpp
     src/brightness.h src/brightness.cpp
     src/keyboard.h src/keyboard.cpp
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"

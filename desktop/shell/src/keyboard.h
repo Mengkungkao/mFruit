@@ -16,13 +16,15 @@
 // as long as the one the button opened shows, because squeekboard forgets the
 // button once a text field is entered or left. With no keyboard connected it
 // is started, not shown, if the session did not (raspi-config's Autodetect
-// starts it only for a touch screen).
+// starts it only for a touch screen). Settings' Accessibility page can have it
+// so with a keyboard too (AccessChoices::keyboardAlways).
 #pragma once
 
 #include <QObject>
 #include <QStringList>
 #include <QtQml/qqmlregistration.h>
 
+class AccessChoices;
 class KeyboardDevices;
 class QDBusServiceWatcher;
 class QFileSystemWatcher;
@@ -75,7 +77,9 @@ private:
     // Starts it, to show it once it is on the bus or only to have it ready.
     void start(bool show);
     void keyboardsChanged();
-    // Has it ready for a text field, when no keyboard is connected.
+    // It opens for text fields: no keyboard is connected, or always.
+    bool wanted() const;
+    // Has it ready for a text field, when it is wanted.
     void getReady();
     // The button asked for it, or that is over.
     void setAsked(bool asked);
@@ -87,6 +91,7 @@ private:
     QDBusServiceWatcher *m_watcher;
     QFileSystemWatcher *m_files;
     KeyboardDevices *m_devices;
+    AccessChoices *m_access;
     // At first, the session's own start of it has this long.
     QTimer *m_grace;
     // Set from its start until it is on the bus, or too long has passed.

@@ -394,6 +394,21 @@ QtObject {
         value: Appearance.accent
     }
 
+    // What Settings' Accessibility page says of how it looks. The size of
+    // text is for apps: the bar and the dock have no room for more.
+    property AccessChoices accessChoices: AccessChoices {
+    }
+    property Binding highContrast: Binding {
+        target: Theme
+        property: "highContrast"
+        value: shell.accessChoices.highContrast
+    }
+    property Binding reduceMotion: Binding {
+        target: Theme
+        property: "reduceMotion"
+        value: shell.accessChoices.reduceMotion
+    }
+
     // And for the terminals it starts.
     property Binding terminalColours: Binding {
         target: Apps

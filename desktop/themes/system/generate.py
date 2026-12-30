@@ -185,6 +185,8 @@ def themerc(p, name):
         "window.inactive.shadow.size: 24",
         f"window.active.shadow.color: {rgba_hex(shadow)}",
         f"window.inactive.shadow.color: {rgba_hex(inactive_shadow)}",
+        "magnifier.border.width: 2",
+        f"magnifier.border.color: {rgb(p['accent'])}",
         "",
         "menu.overlap.x: 0",
         "menu.overlap.y: 0",

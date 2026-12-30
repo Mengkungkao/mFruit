@@ -493,12 +493,17 @@ def start_shell(entry, runtime, display, status, log_path):
     debug messages, and its Wayland requests in the log. labwc hands its
     process ID to the service (LABWC_PID), for Dark Mode and Log Out, and its
     X display (DISPLAY), for X11 apps. There is no logind to say which login
-    session it asks for passwords in (MFRUIT_SHELL_SESSION)."""
+    session it asks for passwords in (MFRUIT_SHELL_SESSION). The headless
+    screen has a port (MFRUIT_SHELL_DRM), as a monitor has: it can turn off."""
     log = open(log_path, "w")
+    ports = log_path.with_name("ports")
+    (ports / "card0-HEADLESS-1").mkdir(parents=True, exist_ok=True)
+    for folder in (ports, *ports.iterdir()):
+        folder.chmod(0o755)
     process = as_user(entry, runtime, ["mfruit-shell"],
                       {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "1", "QT_QUICK_BACKEND": "software",
                        "LABWC_PID": labwc_pid(entry), "DISPLAY": x_display(entry, labwc_pid(entry)),
-                       "MFRUIT_SHELL_SESSION": "c1",
+                       "MFRUIT_SHELL_SESSION": "c1", "MFRUIT_SHELL_DRM": str(ports),
                        "QT_LOGGING_RULES": "mfruit.shell.*.debug=true", **status.environment(),
                        **session_bus_environment(runtime)}, log)
     text = lambda: log_path.read_text(errors="replace")  # noqa: E731
@@ -2007,7 +2012,7 @@ def test_settings_searches_and_opens_pages_beside_the_list(session, shell):
         time.sleep(0.3)
         press(session, "-M", "ctrl", "-k", "f", "-m", "ctrl")
         press(session, "-k", "Escape")
-        for _ in range(7):
+        for _ in range(8):
             press(session, "-k", "Down")
             time.sleep(0.3)
         press(session, "-k", "Return")
@@ -2744,6 +2749,96 @@ def test_settings_accessibility_page(session, shell):
         run("pkill", "-HUP", "-u", PERSON, "-x", "labwc", check=False)
         time.sleep(1)
     assert gsetting(session, "gtk-theme") == "'mFruit'"
+
+
+def test_rest(session, shell):
+    """The screen turns off once nobody has touched anything for the time that
+    Settings' Lock Screen page says, and at once with Rest in Control Centre;
+    a key brings it back, and does nothing else. The compositor says whether
+    it is off."""
+    entry, runtime, display = session
+    process, log_path = shell
+    schema = "org.gnome.desktop.session"
+    settings_path = OUT / "settings-lock-screen.log"
+    log = open(settings_path, "w")
+    before = grim(runtime, display, OUT / "rest-before.png")
+    settings = None
+
+    def text():
+        return settings_path.read_text(errors="replace")
+
+    def back(start):
+        # labwc has the key only once its keyboard is there.
+        press_after_pointer(session, "-k", "a")
+        found = wait_in_log(log_path, start, "rest: HEADLESS-1 is on")
+        assert "rest: over, somebody is there" in found, found[-3000:]
+        time.sleep(1.5)
+
+    try:
+        # The time that the package brings, chosen on the page: up to 1 minute.
+        assert gsetting(session, "idle-delay", schema) == "uint32 600"
+        settings = as_user(entry, runtime, ["mfruit-settings", "lock-screen"],
+                           {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                            "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime)}, log)
+        assert wait_for(lambda: "mfruit.settings: showing lock-screen" in text(), 15), text()[-4000:]
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-lock-screen.png")
+        press(session, "-k", "Return")
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-lock-screen-times.png")
+        start = len(log_path.read_text(errors="replace"))
+        press(session, "-k", "Up", "-k", "Up", "-k", "Up", "-k", "Return")
+        assert wait_for(lambda: gsetting(session, "idle-delay", schema) == "uint32 60", 5), \
+            gsetting(session, "idle-delay", schema)
+        wait_in_log(log_path, start, "rest: after 60 seconds")
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+        stop(settings)
+        settings = None
+        time.sleep(1)
+
+        # Nobody is there.
+        before = grim(runtime, display, OUT / "rest-before.png")
+        start = len(log_path.read_text(errors="replace"))
+        done = as_person(entry, runtime, display, "gsettings", "set", schema, "idle-delay", "2")
+        assert done.returncode == 0, done.stderr
+        wait_in_log(log_path, start, "rest: the screens fade, nobody is there", 10)
+        wait_in_log(log_path, start, "rest: HEADLESS-1 is off", 10)
+        # It stays off, and there is no picture of it to be had.
+        time.sleep(3)
+        assert "rest: over" not in since(log_path, start), since(log_path, start)[-3000:]
+        env = dict(os.environ, XDG_RUNTIME_DIR=str(runtime), WAYLAND_DISPLAY=display)
+        assert run("timeout", "3", "grim", str(OUT / "rest-off.png"), env=env, check=False).returncode != 0
+        done = as_person(entry, runtime, display, "gsettings", "set", schema, "idle-delay", "0")
+        assert done.returncode == 0, done.stderr
+        back(start)
+        after = grim(runtime, display, OUT / "rest-after.png")
+        differing = sum(a != b for a, b in zip(before[2], after[2])) / before[1]
+        # The clock may have moved on.
+        assert differing < 0.1, differing
+
+        # Asked for: Rest is above the others, the last of which is before the
+        # first tile.
+        start = len(log_path.read_text(errors="replace"))
+        call_shell(session, "ToggleControlCentre")
+        wait_in_log(log_path, start, "control centre: open")
+        time.sleep(1)
+        grim(runtime, display, OUT / "control-centre-rest.png")
+        press(session, "-s", "300", *["-M", "shift", "-k", "Tab", "-m", "shift"] * 4, "-k", "Return")
+        wait_in_log(log_path, start, "rest: the screens fade, asked for")
+        found = wait_in_log(log_path, start, "rest: HEADLESS-1 is off", 10)
+        assert "control centre: closed" in found, found[-3000:]
+        back(start)
+        # The key went no further: search would have opened for one.
+        assert QML_ERROR.findall(since(log_path, start)) == []
+        assert process.poll() is None
+    finally:
+        if settings is not None:
+            stop(settings)
+        log.close()
+        as_person(entry, runtime, display, "gsettings", "reset", schema, "idle-delay")
+        # Nothing is left dark for the tests after this one.
+        press_after_pointer(session, "-k", "Shift_L")
+    grim(runtime, display, OUT / "rest-done.png")
 
 
 def test_settings_raspberry_pi_page(session, status, system_service):

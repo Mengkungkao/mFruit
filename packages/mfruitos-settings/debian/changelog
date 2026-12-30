@@ -1,3 +1,11 @@
+mfruitos-settings (0.26) trixie; urgency=medium
+
+  * Lock Screen, a new page: when the screen turns off by itself.
+  * Wi-Fi, About and Date & Time stop looking again and again while the screen
+    is off, or the window is minimised or covered.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 23:42:57 +1100
+
 mfruitos-settings (0.25) trixie; urgency=medium
 
   * Accessibility, a new page: Text Size, Zoom, Increase Contrast, Reduce

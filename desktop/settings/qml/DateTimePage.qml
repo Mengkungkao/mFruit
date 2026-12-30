@@ -12,6 +12,8 @@ import MFruit
 DetailPage {
     id: page
 
+    // Somebody can see the window.
+    property bool seen: true
     readonly property alias system: systemSettings
     readonly property alias clock: wallClock
     readonly property alias clockState: kernelClock
@@ -90,7 +92,7 @@ DetailPage {
     ClockState {
         id: kernelClock
 
-        active: page.networkTime === true
+        active: page.seen && page.networkTime === true
     }
 
     TimeZones {

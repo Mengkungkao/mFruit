@@ -1,3 +1,10 @@
+mfruitos-processing (0.5) trixie; urgency=medium
+
+  * Does not look at the computer while the screen is off, or while other
+    windows cover it.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 23:42:57 +1100
+
 mfruitos-processing (0.4) trixie; urgency=medium
 
   * Follows the text size, the contrast and Reduce Motion chosen on the

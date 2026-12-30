@@ -5,7 +5,7 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.28 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.29 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -59,6 +59,7 @@ set(shell_sources
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
     "${common_dir}/accesschoices.h" "${common_dir}/accesschoices.cpp"
+    "${common_dir}/restchoices.h" "${common_dir}/restchoices.cpp"
     "${common_dir}/wallclock.h" "${common_dir}/wallclock.cpp"
     "${common_dir}/keyboarddevices.h" "${common_dir}/keyboarddevices.cpp"
     src/bluetooth.h src/bluetooth.cpp
@@ -70,6 +71,7 @@ set(shell_sources
     src/screensound.h src/screensound.cpp
     src/hdmiports.h src/hdmiports.cpp
     src/speakersound.h src/speakersound.cpp
+    src/rest.h src/rest.cpp
 )
 
 # The sound, for the status bar and Control Centre.
@@ -93,6 +95,7 @@ qt_add_qml_module(mfruitshell
         src/dbusutil.h
         "${common_dir}/iconprovider.h" "${common_dir}/iconprovider.cpp"
         src/windows.h src/windows.cpp
+        src/restscreens.h src/restscreens.cpp
         src/dockapps.h src/dockapps.cpp
         src/network.h src/network.cpp
         src/power.h src/power.cpp
@@ -110,7 +113,10 @@ qt_add_qml_module(mfruitshell
         QtQuick
 )
 qt6_generate_wayland_protocol_client_sources(mfruitshell
-    FILES ${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-foreign-toplevel-management-unstable-v1.xml
+    FILES
+        ${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-foreign-toplevel-management-unstable-v1.xml
+        ${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-output-power-management-unstable-v1.xml
+        ${CMAKE_CURRENT_SOURCE_DIR}/protocols/ext-idle-notify-v1.xml
 )
 target_include_directories(mfruitshell PRIVATE src "${common_dir}")
 target_compile_options(mfruitshell PRIVATE -Wall -Wextra)
@@ -134,7 +140,7 @@ set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml HomeLabel.qm
     SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml SoundTile.qml SoundList.qml
     MicrophoneGlyph.qml Banners.qml BannerCard.qml
     NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml ScreensTile.qml
-    ScreensQuestion.qml MirrorRoom.qml sizes.js
+    ScreensQuestion.qml MirrorRoom.qml RestCover.qml sizes.js
     # Shared with Settings; here a link to it, for the tests.
     "${common_dir}/qml/ScreensPicture.qml")
 install(FILES home.json DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/mfruitos")
@@ -162,7 +168,7 @@ if(BUILD_TESTING)
         DEPENDS "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml" "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
         VERBATIM)
     add_custom_target(test-schemas DEPENDS "${test_schemas}/gschemas.compiled")
-    foreach(name apps home notifications controls icons password screensound speakersound)
+    foreach(name apps home notifications controls icons password screensound speakersound rest)
         qt_add_executable(tst_${name} tests/tst_${name}.cpp ${shell_sources})
         target_include_directories(tst_${name} PRIVATE src "${common_dir}")
         target_compile_definitions(tst_${name} PRIVATE MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}"
@@ -193,7 +199,7 @@ if(MFRUITOS_QML_IMPORT_PATH)
                  SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml SoundTile.qml
                  SoundList.qml MicrophoneGlyph.qml Banners.qml
                  BannerCard.qml NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml
-                 ScreensTile.qml ScreensQuestion.qml MirrorRoom.qml ScreensPicture.qml)
+                 ScreensTile.qml ScreensQuestion.qml MirrorRoom.qml RestCover.qml ScreensPicture.qml)
         add_test(NAME "qmllint-${file}"
             COMMAND Qt6::qmllint --max-warnings 0 -I "${QT_QML_OUTPUT_DIRECTORY}" -I "${MFRUITOS_QML_IMPORT_PATH}"
                     "${CMAKE_CURRENT_SOURCE_DIR}/${file}")

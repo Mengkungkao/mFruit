@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  The part of GNOME's settings that DesktopLook, AccessChoices and WallClock
-  use, as in
+  The part of GNOME's settings that DesktopLook, AccessChoices, RestChoices
+  and WallClock use, as in
   gsettings-desktop-schemas 48 (Debian Trixie), with mFruit OS's defaults
   (desktop/themes/system/mfruitos.gschema.override): the tests' own, so that
   they run the same where the installed ones are older. The session test uses
@@ -69,6 +69,11 @@
   <schema id="org.gnome.desktop.a11y.magnifier" path="/org/gnome/desktop/a11y/magnifier/">
     <key name="lens-mode" type="b">
       <default>false</default>
+    </key>
+  </schema>
+  <schema id="org.gnome.desktop.session" path="/org/gnome/desktop/session/">
+    <key name="idle-delay" type="u">
+      <default>600</default>
     </key>
   </schema>
   <schema id="org.gnome.desktop.background" path="/org/gnome/desktop/background/">

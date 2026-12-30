@@ -31,7 +31,7 @@ private Q_SLOTS:
         // Those inside a page come after it.
         QCOMPARE(catalog.pageIds(), (QStringList{u"wifi"_s, u"bluetooth"_s, u"general"_s, u"about"_s,
                                                  u"software-update"_s, u"storage"_s, u"datetime"_s, u"accessibility"_s, u"appearance"_s,
-                                                 u"display"_s, u"sound"_s, u"raspberry-pi"_s}));
+                                                 u"display"_s, u"lock-screen"_s, u"sound"_s, u"raspberry-pi"_s}));
         // The list has only the others, in three groups.
         QStringList list;
         for (const QVariant &section : catalog.sections()) {
@@ -39,7 +39,7 @@ private Q_SLOTS:
                 list.append(page.toMap().value(u"id"_s).toString());
             list.append(u"|"_s);
         }
-        QCOMPARE(list.join(u' '), u"wifi bluetooth | general accessibility appearance display sound | raspberry-pi |"_s);
+        QCOMPARE(list.join(u' '), u"wifi bluetooth | general accessibility appearance display lock-screen sound | raspberry-pi |"_s);
         // A page says which one it is inside, and which are inside it.
         QCOMPARE(catalog.page(u"storage"_s).value(u"parent"_s).toString(), u"general"_s);
         QCOMPARE(catalog.page(u"general"_s).value(u"parent"_s).toString(), QString());

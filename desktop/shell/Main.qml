@@ -364,6 +364,28 @@ QtObject {
         }
     }
 
+    // The black over each screen as it fades to rest and while it is off;
+    // over those that show the same as the main one too.
+    property Instantiator restCovers: Instantiator {
+        model: Application.screens.filter(screen => screen.name !== "")
+
+        delegate: RestCover {
+            required property var modelData
+
+            screen: modelData
+            main: modelData.name === shell.firstScreen.name
+        }
+    }
+    property Connections restWatch: Connections {
+        target: Rest
+
+        // Nothing that was open is there when somebody comes back.
+        function onChanged() {
+            if (Rest.resting)
+                shell.closeAll(null);
+        }
+    }
+
     // The sound of a screen on HDMI that the sound server missed.
     property ScreenSound screenSound: ScreenSound {
     }

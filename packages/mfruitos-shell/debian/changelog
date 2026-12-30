@@ -1,3 +1,12 @@
+mfruitos-shell (0.29) trixie; urgency=medium
+
+  * Rest: the screen fades and the monitor turns off after ten minutes without
+    anybody, or at once with Rest in Control Centre. Any key, the mouse or a
+    touch brings it back. A video keeps the screen on. The Raspberry Pi goes on.
+  * Not on a virtual screen, which a remote desktop uses with no monitor.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 23:42:57 +1100
+
 mfruitos-shell (0.28) trixie; urgency=medium
 
   * Follows the choices on the Accessibility page of Settings: more

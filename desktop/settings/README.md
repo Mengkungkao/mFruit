@@ -39,8 +39,8 @@ mfruit-settings --list             # what can be opened (no screen needed)
   it; one that nobody chose makes way for the list.
 - **The list**: a large title, the search field, and the pages in three
   groups, each with its icon, a glyph on a squircle of its colour: Wi-Fi and
-  Bluetooth; General, Accessibility, Appearance, Display and Sound; Raspberry Pi. Scrolled,
-  the title moves into the bar.
+  Bluetooth; General, Accessibility, Appearance, Display, Lock Screen and
+  Sound; Raspberry Pi. Scrolled, the title moves into the bar.
 - **General** is a short list of its own: About, Software Update, Storage and
   Date & Time. They open over it, with "General" to go back, beside the list
   too. From search or the command line a page in it opens at once, and back is
@@ -184,6 +184,9 @@ mfruit-settings --list             # what can be opened (no screen needed)
     (`AccessChoices`, [desktop/common](../common)) and followed at once by
     Settings, mFruit Store and Processing, and by the shell, which has labwc
     follow. The text size is kept once the slider is let go.
+- **Lock Screen**: Turn Off the Screen, after 1 minute to 1 hour, or never.
+    Kept in GNOME's settings (`RestChoices`, `desktop/common`); the shell does
+    it.
 - **Appearance**:
   - **Light and Dark**, on two small pictures of the desktop with the
     wallpaper and accent in use. It is Control Centre's Dark Mode; the list of
@@ -332,6 +335,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `qml/DisplayPage.qml` | Display: how the screens work together, a group for each screen, and the question whether to keep a change |
 | `qml/ChoiceSheet.qml` | A sheet with one setting's choices |
 | `qml/AccessibilityPage.qml` | Accessibility |
+| `qml/LockScreenPage.qml` | Lock Screen |
 | `qml/AppearancePage.qml` | Appearance: light and dark, the accent colours, the wallpapers |
 | `qml/ChoiceGrid.qml`, `qml/ChoiceTile.qml` | Choices beside each other, of which one is in use, and one of them |
 | `qml/DesktopPreview.qml` | A small picture of the desktop, or of a wallpaper |

@@ -146,12 +146,17 @@ Item {
             tryCompare(row, "value", "Raspberry Pi 4 Model B Rev 1.5");
             verify(!row.stacked);
             choices.textScale = 1.5;
-            root.width = 400;
-            tryCompare(row, "stacked", true);
-            const under = findChild(row, "valueUnder");
-            tryVerify(() => under.visible && under.height > 0 && !under.truncated
-                            && row.height > 2 * under.height);
-            compare(under.text, row.value);
+            // On one line or on more, as wide as the font is.
+            for (const width of [400, 300]) {
+                root.width = width;
+                tryCompare(row, "stacked", true);
+                const under = findChild(row, "valueUnder");
+                tryVerify(() => under.visible && under.height > 0 && !under.truncated
+                                && under.y >= under.font.pixelSize
+                                && under.mapToItem(row, 0, under.height).y <= row.height,
+                          5000, "at " + width);
+                compare(under.text, row.value);
+            }
         }
 
         // Texts that show, below an item, with where they are.

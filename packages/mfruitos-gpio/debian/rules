@@ -1,0 +1,13 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@ --buildsystem=cmake --sourcedirectory=gpio-sensors
+
+# common/ is a link to desktop/common, what it shares with Settings, mFruit
+# Store and the shell; MFruit/ to the MFruit module, which it imports: with it,
+# the build's tests lint every QML file, failing on any warning, and drive the
+# window off screen. No test touches a pin: the helper runs on GPIO Zero's mock
+# pins.
+override_dh_auto_configure:
+	dh_auto_configure -- -DMFRUITOS_COMMON_DIR=$(CURDIR)/common \
+		-DMFRUITOS_QML_IMPORT_PATH=$(CURDIR)

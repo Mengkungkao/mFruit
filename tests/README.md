@@ -199,6 +199,20 @@ a Pi's screen and asks you to install VLC while something else has apt's lock, t
 open it and to remove it; it reads from the journal and from dpkg what
 happened. VLC must not be installed before.
 
+`test_gpio_helper.py` runs the helper of GPIO & Sensors
+(`applications/gpio-sensors/helper`) on GPIO Zero's mock pins: driving pins and
+letting go of them, the live view, the I2C scan, and the sensors, which
+`fakei2c.py` makes up with the numbers of their data sheets. It runs every
+program that the app can write for Thonny. With GPIO Zero 2 and lgpio it also
+checks on a made-up chip that another program can have a pin that was let go
+of; the build container has GPIO Zero 1.6, so that runs in the session test,
+with the installed helper. `test_gpio_app.py` checks what holds the app
+together.
+
+`device/gpio.sh <user>@<address> [<.deb> ...]` starts GPIO & Sensors on a Pi's
+screen and asks you to blink an LED and to read a sensor, and to run both
+programs in Thonny.
+
 `test_mfruit_processing.py` checks what holds Processing
 (`applications/mfruit-processing`) together: every file built and linted, the
 desktop file named for the window's app ID, nothing run as root and no signal

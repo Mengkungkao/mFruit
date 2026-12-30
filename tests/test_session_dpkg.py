@@ -50,7 +50,8 @@ THONNY_PROBE = REPO / "tests" / "session" / "thonny_probe.py"
 ICON_PROBE = REPO / "tests" / "qml" / "icon-probe.qml"
 TEXT_FIELD = REPO / "tests" / "gtk" / "text-field.py"
 PACKAGES = ["mfruitos-greeter", "mfruitos-session", "mfruitos-shell", "mfruitos-desktop-theme", "mfruitos-theme",
-            "mfruitos-core", "mfruitos-settings", "mfruitos-store", "mfruitos-processing"]
+            "mfruitos-core", "mfruitos-settings", "mfruitos-store", "mfruitos-processing", "mfruitos-hardware",
+            "mfruitos-gpio"]
 PERSON = "mfruit-test"
 # The colours of the MFruit tokens (light) that the pictures should show.
 TITLE_BAR = (0xf5, 0xf4, 0xf2)       # secondaryBackground; the thin material's plain colour too
@@ -3421,6 +3422,117 @@ def test_settings_software_update_page(session, status, package_kit):
         stop(process)
         log.close()
         note.unlink(missing_ok=True)
+
+
+# GPIO & Sensors ---------------------------------------------------------------------
+
+def test_gpio_files():
+    files = files_of("mfruitos-gpio")
+    for path in ("/usr/bin/mfruit-gpio", "/usr/share/mfruit-gpio/helper.py",
+                 "/usr/share/mfruit-gpio/sensors/bme280.py", "/usr/share/applications/org.mfruitos.Gpio.desktop",
+                 "/usr/share/icons/hicolor/scalable/apps/org.mfruitos.Gpio.svg",
+                 "/usr/share/man/man1/mfruit-gpio.1.gz"):
+        assert path in files, path
+    version = run("dpkg-query", "-W", "-f", "${Version}", "mfruitos-gpio").stdout.strip()
+    assert run("mfruit-gpio", "--version").stdout.strip() == f"mfruit-gpio {version}"
+    # What the helper runs, and Raspberry Pi's GPIO Zero.
+    assert Path("/usr/bin/pinctrl").exists() and Path("/usr/sbin/i2cdetect").exists()
+    assert run("dpkg-query", "-W", "-f", "${Version}", "python3-gpiozero").stdout.startswith("2.")
+
+
+def test_gpio_blinks_a_pin_and_writes_the_program(session, shell):
+    """GPIO & Sensors with the keyboard: the header of a Raspberry Pi 4 from the
+    real mfruitos-hardware, GPIO17 switched on and blinking with the real
+    helper, on GPIO Zero's mock pins as a container has none, and its program
+    saved for Thonny. The pin is let go of first, and the helper ends with the
+    window."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    folder = runtime / "gpio-test"
+    for name, text in (("proc/device-tree/model", "Raspberry Pi 4 Model B Rev 1.5\0"),
+                       ("proc/device-tree/compatible", "raspberrypi,4-model-b\0brcm,bcm2711\0")):
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(text)
+    # How a Raspberry Pi 4 looks with I2C and the serial port on, and nothing
+    # on the header.
+    names = {2: "a0    pu | hi // GPIO2 = SDA1", 3: "a0    pu | hi // GPIO3 = SCL1",
+             14: "a5    pn | hi // GPIO14 = TXD1", 15: "a5    pu | hi // GPIO15 = RXD1"}
+    table = "".join(f"{gpio:2}: {names.get(gpio, f'ip    pd | lo // GPIO{gpio} = input')}\n" for gpio in range(28))
+    (folder / "table").write_text(table)
+    (folder / "pinctrl").write_text(
+        '#!/bin/sh\nfor pin in $(echo "$2" | tr , " "); do grep "^ *$pin:" "$(dirname "$0")/table"; done\n')
+    (folder / "pinctrl").chmod(0o755)
+    log_path = OUT / "gpio.log"
+    log = open(log_path, "w")
+    service = as_user(entry, runtime, ["/usr/libexec/mfruitos-hardware"],
+                      {"MFRUITOS_HARDWARE_ROOT": str(folder), **session_bus_environment(runtime)}, log)
+    process = None
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(pattern):
+        assert wait_for(lambda: re.search(pattern, text())), (pattern, text()[-6000:])
+
+    def picture(name):
+        time.sleep(1.5)
+        return grim(runtime, display, OUT / f"gpio-{name}.png")
+
+    def board_is_there():
+        return as_person(entry, runtime, display, "busctl", "--user", "call", "org.freedesktop.DBus",
+                         "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", "s",
+                         "org.mfruitos.Hardware1").stdout.strip() == "b true"
+
+    helper = ("pgrep", "-u", PERSON, "-f", "mfruit-gpio/helper.py")
+    mark = len(shell_log.read_text(errors="replace"))
+    try:
+        # Before the app asks for it: D-Bus would start one that sees the
+        # container, which is no Raspberry Pi.
+        assert wait_for(board_is_there, 10) and service.poll() is None, text()
+        process = as_user(entry, runtime, ["mfruit-gpio"],
+                          {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                           "QT_LOGGING_RULES": "mfruit.gpio.debug=true", "GPIOZERO_PIN_FACTORY": "mock",
+                           "MFRUIT_GPIO_TOOLS": str(folder), **session_bus_environment(runtime)}, log)
+        wait_for_line(r'hears \{"event": "ready"\}')
+        wait_for_line(r'hears \{"event": "pins"')
+        assert run(*helper, check=False).returncode == 0
+        assert wait_for(lambda: re.search(r"dock: .*org\.mfruitos\.Gpio\.desktop \[running 1 window\(s\) active",
+                                          since(shell_log, 0)), 30), since(shell_log, mark)[-4000:]
+        picture("pins")
+
+        # Pin 11 is GPIO17; Output is after Not Used.
+        press(session, *["-k", "Down"] * 6, "-k", "Tab", "-k", "Right")
+        wait_for_line(r'hears \{"event": "pin", "gpio": 17, "as": "output", "on": false')
+        time.sleep(1)
+        press(session, "-k", "Tab", "-k", "space")
+        wait_for_line(r'hears \{"event": "pin", "gpio": 17, "as": "output", "on": true')
+        width, height, rows = picture("output")
+        accent = sum(close_to(rows[y][x], ACCENT, 24) for y in range(height) for x in range(width))
+        assert accent > 400, f"{accent} pixels of the accent colour in gpio-output.png"
+        press(session, "-k", "Tab", "-k", "space")
+        wait_for_line(r'hears \{"event": "pin", "gpio": 17, "as": "blink"')
+        picture("blink")
+
+        # The speed, Copy, and Open in Thonny, which is not installed here.
+        press(session, "-k", "Tab", "-k", "Tab", "-k", "Tab", "-k", "Return")
+        wait_for_line(r'hears \{"event": "released", "gpio": 17\}')
+        program = Path(entry.pw_dir) / "Documents" / "GPIO Programs" / "blink_gpio17.py"
+        assert wait_for(program.is_file, 10), text()[-4000:]
+        wait_for_line(r"cannot open Thonny")
+        picture("thonny")
+        # The program runs as it is, for as long as it is let.
+        ran = run("runuser", "-u", PERSON, "--", "env", "GPIOZERO_PIN_FACTORY=mock", "timeout", "3", "python3",
+                  str(program), check=False)
+        assert (ran.returncode, ran.stderr) == (124, ""), (ran, program.read_text())
+
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+|Traceback|look-failed", text()), text()[-4000:]
+    finally:
+        if process is not None:
+            stop(process)
+        stop(service)
+        log.close()
+    assert wait_for(lambda: run(*helper, check=False).returncode == 1, 10), "the helper is still there"
 
 
 # mFruit Store -----------------------------------------------------------------------

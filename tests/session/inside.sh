@@ -17,7 +17,7 @@ mkdir -p /tmp/debs
 # PCManFM, PipeWire, UPower, Xwayland.
 for package in mfruitos-theme mfruitos-desktop-theme mfruitos-shell mfruitos-session \
 	mfruitos-greeter mfruitos-desktop mfruitos-core mfruitos-system mfruitos-settings \
-	mfruitos-store mfruitos-processing mfruitos-hardware; do
+	mfruitos-store mfruitos-processing mfruitos-hardware mfruitos-gpio; do
 	cp /src/build/out/"$package"/*.deb /tmp/debs/
 done
 # With it mFruit Store fetches Pi-Apps from the internet, which is not ours to
@@ -50,7 +50,8 @@ dbus-uuidgen --ensure
 dpkg-query -W -f '${Package} ${Version}\n' labwc cage greetd qml-qt6 \
 	qml6-module-org-kde-layershell mfruitos-greeter mfruitos-session mfruitos-shell \
 	mfruitos-desktop-theme mfruitos-theme mfruitos-desktop mfruitos-core mfruitos-system \
-	mfruitos-settings mfruitos-store mfruitos-processing polkitd packagekit appstream \
+	mfruitos-settings mfruitos-store mfruitos-processing mfruitos-gpio python3-gpiozero \
+	python3-lgpio polkitd packagekit appstream \
 	raspi-config chromium pcmanfm
 
 cd /src
@@ -58,3 +59,7 @@ MFRUITOS_SESSION_TEST=1 MFRUITOS_TEST_OUT=/out python3 -m pytest -q -rs -p no:ca
 	tests/test_session_dpkg.py tests/test_two_screens_dpkg.py tests/test_greeter.py \
 	tests/test_hardware_dpkg.py \
 	tests/test_system_dpkg.py
+# The helper of GPIO & Sensors as installed, with Raspberry Pi's GPIO Zero 2 and
+# lgpio: the build container has Debian's GPIO Zero 1.6.
+MFRUIT_GPIO_HELPER=/usr/share/mfruit-gpio python3 -m pytest -q -rs -p no:cacheprovider \
+	tests/test_gpio_helper.py

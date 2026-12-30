@@ -1,0 +1,60 @@
+.TH MFRUIT-GPIO 1 2026-12-29 "mFruit OS" "mFruit OS"
+.SH NAME
+mfruit-gpio \- GPIO & Sensors
+.SH SYNOPSIS
+.B mfruit-gpio
+.RB [ pins | sensors ]
+.SH DESCRIPTION
+.B mfruit-gpio
+opens GPIO & Sensors: the pins of the Raspberry Pi's 40-pin header, and the
+sensors on its I2C bus.
+.PP
+.B Pins
+shows which pins are on, off or in use. A pin that is free can be switched on
+and off, blink, be dimmed with PWM, or be read, with a pull-up or a pull-down.
+Pins that something else has are locked: those of I2C, SPI and the serial port
+while these are on, those a HAT is recognised by, and those another program
+uses. Looking at a pin changes nothing.
+.PP
+.B Sensors
+scans the I2C bus, and reads a sensor once a second: BME280, BMP280, SHT31,
+AHT20, BH1750 or MPU6050.
+.PP
+For what was just done there is a Python program that does the same, with GPIO
+Zero or smbus2. Copy copies it. Open in Thonny saves it in
+.I GPIO Programs
+in the Documents folder, never over another one, lets go of the pin, as two
+programs cannot have it, and opens it in Thonny.
+.PP
+When the window is closed, or the program ends for any other reason, the pins
+it switched on go off.
+.PP
+There is one window. Started again, it comes forward.
+.SH OPTIONS
+.TP
+.BR pins ", " sensors
+The page to open.
+.TP
+.B \-\-version
+Print the version and exit.
+.SH EXIT STATUS
+0 when the window is closed; 1 when GPIO & Sensors is open already and does not
+answer; 2 when there is no such page.
+.SH ENVIRONMENT
+.TP
+.B QT_LOGGING_RULES
+.B mfruit.gpio.debug=true
+logs what the app and its helper tell each other.
+.TP
+.B GPIOZERO_PIN_FACTORY
+.B mock
+uses pins that are not real, to try the app without wires.
+.SH FILES
+.TP
+.I /usr/share/mfruit-gpio/helper.py
+The helper, in Python, which has the pins. It runs as the person who started
+the app.
+.SH SEE ALSO
+.BR pinctrl (1),
+.BR i2cdetect (8),
+.BR thonny (1)

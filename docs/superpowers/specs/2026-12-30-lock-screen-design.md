@@ -1,6 +1,6 @@
 # Lock Screen: the screen turns off, and a password brings the desktop back
 
-State: proposed, 2026-12-30. Nothing is built.
+State: approved by the owner on 2026-12-30, with Rest. Nothing is built.
 
 ## Why
 
@@ -8,8 +8,12 @@ Today nothing turns the monitor off, and whoever sits down at the Pi has the
 desktop. The owner chose this as the third step for Settings, after General
 with Storage and Accessibility, to be shown before it is built.
 
-A Raspberry Pi 4 cannot sleep: `/sys/power/state` is empty. So there is no
-Sleep button. The monitor turns off; downloads and music go on.
+A Raspberry Pi 4 cannot sleep: `/sys/power/state` is empty, and Raspberry Pi's
+kernel is built without suspend and hibernation. mFruit OS builds no kernel of
+its own. So there is **Rest**, which is not called Sleep because the Pi stays
+on: the monitor turns off and the desktop does as little as it can. Downloads
+and music go on, and apps stay open. What it saves is mostly the monitor's
+power; the processor already slows down by itself (`ondemand`, 600 MHz).
 
 ## What a person sees
 
@@ -21,6 +25,8 @@ Sleep button. The monitor turns off; downloads and music go on.
   notifications, no window titles and no Restart or Shut Down, which would
   lose work.
 - **Lock now:** Super+L, and a Lock button in Control Centre.
+- **Rest:** by itself after the time chosen, or at once with the Rest button in
+  Control Centre. Any key, the mouse or touch ends it.
 - **Videos** keep the screen on, when the app asks for it as Chromium does.
 
 ## Settings: the Lock Screen page
@@ -48,6 +54,10 @@ and says why.
 - **Idling:** the shell listens to `ext-idle-notify-v1`, which tells it once
   when the time is over. There is no polling. `wlr-output-power-management`
   turns the screens off and on.
+- **While it rests** the shell draws nothing: its clock and its figures wait,
+  and are right again before the screen shows. Processing and Settings stop
+  looking, as they do when minimised. Wi-Fi stays as it is, so that the router
+  does not drop the Pi and SSH and RustDesk still reach it.
 - The choices are kept in GNOME's own settings (`org.gnome.desktop.session`
   `idle-delay`, `org.gnome.desktop.screensaver` `lock-enabled` and
   `lock-delay`).
@@ -74,7 +84,7 @@ and says why.
 ## Order
 
 1. Try turning the owner's monitor off and on from the Pi.
-2. Turning off the screen, with its row in Settings.
+2. Rest: turning off the screen, its button, and its row in Settings.
 3. The lock app, Super+L and the button.
 4. The password's row, and the lock after the screen turned off.
 
@@ -84,3 +94,9 @@ The password check against a stand-in for PAM; the page and the lock screen in
 QML; in CI's session test: idle for a short time, the screen off and back on,
 locked by Super+L, a wrong and a right password, and the lock app killed while
 it is locked, after which the desktop must not show.
+
+## Afterwards, on its own: a faster start
+
+Measured on the owner's Pi 4B on 2026-12-30 with `systemd-analyze`: 2.9 s for
+the kernel and 18.3 s for the services, 21.2 s together. What of that a person
+waits for is not measured yet.

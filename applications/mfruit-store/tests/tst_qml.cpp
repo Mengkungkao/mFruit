@@ -11,6 +11,7 @@
 #include "iconprovider.h"
 #include "mockcore.h"
 #include "mockpackages.h"
+#include "mockpolkit.h"
 #include "mocksystem.h"
 #include "packagekit.h"
 #include "pictures.h"
@@ -123,9 +124,10 @@ public Q_SLOTS:
         if (!m_system.start() || !m_session.start())
             return;
         m_kit = new MockPackages(this);
+        m_polkit = new MockPolkit(this);
         m_core = new MockCore(this);
         m_computer = new MockSystem(this);
-        if (!m_kit->start() || !m_core->start() || !m_computer->start())
+        if (!m_kit->start() || !m_polkit->start() || !m_core->start() || !m_computer->start())
             qFatal("The stand-ins did not start");
     }
 
@@ -144,6 +146,7 @@ private:
     TestBus m_system;
     TestBus m_session;
     MockPackages *m_kit = nullptr;
+    MockPolkit *m_polkit = nullptr;
     MockCore *m_core = nullptr;
     MockSystem *m_computer = nullptr;
     TestStore *m_store = nullptr;

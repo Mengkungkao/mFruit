@@ -1,0 +1,9 @@
+#!/usr/bin/make -f
+
+# apps/ is platform/apps, api/ platform/api with the manifest's schema. The
+# program for the tests is not built: tests/test_apps.py builds it.
+%:
+	dh $@ --buildsystem=cmake --sourcedirectory=apps
+
+override_dh_auto_configure:
+	dh_auto_configure -- -DBUILD_TESTING=OFF

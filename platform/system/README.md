@@ -151,6 +151,15 @@ person starts from the desktop counts as at the screen: `mfruitos-core`
 starts it in their systemd user manager, in no login session, and polkit
 then takes the user's session at the screen (logind's display session).
 
+[`mfruitos-packagekit.conf`](mfruitos-packagekit.conf) is about another
+service: only root may call `SetHints` of PackageKit, because Debian Trixie's
+PackageKit (1.3.1) can be made to run code as root with that call, by any
+program and without a password
+([GHSA-rrjq-gjgq-xvgj](https://security-tracker.debian.org/tracker/source-package/packagekit)).
+mFruit Store and Software Update do without it. Programs that use PackageKit's
+own library, such as `pkcon` and GNOME Software, work for root only. The file
+goes once Trixie's PackageKit is fixed.
+
 The service asks polkit about the caller's bus name (`system-bus-name`), so
 polkit sees the calling process itself; root needs no asking. `Reboot` and
 `PowerOff` then go to systemd-logind as root, which ends the session's apps
@@ -271,7 +280,8 @@ run time, and polkit, raspi-config, timedated and logind on the system bus.
 | `mfruitos-wifi-keepalive.service` | The keep-alive's systemd unit, without any rights |
 | `mfruitos-screens.service`, `60-mfruitos-screens.rules` | The third program's systemd unit, and udev's rule that starts it |
 | `org.mfruitos.system1.policy`, `org.mfruitos.system1.rules` | polkit's actions and rule |
-| `org.mfruitos.packages.rules` | polkit's rule for PackageKit: an administrator at the screen installs, updates and removes signed packages, in mFruit Store and in Settings' Software Update, without a password |
+| `org.mfruitos.packages.rules` | polkit's rule for PackageKit: an administrator at the screen installs, updates and removes signed packages, in mFruit Store and in Settings' Software Update, without a password; anyone else's administrator password for a removal is kept a few minutes |
+| `mfruitos-packagekit.conf` | The system bus's rule that only root may give PackageKit hints (`/etc/dbus-1/system.d/`) |
 
 Build it and run its unit tests with CMake (it needs `libglib2.0-dev`):
 

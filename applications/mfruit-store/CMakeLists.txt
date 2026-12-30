@@ -4,7 +4,7 @@
 # 6.8, as Debian Trixie ships it, and the MFruit QML module (mfruitos-theme)
 # at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-store VERSION 0.7 LANGUAGES CXX)
+project(mfruitos-store VERSION 0.8 LANGUAGES CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Network Qml Quick)
 find_package(PkgConfig REQUIRED)
@@ -55,6 +55,7 @@ set(store_sources
     "${common_dir}/onewindow.h" "${common_dir}/onewindow.cpp"
     "${common_dir}/packagelogic.h" "${common_dir}/packagelogic.cpp"
     "${common_dir}/packagekit.h" "${common_dir}/packagekit.cpp"
+    "${common_dir}/polkitask.h" "${common_dir}/polkitask.cpp"
     "${common_dir}/updatelogic.h" "${common_dir}/updatelogic.cpp"
     "${common_dir}/softwareupdates.h" "${common_dir}/softwareupdates.cpp"
 )
@@ -170,6 +171,7 @@ if(BUILD_TESTING)
         tests/mockpackages.h tests/mockpackages.cpp
         tests/testpiapps.h tests/testpiapps.cpp
         tests/testpictures.h tests/testpictures.cpp
+        "${common_dir}/tests/mockpolkit.h"
         "${common_dir}/tests/mocktransactions.h" "${common_dir}/tests/mocktransactions.cpp")
     target_include_directories(storetests PUBLIC tests "${common_dir}/tests")
     target_compile_options(storetests PRIVATE -Wall -Wextra)

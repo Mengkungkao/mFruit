@@ -1,0 +1,41 @@
+# platform/apps
+
+`mfruit-app`: installs, updates, rolls back, uninstalls and starts apps in mFruit
+OS's own format, from a terminal, for the person who runs it. C on GLib,
+json-glib and libarchive. Packaged as
+[`mfruitos-apps`](../../packages/mfruitos-apps/README.md). Why it is as it is:
+[the design](../../docs/superpowers/specs/2026-12-31-app-format-design.md).
+
+    mfruit-app install hello-1.0.mfruitapp
+    mfruit-app update hello-1.1.mfruitapp
+    mfruit-app rollback org.mfruitos.Hello
+    mfruit-app uninstall org.mfruitos.Hello
+
+**An app is not in a sandbox:** it runs as the person who opens it and can read
+and change what they can. `mfruit-app` says so before it installs one.
+
+## An app
+
+A tar file, plain or compressed with gzip, xz or zstd, whose name ends in
+`.mfruitapp`. At its top is `manifest.json`
+([schema](../api/manifest.schema.json)); the rest is the app's own files. The
+entrypoint is started with the person's rights and with
+
+| Variable | |
+|---|---|
+| `MFRUIT_APP_ID`, `MFRUIT_APP_VERSION` | from the manifest |
+| `MFRUIT_APP_DIR` | the version's folder; nothing is to be written there |
+| `MFRUIT_APP_DATA` | the folder for its data, which updates and uninstalling leave |
+
+[`example/`](example/) is a sample app. `example/pack.sh <folder>` packs its
+versions 1.0 and 1.1, and a 1.2 that does not start.
+
+## The code
+
+- `src/manifest.c`: reads and checks a manifest, and whether it fits this computer
+- `src/files.c`: unpacks an app, and copies, removes and flushes folders
+- `src/apps.c`: the installed apps, their versions, and starting them
+- `src/main.c`: the command line
+
+`tests/test_apps.py` tests it, among others by stopping every command at each of
+its steps, as a power cut would.

@@ -289,7 +289,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `src/navigator.*` | `Navigator`: which pages are open, the last on top or one at a time; the view follows its signals |
 | `src/logging.*` | The log category `mfruit.settings` |
 | `src/wifi.*` | `Wifi`: Wi-Fi from NetworkManager on the system bus, and `WifiNetworks`, the networks in range as a list model |
-| `src/polkitask.*` | Asks polkit whether Settings may do something, so that it knows a refusal from a password prompt that was put away |
+| `../common/polkitask.*` | Asks polkit whether the program may do something, so that it knows a refusal from a password prompt that was put away; shared with mFruit Store |
 | `src/wifilogic.*` | What Wi-Fi decides without NetworkManager: security from an access point's flags, a frequency's band, what is wrong with a password, signal bars, one row a name, a new connection's settings, why a join failed |
 | `src/bluetooth.*` | `Bluetooth`: adapters, devices, pairing and connecting, from BlueZ on the system bus, and `BluetoothDevices`, a list model |
 | `src/bluetoothagent.*` | BlueZ's pairing agent (`org.bluez.Agent1`): what BlueZ asks while a device is being paired |

@@ -41,7 +41,6 @@ set(settings_sources
     src/settingswindow.h src/settingswindow.cpp
     src/wifilogic.h src/wifilogic.cpp
     src/wifi.h src/wifi.cpp
-    src/polkitask.h src/polkitask.cpp
     src/countries.h src/countries.cpp
     src/countrylist.h src/countrylist.cpp
     src/systemsettings.h src/systemsettings.cpp
@@ -79,6 +78,7 @@ set(settings_sources
     "${common_dir}/onewindow.h" "${common_dir}/onewindow.cpp"
     "${common_dir}/packagelogic.h" "${common_dir}/packagelogic.cpp"
     "${common_dir}/packagekit.h" "${common_dir}/packagekit.cpp"
+    "${common_dir}/polkitask.h" "${common_dir}/polkitask.cpp"
     "${common_dir}/updatelogic.h" "${common_dir}/updatelogic.cpp"
     "${common_dir}/softwareupdates.h" "${common_dir}/softwareupdates.cpp"
 )

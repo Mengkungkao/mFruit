@@ -1,0 +1,3 @@
+#!/bin/sh
+# mfruit-app says where the app and its data are.
+exec "${QML:-/usr/lib/qt6/bin/qml}" "$MFRUIT_APP_DIR/Hello.qml" -- "$MFRUIT_APP_VERSION" "$MFRUIT_APP_DATA"

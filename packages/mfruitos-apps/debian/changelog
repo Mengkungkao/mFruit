@@ -1,0 +1,8 @@
+mfruitos-apps (0.1) trixie; urgency=medium
+
+  * First release: mfruit-app installs, updates, rolls back, uninstalls and
+    starts apps in the format of mFruit OS, for one person and without root.
+  * A new version that does not start is rolled back, with the data of before
+    the update.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 31 Dec 2026 00:50:04 +1100

@@ -1,16 +1,18 @@
 #include "polkitask.h"
-#include "logging.h"
 
 #include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusMetaType>
 #include <QDBusPendingCallWatcher>
+#include <QLoggingCategory>
 #include <QMap>
 #include <QVariantMap>
 #include <limits>
 
 using namespace Qt::StringLiterals;
+
+Q_LOGGING_CATEGORY(lcPolkit, "mfruit.polkit", QtInfoMsg)
 
 namespace {
 const QString service = u"org.freedesktop.PolicyKit1"_s;
@@ -71,15 +73,15 @@ void PolkitAsk::ask(QObject *context, const QString &action, const std::function
         watcher->deleteLater();
         const QDBusMessage reply = watcher->reply();
         if (reply.type() != QDBusMessage::ReplyMessage || reply.signature() != u"(bba{ss})"_s) {
-            qCWarning(lcSettings).noquote() << "polkit: cannot ask about" << action << "-" << reply.errorMessage();
+            qCWarning(lcPolkit).noquote() << "cannot ask about" << action << "-" << reply.errorMessage();
             done(Answer::Allowed);
             return;
         }
         const Answer answer = answerOf(reply);
-        qCDebug(lcSettings).noquote() << "polkit:" << action
-                                      << (answer == Answer::Allowed     ? "allowed"
-                                          : answer == Answer::Cancelled ? "cancelled"
-                                                                        : "not allowed");
+        qCDebug(lcPolkit).noquote() << action
+                                    << (answer == Answer::Allowed     ? "allowed"
+                                        : answer == Answer::Cancelled ? "cancelled"
+                                                                      : "not allowed");
         done(answer);
     });
 }

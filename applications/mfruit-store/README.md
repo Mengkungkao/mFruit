@@ -69,10 +69,15 @@ mfruit-store music player    # a search
 
 ## Who may, and what mFruit Store is not
 
-mFruit Store runs as the person who opened it. PackageKit asks polkit: with
+mFruit Store runs as the person who opened it. It asks polkit before it has
+PackageKit do something, and PackageKit then asks polkit itself: with
 `mfruitos-system`'s rule an administrator at the screen needs no password;
-anyone else types an administrator's in the desktop's prompt. So a program
-that runs as an administrator can install and remove signed packages too.
+anyone else types an administrator's in the desktop's prompt, once for both.
+PackageKit has nobody asked, as only root may tell it to
+([why](../../platform/system/mfruitos-packagekit.conf)). Away from the screen,
+as over SSH, polkit forgets the password at once, so PackageKit refuses there.
+A program that runs as an administrator can install and remove signed packages
+too.
 
 Only packages signed by the archives already set up are installed. That is all
 mFruit Store checks: **apps are not kept apart from a person's files**. An app

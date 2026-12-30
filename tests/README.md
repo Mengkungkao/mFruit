@@ -122,6 +122,14 @@ may not be used. `test_hardware_dpkg.py` checks the installed package, in the
 session test's container. `device/hardware.sh <user>@<address>
 [mfruitos-hardware.deb]` does it on a Pi, where you plug a real board in.
 
+`test_apps.py` builds `mfruit-app` (`platform/apps`) and runs every command on a
+computer made of files: the sample app's whole life, versions that do not start,
+apps that are open, files that try to get out of their folder, manifests against
+the schema, and each command stopped at every one of its steps, as in a power
+cut. `test_apps_dpkg.py` checks the installed package, in the session test's
+container. `device/apps.sh <user>@<address> [mfruitos-apps.deb]` does it on a
+Pi, and with `--power-cut` you cut the Pi's power while it updates.
+
 `test_system.py` builds `mfruitos-system` (`platform/system`) with CMake, with
 no compiler warnings allowed, and runs its unit tests in C with `ctest`
 against `platform/system/tests/raspi-config.sh`, a stand-in `raspi-config`

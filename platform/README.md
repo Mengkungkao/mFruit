@@ -18,5 +18,9 @@ System services the desktop and apps use, over D-Bus with polkit.
   `org.mfruitos.Hardware1` on the session bus: the board and its pins, the
   USB serial devices, and a notification when one is plugged in. C on GLib
   and libgudev.
+- [`apps/`](apps/README.md): `mfruit-app`, which installs, updates, rolls back,
+  removes and starts apps in mFruit OS's own format. C on GLib, json-glib and
+  libarchive.
+- [`api/`](api/README.md): the schema of such an app's `manifest.json`.
 - [`dbus/`](dbus/README.md): the D-Bus interface files, the services'
   source of truth.

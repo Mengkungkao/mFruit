@@ -64,6 +64,7 @@ def test_files_and_dependencies():
                  "/usr/share/dbus-1/interfaces/org.mfruitos.System1.Storage.xml",
                  "/usr/share/dbus-1/system-services/org.mfruitos.System1.service",
                  "/usr/share/dbus-1/system.d/org.mfruitos.System1.conf",
+                 "/etc/dbus-1/system.d/mfruitos-packagekit.conf",
                  "/usr/lib/systemd/system/mfruitos-system.service",
                  "/usr/libexec/mfruitos-wifi-keepalive",
                  "/usr/lib/systemd/system/mfruitos-wifi-keepalive.service",
@@ -163,7 +164,7 @@ def system_bus():
         os.symlink(before["localtime"], "/etc/localtime")
     if before["timezone"] is not None:
         Path("/etc/timezone").write_text(before["timezone"])
-    for program in ("mfruitos-system", "polkitd", "pkttyagent"):
+    for program in ("mfruitos-system", "polkitd", "pkttyagent", "packagekitd"):
         subprocess.run(["pkill", "-x", program])
     daemon.terminate()
     daemon.wait(10)
@@ -259,6 +260,33 @@ def test_only_root_may_own_the_name(system_bus):
                           "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName", "su", NAME, "0"],
                          capture_output=True, text=True, timeout=30)
     assert own.returncode != 0 and "denied" in own.stderr.lower(), own.stdout + own.stderr
+
+
+def test_only_root_gives_packagekit_hints(system_bus):
+    """The installed rule, with Raspberry Pi OS's configuration of the bus and
+    the real PackageKit. The hint is a harmless one, for a transaction that is
+    not there: who refuses the call is what counts."""
+    def call(user, path, interface, *args):
+        argv = ["busctl", "--system", "call", "org.freedesktop.PackageKit", path, interface, *args]
+        if user:
+            argv = ["runuser", "-u", user, "--", *argv]
+        return subprocess.run(argv, capture_output=True, text=True, timeout=60)
+
+    # PackageKit is there, and a person reaches it.
+    made = call(PERSON, "/org/freedesktop/PackageKit", "org.freedesktop.PackageKit", "CreateTransaction")
+    assert made.returncode == 0, made.stderr
+    transaction = ("/1_none", "org.freedesktop.PackageKit.Transaction")
+    hints = (*transaction, "SetHints", "as", "1", "background=false")
+    # busctl's words for the bus's refusal.
+    refused = "Access denied"
+    for user in (PERSON, ADMIN):
+        result = call(user, *hints)
+        assert result.returncode != 0 and refused in result.stderr, (user, result.stdout + result.stderr)
+        # Any other call gets through, to be told that there is none.
+        result = call(user, *transaction, "Cancel")
+        assert result.returncode != 0 and refused not in result.stderr, (user, result.stdout + result.stderr)
+    result = call(None, *hints)
+    assert refused not in result.stderr, result.stderr
 
 
 def test_anyone_may_read(system_bus):

@@ -17,8 +17,7 @@ import MFruit.Shell
 ShellWindow {
     id: root
 
-    // The desktop's background on this screen, which has the home screen on
-    // the first one.
+    // The desktop's background on this screen, which has the home screen.
     required property Background background
     readonly property HomeScreen home: background.homeScreen
     readonly property bool open: home !== null && home.openFolder !== ""

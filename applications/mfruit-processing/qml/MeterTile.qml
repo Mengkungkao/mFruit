@@ -15,7 +15,8 @@ Rectangle {
     readonly property int marked: hover.hovered && !low ? graph.placeAt(hover.point.position.x - graph.x) : -1
 
     implicitWidth: 200
-    implicitHeight: low ? 64 : 116
+    // At least; larger text takes more.
+    implicitHeight: Math.max(low ? 64 : 116, value.y + value.height + (low ? Theme.space.xs : 52))
     radius: Theme.radius.card
     color: Theme.color.secondaryGroupedBackground
 

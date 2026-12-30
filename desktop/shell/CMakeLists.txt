@@ -5,7 +5,7 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.25 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.28 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -18,6 +18,9 @@ pkg_check_modules(UDEV REQUIRED IMPORTED_TARGET libudev)
 pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
 # polkit's library for authentication agents, for the password prompt.
 pkg_check_modules(POLKIT REQUIRED IMPORTED_TARGET polkit-agent-1)
+# The compositor's client library, for the screens, and its scanner.
+pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
+pkg_get_variable(WAYLAND_SCANNER wayland-scanner wayland_scanner)
 qt_standard_project_setup(REQUIRES 6.8)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -36,6 +39,9 @@ set(MFRUITOS_QML_IMPORT_PATH "" CACHE PATH "Directory that holds the MFruit QML 
 # What the shell shares with the login screen, Settings and mFruit Store
 # (desktop/common).
 set(common_dir "${CMAKE_CURRENT_SOURCE_DIR}/../common")
+# outputprotocol: wlr-output-management, for how several screens work
+# together.
+include("${common_dir}/outputprotocol.cmake")
 
 # The C++ the module and its tests share.
 set(shell_sources
@@ -47,10 +53,12 @@ set(shell_sources
     src/recency.h
     src/notifications.h src/notifications.cpp
     src/appearance.h src/appearance.cpp
+    src/labwcfile.h src/labwcfile.cpp
     src/brightness.h src/brightness.cpp
     src/keyboard.h src/keyboard.cpp
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
+    "${common_dir}/accesschoices.h" "${common_dir}/accesschoices.cpp"
     "${common_dir}/wallclock.h" "${common_dir}/wallclock.cpp"
     "${common_dir}/keyboarddevices.h" "${common_dir}/keyboarddevices.cpp"
     src/bluetooth.h src/bluetooth.cpp
@@ -89,6 +97,9 @@ qt_add_qml_module(mfruitshell
         src/network.h src/network.cpp
         src/power.h src/power.cpp
         ${volume_sources}
+        src/displays.h src/displays.cpp
+        "${common_dir}/displaylogic.h" "${common_dir}/displaylogic.cpp"
+        "${common_dir}/displayserver.h" "${common_dir}/displayserver.cpp"
         src/shellservice.h src/shellservice.cpp
         src/firstframe.h src/firstframe.cpp
         src/inputregion.h src/inputregion.cpp
@@ -107,7 +118,7 @@ target_compile_definitions(mfruitshell PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_C
     MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}")
 target_link_libraries(mfruitshell PRIVATE
     Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus Qt6::WaylandClient PkgConfig::PULSE PkgConfig::GIO
-    PkgConfig::UDEV PkgConfig::POLKIT PkgConfig::ALSA)
+    PkgConfig::UDEV PkgConfig::POLKIT PkgConfig::ALSA outputprotocol)
 
 set(module_dir "${MFRUITOS_QML_DIR}/MFruit/Shell")
 install(TARGETS mfruitshell LIBRARY DESTINATION "${module_dir}")
@@ -122,13 +133,18 @@ set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml HomeLabel.qm
     HomeCell.qml FolderIcon.qml FolderView.qml HomeFolder.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
     SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml SoundTile.qml SoundList.qml
     MicrophoneGlyph.qml Banners.qml BannerCard.qml
-    NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml sizes.js)
+    NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml ScreensTile.qml
+    ScreensQuestion.qml MirrorRoom.qml sizes.js
+    # Shared with Settings; here a link to it, for the tests.
+    "${common_dir}/qml/ScreensPicture.qml")
 install(FILES home.json DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/mfruitos")
 install(FILES ${shell_qml} DESTINATION "${CMAKE_INSTALL_DATADIR}/mfruitos-shell")
 install(FILES terminal-light.xresources terminal-dark.xresources
     DESTINATION "${CMAKE_INSTALL_DATADIR}/mfruitos-shell")
 install(PROGRAMS mfruit-shell DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(FILES systemd/mfruit-shell.service DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/systemd/user")
+install(FILES "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/glib-2.0/schemas")
 install(FILES shell.conf DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/mfruitos")
 
 option(BUILD_TESTING "Build the tests" ON)
@@ -140,8 +156,10 @@ if(BUILD_TESTING)
     set(test_schemas "${CMAKE_BINARY_DIR}/schemas")
     add_custom_command(OUTPUT "${test_schemas}/gschemas.compiled"
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${test_schemas}"
-        COMMAND "${COMPILE_SCHEMAS}" --strict "--targetdir=${test_schemas}" "${common_dir}/tests/schemas"
-        DEPENDS "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml"
+        COMMAND "${CMAKE_COMMAND}" -E copy "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml"
+                "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml" "${test_schemas}"
+        COMMAND "${COMPILE_SCHEMAS}" --strict "${test_schemas}"
+        DEPENDS "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml" "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
         VERBATIM)
     add_custom_target(test-schemas DEPENDS "${test_schemas}/gschemas.compiled")
     foreach(name apps home notifications controls icons password screensound speakersound)
@@ -174,7 +192,8 @@ if(MFRUITOS_QML_IMPORT_PATH)
                  FolderIcon.qml FolderView.qml HomeFolder.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
                  SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml SoundTile.qml
                  SoundList.qml MicrophoneGlyph.qml Banners.qml
-                 BannerCard.qml NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml)
+                 BannerCard.qml NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml
+                 ScreensTile.qml ScreensQuestion.qml MirrorRoom.qml ScreensPicture.qml)
         add_test(NAME "qmllint-${file}"
             COMMAND Qt6::qmllint --max-warnings 0 -I "${QT_QML_OUTPUT_DIRECTORY}" -I "${MFRUITOS_QML_IMPORT_PATH}"
                     "${CMAKE_CURRENT_SOURCE_DIR}/${file}")

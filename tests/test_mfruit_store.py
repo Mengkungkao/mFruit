@@ -27,7 +27,9 @@ def app_files():
 def test_every_file_is_built():
     qml = re.search(r"set\(store_qml\s([^)]*)\)", CMAKE).group(1).split()
     files = [f"qml/{p.name}" for p in (STORE / "qml").glob("*.qml")]
-    files += [f'"${{common_dir}}/qml/{p.name}"' for p in (COMMON / "qml").glob("*.qml")]
+    # The picture of two screens is for Settings and the shell.
+    files += [f'"${{common_dir}}/qml/{p.name}"' for p in (COMMON / "qml").glob("*.qml")
+              if p.name != "ScreensPicture.qml"]
     assert sorted(qml) == sorted(files)
     assert set(re.findall(r"\bsrc/(\w+\.(?:h|cpp))\b", CMAKE)) == {p.name for p in (STORE / "src").iterdir()}
     for path in app_files():

@@ -40,6 +40,7 @@ Item {
 
         function init() {
             Theme.reduceMotion = true;
+            Theme.textScale = 1;
             // Not on the list, where the test before left it.
             mouseMove(root, 5, 5);
             root.width = 1000;
@@ -252,6 +253,33 @@ Item {
             field.text = "zzz";
             tryCompare(nothing, "visible", true);
             verify(!button.visible);
+        }
+
+        // With Settings' largest text everything still has its room.
+        function test_larger_text_data() {
+            return [{ tag: "wide", w: 1000 }, { tag: "narrow", w: 560 }];
+        }
+        function test_larger_text(data) {
+            root.width = data.w;
+            open();
+            // The view itself sets the one that was chosen.
+            Theme.textScale = 1.5;
+            waitForRendering(view, 200);
+            for (const name of ["processor", "memory", "network", "temperature"]) {
+                const value = findChild(find(name), "value");
+                verify(value.y + value.height <= find(name).height, name);
+            }
+            const row = rowItem("Chromium");
+            verify(row.contentItem.childrenRect.height <= row.height, "a row of " + row.height);
+            const memory = find("byMemory");
+            const processor = find("byProcessor");
+            verify(processor.x + processor.width <= memory.x, "the headings");
+            openDetails("Chromium");
+            const running = find("detailsRunning");
+            const processes = find("detailsProcesses");
+            verify(running.mapToItem(view, 0, running.height).y <= processes.mapToItem(view, 0, 0).y - 36, "the details");
+            tryVerify(() => processes.itemAtIndex(0) !== null);
+            verify(processes.itemAtIndex(0).childrenRect.height <= processes.itemAtIndex(0).height, "a process");
         }
 
         function test_keys_open_the_details() {

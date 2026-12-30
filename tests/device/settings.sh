@@ -116,7 +116,7 @@ else
 	app_log | tail -n 20 | tee -a "$log"
 	exit 1
 fi
-ask "Is the Settings window open, with the list of pages and a search field on the left, and Appearance beside it?" \
+ask "Is the Settings window open, with the list of pages and a search field on the left, and General beside it?" \
 	"the list and a page show side by side"
 expect "window: " "it chose a size for the screen"
 ask "Is it a window in the middle of the screen, with the dock in sight under it? (On a small screen it fills it.)" \
@@ -143,7 +143,7 @@ expect "showing raspberry-pi at i2c" "Return opens the Raspberry Pi page at I2C"
 ask "Did the Raspberry Pi page show beside the list, with I2C picked out?" "search opens a page at a setting"
 
 wait_for_owner "On the Pi: clear the search field (its x), then click every page in the list, one after another."
-for page in wifi bluetooth sound display appearance datetime raspberry-pi software-update about; do
+for page in wifi bluetooth general appearance display sound raspberry-pi; do
 	expect "showing $page" "a click shows $page"
 done
 ask "Did each page show at once in the place of the one before, smoothly, its row marked in the list?" \
@@ -151,13 +151,22 @@ ask "Did each page show at once in the place of the one before, smoothly, its ro
 say "== How long the pages took to show"
 app_log | grep -oE "showed [a-z-]+ after [0-9]+ ms" | tee -a "$log"
 
+wait_for_owner "On the Pi: click General, then About in it, then < General at the top, and the same with Software Update, Storage and Date & Time."
+for page in about software-update storage datetime; do
+	expect "showing $page" "General opens $page"
+done
+ask "Did each page open in the same place, with < General to go back to the short list?" \
+	"the pages in General open over it"
+ask "Did Storage open at once, with a coloured bar, and fill in the sizes after a moment?" \
+	"Storage counts what uses the space"
+
 wait_for_owner "Click Sound. Then drag the window's right edge to the left until it is narrow."
 ask "Is it one column now, still with Sound's page, and < Settings at its top left?" "narrow, the page stays"
-wait_for_owner "Click < Settings, then click About."
+wait_for_owner "Click < Settings, then click Display."
 expect "showing the list" "the back button goes to the list"
-ask "Did Sound slide out to the right, and About slide in from there?" "narrow, pages slide in and out"
+ask "Did Sound slide out to the right, and Display slide in from there?" "narrow, pages slide in and out"
 wait_for_owner "Drag the right edge back to make the window wide."
-ask "Is the list on the left again, with About beside it?" "wide again, the page stays"
+ask "Is the list on the left again, with Display beside it?" "wide again, the page stays"
 
 wait_for_owner "Type something that is not a setting, such as xyzzy, look at the window, then clear the field."
 expect 'search "xyzzy": 0 found' "search finds nothing for nonsense"

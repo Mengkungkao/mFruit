@@ -27,8 +27,9 @@ OUT = os.environ.get("MFRUITOS_TEST_OUT")
 # The accents (GNOME's names) and the themes made for them: orange's have no
 # accent in their names.
 ACCENTS = ["blue", "teal", "green", "yellow", "orange", "red", "pink", "purple", "slate"]
-THEMES = {f"mFruit{'' if accent == 'orange' else '-' + accent.capitalize()}{'-Dark' if scheme == 'dark' else ''}":
-          (scheme, accent) for accent in ACCENTS for scheme in ("light", "dark")}
+ENDINGS = {"light": "", "dark": "-Dark", "lightContrast": "-Contrast", "darkContrast": "-Contrast-Dark"}
+THEMES = {f"mFruit{'' if accent == 'orange' else '-' + accent.capitalize()}{ending}": (scheme, accent)
+          for accent in ACCENTS for scheme, ending in ENDINGS.items()}
 SCHEMES = {name: scheme for name, (scheme, _) in THEMES.items()}
 
 
@@ -37,7 +38,7 @@ def tokens():
     '#aarrggbb'}, 'dark': {...}}, read here without generate.py."""
     text = (MODULE / "Theme.qml").read_text()
     found = {}
-    for scheme in ("light", "dark"):
+    for scheme in ENDINGS:
         block = text.split(f"readonly property Colors {scheme}Colors: Colors {{", 1)[1].split("\n    }", 1)[0]
         found[scheme] = dict(re.findall(r'^\s*(\w+): "(#[0-9a-fA-F]+)"', block, re.M))
         block = text.split(f"readonly property list<AccentColors> {scheme}Accents: [", 1)[1].split("]", 1)[0]
@@ -53,8 +54,10 @@ TOKENS = {name: ALL[key] for name, key in THEMES.items()}
 
 
 def test_themes_are_the_nine_accents():
-    assert len(TOKENS) == 18 and {"mFruit", "mFruit-Dark", "mFruit-Blue", "mFruit-Slate-Dark"} <= set(TOKENS)
-    assert len({colours["accent"] for colours in TOKENS.values()}) == 18
+    assert len(TOKENS) == 36 and {"mFruit", "mFruit-Dark", "mFruit-Blue", "mFruit-Slate-Dark",
+                                  "mFruit-Contrast", "mFruit-Blue-Contrast-Dark"} <= set(TOKENS)
+    for scheme in ENDINGS:
+        assert len({colours["accent"] for name, colours in TOKENS.items() if SCHEMES[name] == scheme}) == 9, scheme
 
 
 def opaque(value):
@@ -86,7 +89,7 @@ def test_writes_every_theme_file(built):
         theme = built / "themes" / name
         for file in ("index.theme", "labwc/themerc", "gtk-3.0/gtk.css"):
             assert (theme / file).is_file(), theme / file
-        assert (theme / "gtk-3.0/gtk-dark.css").is_file() == (SCHEMES[name] == "light")
+        assert (theme / "gtk-3.0/gtk-dark.css").is_file() == (not name.endswith("-Dark"))
         # What gtk.css takes in is there: the rules are in mFruit alone.
         for sheet in re.findall(r'@import url\("([^":]+)"\);', (theme / "gtk-3.0/gtk.css").read_text()):
             assert (theme / "gtk-3.0" / sheet).resolve() == built / "themes/mFruit/gtk-3.0" / Path(sheet).name
@@ -117,6 +120,35 @@ def test_light_and_dark_title_bars_differ(built):
     assert light["window.active.title.bg.color"] != dark["window.active.title.bg.color"]
 
 
+def luminance(value):
+    channels = [int(value[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    return sum(w * (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4)
+               for w, c in zip((0.2126, 0.7152, 0.0722), channels))
+
+
+def contrast(one, other):
+    high, low = sorted((luminance(one), luminance(other)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+@pytest.mark.parametrize("name", [name for name in SCHEMES if "-Contrast" in name])
+def test_more_contrast_reaches_title_bars_and_apps(built, name):
+    rc = read_themerc(built / "themes" / name / "labwc" / "themerc")
+    for text, ground in (("window.active.label.text.color", "window.active.title.bg.color"),
+                         ("menu.items.text.color", "menu.items.bg.color"),
+                         ("menu.items.active.text.color", "menu.items.active.bg.color")):
+        assert contrast(rc[text], rc[ground]) >= 7, (text, rc[text], rc[ground])
+    # A window in the background can still be read, and its edge be seen.
+    assert contrast(rc["window.inactive.label.text.color"], rc["window.inactive.title.bg.color"]) >= 4.5
+    assert contrast(rc["window.active.border.color"], rc["window.active.title.bg.color"]) >= 3
+    css = defined_colours((built / "themes" / name / "gtk-3.0" / "gtk.css").read_text())
+    for text, ground in (("mfruit_label", "mfruit_page"), ("mfruit_label", "mfruit_bar"),
+                         ("mfruit_secondary_label", "mfruit_bar"), ("mfruit_accent_label", "mfruit_accent"),
+                         ("mfruit_link", "mfruit_page")):
+        assert contrast(css[text], css[ground]) >= 7, (text, css[text], css[ground])
+    assert contrast(css["mfruit_separator"], css["mfruit_bar"]) >= 3
+
+
 def defined_colours(css):
     return dict(re.findall(r"@define-color (\w+) ([^;]+);", css))
 
@@ -125,7 +157,7 @@ def defined_colours(css):
 def test_gtk_theme_puts_the_accent_over_adwaita(built, name):
     scheme = SCHEMES[name]
     css = (built / "themes" / name / "gtk-3.0" / "gtk.css").read_text()
-    adwaita = "gtk-contained-dark.css" if scheme == "dark" else "gtk-contained.css"
+    adwaita = "gtk-contained-dark.css" if scheme.startswith("dark") else "gtk-contained.css"
     imports = re.findall(r'@import url\("([^"]+)"\);', css)
     assert imports[0] == f"resource:///org/gtk/libgtk/theme/Adwaita/{adwaita}"
     assert [Path(sheet).name for sheet in imports[1:]] == ["mfruit.css", "pcmanfm.css"]
@@ -137,7 +169,7 @@ def test_gtk_theme_puts_the_accent_over_adwaita(built, name):
     assert defined["mfruit_bar"] == opaque(TOKENS[name]["secondaryBackground"])
 
 
-@pytest.mark.parametrize("name", [name for name, scheme in SCHEMES.items() if scheme == "light"])
+@pytest.mark.parametrize("name", [name for name in SCHEMES if not name.endswith("-Dark")])
 def test_gtk_dark_variant_of_the_light_theme_is_the_dark_theme(built, name):
     dark_variant = defined_colours((built / f"themes/{name}/gtk-3.0/gtk-dark.css").read_text())
     dark = defined_colours((built / f"themes/{name}-Dark/gtk-3.0/gtk.css").read_text())

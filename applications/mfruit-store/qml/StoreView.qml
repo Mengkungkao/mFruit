@@ -214,6 +214,27 @@ FocusScope {
         value: view.store.accent
         when: view.store.accent !== ""
     }
+    // And as chosen on Settings' Accessibility page.
+    AccessChoices {
+        id: access
+    }
+    Binding {
+        target: Theme
+        property: "textScale"
+        value: access.textScale
+    }
+    Binding {
+        target: Theme
+        property: "highContrast"
+        value: true
+        when: access.highContrast
+    }
+    Binding {
+        target: Theme
+        property: "reduceMotion"
+        value: true
+        when: access.reduceMotion
+    }
 
     Shortcut {
         sequences: [StandardKey.Find]

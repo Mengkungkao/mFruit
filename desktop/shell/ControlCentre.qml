@@ -3,14 +3,14 @@
 // top right, under the status bar, over the dimmed screen; the bar stays
 // as it is, within reach. The status bar's Control Centre button opens and
 // closes it, and so does Super+S (labwc asks the shell over D-Bus:
-// ShellService). Escape or a tap beside the tiles closes it; Escape closes
+// ShellService); Super+P opens it at the screens. Escape or a tap beside the tiles closes it; Escape closes
 // the list of outputs or microphones first, when one is open.
 //
 // The tiles follow the shell's sources and ask them for changes: Wi-Fi
 // (NetworkManager), Bluetooth (BlueZ), Dark Mode (Appearance), Do Not
 // Disturb (Notifications), the screen's brightness when it has a backlight
 // (Brightness), the volume and mute, the output and the microphone
-// (Volume), and Log Out, Restart and Shut Down (SessionControl), which ask
+// (Volume), how several screens work together (Displays), and Log Out, Restart and Shut Down (SessionControl), which ask
 // first.
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -37,6 +37,11 @@ ShellWindow {
         panel.reset();
         visible = true;
         panel.focusFirst();
+    }
+    // Super+P: the keyboard at how the screens work together.
+    function openAtScreens() {
+        open();
+        panel.focusScreens();
     }
     function close() {
         confirm.close();
@@ -151,6 +156,7 @@ ShellWindow {
         inputs: Volume.inputs
         outputName: Volume.outputName
         inputName: Volume.inputName
+        arrangements: Displays.arrangements
         brightnessAvailable: Brightness.available
         brightness: Brightness.brightness
         canLogOut: SessionControl.canLogOut
@@ -169,6 +175,11 @@ ShellWindow {
         onMuteRequested: muted => Volume.setMuted(muted)
         onOutputChosen: device => Volume.chooseOutput(device)
         onInputChosen: device => Volume.chooseInput(device)
+        onArrangementChosen: value => {
+            // The screens change under it: it makes way for the question.
+            root.close();
+            Displays.arrange(value);
+        }
         onLogOutRequested: root.ask("logOut")
         onRestartRequested: root.ask("restart")
         onShutDownRequested: root.ask("shutDown")

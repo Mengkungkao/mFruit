@@ -494,6 +494,29 @@ QHash<int, QByteArray> HomeLayout::roleNames() const
     };
 }
 
+void HomeLayout::fit(QObject *home, int capacity)
+{
+    if (!m_homes.contains(home)) {
+        connect(home, &QObject::destroyed, this, [this, home] {
+            m_homes.remove(home);
+            fitAll();
+        });
+    }
+    m_homes[home] = capacity;
+    fitAll();
+}
+
+void HomeLayout::fitAll()
+{
+    int least = 0;
+    for (const int its : std::as_const(m_homes)) {
+        if (its > 0 && (least == 0 || its < least))
+            least = its;
+    }
+    if (least > 0)
+        setCapacity(least);
+}
+
 void HomeLayout::setCapacity(int capacity)
 {
     capacity = std::max(1, capacity);
@@ -501,7 +524,12 @@ void HomeLayout::setCapacity(int capacity)
         return;
     m_capacity = capacity;
     Q_EMIT capacityChanged();
-    refresh();
+    // The person's pages afresh: what a smaller screen moved to the next page
+    // is back where they put it once there is room again.
+    if (m_customised && !m_changing && QFileInfo::exists(savedPath()))
+        reload();
+    else
+        refresh();
 }
 
 void HomeLayout::setCustomised(bool customised)

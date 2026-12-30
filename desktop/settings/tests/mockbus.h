@@ -2,8 +2,9 @@
 // python-dbusmock's stand-in NetworkManager on it and stand-ins for polkit
 // and mfruitos-system, and calls to set them up and see what they were asked.
 //
-// start() sets DBUS_SYSTEM_BUS_ADDRESS, so it must run before anything
-// uses the system bus. Without dbus-daemon or python3-dbusmock, available()
+// It plays the session bus too, for what a test puts on it. start() sets
+// DBUS_SYSTEM_BUS_ADDRESS and DBUS_SESSION_BUS_ADDRESS, so it must run before
+// anything uses either bus. Without dbus-daemon or python3-dbusmock, available()
 // is false and the tests that need them skip.
 #pragma once
 
@@ -26,7 +27,7 @@ public:
     static bool available();
     // Starts the bus and the stand-ins; false (with why()) if one did not.
     bool start();
-    // Points the system bus nowhere, so tests without the stand-ins cannot
+    // Points both buses nowhere, so tests without the stand-ins cannot
     // reach the computer's own services.
     static void isolate();
     QString why() const { return m_why; }
@@ -90,16 +91,19 @@ public:
     // Its settings; Set changes them and sends Changed. A Set of denied
     // fails with AccessDenied.
     Q_INVOKABLE void resetSystem(const QString &wifiCountry, bool denySet = false);
-    // The same with these settings, by name, and SetTime, which denied
-    // refuses too.
+    // The same with these settings, by name, and SetTime and ClearPackages,
+    // which denied refuses too.
     Q_INVOKABLE void configureSystem(const QVariantMap &values, bool denySet = false);
-    // From now on Set, SetTime and Reboot say the person put the password
+    // From now on Set, SetTime, Reboot and ClearPackages say the person put the password
     // prompt away.
     Q_INVOKABLE void cancelPrompts();
     // Restart, which refused by logind (an app blocks it, say) fails.
     // What waits for a restart: hostname, i2c, spi, serial and camera, once
     // Set gave them another value than configureSystem did.
     Q_INVOKABLE void refuseRestart();
+    // Clearing the downloaded packages: apt says this instead, as while an
+    // app is being installed ("" for clearing them again).
+    Q_INVOKABLE void failClearing(const QString &details);
     // What the firmware says about power and heat from now on: 0 after
     // configureSystem; -1 for a computer that is not a Raspberry Pi.
     Q_INVOKABLE void setThrottled(int flags);

@@ -4,7 +4,8 @@
 computer's own settings, which only an administrator may change (its name,
 its time zone, its clock, and the Raspberry Pi's I2C, SPI, serial port,
 camera detection, SSH, VNC, Wi-Fi country and how it starts), restarting and
-shutting down, and what the firmware says about power and heat.
+shutting down, what the firmware says about power and heat, and clearing the
+downloaded packages.
 It runs as root, so that the Settings app never does; polkit decides who may
 change what.
 
@@ -13,7 +14,7 @@ change what.
 | Bus | the system bus |
 | Name | `org.mfruitos.System1` (only root may own it: `org.mfruitos.System1.conf`) |
 | Object | `/org/mfruitos/System1` |
-| Interfaces | [`org.mfruitos.System1.Settings`](../dbus/org.mfruitos.System1.Settings.xml), [`org.mfruitos.System1.Power`](../dbus/org.mfruitos.System1.Power.xml) |
+| Interfaces | [`org.mfruitos.System1.Settings`](../dbus/org.mfruitos.System1.Settings.xml), [`org.mfruitos.System1.Power`](../dbus/org.mfruitos.System1.Power.xml), [`org.mfruitos.System1.Storage`](../dbus/org.mfruitos.System1.Storage.xml) |
 | Started by | D-Bus, as root, on the first call (`org.mfruitos.System1.service`), through systemd (`mfruitos-system.service`); it ends after 30 seconds without a call |
 
 The interface files in [`platform/dbus/`](../dbus/README.md) are the
@@ -44,6 +45,9 @@ busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.Sys
 
 # Whether the power supply or heat slows it down: the flags of vcgencmd get_throttled
 busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Power GetThrottled
+
+# Delete the packages apt has downloaded and installed already
+sudo busctl --system call org.mfruitos.System1 /org/mfruitos/System1 org.mfruitos.System1.Storage ClearPackages
 
 # What it did: its log
 journalctl -u mfruitos-system
@@ -128,12 +132,14 @@ polkit's actions ([`org.mfruitos.system1.policy`](org.mfruitos.system1.policy)):
 | `org.mfruitos.system1.set-timezone` | `timezone` | the same |
 | `org.mfruitos.system1.set-time` | `networkTime`, `SetTime` | the same |
 | `org.mfruitos.system1.raspberry-pi` | the rest of the settings | the same |
+| `org.mfruitos.system1.clear-packages` | `ClearPackages` | the same, and of an administrator at the screen too |
 | `org.mfruitos.system1.power` | `Reboot`, `PowerOff` | anyone at the screen; others an administrator's password |
 
 [`org.mfruitos.system1.rules`](org.mfruitos.system1.rules) lets an
 administrator (a member of `sudo`, as polkit's own rules name them) at the
 screen make any of these changes without a password, as Raspberry Pi OS
 lets them change the network and as the first user's `sudo` needs none.
+Only clearing the downloaded packages asks them too: it cannot be undone.
 Anyone else, and an administrator over SSH, is asked for an administrator's
 password by their polkit authentication agent: on the desktop, the shell's
 password prompt ([`desktop/shell`](../../desktop/shell/README.md)), which
@@ -160,6 +166,11 @@ service ends), so it outlives the service and goes with the restart.
 interface file says what each means. The kernel's own files no longer have
 them: `get_throttled` in sysfs went after Linux 6.6, and `rpi_volt` only knows
 the voltage. It fails on a computer that is not a Raspberry Pi.
+
+`ClearPackages` runs `apt-get clean`, which empties `/var/cache/apt/archives`:
+the packages apt downloaded and has installed already. No app and none of
+anyone's files are touched. apt does not wait here while something is being
+installed: the call then fails with apt's own words.
 
 ## Keeping the Wi-Fi connection
 

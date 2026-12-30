@@ -74,6 +74,8 @@ private Q_SLOTS:
     void searchTriesAgain();
     void noSearchByItselfWithSound();
     void searchWithSound();
+    void searchWithSoundIsOneRound();
+    void whatASearchDisturbs();
     void soundThatComesStopsTheSearch();
 
     void pairs();
@@ -504,6 +506,34 @@ void TestBluetooth::searchWithSound()
     bluetooth.setActive(true);
     QTest::qWait(50);
     QCOMPARE(m_bluez->calls(), QStringList());
+}
+
+// BlueZ goes through all channels in a little over ten seconds, rests for five
+// and starts again: the search ends in that rest, before the sound breaks up
+// a second time.
+void TestBluetooth::searchWithSoundIsOneRound()
+{
+    Bluetooth bluetooth;
+    QVERIFY2(bluetooth.searchTime() >= 11000, qPrintable(QString::number(bluetooth.searchTime())));
+    QVERIFY2(bluetooth.searchTime() <= 14000, qPrintable(QString::number(bluetooth.searchTime())));
+}
+
+// The names of the devices whose sound a search breaks up, for the question.
+void TestBluetooth::whatASearchDisturbs()
+{
+    m_bluez->addAdapter();
+    const QString speaker = m_bluez->addDevice(hci0, u"JBL Flip 5"_s, connected);
+    m_bluez->addDevice(hci0, u"Keyboard"_s, connected);
+    const QString headphones = m_bluez->addDevice(hci0, u"Headphones"_s, connected);
+    Bluetooth bluetooth;
+    QTRY_VERIFY(bluetooth.powered());
+    QCOMPARE(bluetooth.searchDisturbsWhat(), QString());
+    m_bluez->setSound(speaker, true);
+    QTRY_COMPARE(bluetooth.searchDisturbsWhat(), u"JBL Flip 5"_s);
+    m_bluez->setSound(headphones, true);
+    QTRY_COMPARE(bluetooth.searchDisturbsWhat(), u"Headphones and JBL Flip 5"_s);
+    m_bluez->setSound(speaker, false);
+    QTRY_COMPARE(bluetooth.searchDisturbsWhat(), u"Headphones"_s);
 }
 
 // A speaker connected while the page looks for devices.

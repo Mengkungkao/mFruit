@@ -186,6 +186,8 @@ Window {
                     threeHeightOver: alertThree.implicitHeight - 3 * alertThree.buttonHeight,
                     oneHeightOver: alertOne.implicitHeight - alertOne.buttonHeight
                 });
+                // The keyboard along its buttons, and round again.
+                results.alert.steps = [1, 1, 1, -1].map(step => { alert.move(step); return alert.current; });
                 alert.choose(alert.cancelIndex);
                 results.alert.afterChoose = alert.opened;
                 return 450;

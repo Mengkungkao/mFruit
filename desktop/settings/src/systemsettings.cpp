@@ -1,5 +1,6 @@
 #include "systemsettings.h"
 #include "logging.h"
+#include "packagelogic.h"
 
 #include <QDBusArgument>
 #include <QDBusConnection>
@@ -19,6 +20,7 @@ const QString service = u"org.mfruitos.System1"_s;
 const QString path = u"/org/mfruitos/System1"_s;
 const QString interface = u"org.mfruitos.System1.Settings"_s;
 const QString power = u"org.mfruitos.System1.Power"_s;
+const QString storage = u"org.mfruitos.System1.Storage"_s;
 const QString properties = u"org.freedesktop.DBus.Properties"_s;
 // For a change, no limit: someone may be typing a password, and
 // mfruitos-system itself stops waiting for raspi-config in the end.
@@ -212,6 +214,28 @@ void SystemSettings::setTime(const QDateTime &time)
     });
 }
 
+void SystemSettings::clearPackages()
+{
+    const QString name = u"packages"_s;
+    if (m_busy.contains(name))
+        return;
+    QDBusMessage message = QDBusMessage::createMethodCall(service, path, storage, u"ClearPackages"_s);
+    message.setInteractiveAuthorizationAllowed(true);
+    setBusy(name, true);
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message, noLimit), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, name] {
+        watcher->deleteLater();
+        setBusy(name, false);
+        const QDBusPendingReply<> reply = *watcher;
+        if (reply.isError()) {
+            onRefused(name, reply.error());
+            return;
+        }
+        qCDebug(lcSettings) << "system: cleared the downloaded packages";
+        Q_EMIT done(name, false);
+    });
+}
+
 void SystemSettings::onRefused(const QString &name, const QDBusError &error)
 {
     const QString kind = error.name();
@@ -225,6 +249,8 @@ void SystemSettings::onRefused(const QString &name, const QDBusError &error)
     const QString message = denied ? u"Only an administrator can change this."_s
                             : kind == u"org.freedesktop.DBus.Error.ServiceUnknown"_s
                                 ? u"mFruit OS's system service is not installed."_s
+                            : packagelogic::lockHeld(error.message())
+                                ? u"Something is being installed or updated. Try again when it is done."_s
                                 : error.message();
     qCWarning(lcSettings).noquote() << "system: refused:" << name << "-" << error.message();
     Q_EMIT failed(name, message, denied);

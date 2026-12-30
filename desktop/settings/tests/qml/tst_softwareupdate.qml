@@ -263,7 +263,7 @@ Item {
             keyClick(Qt.Key_Escape);
             tryCompare(view, "topPage", view.rootPage);
             tryCompare(view, "settled", true);
-            compare(view.rootPage.values["software-update"], "Installing\u2026");
+            compare(find("page-general").value, "Installing\u2026");
             mockPackageKit.step(9, 60, false, "chromium");
             view.navigator.openPath("software-update");
             tryCompare(view, "settled", true);
@@ -272,12 +272,15 @@ Item {
             tryCompare(find("updateStatus"), "text", "1 Package Updated");
         }
 
+        // In the list it is beside General, and in there beside its own row.
         function test_count_in_the_list() {
             root.width = 700; // one column
             mockPackageKit.setFiles(false, 12);
             start("");
-            const row = find("page-software-update");
-            compare(row.value, "12 Updates");
+            compare(find("page-general").value, "12 Updates");
+            view.navigator.open("general");
+            tryCompare(view, "settled", true);
+            compare(find("page-software-update").value, "12 Updates");
             compare(mockPackageKit.calls(), []);
         }
 

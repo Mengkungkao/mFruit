@@ -3,7 +3,8 @@
 The themes that make apps not written with the MFruit module match mFruit OS,
 in light and dark, for each of the nine accent colours: `mFruit` and
 `mFruit-Dark` are orange, the default, and the others have the colour in their
-name (`mFruit-Blue`, `mFruit-Blue-Dark`). `generate.py` makes them from the
+name (`mFruit-Blue`, `mFruit-Blue-Dark`). Each has one with more contrast too
+(`mFruit-Contrast`, `mFruit-Blue-Contrast-Dark`). `generate.py` makes them from the
 colour tokens in [../MFruit/Theme.qml](../MFruit/README.md), so the title bars,
 menus and widgets have the shell's colours. The theme's name is what tells apps
 that are open to change: a GTK app loads a theme with another name at once.

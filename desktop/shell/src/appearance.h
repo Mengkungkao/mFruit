@@ -15,11 +15,16 @@
 //     Raspberry Pi's own appearance settings do, then asks labwc to read its
 //     settings again (SIGHUP to $LABWC_PID, which is what labwc --reconfigure
 //     does).
+//   - what labwc does of the Accessibility page's choices (AccessChoices): more
+//     contrast is themes of their own (mFruit-Blue-Contrast-Dark), zoom around
+//     the pointer is <magnifier> in the same rc.xml, and the pointer's size is
+//     XCURSOR_SIZE in ~/.config/labwc/environment.
 //
 // It follows GSettings' change signals, so a change made elsewhere
 // (gsettings set ...) reaches everything too: nothing is polled.
 #pragma once
 
+#include "accesschoices.h"
 #include "desktoplook.h"
 
 #include <QObject>
@@ -58,7 +63,7 @@ public:
     // The rules, public for the tests.
     // The theme for an accent, in light or dark, by the name
     // mfruitos-desktop-theme gives it.
-    static QString themeName(const QString &accent, bool dark);
+    static QString themeName(const QString &accent, bool dark, bool contrast = false);
     // The GTK theme to use when it is current now: one of mFruit OS's gives
     // way to theme, any other stays.
     static QString gtkThemeFor(const QString &current, const QString &theme);
@@ -67,6 +72,9 @@ public:
     // (nullopt) when the file names a theme that is not mFruit OS's, or
     // cannot be read as XML: it is left as it is.
     static std::optional<QByteArray> withLabwcTheme(const QByteArray &rcxml, const QString &theme);
+    // The same with zoom around the pointer, or of the whole screen. A size
+    // that is neither, the person's own, stays, and so does what is not XML.
+    static QByteArray withZoomLens(const QByteArray &rcxml, bool lens);
     // ~/.config/labwc/rc.xml, or where $XDG_CONFIG_HOME says.
     static QString labwcConfigPath();
 
@@ -77,10 +85,14 @@ Q_SIGNALS:
 
 private:
     void read();
-    void applyThemes();
-    void writeLabwcTheme(const QString &theme);
+    void apply();
+    // Whether it wrote something.
+    bool writeLabwcConfig(const QString &theme);
+    bool writePointerSize();
 
     DesktopLook m_look;
+    AccessChoices m_access;
+    bool m_started = false;
     bool m_dark = false;
     QString m_accent = QStringLiteral("orange");
     QUrl m_wallpaper;

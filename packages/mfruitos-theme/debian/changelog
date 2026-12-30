@@ -1,3 +1,24 @@
+mfruitos-theme (0.15) trixie; urgency=medium
+
+  * Theme.highContrast: colours with stronger text (7:1) and edges (3:1),
+    and nothing see-through. Theme.textScale: all text larger, up to 150%.
+  * ListRow: a value with no room beside its title goes under it. A long one
+    used to push the title out.
+  * SegmentedControl: a screen reader can press its tabs.
+  * Glyph: person, for Accessibility in Settings.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 19:35:29 +1100
+
+mfruitos-theme (0.14) trixie; urgency=medium
+
+  * Glyphs: gear, drive, folder, package and trash, for General and Storage
+    in Settings.
+  * Alert: Tab and the arrow keys go along its buttons, and Enter or Space
+    picks the one they are on. One that deletes something could only be
+    picked with the pointer.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 02:30:00 +1100
+
 mfruitos-theme (0.13) trixie; urgency=medium
 
   * Glyphs: grid, shapes, checkCircle and star, for mFruit Store.

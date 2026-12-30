@@ -1,3 +1,54 @@
+mfruitos-settings (0.25) trixie; urgency=medium
+
+  * Accessibility, a new page: Text Size, Zoom, Increase Contrast, Reduce
+    Motion, Pointer Size and the on-screen keyboard for every text field.
+  * Settings itself follows the text size, the contrast and less motion.
+  * Bluetooth: no search is asked for while Bluetooth is still turning off.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 19:35:29 +1100
+
+mfruitos-settings (0.24) trixie; urgency=medium
+
+  * Opens at General, where it opened at Appearance.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 09:48:58 +1100
+
+mfruitos-settings (0.23) trixie; urgency=medium
+
+  * General: a short list with About, Software Update, Storage and Date &
+    Time, so that the list of pages is shorter. Search and the command line
+    go to them as before.
+  * Storage: how much space is in use and by what (apps, your files,
+    downloaded packages, the Bin, the system), with a bar; empty the Bin,
+    clear the downloaded packages, and eject USB drives.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 02:35:00 +1100
+
+mfruitos-settings (0.22) trixie; urgency=medium
+
+  * Bluetooth: with a speaker or headphones connected, Search for Devices asks
+    first, as a search breaks up their sound, and takes about 10 seconds
+    instead of 20.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 13:45:00 +1100
+
+mfruitos-settings (0.21) trixie; urgency=medium
+
+  * Display: a virtual screen is no choice while a real one is connected.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 09:50:00 +1100
+
+mfruitos-settings (0.20) trixie; urgency=medium
+
+  * Display, with two screens connected: how they work together, as pictures
+    to choose from (Extend, Duplicate, or only one of them), and while they
+    extend the desktop, where they stand, to drag or to move with the arrow
+    keys, and which one is the main screen.
+  * What is chosen for two screens comes back when they are connected
+    together again, and a screen that is left alone turns on.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 04:00:00 +1100
+
 mfruitos-settings (0.19) trixie; urgency=medium
 
   * Settings fits its window. From 720 pixels wide the list of pages stands on

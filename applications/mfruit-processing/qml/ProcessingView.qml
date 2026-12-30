@@ -51,6 +51,27 @@ FocusScope {
         value: view.activity.accent
         when: view.activity.accent !== ""
     }
+    // And as chosen on Settings' Accessibility page.
+    AccessChoices {
+        id: access
+    }
+    Binding {
+        target: Theme
+        property: "textScale"
+        value: access.textScale
+    }
+    Binding {
+        target: Theme
+        property: "highContrast"
+        value: true
+        when: access.highContrast
+    }
+    Binding {
+        target: Theme
+        property: "reduceMotion"
+        value: true
+        when: access.reduceMotion
+    }
 
     Connections {
         target: view.activity
@@ -85,7 +106,7 @@ FocusScope {
         Label {
             id: title
 
-            height: 40
+            height: Math.max(40, implicitHeight)
             textStyle: Theme.type.title1
             emphasized: true
             text: "Processing"
@@ -175,9 +196,10 @@ FocusScope {
     Item {
         id: headings
 
-        readonly property real whoWidth: view.narrow ? 0 : 160
-        readonly property real cpuWidth: view.narrow ? 64 : 120
-        readonly property real memoryWidth: view.narrow ? 84 : 120
+        // The figures have 16 at their right, where the headings have an arrow.
+        readonly property real whoWidth: view.narrow ? 0 : 160 * Theme.textScale
+        readonly property real cpuWidth: (view.narrow ? 48 : 104) * Theme.textScale + 16
+        readonly property real memoryWidth: (view.narrow ? 68 : 104) * Theme.textScale + 16
 
         anchors.top: top.bottom
         anchors.topMargin: Theme.space.xs

@@ -20,6 +20,20 @@ const QString hdmi2 = u"HDMI-A-2"_s;
 const QStringList dellModes = {u"1920x1080@60000"_s, u"1920x1200@59950!"_s, u"1920x1080@50000"_s,
                                u"1280x720@60000"_s};
 
+const QStringList tvModes = {u"3840x2160@30000!"_s, u"1920x1080@60000"_s, u"1280x720@60000"_s};
+
+// The arrangements by their values, "*" the one in use.
+QStringList offered(const DisplaySettings &display)
+{
+    QStringList list;
+    const QVariantList arrangements = display.property("arrangements").toList();
+    for (const QVariant &arrangement : arrangements) {
+        const QVariantMap map = arrangement.toMap();
+        list << map.value(u"value"_s).toString() + (map.value(u"current"_s).toBool() ? u"*"_s : QString());
+    }
+    return list;
+}
+
 QVariant value(const DisplaySettings &display, int row, Screens::Role role)
 {
     return display.screens()->data(display.screens()->index(row), role);
@@ -55,8 +69,25 @@ private Q_SLOTS:
     void compositorGoes();
     void kanshiPutsItBack();
 
+    void arrangements();
+    void duplicates();
+    void putBackWhenPushedAside();
+    void neverPutsItBackForEver();
+    void anArrangementGoesBack();
+    void duplicatingChangesBoth();
+    void onlyOneIsUnpluggedWhileAsking();
+    void neverAllOff();
+    void aVirtualScreenIsNoneInUse();
+    void theMainScreen();
+    void aScreenIsMoved();
+    void backToTheExtendedDesktop();
+    void kanshiTurnsTheOtherOn();
+    void theSavedPlacesAfterPluggingIn();
+    void kanshiDuplicatesAfterPluggingIn();
+
 private:
     void plugDell() { m_server.plug(hdmi1, u"Dell Inc.|DELL U2415|7MT0"_s, dellModes); }
+    void plugTv() { m_server.plug(hdmi2, u"Acme|TV|1"_s, tvModes); }
 
     MockScreens m_server;
     MockSystemd m_systemd;
@@ -472,6 +503,418 @@ void TestDisplay::kanshiPutsItBack()
     plugDell();
     ::kill(pid_t(kanshi.processId()), SIGHUP);
     QTRY_COMPARE(m_server.state(hdmi1), u"1280x720@60000 at 0,0 scale 1.25 transform 0"_s);
+}
+
+// Two screens ------------------------------------------------------------------
+
+void TestDisplay::arrangements()
+{
+    plugDell();
+    DisplaySettings display;
+    QTRY_COMPARE(display.screens()->rowCount(), 1);
+    // One screen: nothing to choose, nothing to arrange.
+    QCOMPARE(offered(display), QStringList());
+    QCOMPARE(display.arrangement(), QString());
+    QCOMPARE(display.mainScreen(), hdmi1);
+    plugTv();
+    QTRY_COMPARE(offered(display), (QStringList{u"extend*"_s, u"duplicate"_s, u"only:HDMI-A-1"_s, u"only:HDMI-A-2"_s}));
+    QCOMPARE(display.property("arrangements").toList()[3].toMap(),
+             (QVariantMap{{u"value"_s, u"only:HDMI-A-2"_s},
+                          {u"text"_s, u"TV Only"_s},
+                          {u"detail"_s, QString()},
+                          {u"current"_s, false},
+                          {u"possible"_s, true}}));
+    const QVariantList layout = display.property("layout").toList();
+    QCOMPARE(layout.size(), 2);
+    QCOMPARE(layout[1].toMap(), (QVariantMap{{u"name"_s, hdmi2},
+                                             {u"title"_s, u"TV"_s},
+                                             {u"x"_s, 1920},
+                                             {u"y"_s, 0},
+                                             {u"width"_s, 3840},
+                                             {u"height"_s, 2160},
+                                             {u"main"_s, false}}));
+    // One of them off is one of the arrangements too.
+    m_server.set(hdmi1, u"off"_s, 1);
+    QTRY_COMPARE(display.arrangement(), u"only:HDMI-A-2"_s);
+    QCOMPARE(display.mainScreen(), hdmi2);
+    m_server.unplug(hdmi1);
+    QTRY_COMPARE(offered(display), QStringList());
+}
+
+void TestDisplay::duplicates()
+{
+    plugDell();
+    plugTv();
+    DisplaySettings display;
+    QTRY_COMPARE(display.screens()->rowCount(), 2);
+    display.arrange(u"duplicate"_s);
+    QTRY_VERIFY(display.asking());
+    QCOMPARE(display.askingAbout(), u"arrangement"_s);
+    QCOMPARE(m_server.state(hdmi1), u"1920x1080@60000 at 0,0 scale 1 transform 0"_s);
+    QCOMPARE(m_server.state(hdmi2), u"1920x1080@60000 at 0,0 scale 1 transform 0"_s);
+    QTRY_COMPARE(display.arrangement(), u"duplicate"_s);
+    QCOMPARE(display.summary(), u"Duplicate"_s);
+    // One change, for both screens at once.
+    QCOMPARE(m_server.applied(), 1);
+    QCOMPARE(m_server.saved(), QString());
+    display.keep();
+    // For these two, for when they are extended again, and each alone.
+    QTRY_COMPARE(m_server.saved().count(u"profile {"_s), 4);
+    if (!MockSystemd::available())
+        QSKIP("needs dbus-daemon");
+    QTRY_COMPARE(m_systemd.asked, QStringList{u"mfruitos-displays.service replace"_s});
+    // What it is already, and what it cannot be.
+    display.arrange(u"duplicate"_s);
+    display.arrange(u"only:DP-1"_s);
+    display.arrange(QString());
+    QTest::qWait(50);
+    QCOMPARE(m_server.applied(), 1);
+}
+
+// The compositor may move a screen to make room for another, and still say
+// that all went well: it is asked again.
+void TestDisplay::putBackWhenPushedAside()
+{
+    plugDell();
+    plugTv();
+    DisplaySettings display;
+    QTRY_COMPARE(display.screens()->rowCount(), 2);
+    m_server.pushAside(1);
+    display.arrange(u"duplicate"_s);
+    QTRY_VERIFY(display.asking());
+    QCOMPARE(m_server.state(hdmi1), u"1920x1080@60000 at 0,0 scale 1 transform 0"_s);
+    QCOMPARE(m_server.state(hdmi2), u"1920x1080@60000 at 0,0 scale 1 transform 0"_s);
+    QCOMPARE(m_server.applied(), 2);
+    QCOMPARE(display.arrangement(), u"duplicate"_s);
+}
+
+void TestDisplay::neverPutsItBackForEver()
+{
+    plugDell();
+    plugTv();
+    DisplaySettings display;
+    QTRY_COMPARE(display.screens()->rowCount(), 2);
+    QSignalSpy failed(&display, &DisplaySettings::failed);
+    // As often as it is asked; then going back works.
+    m_server.pushAside(5);
+    display.arrange(u"duplicate"_s);
+    QTRY_COMPARE(display.arrangement(), u"extend"_s);
+    QTRY_COMPARE(failed.size(), 1);
+    QCOMPARE(failed[0][0].toString(), u"The screens did not accept that. They stay as they were."_s);
+    QTRY_COMPARE(m_server.applied(), 6);
+    QTRY_COMPARE(m_server.state(hdmi1), u"1920x1080@60000 at 0,0 scale 1 transform 0"_s);
+    QCOMPARE(m_server.state(hdmi2), u"3840x2160@30000 at 1920,0 scale 1 transform 0"_s);
+    QVERIFY(!display.asking());
+    QCOMPARE(m_server.saved(), QString());
+}
+
+void TestDisplay::anArrangementGoesBack()
+{
+    plugDell();
+    plugTv();
+    DisplaySettings display;
+    display.setProperty("secondsToAnswer", 1);
+    QTRY_COMPARE(display.screens()->rowCount(), 2);
+    display.arrange(u"only:HDMI-A-2"_s);
+    QTRY_VERIFY(display.asking());
+    QCOMPARE(m_server.state(hdmi1), u"off"_s);
+    QCOMPARE(m_server.state(hdmi2), u"3840x2160@30000 at 0,0 scale 1 transform 0"_s);
+    // Nobody could see it.
+    QTRY_VERIFY_WITH_TIMEOUT(!display.asking(), 2500);
+    QTRY_COMPARE(m_server.state(hdmi1), u"1920x1080@60000 at 0,0 scale 1 transform 0"_s);
+    QTRY_COMPARE(m_server.state(hdmi2), u"3840x2160@30000 at 1920,0 scale 1 transform 0"_s);
+    QCOMPARE(m_server.saved(), QString());
+    // The compositor refuses: as it was, and it says so.
+    QSignalSpy failed(&display, &DisplaySettings::failed);
+    m_server.refuse(1);
+    QTRY_VERIFY((display.arrange(u"duplicate"_s), failed.size() == 1));
+    QCOMPARE(failed[0][0].toString(), u"The screens did not accept that. They stay as they were."_s);
+    QCOMPARE(display.arrangement(), u"extend"_s);
+}
+
+void TestDisplay::duplicatingChangesBoth()
+{
+    plugDell();
+    plugTv();
+    DisplaySettings display;
+    QTRY_COMPARE(display.screens()->rowCount(), 2);
+    display.arrange(u"duplicate"_s);
+    QTRY_VERIFY(display.asking());
+    display.keep();
+    QCOMPARE(display.choices(hdmi2, u"resolution"_s).size(), 2);
+    QCOMPARE(value(display, 1, Screens::ChoicesRole).toList()[0].toInt(), 2);
+    display.choose(hdmi2, u"scale"_s, u"1.5"_s);
+    QTRY_COMPARE(m_server.state(hdmi1), u"1920x1080@60000 at 0,0 scale 1.5 transform 0"_s);
+    QCOMPARE(m_server.state(hdmi2), u"1920x1080@60000 at 0,0 scale 1.5 transform 0"_s);
+    QTRY_COMPARE(display.arrangement(), u"duplicate"_s);
+}
+
+void TestDisplay::onlyOneIsUnpluggedWhileAsking()
+{
+    plugDell();
+    plugTv();
+    DisplaySettings display;
+    QTRY_COMPARE(display.screens()->rowCount(), 2);
+    display.arrange(u"only:HDMI-A-1"_s);
+    QTRY_VERIFY(display.asking());
+    m_server.unplug(hdmi1);
+    QTRY_VERIFY(!display.asking());
+    QCOMPARE(m_server.saved(), QString());
+    // Settings leaves the rest to the shell.
+    QTest::qWait(300);
+    QCOMPARE(m_server.state(hdmi2), u"off"_s);
+}
+
+void TestDisplay::neverAllOff()
+{
+    plugDell();
+    plugTv();
+    DisplaySettings display;
+    display.setProperty("caretaker", true);
+    display.setProperty("patience", 100);
+    QTRY_COMPARE(display.screens()->rowCount(), 2);
+    // The only one in use is unplugged, and nothing else turns the other on.
+    m_server.set(hdmi2, u"off"_s, 1);
+    QTRY_COMPARE(display.arrangement(), u"only:HDMI-A-1"_s);
+    m_server.unplug(hdmi1);
+    QTRY_COMPARE(m_server.state(hdmi2), u"3840x2160@30000 at 0,0 scale 1 transform 0"_s);
+    QCOMPARE(m_server.applied(), 1);
+    // The person turned it off, and it is still there: that is how they want
+    // it.
+    m_server.set(hdmi2, u"off"_s, 1);
+    QTest::qWait(250);
+    QCOMPARE(m_server.state(hdmi2), u"off"_s);
+    QCOMPARE(m_server.applied(), 1);
+    // Something else turned the other one on, in time.
+    plugDell();
+    QTRY_COMPARE(display.arrangement(), u"only:HDMI-A-1"_s);
+    m_server.unplug(hdmi1);
+    QTest::qWait(30);
+    m_server.set(hdmi2, u"off"_s, 0);
+    QTest::qWait(250);
+    QCOMPARE(m_server.applied(), 1);
+    // No screen at all is not that.
+    m_server.unplug(hdmi2);
+    QTest::qWait(250);
+    QCOMPARE(m_server.applied(), 1);
+    // It is not what the person chose: not saved.
+    QCOMPARE(m_server.saved(), QString());
+}
+
+void TestDisplay::aVirtualScreenIsNoneInUse()
+{
+    // labwc can be told (LABWC_FALLBACK_OUTPUT) to make one as soon as no
+    // other is on, for whoever controls the computer from afar.
+    const QString made = u"Virtual-1"_s;
+    m_server.plug(made, QString(), {u"1920x1080@60000"_s});
+    DisplaySettings display;
+    display.setProperty("caretaker", true);
+    display.setProperty("patience", 100);
+    // On its own it is a screen like any other.
+    QTRY_COMPARE(display.screens()->rowCount(), 1);
+    QCOMPARE(display.mainScreen(), made);
+    m_server.unplug(made);
+    plugDell();
+    plugTv();
+    QTRY_COMPARE(display.screens()->rowCount(), 2);
+    m_server.set(hdmi1, u"off"_s, 1);
+    QTRY_COMPARE(display.arrangement(), u"only:HDMI-A-2"_s);
+    // The only one in use is unplugged, and labwc makes its own.
+    m_server.unplug(hdmi2);
+    m_server.plug(made, QString(), {u"1920x1080@60000"_s});
+    QTRY_COMPARE(m_server.state(hdmi1), u"1920x1080@60000 at 0,0 scale 1 transform 0"_s);
+    // labwc's own is left to labwc, and is nothing to choose.
+    QVERIFY(m_server.state(made) != u"off"_s);
+    QCOMPARE(m_server.applied(), 1);
+    QTRY_COMPARE(display.screens()->rowCount(), 1);
+    QCOMPARE(display.mainScreen(), hdmi1);
+    QVERIFY(display.property("arrangements").toList().isEmpty());
+    QCOMPARE(m_server.mistakes(), QString());
+}
+
+void TestDisplay::theMainScreen()
+{
+    plugDell();
+    plugTv();
+    DisplaySettings settings;
+    DisplaySettings shell;
+    QTRY_COMPARE(settings.screens()->rowCount(), 2);
+    QTRY_COMPARE(shell.screens()->rowCount(), 2);
+    QCOMPARE(shell.mainScreen(), hdmi1);
+    settings.setMainScreen(hdmi2);
+    QCOMPARE(settings.mainScreen(), hdmi2);
+    // The other program sees it, and moves nothing.
+    QTRY_COMPARE(shell.mainScreen(), hdmi2);
+    QCOMPARE(m_server.applied(), 0);
+    QCOMPARE(settings.property("layout").toList()[1].toMap().value(u"main"_s).toBool(), true);
+    // It comes back with the screen.
+    m_server.unplug(hdmi2);
+    QTRY_COMPARE(shell.mainScreen(), hdmi1);
+    plugTv();
+    QTRY_COMPARE(shell.mainScreen(), hdmi2);
+    settings.setMainScreen(hdmi1);
+    QTRY_COMPARE(shell.mainScreen(), hdmi1);
+    // None of that name.
+    settings.setMainScreen(u"DP-1"_s);
+    QCOMPARE(settings.mainScreen(), hdmi1);
+}
+
+void TestDisplay::aScreenIsMoved()
+{
+    plugDell();
+    plugTv();
+    DisplaySettings display;
+    QTRY_COMPARE(display.screens()->rowCount(), 2);
+    display.place(hdmi2, -3500, 20);
+    QTRY_COMPARE(m_server.state(hdmi1), u"1920x1080@60000 at 3840,0 scale 1 transform 0"_s);
+    QCOMPARE(m_server.state(hdmi2), u"3840x2160@30000 at 0,0 scale 1 transform 0"_s);
+    // Both are as readable as before: nothing to ask, and it is saved.
+    QVERIFY(!display.asking());
+    QTRY_VERIFY(m_server.saved().contains(u" position 3840,0 "_s));
+    QTRY_VERIFY((display.placeBeside(hdmi2, u"below"_s), m_server.applied() == 2));
+    QTRY_COMPARE(m_server.state(hdmi2), u"3840x2160@30000 at 0,1080 scale 1 transform 0"_s);
+    // Where it is already, and nowhere.
+    QTRY_VERIFY(m_server.saved().contains(u" position 0,1080 "_s));
+    display.placeBeside(hdmi2, u"below"_s);
+    display.placeBeside(hdmi2, u"behind"_s);
+    display.place(u"DP-1"_s, 0, 0);
+    QTest::qWait(50);
+    QCOMPARE(m_server.applied(), 2);
+}
+
+void TestDisplay::backToTheExtendedDesktop()
+{
+    plugDell();
+    plugTv();
+    const auto arrange = [](DisplaySettings &display, const QString &arrangement) {
+        QTRY_VERIFY((display.arrange(arrangement), display.asking()));
+        display.keep();
+        QTRY_COMPARE(display.arrangement(), arrangement);
+    };
+    {
+        DisplaySettings display;
+        QTRY_COMPARE(display.screens()->rowCount(), 2);
+        display.placeBeside(hdmi2, u"left"_s);
+        QTRY_VERIFY(m_server.saved().contains(u" position 3840,0 "_s));
+        QTRY_COMPARE(display.property("layout").toList()[0].toMap().value(u"x"_s).toInt(), 3840);
+        arrange(display, u"duplicate"_s);
+        arrange(display, u"only:HDMI-A-1"_s);
+    }
+    // Settings opened again.
+    DisplaySettings display;
+    QTRY_COMPARE(display.arrangement(), u"only:HDMI-A-1"_s);
+    arrange(display, u"extend"_s);
+    QCOMPARE(m_server.state(hdmi1), u"1920x1080@60000 at 3840,0 scale 1 transform 0"_s);
+    QCOMPARE(m_server.state(hdmi2), u"3840x2160@30000 at 0,0 scale 1 transform 0"_s);
+}
+
+void TestDisplay::kanshiTurnsTheOtherOn()
+{
+    const QString program = QStandardPaths::findExecutable(u"kanshi"_s);
+    if (program.isEmpty())
+        QSKIP("needs kanshi");
+    plugDell();
+    plugTv();
+    {
+        DisplaySettings display;
+        QTRY_COMPARE(display.screens()->rowCount(), 2);
+        display.arrange(u"only:HDMI-A-1"_s);
+        QTRY_VERIFY(display.asking());
+        display.keep();
+        QTRY_COMPARE(m_server.saved().count(u"profile {"_s), 4);
+    }
+    QProcess kanshi;
+    kanshi.setProcessChannelMode(QProcess::MergedChannels);
+    kanshi.start(program, {u"--config"_s, MockScreens::savedPath()});
+    const auto stop = qScopeGuard([&] {
+        kanshi.terminate();
+        if (!kanshi.waitForFinished(3000))
+            kanshi.kill();
+        kanshi.waitForFinished(1000);
+    });
+    QVERIFY(kanshi.waitForStarted());
+    QTest::qWait(300);
+    QCOMPARE(m_server.state(hdmi2), u"off"_s);
+    // The only one in use is unplugged.
+    m_server.unplug(hdmi1);
+    QTRY_COMPARE(m_server.state(hdmi2), u"3840x2160@30000 at 0,0 scale 1 transform 0"_s);
+    // Back again: what was chosen for the two.
+    plugDell();
+    QTRY_COMPARE(m_server.state(hdmi2), u"off"_s);
+    QCOMPARE(m_server.state(hdmi1), u"1920x1080@60000 at 0,0 scale 1 transform 0"_s);
+}
+
+// kanshi puts the screens how they were kept when one is plugged in, but the
+// compositor pushes one aside. The shell looks after that; Settings does not.
+void TestDisplay::theSavedPlacesAfterPluggingIn()
+{
+    plugDell();
+    plugTv();
+    DisplaySettings display;
+    display.setProperty("caretaker", true);
+    QTRY_COMPARE(display.screens()->rowCount(), 2);
+    display.arrange(u"duplicate"_s);
+    QTRY_VERIFY(display.asking());
+    display.keep();
+    QTRY_VERIFY(!m_server.saved().isEmpty());
+    m_server.unplug(hdmi2);
+    QTRY_COMPARE(display.screens()->rowCount(), 1);
+    const int before = m_server.applied();
+    // Something else gives it the size it was kept with, as kanshi does, and
+    // it stands beside the first.
+    m_server.plug(hdmi2, u"Acme|TV|1"_s, {u"1920x1080@60000"_s, u"3840x2160@30000!"_s});
+    QTRY_COMPARE(m_server.state(hdmi2), u"1920x1080@60000 at 0,0 scale 1 transform 0"_s);
+    QCOMPARE(m_server.state(hdmi1), u"1920x1080@60000 at 0,0 scale 1 transform 0"_s);
+    QCOMPARE(m_server.applied(), before + 1);
+    QVERIFY(!display.asking());
+    // Moved by another program later on: that is how the person wants it.
+    m_server.set(hdmi2, u"x"_s, 1920);
+    QTest::qWait(600);
+    QCOMPARE(m_server.applied(), before + 1);
+    QVERIFY(m_server.state(hdmi2).contains(u" at 1920,0 "_s));
+}
+
+void TestDisplay::kanshiDuplicatesAfterPluggingIn()
+{
+    const QString program = QStandardPaths::findExecutable(u"kanshi"_s);
+    if (program.isEmpty())
+        QSKIP("needs kanshi");
+    plugDell();
+    plugTv();
+    {
+        DisplaySettings display;
+        QTRY_COMPARE(display.screens()->rowCount(), 2);
+        display.arrange(u"duplicate"_s);
+        QTRY_VERIFY(display.asking());
+        display.keep();
+        QTRY_VERIFY(!m_server.saved().isEmpty());
+    }
+    // The next login, with only the first plugged in.
+    m_server.unplug(hdmi1);
+    m_server.unplug(hdmi2);
+    plugDell();
+    QProcess kanshi;
+    kanshi.setProcessChannelMode(QProcess::MergedChannels);
+    kanshi.start(program, {u"--config"_s, MockScreens::savedPath()});
+    const auto stop = qScopeGuard([&] {
+        kanshi.terminate();
+        if (!kanshi.waitForFinished(3000))
+            kanshi.kill();
+        kanshi.waitForFinished(1000);
+    });
+    QVERIFY(kanshi.waitForStarted());
+    DisplaySettings shell;
+    shell.setProperty("caretaker", true);
+    QTRY_COMPARE(shell.screens()->rowCount(), 1);
+    QTest::qWait(300);
+    plugTv();
+    QTRY_COMPARE(shell.arrangement(), u"duplicate"_s);
+    QCOMPARE(m_server.state(hdmi1), u"1920x1080@60000 at 0,0 scale 1 transform 0"_s);
+    QCOMPARE(m_server.state(hdmi2), u"1920x1080@60000 at 0,0 scale 1 transform 0"_s);
+    // And it stays so: the two do not undo each other's work.
+    const int applied = m_server.applied();
+    QTest::qWait(800);
+    QCOMPARE(m_server.applied(), applied);
 }
 
 QTEST_GUILESS_MAIN(TestDisplay)

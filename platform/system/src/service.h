@@ -28,7 +28,7 @@ gboolean system_check_handlers (GDBusInterfaceInfo * const *infos, const char * 
 
 typedef struct SystemService SystemService;
 
-/* The object /org/mfruitos/System1 with both interfaces, on bus; it takes
+/* The object /org/mfruitos/System1 with its interfaces, on bus; it takes
  * config. After idle_seconds with no call to answer, it calls on_idle
  * (with 0, never). The bus name is the caller's to own. */
 SystemService *system_service_new (GDBusConnection *bus, SystemConfig *config, guint idle_seconds,

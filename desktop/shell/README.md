@@ -31,13 +31,14 @@ The parts of the mFruit OS desktop that are not apps, in QML with the
   the same, and it stays a while after the last touch. Under Reduce Motion
   it fades in and out where it is.
 
-and the first screen gets, over everything:
+and the main screen gets, over everything:
 
 - **search**, when the Super key is pressed and released on its own;
 - **the app switcher**, on Alt+Tab or Super+Tab: the open windows as cards;
 - **Control Centre**, from the status bar's Control Centre button or Super+S: Wi-Fi,
   Bluetooth, Dark Mode, Do Not Disturb, the screen's brightness (when it has
-  a backlight), the volume, and Log Out, Restart and Shut Down;
+  a backlight), the volume, how several screens work together, and Log Out,
+  Restart and Shut Down;
 - **notifications**: the shell is the session's notification server, and
   shows them as banners under the status bar and in **Notification
   Centre**, from the status bar's date and time or Super+N;
@@ -46,7 +47,9 @@ and the first screen gets, over everything:
 
 | File | What |
 |---|---|
-| `Main.qml` | For every screen (`Application.screens`), the background, the status bar and its menus, and the dock, kept by the screen's name, made when a screen comes and taken down at once when it goes (below); on the first, the home screen's open folder, search, the switcher, Control Centre, Notification Centre and the banners; one menu, folder or panel open at a time; the clock (`WallClock` in `desktop/common`, shared with Settings), which wakes once a minute and when the time or the time zone is changed; Dark Mode and the accent colour for the shell's own theme |
+| `Main.qml` | For every screen (`Application.screens`), the background, the status bar and its menus, and the dock, kept by the screen's name, made when a screen comes and taken down at once when it goes (below); on the main one search, the switcher, Control Centre, Notification Centre and the banners; one menu, folder or panel open at a time; the clock (`WallClock` in `desktop/common`, shared with Settings), which wakes once a minute and when the time or the time zone is changed; Dark Mode and the accent colour for the shell's own theme |
+| `ScreensTile.qml`, `ScreensPicture.qml`, `ScreensQuestion.qml` | How several screens work together: Control Centre's pictures to choose from; one such picture (a link to `desktop/common/qml`, shared with Settings); and the question afterwards, in a window of its own |
+| `MirrorRoom.qml` | On a screen that shows the same as the main one, the status bar's room, with nothing in it |
 | `ShellWindow.qml` | A window that is a layer-shell surface: the `org.kde.layershell` attached properties (LayerShellQt) in one place |
 | `Background.qml`, `Wallpaper.qml` | The background window, and the wallpaper it draws: the picture chosen in Settings, or a gradient from the theme's background into its accent |
 | `StatusBar.qml`, `StatusBarContent.qml`, `StatusButton.qml` | The status bar: its window, which reads the shell's sources; what it shows, laid out for the screen's size (`sizes.js`); one of its buttons, lit under the pointer and while what it opens is open |
@@ -99,6 +102,8 @@ normal windows would end up under apps and in Alt+Tab.
 | `mfruit-shell-control-centre` | overlay | every edge | none (-1); only while Control Centre is open |
 | `mfruit-shell-notification-centre` | overlay | every edge | none (-1); only while Notification Centre is open |
 | `mfruit-shell-banners` | overlay | top (centred) | 0: under the status bar; only while there are banners |
+| `mfruit-shell-screens` | overlay | every edge | none (-1); only while it asks whether to keep an arrangement of the screens |
+| `mfruit-shell-mirror` | bottom | top, left, right | the status bar's height; only on a screen that shows the same as the main one |
 
 The top layer is over app windows, the bottom layer under them, and the
 bar's exclusive zone keeps maximised apps clear of it. The dock reserves
@@ -164,12 +169,43 @@ and Notification Centre do not open, and banners wait, while notifications
 still go to Notification Centre. (Qt ends a program when its last window
 closes; the shell turns that off, as with no screen it has no window.)
 When a screen comes back, or a new one comes, the shell makes its four
-surfaces once; the panels of the first screen (search, the switcher,
-Control Centre, Notification Centre and the banners) follow the first
-screen, and an open panel closes if the first screen changes. Screens are told apart by name (`HDMI-A-1`), as Qt may
+surfaces once; the panels of the main screen (search, the switcher,
+Control Centre, Notification Centre and the banners) follow the main
+screen, and an open panel closes if another one becomes the main screen. Screens are told apart by name (`HDMI-A-1`), as Qt may
 reuse a screen object for another one. The shell's log says
 `<name> has gone`, `no screen`, and `background on <name>` and so on when it
 draws again.
+
+## Several screens
+
+`Displays` (a `DisplayServer`, which Settings' Display page has too) knows how
+the screens work together, from the compositor's `wlr-output-management`, and
+changes it:
+
+- **Extend**: each screen shows a part of the desktop of its own.
+- **Duplicate**: all show the same. The compositor draws one place on each, at
+  the largest size that they share, so nothing is copied. The shell then draws
+  its surfaces on the main screen only: drawn for both, each would show them
+  twice, one over the other. The others get the status bar's room and nothing
+  else, as labwc may put a maximised window on either.
+- **Only one**: the others are off.
+
+After a choice in Control Centre the shell asks whether to keep it, on the
+main screen, and with no answer goes back after 20 seconds. What is kept is
+in `~/.config/mfruitos/displays.conf`, for kanshi, by the screens that are
+connected: the same two get the same arrangement again.
+
+The home screen is on every screen that is on. Its pages are the same
+everywhere, so a page holds as many icons as the smallest of them has room
+for. The panels, banners and questions show on the **main screen**: the one
+named in `~/.config/mfruitos/main-screen` (chosen in Settings), or else the
+first by its plug's name.
+
+When every screen that is on has gone and another is connected, but off, the
+shell turns that one on. (Where a file is kept, kanshi does so first.) And
+when a screen is plugged in and kanshi gives all of them the settings that
+were kept, labwc may still move one aside for the other: the shell puts them
+back in their places.
 
 ## The first picture
 
@@ -196,7 +232,7 @@ mfruitos-session has its files read into memory beside the login screen
 
 ## The home screen
 
-The home screen is on the first screen's background, so it shows where no
+The home screen is on every screen's background, so it shows where no
 window covers it: with every window minimised, or after Super+D. It shows
 the installed apps as icons on pages, as many to a page as the screen holds
 (3 to 8 across, 2 to 7 down). Its icons are as big as the dock's, 56 pixels
@@ -348,8 +384,9 @@ opens Control Centre at the top right, over everything. It is laid out as
 on the Gallery's Control Centre page: Wi-Fi and Bluetooth as wide tiles on
 the left, Dark Mode (a moon) and Do Not Disturb (a bell, crossed out while
 it is on) beside them, then the brightness (a sun) and the volume (a
-speaker) as tall sliders. Under them are the output and the microphone in
-use, and Log Out, Restart and Shut Down. Tab goes through them in that order.
+speaker) as tall sliders. Under them, with several screens connected, is a
+picture for each way they can work together, then the output and the
+microphone in use, and Log Out, Restart and Shut Down. Tab goes through them in that order.
 
 A tap on Output or Microphone opens the list to choose from right below, with
 a tick on the one in use, and the power buttons make room. A tap on another
@@ -366,6 +403,7 @@ Settings' Sound page: both use `desktop/common/soundserver.*`.
 | Do Not Disturb | The notification server: banners only for critical notifications; kept in `~/.local/state/mfruitos/shell.ini` |
 | Brightness | The screen's backlight, through systemd-logind (`SetBrightness` on the person's session, which needs no root), from 5% up so the screen never goes dark. Only when `/sys/class/backlight` has one (firmware, then platform, then raw): an HDMI screen has none, and Control Centre shows no slider for it. The slider follows `actual_brightness` when something else changes it |
 | The volume, mute | The sound server's default output. A tap on the slider's speaker, or Space, mutes and unmutes; moving the slider while muted brings the sound back |
+| The screens | How they work together, through the compositor (`Displays`, above). Control Centre closes, and a question asks whether to keep it. The arrow keys go from one picture to the next. Super+P (`ToggleScreens`) opens Control Centre with the keyboard there |
 | Output, Microphone | The sound server's default output and input, which it keeps; what is playing moves there |
 | Log Out, Restart, Shut Down | After asking: labwc ends (`SIGTERM`), or systemd-logind reboots or powers off (polkit decides) |
 
@@ -488,13 +526,15 @@ shell's log says `a Bluetooth speaker is linked without its sound`.
 | `Bluetooth` | `powered`, `connected` (how many devices), `connectedNames` (their names, sorted); `setPowered`. It also has the sound of a speaker connected that linked without it (above) | BlueZ, on the system bus |
 | `Volume` | `volume` (0 to 1), `muted`; `setVolume`, `setMuted` | The sound server's default output, through libpulse (PipeWire's `pipewire-pulse`, or PulseAudio) |
 | `ScreenSound` | Nothing: it brings back the sound output of a screen on HDMI (above) | ALSA's HDMI cards, the sound server's cards through libpulse, udev's `drm` events; WirePlumber through systemd's `TryRestartUnit` on the session bus |
+| `Displays` | `arrangements` (each with its name, and whether it is in use and possible), `arrangement`, `mainScreen`, and the question: `asking`, `secondsLeft`; `arrange(value)`, `keep`, `goBack`; `settled()` when the screens have changed | The compositor, through `wlr-output-management` on a connection of its own; `~/.config/mfruitos/main-screen`, watched; `DisplayServer` in `desktop/common`, shared with Settings |
 | `Brightness` | `available`, `brightness` (0 to 1); `setBrightness`, `rescan` | The backlight in `/sys/class/backlight` (or `MFRUIT_SHELL_BACKLIGHT`), its `actual_brightness` watched for changes; set through systemd-logind's `Session.SetBrightness` on the system bus |
 | `Power` | `hasBattery`, `percentage`, `charging`, `batteryLow`, `batteryCritical`, `underVoltage` | UPower's display device; the kernel's low-voltage alarms (`/sys/class/hwmon/*/in*_lcrit_alarm`, which Raspberry Pi's firmware driver gives) |
 | `Icons` | `url(name)`: an icon from the icon theme (`mFruit`, then what it inherits, then `hicolor`), or none; SVG icons through Qt's SVG icon engine (`qt6-svg-plugins`). The image provider gives each as a square tile of the size asked for, so all icons look alike in their squircles: one that fills its square to the edges fills the tile; one of another shape (a round logo, a sheet of paper, letters) sits smaller in the middle of a light plate, as a Mac does with such icons. An app with no icon gets the first letter of its name on a colour (AppIcon) | The icon themes in `~/.icons` and `icons/` in each XDG data folder, which the shell adds to Qt's search paths itself |
 | `HomeLayout` | The home screen's apps and folders with their page and place; `move`, `makeFolder`, `addToFolder`, `takeOutOfFolder`, `renameFolder`, `commit` (save) | `Apps`, the pinned apps, and `mfruitos/home.json` |
 | `AppSearch` | The apps that match `query`, best first | `Apps` |
-| `ShellService` | `toggleSearchRequested()`, `switchRequested(step)`, `toggleSwitcherRequested()`, `toggleControlCentreRequested()`, `toggleNotificationsRequested()`, when something calls `ToggleSearch`, `NextWindow` or `PreviousWindow`, `ToggleSwitcher`, `ToggleControlCentre`, `ToggleNotifications`; `altHeld()`. `ShowApp` brings an app's window forward | `org.mfruitos.Shell` at `/org/mfruitos/Shell` on the session bus |
+| `ShellService` | `toggleSearchRequested()`, `switchRequested(step)`, `toggleSwitcherRequested()`, `toggleControlCentreRequested()`, `toggleScreensRequested()`, `toggleNotificationsRequested()`, when something calls `ToggleSearch`, `NextWindow` or `PreviousWindow`, `ToggleSwitcher`, `ToggleControlCentre`, `ToggleScreens`, `ToggleNotifications`; `altHeld()`. `ShowApp` brings an app's window forward | `org.mfruitos.Shell` at `/org/mfruitos/Shell` on the session bus |
 | `Appearance` | `dark`, `accent`, `wallpaper`, `ownPicture`; `setDark` | GNOME's `org.gnome.desktop.interface` and `org.gnome.desktop.background` in GSettings, watched for changes (`DesktopLook` in `desktop/common`, shared with Settings); names the theme for both in `gtk-theme` and in labwc's `rc.xml` |
+| `AccessChoices` | `textScale`, `pointerSize`, `reduceMotion`, `highContrast`, `zoomLens`, `keyboardAlways` | GNOME's settings and `org.mfruitos.desktop.a11y`, watched for changes; `Appearance` writes what labwc does of them to `~/.config/labwc/rc.xml` and `environment` |
 | `SessionControl` | `canLogOut`, `canReboot`, `canPowerOff`; `logOut`, `reboot`, `powerOff` | labwc (`$LABWC_PID`) and systemd-logind |
 | `Keyboard` | `available` (squeekboard is installed and its autostart file is there), `running`, `visible`; `toggle` | `sm.puri.OSK0` at `/sm/puri/OSK0` on the session bus (its owner watched, its `Visible` followed); the autostart folder, watched for changes; the keyboards connected, from udev and its events (`KeyboardDevices`); sets GNOME's `screen-keyboard-enabled` in GSettings |
 | `PasswordAgent` | `asking`, `request`, `message`, `people`, `person`, `question`, `answerVisible`, `checking`, `problem`; `answer`, `choose`, `cancel`; `wrong()` | polkit, whose authentication agent it is for the session (`PolkitAgent`, through `libpolkit-agent-1`) |

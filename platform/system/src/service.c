@@ -3,6 +3,7 @@
 #include "authority.h"
 #include "clock.h"
 #include "firmware.h"
+#include "packages.h"
 #include "resources.h"
 #include "restart.h"
 #include "settings.h"
@@ -16,8 +17,8 @@ struct SystemService {
   GDBusConnection *bus;
   SystemConfig *config;
   SystemRestart *restart;
-  GDBusInterfaceInfo *infos[3];  /* NULL-ended */
-  guint registrations[2];
+  GDBusInterfaceInfo *infos[4];  /* NULL-ended */
+  guint registrations[3];
   GMutex changing;               /* one change at a time */
   guint busy;                    /* calls not yet answered */
   guint idle_seconds;
@@ -26,7 +27,7 @@ struct SystemService {
   gpointer on_idle_data;
 };
 
-static const char *const INTERFACES[] = { SYSTEM_SETTINGS, SYSTEM_POWER };
+static const char *const INTERFACES[] = { SYSTEM_SETTINGS, SYSTEM_POWER, SYSTEM_STORAGE };
 
 /* The interfaces ---------------------------------------------------------------- */
 
@@ -586,6 +587,67 @@ get_throttled (SystemService *service, GVariant *parameters, GDBusMethodInvocati
   g_object_unref (task);
 }
 
+/* Storage ----------------------------------------------------------------------------- */
+
+static void
+clear_thread (GTask *task, gpointer source, gpointer data, GCancellable *cancellable)
+{
+  Call *call = data;
+  GError *error = NULL;
+  /* A change may be installing a package. */
+  g_mutex_lock (&call->service->changing);
+  gboolean done = system_packages_clear (call->service->config, &error);
+  g_mutex_unlock (&call->service->changing);
+  if (done)
+    g_task_return_boolean (task, TRUE);
+  else
+    g_task_return_error (task, error);
+}
+
+static void
+cleared (GObject *source, GAsyncResult *result, gpointer data)
+{
+  Call *call = data;
+  g_autoptr (GError) error = NULL;
+  if (g_task_propagate_boolean (G_TASK (result), &error))
+    {
+      g_message ("cleared the downloaded packages, as %s asked", who (call->caller));
+      reply (call->service, call->invocation, NULL);
+    }
+  else
+    {
+      g_warning ("cannot clear the downloaded packages, as %s asked: %s", who (call->caller), error->message);
+      reply_error (call->service, call->invocation, error);
+    }
+  call_free (call);
+}
+
+static void
+authorized_to_clear (GObject *source, GAsyncResult *result, gpointer data)
+{
+  Call *call = data;
+  g_autoptr (GError) error = NULL;
+  call->caller = system_authorize_finish (result, &error);
+  if (call->caller == NULL)
+    {
+      g_info ("not clearing the downloaded packages: %s", error->message);
+      reply_error (call->service, call->invocation, error);
+      call_free (call);
+      return;
+    }
+  GTask *task = g_task_new (NULL, NULL, cleared, call);
+  g_task_set_task_data (task, call, NULL);
+  g_task_run_in_thread (task, clear_thread);
+  g_object_unref (task);
+}
+
+static void
+clear_packages (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation)
+{
+  Call *call = call_new (service, invocation);
+  system_authorize_async (service->bus, invocation, SYSTEM_ACTION "clear-packages", authorized_to_clear, call);
+}
+
 /* D-Bus ------------------------------------------------------------------------------ */
 
 typedef void (*Handler) (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation);
@@ -603,6 +665,7 @@ static const struct {
   { SYSTEM_POWER, "Reboot", reboot },
   { SYSTEM_POWER, "PowerOff", power_off },
   { SYSTEM_POWER, "GetThrottled", get_throttled },
+  { SYSTEM_STORAGE, "ClearPackages", clear_packages },
 };
 
 static const struct {

@@ -2,6 +2,7 @@
 // a keyword.
 #include <gio/gio.h>
 
+#include "accesschoices.h"
 #include "apps.h"
 #include "keyboard.h"
 #include "keyboarddevices.h"
@@ -71,11 +72,16 @@ Keyboard::Keyboard(QObject *parent)
                                         QDBusServiceWatcher::WatchForOwnerChange, this))
     , m_files(new QFileSystemWatcher(this))
     , m_devices(new KeyboardDevices(this))
+    , m_access(new AccessChoices(this))
     , m_grace(new QTimer(this))
     , m_starting(new QTimer(this))
     , m_settings(newSettings())
 {
     connect(m_devices, &KeyboardDevices::connectedChanged, this, &Keyboard::keyboardsChanged);
+    connect(m_access, &AccessChoices::changed, this, [this] {
+        applyRule();
+        getReady();
+    });
     bool given = false;
     const int grace = qEnvironmentVariableIntValue("MFRUIT_SHELL_OSK_GRACE", &given);
     m_grace->setSingleShot(true);
@@ -143,7 +149,7 @@ void Keyboard::applyRule()
     if (!m_settings || !m_available)
         return;
     auto *settings = static_cast<GSettings *>(m_settings);
-    const bool on = m_asked || !m_devices->connected();
+    const bool on = m_asked || wanted();
     if (bool(g_settings_get_boolean(settings, opensByItself)) == on)
         return;
     g_settings_set_boolean(settings, opensByItself, on);
@@ -159,7 +165,7 @@ void Keyboard::setAsked(bool asked)
 void Keyboard::keyboardsChanged()
 {
     applyRule();
-    if (!m_devices->connected())
+    if (wanted())
         getReady();
     else if (m_visible && m_asked)
         setVisible(false);
@@ -167,9 +173,14 @@ void Keyboard::keyboardsChanged()
     // it would not come back for the same text field once unplugged.
 }
 
+bool Keyboard::wanted() const
+{
+    return !m_devices->connected() || m_access->keyboardAlways();
+}
+
 void Keyboard::getReady()
 {
-    if (m_available && !m_running && !m_devices->connected() && !m_grace->isActive() && !m_starting->isActive())
+    if (m_available && !m_running && wanted() && !m_grace->isActive() && !m_starting->isActive())
         start(false);
 }
 

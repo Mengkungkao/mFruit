@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  mFruit OS's own choices for accessibility, beside GNOME's
+  (org.gnome.desktop.a11y): the Accessibility page of Settings writes them and
+  the shell applies them (AccessChoices, desktop/common).
+-->
+<schemalist>
+  <schema id="org.mfruitos.desktop.a11y" path="/org/mfruitos/desktop/a11y/">
+    <key name="screen-keyboard-always" type="b">
+      <default>false</default>
+      <summary>Open the on-screen keyboard for every text field</summary>
+      <description>
+        Also with a keyboard connected. When false, the on-screen keyboard opens
+        by itself only while no keyboard is connected. GNOME's own key,
+        org.gnome.desktop.a11y.applications screen-keyboard-enabled, is what
+        the shell switches as keyboards come and go.
+      </description>
+    </key>
+  </schema>
+</schemalist>

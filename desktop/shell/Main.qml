@@ -1,11 +1,12 @@
 // mfruit-shell: on every screen, the background (the wallpaper, under every
 // app), the status bar along the top with its menus, and the dock along the
 // bottom, under the apps and, brought forward, over them, each a
-// layer-shell surface; on the first screen the home screen on the
-// background, its open folder in front of the apps and, over everything,
+// layer-shell surface, and the home screen on the background with its open
+// folder in front of the apps; and on the main screen, over everything,
 // search, the app switcher, Control Centre, Notification Centre,
-// notification banners and the password prompt. Screens that come and go get
-// theirs made and removed.
+// notification banners and the questions. Screens that come and go get
+// theirs made and removed. Of screens that show the same picture, one gets
+// them: the compositor draws them on all.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -22,8 +23,7 @@ QtObject {
 
             required property var screen
             required property string name
-            // The first screen also has the home screen, and the panels sit
-            // under its status bar.
+            // The main screen: the panels sit under its status bar.
             property bool first: false
 
             // The wallpaper, the home screen, the status bar and the dock come
@@ -39,7 +39,6 @@ QtObject {
                 entrance: perScreen.entrance
                 barHeight: perScreen.statusBar.height
                 dockHeight: perScreen.dock.dockHeight
-                showsHome: perScreen.first
                 visible: true
                 onSearchRequested: shell.search.open()
 
@@ -52,7 +51,7 @@ QtObject {
                 timeFormat: shell.clock.timeFormat
                 visible: true
                 // What is open from this bar shows as pressed: this screen's
-                // menu, or a panel on the first screen.
+                // menu, or a panel on the main screen.
                 openItem: perScreen.menu.visible ? perScreen.menu.kind
                           : perScreen.first && shell.controlCentre.visible ? "controlCentre"
                           : perScreen.first && shell.notificationCentre.visible ? "notifications" : ""
@@ -61,7 +60,7 @@ QtObject {
                 onSearchRequested: shell.only(shell.search)
                 onKeyboardRequested: {
                     // A folder stays: its name can be typed.
-                    shell.closeAll(shell.perScreens[0].folder);
+                    shell.closeAll(shell.perScreens.find(one => one.folder.open)?.folder ?? null);
                     Keyboard.toggle();
                 }
                 onMenuRequested: (kind, anchor) => shell.openMenu(perScreen, kind, anchor)
@@ -113,29 +112,54 @@ QtObject {
         }
     }
 
-    // One for each screen, in Qt's order. Only real screens get one: with no
-    // screen at all, when the cable is pulled out, Qt makes a stand-in with
-    // no name, and nothing is drawn on that. A screen that stays keeps its
-    // surfaces while others come and go, so nothing on it flickers.
+    // What a screen gets that shows the same as the main one.
+    property Component mirrorComponent: Component {
+        MirrorRoom {
+            required property string name
+
+            height: shell.barHeight
+            visible: height > 0
+        }
+    }
+    property var mirrors: []
+
+    // One for each screen, the main one first, then in Qt's order. Only real
+    // screens get one: with no screen at all, when the cable is pulled out,
+    // Qt makes a stand-in with no name, and nothing is drawn on that. A
+    // screen that stays keeps its surfaces while others come and go, so
+    // nothing on it flickers.
     property var perScreens: []
 
-    // The first real screen, for what shows over everything (Qt's stand-in
-    // while there is none).
+    // The main screen, for what shows over everything (Qt's stand-in while
+    // there is none).
     property var firstScreen: Application.screens[0]
 
-    function syncScreens() {
+    // The screens there are, the main one first.
+    function realScreens(): var {
         const real = [];
         for (const screen of Application.screens) {
             if (screen.name !== "")
                 real.push(screen);
         }
+        const main = real.findIndex(screen => screen.name === Displays.mainScreen);
+        if (main > 0)
+            real.unshift(...real.splice(main, 1));
+        return real;
+    }
+
+    function syncScreens() {
+        const all = realScreens();
+        const same = Displays.arrangement === "duplicate";
+        const real = same ? all.slice(0, 1) : all;
         const names = real.map(screen => screen.name);
         const kept = [];
         for (const one of perScreens) {
             if (names.includes(one.name)) {
                 kept.push(one);
             } else {
-                console.info("mfruit-shell: " + one.name + " has gone");
+                console.info("mfruit-shell: " + one.name
+                             + (all.some(screen => screen.name === one.name) ? " shows the same as " + names[0]
+                                                                              : " has gone"));
                 one.retire();
             }
         }
@@ -153,11 +177,30 @@ QtObject {
                 if (panel.visible)
                     panel.close();
             }
+            for (const one of next)
+                one.menu.close();
         }
+        syncMirrors(all.slice(real.length));
         if (perScreens.length > 0 && next.length === 0)
             console.info("mfruit-shell: no screen");
         perScreens = next;
         firstScreen = real.length > 0 ? real[0] : Application.screens[0];
+    }
+
+    function syncMirrors(screens: var) {
+        const names = screens.map(screen => screen.name);
+        for (const one of mirrors) {
+            if (!names.includes(one.name)) {
+                one.visible = false;
+                one.destroy();
+            }
+        }
+        const kept = mirrors.filter(one => names.includes(one.name));
+        mirrors = screens.map(screen => kept.find(one => one.name === screen.name)
+                              ?? mirrorComponent.createObject(shell, {
+                                                                  screen: screen,
+                                                                  name: screen.name
+                                                              }));
     }
 
     // Whether there is a screen to draw on. With none, the panels and the
@@ -169,16 +212,31 @@ QtObject {
         target: Application
 
         function onScreensChanged() {
+            // One that has gone takes its surfaces along at once. For one
+            // that has come the compositor says in a moment where it stands.
+            const names = Application.screens.map(screen => screen.name);
+            if (shell.perScreens.some(one => !names.includes(one.name)) || shell.perScreens.length === 0)
+                shell.syncScreens();
+            else
+                Displays.settle();
+        }
+    }
+    property Connections arrangementWatch: Connections {
+        target: Displays
+
+        // Another main screen, or the same picture on both.
+        function onSettled() {
             shell.syncScreens();
+            shell.screensQuestion.follow(shell.perScreens[0]?.name ?? "");
         }
     }
 
     Component.onCompleted: syncScreens()
 
-    // How tall the first screen's status bar is.
+    // How tall the main screen's status bar is.
     property int barHeight: 0
 
-    // Over everything on the first screen, one at a time: search for apps
+    // Over everything on the main screen, one at a time: search for apps
     // (Super), the app switcher (Alt+Tab, Super+Tab), Control Centre
     // (Super+S) and Notification Centre (Super+N). labwc asks over D-Bus.
     property Search search: Search {
@@ -214,6 +272,16 @@ QtObject {
         }
     }
 
+    // Another arrangement of the screens was chosen: whether to keep it.
+    property ScreensQuestion screensQuestion: ScreensQuestion {
+        screen: shell.firstScreen
+        hasScreen: shell.hasScreen
+        onVisibleChanged: {
+            if (visible)
+                shell.closeAll(null);
+        }
+    }
+
     // Closes what is open over the apps, but `keep`: the panels, and every
     // screen's status bar menu and folder.
     function closeAll(keep: var) {
@@ -236,7 +304,7 @@ QtObject {
             console.info("mfruit-shell: no screen to open a panel on");
             return;
         }
-        if (passwordPrompt.visible)
+        if (passwordPrompt.visible || screensQuestion.visible)
             return;
         const wasOpen = panel.visible;
         closeAll(panel);
@@ -252,7 +320,7 @@ QtObject {
     // screen, and the menu's surface covers the screen, so they are the
     // menu's coordinates too.
     function openMenu(one: var, kind: string, anchor: rect) {
-        if (!hasScreen || passwordPrompt.visible)
+        if (!hasScreen || passwordPrompt.visible || screensQuestion.visible)
             return;
         const wasOpen = one.menu.visible && one.menu.kind === kind;
         closeAll(one.menu);
@@ -269,7 +337,7 @@ QtObject {
             shell.only(shell.search);
         }
         function onSwitchRequested(step: int) {
-            if (!shell.hasScreen || shell.passwordPrompt.visible)
+            if (!shell.hasScreen || shell.passwordPrompt.visible || shell.screensQuestion.visible)
                 return;
             shell.closeAll(shell.switcher);
             shell.switcher.step(step);
@@ -279,6 +347,17 @@ QtObject {
         }
         function onToggleControlCentreRequested() {
             shell.only(shell.controlCentre);
+        }
+        function onToggleScreensRequested() {
+            if (Displays.arrangements.length === 0) {
+                Notifications.notify(qsTr("Screens"), 0, "", qsTr("Only one screen is connected"),
+                                     qsTr("Connect another to extend the desktop or show the same on both."), [], {}, -1);
+                return;
+            }
+            const wasOpen = shell.controlCentre.visible;
+            shell.only(shell.controlCentre);
+            if (!wasOpen && shell.controlCentre.visible)
+                shell.controlCentre.openAtScreens();
         }
         function onToggleNotificationsRequested() {
             shell.only(shell.notificationCentre);
@@ -313,6 +392,21 @@ QtObject {
         target: Theme
         property: "accent"
         value: Appearance.accent
+    }
+
+    // What Settings' Accessibility page says of how it looks. The size of
+    // text is for apps: the bar and the dock have no room for more.
+    property AccessChoices accessChoices: AccessChoices {
+    }
+    property Binding highContrast: Binding {
+        target: Theme
+        property: "highContrast"
+        value: shell.accessChoices.highContrast
+    }
+    property Binding reduceMotion: Binding {
+        target: Theme
+        property: "reduceMotion"
+        value: shell.accessChoices.reduceMotion
     }
 
     // And for the terminals it starts.

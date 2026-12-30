@@ -99,9 +99,15 @@ QList<SearchResult> searchCatalog(const QList<CatalogPage> &catalog, const QStri
         return {};
     const QString whole = tokens.join(QString());
     QList<SearchResult> results;
+    // The page that others are inside comes before them.
+    const auto titleOf = [&](const QString &id) {
+        const auto it = std::find_if(catalog.cbegin(), catalog.cend(), [&](const CatalogPage &p) { return p.id == id; });
+        return it == catalog.cend() ? QString() : it->title;
+    };
     for (const CatalogPage &page : catalog) {
-        if (const int s = score(page.title, page.keywords, QString(), tokens, whole))
-            results.append({page.id, QString(), page.title, QString(), page.glyph, page.tint, s});
+        const QString around = page.parent.isEmpty() ? QString() : titleOf(page.parent);
+        if (const int s = score(page.title, page.keywords, around, tokens, whole))
+            results.append({page.id, QString(), page.title, around, page.glyph, page.tint, s});
         for (const CatalogItem &item : page.items) {
             if (const int s = score(item.title, item.keywords, page.title, tokens, whole))
                 results.append({page.id, item.id, item.title, page.title, page.glyph, page.tint, s});

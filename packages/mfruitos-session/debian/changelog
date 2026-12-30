@@ -1,3 +1,13 @@
+mfruitos-session (0.14) trixie; urgency=medium
+
+  * Super with + or -, or with the mouse wheel, makes everything on the
+    screen larger or smaller, following the pointer; Super+0 turns that off
+    and on again.
+  * Super+P opens Control Centre at how several screens work together: extend
+    the desktop, show the same on all of them, or use only one.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 19:27:45 +1100
+
 mfruitos-session (0.13) trixie; urgency=medium
 
   * Ctrl+Shift+Escape opens Processing, to see what is busy and to end an app

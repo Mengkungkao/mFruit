@@ -19,12 +19,13 @@ FocusScope {
         x: Theme.space.lg
         y: Theme.space.xs
         width: parent.width - 2 * x
-        height: 64
+        height: Math.max(64, about.implicitHeight + Theme.space.xs)
 
         AppIcon {
             id: icon
 
             objectName: "detailsIcon"
+            anchors.verticalCenter: parent.verticalCenter
             size: 56
             source: details.chosen.icon === "" ? "" : Icons.url(details.chosen.icon)
             shaped: true
@@ -34,10 +35,12 @@ FocusScope {
             enabled: false
         }
         Column {
+            id: about
+
             anchors.left: icon.right
             anchors.leftMargin: Theme.space.sm
             anchors.right: parent.right
-            anchors.verticalCenter: icon.verticalCenter
+            anchors.verticalCenter: parent.verticalCenter
 
             Label {
                 objectName: "detailsWho"
@@ -83,7 +86,7 @@ FocusScope {
             id: total
 
             width: parent.width
-            height: 36
+            height: 36 * Theme.textScale
 
             Label {
                 x: Theme.space.sm
@@ -96,7 +99,7 @@ FocusScope {
                 objectName: "detailsCpu"
                 anchors.right: detailsMemory.left
                 anchors.verticalCenter: parent.verticalCenter
-                width: 72
+                width: 72 * Theme.textScale
                 horizontalAlignment: Text.AlignRight
                 textStyle: Theme.type.footnote
                 emphasized: true
@@ -109,7 +112,7 @@ FocusScope {
                 anchors.right: parent.right
                 anchors.rightMargin: Theme.space.sm
                 anchors.verticalCenter: parent.verticalCenter
-                width: 80
+                width: 80 * Theme.textScale
                 horizontalAlignment: Text.AlignRight
                 textStyle: Theme.type.footnote
                 emphasized: true
@@ -143,7 +146,7 @@ FocusScope {
                 required property string memoryText
 
                 width: ListView.view.width
-                height: 28
+                height: 28 * Theme.textScale
 
                 Label {
                     x: Theme.space.sm
@@ -158,7 +161,7 @@ FocusScope {
 
                     anchors.right: memory.left
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 72
+                    width: 72 * Theme.textScale
                     horizontalAlignment: Text.AlignRight
                     textStyle: Theme.type.footnote
                     color: Theme.color.secondaryLabel
@@ -170,7 +173,7 @@ FocusScope {
                     anchors.right: parent.right
                     anchors.rightMargin: Theme.space.sm
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 80
+                    width: 80 * Theme.textScale
                     horizontalAlignment: Text.AlignRight
                     textStyle: Theme.type.footnote
                     color: Theme.color.secondaryLabel

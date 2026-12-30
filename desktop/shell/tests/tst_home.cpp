@@ -110,6 +110,46 @@ private Q_SLOTS:
         new QAbstractItemModelTester(m_layout, QAbstractItemModelTester::FailureReportingMode::QtTest, this);
     }
 
+    // Two screens, each with a home screen: a page holds what fits both.
+    void pagesFitEveryScreen()
+    {
+        fresh(24);
+        QObject large;
+        {
+            QObject small;
+            m_layout->fit(&large, 56);
+            QCOMPARE(m_layout->capacity(), 56);
+            m_layout->fit(&small, 30);
+            QCOMPARE(m_layout->capacity(), 30);
+            m_layout->fit(&large, 20);
+            QCOMPARE(m_layout->capacity(), 20);
+            // No size yet: it does not count.
+            m_layout->fit(&large, 0);
+            QCOMPARE(m_layout->capacity(), 30);
+            m_layout->fit(&large, 56);
+        }
+        // The small screen has been unplugged.
+        QCOMPARE(m_layout->capacity(), 56);
+    }
+
+    // A small screen moves icons to another page only while it is there.
+    void aSmallScreenLeavesTheLayout()
+    {
+        fresh(24);
+        m_layout->move(m_layout->keyAt(0, 1), 0, 0);
+        m_layout->commit();
+        const QString arranged = m_layout->describe();
+        QCOMPARE(m_layout->pageCount(), 1);
+        QObject large;
+        m_layout->fit(&large, 24);
+        {
+            QObject small;
+            m_layout->fit(&small, 2);
+            QCOMPARE(m_layout->pageCount(), 3);
+        }
+        QCOMPARE(m_layout->describe(), arranged);
+    }
+
     void folderNames()
     {
         QCOMPARE(HomeLayout::folderName({u"Development"_s, u"Education"_s}, {u"Education"_s}), u"Education"_s);

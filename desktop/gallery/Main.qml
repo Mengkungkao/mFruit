@@ -65,6 +65,8 @@ Window {
         if (args.accent !== "")
             Theme.accent = args.accent;
         Theme.reduceMotion = args.reduceMotion;
+        Theme.highContrast = args.contrast;
+        Theme.textScale = args.textScale;
         if (args.section !== "") {
             const wanted = slug(args.section);
             const index = sectionNames.findIndex(name => slug(name) === wanted);
@@ -234,6 +236,25 @@ Window {
 
                     Binding on checked {
                         value: Theme.reduceMotion
+                    }
+                }
+            }
+            Item {
+                width: parent.width
+                height: Theme.space.touchTarget
+
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    textStyle: Theme.type.body
+                    text: "Increase Contrast"
+                }
+                Toggle {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    onToggled: Theme.highContrast = checked
+
+                    Binding on checked {
+                        value: Theme.highContrast
                     }
                 }
             }

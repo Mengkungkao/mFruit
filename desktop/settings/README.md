@@ -31,16 +31,20 @@ mfruit-settings --list             # what can be opened (no screen needed)
   window and at most 280 pixels wide, as mFruit Store's sidebar does, with the
   current page marked; the page is on the right. A tap on another page shows
   it in the place of the one there, at once, with a short fade. There is
-  always a page: Appearance at first, with the keyboard in the search field.
+  always a page: General at first, with the keyboard in the search field.
   Return in the list goes into the page, Escape goes back to its row, and Up
   and Down stay in the list. Sheets and questions cover the whole window.
 - **Narrow**: one column, as the next two points tell. When the window crosses
   720 pixels the page that is open stays, the same one, with what was typed on
   it; one that nobody chose makes way for the list.
-- **The list**: a large title, the search field, and the pages in four
+- **The list**: a large title, the search field, and the pages in three
   groups, each with its icon, a glyph on a squircle of its colour: Wi-Fi and
-  Bluetooth; Sound, Display and Appearance; Date & Time and Raspberry Pi;
-  Software Update and About. Scrolled, the title moves into the bar.
+  Bluetooth; General, Accessibility, Appearance, Display and Sound; Raspberry Pi. Scrolled,
+  the title moves into the bar.
+- **General** is a short list of its own: About, Software Update, Storage and
+  Date & Time. They open over it, with "General" to go back, beside the list
+  too. From search or the command line a page in it opens at once, and back is
+  to where the person was.
 - **Pages** slide in from the right over the list, which moves a third of
   the way left and dims under them, as on a phone. The back button (with the
   name of the page it goes back to), Escape, Alt+Left, the Back key, the
@@ -110,9 +114,9 @@ mfruit-settings --list             # what can be opened (no screen needed)
     is connected; the (i) button opens them too, with Disconnect and Forget
     This Device.
   - **Nearby Devices**, looked for while the page shows and not after. With a
-    Bluetooth speaker or headphones connected, only for 20 seconds after a
-    tap on Search for Devices: a search makes their sound stutter, as the
-    radio leaves them for it. The ones that do not say a name are left out. A tap pairs one, trusts it, so
+    Bluetooth speaker or headphones connected, only once, for about 10
+    seconds, after a tap on Search for Devices and a question: a search
+    breaks up their sound, as the radio leaves them for it. The ones that do not say a name are left out. A tap pairs one, trusts it, so
     that it connects by itself from then on, and connects it. A phone that
     offers nothing to connect to is just paired.
   - A device that needs a code gets a sheet: a code to type on a keyboard,
@@ -142,6 +146,13 @@ mfruit-settings --list             # what can be opened (no screen needed)
     that the slider does not jump back while it is moved.
 
 - **Display**:
+  - With several screens connected, **how they work together**, as pictures to
+    choose from: Extend, Duplicate, or only one of them. One that cannot be
+    is dimmed, with the reason: Duplicate needs a size that all of them have.
+  - While they extend the desktop, **Arrangement** shows them where they
+    stand, drawn to size: drag one to the other side, above or below, or move
+    it with the arrow keys. Under it is which one is the **main screen**, where
+    search, Notification Centre and banners open.
   - A group for each screen, by its own name, with its **Resolution**,
     **Refresh Rate**, **Scale** and **Rotation**. A row opens a sheet with the
     choices, the one in use with a checkmark; a row with nothing to choose
@@ -151,7 +162,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
     Recommended; the scales, 100% to 300%, the ones that leave the desktop at
     least 800 × 480 to draw on. A resolution too small for the scale in use
     lowers the scale.
-  - After a change of resolution, refresh rate or rotation the page **asks
+  - After a change of resolution, refresh rate, rotation or arrangement the page **asks
     whether to keep it**. With no answer in 20 seconds, with Go Back or Escape,
     and when Settings is closed, the screen goes back to how it was, and
     nothing of the change was saved. A scale is applied and saved at once.
@@ -160,12 +171,19 @@ mfruit-settings --list             # what can be opened (no screen needed)
     follows its events: a screen plugged in appears by itself.
   - What is kept is written to `~/.config/mfruitos/displays.conf`, a
     [kanshi](https://git.sr.ht/~emersion/kanshi) profile for each set of
-    screens. `mfruitos-displays.service`
+    screens, first the arrangement in use, then the last extended one, and one
+    for each screen by itself. `mfruitos-displays.service`
     ([mfruitos-session](../session/README.md)) puts it back at the next login;
     Settings asks systemd to reload it. A person's own
     `~/.config/kanshi/config` is left alone.
   - The login screen stays at the screen's own resolution, and upright.
 
+- **Accessibility**: Text Size, the keys for Zoom and whether it shows the
+    whole screen, Increase Contrast, Reduce Motion, Pointer Size, and the
+    on-screen keyboard for every text field. Kept in GNOME's settings
+    (`AccessChoices`, [desktop/common](../common)) and followed at once by
+    Settings, mFruit Store and Processing, and by the shell, which has labwc
+    follow. The text size is kept once the slider is let go.
 - **Appearance**:
   - **Light and Dark**, on two small pictures of the desktop with the
     wallpaper and accent in use. It is Control Centre's Dark Mode; the list of
@@ -227,8 +245,8 @@ mfruit-settings --list             # what can be opened (no screen needed)
     needs no password for it, by a polkit rule of `mfruitos-system` (0.6).
   - After an update of the kernel, the firmware or the desktop, the bar with
     **Restart Now** comes up.
-  - The list of pages shows how many updates the daily check of
-    `mfruitos-update` found.
+  - General shows how many updates the daily check of `mfruitos-update`
+    found, and the list of pages beside General.
 
 - **About**: what computer this is.
   - **Name** can be changed, through `mfruitos-system` as an administrator
@@ -239,11 +257,29 @@ mfruit-settings --list             # what can be opened (no screen needed)
     supply or heat slows the computer down, now or earlier, with what helps.
     Both are looked at every three seconds.
 
+- **Storage**: what uses the space on this computer.
+  - **How much is in use**, with a bar, is there at once. What uses it is
+    counted then, in a thread, and stops when the page is left: **Apps**, the
+    packages of the programs on the home screen with those built from the same
+    source, `/opt`, `/usr/local` and Flatpak's; **Your Files**, the home
+    folder; **Downloaded Packages**, what apt keeps; the **Bin**; and
+    **System**, the rest, so that the parts add up. A file with several names
+    counts once, links are not followed, and other file systems are left out.
+  - Apps opens mFruit Store and Your Files the file manager, through
+    `mfruitos-core`.
+  - **Clear** removes the packages apt has downloaded, through
+    `mfruitos-system` (0.10), which asks for an administrator's password.
+    **Empty…** removes what is in the Bin, after a question, and never
+    follows a link out of it.
+  - **USB drives** that are connected, each with **Eject**, through UDisks: it
+    closes every part of the drive and turns it off. One the system runs from
+    is not there.
+
 ## Files
 
 | File | What |
 |---|---|
-| `pages.json` | The pages, in their groups, and the settings on each: IDs, names, glyphs, colours, summaries and the keywords search uses |
+| `pages.json` | The pages, in their groups, those inside another page too, and the settings on each: IDs, names, glyphs, colours, summaries and the keywords search uses |
 | `src/main.cpp` | The program: its command line, the window |
 | `src/catalog.*` | `Catalog`: reads and checks `pages.json` |
 | `src/search.*` | `SettingsSearch` (a list model) and the matching and ranking; how text is compared is `../common/searchtext.*`, shared with mFruit Store |
@@ -258,19 +294,24 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `src/sound.*` | `Sound`: the Sound page's `SoundServer`, and what the list says beside Sound |
 | `../common/soundserver.*` | `SoundServer`: outputs, inputs and their volumes, from the sound server through libpulse, and `SoundDevices`, a list model; shared with the shell |
 | `../common/soundlogic.*` | What it decides without the server: which devices to offer and what to call them |
-| `src/displaysettings.*` | `DisplaySettings`: the screens, changing them, the question with its countdown, and what is kept, from the compositor through `wlr-output-management`; and `Screens`, a list model |
-| `src/displaylogic.*` | What Display decides without the compositor: the choices for a screen, what to call it, where the others go when one changes size, `kanshi`'s profiles |
+| `src/displaysettings.*` | `DisplaySettings`: the Display page's `DisplayServer` |
+| `../common/displayserver.*` | `DisplayServer`: the screens, changing them, the question with its countdown, and what is kept, from the compositor through `wlr-output-management`; and `Screens`, a list model; shared with the shell |
+| `../common/displaylogic.*` | What it decides without the compositor: the choices for a screen, what to call it, where the others go when one changes size, `kanshi`'s profiles |
 | `src/appearancesettings.*` | `AppearanceSettings`: how the desktop looks, from GNOME's settings through `DesktopLook` ([desktop/common](../common), shared with the shell), and `Wallpapers`, a list model |
 | `src/ownpicture.*` | The copy of the person's own picture |
-| `protocols/wlr-output-management-unstable-v1.xml` | The Wayland protocol, from wlroots; the build makes C code of it |
+| `../common/protocols/wlr-output-management-unstable-v1.xml` | The Wayland protocol, from wlroots; `outputprotocol.cmake` makes C code of it |
 | `src/rfkill.*` | Lifts rfkill's block on Bluetooth; the same code as the shell's |
-| `src/systemsettings.*` | `SystemSettings`: the computer's settings from `mfruitos-system` (`org.mfruitos.System1`), such as the Wi-Fi country, the time zone and the Raspberry Pi's interfaces, its clock, what waits for a restart, and restarting |
+| `src/systemsettings.*` | `SystemSettings`: the computer's settings from `mfruitos-system` (`org.mfruitos.System1`), such as the Wi-Fi country, the time zone and the Raspberry Pi's interfaces, its clock, what waits for a restart, restarting, and clearing the packages apt has downloaded |
 | `src/timezones.*` | `TimeZones`: the places of the tz database, with their countries, the search and the time there |
 | `src/clockstate.*` | `ClockState`: whether the kernel says the clock was set from the network, and whether the computer has a clock of its own |
 | `../common/softwareupdates.*` | `SoftwareUpdates`: finding updates and installing them, through PackageKit. Shared with mFruit Store |
 | `../common/updatelogic.*` | What it decides without PackageKit: which updates want a restart, their order, and what to say of an error |
 | `src/computerinfo.*` | `ComputerInfo`: the model, the memory, the version, the kernel and the temperature, from the kernel's files and os-release |
 | `src/computerlogic.*` | What About makes of them: the memory as it is sold, the firmware's flags in words, what a name may be |
+| `src/storage.*` | `Storage`: how much is in use and by what, counted in a thread, and emptying the Bin. It runs `dpkg-query`, the only program Settings starts, which only reads |
+| `src/storagelogic.*` | What Storage does without the page: sizes in words, how much a folder takes up, which packages are apps, emptying a Bin |
+| `src/drives.*` | `Drives`: the USB drives that are connected, and ejecting one, through UDisks on the system bus |
+| `src/applauncher.*` | Opens another app through `mfruitos-core`, as the home screen does |
 | `../common/packagekit.*`, `../common/packagelogic.*` | `PackageKitTransaction`: one question to PackageKit or one installation, on the system bus, which waits while something else has apt's lock; and what PackageKit's numbers and errors mean. Shared with mFruit Store, as are the next two rows |
 | `../common/onewindow.*` | `OneWindow`: the app opened again shows the window there is |
 | `../common/qml/` | `StackPage`: a page of the stack, with its slide, the dimming under the page above and the fade under Reduce Motion; `BackSwipe`: the swipe from the left edge that leaves it; `NavigationBar`: the bar with the back button and the title; `ProgressRow`: a row with a bar, or a spinner while how far it is is not known; `InfoRow`: a row that only tells something |
@@ -286,8 +327,11 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `qml/DeviceRow.qml` | A Bluetooth device in a list: its status, a spinner, the (i) button |
 | `qml/SoundPage.qml` | Sound: the output, the volume, the input |
 | `qml/SliderRow.qml` | A row with a slider, for a volume |
-| `qml/DisplayPage.qml` | Display: a group for each screen, and the question whether to keep a change |
+| `qml/ScreenLayout.qml` | Display's Arrangement: the screens drawn to size, to drag |
+| `../common/qml/ScreensPicture.qml` | A small picture of an arrangement; shared with the shell |
+| `qml/DisplayPage.qml` | Display: how the screens work together, a group for each screen, and the question whether to keep a change |
 | `qml/ChoiceSheet.qml` | A sheet with one setting's choices |
+| `qml/AccessibilityPage.qml` | Accessibility |
 | `qml/AppearancePage.qml` | Appearance: light and dark, the accent colours, the wallpapers |
 | `qml/ChoiceGrid.qml`, `qml/ChoiceTile.qml` | Choices beside each other, of which one is in use, and one of them |
 | `qml/DesktopPreview.qml` | A small picture of the desktop, or of a wallpaper |
@@ -297,6 +341,10 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `qml/RestartBar.qml` | The bar with Restart Now, while a change waits for a restart |
 | `qml/SoftwareUpdatePage.qml` | Software Update: what there is, installing it, and how far it is |
 | `qml/AboutPage.qml` | About, with its name sheet |
+| `qml/GeneralPage.qml` | General: the pages inside it |
+| `qml/StoragePage.qml` | Storage: what uses the space, the Bin, and the USB drives |
+| `qml/SpaceRow.qml` | How much is in use, in words and as a bar in colours |
+| `qml/ActionRow.qml` | A row that tells something, with a button for it at its end |
 | `qml/InfoButton.qml` | The (i) at the end of a row, which opens the details |
 | `qml/NumberColumn.qml` | A number with a button above and one below it, for a date or a time |
 | `qml/EntryField.qml` | A field for a name or a password on a sheet |
@@ -310,7 +358,8 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `tests/tst_soundlogic.cpp` | Unit tests: `SoundLogic` |
 | `tests/tst_sound.cpp` | `Sound` against `../common/tests/mocksound.*`, a PulseAudio of the tests' own, in a folder of its own, with outputs and inputs that do nothing |
 | `tests/tst_displaylogic.cpp` | Unit tests: `DisplayLogic` |
-| `tests/tst_display.cpp` | `DisplaySettings` against `tests/mockscreens.*`, a Wayland compositor of the tests' own that has only this protocol and screens that are not there, and a stand-in for systemd; and the real `kanshi` on that compositor, with what Settings kept |
+| `tests/tst_display.cpp` | `DisplaySettings` against `../common/tests/mockscreens.*`, a Wayland compositor of the tests' own that has only this protocol and screens that are not there, and a stand-in for systemd; and the real `kanshi` on that compositor, with what Settings kept |
+| `tests/tst_accessibility.cpp` | `AccessChoices` and `ScreenKeyboard` against GNOME's settings in memory |
 | `tests/tst_appearance.cpp` | `AppearanceSettings` and the copy of a picture against `tests/mocklook.*`: GNOME's settings in memory, and folders of the tests' own |
 | `tests/tst_clock.cpp` | `WallClock`: 12 and 24 hours in many regions, waking when the clock is set, and a time zone that is replaced |
 | `tests/tst_datetime.cpp` | The time zones and their search, `ClockState`, and setting the clock through the stand-in for `mfruitos-system` |
@@ -318,6 +367,8 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `tests/tst_system.cpp` | What waits for a restart, restarting, and the firmware's flags, through the stand-in for `mfruitos-system` |
 | `tests/tst_updatelogic.cpp` | Unit tests: `updatelogic` |
 | `tests/tst_updates.cpp` | `SoftwareUpdates` against `tests/mockpackagekit.*`, a stand-in for PackageKit that installs nothing and goes step by step as the test says |
+| `tests/tst_storagelogic.cpp` | Unit tests: `StorageLogic`, on folders of the tests' own with hard links, links out of them and folders that cannot be read |
+| `tests/tst_storage.cpp` | `Storage` on such folders (`tests/mockplaces.*`) with a stand-in for `dpkg-query`, and `Drives` against `tests/mockudisks.*`, a stand-in for UDisks with drives that are not there |
 | `tests/tst_qml.cpp`, `tests/qml/tst_*.qml` | The window with the mouse, the keyboard and a finger, and each page against the same stand-ins (Qt Quick Test, off screen) |
 
 The window's Wayland app ID is `org.mfruitos.Settings`, the desktop file's

@@ -3,7 +3,7 @@
 # links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
 # Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-settings VERSION 0.19 LANGUAGES C CXX)
+project(mfruitos-settings VERSION 0.25 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 # The sound server's client library, for the Sound page.
@@ -50,7 +50,6 @@ set(settings_sources
     src/bluetoothagent.h src/bluetoothagent.cpp
     src/bluetooth.h src/bluetooth.cpp
     src/sound.h src/sound.cpp
-    src/displaylogic.h src/displaylogic.cpp
     src/displaysettings.h src/displaysettings.cpp
     src/ownpicture.h src/ownpicture.cpp
     src/appearancesettings.h src/appearancesettings.cpp
@@ -58,12 +57,20 @@ set(settings_sources
     src/clockstate.h src/clockstate.cpp
     src/computerlogic.h src/computerlogic.cpp
     src/computerinfo.h src/computerinfo.cpp
+    src/storagelogic.h src/storagelogic.cpp
+    src/storage.h src/storage.cpp
+    src/drives.h src/drives.cpp
+    src/applauncher.h src/applauncher.cpp
+    src/screenkeyboard.h src/screenkeyboard.cpp
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
+    "${common_dir}/accesschoices.h" "${common_dir}/accesschoices.cpp"
     "${common_dir}/wallclock.h" "${common_dir}/wallclock.cpp"
     "${common_dir}/searchtext.h" "${common_dir}/searchtext.cpp"
     "${common_dir}/soundlogic.h" "${common_dir}/soundlogic.cpp"
     "${common_dir}/soundserver.h" "${common_dir}/soundserver.cpp"
+    "${common_dir}/displaylogic.h" "${common_dir}/displaylogic.cpp"
+    "${common_dir}/displayserver.h" "${common_dir}/displayserver.cpp"
     "${common_dir}/onewindow.h" "${common_dir}/onewindow.cpp"
     "${common_dir}/packagelogic.h" "${common_dir}/packagelogic.cpp"
     "${common_dir}/packagekit.h" "${common_dir}/packagekit.cpp"
@@ -77,6 +84,10 @@ set(settings_qml
     qml/SidebarRow.qml
     qml/DetailPage.qml
     qml/AboutPage.qml
+    qml/GeneralPage.qml
+    qml/StoragePage.qml
+    qml/SpaceRow.qml
+    qml/ActionRow.qml
     qml/WifiPage.qml
     qml/NetworkRow.qml
     qml/EntryField.qml
@@ -85,7 +96,9 @@ set(settings_qml
     qml/SoundPage.qml
     qml/SliderRow.qml
     qml/DisplayPage.qml
+    qml/ScreenLayout.qml
     qml/ChoiceSheet.qml
+    qml/AccessibilityPage.qml
     qml/AppearancePage.qml
     qml/ChoiceGrid.qml
     qml/ChoiceTile.qml
@@ -101,6 +114,7 @@ set(settings_qml
     "${common_dir}/qml/InfoRow.qml"
     "${common_dir}/qml/NavigationBar.qml"
     "${common_dir}/qml/ProgressRow.qml"
+    "${common_dir}/qml/ScreensPicture.qml"
     "${common_dir}/qml/StackPage.qml"
 )
 # The QML files sit at the module's top, not in qml/.
@@ -110,26 +124,8 @@ foreach(file ${settings_qml})
 endforeach()
 set_source_files_properties(pages.json PROPERTIES QT_RESOURCE_ALIAS pages.json)
 
-# wlr-output-management, with which the compositor sets the screens: a header
-# for the client (and one for the tests' compositor), and what both share.
-set(protocol wlr-output-management-unstable-v1)
-set(protocol_xml "${CMAKE_CURRENT_SOURCE_DIR}/protocols/${protocol}.xml")
-foreach(part "client-header;client-protocol.h" "server-header;server-protocol.h" "private-code;protocol.c")
-    list(GET part 0 what)
-    list(GET part 1 suffix)
-    add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/protocols/${protocol}-${suffix}"
-        COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/protocols"
-        COMMAND "${WAYLAND_SCANNER}" ${what} "${protocol_xml}"
-            "${CMAKE_CURRENT_BINARY_DIR}/protocols/${protocol}-${suffix}"
-        DEPENDS "${protocol_xml}"
-        VERBATIM)
-endforeach()
-add_library(outputprotocol STATIC
-    "${CMAKE_CURRENT_BINARY_DIR}/protocols/${protocol}-protocol.c"
-    "${CMAKE_CURRENT_BINARY_DIR}/protocols/${protocol}-client-protocol.h"
-    "${CMAKE_CURRENT_BINARY_DIR}/protocols/${protocol}-server-protocol.h")
-target_include_directories(outputprotocol PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/protocols")
-target_link_libraries(outputprotocol PUBLIC PkgConfig::WAYLAND_CLIENT)
+# outputprotocol: wlr-output-management, for the Display page.
+include("${common_dir}/outputprotocol.cmake")
 
 # The module, as a static library that the program and the tests link.
 qt_add_library(mfruitsettings STATIC)
@@ -222,7 +218,8 @@ if(BUILD_TESTING)
     # The screens against a compositor of the test's own, and kanshi, which
     # puts them back at login; that part is skipped without it.
     pkg_check_modules(WAYLAND_SERVER REQUIRED IMPORTED_TARGET wayland-server)
-    qt_add_executable(tst_display tests/tst_display.cpp tests/mockscreens.h tests/mockscreens.cpp)
+    set(mock_screens "${common_dir}/tests/mockscreens.h" "${common_dir}/tests/mockscreens.cpp")
+    qt_add_executable(tst_display tests/tst_display.cpp ${mock_screens})
     target_include_directories(tst_display PRIVATE tests)
     target_link_libraries(tst_display PRIVATE mfruitsettings outputprotocol PkgConfig::WAYLAND_SERVER Qt6::DBus
         Qt6::Test)
@@ -232,8 +229,10 @@ if(BUILD_TESTING)
     set(test_schemas "${CMAKE_BINARY_DIR}/schemas")
     add_custom_command(OUTPUT "${test_schemas}/gschemas.compiled"
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${test_schemas}"
-        COMMAND "${COMPILE_SCHEMAS}" --strict "--targetdir=${test_schemas}" "${common_dir}/tests/schemas"
-        DEPENDS "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml"
+        COMMAND "${CMAKE_COMMAND}" -E copy "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml"
+                "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml" "${test_schemas}"
+        COMMAND "${COMPILE_SCHEMAS}" --strict "${test_schemas}"
+        DEPENDS "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml" "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
         VERBATIM)
     add_custom_target(test-schemas DEPENDS "${test_schemas}/gschemas.compiled")
     # How the desktop looks, in those settings, and the copy of a picture.
@@ -244,6 +243,12 @@ if(BUILD_TESTING)
     add_dependencies(tst_appearance test-schemas)
     add_test(NAME appearance COMMAND tst_appearance)
     set_tests_properties(appearance PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    # What the person chose on the Accessibility page, in those settings.
+    qt_add_executable(tst_accessibility tests/tst_accessibility.cpp)
+    target_compile_definitions(tst_accessibility PRIVATE TEST_SCHEMAS="${test_schemas}")
+    target_link_libraries(tst_accessibility PRIVATE mfruitsettings PkgConfig::GIO Qt6::Test)
+    add_dependencies(tst_accessibility test-schemas)
+    add_test(NAME accessibility COMMAND tst_accessibility)
     # The clock that the shell and Settings show.
     qt_add_executable(tst_clock tests/tst_clock.cpp)
     target_compile_definitions(tst_clock PRIVATE TEST_SCHEMAS="${test_schemas}")
@@ -268,6 +273,19 @@ if(BUILD_TESTING)
     target_include_directories(tst_updates PRIVATE tests "${common_dir}/tests")
     target_link_libraries(tst_updates PRIVATE mfruitsettings Qt6::DBus Qt6::Test)
     add_test(NAME updates COMMAND tst_updates)
+    # What the Storage page counts, and the Bin emptied, in the test's own
+    # folders.
+    qt_add_executable(tst_storagelogic tests/tst_storagelogic.cpp)
+    target_link_libraries(tst_storagelogic PRIVATE mfruitsettings Qt6::Test)
+    add_test(NAME storagelogic COMMAND tst_storagelogic)
+    # The same against folders and a dpkg-query of the test's own, the USB
+    # drives against a stand-in for UDisks, and opening apps against one for
+    # mfruitos-core; the last two are skipped without python3-dbusmock.
+    set(mock_storage tests/mockplaces.h tests/mockplaces.cpp tests/mockudisks.h tests/mockudisks.cpp)
+    qt_add_executable(tst_storage tests/tst_storage.cpp tests/mockbus.h tests/mockbus.cpp ${mock_storage})
+    target_include_directories(tst_storage PRIVATE tests)
+    target_link_libraries(tst_storage PRIVATE mfruitsettings Qt6::DBus Qt6::Test)
+    add_test(NAME storage COMMAND tst_storage)
     # What the About page says, of a computer whose files are the test's own.
     qt_add_executable(tst_computer tests/tst_computer.cpp tests/mockcomputer.h)
     target_include_directories(tst_computer PRIVATE tests)
@@ -310,8 +328,8 @@ if(MFRUITOS_QML_IMPORT_PATH)
         find_package(Qt6 6.8 REQUIRED COMPONENTS QuickTest)
         qt_add_executable(tst_qml tests/tst_qml.cpp tests/mockbus.h tests/mockbus.cpp
             tests/mockbluez.h tests/mockbluez.cpp ${mock_sound}
-            tests/mockscreens.h tests/mockscreens.cpp tests/mocklook.h tests/mocklook.cpp
-            tests/mockcomputer.h ${mock_packagekit})
+            ${mock_screens} tests/mocklook.h tests/mocklook.cpp
+            tests/mockcomputer.h ${mock_packagekit} ${mock_storage})
         target_include_directories(tst_qml PRIVATE tests "${common_dir}/tests")
         add_dependencies(tst_qml test-schemas)
         target_link_libraries(tst_qml PRIVATE mfruitsettings mfruitsettingsplugin outputprotocol

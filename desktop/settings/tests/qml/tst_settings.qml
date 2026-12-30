@@ -60,9 +60,8 @@ Item {
         function test_1_the_list() {
             compare(view.title, "Settings");
             compare(view.navigator.depth, 1);
-            compare(view.catalog.sections.length, 4);
-            for (const id of ["wifi", "bluetooth", "sound", "display", "appearance", "datetime", "raspberry-pi",
-                              "software-update", "about"])
+            compare(view.catalog.sections.length, 3);
+            for (const id of ["wifi", "bluetooth", "general", "accessibility", "appearance", "display", "sound", "raspberry-pi"])
                 verify(row("page-" + id).visible, id);
             compare(row("page-raspberry-pi").text, "Raspberry Pi");
             // The search field has the keyboard at first.
@@ -98,6 +97,51 @@ Item {
             verify(wifi.activeFocus);
         }
 
+        // A page of General slides in over it, and back is to General.
+        function test_2_a_page_in_general() {
+            mouseClick(row("page-general"));
+            settle();
+            const general = view.topPage;
+            mouseClick(row("page-storage"));
+            compare(view.navigator.path, ["general", "storage"]);
+            verify(view.topPage.x > 0, view.topPage.x);
+            settle();
+            compare(view.title, "Storage");
+            const back = findChild(view.topPage, "backButton");
+            compare(back.text, "General");
+            mouseClick(back);
+            settle();
+            compare(view.topPage, general);
+            verify(row("page-storage").activeFocus);
+            keyClick(Qt.Key_Escape);
+            settle();
+            compare(view.navigator.depth, 1);
+            verify(row("page-general").activeFocus);
+        }
+
+        // From search, back is to what was found.
+        function test_3_search_opens_a_page_in_general() {
+            type("storage");
+            const result = row("result-storage");
+            compare(result.subtitle, "General");
+            mouseClick(result);
+            settle();
+            compare(view.navigator.path, ["storage"]);
+            compare(findChild(view.topPage, "backButton").text, "Settings");
+            keyClick(Qt.Key_Escape);
+            settle();
+            verify(row("result-storage").activeFocus);
+        }
+
+        // Opened by the command line, back is to the list, at its row.
+        function test_10_back_from_a_start_page_in_general() {
+            view.navigator.openPath("software-update");
+            settle();
+            view.navigator.back();
+            settle();
+            verify(row("page-general").activeFocus);
+        }
+
         // The window made wider, or narrower, while a page slides out: it goes
         // all the same. It stayed, over the list.
         function test_2_a_page_slides_out_of_a_window_that_changes_data() {
@@ -105,7 +149,7 @@ Item {
         }
 
         function test_2_a_page_slides_out_of_a_window_that_changes(data) {
-            mouseClick(row("page-about"));
+            mouseClick(row("page-raspberry-pi"));
             settle();
             view.navigator.back();
             wait(60);
@@ -181,7 +225,7 @@ Item {
         }
 
         function test_6_ctrl_f_goes_back_to_search() {
-            mouseClick(row("page-about"));
+            mouseClick(row("page-raspberry-pi"));
             settle();
             keyClick(Qt.Key_F, Qt.ControlModifier);
             compare(view.navigator.depth, 1);

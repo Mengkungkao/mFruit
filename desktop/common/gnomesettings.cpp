@@ -17,6 +17,15 @@ bool takes(GSettings *settings, const char *key, GVariant *value)
     return ok;
 }
 
+bool set(void *settings, const char *key, GVariant *floating)
+{
+    GVariant *value = g_variant_ref_sink(floating);
+    const bool ok = hasKey(settings, key) && takes(gsettings(settings), key, value)
+                    && g_settings_set_value(gsettings(settings), key, value);
+    g_variant_unref(value);
+    return ok;
+}
+
 } // namespace
 
 GSettings *gsettings(void *settings)
@@ -71,12 +80,37 @@ bool isChosen(void *settings, const char *key)
 
 bool setString(void *settings, const char *key, const QString &text)
 {
-    if (!hasKey(settings, key))
-        return false;
-    GVariant *value = g_variant_ref_sink(g_variant_new_string(text.toUtf8().constData()));
-    const bool ok = takes(gsettings(settings), key, value) && g_settings_set_value(gsettings(settings), key, value);
-    g_variant_unref(value);
-    return ok;
+    return set(settings, key, g_variant_new_string(text.toUtf8().constData()));
+}
+
+bool getBool(void *settings, const char *key, bool otherwise)
+{
+    return hasKey(settings, key) ? bool(g_settings_get_boolean(gsettings(settings), key)) : otherwise;
+}
+
+int getInt(void *settings, const char *key, int otherwise)
+{
+    return hasKey(settings, key) ? g_settings_get_int(gsettings(settings), key) : otherwise;
+}
+
+double getDouble(void *settings, const char *key, double otherwise)
+{
+    return hasKey(settings, key) ? g_settings_get_double(gsettings(settings), key) : otherwise;
+}
+
+bool setBool(void *settings, const char *key, bool on)
+{
+    return set(settings, key, g_variant_new_boolean(on));
+}
+
+bool setInt(void *settings, const char *key, int number)
+{
+    return set(settings, key, g_variant_new_int32(number));
+}
+
+bool setDouble(void *settings, const char *key, double number)
+{
+    return set(settings, key, g_variant_new_double(number));
 }
 
 } // namespace GnomeSettings

@@ -13,7 +13,7 @@ Item {
         name: "Sensors"
 
         readonly property var devices: [
-            { address: 0x76, sensors: ["BME280", "BMP280"], used: false },
+            { address: 0x76, sensors: ["BME280", "BMP280"], used: false, values: 3, turns: false },
             { address: 0x32, sensors: [], used: false },
             { address: 0x68, sensors: [], used: true }
         ]
@@ -69,6 +69,70 @@ Item {
             compare(find("programFile").text, "scan_i2c.py");
         }
 
+        // What a person does to see a device in one of the ways.
+        function see(device, way) {
+            click("device" + device);
+            click("way-" + way);
+        }
+
+        // An address is chosen, then how to see it; only then is it read.
+        function test_choosing_reads_nothing_yet() {
+            start(root, "sensors");
+            click("scanButton");
+            found(devices.concat([{ address: 0x69, sensors: ["MPU6050"], used: false, values: 7, turns: true }]));
+            told();
+            const ways = () => ["numbers", "graph", "space", "xy", "control", "code"].filter(way => shown("way-" + way));
+            click("device0x76");
+            verify(shown("ways") && !shown("devices") && !shown("reading"));
+            compare(find("deviceTitle").text, "BME280 or BMP280");
+            compare(ways(), ["numbers", "graph", "xy", "control", "code"]);
+            click("backButton");
+            verify(shown("devices") && !shown("ways"));
+            click("device0x69");
+            compare(ways(), ["numbers", "graph", "space", "xy", "control", "code"]);
+            compare(told(), []);
+            click("way-numbers");
+            compare(told(), ["sensor 105 1"]);
+            verify(shown("reading") && !shown("ways"));
+            // Another way to see it does not read it anew.
+            choose("views", 1);
+            verify(shown("graphs"));
+            choose("views", 3);
+            verify(shown("xy"));
+            compare(told(), []);
+            // Back at the list, it is left alone.
+            click("backButton");
+            compare(told(), ["sensor"]);
+            verify(shown("devices"));
+        }
+
+        function test_numbers() {
+            read(0x68, "MPU6050", true, "numbers");
+            compare(find("value6").text, "–");
+            turned([1, 0, 0, 0], "0.10");
+            turned([1, 0, 0, 0], "0.30");
+            compare(find("value0").text, "0.30 g");
+            compare(find("extent0").text, "0.10 to 0.30");
+        }
+
+        function test_xy() {
+            read(0x68, "MPU6050", true, "xy");
+            turned([1, 0, 0, 0], "0.10");
+            wait(20);
+            turned([1, 0, 0, 0], "0.40");
+            compare(find("xyAcross").value, "Accel X");
+            compare(find("xyUp").value, "Accel Y");
+            const xy = find("xy");
+            compare(xy.lines.length, 1);
+            compare(xy.lines[0].length, 2);
+            // The same unit has the same scale: a circle is round.
+            fuzzyCompare(xy.acrossRange.y - xy.acrossRange.x, xy.upRange.y - xy.upRange.x, 1e-9);
+            verify(xy.lines[0][1].x > xy.lines[0][0].x);
+            show("xyUpMore");
+            click("xyUpMore");
+            compare(find("xyUp").value, "Accel Z");
+        }
+
         // Something answers, but no sensor that it can read.
         function test_no_sensor_among_the_devices() {
             start(root, "sensors");
@@ -78,7 +142,7 @@ Item {
             verify(footer.startsWith("No sensor that the app can read answers."), footer);
             verify(footer.includes("SDA to pin 3, SCL to pin 5"), footer);
             found(devices);
-            compare(find("devices").footer, "Tap a sensor to read it.");
+            compare(find("devices").footer, "Tap a sensor to choose how to see it.");
         }
 
         function test_nothing_answers() {
@@ -112,31 +176,32 @@ Item {
             found(devices);
             told();
             verify(!shown("reading"));
-            click("device0x76");
+            see("0x76", "graph");
             compare(told(), ["sensor 118 1"]);
             verify(shown("reading"));
-            verify(!shown("programCard"));
             say({ event: "sensor", address: 0x76, sensor: "BME280", file: "read_bme280.py", program: "# reads\n" });
             say({ event: "reading", address: 0x76, sensor: "BME280",
                   values: [{ name: "Temperature", value: "21.5", unit: "°C" },
                            { name: "Humidity", value: "40.2", unit: "%" }] });
-            compare(find("sensorTitle").text, "BME280");
+            compare(find("deviceTitle").text, "BME280");
             compare(find("value0").text, "21.5 °C");
             compare(find("value1").text, "40.2 %");
-            compare(find("programFile").text, "read_bme280.py");
             say({ event: "sensor-failed", address: 0x76, why: "gone" });
             verify(find("sensorMessage").visible);
             verify(find("sensorMessage").text.includes("does not answer"));
             // Its graph stays; there is no number now.
             compare(find("value0").text, "–");
             verify(shown("stopButton"));
+            choose("views", 4);
+            compare(find("programFile").text, "read_bme280.py");
         }
 
-        function read(address, sensor, calibrates) {
+        function read(address, sensor, calibrates, way = "graph") {
             start(root, "sensors");
             click("scanButton");
-            found([{ address: address, sensors: [sensor], used: false }]);
-            click("device0x" + address.toString(16));
+            found([{ address: address, sensors: [sensor], used: false,
+                     values: calibrates ? 7 : 2, turns: calibrates }]);
+            see("0x" + address.toString(16), way);
             say({ event: "sensor", address: address, sensor: sensor, calibrates: calibrates,
                   file: "a.py", program: "# reads\n" });
             told();
@@ -176,10 +241,8 @@ Item {
         function test_readings_leave_the_page_alone() {
             read(0x68, "MPU6050", true);
             turned([1, 0, 0, 0]);
-            const row = find("device0x68");
             const graph = find("graph0");
             turned([1, 0, 0, 0], "0.20");
-            compare(find("device0x68"), row);
             compare(find("graph0"), graph);
         }
 
@@ -221,7 +284,7 @@ Item {
 
         // However it is held, nothing of it is cut off or lies on the numbers.
         function test_the_board_fits() {
-            read(0x68, "MPU6050", true);
+            read(0x68, "MPU6050", true, "space");
             turned([1, 0, 0, 0]);
             settle();
             const board = find("board");
@@ -249,11 +312,10 @@ Item {
         }
 
         function test_controls_a_pin() {
-            read(0x44, "SHT31", false);
+            read(0x44, "SHT31", false, "control");
             compare(view.bench.watching, true);
             const said = (warm, wet) => say({ event: "reading", address: 0x44, sensor: "SHT31",
                 values: [{ name: "Temperature", value: warm, unit: "°C" }, { name: "Humidity", value: wet, unit: "%" }] });
-            verify(!shown("controlCard"));
             said("21.3", "48");
             verify(shown("controlCard"));
             compare(find("controlValue").value, "Temperature");
@@ -280,7 +342,10 @@ Item {
             compare(find("controlSwitch").checked, true);
             compare(find("controlSwitch").text, "GPIO17 is off");
             compare(find("controlLimit").enabled, false);
+            choose("views", 4);
             compare(find("programFile").text, "sht31_gpio17.py");
+            choose("views", 3);
+            compare(find("controlLimit").value, "21.0 °C");
             say({ event: "rule", value: 0, above: false, limit: 21, back: 21.5, gpio: 17, on: true,
                   file: "sht31_gpio17.py", program: "# rules\n" });
             compare(find("controlSwitch").text, "GPIO17 is on");
@@ -296,7 +361,7 @@ Item {
         }
 
         function test_a_pin_it_cannot_control() {
-            read(0x44, "SHT31", false);
+            read(0x44, "SHT31", false, "control");
             say({ event: "reading", address: 0x44, sensor: "SHT31", values: [{ name: "Temperature", value: "21.3", unit: "°C" }] });
             // One value needs no choice.
             verify(!shown("controlValue"));
@@ -318,10 +383,46 @@ Item {
             compare(find("calibrateButton").enabled, false);
         }
 
+        // Dragged, one looks from elsewhere; the sensor is as it was.
+        function test_looking_around() {
+            read(0x68, "MPU6050", true, "space");
+            turned([1, 0, 0, 0]);
+            settle();
+            const board = find("board");
+            const angles = find("angles").text;
+            const [aside, above] = [board.aside, board.above];
+            const front = board.place(Qt.vector3d(0, -1, 0));
+            mouseDrag(board, board.width / 2, board.height / 2, 80, 60, Qt.LeftButton, Qt.NoModifier, 20);
+            // What is in front goes with the finger.
+            verify(board.aside < aside && board.above > above);
+            verify(board.place(Qt.vector3d(0, -1, 0)).x > front.x);
+            compare(find("angles").text, angles);
+            // Not below the floor, and not over the top.
+            for (let i = 0; i < 6; ++i)
+                mouseDrag(board, board.width / 2, 20, 0, 180, Qt.LeftButton, Qt.NoModifier, 20);
+            verify(board.above < Math.PI / 2);
+            for (let i = 0; i < 12; ++i)
+                mouseDrag(board, board.width / 2, 200, 0, -180, Qt.LeftButton, Qt.NoModifier, 20);
+            verify(board.above > 0);
+            mouseWheel(board, board.width / 2, board.height / 2, 0, 240);
+            verify(board.zoom > 1.1);
+            for (let i = 0; i < 30; ++i)
+                mouseWheel(board, board.width / 2, board.height / 2, 0, 240);
+            verify(board.zoom <= 3);
+            click("resetView");
+            fuzzyCompare(board.aside, aside, 1e-6);
+            fuzzyCompare(board.above, above, 1e-6);
+            compare(board.zoom, 1);
+            find("space").forceActiveFocus();
+            keyClick(Qt.Key_Left);
+            verify(board.aside !== aside);
+            keyClick(Qt.Key_Plus);
+            verify(board.zoom > 1);
+        }
+
         // The one side of it that is up, as it is turned.
         function test_the_board_turns_with_the_sensor() {
-            read(0x68, "MPU6050", true);
-            verify(!shown("board"));
+            read(0x68, "MPU6050", true, "space");
             turned([1, 0, 0, 0]);
             verify(shown("board"));
             const board = find("board");
@@ -341,7 +442,6 @@ Item {
             turned([Math.SQRT1_2, 0, 0, Math.SQRT1_2]);
             compare(find("angles").text, "Roll 0°   Pitch 0°   Heading 90°");
             verify(board.place(Qt.vector3d(1, 0, 0)).y < middle.y - 20);
-            // A sensor that does not turn has none.
             click("stopButton");
             verify(shown("board"));
         }
@@ -350,17 +450,17 @@ Item {
             start(root, "sensors");
             click("scanButton");
             found(devices);
-            click("device0x76");
+            see("0x76", "numbers");
             say({ event: "sensor-failed", address: 0x76, why: "unknown" });
             verify(find("sensorMessage").text.includes("not a BME280 or BMP280"), find("sensorMessage").text);
-            verify(!shown("stopButton"));
+            verify(!shown("stopButton") && !shown("views"));
         }
 
         function test_its_program_in_thonny() {
             start(root, "sensors");
             click("scanButton");
             found(devices);
-            click("device0x76");
+            see("0x76", "code");
             say({ event: "sensor", address: 0x76, sensor: "BME280", file: "read_bme280.py", program: "# reads\n" });
             told();
             click("thonnyButton");

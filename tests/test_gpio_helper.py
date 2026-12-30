@@ -589,10 +589,10 @@ def test_scan(tmp_path, monkeypatch):
     [line] = said
     assert line["event"] == "found" and line["bus"] == 1
     assert line["devices"] == [
-        {"address": 0x23, "sensors": ["BH1750"], "used": False},
-        {"address": 0x68, "sensors": ["MPU6050"], "used": True},
-        {"address": 0x75, "sensors": [], "used": False},
-        {"address": 0x76, "sensors": ["BME280", "BMP280"], "used": False}]
+        {"address": 0x23, "sensors": ["BH1750"], "used": False, "values": 1, "turns": False},
+        {"address": 0x68, "sensors": ["MPU6050"], "used": True, "values": 7, "turns": True},
+        {"address": 0x75, "sensors": [], "used": False, "values": 0, "turns": False},
+        {"address": 0x76, "sensors": ["BME280", "BMP280"], "used": False, "values": 3, "turns": False}]
     assert (line["file"], line["program"]) == programs.scan(1)
 
 

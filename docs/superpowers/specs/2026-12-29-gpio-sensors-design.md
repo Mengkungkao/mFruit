@@ -22,6 +22,10 @@ generated program runs unchanged in Thonny.
   2026-12-30: a graph of the last minute for each value; Stop, Start and
   Restart; and for a gyroscope, a board in 3D that turns with it, and Calibrate.
   Since 0.4: one pin that is on while a value is above, or below, a number.
+  Since 0.5, asked for on 2026-12-31: a scan reads nothing; a device is chosen,
+  then a way to see it (Numbers, Graph, 3D, XY, Control, Code). The 3D board
+  stands in a space that is dragged round and zoomed. XY draws one value against
+  another; it is no map, as none of the sensors knows where it is.
 - **Program.** For what was just done, a Python program that does the same,
   with GPIO Zero for pins and smbus2 for I2C. Copy it, or open it in Thonny.
 

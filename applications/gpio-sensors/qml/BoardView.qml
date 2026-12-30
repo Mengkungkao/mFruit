@@ -1,6 +1,7 @@
 // The sensor's little board, held as the person holds it: a box with its chip
-// on top and its axes X, Y and Z, seen from the front and a little from above.
-// Drawn with QtQuick.Shapes; so few faces need no 3D engine.
+// on top and its axes X, Y and Z, over a floor, seen from where one likes
+// (above, aside, zoom). Drawn with QtQuick.Shapes; so few faces need no 3D
+// engine.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
@@ -11,16 +12,22 @@ Item {
 
     // From the sensor to the room, where X is to the right, Y away and Z up.
     property quaternion attitude: Qt.quaternion(1, 0, 0, 0)
+    // As it is drawn: it goes there smoothly between two readings.
+    property quaternion shown: attitude
+    property real zoom: 1
 
-    readonly property real unit: Math.min(width / 4.2, height / 3.7)
+    readonly property real unit: Math.min(width / 4.2, height / 3.7) * zoom
     // How far from its middle its sides are.
     readonly property vector3d size: Qt.vector3d(1, 0.76, 0.09)
     // How far above the viewer is.
-    readonly property real above: 28 * Math.PI / 180
+    readonly property real usualAbove: 28 * Math.PI / 180
+    property real above: usualAbove
     readonly property real away: 6
     // How far to the left the viewer is, so that no axis hides another when the
     // board lies flat.
-    readonly property real aside: 20 * Math.PI / 180
+    readonly property real usualAside: 20 * Math.PI / 180
+    property real aside: usualAside
+    readonly property real floor: -1.3
     readonly property color base: Theme.color.indigo
 
     readonly property var angles: {
@@ -33,11 +40,79 @@ Item {
             .map(angle => Math.round(angle * degrees));
     }
 
-    // A point of the board in the room, as the viewer stands in it.
-    function turned(p: vector3d): vector3d {
-        const at = attitude.times(p);
+    // The viewer goes round it, by angles; never below the floor.
+    function look(round: real, up: real) {
+        returning.stop();
+        aside += round;
+        above = Math.max(0.05, Math.min(1.5, above + up));
+    }
+
+    function magnify(by: real) {
+        returning.stop();
+        zoom = Math.max(0.5, Math.min(3, zoom * by));
+    }
+
+    // Back to where one looks from at first, the short way round.
+    function reset() {
+        aside = Math.atan2(Math.sin(aside), Math.cos(aside));
+        if (Theme.reduceMotion) {
+            aside = usualAside;
+            above = usualAbove;
+            zoom = 1;
+        } else {
+            returning.restart();
+        }
+    }
+
+    // Part of the way from one attitude to another.
+    function between(a: quaternion, b: quaternion, part: real): quaternion {
+        // Both signs are the same attitude; the nearer one it is.
+        const sign = a.scalar * b.scalar + a.x * b.x + a.y * b.y + a.z * b.z < 0 ? -1 : 1;
+        const mix = (from, to) => from + (sign * to - from) * part;
+        const q = [mix(a.scalar, b.scalar), mix(a.x, b.x), mix(a.y, b.y), mix(a.z, b.z)];
+        const size = Math.hypot(...q);
+        return Qt.quaternion(q[0] / size, q[1] / size, q[2] / size, q[3] / size);
+    }
+
+    onAttitudeChanged: {
+        if (Theme.reduceMotion)
+            shown = attitude;
+        else
+            follow.start();
+    }
+
+    FrameAnimation {
+        id: follow
+
+        onTriggered: {
+            const a = board.shown;
+            const b = board.attitude;
+            const near = Math.abs(a.scalar * b.scalar + a.x * b.x + a.y * b.y + a.z * b.z);
+            if (near > 0.9999995) {
+                board.shown = b;
+                stop();
+            } else {
+                board.shown = board.between(a, b, 1 - Math.exp(-frameTime * 25));
+            }
+        }
+    }
+    ParallelAnimation {
+        id: returning
+
+        NumberAnimation { target: board; property: "aside"; to: board.usualAside; duration: 300; easing.type: Easing.OutCubic }
+        NumberAnimation { target: board; property: "above"; to: board.usualAbove; duration: 300; easing.type: Easing.OutCubic }
+        NumberAnimation { target: board; property: "zoom"; to: 1; duration: 300; easing.type: Easing.OutCubic }
+    }
+
+    // A point of the room, as the viewer stands in it.
+    function around(at: vector3d): vector3d {
         return Qt.vector3d(at.x * Math.cos(aside) + at.y * Math.sin(aside),
                            at.y * Math.cos(aside) - at.x * Math.sin(aside), at.z);
+    }
+
+    // A point of the board in the room, the same way.
+    function turned(p: vector3d): vector3d {
+        return around(shown.times(p));
     }
 
     // A point of the room, as it is seen: x and y in units, z towards the viewer.
@@ -91,12 +166,38 @@ Item {
         }
     }
 
-    // The table, so that one sees what is level.
+    // The floor, so that one sees what is level, and where one looks from.
+    Shape {
+        anchors.fill: parent
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeColor: Theme.color.separator
+            strokeWidth: 1
+            fillColor: "transparent"
+
+            PathMultiline {
+                paths: {
+                    const lines = [];
+                    for (let i = -4; i <= 4; ++i) {
+                        const at = i / 2;
+                        lines.push([board.screen(board.around(Qt.vector3d(at, -2, board.floor))),
+                                    board.screen(board.around(Qt.vector3d(at, 2, board.floor)))]);
+                        lines.push([board.screen(board.around(Qt.vector3d(-2, at, board.floor))),
+                                    board.screen(board.around(Qt.vector3d(2, at, board.floor)))]);
+                    }
+                    return lines;
+                }
+            }
+        }
+    }
+    // Its shadow, straight under it.
     Face {
-        fill: Theme.color.quaternaryFill
-        line: Theme.color.separator
-        points: Array.from({ length: 49 }, (_, i) => board.screen(
-            Qt.vector3d(1.5 * Math.cos(i * Math.PI / 24), 1.5 * Math.sin(i * Math.PI / 24), -0.8)))
+        fill: Theme.color.tertiaryFill
+        points: [[1, 1], [1, -1], [-1, -1], [-1, 1], [1, 1]].map(corner => {
+            const at = board.turned(Qt.vector3d(corner[0] * board.size.x, corner[1] * board.size.y, 0));
+            return board.screen(Qt.vector3d(at.x, at.y, board.floor));
+        })
     }
 
     // The six sides. It is a box: those that can be seen do not hide each other.

@@ -91,7 +91,7 @@ if [ $# -gt 0 ]; then
 	ssh -t -o IPQoS=none "$host" "sudo apt-get install -y$names && sync" 2>&1 | tee -a "$log"
 fi
 
-for need in mfruitos-gpio:0.4 mfruitos-hardware:0.1 python3-gpiozero:2.0 thonny:4.0; do
+for need in mfruitos-gpio:0.5 mfruitos-hardware:0.1 python3-gpiozero:2.0 thonny:4.0; do
 	package=${need%:*}
 	version=$(on_pi "dpkg-query -W -f '\${Version}' $package") || version=
 	if [ -n "$version" ] && dpkg --compare-versions "$version" ge "${need#*:}"; then
@@ -154,27 +154,34 @@ ask "Does GPIO & Sensors say that another program uses the pin?" "the app shows 
 wait_for_owner "Stop the program (the red button). The LED may stay on: Thonny ends the program at once."
 
 say "== The sensor"
-wait_for_owner "In GPIO & Sensors choose Sensors, then Scan, and then your sensor."
+wait_for_owner "In GPIO & Sensors choose Sensors, and then Scan. Choose nothing yet."
 check_log '"event": "found"' "the bus was scanned"
+ask "Is your sensor in the list, with no numbers yet?" "a scan only lists"
+wait_for_owner "Choose your sensor, and then Numbers."
 check_log '"event": "reading"' "the sensor is read"
 app_log | grep -E '"event": "(found|sensor|reading)"' | cut -c1-260 | awk '!seen[substr($0, 1, 60)]++' | tee -a "$log"
 ask "Do the numbers look right, and change when you breathe on the sensor (cover it for light, turn it for a gyro)?" "the readings are real"
+wait_for_owner "Choose Graph, at the top."
 ask "Does the graph of each number move on, with the newest at the right?" "the graphs run"
 wait_for_owner "Choose Stop, count to five, and choose Start."
 ask "Did the numbers and graphs hold still, and go on after Start?" "Stop and Start"
 wait_for_owner "Choose Restart."
 ask "Did the graphs begin again, empty?" "Restart"
 if app_log | grep -q '"calibrates": true'; then
+	wait_for_owner "Choose 3D, at the top."
 	ask "Turn the sensor by hand, slowly. Does the board on the screen turn the same way, and smoothly?" "the board in 3D turns with the sensor"
-	wait_for_owner "Lay the sensor flat, with its chip up, choose Calibrate, and do not touch it for three seconds."
+	ask "Drag on the board, and scroll. Do you look at it from other sides, nearer and further, and does Reset View go back?" "the 3D view is looked round"
+	wait_for_owner "Choose XY, and tilt the sensor in a circle."
+	ask "Does the dot draw a line as you tilt, smoothly?" "XY draws"
+	wait_for_owner "Choose Numbers. Lay the sensor flat, with its chip up, choose Calibrate, and do not touch it for three seconds."
 	check_log '"event": "calibrated"' "the sensor is calibrated"
 	ask "Do Accel X and Y and all of Gyro say about 0 now, and Accel Z about 1?" "it says zero at rest"
 fi
-wait_for_owner "Further down, under Control a pin: choose a value you can change by hand, a number a little above what it is now, and GPIO17. Turn the rule on."
+wait_for_owner "Choose Control, at the top: choose a value you can change by hand, a number a little above what it is now, and GPIO17. Turn the rule on."
 check_log '"event": "rule"' "the rule has the pin"
 ask "Does the LED go on when the value passes the number, and off when it goes back?" "the sensor controls the LED"
 wait_for_owner "Turn the rule off."
-wait_for_owner "Choose Open in Thonny, and start the program, unchanged."
+wait_for_owner "Choose Code, at the top, then Open in Thonny, and start the program, unchanged."
 ask "Does it print the same kind of numbers?" "the sensor's program runs, unchanged"
 
 say "== Closing it"

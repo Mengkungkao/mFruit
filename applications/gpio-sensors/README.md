@@ -17,12 +17,14 @@ mfruit-gpio sensors     # the sensors on I2C
 - **Pins** shows the header live: which pins are on, off or in use. A free pin
   can be an output (on, off, blinking), dimmed with PWM, or an input with a
   pull-up, a pull-down or neither.
-- **Sensors** scans the I2C bus and reads a sensor: BME280, BMP280, SHT31,
-  AHT20 (temperature and more), BH1750 (light) and MPU6050 (acceleration and
-  turning). Each value has a graph of the last minute. Stop holds everything as
+- **Sensors** scans the I2C bus and lists what answers. Choose a sensor, then how
+  to see it: Numbers, Graph, 3D, XY, Control or Code. Only then is it read. It
+  knows BME280, BMP280, SHT31, AHT20 (temperature and more), BH1750 (light) and
+  MPU6050 (acceleration and turning). Each value has a graph of the last minute. Stop holds everything as
   it is, Start goes on, and Restart sets the sensor up again with empty graphs.
-- **A gyroscope** shows as a board in 3D that turns as the sensor does, and can
-  be calibrated: laid flat and still for two seconds, it learns what the sensor
+- **XY** draws one value against another, for the last minute, like a pen.
+- **A gyroscope** shows as a board in 3D that turns as the sensor does. Drag to
+  look at it from another side; scroll or pinch to zoom. It can be calibrated: laid flat and still for two seconds, it learns what the sensor
   says too much. That stays while the app is open, and the program has it too.
 - **Control a pin** turns one pin on while a value is above, or below, a number:
   an LED when it gets warm. It goes off again a little further back, so that it
@@ -83,7 +85,7 @@ They talk in lines of JSON, one object a line.
 | `{"event":"pin","gpio":17,"as":"output","on":true,"file":…,"program":…}` | It is done; the program does the same |
 | `{"event":"released","gpio":17}` | |
 | `{"event":"refused","gpio":17,"why":"busy"}` | or `error`, with a `detail` |
-| `{"event":"found","bus":1,"devices":[{"address":118,"sensors":["BME280","BMP280"],"used":false}],"file":…,"program":…}` | |
+| `{"event":"found","bus":1,"devices":[{"address":118,"sensors":["BME280","BMP280"],"used":false,"values":3,"turns":false}],"file":…,"program":…}` | |
 | `{"event":"scan-failed","bus":1,"why":…}` | `denied`, `no-bus`, `stuck`, `error` |
 | `{"event":"sensor","address":118,"sensor":"BME280","calibrates":false,"file":…,"program":…}` | When it knows the sensor, and again when it is calibrated |
 | `{"event":"reading","address":118,"sensor":"BME280","values":[{"name":"Temperature","value":"21.5","unit":"°C"}]}` | Every second; five times a second for a gyroscope |
@@ -116,7 +118,8 @@ loop under it. One that measures acceleration and turning says `motion=True`.
 | `../../desktop/common/` | One window; light or dark and the accent. Shared with Settings, mFruit Store and the shell |
 | `qml/Main.qml`, `qml/GpioView.qml` | The window, and everything in it |
 | `qml/PinsPage.qml`, `qml/HeaderView.qml`, `qml/PinCell.qml`, `qml/PinDetail.qml` | Pins: the header, a pin in it, and the pin that is chosen |
-| `qml/SensorsPage.qml` | Sensors |
+| `qml/SensorsPage.qml` | Sensors: the list, the ways to see a sensor, and the one chosen |
+| `qml/NumbersView.qml`, `GraphCard.qml`, `SpaceView.qml`, `XyView.qml`, `ControlCard.qml` | Those ways |
 | `qml/ControlCard.qml`, `qml/ChoiceRow.qml` | Control a pin, and a row to choose something a step at a time |
 | `qml/GraphCard.qml`, `qml/BoardView.qml` | A graph, and the board in 3D, which QtQuick.Shapes draws: so few faces need no 3D engine |
 | `qml/ProgramCard.qml`, `qml/Message.qml`, `qml/PillButton.qml` | Pieces of both |

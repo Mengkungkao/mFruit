@@ -83,6 +83,7 @@ void I2c::stop()
 {
     if (m_address < 0)
         return;
+    endControl();
     m_helper->tell({{u"do"_s, u"sensor"_s}});
     m_address = -1;
     forgetSensor();
@@ -217,7 +218,9 @@ bool I2c::hear(const QJsonObject &event)
             m_devices.append(QVariantMap{{u"address"_s, address},
                                          {u"name"_s, u"0x%1"_s.arg(address, 2, 16, '0'_L1)},
                                          {u"sensors"_s, sensors.join(u" or "_s)},
-                                         {u"used"_s, device[u"used"].toBool()}});
+                                         {u"used"_s, device[u"used"].toBool()},
+                                         {u"values"_s, device[u"values"].toInt()},
+                                         {u"turns"_s, device[u"turns"].toBool()}});
         }
         m_scanFile = event.value(u"file").toString();
         m_scanProgram = event.value(u"program").toString();

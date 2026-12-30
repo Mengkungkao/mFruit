@@ -1,7 +1,9 @@
 #include "history.h"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
+#include <utility>
 
 void History::add(qint64 at, const QList<double> &values)
 {
@@ -60,4 +62,41 @@ QPointF History::range(const QList<int> &values, qreal least) const
     const qreal middle = (low + high) / 2;
     const qreal half = std::max(least, (high - low) * 1.1) / 2;
     return {middle - half, middle + half};
+}
+
+QPointF History::extent(int value) const
+{
+    qreal low = qQNaN();
+    qreal high = qQNaN();
+    for (const Moment &moment : m_moments) {
+        if (value < 0 || value >= moment.values.size())
+            continue;
+        low = std::fmin(low, moment.values.at(value));
+        high = std::fmax(high, moment.values.at(value));
+    }
+    return {low, high};
+}
+
+QVariantList History::trace(int across, int up, qreal width, qreal height, QPointF acrossRange,
+                            QPointF upRange) const
+{
+    const auto part = [](qreal value, QPointF range) {
+        return std::clamp((value - range.x()) / std::max(range.y() - range.x(), 1e-9), 0.0, 1.0);
+    };
+    // As lists of points: QML cannot look into a polygon.
+    QVariantList lines;
+    QVariantList line;
+    qint64 before = 0;
+    for (const Moment &moment : m_moments) {
+        if (std::min(across, up) < 0 || std::max(across, up) >= moment.values.size())
+            continue;
+        if (!line.isEmpty() && moment.at - before > Gap)
+            lines.append(QVariant(std::exchange(line, {})));
+        before = moment.at;
+        line.append(QPointF(part(moment.values.at(across), acrossRange) * width,
+                            (1 - part(moment.values.at(up), upRange)) * height));
+    }
+    if (!line.isEmpty())
+        lines.append(QVariant(line));
+    return lines;
 }

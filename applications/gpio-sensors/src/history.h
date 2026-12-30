@@ -5,6 +5,7 @@
 #include <QObject>
 #include <QPointF>
 #include <QPolygonF>
+#include <QVariantList>
 #include <QtQmlIntegration>
 
 class History : public QObject
@@ -34,6 +35,13 @@ public:
     // From where to where a graph of these values goes: x is the lowest, y the
     // highest, and at least `least` is between them.
     Q_INVOKABLE QPointF range(const QList<int> &values, qreal least) const;
+
+    // The lowest (x) and the highest (y) of a value; not a number without one.
+    Q_INVOKABLE QPointF extent(int value) const;
+    // One value against another, as lines in a square or not: `across` from the
+    // left to the right, `up` from the bottom to the top.
+    Q_INVOKABLE QVariantList trace(int across, int up, qreal width, qreal height, QPointF acrossRange,
+                                       QPointF upRange) const;
 
 Q_SIGNALS:
     void changed();

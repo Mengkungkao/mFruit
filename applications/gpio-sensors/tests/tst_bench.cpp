@@ -493,6 +493,11 @@ private Q_SLOTS:
         QCOMPARE(i2c->ruleProblem(), u"error"_s);
         i2c->read(68);
         QCOMPARE(i2c->ruleProblem(), QString());
+        // Left, the sensor takes its pin with it.
+        m_helper->say(rule.arg(u"true"_s));
+        m_helper->told();
+        i2c->stop();
+        QCOMPARE(m_helper->told(), (QStringList{u"rule"_s, u"sensor"_s}));
     }
 
     // Its program needs the pin and the sensor.

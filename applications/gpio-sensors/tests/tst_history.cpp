@@ -3,6 +3,8 @@
 
 #include <QTest>
 
+#include <cmath>
+
 using Lines = QList<QPolygonF>;
 
 class TestHistory : public QObject
@@ -53,6 +55,32 @@ private Q_SLOTS:
         QCOMPARE(lines.size(), 2);
         QCOMPARE(lines.first().size(), 3);
         QCOMPARE(lines.last().size(), 2);
+    }
+
+    void extent()
+    {
+        History history;
+        QVERIFY(std::isnan(history.extent(0).x()));
+        for (double value : {3.0, -1.0, 2.0})
+            history.add(0, {value});
+        QCOMPARE(history.extent(0), QPointF(-1, 3));
+        QVERIFY(std::isnan(history.extent(1).y()));
+    }
+
+    // Up is up, and a pause does not draw a line across.
+    void trace()
+    {
+        History history;
+        QVERIFY(history.trace(0, 1, 100, 50, {0, 10}, {0, 10}).isEmpty());
+        history.add(0, {0, 0});
+        history.add(1000, {5, 10});
+        history.add(9000, {20, 5});
+        const QVariantList lines = history.trace(0, 1, 100, 50, {0, 10}, {0, 10});
+        QCOMPARE(lines.size(), 2);
+        QCOMPARE(lines.first().toList(), (QVariantList{QPointF(0, 50), QPointF(50, 0)}));
+        // What is outside stays at the edge.
+        QCOMPARE(lines.last().toList(), (QVariantList{QPointF(100, 25)}));
+        QVERIFY(history.trace(0, 2, 100, 50, {0, 10}, {0, 10}).isEmpty());
     }
 
     // Noise in the last digit is not a mountain.

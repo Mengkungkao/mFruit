@@ -26,7 +26,8 @@ class I2c : public QObject
     Q_PROPERTY(QString wires READ wires NOTIFY changed)
     Q_PROPERTY(bool scanning READ scanning NOTIFY changed)
     // There was a scan, and devices is what it found: {address, name
-    // ("0x76"), sensors ("BME280 or BMP280", or ""), used (by a driver)}.
+    // ("0x76"), sensors ("BME280 or BMP280", or ""), used (by a driver), values
+    // (how many it has, at most), turns (it can say how it is held)}.
     Q_PROPERTY(bool scanned READ scanned NOTIFY changed)
     Q_PROPERTY(QVariantList devices READ devices NOTIFY devicesChanged)
     // Why it did not: denied, no-bus, stuck, error; or "".

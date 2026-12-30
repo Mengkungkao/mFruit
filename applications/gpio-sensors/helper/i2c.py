@@ -38,7 +38,12 @@ def scan(say, bus):
             if cell not in ("", "--"):
                 address = int(row[1], 16) + column
                 # "UU": a driver of the kernel has it.
-                devices.append({"address": address, "sensors": sensors.at(address), "used": cell == "UU"})
+                names = sensors.at(address)
+                known = [sensors.SENSORS[name] for name in names]
+                # What can be shown of it is known before it is read.
+                devices.append({"address": address, "sensors": names, "used": cell == "UU",
+                                "values": max((len(sensor.values) for sensor in known), default=0),
+                                "turns": any(sensor.motion for sensor in known)})
     file, program = programs.scan(bus)
     say("found", bus=bus, devices=devices, file=file, program=program)
 

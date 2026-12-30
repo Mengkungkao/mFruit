@@ -76,6 +76,8 @@ class Helper:
                 self._reader.stop()
             else:
                 self._reader.start(int(line["bus"]), int(line["address"]))
+        elif what == "calibrate":
+            self._reader.calibrate()
         else:
             raise ValueError(f"nothing it can do: {what}")
 

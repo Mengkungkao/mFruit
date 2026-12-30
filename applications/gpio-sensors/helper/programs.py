@@ -99,7 +99,7 @@ with SMBus({bus}) as bus:
 """
 
 
-def sensor(name, bus, address):
+def sensor(name, bus, address, offsets=None):
     known = sensors.SENSORS[name]
     source = Path(known.code().__file__).read_text(encoding="utf-8")
     code = source.split('"""\n', 1)[1].strip()
@@ -108,6 +108,13 @@ def sensor(name, bus, address):
     # Three to a line of the program; Python puts them together.
     lines = ["  ".join(parts[i:i + 3]) for i in range(0, len(parts), 3)]
     shown = '  "\n          f"'.join(lines)
+    reads, correction = f"{', '.join(names)} = read(bus, address)", ""
+    if offsets:
+        # As it was calibrated in the app; the values after those are as they are.
+        offsets = [*offsets, *[0] * (len(names) - len(offsets))]
+        correction = f"# What the sensor says when it lies still and flat, from Calibrate.\noffsets = ({', '.join(map(str, offsets))})\n"
+        reads = (f"values = [value - offset for value, offset in zip(read(bus, address), offsets)]\n"
+                 f"    {', '.join(names)} = values")
     return f"read_{name.lower()}.py", f"""\
 # Read the {name} sensor on I2C once a second, until you stop the program.
 {code}
@@ -116,9 +123,9 @@ def sensor(name, bus, address):
 bus = SMBus({bus})
 address = 0x{address:02x}
 setup(bus, address)
-
+{correction}
 while True:
-    {", ".join(names)} = read(bus, address)
+    {reads}
     print(f"{shown}")
     sleep(1)
 """

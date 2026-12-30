@@ -75,8 +75,11 @@ void Rest::now()
 void Rest::fade(bool asked)
 {
     qCInfo(lcRest) << "rest: the screens fade," << (asked ? "asked for" : "nobody is there");
+    if (m_asked != asked) {
+        m_asked = asked;
+        Q_EMIT fadeTimeChanged();
+    }
     m_state = State::Fading;
-    m_asked = asked;
     m_quiet = false;
     m_screens->listen(true);
     m_fade.start(fadeTime());

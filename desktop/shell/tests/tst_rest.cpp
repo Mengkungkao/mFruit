@@ -152,6 +152,21 @@ private Q_SLOTS:
         QVERIFY(!m_rest->dark() && m_screens->on);
     }
 
+    // The black starts to fade as "dark" changes: its time is there by then.
+    void theTimeComesFirst()
+    {
+        int known = 0;
+        connect(m_rest.get(), &Rest::fadeTimeChanged, this, [&] { known = m_rest->dark() ? -1 : m_rest->fadeTime(); });
+        m_rest->now();
+        QCOMPARE(known, Rest::askedFade);
+        Q_EMIT m_screens->quiet();
+        QTRY_VERIFY(m_rest->resting());
+        Q_EMIT m_screens->input();
+        idle();
+        QCOMPARE(known, Rest::idleFade);
+        QVERIFY(m_rest->dark());
+    }
+
     void askedAndStillThere()
     {
         m_rest->now();

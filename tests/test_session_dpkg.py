@@ -2006,7 +2006,7 @@ def test_settings_searches_and_opens_pages_beside_the_list(session, shell):
         time.sleep(0.3)
         press(session, "-M", "ctrl", "-k", "f", "-m", "ctrl")
         press(session, "-k", "Escape")
-        for _ in range(6):
+        for _ in range(7):
             press(session, "-k", "Down")
             time.sleep(0.3)
         press(session, "-k", "Return")
@@ -2117,7 +2117,7 @@ def test_settings_has_one_window_at_its_own_size(session, shell, app):
         press(session, "-k", "Down")
         time.sleep(0.3)
         press(session, "-k", "Return")
-        wait_for_line("mfruit.settings: showing appearance")
+        wait_for_line("mfruit.settings: showing accessibility")
 
         # A screen too small for it, and back.
         mark = len(shell_log.read_text(errors="replace"))
@@ -2649,6 +2649,100 @@ def system_service(status):
                 timezone.write_text(was_zone)
             if hostname.read_text() != was_name:
                 hostname.write_text(was_name)
+
+
+def test_settings_accessibility_page(session, shell):
+    """The Accessibility page, and what follows it: Settings' own text by the
+    keyboard, and through the shell GTK's and labwc's theme with more contrast
+    and labwc's own files for the pointer and for zoom. Then zoom itself, with
+    the keys that the page names, as the screen shows it."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    labwc = Path(entry.pw_dir) / ".config" / "labwc"
+    choices = (("org.gnome.desktop.interface", "text-scaling-factor"), ("org.gnome.desktop.interface", "cursor-size"),
+               ("org.gnome.desktop.interface", "enable-animations"),
+               ("org.gnome.desktop.a11y.interface", "high-contrast"),
+               ("org.gnome.desktop.a11y.magnifier", "lens-mode"),
+               ("org.mfruitos.desktop.a11y", "screen-keyboard-always"))
+    before = {name: (labwc / name).read_bytes() if (labwc / name).exists() else None
+              for name in ("rc.xml", "environment")}
+    log_path = OUT / "settings-accessibility.log"
+    log = open(log_path, "w")
+    mark = len(shell_log.read_text(errors="replace"))
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def choose(schema, name, value):
+        done = as_person(entry, runtime, display, "gsettings", "set", schema, name, value)
+        assert done.returncode == 0, done.stderr
+
+    def file(name):
+        return (labwc / name).read_text() if (labwc / name).exists() else ""
+
+    def screen(name):
+        time.sleep(1.5)
+        return grim(runtime, display, OUT / f"settings-accessibility-{name}.png")
+
+    def differing(one, other):
+        """The share of the rows that are not the same."""
+        return sum(a != b for a, b in zip(one[2], other[2])) / one[1]
+
+    process = as_user(entry, runtime, ["mfruit-settings", "accessibility"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime)}, log)
+    try:
+        assert wait_for(lambda: "mfruit.settings: showing accessibility" in text(), 15), text()[-4000:]
+        screen("page")
+        # The keyboard starts on the slider.
+        press(session, "-k", "Right", "-k", "Right")
+        assert wait_for(lambda: gsetting(session, "text-scaling-factor") == "1.25", 5), \
+            gsetting(session, "text-scaling-factor")
+        screen("large-text")
+
+        choose("org.gnome.desktop.a11y.interface", "high-contrast", "true")
+        assert wait_for(lambda: gsetting(session, "gtk-theme") == "'mFruit-Contrast'", 5), gsetting(session, "gtk-theme")
+        assert wait_for(lambda: "<name>mFruit-Contrast</name>" in file("rc.xml"), 5), file("rc.xml")
+        choose("org.gnome.desktop.interface", "cursor-size", "48")
+        assert wait_for(lambda: "XCURSOR_SIZE=48\n" in file("environment"), 5), file("environment")
+        plain = screen("contrast")
+
+        # Zoom: larger, off, on again, and off.
+        zoom = lambda key: press(session, "-M", "logo", "-k", key, "-m", "logo")  # noqa: E731
+        zoom("equal")
+        larger = screen("zoomed")
+        assert differing(plain, larger) > 0.5, differing(plain, larger)
+        zoom("0")
+        assert differing(plain, screen("zoom-off")) < 0.1
+        choose("org.gnome.desktop.a11y.magnifier", "lens-mode", "true")
+        assert wait_for(lambda: "<width>480</width>" in file("rc.xml"), 5), file("rc.xml")
+        zoom("0")
+        lens = screen("zoom-lens")
+        assert 0 < differing(plain, lens) < differing(plain, larger), (differing(plain, lens), differing(plain, larger))
+        zoom("0")
+        screen("zoom-lens-off")
+
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+        assert not re.search(r"\.qml:\d+", since(shell_log, mark)), since(shell_log, mark)[-4000:]
+        said = (OUT / "labwc.log").read_text(errors="replace")
+        assert not re.search(r"rc\.xml.*(error|invalid|unknown)", said, re.I), said[-3000:]
+    finally:
+        # Every other test's desktop is as it was.
+        stop(process)
+        log.close()
+        for schema, name in choices:
+            as_person(entry, runtime, display, "gsettings", "reset", schema, name)
+        wait_for(lambda: gsetting(session, "gtk-theme") == "'mFruit'" and "480" not in file("rc.xml")
+                 and "XCURSOR_SIZE=48" not in file("environment"), 10)
+        for name, content in before.items():
+            if content is None:
+                (labwc / name).unlink(missing_ok=True)
+            else:
+                (labwc / name).write_bytes(content)
+        run("pkill", "-HUP", "-u", PERSON, "-x", "labwc", check=False)
+        time.sleep(1)
+    assert gsetting(session, "gtk-theme") == "'mFruit'"
 
 
 def test_settings_raspberry_pi_page(session, status, system_service):
@@ -3978,97 +4072,3 @@ def test_login_screen_keyboard_logs_in(login_screen):
     # It lets the login screen go, and never prints what is typed.
     assert wait_for(lambda: process.poll() is not None, 15)
     assert fake.requests[-1]["type"] == "start_session" and "secret" not in log_path.read_text(errors="replace")
-
-
-def test_settings_accessibility_page(session, shell):
-    """The Accessibility page, and what follows it: Settings' own text by the
-    keyboard, and through the shell GTK's and labwc's theme with more contrast
-    and labwc's own files for the pointer and for zoom. Then zoom itself, with
-    the keys that the page names, as the screen shows it."""
-    entry, runtime, display = session
-    _, shell_log = shell
-    labwc = Path(entry.pw_dir) / ".config" / "labwc"
-    choices = (("org.gnome.desktop.interface", "text-scaling-factor"), ("org.gnome.desktop.interface", "cursor-size"),
-               ("org.gnome.desktop.interface", "enable-animations"),
-               ("org.gnome.desktop.a11y.interface", "high-contrast"),
-               ("org.gnome.desktop.a11y.magnifier", "lens-mode"),
-               ("org.mfruitos.desktop.a11y", "screen-keyboard-always"))
-    before = {name: (labwc / name).read_bytes() if (labwc / name).exists() else None
-              for name in ("rc.xml", "environment")}
-    log_path = OUT / "settings-accessibility.log"
-    log = open(log_path, "w")
-    mark = len(shell_log.read_text(errors="replace"))
-
-    def text():
-        return log_path.read_text(errors="replace")
-
-    def choose(schema, name, value):
-        done = as_person(entry, runtime, display, "gsettings", "set", schema, name, value)
-        assert done.returncode == 0, done.stderr
-
-    def file(name):
-        return (labwc / name).read_text() if (labwc / name).exists() else ""
-
-    def screen(name):
-        time.sleep(1.5)
-        return grim(runtime, display, OUT / f"settings-accessibility-{name}.png")
-
-    def differing(one, other):
-        """The share of the rows that are not the same."""
-        return sum(a != b for a, b in zip(one[2], other[2])) / one[1]
-
-    process = as_user(entry, runtime, ["mfruit-settings", "accessibility"],
-                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
-                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime)}, log)
-    try:
-        assert wait_for(lambda: "mfruit.settings: showing accessibility" in text(), 15), text()[-4000:]
-        screen("page")
-        # The keyboard starts on the slider.
-        press(session, "-k", "Right", "-k", "Right")
-        assert wait_for(lambda: gsetting(session, "text-scaling-factor") == "1.25", 5), \
-            gsetting(session, "text-scaling-factor")
-        screen("large-text")
-
-        choose("org.gnome.desktop.a11y.interface", "high-contrast", "true")
-        assert wait_for(lambda: gsetting(session, "gtk-theme") == "'mFruit-Contrast'", 5), gsetting(session, "gtk-theme")
-        assert wait_for(lambda: "<name>mFruit-Contrast</name>" in file("rc.xml"), 5), file("rc.xml")
-        choose("org.gnome.desktop.interface", "cursor-size", "48")
-        assert wait_for(lambda: "XCURSOR_SIZE=48\n" in file("environment"), 5), file("environment")
-        plain = screen("contrast")
-
-        # Zoom: larger, off, on again, and off.
-        zoom = lambda key: press(session, "-M", "logo", "-k", key, "-m", "logo")  # noqa: E731
-        zoom("equal")
-        larger = screen("zoomed")
-        assert differing(plain, larger) > 0.5, differing(plain, larger)
-        zoom("0")
-        assert differing(plain, screen("zoom-off")) < 0.1
-        choose("org.gnome.desktop.a11y.magnifier", "lens-mode", "true")
-        assert wait_for(lambda: "<width>480</width>" in file("rc.xml"), 5), file("rc.xml")
-        zoom("0")
-        lens = screen("zoom-lens")
-        assert 0 < differing(plain, lens) < differing(plain, larger), (differing(plain, lens), differing(plain, larger))
-        zoom("0")
-        screen("zoom-lens-off")
-
-        assert process.poll() is None, text()[-4000:]
-        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
-        assert not re.search(r"\.qml:\d+", since(shell_log, mark)), since(shell_log, mark)[-4000:]
-        said = (OUT / "labwc.log").read_text(errors="replace")
-        assert not re.search(r"rc\.xml.*(error|invalid|unknown)", said, re.I), said[-3000:]
-    finally:
-        # Every other test's desktop is as it was.
-        stop(process)
-        log.close()
-        for schema, name in choices:
-            as_person(entry, runtime, display, "gsettings", "reset", schema, name)
-        wait_for(lambda: gsetting(session, "gtk-theme") == "'mFruit'" and "480" not in file("rc.xml")
-                 and "XCURSOR_SIZE=48" not in file("environment"), 10)
-        for name, content in before.items():
-            if content is None:
-                (labwc / name).unlink(missing_ok=True)
-            else:
-                (labwc / name).write_bytes(content)
-        run("pkill", "-HUP", "-u", PERSON, "-x", "labwc", check=False)
-        time.sleep(1)
-    assert gsetting(session, "gtk-theme") == "'mFruit'"

@@ -24,6 +24,8 @@ typedef struct
   const char *let_go;
   /* There while setting up a screen that nobody uses was no use. */
   const char *gave_up;
+  /* With a port's name behind it: there once its screen was in use. */
+  const char *used;
   /* The tests do not wait as long. */
   double pace;
 } Files;
@@ -63,13 +65,40 @@ gave_up (void *data)
 }
 
 static void
-give_up (void *data, bool on)
+keep (const char *path, bool on)
 {
-  const char *path = ((const Files *) data)->gave_up;
   if (on)
     make (path);
   else if (unlink (path) != 0 && errno != ENOENT)
     fprintf (stderr, "cannot remove %s: %s\n", path, strerror (errno));
+}
+
+static void
+give_up (void *data, bool on)
+{
+  keep (((const Files *) data)->gave_up, on);
+}
+
+static bool
+used_path (char *path, size_t length, void *data, const char *port)
+{
+  int written = snprintf (path, length, "%s%s", ((const Files *) data)->used, port);
+  return written > 0 && (size_t) written < length;
+}
+
+static bool
+was_used (void *data, const char *port)
+{
+  char path[512];
+  return used_path (path, sizeof path, data, port) && access (path, F_OK) == 0;
+}
+
+static void
+note_used (void *data, const char *port, bool on)
+{
+  char path[512];
+  if (used_path (path, sizeof path, data, port))
+    keep (path, on);
 }
 
 static bool
@@ -126,6 +155,7 @@ main (int argc, char **argv)
                   .cmdline = from_environment ("MFRUITOS_SCREENS_CMDLINE", "/proc/cmdline"),
                   .let_go = from_environment ("MFRUITOS_SCREENS_LET_GO", "/run/mfruitos-screens/let-go"),
                   .gave_up = from_environment ("MFRUITOS_SCREENS_GAVE_UP", "/run/mfruitos-screens/gave-up"),
+                  .used = from_environment ("MFRUITOS_SCREENS_USED", "/run/mfruitos-screens/used-"),
                   .pace = 1 };
   for (int i = 1; i < argc; i++)
     {
@@ -140,6 +170,7 @@ main (int argc, char **argv)
           return 2;
         }
     }
-  const ScreensKernel kernel = { list, forced, let_go, tell, wait_for, hold, gave_up, give_up, &files };
+  const ScreensKernel kernel = { list, forced, let_go, tell, wait_for, hold,
+                                 gave_up, give_up, was_used, note_used, &files };
   return screens_run (&kernel) ? 0 : 1;
 }

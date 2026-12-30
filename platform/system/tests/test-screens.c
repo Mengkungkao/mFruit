@@ -17,6 +17,7 @@ typedef struct
   bool connected;
   bool details;
   bool used;
+  bool noted;       /* It was in use since it was plugged in. */
   int asked;
 } Port;
 
@@ -99,6 +100,18 @@ give_up (void *data, bool on)
 }
 
 static bool
+was_used (void *data, const char *name)
+{
+  return find (data, name)->noted;
+}
+
+static void
+note_used (void *data, const char *name, bool on)
+{
+  find (data, name)->noted = on;
+}
+
+static bool
 tell (void *data, const char *name, const char *word)
 {
   Kernel *kernel = data;
@@ -154,7 +167,7 @@ kernel_new (Port first, Port second)
 static bool
 run (Kernel *kernel)
 {
-  const ScreensKernel side = { list, forced, let_go, tell, wait_for, hold, gave_up, give_up, kernel };
+  const ScreensKernel side = { list, forced, let_go, tell, wait_for, hold, gave_up, give_up, was_used, note_used, kernel };
   bool ok = screens_run (&side);
   g_assert_false (kernel->held);
   return ok;
@@ -302,7 +315,7 @@ static void
 test_leaves_a_screen_that_came_right (void)
 {
   Kernel *kernel = kernel_new ((Port) { .name = "card1-HDMI-A-1", .plugged = true, .answers = 1.6 }, NONE);
-  const ScreensKernel side = { list, forced, let_go, tell, wait_for, hold, gave_up, give_up, kernel };
+  const ScreensKernel side = { list, forced, let_go, tell, wait_for, hold, gave_up, give_up, was_used, note_used, kernel };
   /* The first wait is over, and there is nothing silent any more. */
   kernel->ports[0].details = true;
   g_assert_true (screens_run (&side));
@@ -340,7 +353,7 @@ static void
 test_set_up_three_times_at_most (void)
 {
   moody = kernel_new ((Port) { .name = "card1-HDMI-A-1", .plugged = true, .answers = 1 }, NONE);
-  const ScreensKernel side = { list, forced, let_go, tell_moody, wait_for, hold, gave_up, give_up, moody };
+  const ScreensKernel side = { list, forced, let_go, tell_moody, wait_for, hold, gave_up, give_up, was_used, note_used, moody };
   g_assert_true (screens_run (&side));
   int gone = 0;
   for (const char *at = moody->events->str; (at = strstr (at, "gone")) != NULL; at++)
@@ -361,6 +374,45 @@ test_a_screen_that_nobody_uses (void)
   g_assert_cmpstr (kernel->events->str, ==, "gone card1-HDMI-A-1 at 5, back card1-HDMI-A-1 at 6");
   g_assert_true (kernel->ports[0].used);
   g_assert_false (kernel->gave_up);
+  finish (kernel);
+}
+
+/* It was in use and was turned off since, as when the desktop rests: a word
+ * from the monitor does not wake it. Pulled out and in, it counts again. */
+static void
+test_a_screen_that_was_turned_off (void)
+{
+  Kernel *kernel = kernel_new ((Port) { .name = "card1-HDMI-A-1", .plugged = true }, NONE);
+  Port *port = &kernel->ports[0];
+  g_assert_true (run (kernel));
+  g_assert_true (port->noted);
+  port->used = false;
+  g_assert_true (run (kernel));
+  g_assert_cmpstr (kernel->events->str, ==, "");
+  g_assert_cmpfloat (kernel->now, ==, 0);
+
+  port->plugged = port->connected = port->details = false;
+  g_assert_true (run (kernel));
+  g_assert_false (port->noted);
+  port->plugged = port->connected = port->details = true;
+  port->missed = 0;
+  g_assert_true (run (kernel));
+  g_assert_cmpstr (kernel->events->str, ==, "gone card1-HDMI-A-1 at 5, back card1-HDMI-A-1 at 6");
+  g_assert_true (port->used && port->noted);
+  finish (kernel);
+}
+
+/* In use before it had answered: that it is set up again starts it afresh. */
+static void
+test_set_up_again_and_missed (void)
+{
+  Kernel *kernel = kernel_new ((Port) { .name = "card1-HDMI-A-1", .plugged = true, .answers = 1.6 }, NONE);
+  kernel->ports[0].missed = 1;
+  g_assert_true (run (kernel));
+  g_assert_cmpstr (kernel->events->str, ==,
+                   "gone card1-HDMI-A-1 at 2, back card1-HDMI-A-1 at 3, "
+                   "gone card1-HDMI-A-1 at 8, back card1-HDMI-A-1 at 9");
+  g_assert_true (kernel->ports[0].used);
   finish (kernel);
 }
 
@@ -507,6 +559,8 @@ main (int argc, char **argv)
   g_test_add_func ("/screens/only-the-silent-one", test_only_the_silent_one);
   g_test_add_func ("/screens/three-times", test_set_up_three_times_at_most);
   g_test_add_func ("/screens/nobody-uses-it", test_a_screen_that_nobody_uses);
+  g_test_add_func ("/screens/turned-off", test_a_screen_that_was_turned_off);
+  g_test_add_func ("/screens/set-up-again-and-missed", test_set_up_again_and_missed);
   g_test_add_func ("/screens/one-of-two", test_one_of_two_is_enough);
   g_test_add_func ("/screens/gives-up", test_gives_up_a_screen_that_nobody_uses);
   g_test_add_func ("/screens/refused", test_the_kernel_refuses);

@@ -40,6 +40,9 @@ typedef struct
    * that udev starts this. */
   bool (*gave_up) (void *data);
   void (*give_up) (void *data, bool on);
+  /* That a port's screen was in use since it was plugged in. */
+  bool (*was_used) (void *data, const char *port);
+  void (*note_used) (void *data, const char *port, bool on);
   void *data;
 } ScreensKernel;
 

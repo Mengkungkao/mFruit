@@ -219,7 +219,9 @@ restarted.
   So when a screen is connected and nothing draws on any (`enabled` is
   `disabled` for all) for five seconds, it is set up again as well, three
   times at most. `/run/mfruitos-screens/gave-up` says that this was no use,
-  until a screen is in use or gone.
+  until a screen is in use or gone. A screen that was in use since it was
+  plugged in is left alone: the desktop turned it off, to rest. That is noted
+  in `/run/mfruitos-screens/used-*`.
 - A port forced on in `cmdline.txt` (`video=HDMI-A-1:...D`) has a picture as
   the computer starts, for a monitor that sleeps until it gets one. But it
   counts as a screen with nothing plugged in, so a monitor on the other port

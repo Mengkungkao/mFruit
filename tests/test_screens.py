@@ -40,7 +40,8 @@ def start(program, screens, *options):
     env = dict(os.environ, MFRUITOS_SCREENS_DRM=str(screens),
                MFRUITOS_SCREENS_CMDLINE=str(screens.parent / "cmdline"),
                MFRUITOS_SCREENS_LET_GO=str(screens.parent / "let-go"),
-               MFRUITOS_SCREENS_GAVE_UP=str(screens.parent / "gave-up"))
+               MFRUITOS_SCREENS_GAVE_UP=str(screens.parent / "gave-up"),
+               MFRUITOS_SCREENS_USED=str(screens.parent / "used-"))
     return subprocess.Popen([str(program), *options], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True)
 
@@ -78,6 +79,22 @@ def test_a_screen_that_nobody_uses_is_set_up_again(program, screens):
     (screens / PORT / "enabled").write_text("enabled\n")
     assert start(program, screens).communicate(timeout=2)[0] == ""
     assert not (screens.parent / "gave-up").exists()
+
+
+def test_a_screen_that_was_turned_off_is_left_off(program, screens):
+    """As when the desktop rests, and the monitor says a word."""
+    noted = screens.parent / f"used-{PORT}"
+    (screens / PORT / "edid").write_bytes(b"details")
+    (screens / PORT / "enabled").write_text("enabled\n")
+    assert start(program, screens).communicate(timeout=2)[0] == ""
+    assert noted.exists()
+    (screens / PORT / "enabled").write_text("disabled\n")
+    assert start(program, screens, "--pace=0.02").communicate(timeout=2)[0] == ""
+    assert (screens / PORT / "status").read_text() == "connected\n"
+    # Pulled out: the next one starts afresh.
+    (screens / PORT / "status").write_text("disconnected\n")
+    assert start(program, screens).communicate(timeout=2)[0] == ""
+    assert not noted.exists()
 
 
 def test_a_port_forced_on_is_let_go_once_a_screen_has_answered(program, screens):

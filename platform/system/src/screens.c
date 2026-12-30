@@ -15,7 +15,8 @@
  * The compositor may also look a moment before the kernel has the screen's
  * resolutions. It then has a screen without any, which it cannot turn on, and
  * does not look again. So when a screen is there and nothing draws on any,
- * that one is set up again too. */
+ * that one is set up again too. But not one that was in use since it was
+ * plugged in: the desktop turned that one off, because nobody is there. */
 
 #include "screens.h"
 
@@ -131,6 +132,7 @@ static bool
 set_up_again (const ScreensKernel *kernel, const char *port)
 {
   kernel->hold (kernel->data, true);
+  kernel->note_used (kernel->data, port, false);
   bool ok = kernel->tell (kernel->data, port, "off");
   if (ok)
     {
@@ -141,7 +143,7 @@ set_up_again (const ScreensKernel *kernel, const char *port)
   return ok;
 }
 
-/* The screens that are there while nothing draws on any. */
+/* The screens that are there while nothing draws on any, and nothing did. */
 static size_t
 unused (const ScreensKernel *kernel, ScreensPort ports[SCREENS_PORTS])
 {
@@ -152,7 +154,7 @@ unused (const ScreensKernel *kernel, ScreensPort ports[SCREENS_PORTS])
     {
       if (found[i].used)
         return 0;
-      if (found[i].connected && found[i].answered)
+      if (found[i].connected && found[i].answered && !kernel->was_used (kernel->data, found[i].name))
         ports[n++] = found[i];
     }
   return n;
@@ -187,11 +189,28 @@ set_up_the_unused (const ScreensKernel *kernel)
   return true;
 }
 
+/* Which screens are in use, for the next time that udev starts this: one that
+ * is turned off keeps it, and one that is unplugged does not. */
+static void
+note (const ScreensKernel *kernel)
+{
+  ScreensPort ports[SCREENS_PORTS];
+  size_t n = kernel->list (kernel->data, ports);
+  for (size_t i = 0; i < n; i++)
+    {
+      bool noted = kernel->was_used (kernel->data, ports[i].name);
+      bool used = ports[i].connected && (ports[i].used || noted);
+      if (used != noted)
+        kernel->note_used (kernel->data, ports[i].name, used);
+    }
+}
+
 bool
 screens_run (const ScreensKernel *kernel)
 {
   SetUp done[SCREENS_PORTS] = { 0 };
   ScreensPort ports[SCREENS_PORTS];
+  note (kernel);
   if (!let_go (kernel))
     return false;
   size_t n = waiting (kernel, done, ports);
@@ -229,7 +248,9 @@ screens_run (const ScreensKernel *kernel)
         return false;
       n = waiting (kernel, done, ports);
     }
-  return set_up_the_unused (kernel);
+  bool ok = set_up_the_unused (kernel);
+  note (kernel);
+  return ok;
 }
 
 /* The path of a port's file. */

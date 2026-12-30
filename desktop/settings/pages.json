@@ -151,10 +151,12 @@
                     "title": "Lock Screen",
                     "glyph": "lock",
                     "tint": "gray",
-                    "summary": "When the screen turns off by itself.",
+                    "summary": "When the screen turns off by itself, and when it asks for the password.",
                     "keywords": ["rest", "sleep", "idle", "power saving"],
                     "items": [
-                        { "id": "screen-off", "title": "Turn Off the Screen", "keywords": ["blank", "screensaver", "screen saver", "standby", "timeout"] }
+                        { "id": "screen-off", "title": "Turn Off the Screen", "keywords": ["blank", "screensaver", "screen saver", "standby", "timeout"] },
+                        { "id": "ask-password", "title": "Ask for the Password", "keywords": ["security", "unlock", "require"] },
+                        { "id": "lock-now", "title": "Lock Now", "keywords": ["shortcut", "keys", "Super"] }
                     ]
                 },
                 {

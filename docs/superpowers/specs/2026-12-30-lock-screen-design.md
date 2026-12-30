@@ -1,6 +1,7 @@
 # Lock Screen: the screen turns off, and a password brings the desktop back
 
-State: approved by the owner on 2026-12-30, with Rest. Nothing is built.
+State: approved by the owner on 2026-12-30, with Rest. Rest and the lock are
+built; docs/STATUS.md has what is tested.
 
 ## Why
 

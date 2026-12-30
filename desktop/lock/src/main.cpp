@@ -13,6 +13,8 @@
 #include "sessionlock.h"
 
 #include <QCommandLineParser>
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
@@ -26,6 +28,21 @@
 Q_IMPORT_QML_PLUGIN(MFruit_LockPlugin)
 
 using namespace Qt::StringLiterals;
+
+namespace {
+
+// Whoever pressed Super+L should know why nothing happened.
+void sayThereIsNoPassword()
+{
+    QDBusMessage call = QDBusMessage::createMethodCall(u"org.freedesktop.Notifications"_s,
+                                                       u"/org/freedesktop/Notifications"_s,
+                                                       u"org.freedesktop.Notifications"_s, u"Notify"_s);
+    call << u"Lock Screen"_s << 0u << u"system-lock-screen"_s << u"The screen can\u2019t be locked"_s
+         << u"You have no password to unlock it with."_s << QStringList() << QVariantMap() << -1;
+    QDBusConnection::sessionBus().call(call, QDBus::Block, 2000);
+}
+
+} // namespace
 
 int main(int argc, char *argv[])
 {
@@ -57,6 +74,7 @@ int main(int argc, char *argv[])
         break;
     case Account::None:
         qCWarning(lcLock) << "lock: there is no password to unlock with, so the desktop stays open";
+        sayThereIsNoPassword();
         return 0;
     case Account::Unknown:
         return 1;

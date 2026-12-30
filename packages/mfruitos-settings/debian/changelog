@@ -1,3 +1,10 @@
+mfruitos-settings (0.27) trixie; urgency=medium
+
+  * Lock Screen: Ask for the Password, how long after the screen turned off,
+    and the keys that lock at once.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 31 Dec 2026 00:30:36 +1100
+
 mfruitos-settings (0.26) trixie; urgency=medium
 
   * Lock Screen, a new page: when the screen turns off by itself.

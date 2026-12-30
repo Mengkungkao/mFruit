@@ -6,7 +6,7 @@
 cmake_minimum_required(VERSION 3.25)
 project(mfruitos-lock VERSION 0.1 LANGUAGES C CXX)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick WaylandClient)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick WaylandClient)
 find_package(PkgConfig REQUIRED)
 # GSettings, for how the desktop looks; udev, for the keyboards connected.
 pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
@@ -32,13 +32,13 @@ set(MFRUITOS_QML_IMPORT_PATH "" CACHE PATH "Directory that holds the MFruit QML 
 set(common_dir "${CMAKE_CURRENT_SOURCE_DIR}/../common")
 
 set(lock_sources
-    src/account.h src/account.cpp
     src/logging.h src/logging.cpp
     src/pam.h src/pam.cpp
     src/passwordcheck.h src/passwordcheck.cpp
     src/secret.h
     src/sessionlock.h src/sessionlock.cpp
     "${common_dir}/accesschoices.h" "${common_dir}/accesschoices.cpp"
+    "${common_dir}/account.h" "${common_dir}/account.cpp"
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
     "${common_dir}/keyboarddevices.h" "${common_dir}/keyboarddevices.cpp"
@@ -49,9 +49,9 @@ set(lock_qml
     qml/Look.qml
     qml/LockWindow.qml
     qml/LockScreen.qml
-    "${common_dir}/qml/ClockFace.qml"
-    "${common_dir}/qml/PasswordField.qml"
-    "${common_dir}/qml/ScreenKeyboard.qml"
+    "${common_dir}/qml/login/ClockFace.qml"
+    "${common_dir}/qml/login/PasswordField.qml"
+    "${common_dir}/qml/login/ScreenKeyboard.qml"
 )
 # The QML files sit at the module's top, not in qml/.
 foreach(file ${lock_qml})
@@ -84,7 +84,7 @@ qt_add_executable(mfruit-lock src/main.cpp)
 target_compile_options(mfruit-lock PRIVATE -Wall -Wextra)
 target_compile_definitions(mfruit-lock PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING
     MFRUITOS_LOCK_VERSION="${PROJECT_VERSION}")
-target_link_libraries(mfruit-lock PRIVATE mfruitlock mfruitlockplugin Qt6::Gui Qt6::Qml Qt6::Quick)
+target_link_libraries(mfruit-lock PRIVATE mfruitlock mfruitlockplugin Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick)
 
 install(TARGETS mfruit-lock RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(FILES pam/mfruitos-lock DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/pam.d")

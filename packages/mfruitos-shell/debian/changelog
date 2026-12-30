@@ -1,3 +1,12 @@
+mfruitos-shell (0.30) trixie; urgency=medium
+
+  * Control Centre has Lock beside Rest, when mfruitos-lock is installed.
+  * Asks for the password once the screen has been off for as long as the
+    Lock Screen page of Settings says: five minutes at first, and never for
+    someone who logs in automatically or has no password.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 31 Dec 2026 00:30:36 +1100
+
 mfruitos-shell (0.29) trixie; urgency=medium
 
   * Rest: the screen fades and the monitor turns off after ten minutes without

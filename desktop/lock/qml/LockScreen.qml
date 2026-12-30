@@ -1,6 +1,6 @@
 // What a locked desktop shows: the time and the date, who is logged in, and
 // their password. It looks as the login screen does (desktop/greeter), with
-// the same clock, field and on-screen keyboard (desktop/common/qml). Nothing
+// the same clock, field and on-screen keyboard (desktop/common/qml/login). Nothing
 // of the desktop shows, and there is no Restart or Shut Down, which would lose
 // what is open.
 //

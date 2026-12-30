@@ -1,0 +1,11 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@ --buildsystem=cmake --sourcedirectory=lock
+
+# MFruit/ is a link to the MFruit module, which the lock screen imports: with
+# it, the build's tests lint every QML file, failing on any warning, and drive
+# the lock screen off screen. common/ is a link to desktop/common, which the
+# source finds beside it.
+override_dh_auto_configure:
+	dh_auto_configure -- -DMFRUITOS_QML_IMPORT_PATH=$(CURDIR)

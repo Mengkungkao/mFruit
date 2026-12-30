@@ -1,14 +1,16 @@
 #include "account.h"
 
-#include "logging.h"
 #include "personname.h"
 
+#include <QLoggingCategory>
 #include <QProcess>
 
 #include <pwd.h>
 #include <unistd.h>
 
 using namespace Qt::StringLiterals;
+
+Q_LOGGING_CATEGORY(lcAccount, "mfruit.account", QtInfoMsg)
 
 Account Account::from(const QString &name, const QString &gecos)
 {
@@ -44,7 +46,7 @@ Account::Password Account::password(const QString &program) const
     passwd.setProcessEnvironment(environment);
     passwd.start(program, {u"-S"_s, name}, QIODevice::ReadOnly);
     if (!passwd.waitForFinished(5000) || passwd.exitStatus() != QProcess::NormalExit || passwd.exitCode() != 0) {
-        qCWarning(lcLock) << "lock: passwd does not say whether there is a password -" << passwd.errorString()
+        qCWarning(lcAccount) << "account: passwd does not say whether there is a password -" << passwd.errorString()
                           << passwd.readAllStandardError().trimmed();
         return Unknown;
     }

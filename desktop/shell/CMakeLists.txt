@@ -5,7 +5,7 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.29 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.30 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -60,6 +60,9 @@ set(shell_sources
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
     "${common_dir}/accesschoices.h" "${common_dir}/accesschoices.cpp"
     "${common_dir}/restchoices.h" "${common_dir}/restchoices.cpp"
+    "${common_dir}/lockchoices.h" "${common_dir}/lockchoices.cpp"
+    "${common_dir}/account.h" "${common_dir}/account.cpp"
+    "${common_dir}/personname.h" "${common_dir}/personname.cpp"
     "${common_dir}/wallclock.h" "${common_dir}/wallclock.cpp"
     "${common_dir}/keyboarddevices.h" "${common_dir}/keyboarddevices.cpp"
     src/bluetooth.h src/bluetooth.cpp
@@ -72,6 +75,7 @@ set(shell_sources
     src/hdmiports.h src/hdmiports.cpp
     src/speakersound.h src/speakersound.cpp
     src/rest.h src/rest.cpp
+    src/locker.h src/locker.cpp
 )
 
 # The sound, for the status bar and Control Centre.
@@ -168,7 +172,7 @@ if(BUILD_TESTING)
         DEPENDS "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml" "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
         VERBATIM)
     add_custom_target(test-schemas DEPENDS "${test_schemas}/gschemas.compiled")
-    foreach(name apps home notifications controls icons password screensound speakersound rest)
+    foreach(name apps home notifications controls icons password screensound speakersound rest locker)
         qt_add_executable(tst_${name} tests/tst_${name}.cpp ${shell_sources})
         target_include_directories(tst_${name} PRIVATE src "${common_dir}")
         target_compile_definitions(tst_${name} PRIVATE MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}"

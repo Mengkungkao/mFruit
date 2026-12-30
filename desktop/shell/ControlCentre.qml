@@ -10,7 +10,8 @@
 // (NetworkManager), Bluetooth (BlueZ), Dark Mode (Appearance), Do Not
 // Disturb (Notifications), the screen's brightness when it has a backlight
 // (Brightness), the volume and mute, the output and the microphone
-// (Volume), how several screens work together (Displays), Rest, and Log Out,
+// (Volume), how several screens work together (Displays), Lock (Locker), Rest,
+// and Log Out,
 // Restart and Shut Down (SessionControl), which ask first.
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -159,6 +160,7 @@ ShellWindow {
         arrangements: Displays.arrangements
         brightnessAvailable: Brightness.available
         brightness: Brightness.brightness
+        canLock: Locker.available
         canRest: Rest.available
         canLogOut: SessionControl.canLogOut
         canReboot: SessionControl.canReboot
@@ -180,6 +182,10 @@ ShellWindow {
             // The screens change under it: it makes way for the question.
             root.close();
             Displays.arrange(value);
+        }
+        onLockRequested: {
+            root.close();
+            Locker.now();
         }
         onRestRequested: {
             root.close();

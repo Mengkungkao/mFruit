@@ -1,5 +1,5 @@
 // The person who is logged in: whom the lock screen names, and whether they
-// have a password to unlock it with.
+// have a password to unlock it with, which the shell and Settings ask too.
 #pragma once
 
 #include <QByteArray>

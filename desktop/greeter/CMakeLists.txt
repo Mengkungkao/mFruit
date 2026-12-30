@@ -27,9 +27,9 @@ set(common_dir "${CMAKE_CURRENT_SOURCE_DIR}/../common")
 
 set(greeter_qml
     qml/LoginScreen.qml
-    "${common_dir}/qml/ClockFace.qml"
-    "${common_dir}/qml/PasswordField.qml"
-    "${common_dir}/qml/ScreenKeyboard.qml"
+    "${common_dir}/qml/login/ClockFace.qml"
+    "${common_dir}/qml/login/PasswordField.qml"
+    "${common_dir}/qml/login/ScreenKeyboard.qml"
 )
 # The QML files sit at the module's top, not in qml/.
 foreach(file ${greeter_qml})

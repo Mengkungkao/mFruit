@@ -7,7 +7,7 @@ field, and Restart and Shut Down, in the MFruit design (dark). It is a
 | File | What |
 |---|---|
 | `src/` | The QML module `MFruit.Greeter`, in C++: `GreetdClient` (greetd's JSON protocol on its socket), `UserModel` (the people who can log in, from the password database and `/etc/login.defs`) `Power` (Restart and Shut Down through systemd-logind) and `Keyboards` (whether a keyboard is connected, from [`desktop/common`](../common/keyboards.h), as the shell has it) |
-| `qml/LoginScreen.qml` | The login screen, also in `MFruit.Greeter`, with `ClockFace.qml`, `PasswordField.qml` and `ScreenKeyboard.qml` from [`desktop/common/qml`](../common/qml), which the lock screen has too |
+| `qml/LoginScreen.qml` | The login screen, also in `MFruit.Greeter`, with `ClockFace.qml`, `PasswordField.qml` and `ScreenKeyboard.qml` from [`desktop/common/qml/login`](../common/qml/login), which the lock screen has too |
 | `Main.qml` | The window, run by Qt's `qml` tool; `mfruitos-greeter` starts it |
 | `greeter-session` | What greetd runs as `_greetd`: the keyboard layout from `/etc/default/keyboard`, the VT cleared and its cursor hidden, then `cage -s -d -- mfruitos-greeter`, printing to the journal (`journalctl -t mfruitos-greeter`) |
 | `greetd/`, `start-greetd` | `/etc/greetd/mfruitos.toml` (VT 1) and the drop-in that makes `greetd.service` run `start-greetd`, which starts greetd with it, and stop the text login on tty1 |

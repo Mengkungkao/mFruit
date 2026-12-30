@@ -64,6 +64,8 @@ def test_it_brings_the_desktop_its_services_and_apps():
         "mfruitos-gpio": ">= 0.1",
         # What is running, in place of htop in a terminal.
         "mfruitos-processing": ">= 0.1",
+        # Super+L, and the password after the screen turned off.
+        "mfruitos-lock": ">= 0.1",
         # What Settings and the system service only recommend: Bluetooth,
         # Wi-Fi, Software Update, pictures for the wallpaper, vcgencmd for
         # About, and ejecting USB drives in Storage.

@@ -386,6 +386,13 @@ QtObject {
         }
     }
 
+    // The password is asked for once the screen has been off for a while.
+    property Binding lockWatch: Binding {
+        target: Locker
+        property: "screenOff"
+        value: Rest.resting
+    }
+
     // The sound of a screen on HDMI that the sound server missed.
     property ScreenSound screenSound: ScreenSound {
     }

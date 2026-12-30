@@ -17,7 +17,8 @@ mkdir -p /tmp/debs
 # PCManFM, PipeWire, UPower, Xwayland.
 for package in mfruitos-theme mfruitos-desktop-theme mfruitos-shell mfruitos-session \
 	mfruitos-greeter mfruitos-desktop mfruitos-core mfruitos-system mfruitos-settings \
-	mfruitos-store mfruitos-processing mfruitos-hardware mfruitos-gpio; do
+	mfruitos-store mfruitos-processing mfruitos-hardware mfruitos-gpio \
+	mfruitos-lock; do
 	cp /src/build/out/"$package"/*.deb /tmp/debs/
 done
 # With it mFruit Store fetches Pi-Apps from the internet, which is not ours to

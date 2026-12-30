@@ -76,6 +76,14 @@
       <default>600</default>
     </key>
   </schema>
+  <schema id="org.gnome.desktop.screensaver" path="/org/gnome/desktop/screensaver/">
+    <key name="lock-enabled" type="b">
+      <default>true</default>
+    </key>
+    <key name="lock-delay" type="u">
+      <default>300</default>
+    </key>
+  </schema>
   <schema id="org.gnome.desktop.background" path="/org/gnome/desktop/background/">
     <key name="picture-options" enum="org.gnome.desktop.GDesktopBackgroundStyle">
       <default>'zoom'</default>

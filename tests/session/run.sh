@@ -21,7 +21,8 @@ work=$top/build/out/session-test
 
 for package in mfruitos-theme mfruitos-desktop-theme mfruitos-shell mfruitos-session \
 	mfruitos-greeter mfruitos-desktop mfruitos-core mfruitos-system mfruitos-settings \
-	mfruitos-store mfruitos-processing mfruitos-hardware mfruitos-gpio; do
+	mfruitos-store mfruitos-processing mfruitos-hardware mfruitos-gpio \
+	mfruitos-lock; do
 	if ! ls "$top/build/out/$package"/*.deb >/dev/null 2>&1; then
 		echo "run.sh: build/out/$package/ has no .deb file: run make packages first" >&2
 		exit 1

@@ -272,6 +272,11 @@ FocusScope {
         id: rest
     }
 
+    // When it asks for the password after that.
+    LockChoices {
+        id: lock
+    }
+
     // Nobody sees the window while the screen is off, it is minimised or it is
     // covered: what looks again and again waits.
     WindowSeen {
@@ -515,6 +520,7 @@ FocusScope {
         LockScreenPage {
             catalog: catalog
             rest: rest
+            lock: lock
             onBack: navigator.back()
         }
     }

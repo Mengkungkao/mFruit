@@ -84,6 +84,12 @@ Item {
             signalName: "logOutRequested"
         }
         SignalSpy {
+            id: lock
+
+            target: panel
+            signalName: "lockRequested"
+        }
+        SignalSpy {
             id: rest
 
             target: panel
@@ -127,6 +133,7 @@ Item {
             inputs.append({ device: "usb", name: "AB13X Headset Adapter", detail: "USB", current: true });
             panel.arrangements = [];
             panel.canRest = false;
+            panel.canLock = false;
             panel.soundAvailable = true;
             panel.outputName = "ARZOPA";
             panel.inputName = "AB13X Headset Adapter";
@@ -148,7 +155,7 @@ Item {
             panel.brightnessAvailable = false;
             panel.brightness = 0;
             panel.brightness = 0.5;
-            for (const spy of [wifi, bluetooth, dark, dnd, volume, mute, brightness, logOut, rest, output, input, arrangement])
+            for (const spy of [wifi, bluetooth, dark, dnd, volume, mute, brightness, logOut, lock, rest, output, input, arrangement])
                 spy.clear();
             waitForRendering(panel);
         }
@@ -353,6 +360,29 @@ Item {
             button.forceActiveFocus();
             keyClick(Qt.Key_Return);
             compare(rest.count, 2);
+            keyClick(Qt.Key_Tab);
+            verify(tile("logOutButton").activeFocus);
+        }
+
+        function test_lock() {
+            verify(!tile("lockButton").visible);
+            panel.canLock = true;
+            const button = tile("lockButton");
+            compare(power().height, 104);
+            compare(button.width, power().width);
+            // Beside Rest.
+            panel.canRest = true;
+            compare(power().height, 104);
+            compare(button.width, power().width / 2);
+            tryVerify(() => tile("restButton").mapToItem(power(), 0, 0).x === power().width / 2);
+            tap(button);
+            compare(lock.count, 1);
+            compare(rest.count, 0);
+            button.forceActiveFocus();
+            keyClick(Qt.Key_Return);
+            compare(lock.count, 2);
+            keyClick(Qt.Key_Tab);
+            verify(tile("restButton").activeFocus);
             keyClick(Qt.Key_Tab);
             verify(tile("logOutButton").activeFocus);
         }

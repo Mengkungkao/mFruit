@@ -3,7 +3,7 @@
 # links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
 # Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-settings VERSION 0.26 LANGUAGES C CXX)
+project(mfruitos-settings VERSION 0.27 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 # The sound server's client library, for the Sound page.
@@ -66,6 +66,9 @@ set(settings_sources
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
     "${common_dir}/accesschoices.h" "${common_dir}/accesschoices.cpp"
     "${common_dir}/restchoices.h" "${common_dir}/restchoices.cpp"
+    "${common_dir}/lockchoices.h" "${common_dir}/lockchoices.cpp"
+    "${common_dir}/account.h" "${common_dir}/account.cpp"
+    "${common_dir}/personname.h" "${common_dir}/personname.cpp"
     "${common_dir}/wallclock.h" "${common_dir}/wallclock.cpp"
     "${common_dir}/windowseen.h" "${common_dir}/windowseen.cpp"
     "${common_dir}/searchtext.h" "${common_dir}/searchtext.cpp"

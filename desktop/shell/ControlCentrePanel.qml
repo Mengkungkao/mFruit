@@ -4,7 +4,7 @@
 // screen's brightness, only when it has a backlight, and the volume, whose
 // speaker mutes. With several screens connected, how they work together is
 // under those (ScreensTile). Then the output and the microphone in use; a tap
-// on one opens the list to choose from, right below. Rest, which turns the
+// on one opens the list to choose from, right below. Lock, Rest, which turns the
 // screen off, and Log Out, Restart and Shut Down are under all of it. It shows the values it is given and asks for
 // changes through its signals; ControlCentre.qml connects them to the
 // shell's sources, the tests to their own.
@@ -47,6 +47,7 @@ Item {
     // one.
     property var arrangements: []
     // The screens can turn off.
+    property bool canLock: false
     property bool canRest: false
     property bool canLogOut: true
     property bool canReboot: true
@@ -74,6 +75,7 @@ Item {
     signal outputChosen(string device)
     signal inputChosen(string device)
     signal arrangementChosen(string value)
+    signal lockRequested
     signal restRequested
     signal logOutRequested
     signal restartRequested
@@ -428,7 +430,7 @@ Item {
         }
     }
 
-    // Rest, and under it Log Out, Restart and Shut Down, which ask first:
+    // Lock and Rest, and under them Log Out, Restart and Shut Down, which ask first:
     // words, on a strip of their own.
     MaterialRect {
         id: power
@@ -444,13 +446,27 @@ Item {
         Row {
             id: restRow
 
-            visible: panel.canRest
+            // Side by side, or the one there is.
+            readonly property real share: power.width / (panel.canLock && panel.canRest ? 2 : 1)
 
+            visible: panel.canLock || panel.canRest
+
+            PowerButton {
+                id: lock
+                objectName: "lockButton"
+
+                visible: panel.canLock
+                width: restRow.share
+                text: qsTr("Lock")
+                KeyNavigation.tab: panel.canRest ? rest : logOut
+                onClicked: panel.lockRequested()
+            }
             PowerButton {
                 id: rest
                 objectName: "restButton"
 
-                width: power.width
+                visible: panel.canRest
+                width: restRow.share
                 text: qsTr("Rest")
                 KeyNavigation.tab: logOut
                 onClicked: panel.restRequested()

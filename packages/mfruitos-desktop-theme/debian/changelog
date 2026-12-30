@@ -1,3 +1,12 @@
+mfruitos-desktop-theme (0.6) trixie; urgency=medium
+
+  * Each theme with more contrast too: mFruit-Contrast,
+    mFruit-Contrast-Dark, mFruit-Blue-Contrast and so on. Text has at least
+    7:1 on what is behind it, lines and edges 3:1. The shell chooses them
+    with Increase Contrast in Settings (mfruitos-shell 0.28).
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 18:53:04 +1100
+
 mfruitos-desktop-theme (0.5) trixie; urgency=medium
 
   * GTK 3 and labwc themes for every accent colour, light and dark:

@@ -10,7 +10,7 @@ colour tokens the build turns into the themes.
 
 | Installs | What |
 |---|---|
-| `/usr/share/themes/mFruit/`, `/usr/share/themes/mFruit-Dark/`, and the same for each accent (`mFruit-Blue`, `mFruit-Blue-Dark` …) | labwc's `themerc` and the GTK 3 theme |
+| `/usr/share/themes/mFruit/`, `/usr/share/themes/mFruit-Dark/`, and the same for each accent (`mFruit-Blue`, `mFruit-Blue-Dark` …) and with more contrast (`mFruit-Contrast`, `mFruit-Blue-Contrast-Dark` …) | labwc's `themerc` and the GTK 3 theme |
 | `/usr/share/backgrounds/mfruitos/` | The wallpapers Citrus, Dusk, Hills, Orchard and Stone, light and dark |
 | `/usr/share/icons/mFruit/` | The icon theme, over Adwaita |
 | `/usr/share/glib-2.0/schemas/10_mfruitos-desktop-theme.gschema.override` | The GTK theme, icons, pointer, font and accent by default |

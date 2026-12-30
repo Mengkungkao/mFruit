@@ -284,7 +284,7 @@ def test_labwc_knows_every_theme_key():
         pytest.skip("labwc-theme(5) is not installed")
     text = gzip.decompress(manual.read_bytes()).decode().replace("\\-", "-").replace("\\&", "")
     themes = [path.name for path in Path("/usr/share/themes").glob("mFruit*")]
-    assert len(themes) == 18 and {"mFruit", "mFruit-Dark", "mFruit-Blue", "mFruit-Blue-Dark"} <= set(themes), themes
+    assert len(themes) == 36 and {"mFruit", "mFruit-Dark", "mFruit-Blue-Dark", "mFruit-Contrast"} <= set(themes), themes
     for theme in themes:
         for line in Path(f"/usr/share/themes/{theme}/labwc/themerc").read_text().splitlines():
             if line.strip() and not line.startswith("#"):

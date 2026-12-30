@@ -62,8 +62,9 @@ speaker connected the page searches as before.
 ### It asks first
 
 Measured on the Pi 4B on 2026-12-29 with music on the JBL Flip 5, by counting
-the packets that the radio sends: during two searches from the page about 72%
-were missing. Ten Wi-Fi scans cost nothing. "May stutter" was too mild, and
+the packets that the radio sends: during two searches from the page there were
+about 72% fewer. Not all of that is lost music: PipeWire also lowers the
+quality on a busy link, which takes fewer packets. Ten Wi-Fi scans cost nothing. "May stutter" was too mild, and
 the 20 seconds were more than one of BlueZ's rounds: ten seconds of searching,
 five of rest, and five more. (A few short losses came without a search. Their
 cause is not known, and this does not mend them.)

@@ -1,0 +1,64 @@
+Source: mfruitos-gpio
+Section: electronics
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake,
+               dbus-daemon <!nocheck>,
+               libglib2.0-dev,
+               pkgconf,
+               python3-bme280 <!nocheck>,
+               python3-gpiozero <!nocheck>,
+               python3-smbus2 <!nocheck>,
+               qml6-module-qtqml-models,
+               qml6-module-qtquick,
+               qml6-module-qtquick-effects,
+               qml6-module-qtquick-shapes,
+               qml6-module-qtquick-templates,
+               qml6-module-qtquick-window,
+               qml6-module-qttest,
+               qt6-base-dev,
+               qt6-declarative-dev,
+               qt6-declarative-dev-tools
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-gpio
+Architecture: any
+Depends: i2c-tools,
+         mfruitos-core,
+         mfruitos-hardware,
+         mfruitos-theme (>= 0.12),
+         python3,
+         python3-bme280,
+         python3-gpiozero (>= 2.0),
+         python3-lgpio,
+         python3-libgpiod,
+         python3-smbus2,
+         qml6-module-qtquick,
+         qml6-module-qtquick-shapes,
+         qml6-module-qtquick-templates,
+         qml6-module-qtquick-window,
+         qt6-wayland,
+         raspi-utils-core,
+         ${misc:Depends},
+         ${shlibs:Depends}
+Recommends: gsettings-desktop-schemas,
+            mfruitos-shell (>= 0.20),
+            thonny
+Description: mFruit OS GPIO & Sensors: the 40-pin header and I2C sensors
+ GPIO & Sensors is where people on the mFruit OS desktop try the pins of a
+ Raspberry Pi and sensors on I2C without a terminal, and get the Python
+ program that does the same.
+ .
+ It shows the 40-pin header live. A pin that nothing else has can be switched
+ on and off, blink, be dimmed with PWM, or be read; the pins go off when the
+ window is closed. It scans the I2C bus, and reads the sensors BME280, BMP280,
+ SHT31, AHT20, BH1750 and MPU6050.
+ .
+ Each program uses GPIO Zero or smbus2, and opens in Thonny.
+ .
+ GPIO Zero 2 is only in the Raspberry Pi archive, so this package installs
+ only on a system that uses it, such as mFruit OS and Raspberry Pi OS. It
+ runs as the person logged in, without any other rights.

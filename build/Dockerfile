@@ -3,7 +3,8 @@
 # make package PKG=<name>). GLib's headers, dbus-daemon, Python's GLib
 # bindings and systemd (for busctl) are for tests/test_core.py, which builds
 # mfruitos-core and runs it on a private session bus. libgudev's headers and
-# umockdev, which makes USB devices up, are for tests/test_hardware.py.
+# umockdev, which makes USB devices up, are for tests/test_hardware.py. GPIO
+# Zero, smbus2 and bme280 are for tests/test_gpio_helper.py, on mock pins.
 #
 # BUILD_UID and BUILD_GID are the user and group that the Makefile runs the
 # container as. sbuild and mmdebstrap need that user to have a name and a
@@ -40,8 +41,11 @@ RUN apt-get update \
       ninja-build \
       pkgconf \
       python3 \
+      python3-bme280 \
       python3-gi \
+      python3-gpiozero \
       python3-pytest \
+      python3-smbus2 \
       python3-venv \
       qt6-base-dev \
       qt6-declarative-dev \

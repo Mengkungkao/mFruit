@@ -45,10 +45,12 @@ class Pins:
         self._devices = {}
 
     def output(self, gpio, on):
+        """Whether it could."""
         led = self._device(gpio, "led")
         if led is not None:
             led.on() if on else led.off()
             self._did(gpio, "output", programs.output(gpio, on), on=on)
+        return led is not None
 
     def blink(self, gpio, on_time, off_time):
         if min(on_time, off_time) <= 0:

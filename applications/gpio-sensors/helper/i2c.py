@@ -58,6 +58,12 @@ class Reader:
         self._calibrate = None
         # What to take off, by bus and address, for as long as the app is open.
         self._offsets = {}
+        # The sensor that is read, once it is known, and where.
+        self.name = None
+        self._where = None
+        # Called with every reading, and when there are none any more.
+        self.heard = lambda reading: None
+        self.lost = lambda: None
 
     def start(self, bus, address):
         self.stop()
@@ -71,6 +77,12 @@ class Reader:
             self._stop.set()
             self._thread.join(5)
             self._stop = None
+            self.lost()
+            self.name = None
+
+    def program(self, when=None):
+        """The program that reads it, and drives a pin with it."""
+        return programs.sensor(self.name, *self._where, self._offsets.get(self._where), when)
 
     def calibrate(self):
         """The sensor that is read lies still and flat now."""
@@ -86,7 +98,8 @@ class Reader:
                 self._say(event, address=address, **more)
 
         def introduce():
-            file, program = programs.sensor(name, number, address, self._offsets.get((number, address)))
+            self._where, self.name = (number, address), name
+            file, program = self.program()
             say("sensor", sensor=name, calibrates=sensors.SENSORS[name].motion, file=file, program=program)
 
         while not stop.is_set():
@@ -136,12 +149,16 @@ class Reader:
                             say("reading", sensor=name, values=[
                                 {"name": value.name, "value": value.text(number_), "unit": value.unit}
                                 for value, number_ in zip(sensor.values, reading)])
+                            if not stop.is_set():
+                                self.heard(reading)
                         stop.wait(self._fast if sensor.motion else self._every)
             except OSError:
                 # Pulled out. It has forgotten its settings when it is back.
                 ready = False
                 if not gone:
                     say("sensor-failed", why="gone")
+                    if not stop.is_set():
+                        self.lost()
                 if samples is not None or calibrate.is_set():
                     calibrate.clear()
                     samples = None

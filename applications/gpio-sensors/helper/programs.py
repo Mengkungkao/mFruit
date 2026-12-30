@@ -3,8 +3,20 @@ in the app, with GPIO Zero for the pins and smbus2 for I2C, and runs unchanged i
 Thonny. Each function gives the program's file name and its text."""
 
 from pathlib import Path
+from typing import NamedTuple
 
 import sensors
+
+
+class When(NamedTuple):
+    """A pin is on while a sensor's value (its place among them) is above, or
+    below, a limit; it goes off again at another number, a little back."""
+
+    value: int
+    above: bool
+    limit: float
+    back: float
+    gpio: int
 
 
 def output(gpio, on):
@@ -99,7 +111,7 @@ with SMBus({bus}) as bus:
 """
 
 
-def sensor(name, bus, address, offsets=None):
+def sensor(name, bus, address, offsets=None, rule=None):
     known = sensors.SENSORS[name]
     source = Path(known.code().__file__).read_text(encoding="utf-8")
     code = source.split('"""\n', 1)[1].strip()
@@ -115,17 +127,33 @@ def sensor(name, bus, address, offsets=None):
         correction = f"# What the sensor says when it lies still and flat, from Calibrate.\noffsets = ({', '.join(map(str, offsets))})\n"
         reads = (f"values = [value - offset for value, offset in zip(read(bus, address), offsets)]\n"
                  f"    {', '.join(names)} = values")
-    return f"read_{name.lower()}.py", f"""\
-# Read the {name} sensor on I2C once a second, until you stop the program.
+    file, first = f"read_{name.lower()}.py", f"# Read the {name} sensor on I2C once a second, until you stop the program."
+    led = switch = ""
+    if rule:
+        value = known.values[rule.value]
+        file = f"{name.lower()}_gpio{rule.gpio}.py"
+        first = f"# Turn GPIO{rule.gpio} on with the {name} sensor on I2C, until you stop the program."
+        code = f"from gpiozero import LED\n{code}"
+        led = f"led = LED({rule.gpio})\n"
+        more, less = (">", "<") if rule.above else ("<", ">")
+        switch = f"""\
+    # Off again only at {value.text(rule.back)}, so that it does not flicker.
+    if {names[rule.value]} {more} {value.text(rule.limit)}:
+        led.on()
+    elif {names[rule.value]} {less} {value.text(rule.back)}:
+        led.off()
+"""
+    return file, f"""\
+{first}
 {code}
 
 
 bus = SMBus({bus})
 address = 0x{address:02x}
 setup(bus, address)
-{correction}
+{led}{correction}
 while True:
     {reads}
     print(f"{shown}")
-    sleep(1)
+{switch}    sleep(1)
 """

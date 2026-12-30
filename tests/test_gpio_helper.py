@@ -257,6 +257,7 @@ import i2c  # noqa: E402
 import look  # noqa: E402
 import motion  # noqa: E402
 import pins  # noqa: E402
+import rule  # noqa: E402
 
 # `pinctrl get` on the Raspberry Pi 4B of the owner, 2026-12-29, and as it is
 # on a Raspberry Pi 5.
@@ -637,8 +638,9 @@ def test_reads_a_sensor_that_is_pulled_out_and_put_back(monkeypatch):
         said.wait("reading", count + 1)
         # Another one takes its place.
         bus.chips[0x44] = fakei2c.Sht31()
+        known = len(said.of("sensor"))
         reader.start(1, 0x44)
-        assert said.wait("sensor", len(said.of("sensor")) + 1)["sensor"] == "SHT31"
+        assert said.wait("sensor", known + 1)["sensor"] == "SHT31"
     finally:
         reader.stop()
     count = len(said)
@@ -828,6 +830,166 @@ def test_a_gyro_pulled_out_while_it_is_calibrated(turning):
     # Nobody reads: nothing to calibrate.
     reader.stop()
     reader.calibrate()
+
+
+# A pin that goes with a sensor -------------------------------------------------------
+
+@pytest.fixture
+def ruled(bench, monkeypatch):
+    """A rule for the light that a BH1750 sees, whose numbers are easy."""
+    pins_, said = bench
+    light = {"lx": 100.0}
+    code = sensors.SENSORS["BH1750"].code()
+    bus = fakei2c.Bus({0x23: fakei2c.Bh1750()})
+    monkeypatch.setattr(code, "read", lambda _, address: bus.chip(address) and light["lx"])
+    monkeypatch.setattr(smbus2, "SMBus", bus.open)
+    reader = i2c.Reader(said, every=0.01)
+    made = rule.Rule(said, pins_, reader)
+    reader.start(1, 0x23)
+    said.wait("reading")
+    yield made, reader, light, said, bus, pins_
+    reader.stop()
+
+
+def switches(said):
+    return [line["on"] for line in said.of("rule")]
+
+
+def test_a_pin_goes_on_above_a_number(ruled, factory):
+    made, reader, light, said, bus, _ = ruled
+    made.begin(value=0, above=True, limit=200, gpio=17)
+    first = said.wait("rule")
+    assert {k: first[k] for k in ("value", "above", "limit", "back", "gpio", "on")} == {
+        "value": 0, "above": True, "limit": 200, "back": 195, "gpio": 17, "on": False}
+    assert first["file"] == "bh1750_gpio17.py"
+    pin = factory.pin(17)
+    assert not pin.state
+    light["lx"] = 201
+    said.wait("rule", 2)
+    assert pin.state
+    # A little less is not off yet: it does not flicker.
+    light["lx"] = 197
+    said.wait("reading", len(said.of("reading")) + 5)
+    assert pin.state
+    light["lx"] = 194
+    said.wait("rule", 3)
+    assert not pin.state and switches(said) == [False, True, False]
+    light["lx"] = 198
+    said.wait("reading", len(said.of("reading")) + 5)
+    assert not pin.state
+
+
+def test_a_pin_goes_on_below_a_number(ruled, factory):
+    made, reader, light, said, bus, _ = ruled
+    made.begin(value=0, above=False, limit=50, gpio=17)
+    assert said.wait("rule")["back"] == 55
+    light["lx"] = 49
+    said.wait("rule", 2)
+    light["lx"] = 53
+    said.wait("reading", len(said.of("reading")) + 5)
+    assert factory.pin(17).state
+    light["lx"] = 56
+    said.wait("rule", 3)
+    assert not factory.pin(17).state
+
+
+def test_the_pin_goes_off_without_its_sensor(ruled, factory):
+    """Nobody knows how warm it is then: a heater must not stay on."""
+    made, reader, light, said, bus, _ = ruled
+    light["lx"] = 500
+    made.begin(value=0, above=True, limit=200, gpio=17)
+    said.wait("rule", 2)
+    pin = factory.pin(17)
+    assert pin.state
+    chip = bus.chips.pop(0x23)
+    said.wait("rule", 3)
+    assert not pin.state
+    bus.chips[0x23] = chip
+    said.wait("rule", 4)
+    assert pin.state
+    # Stopped by the person: off, and on again when it goes on.
+    reader.stop()
+    assert not pin.state and switches(said)[-1] is False
+    reader.start(1, 0x23)
+    said.wait("rule", 6)
+    assert pin.state
+    made.end()
+    assert said.of("rule-ended") == [{"event": "rule-ended", "why": "asked"}]
+    assert said.of("released")[-1]["gpio"] == 17
+    made.end()
+    assert len(said.of("rule-ended")) == 1
+    count = len(said.of("rule"))
+    said.wait("reading", len(said.of("reading")) + 5)
+    assert len(said.of("rule")) == count
+
+
+def test_a_rule_that_cannot_have_its_pin(ruled):
+    made, reader, light, said, bus, pins_ = ruled
+    made.begin(value=0, above=True, limit=200, gpio=2)
+    assert said.wait("rule-ended")["why"] == "busy"
+    assert not said.of("rule")
+    with pytest.raises(ValueError):
+        made.begin(value=3, above=True, limit=200, gpio=17)
+    reader.stop()
+    made.begin(value=0, above=True, limit=200, gpio=17)
+    assert said.wait("rule-ended", 2)["why"] == "error"
+
+
+def test_a_pin_that_the_person_takes_back(ruled, factory):
+    made, reader, light, said, bus, _ = ruled
+    light["lx"] = 500
+    made.begin(value=0, above=True, limit=200, gpio=17)
+    said.wait("rule", 2)
+    made.taken(4)
+    assert not said.of("rule-ended")
+    made.taken(17)
+    assert said.of("rule-ended") == [{"event": "rule-ended", "why": "pin"}]
+    # Whoever took it says what becomes of it.
+    assert not said.of("released") and factory.pin(17).state
+
+
+def test_a_second_rule_takes_the_place_of_the_first(ruled, factory):
+    made, reader, light, said, bus, _ = ruled
+    light["lx"] = 500
+    made.begin(value=0, above=True, limit=200, gpio=17)
+    said.wait("rule", 2)
+    made.begin(value=0, above=True, limit=200, gpio=18)
+    said.wait("rule", 4)
+    assert said.of("released")[-1]["gpio"] == 17 and factory.pin(18).state
+
+
+@pytest.mark.parametrize("above, light, on", [(True, [100, 201, 197, 194], [0, 1, 1, 0]),
+                                              (False, [300, 199, 203, 206], [0, 1, 1, 0])])
+def test_the_rules_program_does_the_same(above, light, on, factory, monkeypatch, capsys):
+    file, text = programs.sensor("BH1750", 1, 0x23, rule=programs.When(0, above, 200, 195 if above else 205, 17))
+    assert file == "bh1750_gpio17.py"
+    assert text.startswith("# Turn GPIO17 on with the BH1750 sensor") and text.endswith("\n")
+    chip = fakei2c.Bh1750()
+    monkeypatch.setattr(smbus2, "SMBus", fakei2c.Bus({0x23: chip}).open)
+    numbers_, states = iter(light), []
+    text = text.replace("light = read(bus, address)", "light = next(numbers)")
+    names = {"__name__": "__main__", "numbers": numbers_}
+
+    def sleep(seconds):
+        if seconds == 1:
+            states.append(int(factory.pin(17).state))
+            if len(states) == len(light):
+                raise Stop
+
+    monkeypatch.setattr(time, "sleep", sleep)
+    with pytest.raises(Stop):
+        exec(compile(text, file, "exec"), names)
+    assert states == on
+
+
+def test_the_helper_ends_a_rule_when_its_pin_is_used(helper):
+    """No sensor here: that the words arrive, and that a rule needs one."""
+    helper.hear("ready")
+    helper.tell(do="rule", value=0, above=True, limit=30, gpio=17)
+    assert helper.hear("rule-ended")["why"] == "error"
+    helper.tell(do="rule")
+    helper.tell(do="output", gpio=17, on=True)
+    assert helper.hear("pin")["on"] is True
 
 
 @pytest.mark.parametrize("address", [0x75, 0x76])

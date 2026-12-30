@@ -389,7 +389,9 @@ void SoftwarePackage::follow(const QString &method, const QVariantList &argument
     m_acting = true;
     PackageKitTransaction *transaction = begin();
     // Someone who is not an administrator is asked for a password.
-    transaction->setInteractive(true);
+    transaction->setPolkitAction(m_action == Action::Remove   ? u"org.freedesktop.packagekit.package-remove"_s
+                                 : m_action == Action::Update ? u"org.freedesktop.packagekit.system-update"_s
+                                                              : u"org.freedesktop.packagekit.package-install"_s);
     if (m_waited)
         transaction->setStillWaiting();
     connect(transaction, &PackageKitTransaction::changed, this, [this, transaction] {

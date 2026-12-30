@@ -15,4 +15,11 @@ polkit.addRule(function(action, subject) {
         subject.local && subject.active && subject.isInGroup("sudo")) {
         return polkit.Result.YES;
     }
+    // mFruit Store asks polkit first, because PackageKit has nobody asked for
+    // a password. For a removal, PackageKit's policy forgets the password at
+    // once, and PackageKit's own question a moment later would fail. So it is
+    // kept for a few minutes, for the Store only, as for an installation.
+    if (action.id == "org.freedesktop.packagekit.package-remove" && subject.local && subject.active) {
+        return polkit.Result.AUTH_ADMIN_KEEP;
+    }
 });

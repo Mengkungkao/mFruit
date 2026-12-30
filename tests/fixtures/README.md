@@ -14,3 +14,8 @@ replaced it, and `test-key/archive/` is the index of `trixie` that it signed on
 <https://mengkungkao.github.io/mFruit/dists/trixie/>. The tests show with them
 that a system without the test key in its keyring refuses such an archive. No
 private key is here, and none is needed.
+
+`packagekit/org.freedesktop.PackageKit.conf` is PackageKit's own policy for the
+system bus, copied unchanged from Debian Trixie's `packagekit` 1.3.1-1+deb13u1
+(`/usr/share/dbus-1/system.d/`). PackageKit is under the GPL, version 2 or
+later.

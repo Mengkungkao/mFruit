@@ -23,7 +23,9 @@ mfruit-processing
 - **Who** is You, System or another person's name.
 - **The order** is the busiest first. A click on a heading orders the list by
   that column, another one turns it round. The lines keep their places while
-  the pointer moves over them, the list scrolls or the details are open.
+  the pointer moves over them, the list scrolls or the details are open, and
+  an app moves only once its share has changed by a whole percent, so that
+  those that do next to nothing stay where they are.
 - **Search**, as you type, in names, in who, and in the names of the processes.
 - **The details** of a line: how long it has run and its processes, and, for
   the person's own apps, Quit and Force Quit.

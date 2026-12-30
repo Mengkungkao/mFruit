@@ -51,6 +51,8 @@ see what runs, who runs it and what it takes, and stop an app that hangs.
 - **Processor** is the share of the whole computer, so that the lines add up to
   the tile. It is smoothed a little, and the lines stay where they are while
   the pointer moves over them: a line that jumps away cannot be clicked.
+  (0.3: a line moves only on a clear change, of a whole percent. On the Pi,
+  idle apps between 0% and 1% had changed places 11 times in 48 seconds.)
 - **Memory** of the person's own processes is their fair share (PSS): memory
   that several share counts once. The kernel does not give it for others'
   processes; theirs is what they have less what can be shared, an estimate.

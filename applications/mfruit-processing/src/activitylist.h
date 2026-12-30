@@ -3,6 +3,10 @@
 // numbers change and while it moves, so that the list on the screen keeps its
 // place and can show the move.
 //
+// An app that does next to nothing uses 0% at one look and 1% at the next. By
+// those figures its row would move every few seconds, so the order goes by
+// figures that only follow a clear change.
+//
 // While steady is set the rows stay where they are, whatever their numbers:
 // a row that jumps away cannot be clicked.
 #pragma once
@@ -10,6 +14,7 @@
 #include "tally.h"
 
 #include <QAbstractListModel>
+#include <QHash>
 #include <QtQml/qqmlregistration.h>
 
 class ActivityList : public QAbstractListModel
@@ -83,6 +88,16 @@ Q_SIGNALS:
     void steadyChanged();
 
 private:
+    // The figures that an entry has its place by.
+    struct Weight
+    {
+        int cpu = 0;
+        quint64 memory = 0;
+    };
+
+    // Lets the weights follow the figures of m_all: afresh all of them, not
+    // only those that are clearly different.
+    void weigh(bool afresh);
     bool before(const Entry &a, const Entry &b) const;
     bool found(const Entry &entry) const;
     // Makes the rows those of m_all that belong there, in their order; keep
@@ -91,6 +106,7 @@ private:
 
     QList<Entry> m_all;
     QList<Entry> m_rows;
+    QHash<QString, Weight> m_weights;
     Column m_column = Processor;
     bool m_descending = true;
     bool m_everything = false;

@@ -4,16 +4,30 @@
 #include "wording.h"
 
 #include <algorithm>
+#include <cmath>
 
 using namespace Qt::StringLiterals;
 
 namespace {
 
-// As it is shown: smaller differences do not count, or two apps that do next to
-// nothing would change places at every look.
+// As it is shown.
 int shownCpu(const Entry &entry)
 {
     return qRound(entry.cpu);
+}
+
+// Whether a figure is so different from the one that an entry has its place by
+// that it may move: by a whole percent, or because it rests now; and by a tenth
+// of the memory.
+bool clearlyDifferent(double cpu, int weight)
+{
+    constexpr double resting = 0.25;
+    return std::abs(cpu - weight) >= 1 || (cpu < resting && weight != 0);
+}
+
+bool clearlyDifferent(quint64 memory, quint64 weight)
+{
+    return (memory > weight ? memory - weight : weight - memory) > weight / 10;
 }
 
 // What shows of a row is the same.
@@ -64,6 +78,23 @@ QVariant ActivityList::data(const QModelIndex &index, int role) const
     }
 }
 
+void ActivityList::weigh(bool afresh)
+{
+    QHash<QString, Weight> weights;
+    weights.reserve(m_all.size());
+    for (const Entry &entry : std::as_const(m_all)) {
+        const Weight now = {shownCpu(entry), entry.memory};
+        const auto last = m_weights.constFind(entry.key);
+        Weight weight = afresh || last == m_weights.constEnd() ? now : *last;
+        if (clearlyDifferent(entry.cpu, weight.cpu))
+            weight.cpu = now.cpu;
+        if (clearlyDifferent(entry.memory, weight.memory))
+            weight.memory = now.memory;
+        weights.insert(entry.key, weight);
+    }
+    m_weights = std::move(weights);
+}
+
 bool ActivityList::before(const Entry &a, const Entry &b) const
 {
     const auto compare = [this](const auto &x, const auto &y) { return m_descending ? y < x : x < y; };
@@ -74,13 +105,16 @@ bool ActivityList::before(const Entry &a, const Entry &b) const
         if (a.who != b.who)
             return compare(QString::localeAwareCompare(a.who, b.who), 0);
         break;
-    case Processor:
-        if (shownCpu(a) != shownCpu(b))
-            return compare(shownCpu(a), shownCpu(b));
+    case Processor: {
+        const Weight first = m_weights.value(a.key);
+        const Weight second = m_weights.value(b.key);
+        if (first.cpu != second.cpu)
+            return compare(first.cpu, second.cpu);
         // Most use nothing at the moment: those with the most memory first.
-        if (a.memory != b.memory)
-            return compare(a.memory, b.memory);
+        if (first.memory != second.memory)
+            return compare(first.memory, second.memory);
         break;
+    }
     case Memory:
         if (a.memory != b.memory)
             return compare(a.memory, b.memory);
@@ -173,6 +207,7 @@ void ActivityList::arrange(bool keep)
 void ActivityList::update(const QList<Entry> &entries)
 {
     m_all = entries;
+    weigh(false);
     arrange(m_steady);
 }
 
@@ -213,6 +248,7 @@ void ActivityList::orderBy(ActivityList::Column column)
         m_column = column;
         m_descending = column == Processor || column == Memory;
     }
+    weigh(true);
     arrange(false);
     Q_EMIT orderChanged();
 }

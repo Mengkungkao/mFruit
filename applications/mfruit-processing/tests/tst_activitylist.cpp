@@ -194,6 +194,64 @@ private Q_SLOTS:
         list.orderBy(ActivityList::Name);
         QCOMPARE(names(list), (QStringList{u"Chromium"_s, u"Maps"_s, u"Settings"_s}));
     }
+
+    // What three apps used on a Raspberry Pi 4 with nobody at it, at each look.
+    // RustDesk is about the half that rounds to 0% or to 1%: its line moved
+    // every few seconds.
+    void idleAppsKeepTheirPlaces()
+    {
+        const QList<double> rustdesk = {0.62, 0.56, 0.34, 0.48, 0.37, 0.37, 0.5,  0.37, 0.37, 0.62, 0.62, 0.68,
+                                        0.59, 0.48, 0.55, 0.46, 0.35, 0.43, 0.52, 0.38, 0.38, 0.5,  0.37, 0.31};
+        const QList<double> processing = {1.12, 0.75, 0.56, 0.84, 0.54, 0.83, 1.42, 0.83, 0.54, 0.83, 1.41, 1.01,
+                                          1.0,  1.06, 0.72, 1.28, 1.26, 0.82, 1.03, 0.57, 0.47, 0.85, 0.55, 0.77};
+        ActivityList list;
+        QSignalSpy moved(&list, &QAbstractItemModel::rowsMoved);
+        for (qsizetype look = 0; look < rustdesk.size(); ++look) {
+            list.update({entry(u"RustDesk"_s, rustdesk.at(look), 27), entry(u"Processing"_s, processing.at(look), 39),
+                         entry(u"Settings"_s, 0, 38)});
+        }
+        QCOMPARE(moved.count(), 0);
+        QCOMPARE(names(list), (QStringList{u"Processing"_s, u"RustDesk"_s, u"Settings"_s}));
+    }
+
+    void aLittleMemoryMovesNoIdleApp()
+    {
+        ActivityList list;
+        list.update({entry(u"Files"_s, 0, 40), entry(u"Settings"_s, 0, 39)});
+        QSignalSpy moved(&list, &QAbstractItemModel::rowsMoved);
+        for (const int megabytes : {41, 40, 42, 39})
+            list.update({entry(u"Files"_s, 0, 40), entry(u"Settings"_s, 0, quint64(megabytes))});
+        QCOMPARE(moved.count(), 0);
+        list.update({entry(u"Files"_s, 0, 40), entry(u"Settings"_s, 0, 60)});
+        QCOMPARE(names(list), (QStringList{u"Settings"_s, u"Files"_s}));
+    }
+
+    // Keeping its place is for what does next to nothing.
+    void anAppThatStartsToWorkGoesUpAtOnceAndComesBack()
+    {
+        ActivityList list;
+        list.update({entry(u"Chromium"_s, 0, 640), entry(u"Files"_s, 1, 23), entry(u"Thonny"_s, 0, 80)});
+        QCOMPARE(names(list), (QStringList{u"Files"_s, u"Chromium"_s, u"Thonny"_s}));
+        list.update({entry(u"Chromium"_s, 0, 640), entry(u"Files"_s, 1, 23), entry(u"Thonny"_s, 2, 80)});
+        QCOMPARE(names(list), (QStringList{u"Thonny"_s, u"Files"_s, u"Chromium"_s}));
+        // As the smoothed value goes down.
+        for (const double cpu : {1.0, 0.5, 0.25, 0.12})
+            list.update({entry(u"Chromium"_s, 0, 640), entry(u"Files"_s, 1, 23), entry(u"Thonny"_s, cpu, 80)});
+        QCOMPARE(names(list), (QStringList{u"Files"_s, u"Chromium"_s, u"Thonny"_s}));
+    }
+
+    // Asked for, the order is that of the figures on the screen.
+    void aNewOrderCountsTheFiguresAsTheyAre()
+    {
+        ActivityList list;
+        list.update({entry(u"Files"_s, 0, 40), entry(u"Settings"_s, 0, 39)});
+        list.update({entry(u"Files"_s, 0, 40), entry(u"Settings"_s, 0, 42)});
+        QCOMPARE(names(list), (QStringList{u"Files"_s, u"Settings"_s}));
+        list.orderBy(ActivityList::Memory);
+        QCOMPARE(names(list), (QStringList{u"Settings"_s, u"Files"_s}));
+        list.orderBy(ActivityList::Processor);
+        QCOMPARE(names(list), (QStringList{u"Settings"_s, u"Files"_s}));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestActivityList)

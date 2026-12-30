@@ -18,7 +18,9 @@ generated program runs unchanged in Thonny.
   blinking), dimmed with PWM, or an input with a pull resistor.
 - **Sensors.** Scans the I2C bus on the header. Reads BME280, BMP280, SHT31,
   AHT20 (temperature and more), BH1750 (light) and, since 2026-12-30,
-  MPU6050 (acceleration and turning) once a second.
+  MPU6050 (acceleration and turning). Since 0.3, which the owner asked for on
+  2026-12-30: a graph of the last minute for each value; Stop, Start and
+  Restart; and for a gyroscope, a board in 3D that turns with it, and Calibrate.
 - **Program.** For what was just done, a Python program that does the same,
   with GPIO Zero for pins and smbus2 for I2C. Copy it, or open it in Thonny.
 
@@ -64,12 +66,17 @@ helper is an exception, as GPIO Zero, which the prompt asks for, is Python.
   the line itself.
 - **Sensors** are one small file each. The helper runs it to read, and the
   program for Thonny is that file with a loop under it.
+- **The board in 3D** is a box that QtQuick.Shapes draws from its corners. Qt
+  Quick 3D would add a large package to every image for six faces.
+- **Calibrate** takes what the sensor says, still and flat, for zero. It
+  refuses one that moves or is tilted, and writes nothing to the sensor.
 - **Thonny** is opened through `mfruitos-core`, with the program saved in
   `Documents/GPIO Programs/`.
 
 ## Left out
 
-- SPI devices, motors and servos, graphs.
+- SPI devices, motors and servos.
+- A compass: a gyroscope's heading is counted from where it started.
 - DHT22 and DS18B20, which do not use I2C.
 - Several pins in one program.
 - Installing Thonny: it says to get it from mFruit Store.

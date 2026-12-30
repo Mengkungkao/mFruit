@@ -311,6 +311,142 @@ private Q_SLOTS:
         QVERIFY(m_helper->told().isEmpty());
     }
 
+    void stopsAndGoesOn()
+    {
+        ready();
+        I2c *i2c = m_bench->i2c();
+        i2c->pause();
+        i2c->restart();
+        i2c->calibrate();
+        QVERIFY(m_helper->told().isEmpty());
+        QVERIFY(!i2c->reading());
+        i2c->read(118);
+        QVERIFY(i2c->reading());
+        m_helper->say(R"({"event":"sensor","address":118,"sensor":"BME280","calibrates":false,"file":"read_bme280.py","program":"reads()\n"})");
+        m_helper->say(R"({"event":"reading","address":118,"sensor":"BME280","values":[{"name":"Temperature","value":"21.5","unit":"°C"}]})");
+        QCOMPARE(i2c->history()->size(), 1);
+        m_helper->told();
+        // What it said last stays, with its line; one that comes late does not count.
+        i2c->pause();
+        QCOMPARE(m_helper->told(), QStringList{u"sensor"_s});
+        QVERIFY(!i2c->reading());
+        QCOMPARE(i2c->sensorProblem(), u"stopped"_s);
+        m_helper->say(R"({"event":"reading","address":118,"sensor":"BME280","values":[{"name":"Temperature","value":"30.0","unit":"°C"}]})");
+        QCOMPARE(i2c->values().at(0).toMap().value(u"value"_s), u"21.5"_s);
+        QCOMPARE(i2c->history()->size(), 1);
+        i2c->pause();
+        QVERIFY(m_helper->told().isEmpty());
+        // The helper that is started again leaves it alone.
+        i2c->resume();
+        QVERIFY(m_helper->told().isEmpty());
+        i2c->goOn();
+        QCOMPARE(m_helper->told(), QStringList{u"sensor 118 1"_s});
+        QVERIFY(i2c->reading());
+        QCOMPARE(i2c->history()->size(), 1);
+        QCOMPARE(i2c->sensor(), u"BME280"_s);
+        i2c->goOn();
+        QVERIFY(m_helper->told().isEmpty());
+        // From the start: its line is empty, and its name is still there.
+        i2c->restart();
+        QCOMPARE(m_helper->told(), QStringList{u"sensor 118 1"_s});
+        QCOMPARE(i2c->history()->size(), 0);
+        QCOMPARE(i2c->sensor(), u"BME280"_s);
+        i2c->pause();
+        i2c->restart();
+        QVERIFY(i2c->reading());
+    }
+
+    void calibrates()
+    {
+        ready();
+        I2c *i2c = m_bench->i2c();
+        i2c->read(118);
+        m_helper->say(R"({"event":"sensor","address":118,"sensor":"BME280","calibrates":false,"file":"a.py","program":"a\n"})");
+        m_helper->told();
+        QVERIFY(!i2c->calibrates());
+        i2c->calibrate();
+        QVERIFY(m_helper->told().isEmpty());
+        i2c->read(104);
+        const QString sensor = uR"({"event":"sensor","address":104,"sensor":"MPU6050","calibrates":true,"file":"read_mpu6050.py","program":"%1"})"_s;
+        m_helper->say(sensor.arg(u"one"_s));
+        m_helper->told();
+        QVERIFY(i2c->calibrates());
+        i2c->calibrate();
+        i2c->calibrate();
+        QCOMPARE(m_helper->told(), QStringList{u"calibrate"_s});
+        QVERIFY(i2c->calibrating());
+        m_helper->say(sensor.arg(u"two"_s));
+        m_helper->say(R"({"event":"calibrated","address":104})");
+        QVERIFY(!i2c->calibrating());
+        QCOMPARE(i2c->calibration(), u"done"_s);
+        QCOMPARE(i2c->program(), u"two"_s);
+        i2c->calibrate();
+        QCOMPARE(i2c->calibration(), QString());
+        m_helper->say(R"({"event":"calibration-failed","address":104,"why":"moved"})");
+        QVERIFY(!i2c->calibrating());
+        QCOMPARE(i2c->calibration(), u"moved"_s);
+        // Its answer will not come any more.
+        i2c->calibrate();
+        i2c->pause();
+        QVERIFY(!i2c->calibrating());
+        i2c->goOn();
+        i2c->calibrate();
+        i2c->resume();
+        QVERIFY(!i2c->calibrating());
+        i2c->read(118);
+        QVERIFY(!i2c->calibrates());
+        QCOMPARE(i2c->calibration(), QString());
+    }
+
+    void turns()
+    {
+        ready();
+        I2c *i2c = m_bench->i2c();
+        i2c->read(104);
+        QVERIFY(!i2c->turns());
+        QSignalSpy changed(i2c, &I2c::changed);
+        m_helper->say(R"({"event":"motion","address":104,"q":[0.5,0.5,-0.5,0.5]})");
+        QVERIFY(i2c->turns());
+        QCOMPARE(i2c->attitude(), QQuaternion(0.5, 0.5, -0.5, 0.5));
+        // Thirty times a second, only what turns hears of it.
+        QCOMPARE(changed.size(), 0);
+        m_helper->say(R"({"event":"motion","address":118,"q":[1,0,0,0]})");
+        QCOMPARE(i2c->attitude(), QQuaternion(0.5, 0.5, -0.5, 0.5));
+        i2c->read(118);
+        QVERIFY(!i2c->turns());
+    }
+
+    // X, Y and Z of one thing share a graph; the graphs stay while the numbers
+    // change.
+    void graphs()
+    {
+        ready();
+        I2c *i2c = m_bench->i2c();
+        i2c->read(104);
+        QSignalSpy changed(i2c, &I2c::graphsChanged);
+        const QString reading = uR"({"event":"reading","address":104,"sensor":"MPU6050","values":[{"name":"Accel X","value":"%1","unit":"g"},{"name":"Accel Y","value":"0.00","unit":"g"},{"name":"Accel Z","value":"1.00","unit":"g"},{"name":"Temperature","value":"25.0","unit":"°C"}]})"_s;
+        m_helper->say(reading.arg(u"0.10"_s));
+        m_helper->say(reading.arg(u"-0.10"_s));
+        QCOMPARE(changed.size(), 1);
+        QCOMPARE(i2c->graphs().size(), 2);
+        const QVariantMap accel = i2c->graphs().at(0).toMap();
+        QCOMPARE(accel.value(u"name"_s), u"Accel"_s);
+        QCOMPARE(accel.value(u"unit"_s), u"g"_s);
+        QCOMPARE(accel.value(u"values"_s), (QVariantList{0, 1, 2}));
+        QCOMPARE(accel.value(u"least"_s).toDouble(), 0.2);
+        const QVariantMap temperature = i2c->graphs().at(1).toMap();
+        QCOMPARE(temperature.value(u"name"_s), u"Temperature"_s);
+        QCOMPARE(temperature.value(u"values"_s), QVariantList{3});
+        QCOMPARE(temperature.value(u"least"_s).toDouble(), 2.0);
+        QCOMPARE(i2c->history()->size(), 2);
+        // A loose wire does not take them away.
+        m_helper->say(R"({"event":"sensor-failed","address":104,"why":"gone"})");
+        QCOMPARE(i2c->graphs().size(), 2);
+        i2c->read(118);
+        QVERIFY(i2c->graphs().isEmpty());
+        QCOMPARE(i2c->history()->size(), 0);
+    }
+
     void opensASensorsProgram()
     {
         ready();
@@ -324,7 +460,7 @@ private Q_SLOTS:
         // Thonny that is open already takes the program, but stays behind.
         QTRY_COMPARE(m_shell.shown, QStringList{u"org.thonny.Thonny.desktop"_s});
         // The page stays as it was, with its program.
-        QCOMPARE(m_bench->i2c()->sensorProblem(), u"stopped"_s);
+        QCOMPARE(m_bench->i2c()->sensorProblem(), u"thonny"_s);
         QCOMPARE(m_bench->i2c()->program(), u"reads()\n"_s);
         QCOMPARE(m_bench->i2c()->address(), 118);
     }

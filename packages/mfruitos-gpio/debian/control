@@ -55,7 +55,8 @@ Description: mFruit OS GPIO & Sensors: the 40-pin header and I2C sensors
  It shows the 40-pin header live. A pin that nothing else has can be switched
  on and off, blink, be dimmed with PWM, or be read; the pins go off when the
  window is closed. It scans the I2C bus, and reads the sensors BME280, BMP280,
- SHT31, AHT20, BH1750 and MPU6050.
+ SHT31, AHT20, BH1750 and MPU6050, with graphs, and a board in 3D that turns
+ with a gyroscope.
  .
  Each program uses GPIO Zero or smbus2, and opens in Thonny.
  .

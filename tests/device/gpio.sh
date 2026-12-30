@@ -91,7 +91,7 @@ if [ $# -gt 0 ]; then
 	ssh -t -o IPQoS=none "$host" "sudo apt-get install -y$names && sync" 2>&1 | tee -a "$log"
 fi
 
-for need in mfruitos-gpio:0.1 mfruitos-hardware:0.1 python3-gpiozero:2.0 thonny:4.0; do
+for need in mfruitos-gpio:0.3 mfruitos-hardware:0.1 python3-gpiozero:2.0 thonny:4.0; do
 	package=${need%:*}
 	version=$(on_pi "dpkg-query -W -f '\${Version}' $package") || version=
 	if [ -n "$version" ] && dpkg --compare-versions "$version" ge "${need#*:}"; then
@@ -159,6 +159,17 @@ check_log '"event": "found"' "the bus was scanned"
 check_log '"event": "reading"' "the sensor is read"
 app_log | grep -E '"event": "(found|sensor|reading)"' | cut -c1-260 | awk '!seen[substr($0, 1, 60)]++' | tee -a "$log"
 ask "Do the numbers look right, and change when you breathe on the sensor (cover it for light, turn it for a gyro)?" "the readings are real"
+ask "Does the graph of each number move on, with the newest at the right?" "the graphs run"
+wait_for_owner "Choose Stop, count to five, and choose Start."
+ask "Did the numbers and graphs hold still, and go on after Start?" "Stop and Start"
+wait_for_owner "Choose Restart."
+ask "Did the graphs begin again, empty?" "Restart"
+if app_log | grep -q '"calibrates": true'; then
+	ask "Turn the sensor by hand, slowly. Does the board on the screen turn the same way, and smoothly?" "the board in 3D turns with the sensor"
+	wait_for_owner "Lay the sensor flat, with its chip up, choose Calibrate, and do not touch it for three seconds."
+	check_log '"event": "calibrated"' "the sensor is calibrated"
+	ask "Do Accel X and Y and all of Gyro say about 0 now, and Accel Z about 1?" "it says zero at rest"
+fi
 wait_for_owner "Choose Open in Thonny, and start the program, unchanged."
 ask "Does it print the same kind of numbers?" "the sensor's program runs, unchanged"
 

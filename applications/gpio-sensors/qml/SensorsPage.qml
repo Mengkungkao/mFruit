@@ -1,4 +1,5 @@
-// What is on the I2C bus, and the sensor that is chosen, read once a second.
+// What is on the I2C bus, and the sensor that is chosen: how it is held,
+// if it can tell, and graphs of what it measures.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -16,6 +17,12 @@ FocusScope {
         denied: "This account may not use I2C.",
         "no-bus": "I2C is not there. Look in Settings > Raspberry Pi.",
         error: "I2C could not be scanned. Try it again."
+    })
+
+    readonly property var calibrations: ({
+        done: "Calibrated. It stays so while the app is open, and the program below has it too.",
+        moved: "The sensor moved. Keep it still, and calibrate again.",
+        tilted: "The sensor does not lie flat. Lay it down with its chip up, and calibrate again."
     })
 
     Flickable {
@@ -158,50 +165,96 @@ FocusScope {
                           : page.i2c.sensorProblem === "unknown"
                           ? "This is not a " + (page.device !== null ? page.device.sensors : "sensor it knows")
                             + ", but something else with the same address."
+                          : page.i2c.sensorProblem === "thonny"
+                          ? "Its program is open in Thonny. Choose Start to read it here again."
                           : page.i2c.sensorProblem === "stopped"
-                          ? "Its program is open in Thonny. Choose the sensor to read it here again."
+                          ? "Stopped."
                           : ""
                 }
                 Flow {
                     width: parent.width
-                    visible: page.i2c.values.length > 0
+                    visible: page.i2c.sensorProblem !== "unknown"
                     spacing: Theme.space.sm
 
-                    Repeater {
-                        model: page.i2c.values
+                    PillButton {
+                        objectName: "stopButton"
 
-                        Rectangle {
-                            id: tile
+                        text: page.i2c.reading ? "Stop" : "Start"
+                        onClicked: page.i2c.reading ? page.i2c.pause() : page.i2c.goOn()
+                    }
+                    PillButton {
+                        objectName: "restartButton"
 
-                            required property var modelData
-                            required property int index
+                        plain: true
+                        text: "Restart"
+                        Accessible.description: "Starts the sensor and its graphs again"
+                        onClicked: page.i2c.restart()
+                    }
+                    PillButton {
+                        objectName: "calibrateButton"
 
-                            width: 160
-                            height: 84
-                            radius: Theme.radius.card
-                            color: Theme.color.secondaryGroupedBackground
+                        plain: true
+                        visible: page.i2c.calibrates
+                        enabled: page.i2c.reading && !page.i2c.calibrating
+                        text: "Calibrate"
+                        Accessible.description: "Lay the sensor flat and still first"
+                        onClicked: page.i2c.calibrate()
+                    }
+                }
+                Label {
+                    objectName: "calibrationMessage"
 
-                            Column {
-                                anchors.verticalCenter: parent.verticalCenter
-                                x: Theme.space.md
-                                width: parent.width - 2 * x
-                                spacing: Theme.space.xxs
+                    width: parent.width
+                    visible: text !== ""
+                    wrapMode: Text.WordWrap
+                    color: Theme.color.secondaryLabel
+                    text: page.i2c.calibrating ? "Calibrating… Keep the sensor flat and still, with its chip up."
+                          : page.calibrations[page.i2c.calibration] ?? ""
+                }
 
-                                Label {
-                                    width: parent.width
-                                    textStyle: Theme.type.footnote
-                                    color: Theme.color.secondaryLabel
-                                    text: tile.modelData.name
-                                }
-                                Label {
-                                    objectName: "value" + tile.index
+                Rectangle {
+                    width: parent.width
+                    height: 300
+                    radius: Theme.radius.card
+                    visible: page.i2c.turns
+                    color: Theme.color.secondaryGroupedBackground
 
-                                    width: parent.width
-                                    textStyle: Theme.type.title2
-                                    text: tile.modelData.value + " " + tile.modelData.unit
-                                }
-                            }
-                        }
+                    BoardView {
+                        id: board
+                        objectName: "board"
+
+                        anchors.fill: parent
+                        anchors.bottomMargin: angleText.height + Theme.space.sm
+                        attitude: page.i2c.attitude
+                        opacity: page.i2c.reading && page.i2c.sensorProblem === "" ? 1 : 0.5
+                    }
+                    Label {
+                        id: angleText
+                        objectName: "angles"
+
+                        readonly property var degrees: board.angles
+
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: Theme.space.sm
+                        textStyle: Theme.type.footnote
+                        color: Theme.color.secondaryLabel
+                        text: "Roll " + degrees[0] + "°   Pitch " + degrees[1] + "°   Heading " + degrees[2] + "°"
+                    }
+                }
+
+                Repeater {
+                    model: page.i2c.graphs
+
+                    GraphCard {
+                        required property var modelData
+                        required property int index
+
+                        objectName: "graph" + index
+                        width: parent.width
+                        history: page.i2c.history
+                        graph: modelData
+                        values: page.i2c.values
                     }
                 }
             }

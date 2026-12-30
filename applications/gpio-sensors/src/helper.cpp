@@ -71,7 +71,9 @@ void Helper::read()
 {
     while (m_process != nullptr && m_process->canReadLine()) {
         const QByteArray line = m_process->readLine();
-        qCDebug(lcGpio).noquote() << "hears" << line.trimmed().left(300);
+        // Not how a sensor is held, thirty times a second.
+        if (!line.startsWith(R"({"event": "motion")"))
+            qCDebug(lcGpio).noquote() << "hears" << line.trimmed().left(300);
         const QJsonObject event = QJsonDocument::fromJson(line).object();
         if (event.isEmpty())
             qCWarning(lcGpio).noquote() << "the helper said" << line.trimmed();

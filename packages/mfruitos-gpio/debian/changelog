@@ -1,3 +1,14 @@
+mfruitos-gpio (0.3) trixie; urgency=medium
+
+  * Sensors draws a graph of the last minute for each value.
+  * Stop, Start and Restart for the sensor that is read.
+  * A gyroscope (MPU6050) shows as a board in 3D that turns as it does, and
+    can be calibrated; its program has the calibration too.
+  * The pins can no longer hang when Python clears up an old one while a new
+    one is set up.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 23:41:00 +1100
+
 mfruitos-gpio (0.2) trixie; urgency=medium
 
   * Open in Thonny brings Thonny forward when it is open already.

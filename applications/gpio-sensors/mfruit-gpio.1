@@ -17,8 +17,10 @@ while these are on, those a HAT is recognised by, and those another program
 uses. Looking at a pin changes nothing.
 .PP
 .B Sensors
-scans the I2C bus, and reads a sensor once a second: BME280, BMP280, SHT31,
-AHT20, BH1750 or MPU6050.
+scans the I2C bus, and reads a sensor: BME280, BMP280, SHT31, AHT20, BH1750 or
+MPU6050. It draws a graph of the last minute for each value. A gyroscope also
+shows as a board in 3D that turns as it does, and Calibrate makes it say zero
+at rest.
 .PP
 For what was just done there is a Python program that does the same, with GPIO
 Zero or smbus2. Copy copies it. Open in Thonny saves it in

@@ -266,7 +266,7 @@ void Bench::openI2cProgram()
     if (m_i2c.program().isEmpty())
         return;
     // Two programs that ask one sensor get in each other's way.
-    m_i2c.pause();
+    m_i2c.lend();
     open(m_i2c.file(), m_i2c.program());
 }
 

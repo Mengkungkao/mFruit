@@ -1,0 +1,71 @@
+.TH MFRUIT-APP 1 "December 2026" "mFruit OS" "mFruit OS"
+.SH NAME
+mfruit-app \- install, update, roll back and remove mFruit OS apps
+.SH SYNOPSIS
+.B mfruit-app install
+.RB [ \-\-yes ]
+.I FILE
+.br
+.B mfruit-app update
+.RB [ \-\-yes ]
+.I FILE
+.br
+.B mfruit-app rollback
+.I ID
+.br
+.B mfruit-app uninstall
+.RB [ \-\-delete\-data ]
+.I ID
+.br
+.B mfruit-app list
+.br
+.B mfruit-app info
+.I ID
+.br
+.B mfruit-app run
+.I ID
+.RI [ ARGUMENT ...]
+.br
+.B mfruit-app check
+.I FILE
+.SH DESCRIPTION
+Apps are installed for the person who runs the command, never for root.
+.PP
+.B Apps are not kept apart from your files:
+an app can read and change what you can. The permissions and network ports that
+are shown before it is installed are what its author says.
+.TP
+.B install
+Shows what an app says about itself, asks, and installs it, or updates it.
+.B \-\-yes
+does not ask.
+.TP
+.B update
+The same, for an app that is installed.
+.TP
+.B rollback
+Uses the version before again, with today's data.
+.TP
+.B uninstall
+Removes an app. Its data stays, unless
+.B \-\-delete\-data
+is given.
+.TP
+.B run
+Starts an app. If a new version ends with an error in its first ten seconds, the
+version before is used again, with the data from before the update.
+.TP
+.B check
+Says whether a file is an app for this computer.
+.SH FILES
+.TP
+.I ~/.local/share/mfruitos/apps/
+The apps, and in each one's folder
+.IR data/ .
+.TP
+.I /usr/share/mfruitos/api/manifest.schema.json
+What an app's manifest.json says.
+.SH EXIT STATUS
+0 when it worked, 1 when it did not, 2 for a command it does not know.
+.B run
+ends as the app does.

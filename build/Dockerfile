@@ -32,8 +32,10 @@ RUN apt-get update \
       git-buildpackage \
       gnupg \
       iproute2 \
+      libarchive-dev \
       libglib2.0-dev \
       libgudev-1.0-dev \
+      libjson-glib-dev \
       liblayershellqtinterface-dev \
       librsvg2-bin \
       lintian \
@@ -44,6 +46,7 @@ RUN apt-get update \
       python3-bme280 \
       python3-gi \
       python3-gpiozero \
+      python3-jsonschema \
       python3-pytest \
       python3-smbus2 \
       python3-venv \

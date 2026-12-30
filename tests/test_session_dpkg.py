@@ -3576,7 +3576,9 @@ def test_processing_lists_an_app_and_quits_it(session, shell):
             press(session, "-k", "Down", "-k", "Return")
             wait_for_line("details: PCMan File Manager with 1 windows")
             time.sleep(1)
-            grim(runtime, display, OUT / "processing-details.png")
+            width, height, rows = grim(runtime, display, OUT / "processing-details.png")
+            # Its icon, and not the plain grey tile that is there without one.
+            assert count(rows, GRAY, 8, width // 4, width // 2, height // 3, height * 2 // 3) < 500
             # The keyboard is on Quit.
             press(session, "-k", "Return")
             wait_for_line("quit pcmanfm.desktop with 1 windows")

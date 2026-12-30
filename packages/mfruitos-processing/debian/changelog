@@ -1,3 +1,10 @@
+mfruitos-processing (0.2) trixie; urgency=medium
+
+  * The icon in an app's details is drawn as the ones in the list are, which
+    works without a graphics chip too.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 11:21:01 +1100
+
 mfruitos-processing (0.1) trixie; urgency=medium
 
   * New: Processing, an app of mFruit OS's own in place of htop in a terminal.

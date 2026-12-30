@@ -24,8 +24,10 @@ FocusScope {
         AppIcon {
             id: icon
 
+            objectName: "detailsIcon"
             size: 56
             source: details.chosen.icon === "" ? "" : Icons.url(details.chosen.icon)
+            shaped: true
             glyph: source.toString() === "" ? details.chosen.glyph : ""
             name: glyph === "" ? details.chosen.name : ""
             color: Theme.color.gray

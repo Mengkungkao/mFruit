@@ -277,6 +277,8 @@ Item {
         function test_the_details() {
             open();
             openDetails("Chromium");
+            // Drawn as in the list, which needs no graphics chip.
+            verify(find("detailsIcon").shaped);
             compare(find("detailsWho").text, "Opened by you");
             compare(find("detailsRunning").text, "Running for 16 minutes");
             compare(find("detailsMemory").text, "500 MB");

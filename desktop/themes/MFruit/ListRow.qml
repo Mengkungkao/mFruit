@@ -9,6 +9,9 @@
 // checked: one choice of several) and Toggle (a switch: the row is
 // checkable and a tap anywhere on it flips checked and emits toggled).
 //
+// A value that has no room beside the title, as with larger text, goes under
+// it, on as many lines as it takes.
+//
 // It is a Qt Quick Templates AbstractButton: it emits clicked, Space and
 // Enter press it, and it is highlighted while pressed. In a GroupedList the
 // highlight takes the card's rounded corners at the top and bottom row.
@@ -37,6 +40,12 @@ T.AbstractButton {
     // Where the row is in its column, for the highlight's corners and the line.
     readonly property bool first: Positioner.isFirstItem
     readonly property bool last: Positioner.isLastItem
+
+    // What the title and the value have together, and whether it is enough.
+    readonly property real textRoom: availableWidth - (hasIcon ? icon.width + Theme.space.sm : 0)
+                                     - (accessory === ListRow.None ? 0 : accessories.width + Theme.space.xs)
+    readonly property bool stacked: value !== "" && availableWidth > 0
+                                    && title.implicitWidth + Theme.space.xs + valueLabel.implicitWidth > textRoom
 
     checkable: accessory === ListRow.Toggle
     focusPolicy: Qt.TabFocus
@@ -93,10 +102,22 @@ T.AbstractButton {
             anchors.verticalCenter: parent.verticalCenter
 
             Label {
+                id: title
+
                 width: parent.width
                 textStyle: Theme.type.body
                 elide: Text.ElideRight
                 text: row.text
+            }
+            Label {
+                objectName: "valueUnder"
+
+                width: parent.width
+                visible: row.stacked
+                textStyle: Theme.type.body
+                color: Theme.color.secondaryLabel
+                wrapMode: Text.Wrap
+                text: row.stacked ? row.value : ""
             }
             Label {
                 width: parent.width
@@ -116,44 +137,52 @@ T.AbstractButton {
             spacing: Theme.space.xs
 
             Label {
+                id: valueLabel
+
                 anchors.verticalCenter: parent.verticalCenter
-                visible: row.value !== ""
+                visible: row.value !== "" && !row.stacked
                 textStyle: Theme.type.body
                 color: Theme.color.secondaryLabel
                 text: row.value
             }
-            Glyph {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: row.accessory === ListRow.Chevron
-                name: "chevronRight"
-                size: 16
-                weight: 2.4
-                color: Theme.color.tertiaryLabel
-            }
-            Glyph {
-                objectName: "checkmark"
-                anchors.verticalCenter: parent.verticalCenter
-                visible: row.accessory === ListRow.Checkmark && row.checked
-                name: "checkmark"
-                size: 20
-                weight: 2.4
-                color: Theme.color.accent
-            }
-            Toggle {
-                id: toggle
-                objectName: "toggle"
+            Row {
+                id: accessories
 
                 anchors.verticalCenter: parent.verticalCenter
-                visible: row.accessory === ListRow.Toggle
-                focusPolicy: Qt.NoFocus
-                // Dragging or tapping the switch itself toggles the row.
-                onToggled: {
-                    row.checked = checked;
-                    row.toggled();
+
+                Glyph {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: row.accessory === ListRow.Chevron
+                    name: "chevronRight"
+                    size: 16
+                    weight: 2.4
+                    color: Theme.color.tertiaryLabel
                 }
+                Glyph {
+                    objectName: "checkmark"
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: row.accessory === ListRow.Checkmark && row.checked
+                    name: "checkmark"
+                    size: 20
+                    weight: 2.4
+                    color: Theme.color.accent
+                }
+                Toggle {
+                    id: toggle
+                    objectName: "toggle"
 
-                Binding on checked {
-                    value: row.checked
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: row.accessory === ListRow.Toggle
+                    focusPolicy: Qt.NoFocus
+                    // Dragging or tapping the switch itself toggles the row.
+                    onToggled: {
+                        row.checked = checked;
+                        row.toggled();
+                    }
+
+                    Binding on checked {
+                        value: row.checked
+                    }
                 }
             }
         }

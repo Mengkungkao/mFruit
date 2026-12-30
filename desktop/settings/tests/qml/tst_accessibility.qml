@@ -62,11 +62,11 @@ Item {
             verify(slider.activeFocus);
             compare(slider.value, 1);
             compare(find("textPercent").text, "100%");
-            const before = Theme.type.body.size;
+            const before = Theme.type.body.pixelSize;
             keyClick(Qt.Key_Right);
             compare(choices.textScale, 1.125);
             compare(Theme.textScale, 1.125);
-            verify(Theme.type.body.size > before);
+            verify(Theme.type.body.pixelSize > before);
             compare(find("textPercent").text, "113%");
             // Dragged: shown at once, kept when let go.
             waitForPolish(root.Window.window);
@@ -135,6 +135,23 @@ Item {
             const page = start("accessibility/contrast");
             compare(page.pageId, "accessibility");
             tryCompare(page, "highlightedItem", "contrast");
+        }
+
+        // A value with no room beside its title goes under it, whole.
+        function test_long_value_goes_under() {
+            mockComputer.reset();
+            const page = start("about");
+            page.computer.root = mockComputer.root;
+            const row = find("item-model");
+            tryCompare(row, "value", "Raspberry Pi 4 Model B Rev 1.5");
+            verify(!row.stacked);
+            choices.textScale = 1.5;
+            root.width = 400;
+            tryCompare(row, "stacked", true);
+            const under = findChild(row, "valueUnder");
+            tryVerify(() => under.visible && under.height > 0 && !under.truncated
+                            && row.height > 2 * under.height);
+            compare(under.text, row.value);
         }
 
         // Texts that show, below an item, with where they are.

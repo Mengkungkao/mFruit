@@ -125,6 +125,7 @@ def test_it_installs_its_files():
         "applications/zutty.desktop usr/share/mfruitos/applications/\n"
         "htop/htoprc etc/\n"
         "thonny/mfruit_dark_mode.py usr/lib/python3/dist-packages/thonnycontrib/\n"
+        "thonny/mfruit_menus.py usr/lib/python3/dist-packages/thonnycontrib/\n"
         "environment/60-mfruitos-desktop.conf usr/lib/environment.d/\n"
         "xdg/pcmanfm/default/pcmanfm.conf usr/share/mfruitos/xdg/pcmanfm/default/\n")
 

@@ -240,6 +240,84 @@ Item {
             }
         }
 
+        // What is further down the page comes into the window first.
+        function show(name) {
+            settle();
+            const flick = find("sensorsFlick");
+            const y = find(name).mapToItem(flick.contentItem, 0, 0).y;
+            flick.contentY = Math.max(0, Math.min(y - 300, flick.contentHeight - flick.height));
+        }
+
+        function test_controls_a_pin() {
+            read(0x44, "SHT31", false);
+            compare(view.bench.watching, true);
+            const said = (warm, wet) => say({ event: "reading", address: 0x44, sensor: "SHT31",
+                values: [{ name: "Temperature", value: warm, unit: "°C" }, { name: "Humidity", value: wet, unit: "%" }] });
+            verify(!shown("controlCard"));
+            said("21.3", "48");
+            verify(shown("controlCard"));
+            compare(find("controlValue").value, "Temperature");
+            // Where it is now, in half degrees, is where to start from.
+            compare(find("controlLimit").value, "21.5 °C");
+            compare(find("controlPin").value, "GPIO4 · pin 7");
+            show("controlLimit");
+            click("controlLimitMore");
+            compare(find("controlLimit").value, "22.0 °C");
+            click("controlLimitLess");
+            click("controlLimitLess");
+            compare(find("controlLimit").value, "21.0 °C");
+            click("controlPinMore");
+            compare(find("controlPin").value, "GPIO17 · pin 11");
+            choose("controlSide", 1);
+            // Another reading leaves the choices as they are.
+            said("25.0", "48");
+            compare(find("controlLimit").value, "21.0 °C");
+            told();
+            click("controlSwitch");
+            compare(told(), ["rule false 17 21 0"]);
+            say({ event: "rule", value: 0, above: false, limit: 21, back: 21.5, gpio: 17, on: false,
+                  file: "sht31_gpio17.py", program: "# rules\n" });
+            compare(find("controlSwitch").checked, true);
+            compare(find("controlSwitch").text, "GPIO17 is off");
+            compare(find("controlLimit").enabled, false);
+            compare(find("programFile").text, "sht31_gpio17.py");
+            say({ event: "rule", value: 0, above: false, limit: 21, back: 21.5, gpio: 17, on: true,
+                  file: "sht31_gpio17.py", program: "# rules\n" });
+            compare(find("controlSwitch").text, "GPIO17 is on");
+            click("controlSwitch");
+            compare(told(), ["rule"]);
+            say({ event: "rule-ended", why: "asked" });
+            compare(find("controlSwitch").checked, false);
+            compare(find("controlLimit").enabled, true);
+            // Another value has a number of its own.
+            click("controlValueMore");
+            compare(find("controlValue").value, "Humidity");
+            compare(find("controlLimit").value, "50 %");
+        }
+
+        function test_a_pin_it_cannot_control() {
+            read(0x44, "SHT31", false);
+            say({ event: "reading", address: 0x44, sensor: "SHT31", values: [{ name: "Temperature", value: "21.3", unit: "°C" }] });
+            // One value needs no choice.
+            verify(!shown("controlValue"));
+            show("controlSwitch");
+            click("controlSwitch");
+            compare(told(), ["rule true 4 21.5 0"]);
+            say({ event: "rule-ended", why: "busy" });
+            compare(find("controlSwitch").checked, false);
+            verify(find("controlCard").footer.includes("Another program"), find("controlCard").footer);
+            view.bench.i2c.pause();
+            compare(find("controlSwitch").enabled, false);
+        }
+
+        function test_no_calibration_while_a_pin_goes_with_it() {
+            read(0x68, "MPU6050", true);
+            turned([1, 0, 0, 0]);
+            compare(find("calibrateButton").enabled, true);
+            say({ event: "rule", value: 0, above: true, limit: 1, back: 0.95, gpio: 17, on: false, file: "a", program: "#\n" });
+            compare(find("calibrateButton").enabled, false);
+        }
+
         // The one side of it that is up, as it is turned.
         function test_the_board_turns_with_the_sensor() {
             read(0x68, "MPU6050", true);

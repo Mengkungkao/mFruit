@@ -34,7 +34,7 @@ FocusScope {
     Binding {
         target: view.bench
         property: "watching"
-        value: view.visible && view.windowShown && view.page === "pins"
+        value: view.visible && view.windowShown && (view.page === "pins" || view.bench.i2c.address >= 0)
     }
 
     // The desktop's light or dark and its accent.

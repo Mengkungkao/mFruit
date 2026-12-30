@@ -1,3 +1,10 @@
+mfruitos-gpio (0.4) trixie; urgency=medium
+
+  * Control a pin: one pin goes on while a sensor's value is above, or below,
+    a number, and its program does the same.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 31 Dec 2026 00:39:00 +1100
+
 mfruitos-gpio (0.3) trixie; urgency=medium
 
   * Sensors draws a graph of the last minute for each value.

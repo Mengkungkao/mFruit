@@ -21,6 +21,7 @@ generated program runs unchanged in Thonny.
   MPU6050 (acceleration and turning). Since 0.3, which the owner asked for on
   2026-12-30: a graph of the last minute for each value; Stop, Start and
   Restart; and for a gyroscope, a board in 3D that turns with it, and Calibrate.
+  Since 0.4: one pin that is on while a value is above, or below, a number.
 - **Program.** For what was just done, a Python program that does the same,
   with GPIO Zero for pins and smbus2 for I2C. Copy it, or open it in Thonny.
 
@@ -70,6 +71,8 @@ helper is an exception, as GPIO Zero, which the prompt asks for, is Python.
   Quick 3D would add a large package to every image for six faces.
 - **Calibrate** takes what the sensor says, still and flat, for zero. It
   refuses one that moves or is tilted, and writes nothing to the sensor.
+- **Control a pin** is one rule, for one pin, on or off. The helper decides with
+  each reading, so the window may be busy. Without a reading the pin is off.
 - **Thonny** is opened through `mfruitos-core`, with the program saved in
   `Documents/GPIO Programs/`.
 

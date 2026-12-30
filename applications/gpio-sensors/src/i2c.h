@@ -59,7 +59,14 @@ class I2c : public QObject
     // How that ended: done, moved, tilted, gone; or "".
     Q_PROPERTY(QString calibration READ calibration NOTIFY changed)
 
-    // What to do the same with: that of the sensor, or that of the scan.
+    // The pin that goes with a value: {value (its place), above, limit, back
+    // (where it goes off again), gpio, on}; empty without one.
+    Q_PROPERTY(QVariantMap rule READ rule NOTIFY ruleChanged)
+    // Why it ended, or could not begin: busy, pin (it was used on the page of
+    // the pins), error; or "".
+    Q_PROPERTY(QString ruleProblem READ ruleProblem NOTIFY ruleChanged)
+
+    // What to do the same with: that of the rule, the sensor, or the scan.
     Q_PROPERTY(QString file READ file NOTIFY changed)
     Q_PROPERTY(QString program READ program NOTIFY changed)
 
@@ -84,8 +91,10 @@ public:
     bool calibrates() const { return m_calibrates; }
     bool calibrating() const { return m_calibrating; }
     QString calibration() const { return m_calibration; }
-    QString file() const { return m_address >= 0 ? m_sensorFile : m_scanFile; }
-    QString program() const { return m_address >= 0 ? m_sensorProgram : m_scanProgram; }
+    QVariantMap rule() const { return m_rule; }
+    QString ruleProblem() const { return m_ruleProblem; }
+    QString file() const;
+    QString program() const;
 
     void setBus(int bus, const QString &wires);
     // What the helper says; false when it is about something else.
@@ -106,6 +115,9 @@ public:
     Q_INVOKABLE void restart();
     // It lies still and flat.
     Q_INVOKABLE void calibrate();
+    // Turns a pin on while a value is above, or below, a number.
+    Q_INVOKABLE void control(int value, bool above, double limit, int gpio);
+    Q_INVOKABLE void endControl();
 
 Q_SIGNALS:
     void changed();
@@ -114,6 +126,7 @@ Q_SIGNALS:
     void graphsChanged();
     void turnsChanged();
     void attitudeChanged();
+    void ruleChanged();
 
 private:
     void forgetSensor();
@@ -122,6 +135,7 @@ private:
     bool paused() const;
     void setValues(const QVariantList &values);
     void setGraphs(const QVariantList &graphs);
+    void setRule(const QVariantMap &rule, const QString &problem = {});
 
     Helper *m_helper;
     int m_bus = -1;
@@ -146,4 +160,6 @@ private:
     bool m_calibrates = false;
     bool m_calibrating = false;
     QString m_calibration;
+    QVariantMap m_rule;
+    QString m_ruleProblem;
 };

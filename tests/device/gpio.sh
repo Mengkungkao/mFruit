@@ -91,7 +91,7 @@ if [ $# -gt 0 ]; then
 	ssh -t -o IPQoS=none "$host" "sudo apt-get install -y$names && sync" 2>&1 | tee -a "$log"
 fi
 
-for need in mfruitos-gpio:0.3 mfruitos-hardware:0.1 python3-gpiozero:2.0 thonny:4.0; do
+for need in mfruitos-gpio:0.4 mfruitos-hardware:0.1 python3-gpiozero:2.0 thonny:4.0; do
 	package=${need%:*}
 	version=$(on_pi "dpkg-query -W -f '\${Version}' $package") || version=
 	if [ -n "$version" ] && dpkg --compare-versions "$version" ge "${need#*:}"; then
@@ -170,6 +170,10 @@ if app_log | grep -q '"calibrates": true'; then
 	check_log '"event": "calibrated"' "the sensor is calibrated"
 	ask "Do Accel X and Y and all of Gyro say about 0 now, and Accel Z about 1?" "it says zero at rest"
 fi
+wait_for_owner "Further down, under Control a pin: choose a value you can change by hand, a number a little above what it is now, and GPIO17. Turn the rule on."
+check_log '"event": "rule"' "the rule has the pin"
+ask "Does the LED go on when the value passes the number, and off when it goes back?" "the sensor controls the LED"
+wait_for_owner "Turn the rule off."
 wait_for_owner "Choose Open in Thonny, and start the program, unchanged."
 ask "Does it print the same kind of numbers?" "the sensor's program runs, unchanged"
 

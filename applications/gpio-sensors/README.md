@@ -24,6 +24,9 @@ mfruit-gpio sensors     # the sensors on I2C
 - **A gyroscope** shows as a board in 3D that turns as the sensor does, and can
   be calibrated: laid flat and still for two seconds, it learns what the sensor
   says too much. That stays while the app is open, and the program has it too.
+- **Control a pin** turns one pin on while a value is above, or below, a number:
+  an LED when it gets warm. It goes off again a little further back, so that it
+  does not flicker, and whenever the sensor is stopped or does not answer.
 - **The program** for what was just done can be copied, or opened in Thonny. It
   is saved in `Documents/GPIO Programs/`, never over another one.
 
@@ -71,6 +74,7 @@ They talk in lines of JSON, one object a line.
 | `{"do":"scan","bus":1}` | |
 | `{"do":"sensor","bus":1,"address":118}` | Read it, from the start; without an address, stop |
 | `{"do":"calibrate"}` | The sensor that is read lies still and flat now |
+| `{"do":"rule","value":0,"above":true,"limit":30,"gpio":17}` | The pin goes with the sensor's first value; without a pin, no longer |
 
 | From the helper | |
 |---|---|
@@ -87,6 +91,8 @@ They talk in lines of JSON, one object a line.
 | `{"event":"calibrated","address":104}` | |
 | `{"event":"calibration-failed","address":104,"why":"moved"}` | or `tilted`, `gone` |
 | `{"event":"sensor-failed","address":118,"why":"gone"}` | or `unknown` |
+| `{"event":"rule","value":0,"above":true,"limit":30,"back":29.5,"gpio":17,"on":false,"file":…,"program":…}` | At its begin, and when the pin goes on or off; `back` is where it goes off again |
+| `{"event":"rule-ended","why":"asked"}` | or `pin` (it was used for something else), `busy`, `error` |
 | `{"event":"look-failed","detail":…}`, `{"event":"error","detail":…,"line":…}` | For the log |
 
 To add a sensor, write a file in `helper/sensors/` with `setup(bus, address)`
@@ -111,10 +117,12 @@ loop under it. One that measures acceleration and turning says `motion=True`.
 | `qml/Main.qml`, `qml/GpioView.qml` | The window, and everything in it |
 | `qml/PinsPage.qml`, `qml/HeaderView.qml`, `qml/PinCell.qml`, `qml/PinDetail.qml` | Pins: the header, a pin in it, and the pin that is chosen |
 | `qml/SensorsPage.qml` | Sensors |
+| `qml/ControlCard.qml`, `qml/ChoiceRow.qml` | Control a pin, and a row to choose something a step at a time |
 | `qml/GraphCard.qml`, `qml/BoardView.qml` | A graph, and the board in 3D, which QtQuick.Shapes draws: so few faces need no 3D engine |
 | `qml/ProgramCard.qml`, `qml/Message.qml`, `qml/PillButton.qml` | Pieces of both |
 | `helper/helper.py` | The helper: reads lines, says lines |
 | `helper/pins.py`, `helper/look.py`, `helper/i2c.py` | Driving pins, looking at them, and I2C |
+| `helper/rule.py` | The pin that goes with a sensor |
 | `helper/motion.py` | How a gyroscope is held, and its calibration |
 | `helper/programs.py`, `helper/sensors/` | The programs, and the sensors |
 | `org.mfruitos.Gpio.desktop`, `org.mfruitos.Gpio.svg`, `mfruit-gpio.1` | The desktop file, the icon and the manual page |

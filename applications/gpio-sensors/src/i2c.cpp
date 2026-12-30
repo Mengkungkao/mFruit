@@ -101,6 +101,8 @@ void I2c::pause()
 
 void I2c::lend()
 {
+    // Its program needs the pin as well.
+    endControl();
     pauseFor(u"thonny"_s);
 }
 
@@ -147,8 +149,47 @@ void I2c::calibrate()
     Q_EMIT changed();
 }
 
+void I2c::control(int value, bool above, double limit, int gpio)
+{
+    if (!reading() || m_sensor.isEmpty())
+        return;
+    setRule({});
+    m_helper->tell({{u"do"_s, u"rule"_s}, {u"value"_s, value}, {u"above"_s, above}, {u"limit"_s, limit},
+                    {u"gpio"_s, gpio}});
+}
+
+void I2c::endControl()
+{
+    if (!m_rule.isEmpty())
+        m_helper->tell({{u"do"_s, u"rule"_s}});
+}
+
+void I2c::setRule(const QVariantMap &rule, const QString &problem)
+{
+    if (rule == m_rule && problem == m_ruleProblem)
+        return;
+    m_rule = rule;
+    m_ruleProblem = problem;
+    Q_EMIT ruleChanged();
+    // The program is the rule's, or no longer.
+    Q_EMIT changed();
+}
+
+QString I2c::file() const
+{
+    return !m_rule.isEmpty() ? m_rule.value(u"file"_s).toString() : m_address >= 0 ? m_sensorFile : m_scanFile;
+}
+
+QString I2c::program() const
+{
+    return !m_rule.isEmpty() ? m_rule.value(u"program"_s).toString()
+                             : m_address >= 0 ? m_sensorProgram : m_scanProgram;
+}
+
 void I2c::resume()
 {
+    if (!m_rule.isEmpty())
+        setRule({}, u"error"_s);
     if (m_scanning) {
         // Its answer will not come.
         m_scanning = false;
@@ -229,6 +270,15 @@ bool I2c::hear(const QJsonObject &event)
             m_calibrating = false;
             m_calibration = what == u"calibrated" ? u"done"_s : event.value(u"why").toString();
         }
+    } else if (what == u"rule") {
+        QVariantMap rule = event.toVariantMap();
+        rule.remove(u"event"_s);
+        setRule(rule);
+        return true;
+    } else if (what == u"rule-ended") {
+        const QString why = event.value(u"why").toString();
+        setRule({}, why == u"asked" ? QString() : why);
+        return true;
     } else {
         return false;
     }
@@ -262,6 +312,7 @@ void I2c::forgetSensor()
     m_calibrating = false;
     m_calibration.clear();
     m_history.clear();
+    setRule({});
     setValues({});
     setGraphs({});
     if (m_turns) {

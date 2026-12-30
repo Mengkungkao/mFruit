@@ -33,6 +33,8 @@ class Bench : public QObject
     Q_PROPERTY(int selected READ selected WRITE setSelected NOTIFY selectedChanged)
     // All about it (PinList::pin).
     Q_PROPERTY(QVariantMap pin READ pin NOTIFY pinChanged)
+    // Those that nothing has: {gpio, name, number}.
+    Q_PROPERTY(QVariantList freePins READ freePins NOTIFY freePinsChanged)
     // The pins are looked at, while someone sees them.
     Q_PROPERTY(bool watching READ watching WRITE setWatching NOTIFY watchingChanged)
     // What just went wrong, in a sentence; or "".
@@ -59,6 +61,7 @@ public:
     ~Bench() override;
 
     State state() const { return m_state; }
+    QVariantList freePins() const { return m_freePins; }
     QString problem() const { return m_problem; }
     PinList *pins() { return &m_pins; }
     I2c *i2c() { return &m_i2c; }
@@ -95,6 +98,7 @@ Q_SIGNALS:
     void pinChanged();
     void watchingChanged();
     void noticeChanged();
+    void freePinsChanged();
     void lookChanged();
     // The helper could not have this pin.
     void refused(int gpio);
@@ -107,6 +111,7 @@ private:
     void setState(State state, const QString &problem = {});
     void setNotice(const QString &notice);
     void watch();
+    void findFreePins();
     void order(int gpio, const QJsonObject &line);
     void open(const QString &file, const QString &program);
     void launch(const QString &id, const QStringList &uris, const QString &name);
@@ -133,4 +138,5 @@ private:
     QHash<int, double> m_pwmNext;
     // The pin whose program opens once it is free; -1 for none.
     int m_opening = -1;
+    QVariantList m_freePins;
 };

@@ -26,6 +26,8 @@ FocusScope {
     })
 
     Flickable {
+        objectName: "sensorsFlick"
+
         anchors.fill: parent
         contentWidth: width
         contentHeight: column.y + column.height + Theme.space.lg
@@ -195,7 +197,8 @@ FocusScope {
 
                         plain: true
                         visible: page.i2c.calibrates
-                        enabled: page.i2c.reading && !page.i2c.calibrating
+                        // It would switch the pin on and off.
+                        enabled: page.i2c.reading && !page.i2c.calibrating && page.i2c.rule.gpio === undefined
                         text: "Calibrate"
                         Accessible.description: "Lay the sensor flat and still first"
                         onClicked: page.i2c.calibrate()
@@ -257,6 +260,14 @@ FocusScope {
                         values: page.i2c.values
                     }
                 }
+            }
+
+            ControlCard {
+                objectName: "controlCard"
+
+                width: parent.width
+                visible: page.i2c.address >= 0 && page.i2c.graphs.length > 0
+                bench: page.bench
             }
 
             ProgramCard {

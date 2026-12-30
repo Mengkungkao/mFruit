@@ -447,6 +447,95 @@ private Q_SLOTS:
         QCOMPARE(i2c->history()->size(), 0);
     }
 
+    void controlsAPin()
+    {
+        ready();
+        I2c *i2c = m_bench->i2c();
+        i2c->control(0, true, 30, 17);
+        QVERIFY(m_helper->told().isEmpty());
+        i2c->read(118);
+        m_helper->say(R"({"event":"sensor","address":118,"sensor":"BME280","file":"read_bme280.py","program":"reads()\n"})");
+        m_helper->told();
+        i2c->control(0, true, 30.5, 17);
+        QCOMPARE(m_helper->told(), QStringList{u"rule true 17 30.5 0"_s});
+        QVERIFY(i2c->rule().isEmpty());
+        const QString rule = uR"({"event":"rule","value":0,"above":true,"limit":30.5,"back":30.0,"gpio":17,"on":%1,"file":"bme280_gpio17.py","program":"rules()\n"})"_s;
+        m_helper->say(rule.arg(u"false"_s));
+        QCOMPARE(i2c->rule().value(u"gpio"_s), 17);
+        QCOMPARE(i2c->rule().value(u"on"_s), false);
+        QCOMPARE(i2c->program(), u"rules()\n"_s);
+        QCOMPARE(i2c->file(), u"bme280_gpio17.py"_s);
+        m_helper->say(rule.arg(u"true"_s));
+        QCOMPARE(i2c->rule().value(u"on"_s), true);
+        // It would switch the pin while the sensor says what it should not.
+        i2c->pause();
+        QVERIFY(!i2c->rule().isEmpty());
+        i2c->goOn();
+        m_helper->told();
+        i2c->endControl();
+        QCOMPARE(m_helper->told(), QStringList{u"rule"_s});
+        m_helper->say(R"({"event":"rule-ended","why":"asked"})");
+        QVERIFY(i2c->rule().isEmpty());
+        QCOMPARE(i2c->ruleProblem(), QString());
+        QCOMPARE(i2c->program(), u"reads()\n"_s);
+        i2c->endControl();
+        QVERIFY(m_helper->told().isEmpty());
+        // Refused, and tried again.
+        i2c->control(0, true, 30, 17);
+        m_helper->say(R"({"event":"rule-ended","why":"busy"})");
+        QCOMPARE(i2c->ruleProblem(), u"busy"_s);
+        i2c->control(0, true, 30, 17);
+        QCOMPARE(i2c->ruleProblem(), QString());
+        m_helper->say(rule.arg(u"true"_s));
+        // The helper that is started again knows nothing of it.
+        i2c->resume();
+        QVERIFY(i2c->rule().isEmpty());
+        QCOMPARE(i2c->ruleProblem(), u"error"_s);
+        i2c->read(68);
+        QCOMPARE(i2c->ruleProblem(), QString());
+    }
+
+    // Its program needs the pin and the sensor.
+    void opensARulesProgram()
+    {
+        ready();
+        m_bench->i2c()->read(118);
+        m_helper->say(R"({"event":"sensor","address":118,"sensor":"BME280","file":"read_bme280.py","program":"reads()\n"})");
+        m_helper->say(R"({"event":"rule","value":0,"above":true,"limit":30,"back":29.5,"gpio":17,"on":true,"file":"bme280_gpio17.py","program":"rules()\n"})");
+        m_helper->told();
+        m_bench->openI2cProgram();
+        QCOMPARE(m_helper->told(), (QStringList{u"rule"_s, u"sensor"_s}));
+        QTRY_COMPARE(m_core.launched().size(), 1);
+        QVERIFY(m_core.launched().first().endsWith(u"/bme280_gpio17.py"_s));
+    }
+
+    void freePins()
+    {
+        ready();
+        const auto look = [this](int gpio, const QString &mode, const QString &user) {
+            m_helper->say(uR"({"event":"pins","pins":{"%1":{"level":0,"mode":"%2","function":"","user":"%3"}}})"_s
+                              .arg(QString::number(gpio), mode, user));
+        };
+        for (int gpio : {4, 17, 18})
+            look(gpio, u"input"_s, {});
+        for (int gpio : {2, 3, 14})
+            look(gpio, u"other"_s, u"kernel"_s);
+        const auto gpios = [this] {
+            QList<int> gpios;
+            for (const QVariant &pin : m_bench->freePins())
+                gpios << pin.toMap().value(u"gpio"_s).toInt();
+            return gpios;
+        };
+        QCOMPARE(gpios(), (QList<int>{4, 17, 18}));
+        QCOMPARE(m_bench->freePins().at(1).toMap().value(u"number"_s), 11);
+        QSignalSpy changed(m_bench.get(), &Bench::freePinsChanged);
+        m_helper->say(R"({"event":"pins","pins":{"17":{"level":1,"mode":"input","function":"","user":""}}})");
+        QCOMPARE(changed.size(), 0);
+        look(18, u"output"_s, u"python3"_s);
+        QCOMPARE(changed.size(), 1);
+        QCOMPARE(gpios(), (QList<int>{4, 17}));
+    }
+
     void opensASensorsProgram()
     {
         ready();

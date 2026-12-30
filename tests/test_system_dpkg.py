@@ -61,6 +61,7 @@ def test_files_and_dependencies():
     for path in ("/usr/libexec/mfruitos-system",
                  "/usr/share/dbus-1/interfaces/org.mfruitos.System1.Settings.xml",
                  "/usr/share/dbus-1/interfaces/org.mfruitos.System1.Power.xml",
+                 "/usr/share/dbus-1/interfaces/org.mfruitos.System1.Storage.xml",
                  "/usr/share/dbus-1/system-services/org.mfruitos.System1.service",
                  "/usr/share/dbus-1/system.d/org.mfruitos.System1.conf",
                  "/usr/lib/systemd/system/mfruitos-system.service",

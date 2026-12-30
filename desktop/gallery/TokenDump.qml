@@ -50,9 +50,16 @@ QtObject {
                 naturalDamping: p.naturalDamping, overshoot: p.overshoot
             };
         return {
-            colors: { light: colours(Theme.lightColors), dark: colours(Theme.darkColors) },
+            colors: {
+                light: colours(Theme.lightColors), dark: colours(Theme.darkColors),
+                lightContrast: colours(Theme.lightContrastColors), darkContrast: colours(Theme.darkContrastColors)
+            },
+            inUse: colours(Theme.color),
             accent: Theme.accent,
-            accents: { light: accents(Theme.lightAccents), dark: accents(Theme.darkAccents) },
+            accents: {
+                light: accents(Theme.lightAccents), dark: accents(Theme.darkAccents),
+                lightContrast: accents(Theme.lightContrastAccents), darkContrast: accents(Theme.darkContrastAccents)
+            },
             fontFamily: Theme.fontFamily,
             displayFontFamily: Theme.displayFontFamily,
             type: type,
@@ -65,6 +72,8 @@ QtObject {
             },
             materials: {
                 light: materials(Theme.lightMaterials), dark: materials(Theme.darkMaterials),
+                lightContrast: materials(Theme.lightContrastMaterials),
+                darkContrast: materials(Theme.darkContrastMaterials),
                 blurRadius: Theme.material.blurRadius, saturation: Theme.material.saturation
             },
             motion: {

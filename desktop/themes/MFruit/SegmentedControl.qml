@@ -53,6 +53,8 @@ Item {
         anchors.fill: parent
         radius: Theme.radius.control
         color: Theme.color.tertiaryFill
+        border.width: Theme.highContrast ? 1 : 0
+        border.color: Theme.color.separator
     }
 
     // Lines between segments, except either side of the thumb.
@@ -108,6 +110,7 @@ Item {
                 Accessible.role: Accessible.PageTab
                 Accessible.name: modelData
                 Accessible.selected: index === control.currentIndex
+                Accessible.onPressAction: control.select(index)
 
                 Label {
                     anchors.centerIn: parent

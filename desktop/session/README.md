@@ -115,13 +115,15 @@ with `busctl`:
 | Alt+Tab, Alt+Shift+Tab | The shell's app switcher (`NextWindow`, `PreviousWindow`), in place of labwc's own: let go of Alt to switch |
 | Super+Tab | The app switcher with no Alt to hold (`ToggleSwitcher`): it stays until a window is chosen |
 | Super+S | Control Centre (`ToggleControlCentre`) |
+| Super+P | How several screens work together, in Control Centre (`ToggleScreens`) |
 | Super+N | Notification Centre (`ToggleNotifications`) |
 | Super+D | Moves every window out of the way to show the home screen, and back |
 | Ctrl+Shift+Escape | Processing, to see what is busy and end an app that hangs. `mfruitos-core` starts it (`org.mfruitos.Core1.Apps`), so it works without the shell |
+| Super with + or -, or with the mouse wheel | Everything on the screen larger or smaller, following the pointer; Super+0 turns that off and on again. labwc does it itself (`<magnifier>`) |
 | Super+Escape | labwc's menu with Log Out, which works without the shell |
 
 While the shell is not running (for the second it takes to come back),
-Alt+Tab, Super+Tab, Super+S and Super+N do nothing.
+Alt+Tab, Super+Tab, Super+S, Super+P and Super+N do nothing.
 
 ## Your own settings
 

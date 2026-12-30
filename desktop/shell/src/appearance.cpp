@@ -1,15 +1,9 @@
 #include "appearance.h"
+#include "labwcfile.h"
 #include "logging.h"
 #include "sessioncontrol.h"
 
-#include <QDir>
-#include <QFile>
-#include <QFileInfo>
 #include <QRegularExpression>
-#include <QSaveFile>
-#include <QStandardPaths>
-#include <QXmlStreamReader>
-#include <QXmlStreamWriter>
 
 #include <csignal>
 
@@ -18,11 +12,16 @@ using namespace Qt::StringLiterals;
 namespace {
 
 const QString plainTheme = u"mFruit"_s;
+// labwc's magnifier: this many pixels around the pointer, or all of it.
+const QString lensSize = u"480"_s;
+const QString wholeScreen = u"-1"_s;
+const char pointerVariable[] = "XCURSOR_SIZE";
+constexpr int plainPointer = 24;
 
 // One of mfruitos-desktop-theme's.
 bool ours(const QString &theme)
 {
-    static const QRegularExpression name(u"^mFruit(-[A-Z][a-z]+)?(-Dark)?$"_s);
+    static const QRegularExpression name(u"^mFruit(-[A-Z][a-z]+)?(-Contrast)?(-Dark)?$"_s);
     return name.match(theme).hasMatch();
 }
 
@@ -36,16 +35,20 @@ Appearance::Appearance(QObject *parent)
         return;
     }
     connect(&m_look, &DesktopLook::changed, this, &Appearance::read);
+    connect(&m_access, &AccessChoices::changed, this, &Appearance::apply);
     read();
     // What was chosen while the shell did not run.
-    applyThemes();
+    apply();
+    m_started = true;
 }
 
-QString Appearance::themeName(const QString &accent, bool dark)
+QString Appearance::themeName(const QString &accent, bool dark, bool contrast)
 {
     QString name = plainTheme;
     if (!accent.isEmpty() && accent != u"orange"_s)
         name += u'-' + accent.at(0).toUpper() + accent.mid(1);
+    if (contrast)
+        name += u"-Contrast"_s;
     return dark ? name + u"-Dark"_s : name;
 }
 
@@ -82,7 +85,7 @@ void Appearance::read()
         Q_EMIT wallpaperChanged();
     }
     if (darkChange || accentChange)
-        applyThemes();
+        apply();
 }
 
 void Appearance::setDark(bool dark)
@@ -95,221 +98,96 @@ void Appearance::setDark(bool dark)
         m_dark = dark;
         qCDebug(lcControl) << "appearance:" << (dark ? "dark" : "light");
         Q_EMIT darkChanged();
-        applyThemes();
+        apply();
     }
 }
 
-void Appearance::applyThemes()
+void Appearance::apply()
 {
-    const QString theme = themeName(m_accent, m_dark);
+    const QString theme = themeName(m_accent, m_dark, m_access.highContrast());
     if (m_look.available()) {
         const QString current = m_look.gtkTheme();
         if (const QString next = gtkThemeFor(current, theme); next != current)
             m_look.setGtkTheme(next);
     }
-    writeLabwcTheme(theme);
+    const bool config = writeLabwcConfig(theme);
+    const bool pointer = writePointerSize();
+    // labwc reads both again.
+    if (config || pointer)
+        SessionControl::signalCompositor(SIGHUP);
 }
 
 QString Appearance::labwcConfigPath()
 {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + u"/labwc/rc.xml"_s;
+    return LabwcFile::path(u"rc.xml"_s);
 }
 
 std::optional<QByteArray> Appearance::withLabwcTheme(const QByteArray &rcxml, const QString &theme)
 {
-    if (rcxml.isNull()) {
-        return u"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-               "<!-- Written by the mFruit OS shell for Dark Mode and the accent colour. Settings added here\n"
-               "     win over the mFruit OS ones in /etc/xdg/labwc/rc.xml. -->\n"
-               "<labwc_config>\n"
-               "  <theme>\n"
-               "    <name>%1</name>\n"
-               "  </theme>\n"
-               "</labwc_config>\n"_s.arg(theme)
-            .toUtf8();
-    }
-
-    // First the theme the file names now, and whether it reads at all.
-    QString named;
-    bool hasTheme = false;
-    {
-        QXmlStreamReader reader(rcxml);
-        int depth = 0;
-        bool inTheme = false;
-        bool inName = false;
-        while (!reader.atEnd()) {
-            reader.readNext();
-            if (reader.isStartElement()) {
-                ++depth;
-                if (depth == 2 && reader.name() == u"theme"_s && !hasTheme) {
-                    hasTheme = inTheme = true;
-                    if (reader.attributes().hasAttribute(u"name"_s))
-                        named = reader.attributes().value(u"name"_s).toString().trimmed();
-                } else if (depth == 3 && inTheme && reader.name() == u"name"_s) {
-                    inName = true;
-                    named.clear();
-                }
-            } else if (reader.isEndElement()) {
-                if (depth == 3)
-                    inName = false;
-                if (depth == 2)
-                    inTheme = false;
-                --depth;
-            } else if (reader.isCharacters() && inName) {
-                named += reader.text().toString().trimmed();
-            }
-        }
-        if (reader.hasError())
-            return std::nullopt;
-    }
-    if (!named.isEmpty() && !ours(named))
+    const std::optional<QString> named = LabwcFile::value(rcxml, u"theme"_s, u"name"_s);
+    if (!named || (!named->isEmpty() && !ours(*named)))
         return std::nullopt;
-    if (named == theme)
-        return rcxml;
+    return LabwcFile::withValue(rcxml, u"theme"_s, u"name"_s, theme);
+}
 
-    // Then a copy with the name set, token by token, so comments and the
-    // rest stay.
-    QByteArray out;
-    QXmlStreamReader reader(rcxml);
-    QXmlStreamWriter writer(&out);
-    int depth = 0;
-    bool inTheme = false;
-    bool themeHasName = false;
-    bool skipping = false;
-    bool themeDone = false;
-    while (!reader.atEnd()) {
-        reader.readNext();
-        switch (reader.tokenType()) {
-        case QXmlStreamReader::StartDocument:
-            writer.writeStartDocument(reader.documentVersion().toString().isEmpty()
-                                          ? u"1.0"_s
-                                          : reader.documentVersion().toString());
-            // The reader drops the line breaks outside the root: put them
-            // back after each thing there.
-            writer.writeCharacters(u"\n"_s);
-            break;
-        case QXmlStreamReader::StartElement: {
-            ++depth;
-            if (skipping)
-                break;
-            writer.writeStartElement(reader.qualifiedName().toString());
-            QXmlStreamAttributes attributes = reader.attributes();
-            const bool theTheme = depth == 2 && reader.name() == u"theme"_s && !themeDone;
-            for (const QXmlStreamAttribute &a : std::as_const(attributes)) {
-                if (theTheme && a.name() == u"name"_s)
-                    writer.writeAttribute(a.qualifiedName().toString(), theme);
-                else
-                    writer.writeAttribute(a.qualifiedName().toString(), a.value().toString());
-            }
-            if (depth == 1 && !hasTheme) {
-                writer.writeCharacters(u"\n  "_s);
-                writer.writeStartElement(u"theme"_s);
-                writer.writeCharacters(u"\n    "_s);
-                writer.writeTextElement(u"name"_s, theme);
-                writer.writeCharacters(u"\n  "_s);
-                writer.writeEndElement();
-                themeDone = true;
-            } else if (theTheme) {
-                inTheme = true;
-                themeHasName = attributes.hasAttribute(u"name"_s);
-            } else if (depth == 3 && inTheme && reader.name() == u"name"_s) {
-                writer.writeCharacters(theme);
-                themeHasName = true;
-                skipping = true;
-            }
-            break;
-        }
-        case QXmlStreamReader::EndElement:
-            if (skipping && depth == 3) {
-                skipping = false;
-                writer.writeEndElement();
-            } else if (!skipping) {
-                if (depth == 2 && inTheme) {
-                    if (!themeHasName) {
-                        writer.writeStartElement(u"name"_s);
-                        writer.writeCharacters(theme);
-                        writer.writeEndElement();
-                    }
-                    inTheme = false;
-                    themeDone = true;
-                }
-                writer.writeEndElement();
-            }
-            --depth;
-            break;
-        case QXmlStreamReader::Characters:
-            if (!skipping) {
-                if (reader.isCDATA())
-                    writer.writeCDATA(reader.text().toString());
-                else
-                    writer.writeCharacters(reader.text().toString());
-            }
-            break;
-        case QXmlStreamReader::Comment:
-            if (!skipping)
-                writer.writeComment(reader.text().toString());
-            if (depth == 0)
-                writer.writeCharacters(u"\n"_s);
-            break;
-        case QXmlStreamReader::ProcessingInstruction:
-            writer.writeProcessingInstruction(reader.processingInstructionTarget().toString(),
-                                              reader.processingInstructionData().toString());
-            if (depth == 0)
-                writer.writeCharacters(u"\n"_s);
-            break;
-        case QXmlStreamReader::DTD:
-            writer.writeDTD(reader.text().toString());
-            writer.writeCharacters(u"\n"_s);
-            break;
-        case QXmlStreamReader::EntityReference:
-            writer.writeEntityReference(reader.name().toString());
-            break;
-        case QXmlStreamReader::EndDocument:
-            writer.writeEndDocument();
-            break;
-        default:
-            break;
-        }
+QByteArray Appearance::withZoomLens(const QByteArray &rcxml, bool lens)
+{
+    // labwc zooms the whole screen when one of them is -1, as the session's
+    // own file says.
+    const QString size = lens ? lensSize : wholeScreen;
+    QByteArray out = rcxml;
+    for (const QString &key : {u"width"_s, u"height"_s}) {
+        const std::optional<QString> now = LabwcFile::value(out, u"magnifier"_s, key);
+        // Not XML, or a size of the person's own.
+        if (!now || (!now->isEmpty() && *now != lensSize && *now != wholeScreen))
+            return rcxml;
+        if (now->isEmpty() && !lens)
+            continue;
+        out = LabwcFile::withValue(out, u"magnifier"_s, key, size).value_or(out);
     }
-    if (!out.endsWith('\n'))
-        out.append('\n');
     return out;
 }
 
-void Appearance::writeLabwcTheme(const QString &theme)
+bool Appearance::writeLabwcConfig(const QString &theme)
 {
     const QString path = labwcConfigPath();
-    QByteArray current;
-    QFile file(path);
-    if (file.exists()) {
-        if (!file.open(QIODevice::ReadOnly)) {
-            qCWarning(lcControl) << "cannot read" << path << "-" << file.errorString();
-            return;
-        }
-        current = file.readAll();
-        file.close();
-    }
-    // An empty file is as good as none.
-    if (current.trimmed().isEmpty())
-        current = QByteArray();
+    const std::optional<QByteArray> current = LabwcFile::read(path);
+    if (!current)
+        return false;
+    QByteArray next = *current;
     // With no file, labwc has the session's own (/etc/xdg/labwc/rc.xml), which
     // names the plain theme.
-    if (current.isNull() && theme == plainTheme)
-        return;
-    const std::optional<QByteArray> next = withLabwcTheme(current, theme);
-    if (!next) {
-        qCDebug(lcControl) << "appearance: leaving" << path << "as it is: it names another theme or is not XML";
-        return;
+    if (!next.isNull() || theme != plainTheme) {
+        if (const std::optional<QByteArray> themed = withLabwcTheme(next, theme))
+            next = *themed;
+        else
+            qCDebug(lcControl) << "appearance: leaving the theme in" << path
+                               << "as it is: it names another theme or is not XML";
     }
-    if (*next == current)
-        return;
-    QDir().mkpath(QFileInfo(path).absolutePath());
-    QSaveFile out(path);
-    if (!out.open(QIODevice::WriteOnly) || out.write(*next) != next->size() || !out.commit()) {
-        qCWarning(lcControl) << "cannot write" << path << "-" << out.errorString();
-        return;
-    }
+    next = withZoomLens(next, m_access.zoomLens());
+    if (next == *current || !LabwcFile::write(path, next))
+        return false;
     qCDebug(lcControl) << "appearance: labwc theme" << theme << "in" << path;
-    // labwc reads its settings again.
-    SessionControl::signalCompositor(SIGHUP);
+    return true;
+}
+
+bool Appearance::writePointerSize()
+{
+    const QByteArray size = QByteArray::number(m_access.pointerSize());
+    const QString path = LabwcFile::path(u"environment"_s);
+    const std::optional<QByteArray> current = LabwcFile::read(path);
+    if (!current)
+        return false;
+    const QString now = LabwcFile::variable(*current, pointerVariable);
+    // With no line, the session's own says 24. When the shell starts, a line
+    // the person wrote stays as long as nothing was chosen in Settings.
+    if (m_access.pointerSize() == plainPointer && (now.isEmpty() || !m_started))
+        return false;
+    // For the apps the shell starts.
+    qputenv(pointerVariable, size);
+    if (now == QString::fromLatin1(size)
+        || !LabwcFile::write(path, LabwcFile::withVariable(*current, pointerVariable, size)))
+        return false;
+    qCDebug(lcControl).noquote() << "appearance: pointer size" << size << "in" << path;
+    return true;
 }

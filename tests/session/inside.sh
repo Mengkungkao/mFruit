@@ -56,7 +56,8 @@ dpkg-query -W -f '${Package} ${Version}\n' labwc cage greetd qml-qt6 \
 
 cd /src
 MFRUITOS_SESSION_TEST=1 MFRUITOS_TEST_OUT=/out python3 -m pytest -q -rs -p no:cacheprovider \
-	tests/test_session_dpkg.py tests/test_greeter.py tests/test_hardware_dpkg.py \
+	tests/test_session_dpkg.py tests/test_two_screens_dpkg.py tests/test_greeter.py \
+	tests/test_hardware_dpkg.py \
 	tests/test_system_dpkg.py
 # The helper of GPIO & Sensors as installed, with Raspberry Pi's GPIO Zero 2 and
 # lgpio: the build container has Debian's GPIO Zero 1.6.

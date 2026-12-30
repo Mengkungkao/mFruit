@@ -28,7 +28,13 @@ def cmake_list(pattern):
 def test_every_qml_file_is_installed_and_linted():
     files = sorted(p.name for p in SHELL.glob("*.qml"))
     scripts = sorted(p.name for p in SHELL.glob("*.js"))
-    assert sorted(cmake_list(r"set\(shell_qml ([^)]*)\)")) == sorted(files + scripts)
+    # ScreensPicture.qml is Settings' too: here it is a link to it.
+    shared = [p.name for p in SHELL.glob("*.qml") if p.is_symlink()]
+    assert shared == ["ScreensPicture.qml"]
+    assert (SHELL / shared[0]).resolve() == REPO / "desktop" / "common" / "qml" / shared[0]
+    installed = re.search(r"set\(shell_qml ([^)]*)\)", re.sub(r"#.*", "", CMAKE)).group(1).split()
+    assert sorted(installed) == sorted(
+        [f for f in files if f not in shared] + scripts + [f'"${{common_dir}}/qml/{f}"' for f in shared])
     # Strict lint for all but ShellWindow.qml, which has its own test.
     linted = cmake_list(r"foreach\(file ([^)]*)\)")
     assert sorted(linted + ["ShellWindow.qml"]) == files
@@ -175,7 +181,7 @@ def test_keys_call_the_shells_service():
     binds = {k.get("key"): k for k in rc.find("keyboard").findall("keybind")}
     service = (SHELL / "src" / "shellservice.cpp").read_text() + (SHELL / "src" / "shellservice.h").read_text()
     methods = {}
-    for key in ("Super_L", "Super_R", "A-Tab", "A-S-Tab", "W-Tab", "W-s", "W-n"):
+    for key in ("Super_L", "Super_R", "A-Tab", "A-S-Tab", "W-Tab", "W-s", "W-p", "W-n"):
         bind = binds[key]
         # Super on its own on release, and so not when Super was half of a
         # shortcut; the others on press.
@@ -191,7 +197,7 @@ def test_keys_call_the_shells_service():
         methods[key] = method
     assert methods == {"Super_L": "ToggleSearch", "Super_R": "ToggleSearch", "A-Tab": "NextWindow",
                        "A-S-Tab": "PreviousWindow", "W-Tab": "ToggleSwitcher", "W-s": "ToggleControlCentre",
-                       "W-n": "ToggleNotifications"}
+                       "W-p": "ToggleScreens", "W-n": "ToggleNotifications"}
     assert [a.get("name") for a in binds["W-d"].findall("action")] == ["ToggleShowDesktop"]
 
 
@@ -368,10 +374,10 @@ def test_apps_start_in_scopes_of_their_own():
 def test_package_builds_the_shell_with_cmake():
     control = (PACKAGE / "debian" / "control").read_text()
     assert "Architecture: any" in control and "${shlibs:Depends}" in control
-    # The accents are mfruitos-theme 0.12's, and an older desktop theme would
+    # More contrast is mfruitos-theme 0.15's, and an older desktop theme would
     # leave GTK apps without the theme that the shell names.
-    assert re.search(r"mfruitos-theme \(>= 0\.12\)", control)
-    assert re.search(r"^Breaks:.*?mfruitos-desktop-theme \(<< 0\.5\)", control, re.M | re.S)
+    assert re.search(r"mfruitos-theme \(>= 0\.15\)", control)
+    assert re.search(r"^Breaks:.*?mfruitos-desktop-theme \(<< 0\.6\)", control, re.M | re.S)
     for build in ("cmake", "gsettings-desktop-schemas", "libasound2-dev", "libglib2.0-dev", "libpulse-dev",
                   "libudev-dev", "qt6-base-dev", "qt6-declarative-dev", "qt6-wayland-dev", "qt6-wayland-dev-tools",
                   "qml6-module-org-kde-layershell", "qml6-module-qttest"):

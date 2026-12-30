@@ -38,7 +38,7 @@ StackPage {
             field.forceActiveFocus();
     }
 
-    // The row of a page, or null.
+    // The row of a page, or of the one it is inside; or null.
     function rowOf(pageId: string): Item {
         const find = parent => {
             for (const child of parent.children) {
@@ -48,7 +48,7 @@ StackPage {
             }
             return null;
         };
-        return pageId === "" ? null : find(content);
+        return pageId === "" ? null : find(content) ?? rowOf(catalog.page(pageId).parent ?? "");
     }
 
     function focusSearch() {
@@ -219,7 +219,7 @@ StackPage {
                             text: modelData.title
                             glyph: modelData.glyph
                             glyphColor: Theme.color[modelData.tint]
-                            current: page.navigator.currentPage === modelData.id
+                            current: page.navigator.currentRoot === modelData.id
 
                             Keys.onDownPressed: page.move(sidebarRow, true)
                             Keys.onUpPressed: page.move(sidebarRow, false)

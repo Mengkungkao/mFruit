@@ -1,3 +1,11 @@
+mfruitos-system (0.10) trixie; urgency=medium
+
+  * The packages apt has downloaded and installed already can be cleared:
+    org.mfruitos.System1.Storage.ClearPackages, for the Storage page of
+    Settings. It asks for an administrator's password, at the screen too.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 02:30:00 +1100
+
 mfruitos-system (0.9) trixie; urgency=medium
 
   * A port that is forced on in cmdline.txt is so only until a screen has

@@ -2,7 +2,8 @@
 // last on top. The view follows its signals, sliding a page in from the
 // right when one is opened and out when one is left; the command line and
 // search open pages through it too. With single, for a list with the page
-// beside it, a page that is opened takes the place of the one there.
+// beside it, a page that is opened takes the place of the one there; one that
+// is inside it (General's Storage) goes over it.
 #pragma once
 
 #include "catalog.h"
@@ -23,9 +24,12 @@ class Navigator : public QObject
     // The page on top and the setting asked for on it; empty on the list.
     Q_PROPERTY(QString currentPage READ currentPage NOTIFY changed)
     Q_PROPERTY(QString currentItem READ currentItem NOTIFY changed)
+    // The page of the list that the one on top is, or is inside.
+    Q_PROPERTY(QString currentRoot READ currentRoot NOTIFY changed)
     // The pages open, from the bottom: "raspberry-pi/i2c" for a setting.
     Q_PROPERTY(QStringList path READ path NOTIFY changed)
-    // One page at a time, and no way back from it but to choose another.
+    // One page of the list at a time, and no way back from it but to choose
+    // another.
     Q_PROPERTY(bool single READ isSingle WRITE setSingle NOTIFY singleChanged)
 
 public:
@@ -36,6 +40,7 @@ public:
     int depth() const { return static_cast<int>(m_stack.size()) + 1; }
     QString currentPage() const { return m_stack.isEmpty() ? QString() : m_stack.last().page; }
     QString currentItem() const { return m_stack.isEmpty() ? QString() : m_stack.last().item; }
+    QString currentRoot() const;
     QStringList path() const;
     bool isSingle() const { return m_single; }
     void setSingle(bool single);
@@ -47,7 +52,8 @@ public:
     Q_INVOKABLE bool open(const QString &page, const QString &item = QString());
     // "page" or "page/item", as on the command line: from the list.
     Q_INVOKABLE bool openPath(const QString &path);
-    // Leaves the page on top; false on the list, and with single.
+    // Leaves the page on top; false on the list. With single, only a page
+    // that is inside another can be left, for that one.
     Q_INVOKABLE bool back();
     // Back to the list.
     Q_INVOKABLE void home();
@@ -72,6 +78,7 @@ private:
         QString item;
     };
 
+    void leave(int count);
     void report() const;
 
     QPointer<Catalog> m_catalog;

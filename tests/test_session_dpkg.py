@@ -47,6 +47,7 @@ REPO = Path(__file__).resolve().parent.parent
 OUT = Path(os.environ.get("MFRUITOS_TEST_OUT", "/tmp/session-test")) / "session"
 WINDOW_PROBE = REPO / "tests" / "qml" / "window-probe.qml"
 THONNY_PROBE = REPO / "tests" / "session" / "thonny_probe.py"
+THONNY_MENU_PROBE = REPO / "tests" / "session" / "thonny_menu_probe.py"
 ICON_PROBE = REPO / "tests" / "qml" / "icon-probe.qml"
 TEXT_FIELD = REPO / "tests" / "gtk" / "text-field.py"
 PACKAGES = ["mfruitos-greeter", "mfruitos-session", "mfruitos-shell", "mfruitos-desktop-theme", "mfruitos-theme",
@@ -125,6 +126,16 @@ pytestmark = [
                        reason="makes a user: needs root"),
 ]
 
+# labwc's own way to pull a screen's cable out, and to push one in, on keys, in
+# the person's own settings.
+CABLE = """<?xml version="1.0"?>
+<labwc_config>
+  <keyboard>
+    <keybind key="W-F11"><action name="VirtualOutputRemove" output_name="{screen}"/></keybind>
+    <keybind key="W-F12"><action name="VirtualOutputAdd" output_name="{screen}"/></keybind>
+  </keyboard>
+</labwc_config>
+"""
 HEADLESS = {
     "WLR_BACKENDS": "headless",
     "WLR_RENDERER": "pixman",
@@ -286,7 +297,7 @@ def test_labwc_knows_every_theme_key():
         pytest.skip("labwc-theme(5) is not installed")
     text = gzip.decompress(manual.read_bytes()).decode().replace("\\-", "-").replace("\\&", "")
     themes = [path.name for path in Path("/usr/share/themes").glob("mFruit*")]
-    assert len(themes) == 18 and {"mFruit", "mFruit-Dark", "mFruit-Blue", "mFruit-Blue-Dark"} <= set(themes), themes
+    assert len(themes) == 36 and {"mFruit", "mFruit-Dark", "mFruit-Blue-Dark", "mFruit-Contrast"} <= set(themes), themes
     for theme in themes:
         for line in Path(f"/usr/share/themes/{theme}/labwc/themerc").read_text().splitlines():
             if line.strip() and not line.startswith("#"):
@@ -506,21 +517,33 @@ def shell_pid(entry):
     return int(found[0])
 
 
+def write_as(entry, name, text):
+    """A file of the person's own, by its name in their home folder."""
+    home = Path(entry.pw_dir)
+    path = home / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    for part in (path, *path.relative_to(home).parents):
+        os.chown(home / part, entry.pw_uid, entry.pw_gid)
+    return path
+
+
+def add_probe_apps(entry):
+    """The session probe pinned in the dock, and Marker Pen, which is on the
+    home screen."""
+    write_as(entry, ".local/share/applications/mfruit-session-probe.desktop", PROBE_DESKTOP)
+    write_as(entry, ".local/share/applications/mfruit-marker.desktop", MARKER_DESKTOP)
+    write_as(entry, f".local/share/applications/{TERMINAL_APP}", TERMINAL_DESKTOP)
+    # An app that is not installed is left out.
+    write_as(entry, ".config/mfruitos/shell.conf",
+             "[Dock]\npinned=mfruit-session-probe.desktop, not-installed.desktop\n")
+
+
 @pytest.fixture(scope="module")
 def shell(session, status):
     """mfruit-shell, with the session probe pinned in the dock."""
     entry, runtime, display = session
-    home = Path(entry.pw_dir)
-    for path, text in ((home / ".local/share/applications/mfruit-session-probe.desktop", PROBE_DESKTOP),
-                       (home / ".local/share/applications/mfruit-marker.desktop", MARKER_DESKTOP),
-                       (home / ".local/share/applications" / TERMINAL_APP, TERMINAL_DESKTOP),
-                       # An app that is not installed is left out.
-                       (home / ".config/mfruitos/shell.conf",
-                        "[Dock]\npinned=mfruit-session-probe.desktop, not-installed.desktop\n")):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
-        for part in (path, *path.relative_to(home).parents):
-            os.chown(home / part, entry.pw_uid, entry.pw_gid)
+    add_probe_apps(entry)
     log_path = OUT / "shell.log"
     process, log = start_shell(entry, runtime, display, status, log_path)
     try:
@@ -711,8 +734,9 @@ def app(session, shell):
 
 
 def app_sizes(log):
-    """The screen's size, and the sizes labwc gave the app's window."""
-    [screen] = {(int(w), int(h)) for w, h in re.findall(r"wl_output[@#]\d+\.mode\(\d+, (\d+), (\d+), \d+\)", log)}
+    """The screen's size, and the sizes labwc gave the app's window. A screen
+    that was pulled out can come back in another size: the last one counts."""
+    screen = [(int(w), int(h)) for w, h in re.findall(r"wl_output[@#]\d+\.mode\(\d+, (\d+), (\d+), \d+\)", log)][-1]
     sizes = [(int(w), int(h)) for w, h in re.findall(r"xdg_toplevel[@#]\d+\.configure\((\d+), (\d+),", log)]
     return screen, [size for size in sizes if size != (0, 0)]
 
@@ -1019,6 +1043,30 @@ def press(session, *argv):
     entry, runtime, display = session
     done = as_person(entry, runtime, display, "wtype", *argv)
     assert done.returncode == 0, done.stderr
+
+
+@contextlib.contextmanager
+def cable(session, screen):
+    """Super+F11 pulls out this screen's cable and Super+F12 pushes one in,
+    beside what the person's own rc.xml says."""
+    entry = session[0]
+    rc = Path(entry.pw_dir) / ".config" / "labwc" / "rc.xml"
+    own = rc.read_text() if rc.exists() else None
+
+    def read_again():
+        run("pkill", "-HUP", "-u", entry.pw_name, "-x", "labwc")
+        time.sleep(1)
+
+    write_as(entry, ".config/labwc/rc.xml", CABLE.format(screen=screen))
+    read_again()
+    try:
+        yield
+    finally:
+        if own is None:
+            rc.unlink()
+        else:
+            write_as(entry, ".config/labwc/rc.xml", own)
+        read_again()
 
 
 def press_return_in_gtk(session):
@@ -1803,6 +1851,41 @@ def test_an_x11_app_that_names_no_type_opens_maximised_and_its_dialog_does_not(s
     assert dialog == (300, 200), sizes.stdout
 
 
+def test_thonnys_open_menu_goes_with_its_window(session, shell):
+    """A menu of Thonny's is a window that labwc does not look after, and
+    stayed in front of everything when Thonny was minimised. mfruitos-desktop's
+    plug-in for Thonny closes it."""
+    entry, runtime, display = session
+    x11 = x_display(entry, labwc_pid(entry))
+    plugin = "/usr/lib/python3/dist-packages/thonnycontrib/mfruit_menus.py"
+    assert Path(plugin).is_file()
+    log_path = OUT / "thonny-menu.log"
+    log = open(log_path, "w")
+    process = as_user(entry, runtime, ["python3", str(THONNY_MENU_PROBE), plugin], {"DISPLAY": x11}, log)
+    said = lambda: log_path.read_text(errors="replace").splitlines()  # noqa: E731
+    try:
+        assert wait_for(lambda: any(line.startswith("click") for line in said()), 20), said()
+        x, y = next(tuple(map(int, line.split()[1:])) for line in said() if line.startswith("click"))
+        click_at(session, x, y)
+        assert wait_for(lambda: said()[-1] == "open", 5), said()
+        time.sleep(1)
+        assert said()[-1] == "open", said()
+        grim(runtime, display, OUT / "thonny-menu-open.png")
+        # Up over the bar and out to the title bar, as to its button.
+        pointer(session, "move", "0", "-30")
+        time.sleep(0.5)
+        done = as_person(entry, runtime, display, "wlrctl", "toplevel", "minimize", "app_id:Thonny")
+        assert done.returncode == 0, done.stderr
+        assert wait_for(lambda: said()[-1].startswith("closed"), 5), said()
+        # With its window, not a moment later: a person sees 100 ms.
+        assert int(said()[-1].split()[1]) < 50, said()
+        time.sleep(0.5)
+        grim(runtime, display, OUT / "thonny-menu-minimised.png")
+    finally:
+        stop(process)
+        log.close()
+
+
 def core_running(session):
     return core(session, "get-property", "org.mfruitos.Core1.Apps", "Running")
 
@@ -1932,7 +2015,7 @@ def test_settings_searches_and_opens_pages_beside_the_list(session, shell):
         # Its window, with the keyboard: the dock knows it by its app ID.
         assert wait_for(lambda: re.search(r"dock: .*org\.mfruitos\.Settings\.desktop \[running 1 window\(s\) active",
                                           since(shell_log, mark)), 30), since(shell_log, mark)[-4000:] + text()
-        wait_for_line("mfruit.settings: showing appearance")
+        wait_for_line("mfruit.settings: showing general")
         time.sleep(1)
         width, height, rows = grim(runtime, display, OUT / "settings-list.png")
         reserved = zones(shell_log)
@@ -1942,7 +2025,7 @@ def test_settings_searches_and_opens_pages_beside_the_list(session, shell):
         time.sleep(0.5)
         _, _, rows = grim(runtime, display, OUT / "settings-search.png")
         # One result, with the Raspberry Pi page's small red icon, on the
-        # left; the page beside it is still Appearance, whose heading is not
+        # left; the page beside it is still General, whose heading is not
         # red. The window is 960 wide, its sidebar 280.
         left, page = width // 2 - 480, width // 2 - 480 + 281
         heading = (page, width, bar, height // 3)
@@ -1960,7 +2043,7 @@ def test_settings_searches_and_opens_pages_beside_the_list(session, shell):
         time.sleep(0.3)
         press(session, "-M", "ctrl", "-k", "f", "-m", "ctrl")
         press(session, "-k", "Escape")
-        for _ in range(3):
+        for _ in range(7):
             press(session, "-k", "Down")
             time.sleep(0.3)
         press(session, "-k", "Return")
@@ -2064,14 +2147,14 @@ def test_settings_has_one_window_at_its_own_size(session, shell, app):
         time.sleep(1.5)
         grim(runtime, display, OUT / "settings-window-from-home.png")
         assert text().count("showing about") == 1, text()[-4000:]
-        # It has the keyboard: Escape goes to the page's row, and Up from
-        # there to the page before it.
+        # It has the keyboard: Escape goes to the row of the page it is
+        # inside, General, and Down from there to the page after it.
         press(session, "-k", "Escape")
         time.sleep(0.3)
-        press(session, "-k", "Up")
+        press(session, "-k", "Down")
         time.sleep(0.3)
         press(session, "-k", "Return")
-        wait_for_line("mfruit.settings: showing software-update")
+        wait_for_line("mfruit.settings: showing accessibility")
 
         # A screen too small for it, and back.
         mark = len(shell_log.read_text(errors="replace"))
@@ -2559,7 +2642,7 @@ def system_service(status):
     # Nothing waits for a restart from an earlier test.
     waiting = Path("/run/mfruitos-system/restart-needed")
     waiting.unlink(missing_ok=True)
-    actions = ("set-hostname", "set-timezone", "set-time", "raspberry-pi", "power")
+    actions = ("set-hostname", "set-timezone", "set-time", "raspberry-pi", "power", "clear-packages")
     (folder / "polkit.json").write_text(json.dumps(
         {**ALLOWED, **{f"org.mfruitos.system1.{action}": "yes" for action in actions}}))
     # The container's root file system has no boot partition; raspi-config
@@ -2603,6 +2686,100 @@ def system_service(status):
                 timezone.write_text(was_zone)
             if hostname.read_text() != was_name:
                 hostname.write_text(was_name)
+
+
+def test_settings_accessibility_page(session, shell):
+    """The Accessibility page, and what follows it: Settings' own text by the
+    keyboard, and through the shell GTK's and labwc's theme with more contrast
+    and labwc's own files for the pointer and for zoom. Then zoom itself, with
+    the keys that the page names, as the screen shows it."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    labwc = Path(entry.pw_dir) / ".config" / "labwc"
+    choices = (("org.gnome.desktop.interface", "text-scaling-factor"), ("org.gnome.desktop.interface", "cursor-size"),
+               ("org.gnome.desktop.interface", "enable-animations"),
+               ("org.gnome.desktop.a11y.interface", "high-contrast"),
+               ("org.gnome.desktop.a11y.magnifier", "lens-mode"),
+               ("org.mfruitos.desktop.a11y", "screen-keyboard-always"))
+    before = {name: (labwc / name).read_bytes() if (labwc / name).exists() else None
+              for name in ("rc.xml", "environment")}
+    log_path = OUT / "settings-accessibility.log"
+    log = open(log_path, "w")
+    mark = len(shell_log.read_text(errors="replace"))
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def choose(schema, name, value):
+        done = as_person(entry, runtime, display, "gsettings", "set", schema, name, value)
+        assert done.returncode == 0, done.stderr
+
+    def file(name):
+        return (labwc / name).read_text() if (labwc / name).exists() else ""
+
+    def screen(name):
+        time.sleep(1.5)
+        return grim(runtime, display, OUT / f"settings-accessibility-{name}.png")
+
+    def differing(one, other):
+        """The share of the rows that are not the same."""
+        return sum(a != b for a, b in zip(one[2], other[2])) / one[1]
+
+    process = as_user(entry, runtime, ["mfruit-settings", "accessibility"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime)}, log)
+    try:
+        assert wait_for(lambda: "mfruit.settings: showing accessibility" in text(), 15), text()[-4000:]
+        screen("page")
+        # The keyboard starts on the slider.
+        press(session, "-k", "Right", "-k", "Right")
+        assert wait_for(lambda: gsetting(session, "text-scaling-factor") == "1.25", 5), \
+            gsetting(session, "text-scaling-factor")
+        screen("large-text")
+
+        choose("org.gnome.desktop.a11y.interface", "high-contrast", "true")
+        assert wait_for(lambda: gsetting(session, "gtk-theme") == "'mFruit-Contrast'", 5), gsetting(session, "gtk-theme")
+        assert wait_for(lambda: "<name>mFruit-Contrast</name>" in file("rc.xml"), 5), file("rc.xml")
+        choose("org.gnome.desktop.interface", "cursor-size", "48")
+        assert wait_for(lambda: "XCURSOR_SIZE=48\n" in file("environment"), 5), file("environment")
+        plain = screen("contrast")
+
+        # Zoom: larger, off, on again, and off.
+        zoom = lambda key: press(session, "-M", "logo", "-k", key, "-m", "logo")  # noqa: E731
+        zoom("equal")
+        larger = screen("zoomed")
+        assert differing(plain, larger) > 0.5, differing(plain, larger)
+        zoom("0")
+        assert differing(plain, screen("zoom-off")) < 0.1
+        choose("org.gnome.desktop.a11y.magnifier", "lens-mode", "true")
+        assert wait_for(lambda: "<width>480</width>" in file("rc.xml"), 5), file("rc.xml")
+        zoom("0")
+        lens = screen("zoom-lens")
+        assert 0 < differing(plain, lens) < differing(plain, larger), (differing(plain, lens), differing(plain, larger))
+        zoom("0")
+        screen("zoom-lens-off")
+
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+        assert not re.search(r"\.qml:\d+", since(shell_log, mark)), since(shell_log, mark)[-4000:]
+        said = (OUT / "labwc.log").read_text(errors="replace")
+        assert not re.search(r"rc\.xml.*(error|invalid|unknown)", said, re.I), said[-3000:]
+    finally:
+        # Every other test's desktop is as it was.
+        stop(process)
+        log.close()
+        for schema, name in choices:
+            as_person(entry, runtime, display, "gsettings", "reset", schema, name)
+        wait_for(lambda: gsetting(session, "gtk-theme") == "'mFruit'" and "480" not in file("rc.xml")
+                 and "XCURSOR_SIZE=48" not in file("environment"), 10)
+        for name, content in before.items():
+            if content is None:
+                (labwc / name).unlink(missing_ok=True)
+            else:
+                (labwc / name).write_bytes(content)
+        run("pkill", "-HUP", "-u", PERSON, "-x", "labwc", check=False)
+        time.sleep(1)
+    assert gsetting(session, "gtk-theme") == "'mFruit'"
 
 
 def test_settings_raspberry_pi_page(session, status, system_service):
@@ -2737,6 +2914,101 @@ def test_settings_about_page(session, status, system_service):
     finally:
         stop(process)
         log.close()
+
+
+def test_settings_storage_page(session, status, system_service):
+    """The Storage page with the keyboard: what uses the space in the image,
+    counted by the person; the packages apt has downloaded, which the real
+    mfruitos-system clears with the real apt-get; and the person's Bin, which
+    asks first. Nothing else goes."""
+    entry, runtime, display = session
+    log_path = OUT / "settings-storage.log"
+    log = open(log_path, "w")
+    archives = Path("/var/cache/apt/archives")
+    archives.mkdir(parents=True, exist_ok=True)
+    package = archives / "mfruit-session-test_1.0_all.deb"
+    package.write_bytes(b"x" * 3_000_000)
+    bin_folder, letter = Path(entry.pw_dir) / ".local/share/Trash", Path(entry.pw_dir) / "letter"
+    was_there = bin_folder.exists()
+
+    def as_theirs(path, data=None):
+        """A folder of the person's, or a file with the data."""
+        for folder in reversed([path, *path.parents] if data is None else [*path.parents]):
+            if not folder.exists():
+                folder.mkdir()
+                os.chown(folder, entry.pw_uid, entry.pw_gid)
+        if data is not None:
+            path.write_bytes(data)
+            os.chown(path, entry.pw_uid, entry.pw_gid)
+
+    as_theirs(bin_folder / "files" / "film", b"x" * 5_000_000)
+    as_theirs(bin_folder / "info" / "film.trashinfo", b"[Trash Info]\nPath=film\nDeletionDate=2026-12-30T10:00:00\n")
+    as_theirs(letter, b"keep")
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def counted(part, times=1):
+        """The size of a part, once it was counted so often."""
+        pattern = rf"mfruit\.settings: storage: {part} (.*?) after \d+ ms"
+        assert wait_for(lambda: len(re.findall(pattern, text())) >= times, 60), (part, text()[-4000:])
+        return re.findall(pattern, text())[times - 1]
+
+    process = as_user(entry, runtime, ["mfruit-settings", "storage"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime),
+                       **status.environment()}, log)
+    try:
+        assert wait_for(lambda: "mfruit.settings: showing storage" in text(), 15), text()[-4000:]
+        assert re.fullmatch(r"\d+ MB", counted("packages")) and counted("bin") == "5 MB"
+        # The apps of the desktop are here: hundreds of MB at the least.
+        apps = counted("apps")
+        assert re.fullmatch(r"\d{3} MB|\d+\.\d GB", apps), apps
+        print("; ".join(re.findall(r"storage: (\w+ .* after \d+ ms)", text())))
+        counted("files")
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-storage.png")
+
+        # The keyboard starts on Apps; two rows on are the packages, and
+        # their button.
+        for _ in range(3):
+            press(session, "-k", "Tab")
+        press(session, "-k", "Return")
+        assert wait_for(lambda: "mfruit.settings: system: cleared the downloaded packages" in text(), 30), \
+            text()[-4000:]
+        assert not package.exists() and archives.is_dir()
+        assert counted("packages", 2) == "0 KB"
+
+        # The Bin, and its button: it asks. Its buttons are Cancel and Empty.
+        counted("files", 2)
+        time.sleep(1)
+        press(session, "-k", "Tab")
+        press(session, "-k", "Tab")
+        time.sleep(0.5)
+        press(session, "-k", "Return")
+        time.sleep(1)
+        press(session, "-k", "Tab")
+        press(session, "-k", "Tab")
+        time.sleep(0.5)
+        grim(runtime, display, OUT / "settings-storage-bin.png")
+        assert (bin_folder / "files" / "film").exists()
+        press(session, "-k", "Return")
+        assert wait_for(lambda: "mfruit.settings: storage: emptied the Bin" in text(), 15), text()[-4000:]
+        assert not list((bin_folder / "files").iterdir()) and not list((bin_folder / "info").iterdir())
+        assert letter.read_bytes() == b"keep"
+        assert counted("bin", 3) == "0 KB"
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-storage-emptied.png")
+
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+    finally:
+        stop(process)
+        log.close()
+        package.unlink(missing_ok=True)
+        letter.unlink(missing_ok=True)
+        if not was_there:
+            shutil.rmtree(bin_folder, ignore_errors=True)
 
 
 def test_settings_datetime_page(session, shell, status, system_service):
@@ -3710,17 +3982,22 @@ def test_processing_lists_an_app_and_quits_it(session, shell):
     assert wait_for(lambda: core_running(session) == [], 10)
 
 
-def test_shell_comes_back_with_the_screen(session, shell, app):
+@pytest.fixture
+def cable_of_the_screen(session):
+    with cable(session, "HEADLESS-1"):
+        yield
+
+
+def test_shell_comes_back_with_the_screen(session, shell, app, cable_of_the_screen):
     """The screen goes and comes back, as when its cable is pulled out and
-    pushed in again: labwc's output turned off and on with wlr-randr. The
-    shell takes its surfaces down, draws nothing on the stand-in Qt makes
-    for no screen at all, and draws them once more, once, when the screen is
-    back. The app fits under the status bar again."""
+    pushed in again. The shell takes its surfaces down, draws nothing on the
+    stand-in Qt makes for no screen at all, and draws them once more, once,
+    when the screen is back. The app fits under the status bar again."""
     entry, runtime, display = session
     _, log_path = shell
     _, app_log = app
     mark = len(log_path.read_text(errors="replace"))
-    wlr_randr(session, "--output", "HEADLESS-1", "--off")
+    press(session, "-M", "logo", "-k", "F11", "-m", "logo")
     wait_in_log(log_path, mark, "mfruit-shell: HEADLESS-1 has gone")
     wait_in_log(log_path, mark, "mfruit-shell: no screen")
     # The Super key with no screen: search waits, and the shell runs on. On
@@ -3735,7 +4012,7 @@ def test_shell_comes_back_with_the_screen(session, shell, app):
     time.sleep(2)
     assert shell[0].poll() is None, since(log_path, mark)[-4000:]
     back = len(log_path.read_text(errors="replace"))
-    wlr_randr(session, "--output", "HEADLESS-1", "--on")
+    press(session, "-M", "logo", "-k", "F12", "-m", "logo")
     wait_in_log(log_path, back, "mfruit-shell: in place on HEADLESS-1")
     time.sleep(2)
     # layershellqt warns when a surface is made for Qt's stand-in.

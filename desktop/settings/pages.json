@@ -1,5 +1,5 @@
 {
-    "comment": "The pages of Settings, in the groups of its list, and the settings on each, which search finds. glyph names a glyph of the MFruit module (Glyph.qml); tint names one of its hues (Theme.color). Keywords are other words people search with; a title's own words need not be repeated.",
+    "comment": "The pages of Settings, in the groups of its list, and the settings on each, which search finds. A page may hold others (pages), which it lists itself. glyph names a glyph of the MFruit module (Glyph.qml); tint names one of its hues (Theme.color). Keywords are other words people search with; a title's own words need not be repeated.",
     "sections": [
         {
             "pages": [
@@ -35,30 +35,86 @@
         {
             "pages": [
                 {
-                    "id": "sound",
-                    "title": "Sound",
-                    "glyph": "speaker",
-                    "tint": "pink",
-                    "summary": "Choose where sound plays and records, and how loud it is.",
-                    "keywords": ["audio", "volume", "speaker"],
-                    "items": [
-                        { "id": "output", "title": "Output", "keywords": ["speaker", "headphones", "hdmi", "jack", "device"] },
-                        { "id": "volume", "title": "Volume", "keywords": ["loud", "quiet", "mute"] },
-                        { "id": "input", "title": "Input", "keywords": ["microphone", "mic", "recording"] }
+                    "id": "general",
+                    "title": "General",
+                    "glyph": "gear",
+                    "tint": "gray",
+                    "summary": "About this computer, its updates and storage, and the date and time.",
+                    "keywords": ["system"],
+                    "pages": [
+                        {
+                            "id": "about",
+                            "title": "About",
+                            "glyph": "info",
+                            "tint": "gray",
+                            "summary": "This computer: its name, model, memory, software and health.",
+                            "keywords": ["information", "system", "version"],
+                            "items": [
+                                { "id": "name", "title": "Name", "keywords": ["hostname", "computer name", "network name"] },
+                                { "id": "model", "title": "Model", "keywords": ["board", "hardware"] },
+                                { "id": "memory", "title": "Memory", "keywords": ["ram"] },
+                                { "id": "version", "title": "mFruit OS Version", "keywords": ["release", "software"] },
+                                { "id": "kernel", "title": "Kernel", "keywords": ["linux", "uname"] },
+                                { "id": "temperature", "title": "Temperature", "keywords": ["cpu", "heat", "thermal", "hot"] },
+                                { "id": "throttling", "title": "Throttling", "keywords": ["undervoltage", "under-voltage", "power supply", "slow"] }
+                            ]
+                        },
+                        {
+                            "id": "software-update",
+                            "title": "Software Update",
+                            "glyph": "update",
+                            "tint": "gray",
+                            "summary": "Updates for mFruit OS and the apps installed with it.",
+                            "keywords": ["upgrade", "apt", "packages", "updates"],
+                            "items": [
+                                { "id": "check", "title": "Check for Updates", "keywords": ["upgrade", "apt", "install updates"] }
+                            ]
+                        },
+                        {
+                            "id": "storage",
+                            "title": "Storage",
+                            "glyph": "drive",
+                            "tint": "orange",
+                            "summary": "What uses the space on this computer, and the USB drives connected to it.",
+                            "keywords": ["disk", "space", "sd card", "free space", "full"],
+                            "items": [
+                                { "id": "used", "title": "Space in Use", "keywords": ["disk usage", "free space", "available", "capacity", "full"] },
+                                { "id": "apps", "title": "Space for Apps", "keywords": ["application size"] },
+                                { "id": "files", "title": "Your Files", "keywords": ["home folder", "documents", "downloads"] },
+                                { "id": "packages", "title": "Downloaded Packages", "keywords": ["apt", "cache", "clear", "clean"] },
+                                { "id": "bin", "title": "Bin", "keywords": ["trash", "empty", "deleted files", "recycle"] },
+                                { "id": "drives", "title": "USB Drives", "keywords": ["eject", "unmount", "safely remove", "stick", "usb disk"] }
+                            ]
+                        },
+                        {
+                            "id": "datetime",
+                            "title": "Date & Time",
+                            "glyph": "clock",
+                            "tint": "teal",
+                            "summary": "The time zone, how the time is written, and whether the clock sets itself.",
+                            "keywords": ["clock", "date", "time"],
+                            "items": [
+                                { "id": "timezone", "title": "Time Zone", "keywords": ["timezone", "city", "region", "utc"] },
+                                { "id": "automatic", "title": "Set Automatically", "keywords": ["network time", "ntp", "sync", "set the clock", "by hand"] },
+                                { "id": "format", "title": "24-Hour Time", "keywords": ["clock format", "am", "pm"] }
+                            ]
+                        }
                     ]
                 },
                 {
-                    "id": "display",
-                    "title": "Display",
-                    "glyph": "display",
+                    "id": "accessibility",
+                    "title": "Accessibility",
+                    "glyph": "person",
                     "tint": "blue",
-                    "summary": "The resolution, scale and rotation of each screen.",
-                    "keywords": ["screen", "monitor", "hdmi"],
+                    "summary": "Larger text, zoom, stronger contrast, and other ways to see and use the desktop better.",
+                    "keywords": ["a11y", "disability", "easier", "eyesight"],
                     "items": [
-                        { "id": "resolution", "title": "Resolution", "keywords": ["size", "pixels", "mode"] },
-                        { "id": "scale", "title": "Scale", "keywords": ["zoom", "larger", "bigger", "smaller", "hidpi"] },
-                        { "id": "rotation", "title": "Rotation", "keywords": ["rotate", "orientation", "portrait", "landscape"] },
-                        { "id": "refresh", "title": "Refresh Rate", "keywords": ["hz", "hertz"] }
+                        { "id": "text-size", "title": "Text Size", "keywords": ["font", "larger", "bigger", "letters"] },
+                        { "id": "zoom", "title": "Zoom", "keywords": ["magnifier", "magnify", "larger", "enlarge"] },
+                        { "id": "contrast", "title": "Increase Contrast", "keywords": ["high contrast", "transparency"] },
+                        { "id": "motion", "title": "Reduce Motion", "keywords": ["animation", "animations", "effects"] },
+                        { "id": "pointer", "title": "Pointer Size", "keywords": ["cursor", "mouse", "arrow", "larger"] },
+                        { "id": "keyboard", "title": "On-Screen Keyboard", "keywords": ["virtual keyboard", "touch keyboard", "squeekboard"] }
                     ]
                 },
                 {
@@ -73,24 +129,40 @@
                         { "id": "accent", "title": "Accent Colour", "keywords": ["color", "highlight", "tint"] },
                         { "id": "wallpaper", "title": "Wallpaper", "keywords": ["background", "desktop picture", "image"] }
                     ]
+                },
+                {
+                    "id": "display",
+                    "title": "Display",
+                    "glyph": "display",
+                    "tint": "blue",
+                    "summary": "How screens work together, and the resolution, scale and rotation of each.",
+                    "keywords": ["screen", "monitor", "hdmi"],
+                    "items": [
+                        { "id": "arrangement", "title": "Extend or Duplicate", "keywords": ["extend", "duplicate", "mirror", "second screen", "two screens", "projector", "tv"] },
+                        { "id": "place", "title": "Arrangement", "keywords": ["left", "right", "side", "arrange", "main screen", "primary"] },
+                        { "id": "resolution", "title": "Resolution", "keywords": ["size", "pixels", "mode"] },
+                        { "id": "scale", "title": "Scale", "keywords": ["zoom", "larger", "bigger", "smaller", "hidpi"] },
+                        { "id": "rotation", "title": "Rotation", "keywords": ["rotate", "orientation", "portrait", "landscape"] },
+                        { "id": "refresh", "title": "Refresh Rate", "keywords": ["hz", "hertz"] }
+                    ]
+                },
+                {
+                    "id": "sound",
+                    "title": "Sound",
+                    "glyph": "speaker",
+                    "tint": "pink",
+                    "summary": "Choose where sound plays and records, and how loud it is.",
+                    "keywords": ["audio", "volume", "speaker"],
+                    "items": [
+                        { "id": "output", "title": "Output", "keywords": ["speaker", "headphones", "hdmi", "jack", "device"] },
+                        { "id": "volume", "title": "Volume", "keywords": ["loud", "quiet", "mute"] },
+                        { "id": "input", "title": "Input", "keywords": ["microphone", "mic", "recording"] }
+                    ]
                 }
             ]
         },
         {
             "pages": [
-                {
-                    "id": "datetime",
-                    "title": "Date & Time",
-                    "glyph": "clock",
-                    "tint": "teal",
-                    "summary": "The time zone, how the time is written, and whether the clock sets itself.",
-                    "keywords": ["clock", "date", "time"],
-                    "items": [
-                        { "id": "timezone", "title": "Time Zone", "keywords": ["timezone", "city", "region", "utc"] },
-                        { "id": "automatic", "title": "Set Automatically", "keywords": ["network time", "ntp", "sync", "set the clock", "by hand"] },
-                        { "id": "format", "title": "24-Hour Time", "keywords": ["clock format", "am", "pm"] }
-                    ]
-                },
                 {
                     "id": "raspberry-pi",
                     "title": "Raspberry Pi",
@@ -107,38 +179,6 @@
                         { "id": "vnc", "title": "VNC", "keywords": ["remote desktop", "screen sharing", "wayvnc"] },
                         { "id": "boot", "title": "Start To", "keywords": ["boot", "startup", "desktop", "console", "command line"] },
                         { "id": "autologin", "title": "Log In Automatically", "keywords": ["boot", "autologin", "password", "start"] }
-                    ]
-                }
-            ]
-        },
-        {
-            "pages": [
-                {
-                    "id": "software-update",
-                    "title": "Software Update",
-                    "glyph": "update",
-                    "tint": "gray",
-                    "summary": "Updates for mFruit OS and the apps installed with it.",
-                    "keywords": ["upgrade", "apt", "packages", "updates"],
-                    "items": [
-                        { "id": "check", "title": "Check for Updates", "keywords": ["upgrade", "apt", "install updates"] }
-                    ]
-                },
-                {
-                    "id": "about",
-                    "title": "About",
-                    "glyph": "info",
-                    "tint": "gray",
-                    "summary": "This computer: its name, model, memory, software and health.",
-                    "keywords": ["information", "system", "version"],
-                    "items": [
-                        { "id": "name", "title": "Name", "keywords": ["hostname", "computer name", "network name"] },
-                        { "id": "model", "title": "Model", "keywords": ["board", "hardware"] },
-                        { "id": "memory", "title": "Memory", "keywords": ["ram"] },
-                        { "id": "version", "title": "mFruit OS Version", "keywords": ["release", "software"] },
-                        { "id": "kernel", "title": "Kernel", "keywords": ["linux", "uname"] },
-                        { "id": "temperature", "title": "Temperature", "keywords": ["cpu", "heat", "thermal", "hot"] },
-                        { "id": "throttling", "title": "Throttling", "keywords": ["undervoltage", "under-voltage", "power supply", "slow"] }
                     ]
                 }
             ]

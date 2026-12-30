@@ -128,10 +128,32 @@ def test_keeps_labwc_keys_and_adds_the_menu():
     assert menu_key.find("action").attrib["menu"] == "root-menu"
     # Super on its own (search), Super+D, Alt+Tab and Alt+Shift+Tab (the
     # shell's switcher, in place of labwc's), Super+Tab (the switcher that
-    # stays), Super+S and Super+N (tests/test_shell.py checks the commands
-    # against the shell), and Ctrl+Shift+Escape (Processing).
+    # stays), Super+S, Super+P and Super+N (tests/test_shell.py checks the
+    # commands against the shell), and Ctrl+Shift+Escape (Processing).
     keys = [k.get("key") for k in keyboard.findall("keybind")]
-    assert keys == ["W-Escape", "Super_L", "Super_R", "W-d", "A-Tab", "A-S-Tab", "W-Tab", "W-s", "W-n", "C-S-Escape"]
+    assert keys == ["W-Escape", "Super_L", "Super_R", "W-d", "A-Tab", "A-S-Tab", "W-Tab", "W-s", "W-p", "W-n",
+                    "C-S-Escape", "W-equal", "W-S-plus", "W-plus", "W-KP_Add", "W-minus", "W-KP_Subtract", "W-0"]
+
+
+def test_zoom():
+    """The keys and the wheel that Settings' Accessibility page names, and the
+    whole screen as the place, which the shell changes in the person's file."""
+    root = rc()
+    actions = {k.get("key"): k.find("action").get("name") for k in root.find("keyboard").findall("keybind")}
+    assert {key for key, name in actions.items() if name == "ZoomIn"} == {"W-equal", "W-S-plus", "W-plus", "W-KP_Add"}
+    assert {key for key, name in actions.items() if name == "ZoomOut"} == {"W-minus", "W-KP_Subtract"}
+    assert actions["W-0"] == "ToggleMagnify"
+    mouse = root.find("mouse")
+    # Without it labwc has only these, and no window could be moved.
+    assert mouse.find("default") is not None
+    [context] = mouse.findall("context")
+    assert context.get("name") == "All"
+    assert {(b.get("direction"), b.get("action"), b.find("action").get("name")) for b in context} == {
+        ("W-Up", "Scroll", "ZoomIn"), ("W-Down", "Scroll", "ZoomOut")}
+    magnifier = root.find("magnifier")
+    assert magnifier.findtext("width") == magnifier.findtext("height") == "-1"
+    shell = (REPO / "desktop/shell/src/appearance.cpp").read_text()
+    assert 'wholeScreen = u"-1"_s' in shell
 
 
 def test_ctrl_shift_escape_opens_processing():
@@ -252,7 +274,7 @@ def test_displays_service_puts_back_what_settings_saved():
     assert s["Restart"] == ["on-failure"]
     # The same file and the same service as in Settings.
     package = REPO / "packages" / "mfruitos-session"
-    settings = (REPO / "desktop" / "settings" / "src" / "displaysettings.cpp").read_text()
+    settings = (REPO / "desktop" / "common" / "displayserver.cpp").read_text()
     assert 'QStandardPaths::GenericConfigLocation) + u"/mfruitos/displays.conf"_s' in settings
     assert 'u"mfruitos-displays.service"_s' in settings and 'u"ReloadOrRestartUnit"_s' in settings
     assert "session/systemd/mfruitos-displays.service" in (package / "Makefile").read_text()

@@ -39,9 +39,10 @@ constexpr int defaultTimeout = 25000;
 constexpr int reconnectDelay = 2000;
 // How long BlueZ may take to see that rfkill's block has gone.
 constexpr int unblockTimeout = 3000;
-// How long a search goes on that disturbs a speaker's sound: BlueZ takes ten
-// seconds to go through all channels, and a device may miss the first time.
-constexpr int searchTime = 20000;
+// How long a search goes on that disturbs a speaker's sound: once through all
+// channels, which takes BlueZ a little over ten seconds, and a moment for the
+// names. BlueZ rests for five seconds then, and would start again.
+constexpr int oneSearch = 12000;
 // BlueZ may not be ready to search right after an adapter turned on.
 constexpr int discoveryRetryInterval = 2000;
 
@@ -209,7 +210,7 @@ Bluetooth::Bluetooth(QObject *parent)
     m_discoveryRetry.setInterval(discoveryRetryInterval);
     connect(&m_discoveryRetry, &QTimer::timeout, this, &Bluetooth::updateDiscovery);
     m_searchTime.setSingleShot(true);
-    m_searchTime.setInterval(searchTime);
+    m_searchTime.setInterval(oneSearch);
     connect(&m_searchTime, &QTimer::timeout, this, &Bluetooth::updateDiscovery);
     readAll();
 }
@@ -415,6 +416,21 @@ void Bluetooth::update()
     updateDiscovery();
 }
 
+QString Bluetooth::searchDisturbsWhat() const
+{
+    // A device's sound is an object below the device's own.
+    QStringList names;
+    for (auto it = m_devices.cbegin(); it != m_devices.cend(); ++it) {
+        const QString below = it.key() + u'/';
+        if (std::any_of(m_transports.cbegin(), m_transports.cend(),
+                        [&](const QString &path) { return path.startsWith(below); }))
+            names << deviceAt(it.key()).name;
+    }
+    names.removeAll(QString());
+    names.sort(Qt::CaseInsensitive);
+    return names.join(u" and "_s);
+}
+
 QVariantMap Bluetooth::device(const QString &path) const
 {
     if (!m_devices.contains(path))
@@ -567,17 +583,19 @@ void Bluetooth::updateDiscovery()
         m_discoveryOn.clear();
     const QString used = adapter();
     const bool may = !searchDisturbs() || m_searchTime.isActive();
-    const QString wanted = m_active && may && !busy() && adapterOn(used) ? used : QString();
+    // powered() is false from the moment that it is being turned off.
+    const bool on = powered() && adapterOn(used);
+    const QString wanted = m_active && may && !busy() && on ? used : QString();
     const bool start = m_discoveryOn.isEmpty();
     if (wanted == m_discoveryOn || (start && m_discoveryRetry.isActive())) {
         pairWhenReady();
         return;
     }
     m_discoveryAsked = true;
-    const QString on = start ? wanted : m_discoveryOn;
+    const QString path = start ? wanted : m_discoveryOn;
     const int generation = m_generation;
-    call(this, on, adapterInterface, start ? u"StartDiscovery"_s : u"StopDiscovery"_s, {}, defaultTimeout,
-         [this, on, start, generation](const QDBusMessage &reply) {
+    call(this, path, adapterInterface, start ? u"StartDiscovery"_s : u"StopDiscovery"_s, {}, defaultTimeout,
+         [this, path, start, generation](const QDBusMessage &reply) {
              if (generation != m_generation)
                  return;
              m_discoveryAsked = false;
@@ -585,7 +603,7 @@ void Bluetooth::updateDiscovery()
                  // It may have stopped by itself, as when the adapter turns off.
                  m_discoveryOn.clear();
              } else if (!failedReply(reply) || reply.errorName() == u"org.bluez.Error.InProgress"_s) {
-                 m_discoveryOn = on;
+                 m_discoveryOn = path;
              } else {
                  qCDebug(lcSettings).noquote() << "bluetooth: cannot search yet:" << reply.errorMessage();
                  m_discoveryRetry.start();

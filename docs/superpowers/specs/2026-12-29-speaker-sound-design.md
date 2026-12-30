@@ -58,3 +58,25 @@ speaker connected the page searches as before.
 | Search only while nothing plays | It would start and stop with every pause between songs |
 | Always wait for the tap | One more step for everyone, also without a speaker |
 | Search for low-energy devices only | Speakers and many keyboards would not be found |
+
+### It asks first
+
+Measured on the Pi 4B on 2026-12-29 with music on the JBL Flip 5, by counting
+the packets that the radio sends: during two searches from the page there were
+about 72% fewer. Not all of that is lost music: PipeWire also lowers the
+quality on a busy link, which takes fewer packets. Ten Wi-Fi scans cost nothing. "May stutter" was too mild, and
+the 20 seconds were more than one of BlueZ's rounds: ten seconds of searching,
+five of rest, and five more. (A few short losses came without a search. Their
+cause is not known, and this does not mend them.)
+
+So Search for Devices asks: "Search for devices?", "The sound on JBL Flip 5
+will break up for about 10 seconds.", Cancel or Search. The search is one
+round of BlueZ's. It ends in the rest after it, 12 seconds after the tap, which
+leaves a moment for the names. While it goes on, another tap does nothing. If
+the speaker goes while the question shows, the question goes too and the page
+searches by itself. With no speaker connected nothing changes.
+
+| Other ways | Why not |
+|---|---|
+| No search while something plays | An app that records the sound (RustDesk does) keeps the speaker busy all the time, and nothing could be paired |
+| Pause the music for the search | Not every app can be paused from outside |

@@ -2,8 +2,9 @@
 // from it. The Navigator says which pages are open; this view follows it.
 //
 // In a wide window the list is a sidebar and the page that is open is beside
-// it. There is always one, Appearance at first, and another takes its place
-// at once, with a short fade.
+// it. There is always one, General at first, and another takes its place
+// at once, with a short fade. A page inside another, such as Storage in
+// General, goes over that one, and has the way back to it.
 //
 // In a narrow one the pages are in a stack over the list, the last on top:
 // each new page slides in from the right, and each page left slides out to
@@ -11,8 +12,9 @@
 // wide, the page that is open stays, the same one.
 //
 // Keys: Ctrl+F goes to the search field. Wide, Escape goes from the page to
-// its row. Narrow, Escape, Alt+Left or the Back key leave a page, and so do
-// the mouse's back button and, on a touch screen, a swipe from the left edge.
+// its row, and Alt+Left, the Back key and the mouse's back button from a page
+// to the one it is inside. Narrow, these all leave a page, and so does, on a
+// touch screen, a swipe from the left edge.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -33,7 +35,9 @@ FocusScope {
     readonly property alias sound: sound
     readonly property alias display: display
     readonly property alias appearance: appearance
+    readonly property alias access: access
     readonly property alias updates: updates
+    readonly property alias storage: storage
     // The list and the page are side by side.
     readonly property bool wide: width >= 720
     // The page on top, and whether every page is where it is going.
@@ -49,6 +53,23 @@ FocusScope {
     property bool byDefault: false
     // The page to start with is open, if there is one.
     property bool started: false
+    // The page that was open before this one.
+    property string lastPage: ""
+
+    readonly property var components: ({
+        wifi: wifiComponent,
+        bluetooth: bluetoothComponent,
+        general: generalComponent,
+        about: aboutComponent,
+        "software-update": softwareUpdateComponent,
+        storage: storageComponent,
+        datetime: dateTimeComponent,
+        accessibility: accessibilityComponent,
+        appearance: appearanceComponent,
+        display: displayComponent,
+        sound: soundComponent,
+        "raspberry-pi": raspberryPiComponent
+    })
 
     // Side by side there is always a page, and in one column only one that
     // was chosen. The page at first is one that starts no radio, as Wi-Fi's
@@ -59,7 +80,7 @@ FocusScope {
         navigator.single = wide;
         if (wide && navigator.depth === 1) {
             byDefault = true;
-            navigator.open("appearance");
+            navigator.open("general");
         } else if (!wide && byDefault) {
             navigator.home();
         }
@@ -84,15 +105,7 @@ FocusScope {
     function push(pageId, itemId) {
         const animate = animated && width > 0 && !wide;
         const below = topPage;
-        const component = pageId === "wifi" ? wifiComponent
-                        : pageId === "bluetooth" ? bluetoothComponent
-                        : pageId === "sound" ? soundComponent
-                        : pageId === "display" ? displayComponent
-                        : pageId === "appearance" ? appearanceComponent
-                        : pageId === "datetime" ? dateTimeComponent
-                        : pageId === "raspberry-pi" ? raspberryPiComponent
-                        : pageId === "software-update" ? softwareUpdateComponent : aboutComponent;
-        const page = component.createObject(stack, {
+        const page = components[pageId].createObject(stack, {
             pageId: pageId,
             itemId: itemId,
             backTitle: below === rootPage ? "Settings" : (below as DetailPage).info.title,
@@ -104,6 +117,9 @@ FocusScope {
             slide: animate && !Theme.reduceMotion ? stack.width : 0,
             opacity: animate && Theme.reduceMotion ? 0 : 1
         });
+        // Back to the page the last one is inside, which was not under it.
+        if (page instanceof GeneralPage && catalog.page(lastPage).parent === pageId)
+            page.from = lastPage;
         putAbove(below, page);
         topPage = page;
         page.slide = 0;
@@ -118,6 +134,7 @@ FocusScope {
 
     function pop(count) {
         const last = (topPage as DetailPage)?.pageId ?? "";
+        lastPage = last;
         for (let i = 0; i < count && topPage !== rootPage; ++i) {
             const page = topPage;
             const below = pageBelow(page);
@@ -141,6 +158,8 @@ FocusScope {
                 page.finishIfGone();
             }
         }
+        if (wide && animated && topPage !== rootPage)
+            appear.restart();
         // The keyboard to the row of the page left, unless it is in the list.
         if (topPage === rootPage && !rootPage.activeFocus)
             rootPage.restoreFocus(last);
@@ -160,7 +179,8 @@ FocusScope {
         const back = event.key === Qt.Key_Escape || event.key === Qt.Key_Back
                      || (event.key === Qt.Key_Left && (event.modifiers & Qt.AltModifier));
         if (back && wide && topPage.activeFocus) {
-            rootPage.restoreFocus(navigator.currentPage);
+            if (event.key === Qt.Key_Escape || !navigator.back())
+                rootPage.restoreFocus(navigator.currentPage);
             event.accepted = true;
         } else if (back && !wide && navigator.depth > 1) {
             navigator.back();
@@ -169,6 +189,11 @@ FocusScope {
     }
 
     onWideChanged: arrange()
+    // How much is in use may have changed since.
+    onTopPageChanged: {
+        if (topPage instanceof GeneralPage)
+            storage.refresh();
+    }
 
     Component.onCompleted: {
         navigator.single = wide;
@@ -188,7 +213,12 @@ FocusScope {
         id: navigator
 
         catalog: catalog
-        onPushed: (page, item) => view.push(page, item)
+        onPushed: (page, item) => {
+            // One over the page at first, which stays under it.
+            if (navigator.depth > 2)
+                view.byDefault = false;
+            view.push(page, item);
+        }
         onPopped: count => {
             view.byDefault = false;
             view.pop(count);
@@ -231,12 +261,25 @@ FocusScope {
         id: appearance
     }
 
+    // What is chosen on the Accessibility page, which Settings follows too.
+    AccessChoices {
+        id: access
+    }
+
     // The updates, for their page and how many there are in the list. An
     // installation goes on when its page is left.
     SoftwareUpdates {
         id: updates
 
         active: (view.topPage as DetailPage)?.pageId === "software-update"
+    }
+
+    // The space in use, for the Storage page, which has it counted while it
+    // is open, and for General.
+    Storage {
+        id: storage
+
+        active: (view.topPage as DetailPage)?.pageId === "storage"
     }
 
     // Settings itself looks so at once, as the shell does.
@@ -251,6 +294,23 @@ FocusScope {
         property: "accent"
         value: appearance.accent
         when: appearance.accent !== ""
+    }
+    Binding {
+        target: Theme
+        property: "textScale"
+        value: access.textScale
+    }
+    Binding {
+        target: Theme
+        property: "highContrast"
+        value: true
+        when: access.highContrast
+    }
+    Binding {
+        target: Theme
+        property: "reduceMotion"
+        value: true
+        when: access.reduceMotion
     }
 
     SettingsSearch {
@@ -322,9 +382,9 @@ FocusScope {
             search: search
             navigator: navigator
             animated: view.animated
-            values: ({ wifi: wifi.summary, bluetooth: bluetooth.summary, sound: sound.summary,
-                       display: display.summary, appearance: appearance.summary,
-                       "software-update": updates.summary })
+            // General says what there is to do in it.
+            values: ({ wifi: wifi.summary, bluetooth: bluetooth.summary, general: updates.summary,
+                       appearance: appearance.summary, display: display.summary, sound: sound.summary })
         }
 
         Rectangle {
@@ -385,6 +445,27 @@ FocusScope {
     }
 
     Component {
+        id: generalComponent
+
+        GeneralPage {
+            catalog: catalog
+            navigator: navigator
+            values: ({ "software-update": updates.summary, storage: storage.summary })
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
+        id: storageComponent
+
+        StoragePage {
+            catalog: catalog
+            storage: storage
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
         id: soundComponent
 
         SoundPage {
@@ -400,6 +481,16 @@ FocusScope {
         DisplayPage {
             catalog: catalog
             display: display
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
+        id: accessibilityComponent
+
+        AccessibilityPage {
+            catalog: catalog
+            access: access
             onBack: navigator.back()
         }
     }

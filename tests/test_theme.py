@@ -179,7 +179,53 @@ ACCENTS = ["blue", "teal", "green", "yellow", "orange", "red", "pink", "purple",
 ACCENT_TOKENS = ["accent", "accentLabel", "link", "selection", "focusRing"]
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("scheme", ["lightContrast", "darkContrast"])
+def test_more_contrast_is_more(tokens, scheme):
+    """Increase Contrast: text at 7:1 on every background, lines and the edges
+    of what can be pressed at 3:1, and nothing shows through the materials."""
+    colours, plain = tokens["colors"][scheme], tokens["colors"][scheme.removesuffix("Contrast")]
+    minimum = dict.fromkeys(["label", "secondaryLabel", "tertiaryLabel", "placeholder", "link",
+                             "success", "warning", "danger", "info"], 7)
+    minimum |= {"separator": 3, "opaqueSeparator": 3, "focusRing": 7}
+    failures = []
+    for name, ratio in minimum.items():
+        for surface in {colours[name] for name in SURFACES}:
+            got = contrast(colours[name], surface)
+            if got < ratio or got < contrast(plain[name], surface) - 0.01:
+                failures.append(f"{name} {colours[name]} on {surface}: {got:.2f}")
+    assert failures == []
+    for name, accent in tokens["accents"][scheme].items():
+        assert contrast(accent["accentLabel"], accent["accent"]) >= 7, name
+        assert all(contrast(accent["accent"], colours[surface]) >= 7 for surface in SURFACES), name
+        assert parse_colour(accent["focusRing"])[3] == 1, name
+    for name, material in tokens["materials"][scheme].items():
+        assert parse_colour(material["tint"])[3] == parse_colour(material["fallback"])[3] == 1, name
+        assert contrast(material["border"], material["tint"]) >= 3, name
+        assert contrast(colours["secondaryLabel"], material["tint"]) >= 7, name
+
+
+def test_contrast_and_text_size_are_used_when_asked_for(qml, tokens):
+    assert tokens["inUse"] == tokens["colors"]["light"] or tokens["inUse"] == tokens["colors"]["dark"]
+    output = gallery(qml, "--tokens", "--contrast", "--text-scale", "1.5", "--scheme", "dark", "--accent", "blue")
+    assert warnings(output) == [], output
+    [dump] = tagged(output, "TOKENS")
+    assert dump["inUse"] == dump["colors"]["darkContrast"]
+    assert dump["inUse"]["accent"] == tokens["accents"]["darkContrast"]["blue"]["accent"]
+    # All of the type grows, on the grid, and the lines stay high enough.
+    assert dump["type"]["body"]["pixelSize"] == 23 and dump["type"]["body"]["lineHeight"] == 32
+    for name, style in dump["type"].items():
+        assert style["pixelSize"] == int(tokens["type"][name]["pixelSize"] * 1.5 + 0.5), name
+        assert style["lineHeight"] % 4 == 0 and style["lineHeight"] >= style["pixelSize"] * 1.05, name
+
+
+@pytest.mark.parametrize("scale", ["1.125", "1.25", "1.375"])
+def test_every_text_size_has_room(qml, scale):
+    [dump] = tagged(gallery(qml, "--tokens", "--text-scale", scale), "TOKENS")
+    for name, style in dump["type"].items():
+        assert style["lineHeight"] % 4 == 0 and style["lineHeight"] >= style["pixelSize"] * 1.05, name
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark", "lightContrast", "darkContrast"])
 def test_accents_are_gnomes(tokens, scheme):
     assert list(tokens["accents"][scheme]) == ACCENTS
     for name, colours in tokens["accents"][scheme].items():
@@ -377,7 +423,7 @@ def test_glyphs(probe):
     glyphs = probe["glyphs"]
     assert glyphs["drawn"] == glyphs["names"]
     for name in ("search", "xmark", "chevronRight", "checkmark", "wifi", "bluetooth", "moon", "speaker", "sun", "bell",
-                 "bellSlash", "keyboard", "switches"):
+                 "bellSlash", "keyboard", "switches", "gear", "drive", "folder", "package", "trash"):
         assert name in glyphs["names"]
 
 
@@ -434,6 +480,7 @@ def test_alert(probe):
     assert alert["cancelIndex"] == 0 and alert["defaultIndex"] == -1
     # The same box above the buttons, whether they stack or not.
     assert alert["threeHeightOver"] == alert["oneHeightOver"] > 0
+    assert alert["steps"] == [0, 1, 0, 1]
     assert not alert["afterChoose"] and not alert["visibleAfterFade"]
     assert probe["signals"]["alert0"] == 1
 

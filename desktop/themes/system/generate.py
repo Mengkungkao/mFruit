@@ -21,24 +21,38 @@ HERE = Path(__file__).resolve().parent
 TOKENS = HERE.parent / "MFruit" / "Theme.qml"
 
 # The accent whose themes have the plain names, mFruit and mFruit-Dark. Every
-# other accent has its own: mFruit-Blue and mFruit-Blue-Dark. The shell puts
-# the same names together (Appearance::themeName).
+# other accent has its own: mFruit-Blue and mFruit-Blue-Dark. Those with more
+# contrast say so too: mFruit-Contrast, mFruit-Blue-Contrast-Dark. The shell
+# puts the same names together (Appearance::themeName).
 DEFAULT_ACCENT = "orange"
+
+# As Theme.qml calls its sets of colours: whether each is dark, and has more
+# contrast.
+SCHEMES = {"light": (False, False), "dark": (True, False),
+           "lightContrast": (False, True), "darkContrast": (True, True)}
 
 
 def theme_name(accent, scheme):
-    return "mFruit" + ("" if accent == DEFAULT_ACCENT else f"-{accent.capitalize()}") + ("-Dark" if scheme == "dark" else "")
+    dark, contrast = SCHEMES[scheme]
+    return ("mFruit" + ("" if accent == DEFAULT_ACCENT else f"-{accent.capitalize()}")
+            + ("-Contrast" if contrast else "") + ("-Dark" if dark else ""))
+
+
+def look(scheme):
+    """The scheme in words, for the files' first lines."""
+    dark, contrast = SCHEMES[scheme]
+    return ("dark" if dark else "light") + (", more contrast" if contrast else "")
 
 
 # Tokens ---------------------------------------------------------------------
 
 def read_tokens(path):
-    """{'light': {accent: {name: (r, g, b, a)}}, 'dark': {...}} from Theme.qml:
-    the two Colors blocks, each with the colours of every accent in its
+    """{'light': {accent: {name: (r, g, b, a)}}, 'dark': {...}, ...} from
+    Theme.qml: the four Colors blocks, each with the colours of every accent in its
     scheme's list. Qt writes colours as #rrggbb or #aarrggbb."""
     text = Path(path).read_text()
     tokens = {}
-    for scheme in ("light", "dark"):
+    for scheme in SCHEMES:
         start = re.search(r"readonly property Colors %sColors: Colors \{" % scheme, text)
         if not start:
             raise SystemExit(f"generate.py: no {scheme}Colors block in {path}")
@@ -52,8 +66,8 @@ def read_tokens(path):
             colours[name] = parse(value)
         tokens[scheme] = {name: {**colours, **accent, "link": accent["accent"]}
                           for name, accent in read_accents(text, scheme, path).items()}
-    if DEFAULT_ACCENT not in tokens["light"] or list(tokens["light"]) != list(tokens["dark"]):
-        raise SystemExit(f"generate.py: light and dark have different accents in {path}")
+    if DEFAULT_ACCENT not in tokens["light"] or any(list(t) != list(tokens["light"]) for t in tokens.values()):
+        raise SystemExit(f"generate.py: not every scheme has the same accents in {path}")
     return tokens
 
 
@@ -106,14 +120,16 @@ def css_rgba(c):
 def palette(colours, scheme):
     """The colours the themes use, opaque where the programs need them so."""
     c = dict(colours)
+    dark, _ = SCHEMES[scheme]
     page = c["background"]
     bar = c["secondaryBackground"]
-    menu = c["background"] if scheme == "light" else c["tertiaryBackground"]
+    menu = c["tertiaryBackground"] if dark else c["background"]
     return {
-        "scheme": scheme,
+        "dark": dark,
+        "look": look(scheme),
         "page": page,
         "bar": bar,
-        "barInactive": page if scheme == "light" else mix(page, bar, 0.5),
+        "barInactive": mix(page, bar, 0.5) if dark else page,
         "menu": menu,
         "label": c["label"],
         "secondaryLabel": over(c["secondaryLabel"], bar),
@@ -143,7 +159,7 @@ def themerc(p, name):
     snap = p["accent"][:3] + (0x40,)
     lines = [
         f"# {name}: labwc's window decorations, menus and on-screen displays for",
-        f"# mFruit OS ({p['scheme']}). Made by mfruitos-desktop-theme's generate.py",
+        f"# mFruit OS ({p['look']}). Made by mfruitos-desktop-theme's generate.py",
         "# from the MFruit design tokens: change those, not this file.",
         "# Corners, shadows and fonts are in /etc/xdg/labwc/rc.xml.",
         "",
@@ -169,6 +185,8 @@ def themerc(p, name):
         "window.inactive.shadow.size: 24",
         f"window.active.shadow.color: {rgba_hex(shadow)}",
         f"window.inactive.shadow.color: {rgba_hex(inactive_shadow)}",
+        "magnifier.border.width: 2",
+        f"magnifier.border.color: {rgb(p['accent'])}",
         "",
         "menu.overlap.x: 0",
         "menu.overlap.y: 0",
@@ -211,10 +229,8 @@ def themerc(p, name):
 
 # GTK 3 ----------------------------------------------------------------------
 
-ADWAITA = {
-    "light": "resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained.css",
-    "dark": "resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css",
-}
+ADWAITA = "resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained.css"
+ADWAITA_DARK = "resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css"
 
 
 def gtk_css(p, name):
@@ -244,13 +260,13 @@ def gtk_css(p, name):
         "success_color": p["success"],
     }
     lines = [
-        f"/* {name}: GTK 3 for mFruit OS ({p['scheme']}). Adwaita, with the mFruit",
+        f"/* {name}: GTK 3 for mFruit OS ({p['look']}). Adwaita, with the mFruit",
         "   accent, selection and links. Made by mfruitos-desktop-theme's",
         "   generate.py from the MFruit design tokens: change those, not this",
         "   file. The rules are in mfruit.css, and those for the file manager in",
         "   pcmanfm.css. */",
         "",
-        f'@import url("{ADWAITA[p["scheme"]]}");',
+        f'@import url("{ADWAITA_DARK if p["dark"] else ADWAITA}");',
         "",
     ]
     lines += [f"@define-color {key} {css_rgba(value)};" for key, value in defines.items()]
@@ -530,12 +546,13 @@ def generate(out, tokens_path=TOKENS):
             theme = out / "share" / "themes" / name
             (theme / "labwc").mkdir(parents=True, exist_ok=True)
             (theme / "gtk-3.0").mkdir(parents=True, exist_ok=True)
-            (theme / "index.theme").write_text(INDEX.format(name=name, scheme=f"{scheme}, {accent}"))
+            (theme / "index.theme").write_text(INDEX.format(name=name, scheme=f"{look(scheme)}, {accent}"))
             (theme / "labwc" / "themerc").write_text(themerc(p, name))
             (theme / "gtk-3.0" / "gtk.css").write_text(gtk_css(p, name))
-            if scheme == "light":
+            if not p["dark"]:
                 # GTK asks a light theme for gtk-dark.css when an app prefers dark.
-                dark = palette(tokens["dark"][accent], "dark")
+                other = scheme.replace("light", "dark")
+                dark = palette(tokens[other][accent], other)
                 (theme / "gtk-3.0" / "gtk-dark.css").write_text(gtk_css(dark, name))
     for sheet in ("mfruit.css", "pcmanfm.css"):
         shutil.copyfile(HERE / "gtk-3.0" / sheet,

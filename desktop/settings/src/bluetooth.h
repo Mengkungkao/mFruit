@@ -2,9 +2,9 @@
 // paired with this computer and the ones nearby. It reads BlueZ's objects
 // once and follows its signals: nothing is polled. BlueZ looks for devices
 // while the page shows (active), and not while one is being paired or
-// connected, which the search can disturb. It also makes the sound of a
-// Bluetooth speaker stutter, as the radio is busy elsewhere: while a device's
-// sound goes over Bluetooth it searches only when asked to, for a while.
+// connected, which the search can disturb. It also breaks up the sound of a
+// Bluetooth speaker, as the radio is busy elsewhere: while a device's sound
+// goes over Bluetooth it searches only when asked to, once.
 //
 // Pairing a device also trusts it, so it may connect by itself from then on,
 // and connects it. While it pairs, BluetoothAgent answers BlueZ's questions;
@@ -79,6 +79,8 @@ class Bluetooth : public QObject
     // A device's sound goes over Bluetooth and a search would disturb it: the
     // page does not look for devices by itself, but with search().
     Q_PROPERTY(bool searchDisturbs READ searchDisturbs NOTIFY changed)
+    // The names of those devices: "JBL Flip 5", "Headphones and JBL Flip 5".
+    Q_PROPERTY(QString searchDisturbsWhat READ searchDisturbsWhat NOTIFY changed)
     // Something is being paired, connected or disconnected.
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
     // The devices paired with this computer.
@@ -97,6 +99,7 @@ public:
     QString summary() const;
     bool discovering() const { return !m_discoveryOn.isEmpty(); }
     bool searchDisturbs() const { return !m_transports.isEmpty(); }
+    QString searchDisturbsWhat() const;
     bool busy() const { return !m_doing.isEmpty(); }
     BluetoothDevices *devices() const { return m_paired; }
     BluetoothDevices *nearby() const { return m_nearby; }
@@ -104,9 +107,10 @@ public:
     void setActive(bool active);
 
     Q_INVOKABLE void setPowered(bool powered);
-    // Looks for devices for a while, although it disturbs the sound.
+    // Looks for devices once, although it disturbs the sound.
     Q_INVOKABLE void search();
     // How long that is, in milliseconds.
+    int searchTime() const { return m_searchTime.interval(); }
     void setSearchTime(int time) { m_searchTime.setInterval(time); }
     // Pairs a nearby device, trusts it and connects it. One at a time.
     Q_INVOKABLE void pair(const QString &path);

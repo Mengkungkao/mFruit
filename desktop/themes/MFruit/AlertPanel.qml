@@ -26,6 +26,8 @@ Item {
         ? { text: b, role: "" }
         : { text: String(b.text), role: b.role || "" })
     readonly property bool sideBySide: actions.length === 2
+    // The button with a ring round it: where the keyboard is, or -1.
+    property int current: -1
     readonly property int buttonHeight: Theme.space.touchTarget
 
     signal clicked(int index)
@@ -99,6 +101,15 @@ Item {
                     color: Theme.color.highlight
                     bottomLeftRadius: button.lastRow && (button.index === 0 || !panel.sideBySide) ? Theme.radius.sheet : 0
                     bottomRightRadius: button.lastRow && (button.index === 1 || !panel.sideBySide) ? Theme.radius.sheet : 0
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: Theme.space.xxs
+                    visible: button.index === panel.current
+                    color: "transparent"
+                    radius: height / 2
+                    border.width: 2
+                    border.color: Theme.color.focusRing
                 }
                 // The line above each button, and between two side by side.
                 Rectangle {

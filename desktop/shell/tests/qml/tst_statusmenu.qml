@@ -144,6 +144,10 @@ Item {
         }
 
         function init() {
+            // What a test that failed left.
+            inputs.clear();
+            panel.height = root.height;
+            panel.muted = false;
             panel.screenWidth = root.width;
             panel.kind = "wifi";
             panel.anchor = Qt.rect(1000, 0, 30, 32);

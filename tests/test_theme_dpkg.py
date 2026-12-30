@@ -220,5 +220,5 @@ def test_sidebar_marks_the_last_section(shots, scheme):
     out, _ = shots
     colours = tokens_for(scheme)
     _, _, rows = read_png(out / f"{scheme}-control-centre.png")
-    assert close_to(rows[594][200], rgb8(colours["accent"])), rows[594][200]
-    assert close_to(rows[550][200], rgb8(colours["secondaryBackground"])), rows[550][200]
+    assert close_to(rows[538][200], rgb8(colours["accent"])), rows[538][200]
+    assert close_to(rows[494][200], rgb8(colours["secondaryBackground"])), rows[494][200]

@@ -42,6 +42,9 @@ void MockLook::isolate(const QString &configHome)
 {
     qputenv("GSETTINGS_BACKEND", "memory");
     qputenv("GSETTINGS_SCHEMA_DIR", TEST_SCHEMAS);
+    // An on-screen keyboard there is, for the Accessibility page.
+    qputenv("MFRUIT_SETTINGS_OSK_AUTOSTART", "/bin/sh");
+    qputenv("MFRUIT_SETTINGS_OSK_SQUEEKBOARD", "/bin/sh");
     if (!dataFolders().isValid())
         qFatal("no temporary folder");
     qputenv("XDG_DATA_HOME", (dataFolders().path() + u"/home"_s).toUtf8());
@@ -83,6 +86,12 @@ MockLook::MockLook(QObject *parent)
 
 void MockLook::reset()
 {
+    m_access.setTextScale(1);
+    m_access.setPointerSize(24);
+    m_access.setHighContrast(false);
+    m_access.setReduceMotion(false);
+    m_access.setZoomLens(false);
+    m_access.setKeyboardAlways(false);
     m_look.setDark(false);
     m_look.setAccent(u"orange"_s);
     m_look.setWallpaper({}, {});

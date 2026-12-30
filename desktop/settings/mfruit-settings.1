@@ -1,4 +1,4 @@
-.TH MFRUIT-SETTINGS 1 2026-12-26 "mFruit OS" "mFruit OS"
+.TH MFRUIT-SETTINGS 1 2026-12-30 "mFruit OS" "mFruit OS"
 .SH NAME
 mfruit-settings \- the mFruit OS Settings app
 .SH SYNOPSIS
@@ -8,11 +8,13 @@ mfruit-settings \- the mFruit OS Settings app
 .B mfruit-settings \-\-list
 .SH DESCRIPTION
 .B mfruit-settings
-opens Settings: a list of pages in groups (Wi-Fi and Bluetooth; Sound,
-Display and Appearance; Date & Time and Raspberry Pi; Software Update and
-About) with a search field at the top. Choosing a page slides it in from the
-right; its back button, Escape, Alt+Left or the mouse's back button slide it
-out again, and on a touch screen so does a swipe from the left edge.
+opens Settings: a list of pages in groups (Wi-Fi and Bluetooth; General,
+Accessibility, Appearance, Display and Sound; Raspberry Pi) with a search field at the top.
+General holds About, Software Update, Storage and Date & Time; in a wide window
+it is the page that is open at first. Choosing a page
+slides it in from the right; its back button, Escape, Alt+Left or the mouse's
+back button slide it out again, and on a touch screen so does a swipe from the
+left edge.
 .PP
 There is one Settings window, at a size for the screen. Started again, it
 comes forward, at
@@ -40,8 +42,14 @@ volumes, through the sound server.
 The Display page sets each screen's resolution, refresh rate, scale and
 rotation, through the compositor. After a change of resolution, refresh rate
 or rotation it asks whether to keep it; with no answer in 20 seconds, or when
-Settings is closed, the screen goes back to how it was.
+Settings is closed, the screen goes back to how it was. With several screens
+connected it also chooses how they work together (extend the desktop, show
+the same on all, or use only one), where they stand, and which one is the main
+screen, where search, notifications and questions open.
 .PP
+The Accessibility page makes text and the pointer larger, contrast stronger
+and motion less, names the keys for zoom, and has the on\-screen keyboard
+open for every text field.
 The Appearance page chooses light or dark, the accent colour and the
 wallpaper: a gradient into the accent, one of the drawings installed, or a
 picture of one's own, of which Settings keeps a copy. They are kept in GNOME's
@@ -67,6 +75,15 @@ The Software Update page lists the updates there are, with what installing
 them adds and removes, and installs them, through PackageKit and
 .BR apt (8).
 An installation goes on when Settings is closed.
+.PP
+The Storage page says how much of the disk is in use, and by what: apps, the
+person's own files, the packages
+.BR apt\-get (8)
+has downloaded, the Bin, and the system, which is the rest. It empties the Bin,
+and clears the downloaded packages through
+.BR mfruitos-system ,
+which asks for an administrator's password. USB drives that are connected are
+under it, to eject through UDisks.
 .PP
 The About page has this computer's name, which can be changed there, its
 model and memory, the version of the system and the kernel, the processor's
@@ -98,10 +115,13 @@ sees and does.
 .I ~/.config/mfruitos/displays.conf
 The screens as they were set on the Display page, one
 .BR kanshi (5)
-profile for each set of screens;
+profile for each set of screens and each way they were used together;
 .I mfruitos\-displays.service
 puts them back when the session starts. Without the file the compositor
 chooses, so removing it undoes the settings at the next login.
+.TP
+.I ~/.config/mfruitos/main-screen
+The name of the main screen. Without it, the first by its plug's name.
 .TP
 .I ~/.local/share/mfruitos/wallpapers/
 The copy of the person's own picture for the wallpaper.

@@ -27,7 +27,8 @@ QtObject {
     // there gives the first choice, orange.
     property string accent: "orange"
     // The accents a person can choose, in the scheme in use.
-    readonly property list<AccentColors> accents: dark ? darkAccents : lightAccents
+    readonly property list<AccentColors> accents: highContrast ? (dark ? darkContrastAccents : lightContrastAccents)
+                                                               : dark ? darkAccents : lightAccents
 
     function accentOf(accents, name) {
         let fallback = null;
@@ -45,17 +46,29 @@ QtObject {
     // are 0. Fades keep their time, so a change still shows.
     property bool reduceMotion: false
 
+    // Increase Contrast. When true, text and lines stand out more from what
+    // is behind them (7:1 for text, 3:1 for lines), what can be pressed has an
+    // edge, and the materials let nothing through.
+    property bool highContrast: false
+
+    // Text Size: how much larger than drawn text is, from 1 to 1.5. Every
+    // style of the type scale follows, with its line height.
+    property real textScale: 1
+
     readonly property string fontFamily: "Inter"
     readonly property string displayFontFamily: "Inter Display"
 
-    readonly property Colors color: dark ? darkColors : lightColors
+    readonly property Colors color: highContrast ? (dark ? darkContrastColors : lightContrastColors)
+                                                 : dark ? darkColors : lightColors
     readonly property TypeScale type: TypeScale {
         textFamily: theme.fontFamily
         displayFamily: theme.displayFontFamily
+        factor: theme.textScale
     }
     readonly property Spacing space: Spacing {}
     readonly property Radii radius: Radii {}
-    readonly property Materials material: dark ? darkMaterials : lightMaterials
+    readonly property Materials material: highContrast ? (dark ? darkContrastMaterials : lightContrastMaterials)
+                                                       : dark ? darkMaterials : lightMaterials
     readonly property Motion motion: Motion {
         reduced: theme.reduceMotion
     }
@@ -84,8 +97,33 @@ QtObject {
         AccentColors { name: "purple"; accent: "#c07cff"; accentLabel: "#170028"; selection: "#5cc07cff"; focusRing: "#ccc07cff" },
         AccentColors { name: "slate"; accent: "#a4a9b3"; accentLabel: "#0f1114"; selection: "#5ca4a9b3"; focusRing: "#cca4a9b3" }
     ]
+    // The same hues with more contrast, 7:1 as text on every background.
+    readonly property list<AccentColors> lightContrastAccents: [
+        AccentColors { name: "blue"; accent: "#134dae"; accentLabel: "#ffffff"; selection: "#662f74e8"; focusRing: "#134dae" },
+        AccentColors { name: "teal"; accent: "#0d5a68"; accentLabel: "#ffffff"; selection: "#661597ad"; focusRing: "#0d5a68" },
+        AccentColors { name: "green"; accent: "#165e26"; accentLabel: "#ffffff"; selection: "#6628a745"; focusRing: "#165e26" },
+        AccentColors { name: "yellow"; accent: "#674d00"; accentLabel: "#ffffff"; selection: "#66f5b800"; focusRing: "#674d00" },
+        AccentColors { name: "orange"; accent: "#8a3900"; accentLabel: "#ffffff"; selection: "#66f08a24"; focusRing: "#8a3900" },
+        AccentColors { name: "red"; accent: "#a21c14"; accentLabel: "#ffffff"; selection: "#66e5372c"; focusRing: "#a21c14" },
+        AccentColors { name: "pink"; accent: "#a11444"; accentLabel: "#ffffff"; selection: "#66e84079"; focusRing: "#a11444" },
+        AccentColors { name: "purple"; accent: "#7528af"; accentLabel: "#ffffff"; selection: "#669b4dd6"; focusRing: "#7528af" },
+        AccentColors { name: "slate"; accent: "#4e5259"; accentLabel: "#ffffff"; selection: "#667b818c"; focusRing: "#4e5259" }
+    ]
+    readonly property list<AccentColors> darkContrastAccents: [
+        AccentColors { name: "blue"; accent: "#8ab8ff"; accentLabel: "#000000"; selection: "#804d93ff"; focusRing: "#8ab8ff" },
+        AccentColors { name: "teal"; accent: "#4ac6db"; accentLabel: "#000000"; selection: "#8042c3d9"; focusRing: "#4ac6db" },
+        AccentColors { name: "green"; accent: "#3ecf6b"; accentLabel: "#000000"; selection: "#803ccf6a"; focusRing: "#3ecf6b" },
+        AccentColors { name: "yellow"; accent: "#ffcf33"; accentLabel: "#000000"; selection: "#80ffcf33"; focusRing: "#ffcf33" },
+        AccentColors { name: "orange"; accent: "#ffa048"; accentLabel: "#000000"; selection: "#80ff9a3c"; focusRing: "#ffa048" },
+        AccentColors { name: "red"; accent: "#ff9c95"; accentLabel: "#000000"; selection: "#80ff554a"; focusRing: "#ff9c95" },
+        AccentColors { name: "pink"; accent: "#ff98b9"; accentLabel: "#000000"; selection: "#80ff5f92"; focusRing: "#ff98b9" },
+        AccentColors { name: "purple"; accent: "#d3a3ff"; accentLabel: "#000000"; selection: "#80c07cff"; focusRing: "#d3a3ff" },
+        AccentColors { name: "slate"; accent: "#b2b7bf"; accentLabel: "#000000"; selection: "#80a4a9b3"; focusRing: "#b2b7bf" }
+    ]
     readonly property AccentColors lightAccent: accentOf(lightAccents, accent)
     readonly property AccentColors darkAccent: accentOf(darkAccents, accent)
+    readonly property AccentColors lightContrastAccent: accentOf(lightContrastAccents, accent)
+    readonly property AccentColors darkContrastAccent: accentOf(darkContrastAccents, accent)
 
     readonly property Colors lightColors: Colors {
         dark: false
@@ -195,6 +233,115 @@ QtObject {
         scrim: "#8c000000"
     }
 
+    // Increase Contrast.
+    readonly property Colors lightContrastColors: Colors {
+        dark: false
+
+        background: "#ffffff"
+        secondaryBackground: "#f5f4f2"
+        tertiaryBackground: "#ffffff"
+        groupedBackground: "#f5f4f2"
+        secondaryGroupedBackground: "#ffffff"
+        tertiaryGroupedBackground: "#f5f4f2"
+
+        label: "#000000"
+        secondaryLabel: "#e62b2927"
+        tertiaryLabel: "#cc2b2927"
+        quaternaryLabel: "#992b2927"
+        placeholder: "#cc2b2927"
+        link: theme.lightContrastAccent.accent
+
+        fill: "#66686560"
+        secondaryFill: "#5c686560"
+        tertiaryFill: "#47686560"
+        quaternaryFill: "#33686560"
+
+        separator: "#9e2b2927"
+        opaqueSeparator: "#7d7a75"
+
+        accent: theme.lightContrastAccent.accent
+        accentLabel: theme.lightContrastAccent.accentLabel
+
+        success: "#0f5a26"
+        warning: "#6b4300"
+        danger: "#a3170d"
+        info: "#0b4bb3"
+
+        red: "#e5372c"
+        orange: "#f08a24"
+        yellow: "#f5b800"
+        green: "#28a745"
+        mint: "#00b3a1"
+        teal: "#1597ad"
+        cyan: "#2aa6e0"
+        blue: "#2f74e8"
+        indigo: "#5b51e0"
+        purple: "#9b4dd6"
+        pink: "#e84079"
+        brown: "#9b7350"
+        gray: "#8a8782"
+
+        highlight: "#29000000"
+        selection: theme.lightContrastAccent.selection
+        focusRing: theme.lightContrastAccent.focusRing
+        shadow: "#59000000"
+        scrim: "#8c000000"
+    }
+
+    readonly property Colors darkContrastColors: Colors {
+        dark: true
+
+        background: "#000000"
+        secondaryBackground: "#1c1b19"
+        tertiaryBackground: "#2c2a27"
+        groupedBackground: "#000000"
+        secondaryGroupedBackground: "#1c1b19"
+        tertiaryGroupedBackground: "#2c2a27"
+
+        label: "#ffffff"
+        secondaryLabel: "#e6f5f3ef"
+        tertiaryLabel: "#ccf5f3ef"
+        quaternaryLabel: "#99f5f3ef"
+        placeholder: "#ccf5f3ef"
+        link: theme.darkContrastAccent.accent
+
+        fill: "#8a8a8680"
+        secondaryFill: "#7a8a8680"
+        tertiaryFill: "#668a8680"
+        quaternaryFill: "#528a8680"
+
+        separator: "#80f5f3ef"
+        opaqueSeparator: "#a09d97"
+
+        accent: theme.darkContrastAccent.accent
+        accentLabel: theme.darkContrastAccent.accentLabel
+
+        success: "#4be07a"
+        warning: "#ffd460"
+        danger: "#ff9d96"
+        info: "#8dbeff"
+
+        red: "#ff554a"
+        orange: "#ff9a3c"
+        yellow: "#ffcf33"
+        green: "#3ccf6a"
+        mint: "#3fe0cd"
+        teal: "#42c3d9"
+        cyan: "#5cc6f5"
+        blue: "#4d93ff"
+        indigo: "#7f76ff"
+        purple: "#c07cff"
+        pink: "#ff5f92"
+        brown: "#b8926f"
+        gray: "#8e8b86"
+
+        highlight: "#33ffffff"
+        selection: theme.darkContrastAccent.selection
+        focusRing: theme.darkContrastAccent.focusRing
+        shadow: "#b3000000"
+        scrim: "#b3000000"
+    }
+
     // The three materials: a translucent tint over the wallpaper, blurred
     // once and cached (see BlurredBackdrop), never blurred live.
     readonly property Materials lightMaterials: Materials {
@@ -236,6 +383,49 @@ QtObject {
             tint: "#c71c1b19"
             fallback: "#fa1c1b19"
             border: "#14ffffff"
+        }
+    }
+
+    // With more contrast nothing shows through.
+    readonly property Materials lightContrastMaterials: Materials {
+        thin: MaterialStyle {
+            name: "thin"
+            tint: "#ffffff"
+            fallback: "#ffffff"
+            border: "#9e2b2927"
+        }
+        regular: MaterialStyle {
+            name: "regular"
+            tint: "#f5f4f2"
+            fallback: "#f5f4f2"
+            border: "#9e2b2927"
+        }
+        thick: MaterialStyle {
+            name: "thick"
+            tint: "#f5f4f2"
+            fallback: "#f5f4f2"
+            border: "#9e2b2927"
+        }
+    }
+
+    readonly property Materials darkContrastMaterials: Materials {
+        thin: MaterialStyle {
+            name: "thin"
+            tint: "#1c1b19"
+            fallback: "#1c1b19"
+            border: "#80f5f3ef"
+        }
+        regular: MaterialStyle {
+            name: "regular"
+            tint: "#1c1b19"
+            fallback: "#1c1b19"
+            border: "#80f5f3ef"
+        }
+        thick: MaterialStyle {
+            name: "thick"
+            tint: "#1c1b19"
+            fallback: "#1c1b19"
+            border: "#80f5f3ef"
         }
     }
 }

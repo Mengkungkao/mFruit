@@ -6,7 +6,7 @@ Files: *
 Copyright: 2026 mFruit OS contributors
 License: Expat
 
-Files: settings/protocols/wlr-output-management-unstable-v1.xml
+Files: common/protocols/wlr-output-management-unstable-v1.xml
 Copyright: 2019 Purism SPC
 License: HPND-sell-variant
 

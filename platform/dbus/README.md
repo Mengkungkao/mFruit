@@ -12,6 +12,7 @@ and its tests check that the service on the bus matches the file.
 | [`org.mfruitos.Core1.Settings.xml`](org.mfruitos.Core1.Settings.xml) | [`mfruitos-core`](../core/README.md) | session | `/org/mfruitos/Core1` |
 | [`org.mfruitos.System1.Settings.xml`](org.mfruitos.System1.Settings.xml) | [`mfruitos-system`](../system/README.md) | system | `/org/mfruitos/System1` |
 | [`org.mfruitos.System1.Power.xml`](org.mfruitos.System1.Power.xml) | [`mfruitos-system`](../system/README.md) | system | `/org/mfruitos/System1` |
+| [`org.mfruitos.System1.Storage.xml`](org.mfruitos.System1.Storage.xml) | [`mfruitos-system`](../system/README.md) | system | `/org/mfruitos/System1` |
 | [`org.mfruitos.Hardware1.Board.xml`](org.mfruitos.Hardware1.Board.xml) | [`mfruitos-hardware`](../hardware/README.md) | session | `/org/mfruitos/Hardware1` |
 | [`org.mfruitos.Hardware1.Serial.xml`](org.mfruitos.Hardware1.Serial.xml) | [`mfruitos-hardware`](../hardware/README.md) | session | `/org/mfruitos/Hardware1` |
 

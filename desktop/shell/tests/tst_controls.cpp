@@ -17,6 +17,7 @@
 #include "brightness.h"
 #include "keyboard.h"
 #include "keyboarddevices.h"
+#include "labwcfile.h"
 #include "recency.h"
 #include "rfkill.h"
 
@@ -46,15 +47,22 @@ private:
         Look()
         {
             qputenv("XDG_CONFIG_HOME", QFile::encodeName(m_config.path()));
+            QDir(m_config.path()).mkpath(u"labwc"_s);
             for (const char *key : {"color-scheme", "accent-color", "gtk-theme"})
                 g_settings_reset(m_interface, key);
             for (const char *key : {"picture-options", "picture-uri", "picture-uri-dark"})
                 g_settings_reset(m_background, key);
+            g_settings_reset(m_interface, "cursor-size");
+            g_settings_reset(m_contrast, "high-contrast");
+            g_settings_reset(m_magnifier, "lens-mode");
         }
         ~Look()
         {
             g_object_unref(m_interface);
             g_object_unref(m_background);
+            g_object_unref(m_contrast);
+            g_object_unref(m_magnifier);
+            qunsetenv("XCURSOR_SIZE");
         }
         Q_DISABLE_COPY_MOVE(Look)
 
@@ -73,6 +81,15 @@ private:
         {
             QVERIFY(g_settings_set_string(m_background, key, value));
         }
+        void setPointer(int size) const { QVERIFY(g_settings_set_int(m_interface, "cursor-size", size)); }
+        void setContrast(bool on) const { QVERIFY(g_settings_set_boolean(m_contrast, "high-contrast", on)); }
+        void setLens(bool on) const { QVERIFY(g_settings_set_boolean(m_magnifier, "lens-mode", on)); }
+        QString environmentFile() const { return m_config.filePath(u"labwc/environment"_s); }
+        QByteArray environment() const
+        {
+            QFile file(environmentFile());
+            return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        }
         QString rcXml() const { return m_config.filePath(u"labwc/rc.xml"_s); }
         QByteArray rc() const
         {
@@ -84,6 +101,8 @@ private:
         QTemporaryDir m_config;
         GSettings *m_interface = g_settings_new("org.gnome.desktop.interface");
         GSettings *m_background = g_settings_new("org.gnome.desktop.background");
+        GSettings *m_contrast = g_settings_new("org.gnome.desktop.a11y.interface");
+        GSettings *m_magnifier = g_settings_new("org.gnome.desktop.a11y.magnifier");
     };
 
     static QByteArray themed(const QByteArray &rcxml, const QString &theme)
@@ -221,6 +240,8 @@ private Q_SLOTS:
         QCOMPARE(Appearance::themeName(u"orange"_s, true), u"mFruit-Dark"_s);
         QCOMPARE(Appearance::themeName(u"blue"_s, false), u"mFruit-Blue"_s);
         QCOMPARE(Appearance::themeName(u"slate"_s, true), u"mFruit-Slate-Dark"_s);
+        QCOMPARE(Appearance::themeName(u"orange"_s, false, true), u"mFruit-Contrast"_s);
+        QCOMPARE(Appearance::themeName(u"blue"_s, true, true), u"mFruit-Blue-Contrast-Dark"_s);
         // Settings with no accent colour, as before GNOME 47: orange.
         QCOMPARE(Appearance::themeName(QString(), true), u"mFruit-Dark"_s);
     }
@@ -231,6 +252,7 @@ private Q_SLOTS:
         QCOMPARE(Appearance::gtkThemeFor(u"mFruit-Dark"_s, u"mFruit"_s), u"mFruit"_s);
         QCOMPARE(Appearance::gtkThemeFor(u"mFruit-Blue-Dark"_s, u"mFruit-Pink"_s), u"mFruit-Pink"_s);
         QCOMPARE(Appearance::gtkThemeFor(QString(), u"mFruit-Dark"_s), u"mFruit-Dark"_s);
+        QCOMPARE(Appearance::gtkThemeFor(u"mFruit-Blue-Contrast-Dark"_s, u"mFruit"_s), u"mFruit"_s);
         // A theme the person chose stays, whatever its name begins with.
         QCOMPARE(Appearance::gtkThemeFor(u"Adwaita"_s, u"mFruit-Dark"_s), u"Adwaita"_s);
         QCOMPARE(Appearance::gtkThemeFor(u"mFruitier"_s, u"mFruit-Dark"_s), u"mFruitier"_s);
@@ -293,6 +315,95 @@ private Q_SLOTS:
         QCOMPARE(look.interface("gtk-theme"), u"Adwaita"_s);
         // labwc's is a choice of its own.
         QVERIFY(look.rc().contains("<name>mFruit-Green-Dark</name>"));
+    }
+
+    void followsMoreContrast()
+    {
+        const Look look;
+        const Appearance appearance;
+        look.setContrast(true);
+        QTRY_COMPARE(look.interface("gtk-theme"), u"mFruit-Contrast"_s);
+        QVERIFY(look.rc().contains("<name>mFruit-Contrast</name>"));
+        look.setInterface("color-scheme", "prefer-dark");
+        QTRY_COMPARE(look.interface("gtk-theme"), u"mFruit-Contrast-Dark"_s);
+        look.setContrast(false);
+        QTRY_COMPARE(look.interface("gtk-theme"), u"mFruit-Dark"_s);
+        QVERIFY(look.rc().contains("<name>mFruit-Dark</name>"));
+    }
+
+    void followsTheZoomLens()
+    {
+        const Look look;
+        const Appearance appearance;
+        look.setLens(true);
+        QTRY_VERIFY(look.rc().contains("<width>480</width>"));
+        QVERIFY(look.rc().contains("<height>480</height>"));
+        QCOMPARE(look.rc().count("<magnifier>"), 1);
+        look.setLens(false);
+        QTRY_VERIFY(look.rc().contains("<width>-1</width>"));
+        QVERIFY(look.rc().contains("<height>-1</height>"));
+        // Beside a theme of the person's own, which stays.
+        write(look.rcXml(), "<labwc_config><theme><name>Nightmare</name></theme></labwc_config>");
+        look.setLens(true);
+        QTRY_VERIFY(look.rc().contains("<width>480</width>"));
+        QVERIFY(look.rc().contains("<name>Nightmare</name>"));
+    }
+
+    void zoomLensLeavesTheRest()
+    {
+        // Nothing to say: nothing written.
+        const QByteArray plain = "<labwc_config></labwc_config>";
+        QCOMPARE(Appearance::withZoomLens(plain, false), plain);
+        QVERIFY(Appearance::withZoomLens(QByteArray(), false).isNull());
+        // A size of the person's own, and what is not XML.
+        const QByteArray own = "<labwc_config><magnifier><width>300</width></magnifier></labwc_config>";
+        QCOMPARE(Appearance::withZoomLens(own, true), own);
+        QCOMPARE(Appearance::withZoomLens(own, false), own);
+        QCOMPARE(Appearance::withZoomLens("<labwc_config>", true), QByteArray("<labwc_config>"));
+        const QByteArray out = Appearance::withZoomLens(
+            "<labwc_config><!-- Mine --><magnifier><increment>0.5</increment></magnifier></labwc_config>", true);
+        QVERIFY2(out.contains("<increment>0.5</increment>") && out.contains("<!-- Mine -->")
+                     && out.contains("<width>480</width>") && out.contains("<height>480</height>"),
+                 out.constData());
+    }
+
+    void followsThePointerSize()
+    {
+        const Look look;
+        write(look.environmentFile(), "XKB_DEFAULT_LAYOUT=gb\n# mine");
+        const Appearance appearance;
+        QCOMPARE(look.environment(), QByteArray("XKB_DEFAULT_LAYOUT=gb\n# mine\n"));
+        look.setPointer(48);
+        QTRY_COMPARE(look.environment(), QByteArray("XKB_DEFAULT_LAYOUT=gb\n# mine\nXCURSOR_SIZE=48\n"));
+        // For the apps it starts.
+        QCOMPARE(qgetenv("XCURSOR_SIZE"), QByteArray("48"));
+        look.setPointer(24);
+        QTRY_COMPARE(look.environment(), QByteArray("XKB_DEFAULT_LAYOUT=gb\n# mine\nXCURSOR_SIZE=24\n"));
+        QCOMPARE(qgetenv("XCURSOR_SIZE"), QByteArray("24"));
+    }
+
+    void pointerSizeWhenItStarts()
+    {
+        const Look look;
+        // Written by the person, and nothing chosen in Settings.
+        write(look.environmentFile(), "XCURSOR_SIZE=30");
+        {
+            const Appearance appearance;
+            QCOMPARE(look.environment(), QByteArray("XCURSOR_SIZE=30\n"));
+        }
+        // Chosen while the shell did not run.
+        look.setPointer(72);
+        const Appearance appearance;
+        QCOMPARE(look.environment(), QByteArray("XCURSOR_SIZE=72\n"));
+    }
+
+    void environmentLines()
+    {
+        QCOMPARE(LabwcFile::variable("A=1\nXCURSOR_SIZE=30\n XCURSOR_SIZE=36 \n", "XCURSOR_SIZE"), u"36"_s);
+        QCOMPARE(LabwcFile::variable("#XCURSOR_SIZE=30\nMY_XCURSOR_SIZE=1", "XCURSOR_SIZE"), QString());
+        QCOMPARE(LabwcFile::withVariable(QByteArray(), "XCURSOR_SIZE", "36"), QByteArray("XCURSOR_SIZE=36\n"));
+        QCOMPARE(LabwcFile::withVariable("XCURSOR_SIZE=30\nA=1\n", "XCURSOR_SIZE", "36"),
+                 QByteArray("XCURSOR_SIZE=36\nA=1\n"));
     }
 
     void catchesUpWhenItStarts()
@@ -640,6 +751,28 @@ private Q_SLOTS:
         QTRY_VERIFY_WITH_TIMEOUT(opensByItself(), 2000);
         files.plugIn();
         QTRY_VERIFY_WITH_TIMEOUT(!opensByItself(), 2000);
+    }
+
+    void keyboardAlwaysOpensByItself()
+    {
+        // Chosen on Settings' Accessibility page: with a keyboard too.
+        GSettings *own = g_settings_new("org.mfruitos.desktop.a11y");
+        const auto tidy = qScopeGuard([own] {
+            g_settings_reset(own, "screen-keyboard-always");
+            g_object_unref(own);
+        });
+        OnScreen files(0);
+        files.plugIn();
+        Keyboard keyboard;
+        QVERIFY(!opensByItself());
+        QTest::qWait(50);
+        QCOMPARE(files.startCount(), 0);
+        g_settings_set_boolean(own, "screen-keyboard-always", TRUE);
+        QTRY_VERIFY(opensByItself());
+        // And it is there to open.
+        QTRY_COMPARE_WITH_TIMEOUT(files.startCount(), 1, 3000);
+        g_settings_set_boolean(own, "screen-keyboard-always", FALSE);
+        QTRY_VERIFY(!opensByItself());
     }
 
     void keyboardOffLeavesTheSettingAlone()

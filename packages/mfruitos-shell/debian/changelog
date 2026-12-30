@@ -1,3 +1,36 @@
+mfruitos-shell (0.28) trixie; urgency=medium
+
+  * Follows the choices on the Accessibility page of Settings: more
+    contrast, less motion, the pointer's size, zoom around the pointer, and
+    the on-screen keyboard with a keyboard connected too.
+  * Has the GSettings schema org.mfruitos.desktop.a11y for the last one.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 19:35:29 +1100
+
+mfruitos-shell (0.27) trixie; urgency=medium
+
+  * When the only screen in use is unplugged, the other one is turned on
+    also if labwc is told to make a virtual screen (LABWC_FALLBACK_OUTPUT),
+    as for controlling the computer from afar. A virtual screen no longer
+    counts while a real one is connected.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 09:50:00 +1100
+
+mfruitos-shell (0.26) trixie; urgency=medium
+
+  * With two screens connected, Control Centre shows how they work together,
+    as pictures to choose from: Extend, Duplicate, or only one of them.
+    Super+P opens it there. A question follows, on every screen, and with no
+    answer in 20 seconds the screens go back to how they were.
+  * The home screen is on every screen, not only on the first. A page holds
+    as many icons as the smallest of the screens has room for.
+  * Search, Control Centre, Notification Centre, banners and the password
+    prompt open on the main screen, which is chosen in Settings (Display).
+  * When the only screen in use is unplugged and another is connected, that
+    one is turned on.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Tue, 29 Dec 2026 04:00:00 +1100
+
 mfruitos-shell (0.25) trixie; urgency=medium
 
   * Control Centre has the sound's output and the microphone: a tap on one

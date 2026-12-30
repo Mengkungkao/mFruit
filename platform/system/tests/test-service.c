@@ -9,7 +9,7 @@
 static void
 test_interfaces_are_the_files (void)
 {
-  const char *names[] = { SYSTEM_SETTINGS, SYSTEM_POWER };
+  const char *names[] = { SYSTEM_SETTINGS, SYSTEM_POWER, SYSTEM_STORAGE };
   for (guint i = 0; i < G_N_ELEMENTS (names); i++)
     {
       g_autofree char *resource = g_strdup_printf ("/org/mfruitos/system/%s.xml", names[i]);
@@ -35,8 +35,9 @@ test_interfaces_are_the_files (void)
 static void
 test_handlers_must_match_the_interface_files (void)
 {
-  GDBusInterfaceInfo *infos[3] = { system_interface_info (SYSTEM_SETTINGS, NULL),
-                                   system_interface_info (SYSTEM_POWER, NULL), NULL };
+  GDBusInterfaceInfo *infos[4] = { system_interface_info (SYSTEM_SETTINGS, NULL),
+                                   system_interface_info (SYSTEM_POWER, NULL),
+                                   system_interface_info (SYSTEM_STORAGE, NULL), NULL };
   g_auto (GStrv) methods = system_service_methods ();
   g_auto (GStrv) properties = system_service_properties ();
   g_autoptr (GError) error = NULL;

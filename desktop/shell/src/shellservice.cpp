@@ -82,6 +82,12 @@ void ShellService::ToggleControlCentre()
     Q_EMIT toggleControlCentreRequested();
 }
 
+void ShellService::ToggleScreens()
+{
+    qCDebug(lcDisplays) << "displays: toggle asked for on the session bus";
+    Q_EMIT toggleScreensRequested();
+}
+
 void ShellService::ToggleNotifications()
 {
     qCDebug(lcNotifications) << "notifications: toggle asked for on the session bus";

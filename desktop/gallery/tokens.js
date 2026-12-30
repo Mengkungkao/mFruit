@@ -82,7 +82,7 @@ function hex(c) {
 
 // The Gallery's command line, after the qml tool's "--".
 function parseOptions(argv) {
-    var options = { scheme: "", accent: "", reduceMotion: false, section: "", fps: false, bench: 0, shots: "", tokens: false };
+    var options = { scheme: "", accent: "", reduceMotion: false, contrast: false, textScale: 1, section: "", fps: false, bench: 0, shots: "", tokens: false };
     var start = argv.indexOf("--");
     var args = start >= 0 ? argv.slice(start + 1) : [];
     for (var i = 0; i < args.length; i++) {
@@ -93,6 +93,10 @@ function parseOptions(argv) {
             options.accent = args[++i];
         else if (arg === "--reduce-motion")
             options.reduceMotion = true;
+        else if (arg === "--contrast")
+            options.contrast = true;
+        else if (arg === "--text-scale" && i + 1 < args.length)
+            options.textScale = Number(args[++i]) || 1;
         else if (arg === "--section" && i + 1 < args.length)
             options.section = args[++i];
         else if (arg === "--fps")

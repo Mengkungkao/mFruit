@@ -1829,7 +1829,9 @@ def test_thonnys_open_menu_goes_with_its_window(session, shell):
         time.sleep(0.5)
         done = as_person(entry, runtime, display, "wlrctl", "toplevel", "minimize", "app_id:Thonny")
         assert done.returncode == 0, done.stderr
-        assert wait_for(lambda: said()[-1] == "closed", 5), said()
+        assert wait_for(lambda: said()[-1].startswith("closed"), 5), said()
+        # With its window, not a moment later: a person sees 100 ms.
+        assert int(said()[-1].split()[1]) < 50, said()
         time.sleep(0.5)
         grim(runtime, display, OUT / "thonny-menu-minimised.png")
     finally:

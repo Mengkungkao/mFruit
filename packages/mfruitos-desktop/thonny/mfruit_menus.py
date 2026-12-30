@@ -28,9 +28,10 @@ foreach open {menuBar popup} {
 def close_menus_that_are_left(window):
     """Closes the open menu of this Tk window's app once the menu has lost the
     keyboard."""
-    # A moment later: a menu that opens has just taken it from the window. In
-    # Tcl, as tkinter does not know the menu bar's own menus.
-    window.bind_all("<FocusOut>", lambda event: window.after(100, window.tk.eval, CLOSE), add="+")
+    # At once, to go with its window. A menu that opens has the keyboard by the
+    # time the window hears that it lost it. In Tcl, as tkinter does not know
+    # the menu bar's own menus.
+    window.bind_all("<FocusOut>", lambda event: window.tk.eval(CLOSE), add="+")
 
 
 def load_plugin():

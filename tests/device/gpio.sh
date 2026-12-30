@@ -48,8 +48,9 @@ wait_for_owner() {
 	read -r _ </dev/tty
 }
 
-# The log of the app that this run opened.
-app_log() { on_pi "journalctl --user --boot --no-pager -o cat _SYSTEMD_INVOCATION_ID=$run_id"; }
+# The log of the app that this run opened. Not with --user: a Pi that keeps its
+# journal in memory has no journal of the person's own.
+app_log() { on_pi "journalctl --no-pager -o cat --since=@$began _SYSTEMD_USER_UNIT=$unit.service"; }
 
 # Whether the app's log has a line: <pattern> <what it means>.
 check_log() {
@@ -113,6 +114,7 @@ wait_for_owner "Shut down the Pi before you change wires, if anything is on the 
   Sensor: VIN or VCC - pin 1 (3V3), never 5V; GND - pin 9; SDA - pin 3; SCL - pin 5
 Connect both, and check them again."
 
+began=$(on_pi "date +%s")
 on_pi "systemctl --user stop $unit; systemctl --user reset-failed $unit; pkill -u $person -x mfruit-gpio
 	systemd-run --user --quiet --collect --unit=$unit \
 	--setenv=QT_LOGGING_RULES=mfruit.gpio.debug=true mfruit-gpio" || true

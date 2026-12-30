@@ -1,0 +1,3 @@
+# On purpose: this rule has to win over PackageKit's own in /usr/share, and the
+# system bus reads /etc last. mfruitos-packagekit.conf says more.
+mfruitos-system: dbus-policy-in-etc [etc/dbus-1/system.d/mfruitos-packagekit.conf]

@@ -1,3 +1,12 @@
+mfruitos-store (0.8) trixie; urgency=medium
+
+  * Asks for an administrator's password itself, where one is needed, before
+    it has PackageKit install, update or remove an app: mfruitos-system 0.12
+    lets nobody but root tell PackageKit to ask.
+  * Says nothing when the password prompt was put away.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 31 Dec 2026 02:06:45 +1100
+
 mfruitos-store (0.7) trixie; urgency=medium
 
   * Follows the text size, the contrast and Reduce Motion chosen on the

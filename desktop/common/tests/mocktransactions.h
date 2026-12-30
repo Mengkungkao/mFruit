@@ -42,8 +42,9 @@ public:
     // "Cancel".
     Q_INVOKABLE QStringList calls() const { return m_calls; }
     Q_INVOKABLE void clearCalls() { m_calls.clear(); }
-    // The hints of the last transaction.
-    Q_INVOKABLE QStringList hints() const { return m_hints; }
+    // Someone tried to give a hint: mfruitos-system's rule for the system bus
+    // lets nobody but root do that.
+    Q_INVOKABLE bool hinted() const { return m_hinted; }
 
 protected:
     struct Package {
@@ -83,6 +84,6 @@ private:
     QString m_holdingMethod;
     QMap<QString, QVariantMap> m_transactions;
     QStringList m_calls;
-    QStringList m_hints;
+    bool m_hinted = false;
     int m_next = 1;
 };

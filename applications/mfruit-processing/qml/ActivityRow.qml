@@ -24,7 +24,7 @@ T.AbstractButton {
     property bool current: false
 
     implicitWidth: 320
-    implicitHeight: 48
+    implicitHeight: Math.max(48, texts.implicitHeight + Theme.space.xs)
     leftPadding: Theme.space.md
     rightPadding: Theme.space.md
     hoverEnabled: true

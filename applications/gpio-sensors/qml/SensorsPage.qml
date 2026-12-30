@@ -104,9 +104,14 @@ FocusScope {
             }
 
             GroupedList {
+                objectName: "devices"
+
                 width: parent.width
                 visible: page.i2c.bus >= 0 && page.i2c.devices.length > 0
-                footer: "Choose a sensor to read it."
+                footer: page.i2c.devices.some(device => !device.used && device.sensors !== "")
+                        ? "Tap a sensor to read it."
+                        : "No sensor that the app can read answers. Check the sensor's wires: " + page.i2c.wires
+                          + ", and its power to 3V3 and GND. Then scan again."
 
                 Repeater {
                     model: page.i2c.devices

@@ -69,6 +69,18 @@ Item {
             compare(find("programFile").text, "scan_i2c.py");
         }
 
+        // Something answers, but no sensor that it can read.
+        function test_no_sensor_among_the_devices() {
+            start(root, "sensors");
+            click("scanButton");
+            found([devices[1], devices[2]]);
+            const footer = find("devices").footer;
+            verify(footer.startsWith("No sensor that the app can read answers."), footer);
+            verify(footer.includes("SDA to pin 3, SCL to pin 5"), footer);
+            found(devices);
+            compare(find("devices").footer, "Tap a sensor to read it.");
+        }
+
         function test_nothing_answers() {
             start(root, "sensors");
             click("scanButton");

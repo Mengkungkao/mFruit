@@ -144,7 +144,7 @@ set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml HomeLabel.qm
     SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml SoundTile.qml SoundList.qml
     MicrophoneGlyph.qml Banners.qml BannerCard.qml
     NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml ScreensTile.qml
-    ScreensQuestion.qml MirrorRoom.qml RestCover.qml sizes.js
+    ScreensQuestion.qml MirrorRoom.qml RestCover.qml RestBlack.qml sizes.js
     # Shared with Settings; here a link to it, for the tests.
     "${common_dir}/qml/ScreensPicture.qml")
 install(FILES home.json DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/mfruitos")
@@ -203,7 +203,8 @@ if(MFRUITOS_QML_IMPORT_PATH)
                  SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml SoundTile.qml
                  SoundList.qml MicrophoneGlyph.qml Banners.qml
                  BannerCard.qml NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml
-                 ScreensTile.qml ScreensQuestion.qml MirrorRoom.qml RestCover.qml ScreensPicture.qml)
+                 ScreensTile.qml ScreensQuestion.qml MirrorRoom.qml RestCover.qml RestBlack.qml
+                 ScreensPicture.qml)
         add_test(NAME "qmllint-${file}"
             COMMAND Qt6::qmllint --max-warnings 0 -I "${QT_QML_OUTPUT_DIRECTORY}" -I "${MFRUITOS_QML_IMPORT_PATH}"
                     "${CMAKE_CURRENT_SOURCE_DIR}/${file}")

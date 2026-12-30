@@ -64,7 +64,7 @@ class Rest : public QObject
     // They are off.
     Q_PROPERTY(bool resting READ resting NOTIFY changed)
     // How long they take to fade, in milliseconds.
-    Q_PROPERTY(int fadeTime READ fadeTime NOTIFY changed)
+    Q_PROPERTY(int fadeTime READ fadeTime NOTIFY fadeTimeChanged)
 
 public:
     // On the compositor (restscreens.cpp).
@@ -94,6 +94,8 @@ public:
 Q_SIGNALS:
     void availableChanged();
     void changed();
+    // Before the fade starts.
+    void fadeTimeChanged();
 
 private:
     enum class State { Awake, Fading, Off };

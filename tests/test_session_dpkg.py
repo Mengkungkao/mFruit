@@ -47,6 +47,7 @@ REPO = Path(__file__).resolve().parent.parent
 OUT = Path(os.environ.get("MFRUITOS_TEST_OUT", "/tmp/session-test")) / "session"
 WINDOW_PROBE = REPO / "tests" / "qml" / "window-probe.qml"
 THONNY_PROBE = REPO / "tests" / "session" / "thonny_probe.py"
+THONNY_MENU_PROBE = REPO / "tests" / "session" / "thonny_menu_probe.py"
 ICON_PROBE = REPO / "tests" / "qml" / "icon-probe.qml"
 TEXT_FIELD = REPO / "tests" / "gtk" / "text-field.py"
 PACKAGES = ["mfruitos-greeter", "mfruitos-session", "mfruitos-shell", "mfruitos-desktop-theme", "mfruitos-theme",
@@ -1848,6 +1849,41 @@ def test_an_x11_app_that_names_no_type_opens_maximised_and_its_dialog_does_not(s
     # labwc's title bar and the status bar take the rest of the height.
     assert screen[0] - 4 <= main[0] <= screen[0] and main[1] > screen[1] * 8 // 10, sizes.stdout
     assert dialog == (300, 200), sizes.stdout
+
+
+def test_thonnys_open_menu_goes_with_its_window(session, shell):
+    """A menu of Thonny's is a window that labwc does not look after, and
+    stayed in front of everything when Thonny was minimised. mfruitos-desktop's
+    plug-in for Thonny closes it."""
+    entry, runtime, display = session
+    x11 = x_display(entry, labwc_pid(entry))
+    plugin = "/usr/lib/python3/dist-packages/thonnycontrib/mfruit_menus.py"
+    assert Path(plugin).is_file()
+    log_path = OUT / "thonny-menu.log"
+    log = open(log_path, "w")
+    process = as_user(entry, runtime, ["python3", str(THONNY_MENU_PROBE), plugin], {"DISPLAY": x11}, log)
+    said = lambda: log_path.read_text(errors="replace").splitlines()  # noqa: E731
+    try:
+        assert wait_for(lambda: any(line.startswith("click") for line in said()), 20), said()
+        x, y = next(tuple(map(int, line.split()[1:])) for line in said() if line.startswith("click"))
+        click_at(session, x, y)
+        assert wait_for(lambda: said()[-1] == "open", 5), said()
+        time.sleep(1)
+        assert said()[-1] == "open", said()
+        grim(runtime, display, OUT / "thonny-menu-open.png")
+        # Up over the bar and out to the title bar, as to its button.
+        pointer(session, "move", "0", "-30")
+        time.sleep(0.5)
+        done = as_person(entry, runtime, display, "wlrctl", "toplevel", "minimize", "app_id:Thonny")
+        assert done.returncode == 0, done.stderr
+        assert wait_for(lambda: said()[-1].startswith("closed"), 5), said()
+        # With its window, not a moment later: a person sees 100 ms.
+        assert int(said()[-1].split()[1]) < 50, said()
+        time.sleep(0.5)
+        grim(runtime, display, OUT / "thonny-menu-minimised.png")
+    finally:
+        stop(process)
+        log.close()
 
 
 def core_running(session):

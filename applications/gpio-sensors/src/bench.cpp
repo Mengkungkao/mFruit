@@ -296,11 +296,20 @@ void Bench::launch(const QString &id, const QStringList &uris, const QString &na
                                                           u"org.mfruitos.Core1.Apps"_s, u"LaunchUris"_s);
     message << id << uris << QVariantMap();
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, name] {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, id, name] {
         watcher->deleteLater();
         const QDBusPendingReply<uint> reply = *watcher;
-        if (!reply.isError())
+        if (!reply.isError()) {
+            // One that is open already takes the file, but cannot come forward
+            // by itself on Wayland: the shell brings it. A new one has no
+            // window yet, and needs nobody.
+            QDBusMessage show = QDBusMessage::createMethodCall(u"org.mfruitos.Shell"_s, u"/org/mfruitos/Shell"_s,
+                                                               u"org.mfruitos.Shell"_s, u"ShowApp"_s);
+            show.setAutoStartService(false);
+            show << id;
+            QDBusConnection::sessionBus().send(show);
             return;
+        }
         qCWarning(lcGpio).noquote() << "cannot open" << name << reply.error().name() << reply.error().message();
         setNotice(reply.error().name() == u"org.mfruitos.Core1.Error.NoSuchApp"_s
                       ? u"%1 is not installed. You can get it from mFruit Store."_s.arg(name)

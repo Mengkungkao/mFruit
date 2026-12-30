@@ -27,12 +27,14 @@ private Q_SLOTS:
             QSKIP(qPrintable(m_bus.why()));
         QVERIFY(m_board.start());
         QVERIFY(m_core.start());
+        QVERIFY(m_shell.start());
     }
 
     void init()
     {
         m_board.reset();
         m_core.reset();
+        m_shell.shown.clear();
         m_folder = std::make_unique<QTemporaryDir>();
         make();
     }
@@ -303,6 +305,7 @@ private Q_SLOTS:
         QCOMPARE(file.readAll(), QByteArray("led()\n"));
         // It is free already: at once.
         m_core.reset();
+        m_shell.shown.clear();
         m_bench->openPinProgram(17);
         QTRY_COMPARE(m_core.launched().size(), 1);
         QVERIFY(m_helper->told().isEmpty());
@@ -318,6 +321,8 @@ private Q_SLOTS:
         QCOMPARE(m_helper->told(), QStringList{u"sensor"_s});
         QTRY_COMPARE(m_core.launched().size(), 1);
         QVERIFY(m_core.launched().first().endsWith(u"/read_bme280.py"_s));
+        // Thonny that is open already takes the program, but stays behind.
+        QTRY_COMPARE(m_shell.shown, QStringList{u"org.thonny.Thonny.desktop"_s});
         // The page stays as it was, with its program.
         QCOMPARE(m_bench->i2c()->sensorProblem(), u"stopped"_s);
         QCOMPARE(m_bench->i2c()->program(), u"reads()\n"_s);
@@ -385,6 +390,7 @@ private:
     TestBus m_bus{TestBus::Session};
     MockBoard m_board;
     MockCore m_core;
+    MockShell m_shell;
     std::unique_ptr<QTemporaryDir> m_folder;
     // The bench has it.
     MockHelper *m_helper = nullptr;

@@ -150,6 +150,34 @@ private:
     QString m_i2c;
 };
 
+// Only notes which apps it was asked to bring forward.
+class MockShell : public QObject
+{
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.mfruitos.Shell")
+
+public:
+    using QObject::QObject;
+
+    bool start()
+    {
+        QDBusConnection bus = QDBusConnection::connectToBus(qEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS"),
+                                                            QStringLiteral("mockshell"));
+        return bus.registerObject(QStringLiteral("/org/mfruitos/Shell"), this,
+                                  QDBusConnection::ExportScriptableSlots)
+               && bus.registerService(QStringLiteral("org.mfruitos.Shell"));
+    }
+
+    QStringList shown;
+
+public Q_SLOTS:
+    Q_SCRIPTABLE bool ShowApp(const QString &id)
+    {
+        shown << id;
+        return true;
+    }
+};
+
 // Only notes what it was asked to start.
 class MockCore : public QObject, protected QDBusContext
 {

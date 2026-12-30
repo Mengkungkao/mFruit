@@ -1519,6 +1519,13 @@ def click_at(session, x, y):
     pointer(session, "click", "left")
 
 
+def said_by(path):
+    """What a stand-in was asked, a line for each. The file is there a moment
+    before its first line is, and a line before its end is."""
+    text = path.read_text() if path.exists() else ""
+    return [json.loads(line) for line in text.splitlines(keepends=True) if line.endswith("\n")]
+
+
 def press_after_pointer(session, *argv):
     """Keys after the pointer has been used. The headless seat has no
     keyboard of its own: wtype brings one, and labwc lets the last one go
@@ -3068,8 +3075,8 @@ def test_settings_raspberry_pi_page(session, status, system_service):
         asked = system_service / "logind.jsonl"
         assert not asked.exists()
         press(session, "-k", "Return")
-        assert wait_for(asked.exists), text()[-4000:]
-        assert json.loads(asked.read_text().splitlines()[-1])["method"] == "Reboot"
+        assert wait_for(lambda: said_by(asked)), text()[-4000:]
+        assert said_by(asked)[-1]["method"] == "Reboot"
 
         assert process.poll() is None, text()[-4000:]
         assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
@@ -3667,8 +3674,8 @@ def test_settings_software_update_page(session, status, package_kit):
         time.sleep(1)
         press(session, "-k", "Return")
         asked = STATUS_DIR / "system" / "logind.jsonl"
-        assert wait_for(asked.exists), text()[-4000:]
-        assert json.loads(asked.read_text().splitlines()[-1])["method"] == "Reboot"
+        assert wait_for(lambda: said_by(asked)), text()[-4000:]
+        assert said_by(asked)[-1]["method"] == "Reboot"
 
         assert process.poll() is None, text()[-4000:]
         assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]

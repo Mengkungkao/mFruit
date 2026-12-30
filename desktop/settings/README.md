@@ -39,7 +39,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
   it; one that nobody chose makes way for the list.
 - **The list**: a large title, the search field, and the pages in three
   groups, each with its icon, a glyph on a squircle of its colour: Wi-Fi and
-  Bluetooth; General, Appearance, Display and Sound; Raspberry Pi. Scrolled,
+  Bluetooth; General, Accessibility, Appearance, Display and Sound; Raspberry Pi. Scrolled,
   the title moves into the bar.
 - **General** is a short list of its own: About, Software Update, Storage and
   Date & Time. They open over it, with "General" to go back, beside the list
@@ -178,6 +178,12 @@ mfruit-settings --list             # what can be opened (no screen needed)
     `~/.config/kanshi/config` is left alone.
   - The login screen stays at the screen's own resolution, and upright.
 
+- **Accessibility**: Text Size, the keys for Zoom and whether it shows the
+    whole screen, Increase Contrast, Reduce Motion, Pointer Size, and the
+    on-screen keyboard for every text field. Kept in GNOME's settings
+    (`AccessChoices`, [desktop/common](../common)) and followed at once by
+    Settings, mFruit Store and Processing, and by the shell, which has labwc
+    follow. The text size is kept once the slider is let go.
 - **Appearance**:
   - **Light and Dark**, on two small pictures of the desktop with the
     wallpaper and accent in use. It is Control Centre's Dark Mode; the list of
@@ -325,6 +331,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `../common/qml/ScreensPicture.qml` | A small picture of an arrangement; shared with the shell |
 | `qml/DisplayPage.qml` | Display: how the screens work together, a group for each screen, and the question whether to keep a change |
 | `qml/ChoiceSheet.qml` | A sheet with one setting's choices |
+| `qml/AccessibilityPage.qml` | Accessibility |
 | `qml/AppearancePage.qml` | Appearance: light and dark, the accent colours, the wallpapers |
 | `qml/ChoiceGrid.qml`, `qml/ChoiceTile.qml` | Choices beside each other, of which one is in use, and one of them |
 | `qml/DesktopPreview.qml` | A small picture of the desktop, or of a wallpaper |
@@ -352,6 +359,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `tests/tst_sound.cpp` | `Sound` against `../common/tests/mocksound.*`, a PulseAudio of the tests' own, in a folder of its own, with outputs and inputs that do nothing |
 | `tests/tst_displaylogic.cpp` | Unit tests: `DisplayLogic` |
 | `tests/tst_display.cpp` | `DisplaySettings` against `../common/tests/mockscreens.*`, a Wayland compositor of the tests' own that has only this protocol and screens that are not there, and a stand-in for systemd; and the real `kanshi` on that compositor, with what Settings kept |
+| `tests/tst_accessibility.cpp` | `AccessChoices` and `ScreenKeyboard` against GNOME's settings in memory |
 | `tests/tst_appearance.cpp` | `AppearanceSettings` and the copy of a picture against `tests/mocklook.*`: GNOME's settings in memory, and folders of the tests' own |
 | `tests/tst_clock.cpp` | `WallClock`: 12 and 24 hours in many regions, waking when the clock is set, and a time zone that is replaced |
 | `tests/tst_datetime.cpp` | The time zones and their search, `ClockState`, and setting the clock through the stand-in for `mfruitos-system` |

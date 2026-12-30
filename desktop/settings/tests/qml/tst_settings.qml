@@ -61,7 +61,7 @@ Item {
             compare(view.title, "Settings");
             compare(view.navigator.depth, 1);
             compare(view.catalog.sections.length, 3);
-            for (const id of ["wifi", "bluetooth", "general", "appearance", "display", "sound", "raspberry-pi"])
+            for (const id of ["wifi", "bluetooth", "general", "accessibility", "appearance", "display", "sound", "raspberry-pi"])
                 verify(row("page-" + id).visible, id);
             compare(row("page-raspberry-pi").text, "Raspberry Pi");
             // The search field has the keyboard at first.

@@ -60,6 +60,12 @@ do. `Theme.accents` lists them in the scheme in use, for a page that offers
 them; `Theme.lightAccents` and `Theme.darkAccents` are both sets
 (`AccentColors.qml`).
 
+`Theme.highContrast` takes all of it from sets with more contrast: every label
+and the accent 7:1, edges and separators 3:1, and materials that nothing shows
+through. `Theme.textScale` makes the type scale larger, up to 150%. An app
+binds both, and `Theme.reduceMotion`, to what is chosen on the Accessibility
+page of Settings (`AccessChoices`, [desktop/common](../../common)).
+
 | Group | Tokens | Rule |
 |---|---|---|
 | Backgrounds | `background`, `secondaryBackground`, `tertiaryBackground`, `groupedBackground`, `secondaryGroupedBackground`, `tertiaryGroupedBackground` | Warm greys, from the logo's cream |

@@ -188,6 +188,12 @@ Item {
                     + "L3.44 9.92 L9.71 9.54 Z",
             fill: ""
         },
+        // A person with arms held out: accessibility.
+        person: {
+            stroke: "M4.5 9 L9.6 10.3 L14.4 10.3 L19.5 9 M9.6 10.3 L9.6 14.4 L7.6 20.5 M14.4 10.3 L14.4 14.4 "
+                    + "L16.4 20.5 M9.6 14.4 L14.4 14.4",
+            fill: "M14.1 5.2 A2.1 2.1 0 1 1 9.9 5.2 A2.1 2.1 0 1 1 14.1 5.2 Z"
+        },
         // A gear with eight teeth: settings of every kind.
         gear: {
             stroke: "M10.16 5.35 L10.56 2.91 L13.44 2.91 L13.84 5.35 L15.4 5.99 L17.41 4.56 L19.44 6.59 L18.01 8.6 "

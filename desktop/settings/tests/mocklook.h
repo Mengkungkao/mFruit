@@ -4,6 +4,7 @@
 // the files of whoever runs the tests.
 #pragma once
 
+#include "accesschoices.h"
 #include "desktoplook.h"
 
 #include <QObject>
@@ -20,7 +21,8 @@ public:
 
     explicit MockLook(QObject *parent = nullptr);
 
-    // As mFruit OS comes: light, orange, the gradient, no own picture.
+    // As mFruit OS comes: light, orange, the gradient, no own picture, and
+    // nothing chosen for accessibility.
     Q_INVOKABLE void reset();
 
     // What the settings say, and changing them as another program would.
@@ -43,4 +45,5 @@ public:
 
 private:
     DesktopLook m_look;
+    AccessChoices m_access;
 };

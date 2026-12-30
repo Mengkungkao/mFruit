@@ -35,6 +35,7 @@ FocusScope {
     readonly property alias sound: sound
     readonly property alias display: display
     readonly property alias appearance: appearance
+    readonly property alias access: access
     readonly property alias updates: updates
     readonly property alias storage: storage
     // The list and the page are side by side.
@@ -63,6 +64,7 @@ FocusScope {
         "software-update": softwareUpdateComponent,
         storage: storageComponent,
         datetime: dateTimeComponent,
+        accessibility: accessibilityComponent,
         appearance: appearanceComponent,
         display: displayComponent,
         sound: soundComponent,
@@ -259,6 +261,11 @@ FocusScope {
         id: appearance
     }
 
+    // What is chosen on the Accessibility page, which Settings follows too.
+    AccessChoices {
+        id: access
+    }
+
     // The updates, for their page and how many there are in the list. An
     // installation goes on when its page is left.
     SoftwareUpdates {
@@ -287,6 +294,23 @@ FocusScope {
         property: "accent"
         value: appearance.accent
         when: appearance.accent !== ""
+    }
+    Binding {
+        target: Theme
+        property: "textScale"
+        value: access.textScale
+    }
+    Binding {
+        target: Theme
+        property: "highContrast"
+        value: true
+        when: access.highContrast
+    }
+    Binding {
+        target: Theme
+        property: "reduceMotion"
+        value: true
+        when: access.reduceMotion
     }
 
     SettingsSearch {
@@ -457,6 +481,16 @@ FocusScope {
         DisplayPage {
             catalog: catalog
             display: display
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
+        id: accessibilityComponent
+
+        AccessibilityPage {
+            catalog: catalog
+            access: access
             onBack: navigator.back()
         }
     }

@@ -1,3 +1,11 @@
+mfruitos-settings (0.25) trixie; urgency=medium
+
+  * Accessibility, a new page: Text Size, Zoom, Increase Contrast, Reduce
+    Motion, Pointer Size and the on-screen keyboard for every text field.
+  * Settings itself follows the text size, the contrast and less motion.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 19:35:29 +1100
+
 mfruitos-settings (0.24) trixie; urgency=medium
 
   * Opens at General, where it opened at Appearance.

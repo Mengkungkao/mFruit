@@ -33,7 +33,7 @@ Homepage: https://github.com/Mengkungkao/mFruit
 
 Package: mfruitos-shell
 Architecture: any
-Depends: mfruitos-theme (>= 0.12),
+Depends: mfruitos-theme (>= 0.15),
          qml-qt6,
          qml6-module-org-kde-layershell,
          qml6-module-qtqml-models,
@@ -50,7 +50,7 @@ Recommends: gsettings-desktop-schemas,
             upower,
             wireplumber
 Suggests: libnotify-bin
-Breaks: mfruitos-desktop-theme (<< 0.5),
+Breaks: mfruitos-desktop-theme (<< 0.6),
         mfruitos-session (<< 0.8)
 Description: mFruit OS shell
  The parts of the mFruit OS desktop that are not apps, drawn in QML with the

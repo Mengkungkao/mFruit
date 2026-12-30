@@ -102,7 +102,40 @@
     <keybind key="C-S-Escape">
       <action name="Execute" command="busctl --user call org.mfruitos.Core1 /org/mfruitos/Core1 org.mfruitos.Core1.Apps Launch s org.mfruitos.Processing.desktop" />
     </keybind>
+    <!--
+      Zoom: Super with + (the = key, with Shift or without) and -, held down
+      to go on; Super+0 off and on again. Settings names them on its
+      Accessibility page.
+    -->
+    <keybind key="W-equal"><action name="ZoomIn" /></keybind>
+    <keybind key="W-S-plus"><action name="ZoomIn" /></keybind>
+    <keybind key="W-plus"><action name="ZoomIn" /></keybind>
+    <keybind key="W-KP_Add"><action name="ZoomIn" /></keybind>
+    <keybind key="W-minus"><action name="ZoomOut" /></keybind>
+    <keybind key="W-KP_Subtract"><action name="ZoomOut" /></keybind>
+    <keybind key="W-0"><action name="ToggleMagnify" /></keybind>
   </keyboard>
+
+  <mouse>
+    <!-- labwc's own, then Super with the wheel, anywhere: zoom. -->
+    <default />
+    <context name="All">
+      <mousebind direction="W-Up" action="Scroll"><action name="ZoomIn" /></mousebind>
+      <mousebind direction="W-Down" action="Scroll"><action name="ZoomOut" /></mousebind>
+    </context>
+  </mouse>
+
+  <!--
+    Zoom shows the whole screen larger, where the pointer is. With Only Around
+    the Pointer in Settings, the shell writes a size into the person's file.
+  -->
+  <magnifier>
+    <width>-1</width>
+    <height>-1</height>
+    <initScale>1.5</initScale>
+    <increment>0.25</increment>
+    <useFilter>true</useFilter>
+  </magnifier>
 
   <!--
     Apps open maximised, for a phone-like feel, but stay normal windows that

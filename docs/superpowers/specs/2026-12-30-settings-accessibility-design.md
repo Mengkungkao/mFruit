@@ -37,11 +37,13 @@ Appearance:
 | Increase Contrast | `org.gnome.desktop.a11y.interface high-contrast` |
 | Zoom around the pointer | `org.gnome.desktop.a11y.magnifier lens-mode` |
 
-The keyboard's is `accessibility.screen-keyboard-always` in mFruit OS's own
-settings (`mfruitos-core`): GNOME's key for it, `screen-keyboard-enabled`, is
-what the shell switches as keyboards come and go.
+The keyboard's is `screen-keyboard-always` in a schema of mFruit OS's own,
+`org.mfruitos.desktop.a11y` (from `mfruitos-shell`): GNOME's key for it,
+`screen-keyboard-enabled`, is what the shell switches as keyboards come and
+go. `mfruitos-core` could keep it, but would then have to run in every session
+for this one value.
 
-`AccessChoices` (desktop/common) reads, writes and announces GNOME's.
+`AccessChoices` (desktop/common) reads, writes and announces them.
 Settings, the Store and the shell build it in.
 
 ## Who applies them

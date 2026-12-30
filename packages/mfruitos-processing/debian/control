@@ -28,7 +28,7 @@ Homepage: https://github.com/Mengkungkao/mFruit
 Package: mfruitos-processing
 Architecture: any
 Depends: mfruitos-core,
-         mfruitos-theme (>= 0.13),
+         mfruitos-theme (>= 0.15),
          qml6-module-qtquick,
          qml6-module-qtquick-shapes,
          qml6-module-qtquick-templates,

@@ -99,7 +99,7 @@ Item {
             compare(findChild(view.topPage, "backButton")?.visible ?? false, false);
             // Every page of the list is in the sidebar, in sight; those inside
             // General are not.
-            for (const id of ["wifi", "bluetooth", "general", "appearance", "display", "sound", "raspberry-pi"]) {
+            for (const id of ["wifi", "bluetooth", "general", "accessibility", "appearance", "display", "sound", "raspberry-pi"]) {
                 const at = place(find("page-" + id));
                 verify(at.x >= 0 && at.right <= 280 && at.bottom <= 640, id + " " + at);
                 compare(at.height, 40);

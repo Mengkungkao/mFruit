@@ -102,6 +102,22 @@
                     ]
                 },
                 {
+                    "id": "accessibility",
+                    "title": "Accessibility",
+                    "glyph": "person",
+                    "tint": "blue",
+                    "summary": "Larger text, zoom, stronger contrast, and other ways to see and use the desktop better.",
+                    "keywords": ["a11y", "disability", "easier", "eyesight"],
+                    "items": [
+                        { "id": "text-size", "title": "Text Size", "keywords": ["font", "larger", "bigger", "letters"] },
+                        { "id": "zoom", "title": "Zoom", "keywords": ["magnifier", "magnify", "larger", "enlarge"] },
+                        { "id": "contrast", "title": "Increase Contrast", "keywords": ["high contrast", "transparency"] },
+                        { "id": "motion", "title": "Reduce Motion", "keywords": ["animation", "animations", "effects"] },
+                        { "id": "pointer", "title": "Pointer Size", "keywords": ["cursor", "mouse", "arrow", "larger"] },
+                        { "id": "keyboard", "title": "On-Screen Keyboard", "keywords": ["virtual keyboard", "touch keyboard", "squeekboard"] }
+                    ]
+                },
+                {
                     "id": "appearance",
                     "title": "Appearance",
                     "glyph": "appearance",

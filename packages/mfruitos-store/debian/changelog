@@ -1,3 +1,10 @@
+mfruitos-store (0.7) trixie; urgency=medium
+
+  * Follows the text size, the contrast and Reduce Motion chosen on the
+    Accessibility page of Settings.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Wed, 30 Dec 2026 19:35:29 +1100
+
 mfruitos-store (0.6) trixie; urgency=medium
 
   * The window fits its width: a sidebar with the search field when it is

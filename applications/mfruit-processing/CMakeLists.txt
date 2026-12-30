@@ -4,7 +4,7 @@
 # Qt 6.8, as Debian Trixie ships it, and the MFruit QML module
 # (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-processing VERSION 0.3 LANGUAGES C CXX)
+project(mfruitos-processing VERSION 0.4 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -47,6 +47,7 @@ set(processing_sources
     src/waylandwindows.h src/waylandwindows.cpp
     src/wording.h src/wording.cpp
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
+    "${common_dir}/accesschoices.h" "${common_dir}/accesschoices.cpp"
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
     "${common_dir}/searchtext.h" "${common_dir}/searchtext.cpp"
     "${common_dir}/icontile.h" "${common_dir}/icontile.cpp"

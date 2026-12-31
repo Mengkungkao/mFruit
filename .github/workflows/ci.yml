@@ -28,6 +28,11 @@ jobs:
       - name: Hardware guard and shellcheck
         run: make lint
 
+      - name: Check the mCode desktop scripts
+        run: |
+          node --check applications/mcode/desktop/static/open.js
+          node --check applications/mcode/desktop/static/mfruit.js
+
       - name: Python tests
         run: make test
 
@@ -46,6 +51,9 @@ jobs:
 
       - name: Install the packages with dpkg
         run: make pkgtest
+
+      - name: Pack mCode Studio for per-user installs
+        run: python3 applications/mcode/desktop/stage.py --archive build/out/mcode
 
       - name: Upload packages
         if: always()

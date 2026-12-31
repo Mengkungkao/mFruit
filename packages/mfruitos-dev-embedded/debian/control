@@ -1,0 +1,28 @@
+Source: mfruitos-dev-embedded
+Section: devel
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13), desktop-file-utils, python3
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mCode
+
+Package: mfruitos-dev-embedded
+Architecture: all
+Depends: ca-certificates,
+         chromium,
+         curl,
+         git,
+         libjs-codemirror (>= 5.65),
+         libnotify-bin,
+         python3,
+         python3-venv,
+         ${misc:Depends}
+Suggests: alsa-utils, build-essential, cppcheck, esptool
+Description: mCode Studio for embedded development on mFruit OS
+ Write, build and upload firmware for ESP32, Arduino, Raspberry Pi Pico
+ and STM32 boards. The editor, serial monitor, terminal and AI Engineer
+ share a Chromium app window on the desktop.
+ .
+ Install toolchains such as Arduino CLI and PlatformIO from the app as
+ needed. AI Engineer uses a separate Claude Code installation and login.

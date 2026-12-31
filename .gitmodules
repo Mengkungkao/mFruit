@@ -2,3 +2,6 @@
 	path = build/pi-gen
 	url = https://github.com/RPi-Distro/pi-gen.git
 	branch = arm64
+[submodule "applications/mcode/upstream"]
+	path = applications/mcode/upstream
+	url = https://github.com/Mengkungkao/mCode.git

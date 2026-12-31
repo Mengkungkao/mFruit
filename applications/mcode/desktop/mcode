@@ -1,0 +1,138 @@
+#!/usr/bin/python3 -I
+"""mCode's desktop window and the Studio that belongs to it."""
+
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.dont_write_bytecode = True
+
+from app import APP_NAME, VERSION
+from app.paths import Paths
+from app.studio import Studio
+from app.web.server import STATIC, WebServer, _Static
+
+
+class DesktopFiles(_Static):
+    """Keep mCode's path checks for both its own files and Debian's editor."""
+
+    def __init__(self):
+        super().__init__(STATIC)
+        self.editor = _Static(os.path.join(STATIC, "vendor/codemirror"))
+
+    def get(self, rel):
+        if rel.startswith("vendor/codemirror/"):
+            return self.editor.get(rel.removeprefix("vendor/codemirror/"))
+        return super().get(rel)
+
+
+class DesktopServer(WebServer):
+    def open_browser(self):
+        # The IDE's "Open on the HDMI desktop" action is for a second device.
+        # This server already owns that window.
+        return False, "mCode Studio is already open on the desktop."
+
+
+def window(browser, web, folder, stopping):
+    # Only the file's name goes in the process list. Its directory and the
+    # browser profile are private and disappear when the window closes.
+    login = folder / "login.html"
+    link = web.local_url().replace("/?t=", "/static/open.html#")
+    login.write_text('<!doctype html><meta http-equiv="refresh" content="0;url='
+                     + link + '"><title>mCode Studio</title>')
+    start = (HERE / "app/web/static/open.html").as_uri() + "#" + login.as_uri()
+    command = [browser, "--class=org.mfruitos.MCode", "--app=" + start,
+               "--user-data-dir=" + str(folder / "profile"), "--no-first-run",
+               "--no-default-browser-check", "--disable-background-mode",
+               "--disable-background-networking"]
+    with subprocess.Popen(command, stdin=subprocess.DEVNULL) as child:
+        while not stopping.is_set():
+            try:
+                return child.wait(timeout=0.5)
+            except subprocess.TimeoutExpired:
+                pass
+        child.terminate()
+        try:
+            child.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            child.kill()
+    return 0
+
+
+def run(browser, stopping):
+    # mfruit-app gives each app a data folder. The desktop package uses the
+    # same XDG location as an existing standalone mCode installation.
+    native = os.environ.get("MFRUIT_APP_ID") == "org.mfruitos.MCode"
+    data = os.environ["MFRUIT_APP_DATA"] if native else None
+    paths = Paths(data).ensure()
+    with open(Path(paths.run) / "desktop.lock", "a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 0
+        studio = Studio(data_dir=paths.data)
+        try:
+            if not Path(paths.settings_file).exists():
+                studio.settings.set("ui.theme", "auto", save=False)
+            studio.start()
+            # For the per-user archive, keep to the ports in its manifest.
+            port = None
+            if native:
+                port = json.loads((HERE / "manifest.json").read_text())["network_ports"][0]["port"]
+            web = DesktopServer(studio, port=port)
+            web.static = DesktopFiles()
+            studio.web = web
+            if not web.start():
+                raise OSError("Could not open the desktop IDE port. Close other instances of mCode.")
+            studio.on_stop(web.stop)
+            existing = {s["id"] for s in web.sessions.list()}
+            try:
+                with tempfile.TemporaryDirectory(dir=paths.run) as tmp:
+                    return window(browser, web, Path(tmp), stopping)
+            finally:
+                # A disposable profile should leave no reusable desktop login.
+                # Keep the person's other paired browsers.
+                for session in web.sessions.list():
+                    if session["source"] == "link" and session["id"] not in existing:
+                        web.sessions.revoke(session["id"])
+        finally:
+            studio.stop()
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="mcode", description="Open mCode Studio on the desktop.")
+    parser.add_argument("--version", action="version", version=f"{APP_NAME} {VERSION}")
+    parser.parse_args()
+    stopping = threading.Event()
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(sig, lambda *_: stopping.set())
+    try:
+        if os.geteuid() == 0:
+            raise OSError("Start mCode Studio as the person logged in to the desktop.")
+        if not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
+            raise OSError("Open mCode Studio from a desktop session.")
+        browser = shutil.which("chromium") or shutil.which("chromium-browser")
+        if not browser:
+            raise OSError("Install Chromium to open mCode Studio.")
+        if run(browser, stopping):
+            raise OSError("Chromium closed unexpectedly.")
+    except OSError as error:
+        print(f"mcode: {error}", file=sys.stderr)
+        if os.geteuid() and shutil.which("notify-send"):
+            subprocess.run(["notify-send", "--icon=org.mfruitos.MCode", APP_NAME, str(error)])
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

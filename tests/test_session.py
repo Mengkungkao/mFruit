@@ -128,11 +128,11 @@ def test_keeps_labwc_keys_and_adds_the_menu():
     assert menu_key.find("action").attrib["menu"] == "root-menu"
     # Super on its own (search), Super+D, Alt+Tab and Alt+Shift+Tab (the
     # shell's switcher, in place of labwc's), Super+Tab (the switcher that
-    # stays), Super+S, Super+P and Super+N (tests/test_shell.py checks the
+    # stays), Super+S, Super+L (the lock screen), Super+P and Super+N (tests/test_shell.py checks the
     # commands against the shell), and Ctrl+Shift+Escape (Processing).
     keys = [k.get("key") for k in keyboard.findall("keybind")]
-    assert keys == ["W-Escape", "Super_L", "Super_R", "W-d", "A-Tab", "A-S-Tab", "W-Tab", "W-s", "W-p", "W-n",
-                    "C-S-Escape", "W-equal", "W-S-plus", "W-plus", "W-KP_Add", "W-minus", "W-KP_Subtract", "W-0"]
+    assert keys == ["W-Escape", "Super_L", "Super_R", "W-d", "A-Tab", "A-S-Tab", "W-Tab", "W-s", "W-l", "W-p",
+                    "W-n", "C-S-Escape", "W-equal", "W-S-plus", "W-plus", "W-KP_Add", "W-minus", "W-KP_Subtract", "W-0"]
 
 
 def test_zoom():
@@ -468,7 +468,7 @@ def test_boot_to_desktop_runs_after_raspberry_pi_first_boot_setup_until_done():
 # Packaging ------------------------------------------------------------------
 
 @pytest.mark.parametrize("package,folder", [("mfruitos-session", "session"), ("mfruitos-shell", "shell"),
-                                            ("mfruitos-greeter", "greeter"),
+                                            ("mfruitos-greeter", "greeter"), ("mfruitos-lock", "lock"),
                                             ("mfruitos-desktop-theme", "system")])
 def test_packages_link_to_their_code(package, folder):
     link = REPO / "packages" / package / folder

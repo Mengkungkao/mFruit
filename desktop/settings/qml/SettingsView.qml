@@ -67,6 +67,7 @@ FocusScope {
         accessibility: accessibilityComponent,
         appearance: appearanceComponent,
         display: displayComponent,
+        "lock-screen": lockScreenComponent,
         sound: soundComponent,
         "raspberry-pi": raspberryPiComponent
     })
@@ -236,7 +237,7 @@ FocusScope {
     Wifi {
         id: wifi
 
-        active: (view.topPage as DetailPage)?.pageId === "wifi"
+        active: eyes.seen && (view.topPage as DetailPage)?.pageId === "wifi"
     }
 
     // Bluetooth, likewise; it looks for devices while its page is on top.
@@ -264,6 +265,24 @@ FocusScope {
     // What is chosen on the Accessibility page, which Settings follows too.
     AccessChoices {
         id: access
+    }
+
+    // When the screen turns off, for its page.
+    RestChoices {
+        id: rest
+    }
+
+    // When it asks for the password after that.
+    LockChoices {
+        id: lock
+    }
+
+    // Nobody sees the window while the screen is off, it is minimised or it is
+    // covered: what looks again and again waits.
+    WindowSeen {
+        id: eyes
+
+        window: view.Window.window
     }
 
     // The updates, for their page and how many there are in the list. An
@@ -496,6 +515,17 @@ FocusScope {
     }
 
     Component {
+        id: lockScreenComponent
+
+        LockScreenPage {
+            catalog: catalog
+            rest: rest
+            lock: lock
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
         id: appearanceComponent
 
         AppearancePage {
@@ -510,6 +540,7 @@ FocusScope {
 
         DateTimePage {
             catalog: catalog
+            seen: eyes.seen
             onBack: navigator.back()
         }
     }
@@ -538,6 +569,7 @@ FocusScope {
 
         AboutPage {
             catalog: catalog
+            seen: eyes.seen
             onBack: navigator.back()
         }
     }

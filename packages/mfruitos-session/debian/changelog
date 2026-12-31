@@ -1,3 +1,9 @@
+mfruitos-session (0.15) trixie; urgency=medium
+
+  * Super+L locks the desktop (mfruitos-lock).
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 31 Dec 2026 00:30:36 +1100
+
 mfruitos-session (0.14) trixie; urgency=medium
 
   * Super with + or -, or with the mouse wheel, makes everything on the

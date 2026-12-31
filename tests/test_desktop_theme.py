@@ -271,7 +271,8 @@ def schema_dir():
 def compile_override(tmp_path, override):
     schemas = schema_dir()
     for name in ("org.gnome.desktop.interface.gschema.xml", "org.gnome.desktop.wm.preferences.gschema.xml",
-                 "org.gnome.desktop.background.gschema.xml", "org.gnome.desktop.enums.xml"):
+                 "org.gnome.desktop.background.gschema.xml", "org.gnome.desktop.session.gschema.xml",
+                 "org.gnome.desktop.enums.xml"):
         shutil.copy(schemas / name, tmp_path / name)
     (tmp_path / "10_test.gschema.override").write_text(override)
     return subprocess.run(["glib-compile-schemas", "--strict", "--dry-run", str(tmp_path)],
@@ -301,6 +302,8 @@ def test_gsettings_defaults_are_valid(tmp_path):
     assert interface["accent-color"] == "'orange'"
     background = parsed["org.gnome.desktop.background"]
     assert background["picture-uri"] == background["picture-uri-dark"] == "''"
+    # The screen turns off after ten minutes.
+    assert parsed["org.gnome.desktop.session"]["idle-delay"] == "uint32 600"
     # --strict does catch a key that does not exist.
     (tmp_path / "bad").mkdir()
     assert compile_override(tmp_path / "bad", "[org.gnome.desktop.interface]\nno-such-key=1\n").returncode != 0

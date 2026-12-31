@@ -103,6 +103,7 @@ normal windows would end up under apps and in Alt+Tab.
 | `mfruit-shell-notification-centre` | overlay | every edge | none (-1); only while Notification Centre is open |
 | `mfruit-shell-banners` | overlay | top (centred) | 0: under the status bar; only while there are banners |
 | `mfruit-shell-screens` | overlay | every edge | none (-1); only while it asks whether to keep an arrangement of the screens |
+| `mfruit-shell-rest` | overlay | all | none; only as a screen fades to rest and while it is off |
 | `mfruit-shell-mirror` | bottom | top, left, right | the status bar's height; only on a screen that shows the same as the main one |
 
 The top layer is over app windows, the bottom layer under them, and the
@@ -386,7 +387,8 @@ the left, Dark Mode (a moon) and Do Not Disturb (a bell, crossed out while
 it is on) beside them, then the brightness (a sun) and the volume (a
 speaker) as tall sliders. Under them, with several screens connected, is a
 picture for each way they can work together, then the output and the
-microphone in use, and Log Out, Restart and Shut Down. Tab goes through them in that order.
+microphone in use, Rest where a monitor can turn off, and Log Out, Restart
+and Shut Down. Tab goes through them in that order.
 
 A tap on Output or Microphone opens the list to choose from right below, with
 a tick on the one in use, and the power buttons make room. A tap on another
@@ -405,6 +407,7 @@ Settings' Sound page: both use `desktop/common/soundserver.*`.
 | The volume, mute | The sound server's default output. A tap on the slider's speaker, or Space, mutes and unmutes; moving the slider while muted brings the sound back |
 | The screens | How they work together, through the compositor (`Displays`, above). Control Centre closes, and a question asks whether to keep it. The arrow keys go from one picture to the next. Super+P (`ToggleScreens`) opens Control Centre with the keyboard there |
 | Output, Microphone | The sound server's default output and input, which it keeps; what is playing moves there |
+| Rest | The monitors turn off (`Rest`, below) |
 | Log Out, Restart, Shut Down | After asking: labwc ends (`SIGTERM`), or systemd-logind reboots or powers off (polkit decides) |
 
 A tile shows what its service says. After a tap it shows what was asked
@@ -413,6 +416,30 @@ Mode follows GSettings too, so a change made elsewhere reaches the shell.
 Another GTK theme in GSettings is kept (Dark Mode then sets only
 `color-scheme`), and so is an `rc.xml` that names another labwc theme.
 Nothing in Control Centre runs as root.
+
+## Rest
+
+A Raspberry Pi cannot sleep: its kernel has no suspend. `Rest` turns the
+monitors off instead, and the computer goes on.
+
+- Once nobody has touched anything for the time in GNOME's settings
+  (`org.gnome.desktop.session idle-delay`, ten minutes in mFruit OS, 0 for
+  never), the screens fade to black in three seconds and turn off. Settings'
+  Lock Screen page sets it. The compositor counts the time
+  (`ext-idle-notify-v1`), and not while a video says that it plays.
+- Rest in Control Centre does so at once, once the mouse has been still for a
+  second.
+- Any key, the mouse or a touch brings them back. `RestCover`, the black over
+  each screen, takes that key or click, so that it does nothing else.
+- `wlr-output-power-management` turns them off. They stay part of the desktop,
+  so no window moves. The compositor asks for no pictures meanwhile, so the
+  shell and the apps draw none; Processing and Settings also stop looking
+  (`WindowSeen` in `desktop/common`).
+- Only a screen with a port in `/sys/class/drm` (or `MFRUIT_SHELL_DRM`) turns
+  off. The compositor's virtual screen, for a remote desktop with no monitor,
+  stays on, and Control Centre has no Rest then.
+- A shell that starts turns the monitors on: the one before may have ended
+  while they were off.
 
 ## Notifications
 
@@ -527,6 +554,8 @@ shell's log says `a Bluetooth speaker is linked without its sound`.
 | `Volume` | `volume` (0 to 1), `muted`; `setVolume`, `setMuted` | The sound server's default output, through libpulse (PipeWire's `pipewire-pulse`, or PulseAudio) |
 | `ScreenSound` | Nothing: it brings back the sound output of a screen on HDMI (above) | ALSA's HDMI cards, the sound server's cards through libpulse, udev's `drm` events; WirePlumber through systemd's `TryRestartUnit` on the session bus |
 | `Displays` | `arrangements` (each with its name, and whether it is in use and possible), `arrangement`, `mainScreen`, and the question: `asking`, `secondsLeft`; `arrange(value)`, `keep`, `goBack`; `settled()` when the screens have changed | The compositor, through `wlr-output-management` on a connection of its own; `~/.config/mfruitos/main-screen`, watched; `DisplayServer` in `desktop/common`, shared with Settings |
+| `Locker` | `available`, `screenOff`; `now` | The person's systemd, which starts `mfruitos-lock.service`; GSettings, for how long the screen has to be off |
+| `Rest` | `available`, `dark`, `resting`, `fadeTime`; `now` | The compositor, through `ext-idle-notify` and `wlr-output-power-management`; GSettings |
 | `Brightness` | `available`, `brightness` (0 to 1); `setBrightness`, `rescan` | The backlight in `/sys/class/backlight` (or `MFRUIT_SHELL_BACKLIGHT`), its `actual_brightness` watched for changes; set through systemd-logind's `Session.SetBrightness` on the system bus |
 | `Power` | `hasBattery`, `percentage`, `charging`, `batteryLow`, `batteryCritical`, `underVoltage` | UPower's display device; the kernel's low-voltage alarms (`/sys/class/hwmon/*/in*_lcrit_alarm`, which Raspberry Pi's firmware driver gives) |
 | `Icons` | `url(name)`: an icon from the icon theme (`mFruit`, then what it inherits, then `hicolor`), or none; SVG icons through Qt's SVG icon engine (`qt6-svg-plugins`). The image provider gives each as a square tile of the size asked for, so all icons look alike in their squircles: one that fills its square to the edges fills the tile; one of another shape (a round logo, a sheet of paper, letters) sits smaller in the middle of a light plate, as a Mac does with such icons. An app with no icon gets the first letter of its name on a colour (AppIcon) | The icon themes in `~/.icons` and `icons/` in each XDG data folder, which the shell adds to Qt's search paths itself |

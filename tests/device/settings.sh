@@ -143,7 +143,7 @@ expect "showing raspberry-pi at i2c" "Return opens the Raspberry Pi page at I2C"
 ask "Did the Raspberry Pi page show beside the list, with I2C picked out?" "search opens a page at a setting"
 
 wait_for_owner "On the Pi: clear the search field (its x), then click every page in the list, one after another."
-for page in wifi bluetooth general appearance display sound raspberry-pi; do
+for page in wifi bluetooth general appearance display lock-screen sound raspberry-pi; do
 	expect "showing $page" "a click shows $page"
 done
 ask "Did each page show at once in the place of the one before, smoothly, its row marked in the list?" \

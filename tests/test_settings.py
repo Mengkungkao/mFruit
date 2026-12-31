@@ -49,12 +49,13 @@ def test_every_source_file_is_built():
 
 def test_the_pages_are_the_ones_milestone_0_3_asks_for():
     # Prompt 06's pages, and Storage. Four of them are inside General, so
-    # that the list stays short: seven rows, in three groups.
+    # that the list stays short: nine rows, in three groups.
     assert [[page["id"] for page in section["pages"]] for section in PAGES["sections"]] == [
-        ["wifi", "bluetooth"], ["general", "accessibility", "appearance", "display", "sound"], ["raspberry-pi"]]
+        ["wifi", "bluetooth"], ["general", "accessibility", "appearance", "display", "lock-screen", "sound"],
+        ["raspberry-pi"]]
     inside = {page["id"]: [inner["id"] for inner in page["pages"]] for page in pages() if "pages" in page}
     assert inside == {"general": ["about", "software-update", "storage", "datetime"]}
-    assert len({page["id"] for page in pages()}) == len(pages()) == 12
+    assert len({page["id"] for page in pages()}) == len(pages()) == 13
     items = {page["id"]: [item["id"] for item in page.get("items", [])] for page in pages()}
     assert items["storage"] == ["used", "apps", "files", "packages", "bin", "drives"]
     assert items["raspberry-pi"] == ["i2c", "spi", "serial", "camera", "ssh", "vnc", "boot", "autologin"]
@@ -222,7 +223,7 @@ def test_package_builds_settings_with_cmake():
     versions = re.findall(r"^mfruitos-session \(([^)]+)\)", changelog, re.M)
     # Its 0.11 leaves Settings a window.
     assert session in versions and versions.index(session) <= versions.index("0.11"), session
-    # The shell of 0.28 applies the look, writes the time as chosen, brings the
+    # The shell of 0.30 asks for the password, turns the screen off, applies the look, writes the time as chosen, brings the
     # window forward and follows the main screen,
     # mfruitos-desktop-theme 0.6 has the wallpapers and the themes for every
     # accent, and mfruitos-system 0.10 the clock, how the Pi starts, the
@@ -230,7 +231,7 @@ def test_package_builds_settings_with_cmake():
     # mfruitos-core opens mFruit Store and the file manager for the Storage
     # page, and UDisks has the USB drives.
     assert {"mfruitos-core", "udisks2"} <= {d.strip() for d in recommends.split(",")}
-    for package, version in (("mfruitos-shell", "0.28"), ("mfruitos-desktop-theme", "0.6"),
+    for package, version in (("mfruitos-shell", "0.30"), ("mfruitos-desktop-theme", "0.8"),
                              ("mfruitos-system", "0.10")):
         assert f"{package} (>= {version})" in recommends, package
         changelog = (REPO / "packages" / package / "debian" / "changelog").read_text()

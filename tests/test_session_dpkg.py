@@ -1,7 +1,7 @@
 """The mFruit OS desktop packages, installed with apt on Raspberry Pi OS Lite:
 mfruitos-greeter, mfruitos-session, mfruitos-shell, mfruitos-desktop-theme,
 mfruitos-theme, mfruitos-core, mfruitos-settings, mfruitos-store and
-mfruitos-processing, with
+mfruitos-processing, mfruitos-lock, with
 labwc, cage, greetd and Qt from Raspberry Pi OS's own sources.
 
 tests/session/run.sh runs this in a container made from the official image,
@@ -52,7 +52,7 @@ ICON_PROBE = REPO / "tests" / "qml" / "icon-probe.qml"
 TEXT_FIELD = REPO / "tests" / "gtk" / "text-field.py"
 PACKAGES = ["mfruitos-greeter", "mfruitos-session", "mfruitos-shell", "mfruitos-desktop-theme", "mfruitos-theme",
             "mfruitos-core", "mfruitos-settings", "mfruitos-store", "mfruitos-processing", "mfruitos-hardware",
-            "mfruitos-gpio"]
+            "mfruitos-gpio", "mfruitos-lock"]
 PERSON = "mfruit-test"
 # The colours of the MFruit tokens (light) that the pictures should show.
 TITLE_BAR = (0xf5, 0xf4, 0xf2)       # secondaryBackground; the thin material's plain colour too
@@ -494,12 +494,17 @@ def start_shell(entry, runtime, display, status, log_path):
     debug messages, and its Wayland requests in the log. labwc hands its
     process ID to the service (LABWC_PID), for Dark Mode and Log Out, and its
     X display (DISPLAY), for X11 apps. There is no logind to say which login
-    session it asks for passwords in (MFRUIT_SHELL_SESSION)."""
+    session it asks for passwords in (MFRUIT_SHELL_SESSION). The headless
+    screen has a port (MFRUIT_SHELL_DRM), as a monitor has: it can turn off."""
     log = open(log_path, "w")
+    ports = log_path.with_name("ports")
+    (ports / "card0-HEADLESS-1").mkdir(parents=True, exist_ok=True)
+    for folder in (ports, *ports.iterdir()):
+        folder.chmod(0o755)
     process = as_user(entry, runtime, ["mfruit-shell"],
                       {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "1", "QT_QUICK_BACKEND": "software",
                        "LABWC_PID": labwc_pid(entry), "DISPLAY": x_display(entry, labwc_pid(entry)),
-                       "MFRUIT_SHELL_SESSION": "c1",
+                       "MFRUIT_SHELL_SESSION": "c1", "MFRUIT_SHELL_DRM": str(ports),
                        "QT_LOGGING_RULES": "mfruit.shell.*.debug=true", **status.environment(),
                        **session_bus_environment(runtime)}, log)
     text = lambda: log_path.read_text(errors="replace")  # noqa: E731
@@ -1515,6 +1520,13 @@ def click_at(session, x, y):
     pointer(session, "click", "left")
 
 
+def said_by(path):
+    """What a stand-in was asked, a line for each. The file is there a moment
+    before its first line is, and a line before its end is."""
+    text = path.read_text() if path.exists() else ""
+    return [json.loads(line) for line in text.splitlines(keepends=True) if line.endswith("\n")]
+
+
 def press_after_pointer(session, *argv):
     """Keys after the pointer has been used. The headless seat has no
     keyboard of its own: wtype brings one, and labwc lets the last one go
@@ -2043,7 +2055,7 @@ def test_settings_searches_and_opens_pages_beside_the_list(session, shell):
         time.sleep(0.3)
         press(session, "-M", "ctrl", "-k", "f", "-m", "ctrl")
         press(session, "-k", "Escape")
-        for _ in range(7):
+        for _ in range(8):
             press(session, "-k", "Down")
             time.sleep(0.3)
         press(session, "-k", "Return")
@@ -2782,6 +2794,255 @@ def test_settings_accessibility_page(session, shell):
     assert gsetting(session, "gtk-theme") == "'mFruit'"
 
 
+def test_rest(session, shell):
+    """The screen turns off once nobody has touched anything for the time that
+    Settings' Lock Screen page says, and at once with Rest in Control Centre;
+    a key brings it back, and does nothing else. The compositor says whether
+    it is off."""
+    entry, runtime, display = session
+    process, log_path = shell
+    schema = "org.gnome.desktop.session"
+    settings_path = OUT / "settings-lock-screen.log"
+    log = open(settings_path, "w")
+    before = grim(runtime, display, OUT / "rest-before.png")
+    settings = None
+
+    def text():
+        return settings_path.read_text(errors="replace")
+
+    def back(start):
+        # labwc has the key only once its keyboard is there.
+        press_after_pointer(session, "-k", "a")
+        wait_in_log(log_path, start, "rest: over, somebody is there")
+        assert wait_for(lambda: since(log_path, start).rfind("rest: HEADLESS-1 is on")
+                        > since(log_path, start).rfind("rest: over"), 5), since(log_path, start)[-3000:]
+        time.sleep(1.5)
+
+    try:
+        # The time that the package brings, chosen on the page: up to 1 minute.
+        assert gsetting(session, "idle-delay", schema) == "uint32 600"
+        settings = as_user(entry, runtime, ["mfruit-settings", "lock-screen"],
+                           {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                            "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime)}, log)
+        assert wait_for(lambda: "mfruit.settings: showing lock-screen" in text(), 15), text()[-4000:]
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-lock-screen.png")
+        press(session, "-k", "Return")
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-lock-screen-times.png")
+        start = len(log_path.read_text(errors="replace"))
+        press(session, "-k", "Up", "-k", "Up", "-k", "Up", "-k", "Return")
+        assert wait_for(lambda: gsetting(session, "idle-delay", schema) == "uint32 60", 5), \
+            gsetting(session, "idle-delay", schema)
+        wait_in_log(log_path, start, "rest: after 60 seconds")
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+        stop(settings)
+        settings = None
+        time.sleep(1)
+
+        # Nobody is there.
+        before = grim(runtime, display, OUT / "rest-before.png")
+        start = len(log_path.read_text(errors="replace"))
+        done = as_person(entry, runtime, display, "gsettings", "set", schema, "idle-delay", "2")
+        assert done.returncode == 0, done.stderr
+        wait_in_log(log_path, start, "rest: the screens fade, nobody is there", 10)
+        wait_in_log(log_path, start, "rest: HEADLESS-1 is off", 10)
+        # It stays off, and there is no picture of it to be had.
+        time.sleep(3)
+        assert "rest: over" not in since(log_path, start), since(log_path, start)[-3000:]
+        env = dict(os.environ, XDG_RUNTIME_DIR=str(runtime), WAYLAND_DISPLAY=display)
+        assert run("timeout", "3", "grim", str(OUT / "rest-off.png"), env=env, check=False).returncode != 0
+        done = as_person(entry, runtime, display, "gsettings", "set", schema, "idle-delay", "0")
+        assert done.returncode == 0, done.stderr
+        back(start)
+        after = grim(runtime, display, OUT / "rest-after.png")
+        differing = sum(a != b for a, b in zip(before[2], after[2])) / before[1]
+        # The clock may have moved on.
+        assert differing < 0.1, differing
+
+        # Asked for: Rest is before Log Out, which is before the first tile, for
+        # nobody may restart or shut down here and those two are passed over.
+        # ISO_Left_Tab is what a keyboard sends for Shift+Tab; wtype's Tab with
+        # Shift stays a Tab, which KeyNavigation takes for the way forward.
+        start = len(log_path.read_text(errors="replace"))
+        call_shell(session, "ToggleControlCentre")
+        wait_in_log(log_path, start, "control centre: open")
+        time.sleep(1)
+        press_after_pointer(session, *["-M", "shift", "-k", "ISO_Left_Tab", "-m", "shift"] * 2)
+        time.sleep(0.5)
+        grim(runtime, display, OUT / "control-centre-rest.png")
+        press_after_pointer(session, "-k", "Return")
+        wait_in_log(log_path, start, "rest: the screens fade, asked for")
+        found = wait_in_log(log_path, start, "rest: HEADLESS-1 is off", 10)
+        assert "control centre: closed" in found, found[-3000:]
+        back(start)
+        # The key went no further: search would have opened for one.
+        assert QML_ERROR.findall(since(log_path, start)) == []
+        assert process.poll() is None
+    finally:
+        if settings is not None:
+            stop(settings)
+        log.close()
+        as_person(entry, runtime, display, "gsettings", "reset", schema, "idle-delay")
+        # Nothing is left dark, or open, for the tests after this one.
+        press_after_pointer(session, "-k", "Shift_L")
+        said = log_path.read_text(errors="replace")
+        if said.count("control centre: open") > said.count("control centre: closed"):
+            press(session, "-k", "Escape")
+    grim(runtime, display, OUT / "rest-done.png")
+
+
+LOCK_PASSWORD = "open sesame 7"
+
+
+@pytest.fixture
+def lock_screen(session, shell):
+    """The person has a password, and a stand-in for their systemd starts the
+    lock screen and starts it again (tests/lockstarter.py). Gives its log."""
+    entry, runtime, display = session
+    subprocess.run(["chpasswd"], input=f"{PERSON}:{LOCK_PASSWORD}\n", text=True, check=True)
+    path = OUT / "lock.log"
+    log = open(path, "w")
+    process = as_user(entry, runtime, ["python3", "-I", "-u", str(REPO / "tests" / "lockstarter.py"),
+                                       "/usr/lib/systemd/user/mfruitos-lock.service", "2"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.lock.debug=true", **session_bus_environment(runtime)}, log)
+    try:
+        wait_in_log(path, 0, "ready", 15)
+        yield path
+    finally:
+        # A test that failed may have left it locked: unlock, for the next.
+        text = path.read_text(errors="replace")
+        if text.count("lock: locked") > text.count("lock: unlocked"):
+            press_after_pointer(session, "-k", "Escape")
+            press(session, "-s", "300", LOCK_PASSWORD, "-k", "Return")
+            wait_for(lambda: "lock: unlocked" in since(path, len(text)), 10)
+        stop(process)
+        run("pkill", "-u", PERSON, "-x", "mfruit-lock", check=False)
+        log.close()
+        run("usermod", "--password", "!", PERSON)
+
+
+def changed(one, other):
+    """How much of two pictures is not the same, from 0 to 1."""
+    return sum(a != b for row, there in zip(one[2], other[2]) for a, b in zip(row, there)) / (one[0] * one[1])
+
+
+def lock_button(picture):
+    """How many pixels have the colour of the password field's button."""
+    return sum(close_to(px, DARK_ACCENT, 12) for row in picture[2] for px in row)
+
+
+def test_lock_screen(session, shell, app, lock_screen):
+    """Super+L locks: nothing of the desktop shows, a wrong password does not
+    unlock, nor does killing the lock screen, and the right one does."""
+    entry, runtime, display = session
+    log_path = lock_screen
+    mark = len(shell[1].read_text(errors="replace"))
+    before = grim(runtime, display, OUT / "lock-before.png")
+    super_l = ("-M", "logo", "-k", "l", "-m", "logo")
+    press_after_pointer(session, *super_l)
+    wait_in_log(log_path, 0, "lock: locked", 15)
+    wait_in_log(log_path, 0, "lock: covers HEADLESS-1")
+    time.sleep(2)
+    locked = grim(runtime, display, OUT / "lock-screen.png")
+    assert changed(before, locked) > 0.9, changed(before, locked)
+    # The button, in the dark accent.
+    assert lock_button(locked) > 300, lock_button(locked)
+
+    # The desktop's keys do nothing, and no second lock comes of them.
+    press(session, *super_l)
+    press(session, "-k", "Super_L")
+    press(session, "-M", "logo", "-k", "s", "-m", "logo")
+    time.sleep(1)
+    assert "control centre: open" not in since(shell[1], mark) and "search: open" not in since(shell[1], mark)
+
+    start = len(log_path.read_text(errors="replace"))
+    press(session, "-k", "Escape", "-s", "200", "wrong", "-k", "Return")
+    wait_in_log(log_path, start, "lock: the password is wrong", 10)
+    time.sleep(1)
+    wrong = grim(runtime, display, OUT / "lock-wrong.png")
+    assert changed(before, wrong) > 0.9
+    assert "unlocked" not in log_path.read_text(errors="replace")
+
+    # Killed: black for the two seconds until it is started again, and not the
+    # desktop. Then it has the lock again.
+    start = len(log_path.read_text(errors="replace"))
+    run("pkill", "-KILL", "-u", PERSON, "-x", "mfruit-lock")
+    wait_in_log(log_path, start, "ended -9")
+    time.sleep(0.5)
+    killed = grim(runtime, display, OUT / "lock-killed.png")
+    assert changed(before, killed) > 0.9, changed(before, killed)
+    assert max(max(px) for row in killed[2] for px in row) < 8, "something shows while the lock screen is gone"
+    wait_in_log(log_path, start, "lock: locked", 15)
+    time.sleep(2)
+    again = grim(runtime, display, OUT / "lock-again.png")
+    assert lock_button(again) > 300, lock_button(again)
+
+    press_after_pointer(session, "-k", "Escape", "-s", "200", LOCK_PASSWORD, "-k", "Return")
+    wait_in_log(log_path, start, "lock: the password is right", 10)
+    wait_in_log(log_path, start, "ended 0", 10)
+    time.sleep(1.5)
+    after = grim(runtime, display, OUT / "lock-after.png")
+    assert changed(before, after) < 0.1, changed(before, after)
+    text = log_path.read_text(errors="replace")
+    assert LOCK_PASSWORD not in text and QML_ERROR.findall(text) == [], text[-4000:]
+    assert shell[0].poll() is None and app[0].poll() is None
+    # The keys are the desktop's again.
+    start = len(shell[1].read_text(errors="replace"))
+    press(session, "-M", "logo", "-k", "s", "-m", "logo")
+    wait_in_log(shell[1], start, "control centre: open")
+    time.sleep(1)
+    grim(runtime, display, OUT / "control-centre-lock.png")
+    press(session, "-k", "Escape")
+    wait_in_log(shell[1], start, "control centre: closed")
+
+
+def test_the_password_after_the_screen_turned_off(session, shell, lock_screen):
+    """The desktop is locked once the screen has been off for the time that
+    Settings' Lock Screen page says, and the monitor comes back to the lock
+    screen. Somebody without a password is not locked out."""
+    entry, runtime, display = session
+    log_path = lock_screen
+    schemas = (("org.gnome.desktop.session", "idle-delay"), ("org.gnome.desktop.screensaver", "lock-delay"))
+
+    def choose(schema, key, value):
+        done = as_person(entry, runtime, display, "gsettings", "set", schema, key, value)
+        assert done.returncode == 0, done.stderr
+
+    try:
+        assert gsetting(session, "lock-delay", schemas[1][0]) == "uint32 300"
+        before = grim(runtime, display, OUT / "lock-rest-before.png")
+        start = len(shell[1].read_text(errors="replace"))
+        choose(*schemas[1], "1")
+        choose(*schemas[0], "2")
+        wait_in_log(shell[1], start, "rest: HEADLESS-1 is off", 15)
+        assert "lock: locked" not in log_path.read_text(errors="replace")
+        wait_in_log(log_path, 0, "lock: locked", 15)
+        choose(*schemas[0], "0")
+        time.sleep(2)
+        press_after_pointer(session, "-k", "Escape")
+        wait_in_log(shell[1], start, "rest: HEADLESS-1 is on")
+        time.sleep(1.5)
+        assert changed(before, grim(runtime, display, OUT / "lock-rest.png")) > 0.9
+        press(session, "-s", "300", LOCK_PASSWORD, "-k", "Return")
+        wait_in_log(log_path, 0, "ended 0", 10)
+
+        # No password: it says so, and the desktop stays open.
+        run("passwd", "--delete", PERSON)
+        mark = len(log_path.read_text(errors="replace"))
+        press(session, "-M", "logo", "-k", "l", "-m", "logo")
+        wait_in_log(log_path, mark, "ended 0", 15)
+        said = since(log_path, mark)
+        assert "there is no password to unlock with" in said and "lock: locked" not in said, said
+        time.sleep(1)
+        grim(runtime, display, OUT / "lock-no-password.png")
+    finally:
+        for schema, key in schemas:
+            as_person(entry, runtime, display, "gsettings", "reset", schema, key)
+        press_after_pointer(session, "-k", "Shift_L")
+
+
 def test_settings_raspberry_pi_page(session, status, system_service):
     """The Raspberry Pi page with the keyboard, against the real
     mfruitos-system: I2C, which the image's raspi-config writes to
@@ -2850,8 +3111,8 @@ def test_settings_raspberry_pi_page(session, status, system_service):
         asked = system_service / "logind.jsonl"
         assert not asked.exists()
         press(session, "-k", "Return")
-        assert wait_for(asked.exists), text()[-4000:]
-        assert json.loads(asked.read_text().splitlines()[-1])["method"] == "Reboot"
+        assert wait_for(lambda: said_by(asked)), text()[-4000:]
+        assert said_by(asked)[-1]["method"] == "Reboot"
 
         assert process.poll() is None, text()[-4000:]
         assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
@@ -3449,8 +3710,8 @@ def test_settings_software_update_page(session, status, package_kit):
         time.sleep(1)
         press(session, "-k", "Return")
         asked = STATUS_DIR / "system" / "logind.jsonl"
-        assert wait_for(asked.exists), text()[-4000:]
-        assert json.loads(asked.read_text().splitlines()[-1])["method"] == "Reboot"
+        assert wait_for(lambda: said_by(asked)), text()[-4000:]
+        assert said_by(asked)[-1]["method"] == "Reboot"
 
         assert process.poll() is None, text()[-4000:]
         assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]

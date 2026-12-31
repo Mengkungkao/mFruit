@@ -1,5 +1,5 @@
-// Whether a keyboard is connected, for QML: with none, the login screen's
-// on-screen keyboard opens when a field is pressed.
+// Whether a keyboard is connected, for QML: with none, the on-screen keyboard
+// of the login screen and the lock screen opens when a field is pressed.
 //
 //     Keyboards { id: keyboards }
 //     ... keyboards.connected

@@ -1,0 +1,7 @@
+mfruitos-lock (0.1) trixie; urgency=medium
+
+  * First version: the lock screen of the mFruit OS desktop, with the look of
+    the login screen. It locks every screen through the compositor, checks
+    the person's password with PAM, and has an on-screen keyboard.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 31 Dec 2026 00:30:36 +1100

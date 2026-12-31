@@ -1,3 +1,11 @@
+mfruitos-system (0.13) trixie; urgency=medium
+
+  * A monitor that is plugged in and stays black because the desktop looked a
+    moment too early is set up again after five seconds, as when its cable is
+    pulled out and put back. One that the desktop turned off is left off.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 31 Dec 2026 03:55:40 +1100
+
 mfruitos-system (0.12) trixie; urgency=high
 
   * Security: only root may give PackageKit hints

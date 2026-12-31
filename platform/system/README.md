@@ -223,6 +223,14 @@ restarted.
 - After ten times without an answer (three minutes) it leaves the screen as it
   is. On a port that is still forced on it goes on, once a minute, because the
   kernel says nothing there when a screen comes back.
+- The desktop may look a moment before the kernel has the screen's resolutions.
+  It then has a screen without any, cannot turn it on, and does not look again.
+  So when a screen is connected and nothing draws on any (`enabled` is
+  `disabled` for all) for five seconds, it is set up again as well, three
+  times at most. `/run/mfruitos-screens/gave-up` says that this was no use,
+  until a screen is in use or gone. A screen that was in use since it was
+  plugged in is left alone: the desktop turned it off, to rest. That is noted
+  in `/run/mfruitos-screens/used-*`.
 - A port forced on in `cmdline.txt` (`video=HDMI-A-1:...D`) has a picture as
   the computer starts, for a monitor that sleeps until it gets one. But it
   counts as a screen with nothing plugged in, so a monitor on the other port

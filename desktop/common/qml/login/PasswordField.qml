@@ -1,9 +1,9 @@
-// The password field of the login screen: dots instead of letters, and a
-// round button at its end that logs in, as Enter does.
+// The password field of the login screen and the lock screen: dots instead of
+// letters, and a round button at its end that submits it, as Enter does.
 //
 //     PasswordField { onSubmitted: screen.submit() }
 //
-// busy dims it while greetd checks the password. revealed shows the text,
+// busy dims it while the password is checked. revealed shows the text,
 // for a question that is not secret (a one-time code, a user name).
 // fadedOut hides it and keeps its place.
 import QtQuick
@@ -15,6 +15,8 @@ T.TextField {
 
     property bool busy: false
     property bool revealed: false
+    // What the round button does, for screen readers.
+    property string submitText: qsTr("Log in")
     // Faded out, as once the password is right; it keeps its place.
     property bool fadedOut: false
 
@@ -75,7 +77,7 @@ T.TextField {
         focusPolicy: Qt.NoFocus
         enabled: field.enabled
         z: 1
-        Accessible.name: qsTr("Log in")
+        Accessible.name: field.submitText
 
         onClicked: field.submitted()
 

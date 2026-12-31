@@ -93,6 +93,11 @@ int getInt(void *settings, const char *key, int otherwise)
     return hasKey(settings, key) ? g_settings_get_int(gsettings(settings), key) : otherwise;
 }
 
+uint getUInt(void *settings, const char *key, uint otherwise)
+{
+    return hasKey(settings, key) ? g_settings_get_uint(gsettings(settings), key) : otherwise;
+}
+
 double getDouble(void *settings, const char *key, double otherwise)
 {
     return hasKey(settings, key) ? g_settings_get_double(gsettings(settings), key) : otherwise;
@@ -106,6 +111,11 @@ bool setBool(void *settings, const char *key, bool on)
 bool setInt(void *settings, const char *key, int number)
 {
     return set(settings, key, g_variant_new_int32(number));
+}
+
+bool setUInt(void *settings, const char *key, uint number)
+{
+    return set(settings, key, g_variant_new_uint32(number));
 }
 
 bool setDouble(void *settings, const char *key, double number)

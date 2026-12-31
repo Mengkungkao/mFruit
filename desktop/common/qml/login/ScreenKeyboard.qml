@@ -1,5 +1,6 @@
-// The login screen's on-screen keyboard. The desktop's (squeekboard) cannot
-// run here: cage shows one app and nothing else. This one types into target,
+// The on-screen keyboard of the login screen and the lock screen. The
+// desktop's (squeekboard) cannot run there: cage shows one app and nothing
+// else, and a locked compositor nothing but the lock screen. This one types into target,
 // a text field, which keeps the focus, so a keyboard works as well:
 //
 //     ScreenKeyboard { target: field; onReturned: submit() }

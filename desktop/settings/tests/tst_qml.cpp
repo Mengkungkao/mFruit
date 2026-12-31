@@ -16,6 +16,7 @@
 // wallpapers (MockLook, given as mockLook), the files that say what computer
 // this is (MockComputer, given as mockComputer), and the folders that Storage
 // counts, and empties, with the Bin in them (MockPlaces, given as mockPlaces).
+#include "lockchoices.h"
 #include "mockbluez.h"
 #include "mockbus.h"
 #include "mockcomputer.h"
@@ -46,7 +47,12 @@ public:
         MockLook::isolate(qEnvironmentVariable("XDG_CONFIG_HOME"));
         MockPackageKit::isolate();
         MockPlaces::isolate();
+        // Whether this computer's person has a password is not asked.
+        LockChoices::askPassword = [this] { return m_password; };
+        LockChoices::askAutomatic = [] { return false; };
     }
+
+    Q_INVOKABLE void setPassword(bool has) { m_password = has; }
 
 public Q_SLOTS:
     void applicationAvailable()
@@ -83,10 +89,12 @@ public Q_SLOTS:
         engine->rootContext()->setContextProperty(QStringLiteral("mockSound"), m_sound);
         engine->rootContext()->setContextProperty(QStringLiteral("mockScreens"), m_screens);
         engine->rootContext()->setContextProperty(QStringLiteral("mockLook"), m_look);
+        engine->rootContext()->setContextProperty(QStringLiteral("mockAccount"), this);
         engine->rootContext()->setContextProperty(QStringLiteral("mockComputer"), &m_computer);
     }
 
 private:
+    bool m_password = true;
     MockBus *m_bus = nullptr;
     MockBluez *m_bluez = nullptr;
     MockPackageKit *m_kit = nullptr;

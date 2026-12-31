@@ -1,0 +1,27 @@
+# The mFruit OS lock screen, in the desktop session. Super+L, Control Centre
+# and the shell start it. It ends with 0 once the password was right, and is
+# started again after anything else: until then the compositor keeps the
+# screens black and locked, so it is tried for ever.
+#
+# No NoNewPrivileges= here, nor anything that turns it on: PAM reads the
+# password's hash through unix_chkpwd, which has a group of its own.
+[Unit]
+Description=mFruit OS lock screen
+Documentation=man:mfruit-lock(1)
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/mfruit-lock
+Restart=on-failure
+# A plain kill (SIGTERM) counts as a failure too; systemd's own stop does not.
+RestartForceExitStatus=SIGTERM
+# The compositor cannot lock: the desktop is open, and stays so.
+RestartPreventExitStatus=2
+RestartSec=200ms
+RestartSteps=6
+RestartMaxDelaySec=10s
+LimitCORE=0
+Slice=session.slice

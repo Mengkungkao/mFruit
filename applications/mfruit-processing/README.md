@@ -54,7 +54,7 @@ and whose it is. Names and icons come from `mfruitos-core`; those of services
 from a table (`src/plainnames.cpp`), or else from systemd's description.
 
 It looks every two seconds, on a thread of its own, and not while its window is
-minimised or closed.
+minimised, closed or covered, or the screen is off.
 
 Nothing runs as root. Quit asks labwc to close the windows
 (`wlr-foreign-toplevel-management`), and Force Quit asks the person's own

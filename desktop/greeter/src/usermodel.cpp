@@ -1,4 +1,5 @@
 #include "usermodel.h"
+#include "personname.h"
 
 #include <QFile>
 #include <QRegularExpression>
@@ -14,18 +15,6 @@ struct Account {
     QString gecos;
     QString shell;
 };
-
-QString initialsOf(const QString &realName)
-{
-    const QStringList words = realName.split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
-    QString initials;
-    for (const QString &word : words) {
-        if (initials.size() == 2)
-            break;
-        initials.append(word.at(0).toUpper());
-    }
-    return initials.isEmpty() ? QStringLiteral("?") : initials;
-}
 
 bool isLoginShell(const QString &shell)
 {
@@ -96,10 +85,8 @@ void UserModel::reload()
     for (const Account &account : std::as_const(accounts)) {
         if (account.uid < uidMin || account.uid > uidMax || !isLoginShell(account.shell))
             continue;
-        QString realName = account.gecos.section(QLatin1Char(','), 0, 0).trimmed();
-        if (realName.isEmpty())
-            realName = account.name;
-        users.append({account.name, realName, initialsOf(realName)});
+        const QString realName = PersonName::realName(account.name, account.gecos);
+        users.append({account.name, realName, PersonName::initials(realName)});
     }
     std::sort(users.begin(), users.end(), [](const User &a, const User &b) {
         return a.realName.localeAwareCompare(b.realName) < 0;

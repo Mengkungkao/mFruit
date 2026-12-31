@@ -83,6 +83,18 @@ Item {
             target: panel
             signalName: "logOutRequested"
         }
+        SignalSpy {
+            id: lock
+
+            target: panel
+            signalName: "lockRequested"
+        }
+        SignalSpy {
+            id: rest
+
+            target: panel
+            signalName: "restRequested"
+        }
 
         SignalSpy {
             id: output
@@ -120,6 +132,8 @@ Item {
             inputs.clear();
             inputs.append({ device: "usb", name: "AB13X Headset Adapter", detail: "USB", current: true });
             panel.arrangements = [];
+            panel.canRest = false;
+            panel.canLock = false;
             panel.soundAvailable = true;
             panel.outputName = "ARZOPA";
             panel.inputName = "AB13X Headset Adapter";
@@ -141,7 +155,7 @@ Item {
             panel.brightnessAvailable = false;
             panel.brightness = 0;
             panel.brightness = 0.5;
-            for (const spy of [wifi, bluetooth, dark, dnd, volume, mute, brightness, logOut, output, input, arrangement])
+            for (const spy of [wifi, bluetooth, dark, dnd, volume, mute, brightness, logOut, lock, rest, output, input, arrangement])
                 spy.clear();
             waitForRendering(panel);
         }
@@ -329,6 +343,50 @@ Item {
             verify(tile("volumeSlider").activeFocus);
         }
 
+        // Only where a monitor can turn off; above the others, which ask.
+        function test_rest() {
+            verify(!tile("restButton").visible);
+            compare(power().height, 52);
+            panel.canRest = true;
+            const button = tile("restButton");
+            verify(button.visible);
+            compare(power().height, 104);
+            compare(button.width, power().width);
+            compare(button.mapToItem(power(), 0, 0).y, 0);
+            compare(tile("logOutButton").mapToItem(power(), 0, 0).y, 52);
+            compare(panel.implicitHeight, power().y + 104);
+            tap(button);
+            compare(rest.count, 1);
+            button.forceActiveFocus();
+            keyClick(Qt.Key_Return);
+            compare(rest.count, 2);
+            keyClick(Qt.Key_Tab);
+            verify(tile("logOutButton").activeFocus);
+        }
+
+        function test_lock() {
+            verify(!tile("lockButton").visible);
+            panel.canLock = true;
+            const button = tile("lockButton");
+            compare(power().height, 104);
+            compare(button.width, power().width);
+            // Beside Rest.
+            panel.canRest = true;
+            compare(power().height, 104);
+            compare(button.width, power().width / 2);
+            tryVerify(() => tile("restButton").mapToItem(power(), 0, 0).x === power().width / 2);
+            tap(button);
+            compare(lock.count, 1);
+            compare(rest.count, 0);
+            button.forceActiveFocus();
+            keyClick(Qt.Key_Return);
+            compare(lock.count, 2);
+            keyClick(Qt.Key_Tab);
+            verify(tile("restButton").activeFocus);
+            keyClick(Qt.Key_Tab);
+            verify(tile("logOutButton").activeFocus);
+        }
+
         function power() {
             return tile("logOutButton").parent.parent;
         }
@@ -340,6 +398,24 @@ Item {
             return found;
         }
 
+        // Backwards from Log Out, past the buttons that are not there.
+        function test_backwards_data() {
+            return [
+                { tag: "neither", rest: false, lock: false, order: ["inputTile"] },
+                { tag: "rest", rest: true, lock: false, order: ["restButton", "inputTile"] },
+                { tag: "lock", rest: false, lock: true, order: ["lockButton", "inputTile"] },
+                { tag: "both", rest: true, lock: true, order: ["restButton", "lockButton", "inputTile"] },
+            ];
+        }
+        function test_backwards(data) {
+            panel.canRest = data.rest;
+            panel.canLock = data.lock;
+            tile("logOutButton").forceActiveFocus();
+            for (const name of data.order) {
+                keyClick(Qt.Key_Backtab, Qt.ShiftModifier);
+                verify(tile(name).activeFocus, name);
+            }
+        }
         function test_7_what_plays_and_what_records() {
             compare(tile("outputTile").name, "ARZOPA");
             compare(tile("inputTile").name, "AB13X Headset Adapter");

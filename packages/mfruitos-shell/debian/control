@@ -44,6 +44,7 @@ Depends: mfruitos-theme (>= 0.15),
          ${misc:Depends},
          ${shlibs:Depends}
 Recommends: gsettings-desktop-schemas,
+            mfruitos-lock,
             mfruitos-desktop-theme,
             pipewire-pulse,
             polkitd,

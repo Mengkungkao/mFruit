@@ -21,10 +21,17 @@ Window {
         activity: window.activity
     }
 
-    // It looks at the computer only while there is a window.
+    WindowSeen {
+        id: eyes
+
+        window: window
+    }
+
+    // It looks at the computer only while somebody can see the window: not
+    // while the screen is off, or others cover it.
     Binding {
         target: window.activity
         property: "watching"
-        value: window.visible
+        value: window.visible && eyes.seen
     }
 }

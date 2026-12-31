@@ -217,12 +217,30 @@ def test_core_files():
     assert run("/usr/libexec/mfruitos-core", "--version").stdout.strip() == f"mfruitos-core {version}"
 
 
+def test_the_login_screen_does_not_wait_for_the_network(tmp_path):
+    """The generator, as systemd runs it, on the systemd of this Raspberry Pi
+    OS: its unit is one that the generator knows."""
+    unit = Path("/usr/lib/systemd/system/systemd-user-sessions.service").read_text()
+    assert re.search(r"^After=.*\bnetwork\.target\b", unit, re.M), unit
+    folders = [tmp_path / name for name in ("generator", "generator.early", "generator.late")]
+    for folder in folders:
+        folder.mkdir()
+    subprocess.run(["/usr/lib/systemd/system-generators/mfruitos-login-generator", *map(str, folders)],
+                   env={"PATH": "/usr/bin:/bin"}, check=True)
+    made = (folders[1] / "systemd-user-sessions.service").read_text()
+    assert not re.search(r"^After=.*(?<![\w-])network\.target(?![\w.])", made, re.M), made
+    kept = [line for line in made.splitlines() if not line.startswith("# mFruit OS:")]
+    before = [line for line in unit.splitlines()]
+    assert len(kept) == len(before) and sum(a != b for a, b in zip(kept, before)) == 1, made
+
+
 def test_greeter_files_and_greetd():
     files = files_of("mfruitos-greeter")
     for path in ("/usr/bin/mfruitos-greeter", "/usr/share/mfruitos-greeter/Main.qml",
                  "/usr/libexec/mfruitos-greeter/greeter-session", "/usr/libexec/mfruitos-greeter/boot-to-desktop",
                  "/usr/libexec/mfruitos-greeter/start-greetd",
                  "/usr/libexec/mfruitos-greeter/plymouth-quit",
+                 "/usr/lib/systemd/system-generators/mfruitos-login-generator",
                  "/etc/greetd/mfruitos.toml", "/usr/lib/systemd/system/greetd.service.d/mfruitos-greeter.conf",
                  "/usr/lib/systemd/system/plymouth-quit.service.d/mfruitos-greeter.conf",
                  "/usr/lib/systemd/system/mfruitos-boot-to-desktop.service",

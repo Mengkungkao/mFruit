@@ -1,3 +1,12 @@
+mfruitos-greeter (0.9) trixie; urgency=medium
+
+  * The login screen does not wait for the network any more, about three
+    seconds on a Raspberry Pi 4. mfruitos-login-generator takes that one wait
+    out of systemd's systemd-user-sessions.service at each boot; where the
+    unit is not as expected, the boot goes as before.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 31 Dec 2026 11:28:34 +1100
+
 mfruitos-greeter (0.8) trixie; urgency=medium
 
   * The clock, the password field and the on-screen keyboard come from

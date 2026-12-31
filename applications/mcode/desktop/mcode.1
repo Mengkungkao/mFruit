@@ -1,0 +1,31 @@
+.TH MCODE 1 "December 2026" "mFruit OS" "User Commands"
+.SH NAME
+mcode \- write, build and upload microcontroller firmware in mCode Studio
+.SH SYNOPSIS
+.B mcode
+.RB [ \-\-version ]
+.SH DESCRIPTION
+Open mCode Studio in a Chromium app window on the current desktop.
+It runs as the person logged in and listens on the loopback interface
+unless that person enables network access in Settings.
+Closing the window ends the server, serial monitor and any running jobs.
+.PP
+Choose an ESP32, Arduino, Pico or STM32 board to create a project.
+Install the tools for that board in Settings.
+Build first, then check the board and port before confirming Flash.
+AI Engineer uses a separate Claude Code installation and login.
+.SH OPTIONS
+.TP
+.B \-\-version
+Print the version and exit.
+.SH FILES
+.TP
+.I ~/mcode-projects
+Default project folder.
+.TP
+.I $XDG_DATA_HOME/mcode
+Settings, logs, backups and development tools.
+Defaults to ~/.local/share/mcode.
+.SH SEE ALSO
+.BR mfruit-gpio (1),
+.BR thonny (1)

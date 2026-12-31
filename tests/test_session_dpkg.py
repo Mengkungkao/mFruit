@@ -52,7 +52,7 @@ ICON_PROBE = REPO / "tests" / "qml" / "icon-probe.qml"
 TEXT_FIELD = REPO / "tests" / "gtk" / "text-field.py"
 PACKAGES = ["mfruitos-greeter", "mfruitos-session", "mfruitos-shell", "mfruitos-desktop-theme", "mfruitos-theme",
             "mfruitos-core", "mfruitos-settings", "mfruitos-store", "mfruitos-processing", "mfruitos-hardware",
-            "mfruitos-gpio", "mfruitos-lock"]
+            "mfruitos-gpio", "mfruitos-lock", "mfruitos-dev-embedded"]
 PERSON = "mfruit-test"
 # The colours of the MFruit tokens (light) that the pictures should show.
 TITLE_BAR = (0xf5, 0xf4, 0xf2)       # secondaryBackground; the thin material's plain colour too
@@ -160,6 +160,20 @@ def test_packages_are_installed():
     for package in PACKAGES:
         status = run("dpkg-query", "-W", "-f", "${db:Status-Status}", package).stdout
         assert status == "installed", (package, status)
+
+
+def test_mcode_files():
+    files = files_of("mfruitos-dev-embedded")
+    for path in ("/usr/bin/mcode", "/usr/share/applications/org.mfruitos.MCode.desktop",
+                 "/usr/share/icons/hicolor/scalable/apps/org.mfruitos.MCode.svg",
+                 "/usr/share/mfruit-mcode/app/web/static/index.html",
+                 "/usr/share/man/man1/mcode.1.gz"):
+        assert path in files and Path(path).is_file(), path
+    version = run("dpkg-query", "-W", "-f", "${Version}", "mfruitos-dev-embedded").stdout.strip()
+    assert run("mcode", "--version").stdout.strip() == f"mCode Studio {version}"
+    static = Path("/usr/share/mfruit-mcode/app/web/static")
+    for asset in re.findall(r'(?:src|href)="/static/([^"]+)"', (static / "index.html").read_text()):
+        assert (static / asset).is_file(), asset
 
 
 def test_session_files():
@@ -1751,6 +1765,7 @@ def test_everyday_apps_are_there_and_start(session, shell, app):
     _, log_path = shell
     layout = home_layouts(log_path.read_text(errors="replace"))[-1]
     assert "Chromium Web Browser" in layout and "PCMan File Manager" in layout, layout
+    assert layout.count("mCode Studio") == 1 and "Development Studio" not in layout, layout
     assert "Desktop Preferences" not in layout, layout
     # Processing is an app of mFruit OS's own, and htop, which Raspberry Pi OS
     # Lite has, stays off the home screen (mfruitos-desktop's Hidden copy of

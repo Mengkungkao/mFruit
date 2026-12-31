@@ -221,6 +221,14 @@ together.
 screen and asks you to blink an LED and to read a sensor, and to run both
 programs in Thonny.
 
+`test_mcode.py` starts the real mCode editor server with a stand-in browser.
+It checks the private login, creates an Uno project and checks that closing
+the window or ending the app releases the port. `test_apps.py` installs the
+per-user archive on its simulated Pi. The session test checks the desktop
+package and the home screen entry. See the [Pi 4B steps](../applications/mcode/README.md)
+for the real boards. Fetch the sources for local tests with
+`git submodule update --init applications/mcode/upstream`.
+
 `test_mfruit_processing.py` checks what holds Processing
 (`applications/mfruit-processing`) together: every file built and linted, the
 desktop file named for the window's app ID, nothing run as root and no signal

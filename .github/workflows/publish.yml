@@ -32,6 +32,10 @@ jobs:
         id: tag
         run: build/archive/check-tag.sh "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
 
+      - name: Check out the pinned mCode sources
+        if: steps.tag.outputs.package == 'mfruitos-dev-embedded'
+        run: git submodule update --init applications/mcode/upstream
+
       - name: Week number, for the sbuild chroot cache
         id: week
         run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"

@@ -18,7 +18,7 @@ mkdir -p /tmp/debs
 for package in mfruitos-theme mfruitos-desktop-theme mfruitos-shell mfruitos-session \
 	mfruitos-greeter mfruitos-desktop mfruitos-core mfruitos-system mfruitos-settings \
 	mfruitos-store mfruitos-processing mfruitos-hardware mfruitos-gpio \
-	mfruitos-apps mfruitos-lock; do
+	mfruitos-apps mfruitos-lock mfruitos-dev-embedded; do
 	cp /src/build/out/"$package"/*.deb /tmp/debs/
 done
 # With it mFruit Store fetches Pi-Apps from the internet, which is not ours to
@@ -52,7 +52,7 @@ dpkg-query -W -f '${Package} ${Version}\n' labwc cage greetd qml-qt6 \
 	qml6-module-org-kde-layershell mfruitos-greeter mfruitos-session mfruitos-shell \
 	mfruitos-desktop-theme mfruitos-theme mfruitos-desktop mfruitos-core mfruitos-system \
 	mfruitos-settings mfruitos-store mfruitos-processing mfruitos-gpio python3-gpiozero \
-	python3-lgpio polkitd packagekit appstream \
+	python3-lgpio polkitd packagekit appstream mfruitos-dev-embedded \
 	raspi-config chromium pcmanfm
 
 cd /src

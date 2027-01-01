@@ -299,13 +299,14 @@ def test_build_version_is_the_changelogs():
 
 
 def test_qml_tests_run_offscreen_in_the_build():
-    for test in ("home", "homefolder", "search", "switcher", "controlcentre", "notifications", "dock", "entrance", "password"):
+    for test in ("home", "homefolder", "search", "switcher", "controlcentre", "notifications", "dock", "dockmenu",
+                 "statusbar", "entrance", "password"):
         assert (SHELL / "tests" / "qml" / f"tst_{test}.qml").exists(), test
     assert "add_test(NAME qml COMMAND tst_qml)" in CMAKE
     assert "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" in CMAKE
     names = cmake_list(r"foreach\(name ([^)]*)\)")
     assert names == ["apps", "home", "notifications", "controls", "icons", "password", "screensound",
-                     "speakersound", "rest", "locker"]
+                     "speakersound", "rest", "locker", "windows"]
     for name in names:
         assert (SHELL / "tests" / f"tst_{name}.cpp").exists(), name
 

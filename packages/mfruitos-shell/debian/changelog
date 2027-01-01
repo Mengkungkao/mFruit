@@ -1,3 +1,15 @@
+mfruitos-shell (0.36) trixie; urgency=medium
+
+  * A window in full screen has its close, minimise and full-screen buttons
+    in the status bar, which names the app in front on its own screen.
+  * On a monitor an app opens in full screen when it was left so.
+  * A right click on an app in the dock, or holding it, opens a menu: its
+    windows, Minimise, Full Screen, Add to or Remove from Dock, Quit and
+    Terminate. Apps are also added by dragging them from the home screen.
+  * On a narrow screen the date and the battery's number make room.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 18:55:56 +1100
+
 mfruitos-shell (0.35) trixie; urgency=medium
 
   * Notifications are at the right: banners slide in at the top right, stay

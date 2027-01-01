@@ -1,3 +1,9 @@
+mfruitos-processing (0.6) trixie; urgency=medium
+
+  * Opens as a window on a monitor, and in full screen on a built-in screen.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 18:55:56 +1100
+
 mfruitos-processing (0.5) trixie; urgency=medium
 
   * Does not look at the computer while the screen is off, or while other

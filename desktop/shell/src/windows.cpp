@@ -218,8 +218,9 @@ void Windows::noteFull(ToplevelHandle *handle)
     // of how it should open on a monitor.
     if (!handle->fullChanged())
         return;
+    // Nor does a window of which the screen is not known yet.
     const QStringList screens = handle->screens();
-    if (std::none_of(screens.cbegin(), screens.cend(), isBuiltIn))
+    if (!screens.isEmpty() && std::none_of(screens.cbegin(), screens.cend(), isBuiltIn))
         m_leftFull.note(handle->state().appId, handle->state().maximized);
 }
 

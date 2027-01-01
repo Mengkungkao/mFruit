@@ -1,3 +1,9 @@
+mfruitos-store (0.10) trixie; urgency=medium
+
+  * Opens as a window on a monitor, and in full screen on a built-in screen.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 18:55:56 +1100
+
 mfruitos-store (0.8) trixie; urgency=medium
 
   * Asks for an administrator's password itself, where one is needed, before

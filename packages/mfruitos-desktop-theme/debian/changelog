@@ -1,3 +1,10 @@
+mfruitos-desktop-theme (0.9) trixie; urgency=medium
+
+  * Title bars have round close, minimise and full-screen buttons at the
+    left, in labwc's and in GTK's own.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 18:55:56 +1100
+
 mfruitos-desktop-theme (0.8) trixie; urgency=medium
 
   * The desktop asks for the password five minutes after the screen turned

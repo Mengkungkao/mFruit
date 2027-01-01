@@ -6,7 +6,8 @@ The parts of the mFruit OS desktop that are not apps, in QML with the
 - **the background**: the wallpaper, under every app, and on the first
   screen the **home screen** (below);
 - **the status bar** along the top, as a Mac's menu bar: the name of the
-  app in front on the left; on the right Search,
+  app in front on that screen on the left, after its window's buttons while
+  the window is in full screen; on the right Search,
   Wi-Fi with its signal (or a wired network), Bluetooth, the volume, an
   orange bolt when the power supply cannot keep up (low voltage), the
   battery if there is one, a Control Centre button, the date and time, and in
@@ -30,7 +31,8 @@ The parts of the mFruit OS desktop that are not apps, in QML with the
   goes back a moment after the pointer leaves. Over a maximised window it
   slides up from below the edge and back down. A finger at the edge does
   the same, and it stays a while after the last touch. Under Reduce Motion
-  it fades in and out where it is.
+  it fades in and out where it is. A right click on an app, or holding it,
+  opens its menu ([below](#the-docks-menu)).
 
 and the main screen gets, over everything:
 
@@ -53,9 +55,10 @@ and the main screen gets, over everything:
 | `MirrorRoom.qml` | On a screen that shows the same as the main one, the status bar's room, with nothing in it |
 | `ShellWindow.qml` | A window that is a layer-shell surface: the `org.kde.layershell` attached properties (LayerShellQt) in one place |
 | `Background.qml`, `Wallpaper.qml` | The background window, and the wallpaper it draws: the picture chosen in Settings, or a gradient from the theme's background into its accent |
-| `StatusBar.qml`, `StatusBarContent.qml`, `StatusButton.qml` | The status bar: its window, which reads the shell's sources; what it shows, laid out for the screen's size (`sizes.js`); one of its buttons, lit under the pointer and while what it opens is open |
+| `StatusBar.qml`, `StatusBarContent.qml`, `StatusButton.qml`, `WindowButtons.qml` | The status bar: its window, which reads the shell's sources; what it shows, laid out for the screen's size (`sizes.js`); one of its buttons, lit under the pointer and while what it opens is open; the buttons of a window in full screen |
 | `StatusMenu.qml`, `StatusMenuPanel.qml` | A status bar menu's window, and the card it shows under the icon: Wi-Fi, Bluetooth, Sound or Battery |
 | `Dock.qml`, `DockFront.qml`, `DockShelf.qml`, `DockSlot.qml` | The dock: its layer-shell window on the desktop, under the apps; the one in front, over them, which shows only when brought forward; the shelf, which grows the icons under the pointer, shows the app's name, and in front comes forward and goes back; one app in it, with its dot and its bounce |
+| `DockMenu.qml`, `DockMenuPanel.qml` | An app's menu, from the dock or the home screen: its window, and the card with what can be chosen |
 | `Entrance.qml` | How a screen's desktop comes in as one when the shell starts ("The first picture") |
 | `HomeScreen.qml`, `HomeCell.qml`, `HomeLabel.qml`, `FolderIcon.qml`, `FolderView.qml` | The home screen: its pages, an app or folder on a page, the name under one, a folder's icon, and an open folder |
 | `HomeFolder.qml` | The window an open folder shows in, in front of the apps |
@@ -72,6 +75,8 @@ and the main screen gets, over everything:
 | `protocols/` | `wlr-foreign-toplevel-management-unstable-v1.xml`, from [wlr-protocols](https://gitlab.freedesktop.org/wlroots/wlr-protocols), under its own licence (HPND-sell-variant) |
 | `tests/tst_apps.cpp` | The C++ test: desktop files, `Exec` lines, how windows find their app |
 | `tests/tst_home.cpp` | The C++ test of the home screen's layout (pages, folders, the saved file) and of search's matching |
+| `tests/tst_windows.cpp` | The C++ test of which window is in front on a screen, and of the apps left in full screen |
+| `tests/tst_appunits.cpp` | The C++ test of which systemd units are an app's, and of ending them, with a stand-in for systemd |
 | `tests/tst_notifications.cpp` | The C++ test of the notification server: what it says it takes, banner times, replacing, closing and the reasons, actions, Do Not Disturb, pictures (off the bus: the session test sends from `notify-send`) |
 | `tests/tst_controls.cpp` | The C++ test of what Control Centre changes: Dark Mode in GSettings and labwc's `rc.xml`, the backlight it picks and the brightness it asks logind for, the switcher's order of windows; and of the on-screen keyboard: when it opens by itself, and which devices count as keyboards |
 | `tests/tst_screensound.cpp` | The C++ test of when a screen's sound on HDMI is brought back, and when it is left alone, with stand-ins for the ports and for systemd |
@@ -237,6 +242,28 @@ How long the screen is black is mostly how long the shell takes to load, and
 mfruitos-session has its files read into memory beside the login screen
 (`mfruitos-preload.service`).
 
+## The dock's menu
+
+A right click on an app in the dock, or holding it with a finger or the
+mouse, opens its menu:
+
+- its windows by name, when it has several;
+- **Open**, or **Minimise** and **Full Screen**;
+- **Add to Dock** or **Remove from Dock**. An app taken out of the dock is on
+  the home screen again;
+- **Quit** closes its windows, so that the app can ask about what is not
+  saved;
+- **Terminate**, in red, ends the app at once, and what is not saved is lost.
+  It takes two presses, half a second apart or more.
+
+Terminate kills the app's own systemd units (`app-...-<ID>-...scope`, or a
+service), as the person, without other rights. An app started from another
+program, such as a terminal, has no unit of its own: then the menu leaves
+Terminate out. What an app has started itself ends with it.
+
+An app that is not running is added from the home screen: right-click it, or
+hold it and drag it onto the dock.
+
 ## The home screen
 
 The home screen is on every screen's background, so it shows where no
@@ -252,7 +279,8 @@ on a 1080-line screen:
   icons jiggle, and an icon dragged follows the finger. Held over another
   app it makes a folder of the two, named after what they have in common
   (`Graphics`, `Programming` ...); held over a folder it goes in; held at a
-  page's edge it moves to the next page, or to a new one past the last.
+  page's edge it moves to the next page, or to a new one past the last;
+  dropped on the dock, an app is added to it.
   **Done**, or a tap on an empty spot, ends arranging;
 - in an open folder, drag an app to reorder it, or out of the folder to put
   it back on the page; while arranging, the folder's name can be changed. A
@@ -324,9 +352,9 @@ a touch screen: it stays until a window is chosen or it is put away.
 The bar's height follows the screen: 3.5% of its shorter side, from 32
 pixels (an 800 by 480 touch screen, or 720 lines) to 44, so 38 on a
 1080-line screen; its text and icons grow with it (`sizes.js`). On the left
-is the name of the app in front, from its desktop file (`Windows.activeAppId`),
-or Home when no window is in front; a long name is cut short before the
-icons. On the right, in order:
+is the name of the app in front on that screen, from its desktop file
+(`Windows.front`), or Home when no window shows there; a long name is cut
+short before the icons. On the right, in order:
 
 | Item | What it shows | A click |
 |---|---|---|
@@ -340,6 +368,15 @@ icons. On the right, in order:
 | Battery | Only with a battery: its charge, red when low, green while charging | The Battery menu: the charge, charging or on battery, and a warning when low |
 | Two switches | | Opens Control Centre |
 | The date and time | A dot when some notifications have not been seen | Opens Notification Centre |
+
+A window in full screen has no title bar. Its three buttons are in the bar
+of its screen instead, before the name: close, minimise, and a window again,
+which a double click on the name does too. On a built-in screen they are 44
+pixels wide, for a finger. On a bar narrower than 600 pixels (the Whisplay
+HAT Plus has 480) the date and the battery's number are left out to make
+room. A window that covers the bar too, such as a video, has no buttons
+there. An app closed in full screen opens in full screen the next time, on a
+monitor too: `~/.config/mfruitos/windows.conf` has the list.
 
 A menu is a small frosted card under its icon, kept 8 pixels inside the
 screen. While one is open, the pointer moving onto another of those four
@@ -616,7 +653,8 @@ started with. An app in a terminal has its program's name in `RESOURCE_NAME`
 start with `htop*` in those files are htop's own, an orange line for
 what is chosen under a quiet grey header.
 
-To pin other apps, list their desktop files in `~/.config/mfruitos/shell.conf`:
+The dock's menu changes which apps are pinned. They are kept in
+`~/.config/mfruitos/shell.conf`, as desktop file names:
 
 ```ini
 [Dock]

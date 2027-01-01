@@ -12,8 +12,10 @@
 // a password) and small (where things are on an 800x480 screen, without it
 // and with it). With a passcode: passcode (a wrong one, then the right one),
 // passcode-typed (on a connected keyboard), passcode-spent (wrong too often,
-// then the password), passcode-people (only one of two has one) and
-// passcode-fits (where things are on screens of several sizes).
+// then the password), passcode-people (only one of two has one),
+// passcode-turns (the dots turn into the password field, and back) and
+// passcode-fits and password-fits (where things are on screens of several
+// sizes).
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -124,8 +126,23 @@ Window {
     }
     function passcode() {
         const pane = screen.passcodePane;
-        return { pane: pane.visible, pad: find(screen, "passcodePad").visible, field: screen.passwordField.visible,
+        // Which one takes what is typed: the other is still fading.
+        return { pane: pane.visible && pane.active, pad: pane.active && find(screen, "passcodePad").visible,
+                 field: screen.passwordField.visible && screen.passwordField.active,
                  error: pane.errorText, focus: pane.activeFocus || screen.passwordField.activeFocus };
+    }
+
+    // How far the dots have turned into the field, where the middle of each
+    // is, and whether the on-screen keyboard comes with it.
+    function turning() {
+        const middle = name => {
+            const item = find(screen, name);
+            return item.mapToItem(screen, item.width / 2, item.height / 2);
+        };
+        const dots = middle("passcodeDots");
+        const field = middle("passwordShape");
+        return { mix: screen.mix, apart: Math.max(Math.abs(dots.x - field.x), Math.abs(dots.y - field.y)),
+                 keyboard: screen.keyboardShown };
     }
 
     // The number buttons.
@@ -137,7 +154,8 @@ Window {
     // The size there is now, and the box of everything that shows.
     function measure() {
         const boxes = {};
-        for (const name of ["clock", "userRow", "card", "powerRow", "passcodeDots", "passcodePad", "usePassword", "passcode 1"]) {
+        for (const name of ["clock", "userRow", "card", "powerRow", "passcodeDots", "passcodePad", "usePassword", "passcode 1",
+                            "passwordField", "usePasscode"]) {
             const item = find(screen, name, true);
             if (item) {
                 const at = item.mapToItem(screen, 0, 0, item.width, item.height);
@@ -146,6 +164,11 @@ Window {
         }
         result.sizes = (result.sizes ?? []).concat([{ width: screen.width, height: screen.height, boxes: boxes }]);
     }
+
+    readonly property var fits: [[1920, 1080], [1280, 720], [640, 480], [480, 640], [800, 480], [480, 800]].map(size => (
+        { run: () => { measure(); window.width = size[0]; window.height = size[1]; },
+          until: () => screen.width === size[0] && screen.height === size[1] }
+    )).concat([{ run: () => measure(), until: () => true }])
 
     readonly property var scenarios: ({
         login: [
@@ -232,10 +255,16 @@ Window {
                            result.back = find(screen, "usePasscode").visible;
                            find(screen, "usePasscode").click(); result.passcode = passcode(); }, until: () => true }
         ],
-        "passcode-fits": [[1920, 1080], [1280, 720], [640, 480], [480, 640], [800, 480], [480, 800]].map(size => (
-            { run: () => { measure(); window.width = size[0]; window.height = size[1]; },
-              until: () => screen.width === size[0] && screen.height === size[1] }
-        )).concat([{ run: () => measure(), until: () => true }]),
+        "passcode-turns": [
+            { run: () => find(screen, "usePassword").click(), until: () => screen.mix > 0.2 },
+            // Back again before it has ended: it goes on from there.
+            { run: () => { result.half = turning(); screen.usePassword(false); result.turned = turning(); },
+              until: () => screen.mix === 0 },
+            { run: () => { result.back = passcode(); screen.usePassword(true); }, until: () => screen.mix === 1 },
+            { run: () => { result.end = turning(); result.password = passcode(); }, until: () => true }
+        ],
+        "passcode-fits": fits,
+        "password-fits": [{ run: () => screen.usePassword(true), until: () => screen.mix === 1 }].concat(fits),
         "keyboard-name": [
             { run: () => screen.nameField.pressed(null), until: () => keyboardUp },
             { run: () => { press("a", "l", "i", "c", "e"); result.name = screen.nameField.text;

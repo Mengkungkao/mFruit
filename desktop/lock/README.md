@@ -1,9 +1,12 @@
 # mFruit OS lock screen
 
-`mfruit-lock` locks the desktop until the person's password or passcode is typed. It looks
-as the login screen does ([greeter](../greeter/README.md)) and has the same
-clock, password field and on-screen keyboard, from
-[`desktop/common/qml/login`](../common/qml/login).
+`mfruit-lock` locks the desktop until the person's password or passcode is
+typed. It shows the time on the person's wallpaper first; a swipe up, a press
+or a key blurs the wallpaper and brings what is typed into, which is the login
+screen's ([greeter](../greeter/README.md)): the same clock, password field,
+passcode and on-screen keyboard, from
+[`desktop/common/qml/login`](../common/qml/login)
+([design](../../docs/superpowers/specs/2027-01-02-lock-screen-design.md)).
 
 | File | What |
 |---|---|
@@ -12,7 +15,7 @@ clock, password field and on-screen keyboard, from
 | `src/passwordcheck.*`, `src/secret.h` | One password at a time, on a thread of its own, wiped after it |
 | `src/pam.*` | The question to PAM |
 | `src/passcode.*` | The passcode: whether there is one, and the question to `mfruitos-system` (`org.mfruitos.System1.Passcode`) |
-| `qml/LockScreen.qml` | What a screen shows; `LockWindow.qml` is its window, and `Look.qml` the colours and the person's choices |
+| `qml/LockScreen.qml` | What a screen shows; `LockBackdrop.qml` is the wallpaper, sharp and blurred, `LockWindow.qml` its window, and `Look.qml` the colours and the person's choices |
 | `pam/mfruitos-lock` | `/etc/pam.d/mfruitos-lock` |
 | `systemd/mfruitos-lock.service` | The person's service that starts it, and again after anything but a right password |
 | `protocols/` | `ext-session-lock-v1.xml`, from [wayland-protocols](https://gitlab.freedesktop.org/wayland/wayland-protocols), under its own licence (MIT) |

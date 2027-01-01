@@ -3342,10 +3342,15 @@ def test_lock_screen(session, shell, app, lock_screen):
     wait_in_log(log_path, 0, "lock: locked", 15)
     wait_in_log(log_path, 0, "lock: covers HEADLESS-1")
     time.sleep(2)
+    # First the time, on the wallpaper.
+    resting = grim(runtime, display, OUT / "lock-time.png")
+    assert changed(before, resting) > 0.9, changed(before, resting)
+    # A key brings the password field, with its button in the dark accent.
+    press(session, "-k", "Shift_L")
+    time.sleep(1)
     locked = grim(runtime, display, OUT / "lock-screen.png")
     assert changed(before, locked) > 0.9, changed(before, locked)
-    # The button, in the dark accent.
-    assert lock_button(locked) > 300, lock_button(locked)
+    assert lock_button(locked) > lock_button(resting) + 300, (lock_button(resting), lock_button(locked))
 
     # The desktop's keys do nothing, and no second lock comes of them.
     press(session, *super_l)
@@ -3373,8 +3378,10 @@ def test_lock_screen(session, shell, app, lock_screen):
     assert max(max(px) for row in killed[2] for px in row) < 8, "something shows while the lock screen is gone"
     wait_in_log(log_path, start, "lock: locked", 15)
     time.sleep(2)
+    press(session, "-k", "Shift_L")
+    time.sleep(1)
     again = grim(runtime, display, OUT / "lock-again.png")
-    assert lock_button(again) > 300, lock_button(again)
+    assert lock_button(again) > lock_button(resting) + 300, lock_button(again)
 
     press_after_pointer(session, "-k", "Escape", "-s", "200", LOCK_PASSWORD, "-k", "Return")
     wait_in_log(log_path, start, "lock: the password is right", 10)

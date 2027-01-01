@@ -1,3 +1,15 @@
+mfruitos-lock (0.5) trixie; urgency=medium
+
+  * Shows the time on the person's wallpaper first. A swipe up, a press or a
+    key blurs it and brings the passcode or the password; what is typed
+    straight away counts. Left alone for 30 seconds, it goes back to the time.
+  * At a monitor with a keyboard, the name and a small field are near the
+    bottom, under a large clock.
+  * The dots of the passcode turn into the password field, and back.
+  * Once it is right the screen moves up and away to the desktop.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 06:00:39 +1100
+
 mfruitos-lock (0.4) trixie; urgency=medium
 
   * Takes a passcode, for who has one: six digits, and the last one unlocks.

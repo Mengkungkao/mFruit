@@ -9,6 +9,10 @@
 // the password (usePassword), unless passwordOffered is false. hint is what it
 // says while nothing is wrong.
 //
+// gone is how far it has given way to the password field (PasswordField's
+// opening), 0 to 1: the dots draw apart and the rest fades. Nothing counts
+// while it is not active.
+//
 // Settings uses it too, for choosing one.
 //
 // A number counts when the finger comes down, not when it leaves: on a small
@@ -30,6 +34,8 @@ FocusScope {
     property bool busy: false
     // Faded out, as once it is right; it keeps its place.
     property bool fadedOut: false
+    property bool active: true
+    property real gone: 0
     // How much height there is for all of it: the buttons follow it.
     property real room: 1000
     property string errorText: ""
@@ -37,6 +43,7 @@ FocusScope {
     property bool passwordOffered: true
 
     readonly property real dotsHeight: 14
+    readonly property real dotsWidth: digits * dotsHeight + (digits - 1) * Theme.space.md
     readonly property real messageHeight: 20
     readonly property real gap: keySize < 60 ? 8 : 12
     readonly property int keySize: Math.max(44, Math.min(72, Math.floor(
@@ -72,7 +79,7 @@ FocusScope {
 
     implicitWidth: padShown ? 3 * keySize + 2 * 20 : 300
     implicitHeight: column.height
-    enabled: !fadedOut
+    enabled: active && !fadedOut
     opacity: fadedOut ? 0 : 1
 
     Accessible.role: Accessible.EditableText
@@ -85,7 +92,7 @@ FocusScope {
             return;
         if (event.key === Qt.Key_Backspace)
             erase();
-        else if (event.key === Qt.Key_Escape)
+        else if (event.key === Qt.Key_Escape && text !== "")
             clear();
         // Held down, a key is still one digit.
         else if (/^[0-9]$/.test(event.text) && !event.isAutoRepeat)
@@ -186,7 +193,8 @@ FocusScope {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.horizontalCenterOffset: pane.shakeOffset
             height: pane.dotsHeight
-            spacing: Theme.space.md
+            spacing: Theme.space.md * (1 + pane.gone)
+            opacity: Math.max(0, 1 - 2.5 * pane.gone)
 
             Repeater {
                 model: pane.digits
@@ -214,6 +222,7 @@ FocusScope {
             verticalAlignment: Text.AlignVCenter
             fontSizeMode: Text.HorizontalFit
             minimumPixelSize: 9
+            opacity: Math.max(0, 1 - 2.5 * pane.gone)
             textStyle: Theme.type.footnote
             color: pane.errorText !== "" ? Theme.color.danger : Theme.color.secondaryLabel
             text: pane.errorText !== "" ? pane.errorText : pane.hint
@@ -223,6 +232,7 @@ FocusScope {
             objectName: "passcodePad"
             anchors.horizontalCenter: parent.horizontalCenter
             visible: pane.padShown
+            opacity: Math.max(0, 1 - 1.6 * pane.gone)
             columns: 3
             columnSpacing: 20
             rowSpacing: pane.gap
@@ -255,6 +265,7 @@ FocusScope {
             objectName: "usePassword"
             anchors.horizontalCenter: parent.horizontalCenter
             visible: pane.passwordOffered
+            opacity: Math.max(0, 1 - 2.5 * pane.gone)
             enabled: !pane.busy
             text: qsTr("Use Password")
             onClicked: pane.usePassword()

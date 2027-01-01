@@ -46,7 +46,8 @@ field, and Restart and Shut Down, in the MFruit design (dark). It is a
 
 Who chose a passcode on Settings' Lock Screen page gets six dots in place of
 the password field, with number buttons when there is a touch screen or no
-keyboard connected. The sixth digit submits. To greetd it is what was typed:
+keyboard connected. The dots turn into the password field when that is asked
+for, and back. The sixth digit submits. To greetd it is what was typed:
 `/etc/pam.d/mfruitos-login` has `mfruitos-system`'s
 `/usr/libexec/mfruitos-passcode` check it before the password is looked at.
 After five wrong ones in a row only the password works, until it was right

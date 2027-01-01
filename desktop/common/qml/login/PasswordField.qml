@@ -10,6 +10,12 @@
 // button, from the press on. revealed shows the text,
 // for a question that is not secret (a one-time code, a user name).
 // fadedOut hides it and keeps its place.
+//
+// opening is how far it has come out of the six dots of a passcode
+// (PasscodePane's gone), 0 to 1: from a line as wide as they are it grows to
+// its size. Nothing can be typed while it is not active.
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Templates as T
 import MFruit
@@ -23,6 +29,12 @@ T.TextField {
     property string submitText: qsTr("Log in")
     // Faded out, as once the password is right; it keeps its place.
     property bool fadedOut: false
+    property bool active: true
+    property real opening: 1
+    // How much of what is in it shows: that comes last.
+    readonly property real filled: Math.max(0, 2 * opening - 1)
+    // What is still missing at each end.
+    readonly property real inset: (1 - opening) * (width - 164) / 2
 
     signal submitted
 
@@ -40,27 +52,61 @@ T.TextField {
     echoMode: revealed ? TextInput.Normal : TextInput.Password
     passwordCharacter: "\u2022"
     inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-    enabled: !busy
-    opacity: fadedOut ? 0 : busy ? 0.6 : 1
+    enabled: active && !busy
+    opacity: (fadedOut ? 0 : busy ? 0.6 : 1) * Math.min(1, 3 * opening)
 
     Accessible.name: placeholderText
     Accessible.passwordEdit: !revealed
 
     onAccepted: submitted()
 
+    // Not while the field opens: it would stand beside it.
+    cursorDelegate: Rectangle {
+        id: cursor
+
+        property bool lit: true
+
+        objectName: "cursor"
+        width: 1
+        color: Theme.color.label
+        visible: field.cursorVisible && field.opening === 1 && lit
+        onXChanged: {
+            lit = true;
+            blinking.restart();
+        }
+
+        Timer {
+            id: blinking
+
+            interval: 530
+            repeat: true
+            running: field.cursorVisible && field.opening === 1
+            onTriggered: cursor.lit = !cursor.lit
+        }
+    }
+
     Behavior on opacity {
+        // While it opens, every step is one of that movement.
+        enabled: field.opening === 1
         NumberAnimation { duration: Theme.motion.fade }
     }
 
-    background: Rectangle {
-        radius: height / 2
-        color: Theme.color.tertiaryFill
-        border.width: field.activeFocus ? 2 : 1
-        border.color: field.activeFocus ? Theme.color.focusRing : Theme.color.separator
-
+    background: Item {
+        Rectangle {
+            objectName: "passwordShape"
+            anchors.centerIn: parent
+            // From the dots' size.
+            width: parent.width - 2 * field.inset
+            height: 14 + (parent.height - 14) * field.opening
+            radius: height / 2
+            color: Theme.color.tertiaryFill
+            border.width: field.activeFocus ? 2 : 1
+            border.color: field.activeFocus ? Theme.color.focusRing : Theme.color.separator
+        }
         Label {
-            x: field.leftPadding
-            width: parent.width - field.leftPadding - field.rightPadding
+            x: field.leftPadding + field.inset
+            width: parent.width - 2 * field.inset - field.leftPadding - field.rightPadding
+            opacity: field.filled
             anchors.verticalCenter: parent.verticalCenter
             visible: field.text === "" && !field.preeditText
             elide: Text.ElideRight
@@ -74,12 +120,14 @@ T.TextField {
 
         objectName: "submitButton"
         anchors.right: parent.right
-        anchors.rightMargin: Theme.space.xxs + 2
+        anchors.rightMargin: Theme.space.xxs + 2 + field.inset
         anchors.verticalCenter: parent.verticalCenter
         width: Theme.space.touchTarget - 2 * (Theme.space.xxs + 2)
         height: width
         focusPolicy: Qt.NoFocus
         enabled: field.enabled
+        opacity: field.filled
+        scale: 0.5 + 0.5 * field.opening
         z: 1
         Accessible.name: field.submitText
 

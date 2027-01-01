@@ -196,9 +196,10 @@ def test_only_the_button_opens_the_keyboard_with_one_connected(qml, world):
 
 
 def test_nothing_overlaps_on_a_small_screen(qml, world):
-    """Raspberry Pi's 7-inch touch screen, with two people to choose from."""
+    """Raspberry Pi's 7-inch touch screen, with two people to choose from,
+    whose initials are in the list: there is no large picture."""
     result, _, _ = probe(qml, world, "small", users={}, keyboards=0)
-    for when, order in (("rest", ["clock", "userRow", "avatar", "userName", "passwordField"]),
+    for when, order in (("rest", ["clock", "userRow", "userName", "passwordField"]),
                         ("typing", ["userRow", "userName", "passwordField", "keyboard"])):
         places = result[when]
         assert list(places) == order, (when, places)
@@ -263,21 +264,38 @@ def test_who_has_no_passcode_gets_the_password_field(qml, world, passcodes):
     assert requests == []
 
 
+@pytest.mark.parametrize("keyboards", [0, 1])
+def test_the_dots_turn_into_the_field_and_back(qml, world, passcodes, keyboards):
+    result, _, _ = probe(qml, world, "passcode-turns", users={}, keyboards=keyboards)
+    half, turned, end = result["half"], result["turned"], result["end"]
+    assert 0 < half["mix"] < 1 and half["apart"] <= 1.5, result
+    # The on-screen keyboard comes in the same movement, when it is needed.
+    assert half["keyboard"] is end["keyboard"] is (keyboards == 0)
+    # Halfway back again: no jump.
+    assert turned["mix"] == half["mix"] and turned["keyboard"] is False
+    assert result["back"] == {**SHOWN, "pad": keyboards == 0}
+    assert result["password"] == NOT_SHOWN
+
+
 @pytest.mark.parametrize("people", [1, 2])
-def test_the_passcode_fits_every_screen(qml, world, passcodes, people):
+@pytest.mark.parametrize("keyboards, what", [(0, "passcode"), (1, "passcode"), (1, "password")])
+def test_it_fits_every_screen(qml, world, passcodes, people, keyboards, what):
     passwd = world[0] / "people"
     passwd.write_text("".join(PASSWD.splitlines(keepends=True)[:2 + people]))
-    result, _, _ = probe(qml, world, "passcode-fits", users={}, passwd=passwd, keyboards=0)
+    result, _, _ = probe(qml, world, f"{what}-fits", users={}, passwd=passwd, keyboards=keyboards)
     # The first is the window's own size.
     sizes = result["sizes"][1:]
     assert len(sizes) == 6
     for size in sizes:
         boxes = size["boxes"]
-        key = boxes.pop("passcode 1")
-        assert key[2] - key[0] >= 44, size
+        if not keyboards:
+            key = boxes.pop("passcode 1")
+            assert key[2] - key[0] >= 44, size
         # In the card.
         assert (boxes.pop("userRow", None) is not None) == (people == 2), size
-        assert set(boxes) == {"clock", "card", "powerRow", "passcodeDots", "passcodePad", "usePassword"}, size
+        assert set(boxes) == {"clock", "card", "powerRow",
+                              *(["passwordField", "usePasscode"] if what == "password" else
+                                ["passcodeDots", "usePassword", *([] if keyboards else ["passcodePad"])])}, size
         for name, (left, top, right, bottom) in boxes.items():
             assert left >= 0 and top >= 0 and right <= size["width"] and bottom <= size["height"], (name, size)
         names = sorted(boxes)

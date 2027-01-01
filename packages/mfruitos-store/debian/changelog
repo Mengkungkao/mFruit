@@ -1,3 +1,10 @@
+mfruitos-store (0.9.1) trixie; urgency=medium
+
+  * Just after the password, or when none is needed, an installation cannot
+    be cancelled for a moment. The button did not know, and a Cancel was lost.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 23:10:00 +1100
+
 mfruitos-store (0.9) trixie; urgency=medium
 
   * Lists, installs, updates, opens and removes the apps in mFruit OS's own

@@ -26,7 +26,7 @@ QtObject {
     // The longest to wait for the rest, and how long coming in takes, in
     // milliseconds.
     property int patience: 1000
-    readonly property int duration: 700
+    readonly property int duration: 400
 
     // How far in, 0 to 1: the one clock for all that follow.
     property real progress: 0
@@ -34,6 +34,8 @@ QtObject {
     readonly property real place: Theme.reduceMotion ? 1 : progress
     // How much black is over everything.
     readonly property real cover: 1 - progress
+    // On its way, or in place already.
+    readonly property alias began: entrance._begun
     // In place. It stays so.
     readonly property bool done: _begun && !coming.running
 

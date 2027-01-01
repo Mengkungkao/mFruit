@@ -32,6 +32,11 @@ QtObject {
                 started: perScreen.background.drawn || perScreen.statusBar.drawn || perScreen.dock.drawn
                 ready: perScreen.background.drawn && perScreen.statusBar.drawn && perScreen.dock.drawn
                        && perScreen.background.loaded && perScreen.statusBar.loaded && perScreen.dock.loaded
+                // For the log: how long the black stays once something has
+                // drawn, and what it did not wait for any longer.
+                onStartedChanged: console.info("mfruit-shell: first drawn on " + perScreen.name)
+                onBeganChanged: console.info("mfruit-shell: coming in on " + perScreen.name
+                                             + (ready ? "" : ", without " + perScreen.late().join(", ")))
                 onDoneChanged: console.info("mfruit-shell: in place on " + perScreen.name)
             }
             property Background background: Background {
@@ -95,6 +100,13 @@ QtObject {
                 property: "barHeight"
                 value: perScreen.statusBar.height
                 when: perScreen.first
+            }
+
+            // What has not drawn yet, or has pictures still to come.
+            function late(): var {
+                const parts = { "the background": perScreen.background,
+                                "the status bar": perScreen.statusBar, "the dock": perScreen.dock };
+                return Object.keys(parts).filter(part => !parts[part].drawn || !parts[part].loaded);
             }
 
             // The screen has gone: its surfaces come down now, before Qt

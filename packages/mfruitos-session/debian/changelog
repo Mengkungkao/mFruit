@@ -1,3 +1,10 @@
+mfruitos-session (0.16) trixie; urgency=medium
+
+  * The desktop does not wait for xdg-desktop-portal to rewrite the launchers
+    of web apps, about a tenth of a second on a Raspberry Pi 4.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 14:49:54 +1100
+
 mfruitos-session (0.15) trixie; urgency=medium
 
   * Super+L locks the desktop (mfruitos-lock).

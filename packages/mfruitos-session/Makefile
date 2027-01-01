@@ -24,6 +24,8 @@ install:
 	install -m 0644 session/labwc/autostart session/labwc/shutdown $(LABWC_DIR)/
 	install -m 0644 session/systemd/mfruitos-session.target $(USER_UNITS)/
 	install -m 0644 session/systemd/mfruitos-displays.service $(USER_UNITS)/
+	install -d $(USER_UNITS)/xdg-desktop-portal-rewrite-launchers.service.d
+	install -m 0644 session/systemd/xdg-desktop-portal-rewrite-launchers.service.d/mfruitos.conf $(USER_UNITS)/xdg-desktop-portal-rewrite-launchers.service.d/
 	install -m 0644 session/systemd/mfruitos-preload.service $(UNITS)/
 	install -m 0644 session/mfruitos.desktop $(SESSIONS)/
 

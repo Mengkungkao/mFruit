@@ -44,7 +44,7 @@ FocusScope {
     property string errorText: ""
     property string pendingAnswer: ""
     // How long the indicator turns at least, from the password found right.
-    property int welcomeTime: 800
+    property int welcomeTime: 300
     // greetd has the session ready: it starts it once the greeter quits.
     property bool started: false
     // The indicator has turned long enough: the screen fades to black.

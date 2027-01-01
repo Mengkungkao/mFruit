@@ -38,7 +38,7 @@ field, and Restart and Shut Down, in the MFruit design (dark). It is a
    `XDG_SESSION_DESKTOP=mfruitos` and `XDG_CURRENT_DESKTOP=mFruit:wlroots`,
    Meanwhile the clock, the password field and Restart and Shut Down fade,
    and an indicator (the theme's `ActivityIndicator`) turns where the field
-   was. greetd is ready within a moment, but the indicator turns for 0.8 s
+   was. greetd is ready within a moment, but the indicator turns for 0.3 s
    at least, so it is seen; then the screen fades to black and the greeter
    quits. greetd starts the session once cage has gone: the VT is black
    until labwc draws, then the wallpaper comes up.

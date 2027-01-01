@@ -166,6 +166,7 @@ def test_session_files():
     files = files_of("mfruitos-session")
     for path in ("/usr/bin/mfruitos-session", "/usr/share/wayland-sessions/mfruitos.desktop",
                  "/usr/lib/systemd/user/mfruitos-session.target", "/usr/lib/systemd/user/mfruitos-displays.service",
+                 "/usr/lib/systemd/user/xdg-desktop-portal-rewrite-launchers.service.d/mfruitos.conf",
                  "/usr/lib/systemd/system/mfruitos-preload.service",
                  "/usr/libexec/mfruitos-session/preload",
                  "/usr/share/man/man1/mfruitos-session.1.gz",

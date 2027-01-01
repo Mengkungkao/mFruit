@@ -127,7 +127,7 @@ def test_lists_people_and_logs_in_after_a_wrong_password(qml, world):
     # It turns for welcomeTime at least, though greetd was ready at once; then
     # the screen fades to black (200 ms), and only then may the greeter quit.
     leave = result["leave"]
-    assert leave["welcomeTime"] == 800
+    assert leave["welcomeTime"] == 300
     assert leave["opacity"] == 0
     assert leave["welcomeTime"] + 100 <= leave["turned"] < 4000, leave
     assert 0 < leave["afterStarted"] <= leave["turned"], leave

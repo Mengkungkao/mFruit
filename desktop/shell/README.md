@@ -214,7 +214,7 @@ labwc is up a second or so before the shell draws, and the screen is black,
 as the login screen left it. Then the whole desktop comes in at once
 (`Entrance.qml`, one for each screen): the wallpaper, the home screen, the
 status bar and the dock fade in while the dock rises from the bottom edge.
-One clock of 0.7 seconds drives all of it, so everything starts together and
+One clock of 0.4 seconds drives all of it, so everything starts together and
 ends together. Under Reduce Motion the dock only fades too.
 
 Their windows are there from the start, so apps keep their place, and each is
@@ -225,7 +225,8 @@ show as a line.) They wait until each window has drawn (`FirstFrame` says when
 its first frame is on the screen) and every icon has its picture (until then
 an icon shows a letter), but no more than a second after the first has drawn.
 The same happens when the shell starts again and when a screen comes back.
-The log says `in place on <name>` when it is done.
+The log says `first drawn on <name>`, `coming in on <name>`, with what it did
+not wait for any longer, and `in place on <name>` when it is done.
 
 How long the screen is black is mostly how long the shell takes to load, and
 mfruitos-session has its files read into memory beside the login screen

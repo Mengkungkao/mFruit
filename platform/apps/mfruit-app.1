@@ -1,4 +1,4 @@
-.TH MFRUIT-APP 1 "December 2026" "mFruit OS" "mFruit OS"
+.TH MFRUIT-APP 1 "January 2027" "mFruit OS" "mFruit OS"
 .SH NAME
 mfruit-app \- install, update, roll back and remove mFruit OS apps
 .SH SYNOPSIS
@@ -35,6 +35,19 @@ mfruit-app \- install, update, roll back and remove mFruit OS apps
 .br
 .B mfruit-app manifest
 .I FILE
+.br
+.B mfruit-app new
+.I ID NAME
+.br
+.B mfruit-app try
+.I FOLDER
+.RI [ ARGUMENT ...]
+.br
+.B mfruit-app build
+.I FOLDER
+.br
+.B mfruit-app publish
+.I FILE ADDRESS
 .SH DESCRIPTION
 Apps are installed for the person who runs the command, never for root.
 .PP
@@ -76,11 +89,34 @@ Says whether a file is an app for this computer.
 .TP
 .B manifest
 Prints the manifest.json of an app, if it is well made, for any computer.
+.PP
+For who makes an app; the guide is at
+.IR https://github.com/Mengkungkao/mFruit/blob/main/docs/apps/README.md :
+.TP
+.B new
+Makes a folder with a small app that works, in Python with a Qt Quick window.
+.TP
+.B try
+Starts the app in a folder, without installing it. Its data is kept apart from
+that of the installed app.
+.TP
+.B build
+Makes the app's file in the folder you are in, if it would install.
+.TP
+.B publish
+Compares the app's file with what is at its address on the web, and prints a link
+with which to ask for a place in mFruit OS's catalogue.
 .SH FILES
 .TP
 .I ~/.local/share/mfruitos/apps/
 The apps, and in each one's folder
 .IR data/ .
+.TP
+.I ~/.cache/mfruitos/try/
+The data of apps that were tried.
+.TP
+.I /usr/share/mfruitos/sdk/
+The template, and a sample that uses a Raspberry Pi's pins.
 .TP
 .I /usr/share/mfruitos/api/manifest.schema.json
 What an app's manifest.json says.

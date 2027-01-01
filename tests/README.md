@@ -130,6 +130,12 @@ cut. `test_apps_dpkg.py` checks the installed package, in the session test's
 container. `device/apps.sh <user>@<address> [mfruitos-apps.deb]` does it on a
 Pi, and with `--power-cut` you cut the Pi's power while it updates.
 
+`test_app_tools.py` does what somebody who makes an app does: `new`, `try`, `build`
+and `publish`, up to an app that is installed by its ID. It opens the windows of the
+template and of the sample off screen, the sample's with GPIO Zero's pretend pins
+(they need PySide6, which the build container has), and holds the guide in
+`docs/apps/` against the program and the schema.
+
 `test_catalogue.py` does the whole way of the catalogue of apps with a throwaway
 key: `build/catalogue/catalogue.py` makes it and refuses what is wrong,
 `publish.sh` signs it beside an archive and again with a new key, and `mfruit-app`

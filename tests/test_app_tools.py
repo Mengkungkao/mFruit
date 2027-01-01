@@ -6,6 +6,7 @@ for it, are those of tests/test_apps.py.
 import hashlib
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -469,3 +470,53 @@ def test_the_sample_builds_and_says_that_it_uses_the_pins(computer, desk):
 def test_the_manifests_fit_the_schema(name):
     jsonschema = pytest.importorskip("jsonschema")
     jsonschema.validate(json.loads((SDK / name / "manifest.json").read_text()), json.loads(SCHEMA.read_text()))
+
+
+# The whole way, and the guide ------------------------------------------------------
+
+@needs_gpg
+def test_from_new_to_installed_by_name(sdk, desk, web, key, build, tmp_path, monkeypatch, capsys):  # noqa: F811
+    """What docs/apps/README.md says, with a web server and a key of the test's."""
+    sdk.env |= {"MFRUIT_APP_CATALOGUE": f"{web.url}/catalogue.json.asc", "XDG_CACHE_HOME": str(tmp_path / "cache")}
+    sdk.do("new", "org.example.Clock", "Clock")
+    sdk.do("build", "clock")
+    (web.path / "clock").write_bytes((desk / "clock-1.0.mfruitapp").read_bytes())
+    link = link_in(sdk.do("publish", "clock-1.0.mfruitapp", f"{web.url}/clock"))
+    given = urllib.parse.parse_qs(link.query, strict_parsing=True)
+
+    folder = tmp_path / "catalogue"
+    folder.mkdir()
+    (folder / given["filename"][0]).write_text(given["value"][0])
+    monkeypatch.setattr(catalogue, "SCHEMES", ("http",))
+    assert catalogue.main(["--mfruit-app", str(build / "mfruit-app"), "--made", MADE, str(folder)]) == 0
+    in_catalogue(sdk, web, key, json.loads(capsys.readouterr().out)["apps"])
+    sdk.do("install", "--yes", "org.example.Clock")
+    assert "org.example.Clock  1.0  Clock" in sdk.do("list")
+
+
+GUIDE = REPO / "docs" / "apps"
+
+
+def test_the_guide_names_commands_that_exist(computer):
+    usage = computer.do("--help")
+    known = set(re.findall(r"^  ([a-z]+) ", usage, re.M))
+    pages = [*GUIDE.glob("*.md"), *SDK.glob("*/README.md")]
+    used = {word for page in pages for word in re.findall(r"mfruit-app ([a-z]+)", page.read_text())}
+    assert {"new", "try", "build", "publish"} <= used <= known
+    man = (REPO / "platform/apps/mfruit-app.1").read_text()
+    assert all(f".B {command}\n" in man or f".B mfruit-app {command}" in man for command in known)
+
+
+def test_the_guide_has_every_field_of_the_manifest():
+    schema = json.loads(SCHEMA.read_text())["properties"]
+    page = (GUIDE / "manifest.md").read_text()
+    assert set(re.findall(r"^\| `(\w+)` \|", page.split("**Categories:**")[0], re.M)) == set(schema)
+    for field in ("category", "permissions", "supported_editions"):
+        for value in schema[field].get("enum") or schema[field]["items"]["enum"]:
+            assert f"`{value}`" in page, value
+
+
+def test_links_in_the_guide_lead_somewhere():
+    for page in GUIDE.glob("*.md"):
+        for target in re.findall(r"\]\((?!https?:)([^)#]+)", page.read_text()):
+            assert (page.parent / target).exists(), f"{page.name}: {target}"

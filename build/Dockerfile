@@ -5,6 +5,8 @@
 # mfruitos-core and runs it on a private session bus. libgudev's headers and
 # umockdev, which makes USB devices up, are for tests/test_hardware.py. GPIO
 # Zero, smbus2 and bme280 are for tests/test_gpio_helper.py, on mock pins.
+# PySide6 and the QML modules are for tests/test_app_tools.py, which opens the
+# windows of the template and the sample for app authors.
 #
 # BUILD_UID and BUILD_GID are the user and group that the Makefile runs the
 # container as. sbuild and mmdebstrap need that user to have a name and a
@@ -48,9 +50,15 @@ RUN apt-get update \
       python3-gi \
       python3-gpiozero \
       python3-jsonschema \
+      python3-pyside6.qtquick \
       python3-pytest \
       python3-smbus2 \
       python3-venv \
+      qml6-module-qtquick \
+      qml6-module-qtquick-effects \
+      qml6-module-qtquick-shapes \
+      qml6-module-qtquick-templates \
+      qml6-module-qtquick-window \
       qt6-base-dev \
       qt6-declarative-dev \
       qt6-tools-dev \

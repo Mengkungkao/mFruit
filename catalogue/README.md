@@ -10,6 +10,9 @@ after its ID: `org.example.Clock.json`.
 }
 ```
 
+**Making an app?** [The guide](../docs/apps/README.md) goes from nothing to here, and
+`mfruit-app publish` fills this file in.
+
 **To add an app or a new version,** open a pull request that adds or changes its
 file. Its `.mfruitapp` file ([the format](../platform/apps/README.md)) stays at an
 `https://` address of your own, such as a GitHub release, and has to stay there

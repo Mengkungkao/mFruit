@@ -227,6 +227,24 @@ Item {
             verify(last >= card.y && last + row("terminate").height <= card.y + card.height);
         }
 
+        // What Terminate asks is never cut short, also with the largest text
+        // on the narrowest screen; a window's long title is.
+        function test_the_question_is_all_there() {
+            Theme.textScale = 1.5;
+            panel.width = 480;
+            panel.anchor = Qt.rect(220, 600, 40, 40);
+            panel.app = app([theWindow(1, "a"), theWindow(2, "A title that goes on and on, far longer than any menu is wide")]);
+            press("terminate");
+            verify(panel.confirming);
+            const asks = findChild(row("terminate"), "label");
+            const title = findChild(row("window", 1), "label");
+            const cut = asks.truncated, titleCut = title.truncated, width = panel.card.width;
+            Theme.textScale = 1;
+            verify(!cut);
+            verify(titleCut);
+            verify(width <= 480 - 16);
+        }
+
         function test_rows_for_a_finger() {
             verify(row("quit").height >= 28);
             panel.touch = true;

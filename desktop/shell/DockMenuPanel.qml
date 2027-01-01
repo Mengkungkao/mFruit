@@ -147,7 +147,13 @@ Item {
         readonly property int roomBelow: panel.height - panel.anchor.y - panel.anchor.height - 2 * Theme.space.xs
         readonly property bool above: wanted <= roomAbove || roomAbove >= roomBelow
 
-        width: Math.min(panel.width - 16, Math.max(200, Math.min(320, Math.ceil(widest.width) + 2 * Theme.space.md + 2 * Theme.space.xs)))
+        readonly property int margins: 2 * (Theme.space.sm + Theme.space.xs) + 4
+
+        // As wide as its longest line, up to 320; but the question Terminate
+        // asks always fits, from the start, so that the card does not change
+        // under the pointer.
+        width: Math.min(panel.width - 16, Math.max(200, Math.min(320, Math.ceil(widest.width) + margins),
+                                                   panel.canTerminate ? Math.ceil(asked.width) + margins : 0))
         height: Math.min(wanted, above ? roomAbove : roomBelow)
         x: Math.round(Math.max(8, Math.min(panel.width - 8 - width, panel.anchor.x + panel.anchor.width / 2 - width / 2)))
         y: above ? panel.anchor.y - Theme.space.xs - height : panel.anchor.y + panel.anchor.height + Theme.space.xs
@@ -165,18 +171,17 @@ Item {
             acceptedButtons: Qt.LeftButton | Qt.RightButton
         }
 
-        // As wide as its longest line, and as the question Terminate will
-        // ask, so that the card does not change under the pointer.
         TextMetrics {
             id: widest
 
             font: Theme.type.subheadline.font
-            text: {
-                const texts = panel.entries.map(one => one.text);
-                if (panel.canTerminate)
-                    texts.push(panel.question);
-                return texts.reduce((a, b) => b.length > a.length ? b : a, "");
-            }
+            text: panel.entries.map(one => one.text).reduce((a, b) => b.length > a.length ? b : a, "")
+        }
+        TextMetrics {
+            id: asked
+
+            font: Theme.type.subheadline.font
+            text: panel.question
         }
 
         Flickable {
@@ -236,6 +241,7 @@ Item {
                         Label {
                             id: label
 
+                            objectName: "label"
                             visible: !row.line
                             anchors.verticalCenter: parent.verticalCenter
                             x: Theme.space.sm

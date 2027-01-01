@@ -1062,7 +1062,7 @@ async function newProjectWizard(platform) {
       form.appendChild(h("span", {}, "USB serial"));
       const cdc = h("input", {type: "checkbox", checked: w.cdc});
       cdc.addEventListener("change", () => { w.cdc = cdc.checked; });
-      form.appendChild(h("label", {}, cdc, "Serial over the chip's own USB port (USB CDC on boot)"));
+      form.appendChild(h("label", {}, cdc, "Serial over the chip's own USB port (USB serial on boot)"));
     }
     form.appendChild(h("span", {}, "Location"));
     form.appendChild(h("span", {class: "muted"}, "Project folder from Settings (" + (S.settings["dev.projects_dir"] || "~/mdeveloper-projects") + ")"));

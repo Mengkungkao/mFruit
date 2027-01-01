@@ -48,7 +48,29 @@
   function toggleSerial() {
     if (!document.body.classList.contains("no-bottom") && $("#bottom-tabs [data-panel=serial]").classList.contains("active")) {
       closeOutput();
-    } else showPanel("serial");
+    } else {
+      showPanel("serial");
+      offerUsbSerial();
+    }
+  }
+  // Otherwise the monitor of a board on its own USB port stays empty, and
+  // nothing says why.
+  const offered = new Set();
+  async function offerUsbSerial() {
+    const p = S.project;
+    if (!p || offered.has(p.id)) return;
+    try { if (!(await GET(`project/${p.id}/usb-serial`)).off) return; } catch (e) { return; }
+    offered.add(p.id);
+    confirmDialog("Show this board's messages over USB?",
+      "This project sends its serial messages to the board's pins, so they don't arrive over USB. " +
+      "Turn on “USB serial on boot”, then build and upload again. You can change it in Project settings.",
+      "Turn On", async () => {
+        try {
+          await POST(`project/${p.id}/board`, {id: "usb_cdc_on_boot", value: "1"});
+          await loadProject(p.id);
+          toast("Turned on. Build and upload again.", "ok", 6500);
+        } catch (e) { fail(e); }
+      });
   }
   function closeOutput() {
     document.body.classList.add("no-bottom");
@@ -219,10 +241,10 @@
   const originalWizard = newProjectWizard;
   newProjectWizard = async function(platform) {
     if (isPhone()) return originalWizard(platform);
-    let defaults;
+    let defaults, usbSerial;
     try {
       if (!S.boards) await loadBoards();
-      defaults = (await GET("boards/defaults")).defaults;
+      ({defaults, usb_serial: usbSerial} = await GET("boards/defaults"));
     } catch (e) { fail(e); return; }
     const {platforms, boards} = S.boards;
     const connected = Object.keys(defaults).find(k => defaults[k].reason === "connected");
@@ -264,7 +286,7 @@
       tool.replaceChildren(...board.options.map((o, i) => option(i, o.label)));
       const preferred = board.options.findIndex(o => o.toolchain === d.toolchain && o.framework === d.framework);
       if (preferred >= 0) tool.selectedIndex = preferred;
-      usb.checked = false;
+      usb.checked = usbSerial;
       changeTool();
     }
     function changeFamily() {

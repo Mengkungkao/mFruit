@@ -230,9 +230,10 @@ class ProjectManager:
         project = Project(path=path, name=name, platform=board.platform, board_id=board.id,
                           toolchain=toolchain, framework=framework, language=language,
                           baud=baud or int(self.settings.get("hw.default_baud")),
-                          usb_cdc_on_boot=usb_cdc_on_boot, upload_speed=upload_speed,
+                          upload_speed=upload_speed,
                           pio_env=board.pio_board if toolchain == PLATFORMIO else "",
                           description=description)
+        project.usb_cdc_on_boot = usb_cdc_on_boot and project.has_usb_serial
         on_step("Generating files")
         files = templates.files_for(project)
         tmp = os.path.join(parent, f".{slug}.creating")

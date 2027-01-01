@@ -1,6 +1,6 @@
 """Keep the files the tools read in step with a project's board settings.
 
-The board, upload speed and "USB CDC on boot" live in ``.mcode/project.json``;
+The board, upload speed and "USB serial on boot" live in ``.mcode/project.json``;
 the Arduino CLI also reads ``sketch.yaml`` (``default_fqbn``) and PlatformIO
 reads ``platformio.ini``. When the settings change (projects.manager.update),
 these files are edited line by line, inside the project's own environment

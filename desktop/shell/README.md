@@ -368,6 +368,15 @@ puts it away, as the button in the status bar does. squeekboard has no key
 for that. Plugging a keyboard in hides one that shows. With `raspi-config`'s Onscreen
 Keyboard option at Always Off there is none, and no button.
 
+Qt 6.8 tells the compositor that text is typed for every window that gets
+the keyboard, so Control Centre or a menu would bring squeekboard up.
+`TypingRule` (`desktop/common/typingrule.h`), in the shell and in Settings,
+says so only while a text field has the keyboard. Other Qt apps still have
+the fault.
+
+Settings > Accessibility > Open for Every Text Field opens it with a keyboard
+connected too.
+
 squeekboard itself decides when a text field brings it up, by GNOME's
 `org.gnome.desktop.a11y.applications screen-keyboard-enabled`. The shell
 keeps that setting at the rule above. It is on, too, while the keyboard the

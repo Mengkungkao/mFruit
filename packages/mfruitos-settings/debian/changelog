@@ -1,3 +1,10 @@
+mfruitos-settings (0.31) trixie; urgency=medium
+
+  * Lock Screen: a passcode for the login screen and the lock screen, turned
+    on, changed and turned off. Each asks for the password first.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 19:25:59 +1100
+
 mfruitos-settings (0.29) trixie; urgency=medium
 
   * Opens without the keyboard in the search field: the on-screen keyboard

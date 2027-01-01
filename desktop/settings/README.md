@@ -199,7 +199,9 @@ mfruit-settings --list             # what can be opened (no screen needed)
     follow. The text size is kept once the slider is let go.
 - **Lock Screen**: Turn Off the Screen, after 1 minute to 1 hour, or never.
     Kept in GNOME's settings (`RestChoices`, `desktop/common`); the shell does
-    it.
+    it. Passcode: Turn On, Change and Turn Off, each after the person's own
+    password, through `mfruitos-system` (0.15), which keeps it
+    (`PasscodeSettings`).
 - **Appearance**:
   - **Light and Dark**, on two small pictures of the desktop with the
     wallpaper and accent in use. It is Control Centre's Dark Mode; the list of
@@ -349,6 +351,8 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `qml/ChoiceSheet.qml` | A sheet with one setting's choices |
 | `qml/AccessibilityPage.qml` | Accessibility |
 | `qml/LockScreenPage.qml` | Lock Screen |
+| `qml/PasscodeSheet.qml` | Choosing a passcode, typed twice |
+| `src/passcodesettings.*` | The passcode, through `mfruitos-system` |
 | `qml/AppearancePage.qml` | Appearance: light and dark, the accent colours, the wallpapers |
 | `qml/ChoiceGrid.qml`, `qml/ChoiceTile.qml` | Choices beside each other, of which one is in use, and one of them |
 | `qml/DesktopPreview.qml` | A small picture of the desktop, or of a wallpaper |

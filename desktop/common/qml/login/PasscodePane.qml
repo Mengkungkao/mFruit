@@ -5,8 +5,11 @@
 //
 // The sixth digit submits. Digits from a keyboard count with and without the
 // buttons; without them a line says what to type. text is what was entered
-// so far, and clear() empties it, as with a field. link, under it all, goes
-// to the password.
+// so far, and clear() empties it, as with a field. Under it all a line goes to
+// the password (usePassword), unless passwordOffered is false. hint is what it
+// says while nothing is wrong.
+//
+// Settings uses it too, for choosing one.
 //
 // A number counts when the finger comes down, not when it leaves: on a small
 // screen it often slips.
@@ -30,12 +33,15 @@ FocusScope {
     // How much height there is for all of it: the buttons follow it.
     property real room: 1000
     property string errorText: ""
+    property string hint: padShown ? "" : qsTr("Type your passcode")
+    property bool passwordOffered: true
 
     readonly property real dotsHeight: 14
     readonly property real messageHeight: 20
     readonly property real gap: keySize < 60 ? 8 : 12
     readonly property int keySize: Math.max(44, Math.min(72, Math.floor(
-        (room - dotsHeight - messageHeight - Theme.space.touchTarget - 2 * Theme.space.xs - 4 * 8) / 4)))
+        (room - dotsHeight - messageHeight - (passwordOffered ? Theme.space.touchTarget + Theme.space.xs : 0)
+         - 2 * Theme.space.xs - 3 * 8) / 4)))
     property real shakeOffset: 0
 
     signal submitted
@@ -210,7 +216,7 @@ FocusScope {
             minimumPixelSize: 9
             textStyle: Theme.type.footnote
             color: pane.errorText !== "" ? Theme.color.danger : Theme.color.secondaryLabel
-            text: pane.errorText !== "" ? pane.errorText : pane.padShown ? "" : qsTr("Type your passcode")
+            text: pane.errorText !== "" ? pane.errorText : pane.hint
         }
 
         Grid {
@@ -248,6 +254,7 @@ FocusScope {
         LinkButton {
             objectName: "usePassword"
             anchors.horizontalCenter: parent.horizontalCenter
+            visible: pane.passwordOffered
             enabled: !pane.busy
             text: qsTr("Use Password")
             onClicked: pane.usePassword()

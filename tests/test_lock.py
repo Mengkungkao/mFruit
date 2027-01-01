@@ -78,8 +78,9 @@ def test_pam_can_ask_for_the_password():
 def test_the_password_goes_nowhere_else():
     for path in [*(LOCK / "src").iterdir(), *(LOCK / "qml").iterdir()]:
         text = path.read_text()
-        for word in ("qEnvironmentVariable(", "getenv(", "QFile", "QSettings"):
-            assert word not in text, (path, word)
+        # QFileInfo only looks whether a passcode is there.
+        for word in (r"qEnvironmentVariable\(", r"getenv\(", r"QFile\b", "QSettings"):
+            assert not re.search(word, text), (path, word)
         for line in re.findall(r"qC(?:Info|Warning|Debug)\([^;]*;", text):
             assert "bytes()" not in line and ".text" not in line, line
     # No core file, and no debugger of the person's other programs.

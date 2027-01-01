@@ -35,7 +35,7 @@ on the Qt Quick modules and Wayland platform it uses. It recommends
 sets the Wi-Fi country, the time zone, the clock, the Raspberry Pi's
 interfaces, how it starts and its name, asks the firmware about power and
 heat, and lets an administrator install updates without a password (0.6), `mfruitos-greeter` 0.6, which logs in
-automatically, `bluez`, which the Bluetooth page drives, `packagekit`, which
+automatically, `mfruitos-system` 0.15, which keeps the passcode, `bluez`, which the Bluetooth page drives, `packagekit`, which
 finds and installs updates, and `pipewire-pulse`, which the Sound page talks
 to; without them the pages say what is missing. It recommends `mfruitos-session` 0.10 as well, whose
 `mfruitos-displays.service` puts the screens back at login as the Display page

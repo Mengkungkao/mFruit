@@ -36,6 +36,8 @@ def test_every_qml_file_is_in_the_module():
     files = [f"qml/{p.name}" for p in (SETTINGS / "qml").glob("*.qml")]
     # What Settings and mFruit Store share.
     files += [f'"${{common_dir}}/qml/{p.name}"' for p in (COMMON / "qml").glob("*.qml")]
+    # And what it takes from the login screen, for choosing a passcode.
+    files += [f'"${{common_dir}}/qml/login/{name}.qml"' for name in ("PasscodePane", "LinkButton")]
     assert sorted(cmake_list(r"set\(settings_qml\s([^)]*)\)")) == sorted(files)
     # qmllint reads the module's own list of files, so it lints them all,
     # and fails on any warning.
@@ -232,7 +234,7 @@ def test_package_builds_settings_with_cmake():
     # page, and UDisks has the USB drives.
     assert {"mfruitos-core", "udisks2"} <= {d.strip() for d in recommends.split(",")}
     for package, version in (("mfruitos-shell", "0.30"), ("mfruitos-desktop-theme", "0.8"),
-                             ("mfruitos-system", "0.10")):
+                             ("mfruitos-system", "0.15")):
         assert f"{package} (>= {version})" in recommends, package
         changelog = (REPO / "packages" / package / "debian" / "changelog").read_text()
         assert f"{package} ({version})" in changelog, package
@@ -449,7 +451,7 @@ def test_about_reads_files_and_asks_the_system_service():
         assert path in sources, path
     assert "/dev/" not in sources
     recommends = (REPO / "packages" / "mfruitos-settings" / "debian" / "control").read_text().split("Recommends:")[1]
-    assert "mfruitos-system (>= 0.10)," in recommends
+    assert "mfruitos-system (>= 0.15)," in recommends
 
 
 def test_storage_leaves_what_needs_root_to_the_system_service():

@@ -3,7 +3,7 @@
 # links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
 # Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-settings VERSION 0.29 LANGUAGES C CXX)
+project(mfruitos-settings VERSION 0.31 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 # The sound server's client library, for the Sound page.
@@ -11,6 +11,8 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse)
 # GSettings, for the Appearance page.
 pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
+# The keyboards and touch screens connected, for choosing a passcode.
+pkg_check_modules(UDEV REQUIRED IMPORTED_TARGET libudev)
 # The compositor's, for the Display page, and its scanner, which makes C code
 # of a protocol.
 pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
@@ -45,6 +47,7 @@ set(settings_sources
     src/countries.h src/countries.cpp
     src/countrylist.h src/countrylist.cpp
     src/systemsettings.h src/systemsettings.cpp
+    src/passcodesettings.h src/passcodesettings.cpp
     src/bluetoothlogic.h src/bluetoothlogic.cpp
     src/rfkill.h src/rfkill.cpp
     src/bluetoothagent.h src/bluetoothagent.cpp
@@ -68,6 +71,8 @@ set(settings_sources
     "${common_dir}/restchoices.h" "${common_dir}/restchoices.cpp"
     "${common_dir}/lockchoices.h" "${common_dir}/lockchoices.cpp"
     "${common_dir}/account.h" "${common_dir}/account.cpp"
+    "${common_dir}/keyboarddevices.h" "${common_dir}/keyboarddevices.cpp"
+    "${common_dir}/keyboards.h"
     "${common_dir}/personname.h" "${common_dir}/personname.cpp"
     "${common_dir}/wallclock.h" "${common_dir}/wallclock.cpp"
     "${common_dir}/windowseen.h" "${common_dir}/windowseen.cpp"
@@ -107,6 +112,9 @@ set(settings_qml
     qml/ChoiceSheet.qml
     qml/AccessibilityPage.qml
     qml/LockScreenPage.qml
+    qml/PasscodeSheet.qml
+    "${common_dir}/qml/login/PasscodePane.qml"
+    "${common_dir}/qml/login/LinkButton.qml"
     qml/AppearancePage.qml
     qml/ChoiceGrid.qml
     qml/ChoiceTile.qml
@@ -159,7 +167,7 @@ target_compile_definitions(mfruitsettings PRIVATE MFRUIT_LOG_CATEGORY="mfruit.se
 target_compile_options(mfruitsettings PRIVATE -Wall -Wextra)
 target_compile_definitions(mfruitsettings PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING)
 target_link_libraries(mfruitsettings PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick
-    PRIVATE PkgConfig::PULSE PkgConfig::GIO outputprotocol)
+    PRIVATE PkgConfig::PULSE PkgConfig::GIO PkgConfig::UDEV outputprotocol)
 
 qt_add_executable(mfruit-settings src/main.cpp)
 target_compile_options(mfruit-settings PRIVATE -Wall -Wextra)

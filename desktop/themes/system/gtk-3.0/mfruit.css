@@ -165,3 +165,30 @@ notebook > header.right > tabs > tab:checked { box-shadow: inset 4px 0 @mfruit_a
 placessidebar row.sidebar-new-bookmark-row {
   color: @mfruit_accent;
 }
+
+/* The buttons of a window that draws its own header: round, in the colours
+   of the title bar's own (labwc's theme), with Adwaita's symbols under the
+   pointer. Grey in a window that is not in front. */
+button.titlebutton.close, button.titlebutton.minimize, button.titlebutton.maximize {
+  min-width: 13px;
+  min-height: 13px;
+  margin: 0 1px;
+  padding: 0;
+  border: none;
+  border-radius: 9999px;
+  box-shadow: none;
+  color: transparent;
+  -gtk-icon-shadow: none;
+  -gtk-icon-transform: scale(0.7);
+}
+button.titlebutton.close { background-image: image(@mfruit_close); }
+button.titlebutton.minimize { background-image: image(@mfruit_minimise); }
+button.titlebutton.maximize { background-image: image(@mfruit_full_screen); }
+button.titlebutton.close:backdrop:not(:hover),
+button.titlebutton.minimize:backdrop:not(:hover),
+button.titlebutton.maximize:backdrop:not(:hover) {
+  background-image: image(@mfruit_separator);
+}
+button.titlebutton.close:hover, button.titlebutton.minimize:hover, button.titlebutton.maximize:hover {
+  color: rgba(0, 0, 0, 0.7);
+}

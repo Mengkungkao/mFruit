@@ -116,9 +116,44 @@ def test_window_decorations_use_the_mfruit_theme_and_inter():
     assert {f.get("place") for f in fonts} == {"ActiveWindow", "InactiveWindow", "MenuHeader", "MenuItem",
                                                "OnScreenDisplay"}
     assert {f.findtext("name") for f in fonts} == {"Inter"}
-    # Restore (maximise) is a title bar button: maximised apps stay normal
-    # windows.
-    assert "max" in theme.find("titlebar").findtext("layout").split(":")[1].split(",")
+
+
+def test_window_buttons_are_at_the_left_and_go_in_full_screen():
+    """As on a Mac: close, minimise and full screen at the left. labwc's
+    maximising is mFruit OS's full screen: such a window has no title bar,
+    and the shell has its buttons in the status bar."""
+    theme = rc().find("theme")
+    assert theme.find("titlebar").findtext("layout") == "close,iconify,max:"
+    assert theme.findtext("maximizedDecoration") == "none"
+
+
+def test_green_has_a_menu_for_split_screen():
+    """A right click on the full screen button: labwc's buttons do not know a
+    long press."""
+    contexts = {c.get("name"): c for c in rc().find("mouse").findall("context")}
+    [bind] = contexts["Maximize"].findall("mousebind")
+    assert (bind.get("button"), bind.get("action")) == ("Right", "Click")
+    assert bind.find("action").attrib == {"name": "ShowMenu", "menu": "split-menu"}
+    menus = {m.get("id"): m for m in ET.parse(SESSION / "labwc" / "menu.xml").getroot().findall("menu")}
+    items = [(i.get("label"), dict(i.find("action").attrib)) for i in menus["split-menu"].findall("item")]
+    assert items == [("Left Half", {"name": "SnapToEdge", "direction": "left"}),
+                     ("Right Half", {"name": "SnapToEdge", "direction": "right"}),
+                     ("Full Screen", {"name": "Maximize"})]
+
+
+def test_windows_snap_to_edges_and_corners():
+    """Dragged to the left or right edge: half; to a corner: a quarter; to
+    the top: full screen, with a picture of where it will go."""
+    snapping = rc().find("snapping")
+    assert int(snapping.find("range").findtext("inner")) > 0
+    assert int(snapping.findtext("cornerRange")) > 0
+    assert snapping.find("overlay").findtext("enabled") == "yes"
+    assert snapping.findtext("topMaximize") == "yes"
+    actions = {k.get("key"): k.find("action").attrib for k in rc().find("keyboard").findall("keybind")}
+    assert actions["W-Left"] == {"name": "SnapToEdge", "direction": "left"}
+    assert actions["W-Right"] == {"name": "SnapToEdge", "direction": "right"}
+    assert actions["W-Up"] == {"name": "Maximize"}
+    assert actions["W-Down"] == {"name": "UnSnap"}
 
 
 def test_keeps_labwc_keys_and_adds_the_menu():
@@ -132,7 +167,8 @@ def test_keeps_labwc_keys_and_adds_the_menu():
     # commands against the shell), and Ctrl+Shift+Escape (Processing).
     keys = [k.get("key") for k in keyboard.findall("keybind")]
     assert keys == ["W-Escape", "Super_L", "Super_R", "W-d", "A-Tab", "A-S-Tab", "W-Tab", "W-s", "W-l", "W-p",
-                    "W-n", "C-S-Escape", "W-equal", "W-S-plus", "W-plus", "W-KP_Add", "W-minus", "W-KP_Subtract", "W-0"]
+                    "W-n", "C-S-Escape", "W-equal", "W-S-plus", "W-plus", "W-KP_Add", "W-minus", "W-KP_Subtract", "W-0",
+                    "W-Left", "W-Right", "W-Up", "W-Down"]
 
 
 def test_zoom():
@@ -146,8 +182,7 @@ def test_zoom():
     mouse = root.find("mouse")
     # Without it labwc has only these, and no window could be moved.
     assert mouse.find("default") is not None
-    [context] = mouse.findall("context")
-    assert context.get("name") == "All"
+    [context] = [c for c in mouse.findall("context") if c.get("name") == "All"]
     assert {(b.get("direction"), b.get("action"), b.find("action").get("name")) for b in context} == {
         ("W-Up", "Scroll", "ZoomIn"), ("W-Down", "Scroll", "ZoomOut")}
     magnifier = root.find("magnifier")
@@ -174,7 +209,7 @@ def test_ctrl_shift_escape_opens_processing():
 
 def test_menu_has_log_out():
     menus = {m.get("id"): m for m in ET.parse(SESSION / "labwc" / "menu.xml").getroot().findall("menu")}
-    assert set(menus) == {"root-menu", "client-menu"}
+    assert set(menus) == {"root-menu", "client-menu", "split-menu"}
     [log_out] = menus["root-menu"].findall("item")
     assert log_out.get("label") == "Log Out"
     assert log_out.find("action").get("name") == "Exit"

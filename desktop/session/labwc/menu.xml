@@ -2,24 +2,32 @@
 <!--
   mFruit OS: labwc's menus. The root menu (Super+Escape) has Log Out, as
   Control Centre does, for when the shell is not there; the window menu is
-  labwc's own.
+  labwc's own, and a right click on the full screen button opens split-menu.
 -->
 <openbox_menu>
   <menu id="client-menu">
     <item label="Minimise">
       <action name="Iconify" />
     </item>
-    <item label="Maximise">
-      <action name="ToggleMaximize" />
-    </item>
     <item label="Full Screen">
-      <action name="ToggleFullscreen" />
+      <action name="ToggleMaximize" />
     </item>
     <item label="Always on Top">
       <action name="ToggleAlwaysOnTop" />
     </item>
     <item label="Close">
       <action name="Close" />
+    </item>
+  </menu>
+  <menu id="split-menu">
+    <item label="Left Half">
+      <action name="SnapToEdge" direction="left" />
+    </item>
+    <item label="Right Half">
+      <action name="SnapToEdge" direction="right" />
+    </item>
+    <item label="Full Screen">
+      <action name="Maximize" />
     </item>
   </menu>
   <menu id="root-menu">

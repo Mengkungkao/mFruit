@@ -12,6 +12,7 @@ pkgtest` runs them against the installed package.
 import json
 import os
 import pty
+import re
 import shutil
 import socket
 import subprocess
@@ -642,3 +643,39 @@ def test_greeter_session_uses_the_raspberry_pi_keyboard_layout(tmp_path):
         "XKB_DEFAULT_MODEL=pc105",
         "XKB_DEFAULT_OPTIONS=ctrl:nocaps",
     ]
+
+
+@pytest.mark.parametrize("line, transform, turns", [
+    ("console=tty1 quiet video=DSI-1:panel_orientation=right_side_up rootwait\n", "270", "3"),
+    ("video=DSI-1:panel_orientation=left_side_up\r\n", "90", "1"),
+    ("video=DSI-1:panel_orientation=upside_down", "180", "2"),
+    ("console=tty1 video=HDMI-A-1:1920x1080@60D\n", None, None),
+    ("video=DSI-1:panel_orientation=normal\n", None, None),
+    ("video=DSI-1:panel_orientation=sideways\n", None, None),
+    ("quiet\nvideo=DSI-1:panel_orientation=left_side_up\n", None, None),
+    ('video=DSI-1";exec:panel_orientation=left_side_up\n', None, None),
+    (None, None, None),
+])
+def test_a_built_in_screen_is_turned_as_cmdline_txt_says(tmp_path, line, transform, turns):
+    cmdline = tmp_path / "cmdline.txt"
+    if line is not None:
+        cmdline.write_bytes(line.encode())
+    qml = tmp_path / "qml"
+    qml.write_text('#!/bin/sh\nsleep 0.3\necho "$@"\n')
+    kanshi = tmp_path / "kanshi"
+    kanshi.write_text(f'#!/bin/sh\ncat "$2" > {tmp_path}/profiles\n')
+    for program in (qml, kanshi):
+        program.chmod(0o755)
+    ran = subprocess.run([GREETER / "mfruitos-greeter"], capture_output=True, text=True, timeout=10, check=True,
+                         env={"PATH": os.environ["PATH"], "XDG_RUNTIME_DIR": str(tmp_path), "MFRUIT_QML": str(qml),
+                              "MFRUIT_KANSHI": str(kanshi), "MFRUITOS_CMDLINE_FILE": str(cmdline)})
+    profiles = tmp_path / "profiles"
+    if transform is None:
+        assert ran.stdout == "/usr/share/mfruitos-greeter/Main.qml --\n"
+        assert not profiles.exists()
+        return
+    assert ran.stdout == f"/usr/share/mfruitos-greeter/Main.qml -- --panel-turns {turns}\n"
+    panel = f'output "DSI-1" enable transform {transform}'
+    other = 'output "*" enable'
+    sets = [block.strip().splitlines() for block in re.findall(r"profile \{\n(.*?)\n\}", profiles.read_text(), re.S)]
+    assert sets == [[panel], [panel, other], [panel, other, other]]

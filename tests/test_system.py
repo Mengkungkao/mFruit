@@ -146,7 +146,7 @@ def test_interface_files_name_their_interfaces():
     # The settings the file describes are the service's.
     text = (DBUS / f"{SETTINGS}.xml").read_text()
     for setting in ("hostname", "timezone", "networkTime", "i2c", "spi", "serial", "camera", "ssh", "vnc", "bootTo",
-                    "autologin", "wifiCountry"):
+                    "autologin", "panelRotation", "wifiCountry"):
         assert re.search(rf"^    {setting} +[bs] ", text, re.M), setting
 
 
@@ -538,7 +538,7 @@ def test_busctl_reads_every_setting(system):
     assert unpack(values) == {"hostname": "raspberrypi", "timezone": "Europe/London", "networkTime": True,
                               "i2c": False, "spi": False,
                               "serial": "off", "camera": True, "ssh": True, "vnc": False,
-                              "bootTo": "desktop", "autologin": "", "wifiCountry": ""}
+                              "bootTo": "desktop", "autologin": "", "panelRotation": "0", "wifiCountry": ""}
     assert system.busctl(SETTINGS, "Get", "s", "i2c") == [{"type": "b", "data": False}]
     assert system.busctl(SETTINGS, "Get", "s", "hostname") == [{"type": "s", "data": "raspberrypi"}]
     # Reading asks no one, and changes nothing.
@@ -667,6 +667,26 @@ def test_automatic_login(system):
     assert not dropin.exists()
 
 
+def test_the_built_in_screen_turned_at_the_start(system):
+    line = system.sysroot / "boot/firmware/cmdline.txt"
+    line.parent.mkdir(parents=True)
+    line.write_text("console=tty1 root=PARTUUID=1-02 rootwait quiet splash\n")
+    turned = GLib.Variant("s", "270")
+    assert system.set("panelRotation", turned) == (FAILED, "no built-in screen is connected")
+    panel = system.sysroot / "sys/class/drm/card1-DSI-1"
+    panel.mkdir(parents=True)
+    (panel / "status").write_text("connected\n")
+    assert system.set("panelRotation", turned) == (False,)
+    assert line.read_text() == ("console=tty1 root=PARTUUID=1-02 rootwait quiet splash "
+                                "video=DSI-1:panel_orientation=right_side_up\n")
+    assert system.call(SETTINGS, "Get", GLib.Variant("(s)", ("panelRotation",))) == ("270",)
+    assert system.restart_needed() == []
+    assert {r["action"] for r in system.records("polkit.jsonl")} == {PI_ACTION}
+    asked = len(system.records("polkit.jsonl"))
+    assert system.set("panelRotation", GLib.Variant("s", "45"))[0] == INVALID
+    assert len(system.records("polkit.jsonl")) == asked
+
+
 def test_values_are_checked_before_anyone_is_asked(system):
     for name, value, message in (
             ("i2c", GLib.Variant("s", "on"), "i2c takes a value of type b, not s"),
@@ -767,6 +787,8 @@ SET_VALUES = {
     "vnc": GLib.Variant("b", True),
     "bootTo": GLib.Variant("s", "console"),
     "autologin": GLib.Variant("s", "ann"),
+    # Nothing to turn without a built-in screen: as it is.
+    "panelRotation": GLib.Variant("s", "0"),
     "wifiCountry": GLib.Variant("s", "au"),
 }
 # What the stand-ins record when something changes.
@@ -1066,7 +1088,8 @@ def test_without_raspi_config(tmp_path, program):
         values, errors = b.call(SETTINGS, "GetAll")
         # The time zone, the clock and how it starts are not raspi-config's
         # to read.
-        assert values == {"timezone": "Europe/London", "networkTime": True, "bootTo": "desktop", "autologin": ""}
+        assert values == {"timezone": "Europe/London", "networkTime": True, "bootTo": "desktop", "autologin": "",
+                          "panelRotation": "0"}
         assert set(errors) == {"hostname", "i2c", "spi", "serial", "camera", "ssh", "vnc", "wifiCountry"}
         assert errors["i2c"] == f"{b.tools / 'missing'} is not installed"
         assert b.set("i2c", GLib.Variant("b", True)) == (FAILED, f"{b.tools / 'missing'} is not installed")

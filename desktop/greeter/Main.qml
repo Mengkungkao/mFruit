@@ -39,6 +39,25 @@ Window {
         return Qt.rect(first.virtualX - left, first.virtualY - top, first.width, first.height);
     }
 
+    // Touch belongs to the built-in panel, which mfruitos-greeter turns as
+    // cmdline.txt says: cage leaves both to us.
+    PanelTouch {
+        target: window
+        turns: {
+            const at = Application.arguments.indexOf("--panel-turns");
+            return at < 0 ? 0 : parseInt(Application.arguments[at + 1]) || 0;
+        }
+        place: {
+            const shown = Array.from(Application.screens).filter(screen => screen.width > 0 && screen.height > 0);
+            const panel = shown.find(screen => /^(DSI|eDP|LVDS)-/.test(screen.name));
+            if (!panel)
+                return Qt.rect(0, 0, 0, 0);
+            const left = Math.min(...shown.map(screen => screen.virtualX));
+            const top = Math.min(...shown.map(screen => screen.virtualY));
+            return Qt.rect(panel.virtualX - left, panel.virtualY - top, panel.width, panel.height);
+        }
+    }
+
     LoginScreen {
         x: window.place.x
         y: window.place.y

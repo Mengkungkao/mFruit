@@ -1,3 +1,11 @@
+mfruitos-system (0.14) trixie; urgency=medium
+
+  * panelRotation: how a built-in screen, such as the Whisplay HAT Plus, is
+    turned for the boot splash and the login screen. It is one option on the
+    line of cmdline.txt; the line as it was first is kept beside it.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 16:10:00 +1100
+
 mfruitos-system (0.13) trixie; urgency=medium
 
   * A monitor that is plugged in and stays black because the desktop looked a

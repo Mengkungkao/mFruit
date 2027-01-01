@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- Board silhouettes for the project chooser. Each uses a 160 by 104 viewBox. -->
+  <defs>
+    <linearGradient id="metal" x2="0" y2="1">
+      <stop stop-color="#abb5bc"/><stop offset=".22" stop-color="#edf0f2"/>
+      <stop offset=".74" stop-color="#c2cbd3"/><stop offset="1" stop-color="#8d99a5"/>
+    </linearGradient>
+    <pattern id="pads" width="6" height="6" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="2.25" fill="#edc979"/><circle cx="3" cy="3" r="1.13" fill="#171e23"/>
+    </pattern>
+    <pattern id="pins" width="5" height="6" patternUnits="userSpaceOnUse">
+      <rect width="5" height="6" fill="#202834"/><path d="M1 1h3v3H1z" fill="#59626b"/><path d="M2 2h2v2H2z" fill="#0e1115"/>
+    </pattern>
+    <pattern id="legs" width="4" height="5" patternUnits="userSpaceOnUse">
+      <rect width="2" height="5" rx=".6" fill="#c5c8cd"/>
+    </pattern>
+    <g id="switch">
+      <rect x="-5" y="-5" width="10" height="10" rx="1" fill="url(#metal)"/>
+      <circle r="3.3" fill="#282c34"/><circle r="2.2" fill="#465560"/>
+    </g>
+    <g id="socket">
+      <rect width="19" height="17" rx="2" fill="url(#metal)"/>
+      <path d="M2 1v15m14-15v15" stroke="#81919c"/>
+      <path d="M7 4h3v2H7zm0 7h3v2H7z" fill="#58636b"/>
+    </g>
+    <g id="cap">
+      <circle cy="1" r="6" fill="#263235"/><circle r="5.6" fill="url(#metal)"/>
+      <path d="M-5 0h10M0-5V5" stroke="#a5adba" stroke-width=".8"/>
+    </g>
+  </defs>
+  <symbol id="esp32" viewBox="0 0 160 104">
+    <rect x="16" y="19" width="128" height="68" rx="5" fill="#0b121a"/>
+    <rect x="16" y="17" width="128" height="68" rx="5" fill="#293441"/>
+    <path stroke="#425563" stroke-width="1.5" fill="none" d="M23 30h28l4 5h21m-43 41 11-12h40M30 54h26l24 17m-52-23h15l15-15"/>
+    <path d="M24 18h114v6H24zm0 60h114v6H24z" fill="url(#pads)"/>
+    <use href="#socket" x="10" y="43"/><use href="#switch" x="32" y="34"/><use href="#switch" x="32" y="68"/>
+    <rect x="45" y="44" width="15" height="15" fill="#15191c" rx="1" transform="rotate(45 52 51)"/>
+    <path stroke="#c2c7c4" stroke-width="3" stroke-dasharray="2 2" d="M67 31v40m-23-34h15M43 66h14"/>
+    <path d="M75 28h72v46H75z" fill="#17212b"/><path d="M75 28h52v46H75z" fill="url(#legs)"/>
+    <rect x="74" y="31" width="54" height="40" rx="3" fill="url(#metal)" stroke="#737c82"/>
+    <path d="M129 36h4v30h4V36h4v27h3V33" stroke="#b0b1a3" fill="none" stroke-width="1.8"/>
+    <text x="101" y="53" font-family="monospace" font-size="9" font-weight="bold" fill="#445360" text-anchor="middle">ESP32</text>
+    <path fill="#35ef9f" d="M38 42h5v3h-5z"/>
+  </symbol>
+  <symbol id="arduino" viewBox="0 0 160 104">
+    <path d="M28 10h93l4 5h8v10l6 6v48l-7 7v8H28z" fill="#036374" stroke="#076372" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M28 8h93l4 5h8v10l6 6v48l-7 7v8H28z" fill="#0695a2"/>
+    <path d="M39 41h60l9-10h20M71 20l5 10h16l8-10m13 54 8 11M51 54h15l18-18h42m-83 9 17-20" fill="none" stroke="#39a9b7" stroke-width="1.5"/>
+    <path d="M46 12h42v6H46zm47 0h35v6H93zM69 84h30v6H69zm35 0h25v6h-25z" fill="url(#pins)"/>
+    <rect x="15" y="24" width="31" height="24" rx="2" fill="url(#metal)"/>
+    <path d="M19 25v21m20-21v21" stroke="#f0f4f8" stroke-width="2"/>
+    <rect x="18" y="68" width="23" height="17" rx="2" fill="#1c2b33"/><path d="M20 71h20" stroke="#526068" stroke-width="3"/>
+    <use href="#switch" x="35" y="16"/><use href="#cap" x="51" y="69"/><use href="#cap" x="64" y="69"/>
+    <rect x="56" y="32" width="13" height="13" rx="2" fill="#24323b" transform="rotate(45 62 39)"/>
+    <rect x="72" y="53" width="54" height="24" rx="1" fill="url(#legs)"/>
+    <rect x="71" y="56" width="56" height="18" rx="2" fill="#192632"/><path d="M74 58h50" stroke="#4c5257" stroke-width="2"/>
+    <text x="87" y="44" font-family="monospace" font-weight="bold" font-size="13" fill="#eefbff">UNO</text>
+    <path d="M113 35h5v3h-5z" fill="#aaff54"/><path d="M113 42h5v3h-5z" fill="#ffbf50"/>
+  </symbol>
+  <symbol id="pico" viewBox="0 0 160 104">
+    <rect x="15" y="25" width="130" height="56" rx="5" fill="#135939"/>
+    <rect x="15" y="23" width="130" height="56" rx="5" fill="#259958"/>
+    <path fill="url(#pads)" d="M18 24h126v6H18zm0 48h126v6H18z"/>
+    <path d="M33 41h27l7-8m-32 29h20l9 8m23-31h12l6-8m-8 12h12l11-10h17m-112 20h38m32 4h30l7 8M80 60l13 10h40" fill="none" stroke="#5bb474" stroke-width="1.5"/>
+    <use href="#socket" x="9" y="43"/><use href="#switch" x="46" y="42"/>
+    <rect x="68" y="39" width="24" height="24" rx="2" fill="#182a2d" stroke="#bec6c8" stroke-width="2" stroke-dasharray="1 1"/>
+    <circle cx="72" cy="43" r="1" fill="#657375"/><rect x="102" y="44" width="12" height="13" rx="1" fill="#182a2d"/>
+    <path d="M122 42h9m-7 3h6m-8 17h11m-10 3h5M39 60h5m-4 4h8" stroke="#d6cbbb" stroke-width="2"/>
+    <path d="M138 42h6v18h-6z" fill="url(#pads)"/>
+    <path fill="#dcff58" d="M33 34h6v3h-6z"/>
+  </symbol>
+  <symbol id="stm32" viewBox="0 0 160 104">
+    <rect x="18" y="12" width="124" height="83" rx="4" fill="#9aa6b6"/>
+    <rect x="18" y="10" width="124" height="83" rx="4" fill="#fbfcfc" stroke="#c0cad4"/>
+    <path d="M56 10v83" stroke="#8195a7" stroke-dasharray="3 2"/>
+    <path d="M60 12h72v6H60zm0 72h72v6H60z" fill="url(#pads)"/>
+    <path d="M67 24h30v6H67zm35 0h32v6h-32zM66 72h35v6H66zm40 0h26v6h-26z" fill="url(#pins)"/>
+    <use href="#socket" x="12" y="42"/><rect x="32" y="41" width="15" height="15" rx="1" fill="#253242" transform="rotate(45 39 49)"/>
+    <path d="M23 18h8v6h-8zm0 60h8v6h-8zM47 23h5v14h-5zm0 42h5v12h-5z" fill="#263341"/>
+    <rect x="89" y="39" width="24" height="24" rx="2" fill="#1e2a37" stroke="#757e82" stroke-width="2" stroke-dasharray="1 1" transform="rotate(45 101 51)"/>
+    <circle cx="70" cy="42" r="6" fill="#2882cc"/><circle cx="70" cy="61" r="6" fill="#262c39"/>
+    <path d="M79 45h5m-5 12h5m33-14h5m-6 18h9m-6 3h8" stroke="#a1a5ae" stroke-width="2"/>
+    <path d="M121 45h12v12h-12z" fill="url(#pads)"/><path d="M34 28h6v4h-6z" fill="#e6583c"/>
+  </symbol>
+</svg>

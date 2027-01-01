@@ -62,6 +62,8 @@ def test_it_brings_the_desktop_its_services_and_apps():
         "mfruitos-hardware": ">= 0.1",
         # GPIO & Sensors: the pins of the 40-pin header, and I2C sensors.
         "mfruitos-gpio": ">= 0.1",
+        # mDeveloper for USB boards, alongside GPIO & Sensors.
+        "mfruitos-mdeveloper": ">= 0.4.0",
         # What is running, in place of htop in a terminal.
         "mfruitos-processing": ">= 0.1",
         # Super+L, and the password after the screen turned off.

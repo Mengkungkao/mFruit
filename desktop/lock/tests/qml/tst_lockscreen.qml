@@ -177,6 +177,80 @@ TestCase {
         verify(screen.keyboardShown);
     }
 
+    // A finger on a small screen, where the round button is 3 mm across: at
+    // the field's end, a little beside it or slipping off it, it is pressed.
+    function test_a_finger_beside_the_button_data() {
+        return [{ tag: "on it", dx: 0, dy: 0, slip: 0 }, { tag: "right of it", dx: 28, dy: 0, slip: 0 },
+                { tag: "above it", dx: 0, dy: -26, slip: 0 }, { tag: "under it", dx: 0, dy: 26, slip: 0 },
+                { tag: "left of it", dx: -20, dy: 0, slip: 0 }, { tag: "slips off it", dx: 4, dy: 4, slip: 20 }];
+    }
+    function test_a_finger_beside_the_button(data) {
+        tests.width = 640;
+        tests.height = 480;
+        show();
+        const field = findChild(screen, "passwordField");
+        mouseClick(field, 40, field.height / 2);
+        tryCompare(screen, "keyboardUp", 1);
+        type("nope");
+        const button = findChild(field, "submitButton");
+        const at = button.mapToItem(screen, button.width / 2 + data.dx, button.height / 2 + data.dy);
+        const touch = touchEvent(screen);
+        touch.press(0, screen, at.x, at.y).commit();
+        if (data.slip > 0)
+            touch.move(0, screen, at.x + data.slip, at.y).commit();
+        touch.release(0, screen, at.x + data.slip, at.y).commit();
+        compare(field.text, "");
+        verify(!field.enabled);
+        rejected.wait(3000);
+    }
+
+    // The rest of the field is for the text.
+    function test_the_field_beside_the_button() {
+        show();
+        type("nope");
+        const field = findChild(screen, "passwordField");
+        mouseClick(field, field.width - 70, field.height / 2);
+        compare(field.text, "nope");
+        verify(field.enabled);
+    }
+
+    // It says at once that the press was taken.
+    function test_the_button_turns_while_the_password_is_checked() {
+        show();
+        const field = findChild(screen, "passwordField");
+        const turning = findChild(field, "checking");
+        verify(!turning.visible);
+        type("nope");
+        mouseClick(findChild(field, "submitButton"));
+        verify(turning.visible && turning.running);
+        rejected.wait(3000);
+        verify(!turning.visible);
+    }
+
+    // No press falls between two keys.
+    function test_between_the_keys() {
+        tests.width = 640;
+        tests.height = 480;
+        show();
+        const field = findChild(screen, "passwordField");
+        mouseClick(field, 40, field.height / 2);
+        tryCompare(screen, "keyboardUp", 1);
+        const g = findChild(screen, "key g");
+        // For a finger, on this screen.
+        verify(g.height >= 46, g.height);
+        mouseClick(g, g.width + 2, g.height / 2);
+        mouseClick(g, -2, g.height / 2);
+        mouseClick(g, g.width / 2, -2);
+        mouseClick(g, g.width / 2, g.height + 2);
+        compare(field.text, "gggg");
+        mouseClick(g, g.width + 5, g.height / 2);
+        compare(field.text, "ggggh");
+        const enter = findChild(screen, "key return");
+        mouseClick(enter, enter.width + 2, enter.height + 2);
+        compare(field.text, "");
+        rejected.wait(3000);
+    }
+
     function test_small_screens_data() {
         return [{ tag: "touch", w: 800, h: 480 }, { tag: "upright", w: 480, h: 800 }, { tag: "small", w: 480, h: 320 }];
     }

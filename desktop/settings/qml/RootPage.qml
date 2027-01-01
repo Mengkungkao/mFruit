@@ -5,12 +5,14 @@
 // beside the page that is open (compact): the field and the pages, without
 // the large title, the cards and the values.
 //
-// Keys: typing goes into the field, which has the focus at first; Down and
-// Up move through the rows, Enter opens one, and Enter in the field opens
-// the first thing found. Escape clears the field.
+// Keys: typing goes into the field, from anywhere on this page. It does not
+// have the focus at first: on a touch screen that would bring up the
+// on-screen keyboard. Down and Up move through the rows, Enter opens one, and
+// Enter in the field opens the first thing found. Escape clears the field.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
+import "typing.js" as Typing
 
 StackPage {
     id: page
@@ -35,7 +37,7 @@ StackPage {
         if (row !== null)
             row.forceActiveFocus();
         else
-            field.forceActiveFocus();
+            flick.forceActiveFocus();
     }
 
     // The row of a page, or of the one it is inside; or null.
@@ -86,6 +88,13 @@ StackPage {
         return false;
     }
 
+    Keys.onPressed: event => {
+        if (Typing.search(event, field)) {
+            flick.contentY = 0;
+            event.accepted = true;
+        }
+    }
+
     function open(row, pageId, itemId) {
         lastRow = row;
         navigator.open(pageId, itemId);
@@ -119,6 +128,9 @@ StackPage {
         contentHeight: content.y + content.height + (page.compact ? Theme.space.sm : Theme.space.xxl)
         boundsBehavior: Flickable.StopAtBounds
         clip: true
+        // The keyboard at first, until there is a row or the field for it.
+        focus: true
+        Keys.onDownPressed: page.move(field, true)
 
         Column {
             id: content
@@ -142,7 +154,6 @@ StackPage {
                 objectName: "searchField"
 
                 width: parent.width
-                focus: true
                 placeholderText: "Search"
 
                 Keys.onDownPressed: page.move(field, true)

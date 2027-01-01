@@ -95,7 +95,8 @@ Item {
             compare(view.title, "General");
             verify(find("page-general").current);
             verify(!find("page-sound").current);
-            verify(view.rootPage.searchField.activeFocus);
+            verify(view.rootPage.activeFocus);
+            verify(!view.rootPage.searchField.activeFocus);
             compare(findChild(view.topPage, "backButton")?.visible ?? false, false);
             // Every page of the list is in the sidebar, in sight; those inside
             // General are not.
@@ -391,7 +392,12 @@ Item {
             compare(view.topPage, view.rootPage);
             compare(view.navigator.depth, 1);
             compare(pages(), 0);
+            // Not in the field, which would open the on-screen keyboard;
+            // typing goes there all the same.
+            verify(!view.rootPage.searchField.activeFocus);
+            keyClick(Qt.Key_S);
             verify(view.rootPage.searchField.activeFocus);
+            compare(view.rootPage.searchText, "s");
         }
 
         // While a page slides out in one column.

@@ -8,6 +8,10 @@
 // smaller, and the question whether to keep a setting has to be in sight. So
 // the window follows the screen, unless a person gave it another size that
 // still fits, or maximised it.
+//
+// While the on-screen keyboard shows, the window takes the room there is over
+// it: the compositor keeps maximised windows off the keyboard, and leaves the
+// others under it, with what is being typed out of sight.
 #pragma once
 
 #include <QObject>
@@ -32,13 +36,20 @@ public:
     void open(const QSize &screen);
     // The screen's size is now this.
     void fit(const QSize &screen);
+    // The on-screen keyboard shows, or has gone.
+    void setKeyboardShown(bool shown);
 
 private:
     void follow(QScreen *screen);
+    void makeRoom();
 
     QPointer<QWindow> m_window;
     QPointer<QScreen> m_screen;
     // The size it last gave the window, and whether it maximised it.
     QSize m_given;
     bool m_filling = false;
+    bool m_keyboardShown = false;
+    // The size to go back to once the keyboard has gone; empty when it made
+    // no difference.
+    QSize m_beforeKeyboard;
 };

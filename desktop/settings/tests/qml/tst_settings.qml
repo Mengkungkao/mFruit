@@ -64,8 +64,37 @@ Item {
             for (const id of ["wifi", "bluetooth", "general", "accessibility", "appearance", "display", "lock-screen", "sound", "raspberry-pi"])
                 verify(row("page-" + id).visible, id);
             compare(row("page-raspberry-pi").text, "Raspberry Pi");
-            // The search field has the keyboard at first.
-            verify(view.rootPage.searchField.activeFocus);
+        }
+
+        // No text field has the keyboard when Settings opens: on a touch
+        // screen that alone would bring up the on-screen keyboard.
+        function test_1_opens_without_a_text_field() {
+            const other = createTemporaryObject(startAt, root, { focus: true });
+            other.forceActiveFocus();
+            verify(other.rootPage.activeFocus);
+            verify(!other.rootPage.searchField.activeFocus);
+            // Down goes to the search field's first row all the same.
+            keyClick(Qt.Key_Down);
+            verify(findChild(other, "page-wifi").activeFocus);
+            // And typing searches, from a row too.
+            type("i2");
+            verify(other.rootPage.searchField.activeFocus);
+            compare(other.rootPage.searchText, "i2");
+            keyClick(Qt.Key_Down);
+            type("c");
+            compare(other.rootPage.searchText, "i2c");
+        }
+
+        // Not what is no text: a shortcut, or a key that does something.
+        function test_1_keys_that_are_no_text() {
+            const other = createTemporaryObject(startAt, root, { focus: true });
+            other.forceActiveFocus();
+            keyClick(Qt.Key_X, Qt.ControlModifier);
+            keyClick(Qt.Key_Backspace);
+            keyClick(Qt.Key_Escape);
+            keyClick(Qt.Key_Delete);
+            verify(!other.rootPage.searchField.activeFocus);
+            compare(other.rootPage.searchText, "");
         }
 
         function test_2_a_tap_slides_a_page_in_and_back_out() {

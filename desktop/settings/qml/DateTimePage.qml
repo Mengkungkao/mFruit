@@ -8,6 +8,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
+import "typing.js" as Typing
 
 DetailPage {
     id: page
@@ -42,11 +43,11 @@ DetailPage {
         lastSetting = row;
         zoneSearch.clear();
         zoneSheet.used = true;
-        zoneView.currentIndex = -1;
-        zoneView.positionViewAtIndex(Math.max(0, zoneView.model.findIndex(place => place.id === page.zone)),
-                                     ListView.Center);
+        zoneView.currentIndex = zoneView.model.findIndex(place => place.id === page.zone);
+        zoneView.positionViewAtIndex(Math.max(0, zoneView.currentIndex), ListView.Center);
         zoneSheet.open();
-        zoneSearch.forceActiveFocus();
+        // Not the search field, which would bring up the on-screen keyboard.
+        zoneView.forceActiveFocus();
     }
 
     // The time now, in the zone it is now: JavaScript keeps the zone the
@@ -275,6 +276,7 @@ DetailPage {
                 boundsBehavior: Flickable.StopAtBounds
                 model: zoneSheet.used ? page.zones.matching(zoneSearch.text) : []
                 keyNavigationEnabled: true
+                Keys.onPressed: event => event.accepted = Typing.search(event, zoneSearch)
                 Keys.onUpPressed: event => {
                     if (currentIndex <= 0)
                         zoneSearch.forceActiveFocus();

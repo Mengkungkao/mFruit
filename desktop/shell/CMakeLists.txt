@@ -42,6 +42,8 @@ set(common_dir "${CMAKE_CURRENT_SOURCE_DIR}/../common")
 # outputprotocol: wlr-output-management, for how several screens work
 # together.
 include("${common_dir}/outputprotocol.cmake")
+# typingrule.h: the on-screen keyboard only for a text field.
+include("${common_dir}/typingrule.cmake")
 
 # The C++ the module and its tests share.
 set(shell_sources
@@ -131,6 +133,7 @@ target_compile_definitions(mfruitshell PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_C
 target_link_libraries(mfruitshell PRIVATE
     Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus Qt6::WaylandClient PkgConfig::PULSE PkgConfig::GIO
     PkgConfig::UDEV PkgConfig::POLKIT PkgConfig::ALSA outputprotocol)
+typing_rule(mfruitshell)
 
 set(module_dir "${MFRUITOS_QML_DIR}/MFruit/Shell")
 install(TARGETS mfruitshell LIBRARY DESTINATION "${module_dir}")
@@ -146,7 +149,8 @@ set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml HomeLabel.qm
     SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml SoundTile.qml SoundList.qml
     MicrophoneGlyph.qml Banners.qml BannerCard.qml BannerStack.qml
     NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml ScreensTile.qml
-    ScreensQuestion.qml MirrorRoom.qml RestCover.qml RestBlack.qml sizes.js
+    ScreensQuestion.qml MirrorRoom.qml RestCover.qml RestBlack.qml KeyboardHide.qml
+    KeyboardHideButton.qml sizes.js
     # Shared with Settings; here a link to it, for the tests.
     "${common_dir}/qml/ScreensPicture.qml")
 install(FILES home.json DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/mfruitos")
@@ -199,6 +203,9 @@ if(BUILD_TESTING)
     target_include_directories(tst_volume PRIVATE src "${common_dir}" "${common_dir}/tests")
     target_link_libraries(tst_volume PRIVATE Qt6::Core Qt6::Qml Qt6::Test PkgConfig::PULSE)
     add_test(NAME volume COMMAND tst_volume)
+    # When text is typed, against a Wayland compositor of the test's own.
+    pkg_check_modules(WAYLAND_SERVER REQUIRED IMPORTED_TARGET wayland-server)
+    typing_rule_test()
 endif()
 
 if(MFRUITOS_QML_IMPORT_PATH)
@@ -214,7 +221,7 @@ if(MFRUITOS_QML_IMPORT_PATH)
                  SoundList.qml MicrophoneGlyph.qml Banners.qml
                  BannerCard.qml BannerStack.qml NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml
                  ScreensTile.qml ScreensQuestion.qml MirrorRoom.qml RestCover.qml RestBlack.qml
-                 ScreensPicture.qml)
+                 KeyboardHide.qml KeyboardHideButton.qml ScreensPicture.qml)
         add_test(NAME "qmllint-${file}"
             COMMAND Qt6::qmllint --max-warnings 0 -I "${QT_QML_OUTPUT_DIRECTORY}" -I "${MFRUITOS_QML_IMPORT_PATH}"
                     "${CMAKE_CURRENT_SOURCE_DIR}/${file}")

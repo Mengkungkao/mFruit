@@ -102,6 +102,7 @@ normal windows would end up under apps and in Alt+Tab.
 | `mfruit-shell-dock` | bottom | bottom (centred) | 0: it reserves nothing, and apps' windows go over it |
 | `mfruit-shell-dock-front` | top | bottom (centred) | 0: over the apps, only when brought forward |
 | `mfruit-shell-folder` | top | every edge | 0: clear of the status bar and the on-screen keyboard; only while a folder is open, or fades away |
+| `mfruit-shell-keyboard-hide` | top | bottom, right | 0: so it stands on the on-screen keyboard; only while that shows |
 | `mfruit-shell-menu` | overlay | every edge | none (-1); only while a status bar menu is open; one per screen |
 | `mfruit-shell-search` | overlay | every edge | none (-1); only while search is open |
 | `mfruit-shell-switcher` | overlay | every edge | none (-1); only while the switcher is open |
@@ -400,8 +401,19 @@ other way.
 | Yes | Nothing opens | Opens it. It stays when a text field is entered, and goes with the button or when the text field is left |
 | No | It opens by itself, and goes when the text field is left | Opens and hides it |
 
-Plugging a keyboard in hides one that shows. With `raspi-config`'s Onscreen
+While it shows, a tab stands on it at the right (`KeyboardHide.qml`): a press
+puts it away, as the button in the status bar does. squeekboard has no key
+for that. Plugging a keyboard in hides one that shows. With `raspi-config`'s Onscreen
 Keyboard option at Always Off there is none, and no button.
+
+Qt 6.8 tells the compositor that text is typed for every window that gets
+the keyboard, so Control Centre or a menu would bring squeekboard up.
+`TypingRule` (`desktop/common/typingrule.h`), in the shell and in Settings,
+says so only while a text field has the keyboard. Other Qt apps still have
+the fault.
+
+Settings > Accessibility > Open for Every Text Field opens it with a keyboard
+connected too.
 
 squeekboard itself decides when a text field brings it up, by GNOME's
 `org.gnome.desktop.a11y.applications screen-keyboard-enabled`. The shell

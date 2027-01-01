@@ -324,6 +324,12 @@ QtObject {
         hasScreen: shell.hasScreen
     }
 
+    // Puts the on-screen keyboard away, while it shows.
+    property KeyboardHide keyboardHide: KeyboardHide {
+        screen: shell.firstScreen
+        hasScreen: shell.hasScreen
+    }
+
     // An administrator's password, when an app asks polkit for something that
     // needs one: over everything, and nothing else opens until it has gone.
     property PasswordPrompt passwordPrompt: PasswordPrompt {

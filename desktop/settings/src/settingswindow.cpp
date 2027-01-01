@@ -6,6 +6,34 @@ SettingsWindow::SettingsWindow(QWindow *window, QObject *parent)
     : QObject(parent)
     , m_window(window)
 {
+    // The keyboard was there for another window first.
+    connect(window, &QWindow::activeChanged, this, &SettingsWindow::makeRoom);
+}
+
+void SettingsWindow::setKeyboardShown(bool shown)
+{
+    m_keyboardShown = shown;
+    if (shown) {
+        makeRoom();
+        return;
+    }
+    const QSize before = m_beforeKeyboard;
+    m_beforeKeyboard = {};
+    // A person may have given it a size of its own meanwhile.
+    if (before.isEmpty() || !m_window || !m_window->windowStates().testFlag(Qt::WindowMaximized))
+        return;
+    m_window->showNormal();
+    m_window->resize(before);
+}
+
+void SettingsWindow::makeRoom()
+{
+    if (!m_keyboardShown || !m_window || !m_window->isVisible() || !m_window->isActive()
+        || !m_beforeKeyboard.isEmpty() || m_window->windowStates() != Qt::WindowNoState)
+        return;
+    qCDebug(lcSettings, "window: makes room for the on-screen keyboard");
+    m_beforeKeyboard = m_window->size();
+    m_window->showMaximized();
 }
 
 QSize SettingsWindow::openingSize(const QSize &screen)
@@ -52,9 +80,23 @@ void SettingsWindow::fit(const QSize &screen)
     if (!m_window || screen.isEmpty())
         return;
     const bool maximised = m_window->windowStates().testFlag(Qt::WindowMaximized);
+    const QSize size = openingSize(screen);
+    if (maximised && !m_beforeKeyboard.isEmpty()) {
+        // For the keyboard: it is the size to go back to that changes.
+        if (size.isEmpty()) {
+            m_beforeKeyboard = {};
+            m_filling = true;
+            return;
+        }
+        if (m_beforeKeyboard == m_given)
+            m_beforeKeyboard = size;
+        else
+            m_beforeKeyboard = m_beforeKeyboard.boundedTo(size);
+        m_given = size;
+        return;
+    }
     if (maximised && !m_filling)
         return; // by a person
-    const QSize size = openingSize(screen);
     if (size.isEmpty()) {
         if (!maximised) {
             qCDebug(lcSettings, "window: fills a screen of %d × %d", screen.width(), screen.height());

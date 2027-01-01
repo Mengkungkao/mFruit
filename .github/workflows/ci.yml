@@ -28,6 +28,13 @@ jobs:
       - name: Hardware guard and shellcheck
         run: make lint
 
+      - name: Check the mDeveloper desktop scripts
+        run: |
+          node --check applications/mdeveloper/app/web/static/app.js
+          node --check applications/mdeveloper/app/web/static/mobile.js
+          node --check applications/mdeveloper/app/web/static/open.js
+          node --check applications/mdeveloper/app/web/static/mfruit.js
+
       - name: Python tests
         run: make test
 
@@ -46,6 +53,9 @@ jobs:
 
       - name: Install the packages with dpkg
         run: make pkgtest
+
+      - name: Pack mDeveloper for per-user installs
+        run: python3 applications/mdeveloper/desktop/stage.py --archive build/out/mdeveloper
 
       - name: Upload packages
         if: always()

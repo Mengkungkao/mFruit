@@ -210,6 +210,8 @@ namespace AppCatalogue {
 const QList<StoreCategory> &categories()
 {
     static const QList<StoreCategory> all{
+        // Only MFruitApps puts apps in this one.
+        {u"mfruit"_s, u"mFruit"_s, {}},
         {u"games"_s, u"Games"_s, {u"Game"_s}},
         {u"graphics"_s, u"Graphics & Photos"_s, {u"Graphics"_s}},
         {u"media"_s, u"Music & Video"_s, {u"AudioVideo"_s, u"Audio"_s, u"Video"_s}},

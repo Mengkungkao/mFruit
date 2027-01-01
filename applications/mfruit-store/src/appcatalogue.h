@@ -23,7 +23,8 @@ struct StoreApp
     QString iconName;    // in the icon theme, once it is installed; or ""
     QString iconFile;    // from the archive's own icons; or ""
     QStringList keywords;
-    QString origin;      // "pi-apps", or "" for Debian's; see PiApps
+    QString origin;      // "pi-apps" (PiApps), "mfruit" (MFruitApps), or "" for Debian's
+    QStringList uses;    // what it says that it uses, in words; mFruit apps only
     QStringList categories; // of AppCatalogue::categories(), such as "games"
     // Its screenshots: the server and the section (PictureSource), or "" for
     // an app without any; and what is on each, or "".

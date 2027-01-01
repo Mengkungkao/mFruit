@@ -62,8 +62,14 @@ def test_it_brings_the_desktop_its_services_and_apps():
         "mfruitos-hardware": ">= 0.1",
         # GPIO & Sensors: the pins of the 40-pin header, and I2C sensors.
         "mfruitos-gpio": ">= 0.1",
-        # mDeveloper for USB boards, alongside GPIO & Sensors.
-        "mfruitos-mdeveloper": ">= 0.4.0",
+        # What mDeveloper needs, which is an app of mFruit Store: one in mFruit
+        # OS's own format cannot bring packages. Never mfruitos-mdeveloper
+        # itself: mfruit-app refuses an app that a package has too.
+        "ca-certificates": "",
+        "curl": "",
+        "git": "",
+        "python3-pyudev": "",
+        "python3-venv": "",
         # What is running, in place of htop in a terminal.
         "mfruitos-processing": ">= 0.1",
         # Super+L, and the password after the screen turned off.

@@ -33,6 +33,7 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC (AppState, app_state_free)
 AppState *apps_get_state (Apps *apps, const char *id, GError **error);
 AppManifest *apps_get_manifest (Apps *apps, const AppState *state, GError **error);
 char *apps_get_data (Apps *apps, const char *id);
+char *apps_get_icon (Apps *apps, const AppState *state, const AppManifest *manifest);
 /* The IDs, in order. */
 GStrv apps_list (Apps *apps);
 

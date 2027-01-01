@@ -15,11 +15,14 @@ version, which no device would install.
 """
 
 import argparse
+import base64
 import hashlib
 import json
+import posixpath
 import re
 import subprocess
 import sys
+import tarfile
 import tempfile
 import urllib.error
 import urllib.parse
@@ -29,6 +32,8 @@ from pathlib import Path
 PROFILES = Path(__file__).resolve().parents[2] / "hardware" / "profiles"
 SCHEMES = ("https",)
 MAX_SIZE = 500 * 1000 * 1000
+# The catalogue is fetched whole by every device.
+MAX_ICON = 64 * 1024
 TIME = r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"
 
 
@@ -79,6 +84,23 @@ def read_entry(path):
     return entry
 
 
+def read_icon(package, name):
+    """The app's picture for who has not installed it, or None: mFruit Store
+    then shows the app's first letter."""
+    try:
+        with tarfile.open(package) as tar:
+            for member in tar:
+                if member.isfile() and posixpath.normpath(member.name) == name:
+                    if member.size > MAX_ICON:
+                        break
+                    return base64.b64encode(tar.extractfile(member).read()).decode()
+    except tarfile.TarError:
+        pass  # packed in a way that only mfruit-app reads
+    print(f"{name} is not in the catalogue: it is larger than {MAX_ICON // 1024} KB, or cannot be read",
+          file=sys.stderr)
+    return None
+
+
 def make_app(path, program):
     entry = read_entry(path)
     with tempfile.NamedTemporaryFile(suffix=".mfruitapp") as file:
@@ -86,15 +108,17 @@ def make_app(path, program):
         if sha256 != entry["sha256"]:
             raise Wrong(f"the file at {entry['url']} has the SHA-256 {sha256}, not {entry['sha256']}")
         result = subprocess.run([program, "manifest", file.name], capture_output=True, text=True)
-    if result.returncode != 0:
-        raise Wrong(result.stderr.strip().removeprefix("mfruit-app: "))
-    manifest = json.loads(result.stdout)
+        if result.returncode != 0:
+            raise Wrong(result.stderr.strip().removeprefix("mfruit-app: "))
+        manifest = json.loads(result.stdout)
+        icon = read_icon(file.name, manifest["icon"])
     if path.name != f"{manifest['id']}.json":
         raise Wrong(f"it is to be called {manifest['id']}.json, after the app's ID")
     for board in manifest["supported_boards"]:
         if not (PROFILES / board).is_dir():
             raise Wrong(f"mFruit OS does not run on a board called {board}")
-    return {"manifest": manifest, "url": entry["url"], "sha256": sha256, "size": size}
+    app = {"manifest": manifest, "url": entry["url"], "sha256": sha256, "size": size}
+    return {**app, "icon": icon} if icon else app
 
 
 def version(app):

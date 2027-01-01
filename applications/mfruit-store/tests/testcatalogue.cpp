@@ -3,6 +3,7 @@
 #include "appcatalogue.h"
 #include "discover.h"
 #include "installedpackages.h"
+#include "mfruitapps.h"
 #include "piapps.h"
 #include "softwareupdates.h"
 
@@ -44,6 +45,8 @@ void use(const QString &path)
     // No plugin, whatever this computer has: see testpiapps.h.
     PiApps::setFolders(path + u"/no-plugin"_s, path + u"/pi-apps-data"_s);
     PiApps::setOffered(false);
+    // Nor mfruit-app: see testmfruitapps.h.
+    MFruitApps::setProgram(path + u"/mfruit-app-data/mfruit-app"_s);
     Discover::setFile(path + u"/discover.json"_s);
     // No restart is needed, and none noted.
     SoftwareUpdates::setFiles(path + u"/reboot-required"_s, path + u"/updates"_s, path + u"/note"_s);

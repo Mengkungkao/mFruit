@@ -37,6 +37,7 @@ Item {
             mockCore.reset();
             testStore.setCatalogue(true, true);
             testStore.takePiAppsAway();
+            testStore.takeMFruitAppsAway();
             testStore.setLook(false, "orange");
         }
 

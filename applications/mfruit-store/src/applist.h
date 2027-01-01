@@ -47,7 +47,7 @@ public:
         ActivityRole,    // Software::Activity: what is being done to it
         ProgressRole,    // of that, from 0 to 1, or -1
         CancellableRole, // whether that can be
-        OriginRole, // "pi-apps", or "" for Debian's
+        OriginRole, // "pi-apps", "mfruit", or "" for Debian's
     };
     Q_ENUM(Role)
 

@@ -66,6 +66,20 @@ private Q_SLOTS:
         QCOMPARE(tile.pixelColor(middle + 2, middle + 2).alpha(), 255);
     }
 
+    void drawing()
+    {
+        // 16 pixels wide, it says, and it fills the tile.
+        QFile file(m_folder.filePath(u"icon.svg"_s));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'>"
+                   "<rect width='16' height='16' fill='#308040'/></svg>");
+        file.close();
+        const QImage tile = ask(file.fileName());
+        QCOMPARE(tile.size(), QSize(112, 112));
+        for (const QPoint &point : {QPoint(56, 56), QPoint(3, 56), QPoint(108, 108)})
+            QCOMPARE(tile.pixelColor(point), QColor(0x30, 0x80, 0x40));
+    }
+
     void missing()
     {
         QVERIFY(ask(u"/nonexistent/icon.png?shape=light"_s).isNull());

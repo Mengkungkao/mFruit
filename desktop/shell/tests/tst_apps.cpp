@@ -288,6 +288,11 @@ private Q_SLOTS:
         QCOMPARE(apps->idForAppId(u"python3"_s), QString()); // a launcher names no app
         QCOMPARE(apps->idForAppId(u"htop"_s), u"htop.desktop"_s);
         QCOMPARE(apps->idForAppId(u"konsole"_s), QString());
+        // A Chromium window of an app in mFruit OS's own format.
+        const QString page =
+            u"chrome-__home_me_.local_share_mfruitos_apps_%1_versions_0.4.1_app_open.html-Default"_s;
+        QCOMPARE(apps->idForAppId(page.arg(u"org.thonny.Thonny"_s)), u"org.thonny.Thonny.desktop"_s);
+        QCOMPARE(apps->idForAppId(page.arg(u"org.example.None"_s)), QString());
         QCOMPARE(apps->idForAppId(QString()), QString());
     }
 

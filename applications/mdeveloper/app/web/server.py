@@ -509,7 +509,8 @@ def route(method: str, path: str, q: dict, handler):
     if head == "boards" and parts[1:2] == ["defaults"]:
         connected = studio.devices.board_ids() if studio.devices else []
         return {"defaults": {platform: studio.projects.default_for(platform, connected)
-                             for platform in boards.PLATFORMS}}
+                             for platform in boards.PLATFORMS},
+                "usb_serial": bool(studio.devices and studio.devices.on_own_usb())}
     if head == "boards":
         return {"platforms": boards.PLATFORMS, "toolchains": boards.TOOLCHAIN_NAMES,
                 "boards": [dict(b.to_dict(), options=studio.projects.options_for(b.id))
@@ -535,7 +536,9 @@ def route(method: str, path: str, q: dict, handler):
             created = studio.projects.create(
                 name, body.get("board_id", ""), body.get("toolchain", ""),
                 body.get("framework", ""), baud=int(body.get("baud") or 0),
-                usb_cdc_on_boot=bool(body.get("usb_cdc_on_boot")),
+                # Not said: as the connected board needs it.
+                usb_cdc_on_boot=bool(body["usb_cdc_on_boot"] if "usb_cdc_on_boot" in body
+                                     else studio.devices and studio.devices.on_own_usb()),
                 upload_speed=int(body.get("upload_speed") or 0),
                 description=body.get("description", ""), location=body.get("location", ""))
             return {"project": created.summary(),
@@ -571,6 +574,9 @@ def route(method: str, path: str, q: dict, handler):
         if sub == "update":
             fields = body.get("fields") or {}
             return {"project": studio.projects.update(p, **fields).summary()}
+        if sub == "usb-serial" and method == "GET":
+            return {"off": bool(p.has_usb_serial and not p.usb_cdc_on_boot
+                                and studio.devices and studio.devices.on_own_usb(p))}
         if sub == "board":
             config = studio.boardconfig
             if method != "GET":

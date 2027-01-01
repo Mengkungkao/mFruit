@@ -748,6 +748,24 @@ private Q_SLOTS:
         QCOMPARE(changed.count(), 2);
     }
 
+    void touchScreensFollowed()
+    {
+        // For the passcode's number buttons. It is no keyboard.
+        OnScreen files;
+        KeyboardDevices devices;
+        QVERIFY(!devices.touchScreen());
+        QSignalSpy changed(&devices, &KeyboardDevices::touchScreenChanged);
+        const QString screen = qEnvironmentVariable("MFRUIT_KEYBOARDS") + u"/touchscreen"_s;
+        QFile file(screen);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.close();
+        QTRY_VERIFY_WITH_TIMEOUT(devices.touchScreen(), 2000);
+        QVERIFY(!devices.connected());
+        QVERIFY(file.remove());
+        QTRY_VERIFY_WITH_TIMEOUT(!devices.touchScreen(), 2000);
+        QCOMPARE(changed.count(), 2);
+    }
+
     void keyboardOpensByItselfOnlyWithNoneConnected()
     {
         OnScreen files;

@@ -1,7 +1,8 @@
 // Lock Screen: when the screen turns off by itself, and how long after that
-// the desktop asks for the password.
+// the desktop asks for the password; and the passcode, which opens the login
+// screen and the lock screen too (PasscodeSettings).
 //
-// Both are kept in GNOME's settings (RestChoices, LockChoices), and the shell
+// The times are kept in GNOME's settings (RestChoices, LockChoices), and the shell
 // follows them (Rest and Locker, desktop/shell).
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -14,6 +15,26 @@ DetailPage {
     required property LockChoices lock
     readonly property var times: [60, 120, 300, 600, 1800, 3600, 0]
     readonly property var delays: [0, 60, 300, 900, -1]
+
+    function askToSet() {
+        passcode.authorize();
+    }
+
+    function turnOff() {
+        // The row goes, when it is done.
+        passcodeRow.forceActiveFocus();
+        passcode.remove();
+    }
+
+    PasscodeSettings {
+        id: passcode
+
+        onAuthorized: passcodeSheet.show()
+        onFailed: message => {
+            passcodeAlert.message = message;
+            passcodeAlert.open();
+        }
+    }
 
     // The person may have been given a password since.
     Component.onCompleted: lock.refresh()
@@ -111,7 +132,54 @@ DetailPage {
         }
     }
 
+    GroupedList {
+        width: parent.width
+        visible: page.lock.hasPassword
+        footer: "Six digits that open the login screen and the lock screen. Your password opens them too, and is still "
+                + "needed to install software, and after five wrong passcodes."
+
+        ListRow {
+            id: passcodeRow
+            objectName: "item-passcode"
+
+            text: passcode.on ? "Change Passcode" : "Turn On Passcode"
+            accessory: ListRow.Chevron
+            enabled: !passcode.busy
+            onClicked: page.askToSet()
+            Keys.onReturnPressed: page.askToSet()
+            Keys.onEnterPressed: page.askToSet()
+        }
+        ListRow {
+            objectName: "passcodeOff"
+
+            text: "Turn Off Passcode"
+            visible: passcode.on
+            enabled: !passcode.busy
+            onClicked: page.turnOff()
+            Keys.onReturnPressed: page.turnOff()
+            Keys.onEnterPressed: page.turnOff()
+        }
+    }
+
     overlay: [
+        PasscodeSheet {
+            id: passcodeSheet
+            objectName: "passcodeSheet"
+
+            onChosen: code => {
+                passcodeRow.forceActiveFocus();
+                passcode.set(code);
+            }
+            onRejected: passcodeRow.forceActiveFocus()
+        },
+        Alert {
+            id: passcodeAlert
+            objectName: "passcodeAlert"
+
+            title: "The passcode was not changed"
+            buttons: [{ text: "OK", role: "default" }]
+            onClicked: passcodeRow.forceActiveFocus()
+        },
         ChoiceSheet {
             id: delaySheet
             objectName: "delaySheet"

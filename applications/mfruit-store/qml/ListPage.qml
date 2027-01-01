@@ -3,14 +3,16 @@
 // says; while something is typed, what search finds. Without a list it says
 // why, with Try Again.
 //
-// Keys: typing goes into the search field, which has the focus at first; Down
-// goes to the list, where the arrows move and Enter opens; Enter in the field
-// opens the first app found. Escape clears the field. Space presses the button
-// of the app that the keyboard is on.
+// Keys: typing goes into the search field, from anywhere on this page. It does
+// not have the focus at first: on a touch screen that would bring up the
+// on-screen keyboard. Down goes to the list, where the arrows move and Enter
+// opens; Enter in the field opens the first app found. Escape clears the field.
+// Space presses the button of the app that the keyboard is on.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Templates as T
 import MFruit
+import "typing.js" as Typing
 
 StackPage {
     id: page
@@ -38,6 +40,7 @@ StackPage {
     property alias searchText: field.text
     readonly property alias searchField: field
     readonly property alias list: list
+    readonly property alias rest: rest
     readonly property real contentWidth: width - 2 * margin
 
     signal opened(string appId)
@@ -89,7 +92,27 @@ StackPage {
         if (list.currentIndex >= 0 && list.count > 0)
             list.forceActiveFocus();
         else
-            field.forceActiveFocus();
+            rest.forceActiveFocus();
+    }
+
+    // Down from the search field, or from nowhere yet.
+    function goDown() {
+        if (!visible)
+            return;
+        if (!showsList)
+            bodyEntered();
+        else if (!enterHeader())
+            enterList();
+    }
+
+    function openFirst() {
+        if (apps.searching)
+            open(0);
+    }
+
+    Keys.onPressed: event => {
+        if (Typing.search(event, field))
+            event.accepted = true;
     }
 
     function focusSearch() {
@@ -236,26 +259,29 @@ StackPage {
         }
     }
 
+    // Has the keyboard until there is a row or the field for it.
+    Item {
+        id: rest
+
+        focus: true
+        Keys.onDownPressed: page.goDown()
+        Keys.onReturnPressed: page.openFirst()
+        Keys.onEnterPressed: page.openFirst()
+        Keys.onEscapePressed: event => {
+            event.accepted = field.text !== "";
+            field.clear();
+        }
+    }
+
     SearchField {
         id: field
         objectName: "searchField"
 
         width: parent !== null ? parent.width : 0
-        focus: true
         placeholderText: "Search Apps"
         onTextEdited: page.searched()
-        Keys.onDownPressed: {
-            if (!page.visible)
-                return;
-            if (!page.showsList)
-                page.bodyEntered();
-            else if (!page.enterHeader())
-                page.enterList();
-        }
-        onAccepted: {
-            if (page.apps.searching)
-                page.open(0);
-        }
+        Keys.onDownPressed: page.goDown()
+        onAccepted: page.openFirst()
     }
 
     GridView {

@@ -14,7 +14,7 @@ change what.
 | Bus | the system bus |
 | Name | `org.mfruitos.System1` (only root may own it: `org.mfruitos.System1.conf`) |
 | Object | `/org/mfruitos/System1` |
-| Interfaces | [`org.mfruitos.System1.Settings`](../dbus/org.mfruitos.System1.Settings.xml), [`org.mfruitos.System1.Power`](../dbus/org.mfruitos.System1.Power.xml), [`org.mfruitos.System1.Storage`](../dbus/org.mfruitos.System1.Storage.xml) |
+| Interfaces | [`org.mfruitos.System1.Settings`](../dbus/org.mfruitos.System1.Settings.xml), [`org.mfruitos.System1.Power`](../dbus/org.mfruitos.System1.Power.xml), [`org.mfruitos.System1.Storage`](../dbus/org.mfruitos.System1.Storage.xml), [`org.mfruitos.System1.Passcode`](../dbus/org.mfruitos.System1.Passcode.xml) |
 | Started by | D-Bus, as root, on the first call (`org.mfruitos.System1.service`), through systemd (`mfruitos-system.service`); it ends after 30 seconds without a call |
 
 The interface files in [`platform/dbus/`](../dbus/README.md) are the
@@ -22,6 +22,20 @@ interface, compiled into the program as in `mfruitos-core`: GDBus serves its
 introspection from them and refuses a call whose arguments do not match, and
 the service does not start if its handlers and the files differ. Their
 comments list the settings, their values and the errors.
+
+## The passcode
+
+Six digits that open the login screen and the lock screen in place of a
+person's password, and nothing else ([design](../../docs/superpowers/specs/2027-01-01-passcode-design.md)).
+`/var/lib/mfruitos-passcode` keeps its hash for root only (`src/passcode.h`).
+The login screen's PAM file runs `/usr/libexec/mfruitos-passcode`; the lock
+screen, which runs as the person, and Settings call
+`org.mfruitos.System1.Passcode`, which is always about the caller. Setting it
+takes the person's own password. After five wrong tries in a row it is not
+taken until the password was right once.
+
+To take somebody's passcode away: `sudo rm /var/lib/mfruitos-passcode/1000`,
+with their number (`id -u`).
 
 ## From a terminal
 

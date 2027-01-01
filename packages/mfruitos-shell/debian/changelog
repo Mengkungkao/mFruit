@@ -10,6 +10,13 @@ mfruitos-shell (0.39) trixie; urgency=medium
 
  -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 22:35:00 +1100
 
+mfruitos-shell (0.38) trixie; urgency=medium
+
+  * 0.37 was built without what 0.35 brought for the windows of web apps;
+    this has both.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 21:47:31 +1100
+
 mfruitos-shell (0.37) trixie; urgency=medium
 
   * Control Centre, notifications and the menus of the status bar no longer

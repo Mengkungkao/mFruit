@@ -1,3 +1,12 @@
+mfruitos-store (0.11) trixie; urgency=medium
+
+  * Opens without the keyboard in the search field, and leaving an app's page
+    does not put it there: the on-screen keyboard does not come up by itself.
+    Typing searches all the same.
+  * The on-screen keyboard comes up for a text field only, not for the window.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 22:15:01 +1100
+
 mfruitos-store (0.10) trixie; urgency=medium
 
   * Opens as a window on a monitor, and in full screen on a built-in screen.

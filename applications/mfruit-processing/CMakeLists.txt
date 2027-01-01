@@ -4,7 +4,7 @@
 # Qt 6.8, as Debian Trixie ships it, and the MFruit QML module
 # (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-processing VERSION 0.6 LANGUAGES C CXX)
+project(mfruitos-processing VERSION 0.7 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -28,6 +28,9 @@ set(MFRUITOS_QML_IMPORT_PATH "" CACHE PATH "Directory that holds the MFruit QML 
 # common/ beside the source in the package.
 set(MFRUITOS_COMMON_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../desktop/common" CACHE PATH "desktop/common")
 set(common_dir "${MFRUITOS_COMMON_DIR}")
+# typingrule.h: the on-screen keyboard only for a text field. The shell has
+# its test.
+include("${common_dir}/typingrule.cmake")
 
 set(processing_sources
     src/activity.h src/activity.cpp
@@ -94,6 +97,7 @@ target_compile_options(mfruitprocessing PRIVATE -Wall -Wextra)
 target_compile_definitions(mfruitprocessing PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING)
 target_link_libraries(mfruitprocessing PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick Qt6::WaylandClient
     PRIVATE PkgConfig::GIO)
+typing_rule(mfruitprocessing)
 
 qt_add_executable(mfruit-processing src/main.cpp)
 target_compile_options(mfruit-processing PRIVATE -Wall -Wextra)

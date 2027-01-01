@@ -1,0 +1,81 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!--
+  org.mfruitos.System1.Passcode: the caller's passcode, six digits that open
+  the login screen and the lock screen in place of their password. It is good
+  for nothing else: administration, SSH and a console take the password.
+
+  Service: org.mfruitos.System1 on the system bus (mfruitos-system), at the
+  object /org/mfruitos/System1. This file is the interface: mfruitos-system
+  loads it and serves exactly what it says, and D-Bus checks every call
+  against it.
+
+  Every method is about the person who calls, and nobody else. Root has no
+  passcode. Whether someone has one is seen without a call: their number is a
+  file in /var/lib/mfruitos-passcode, and there is another one, with
+  .password at the end, when it was wrong too often to be used.
+
+  Setting and removing it is up to polkit's action
+  org.mfruitos.system1.passcode, which asks for the person's own password, of
+  an administrator too.
+
+  Errors:
+    org.freedesktop.DBus.Error.InvalidArgs   not six digits, or the caller is
+                                             root
+    org.freedesktop.DBus.Error.AccessDenied  polkit said no, or the
+                                             password was wrong
+    org.mfruitos.System1.Error.Cancelled     the person put the password
+                                             prompt away: nothing changed,
+                                             and there is nothing to tell
+                                             them
+    org.freedesktop.DBus.Error.InteractiveAuthorizationRequired
+                                             a password is needed, and the
+                                             call did not allow asking for
+                                             one, or no one could be asked
+    org.freedesktop.DBus.Error.Failed        it could not be read or written
+-->
+<node>
+  <interface name="org.mfruitos.System1.Passcode">
+    <!--
+      Whether this is the passcode. The answer is "right", "wrong", or
+      "password": there is none, or this was the fifth wrong one in a row, and
+      only the password works until Renew. A try is counted before it is
+      checked.
+    -->
+    <method name="Check">
+      <arg name="passcode" type="s" direction="in"/>
+      <arg name="answer" type="s" direction="out"/>
+      <annotation name="org.mfruitos.Polkit.Action" value="none"/>
+    </method>
+
+    <!--
+      The wrong tries are forgotten, if this is the caller's password. renewed
+      says whether the passcode can be used. A wrong password takes two
+      seconds.
+    -->
+    <method name="Renew">
+      <arg name="password" type="s" direction="in"/>
+      <arg name="renewed" type="b" direction="out"/>
+      <annotation name="org.mfruitos.Polkit.Action" value="none"/>
+    </method>
+
+    <!--
+      Asks for the person's password, before they choose a passcode: Set and
+      Remove, called within five minutes, do not ask again.
+    -->
+    <method name="Authorize">
+      <annotation name="org.mfruitos.Polkit.Action" value="org.mfruitos.system1.passcode"/>
+    </method>
+
+    <!-- Sets the passcode, or another one: six digits. -->
+    <method name="Set">
+      <arg name="passcode" type="s" direction="in"/>
+      <annotation name="org.mfruitos.Polkit.Action" value="org.mfruitos.system1.passcode"/>
+    </method>
+
+    <!-- Removes it. Without one, nothing happens. -->
+    <method name="Remove">
+      <annotation name="org.mfruitos.Polkit.Action" value="org.mfruitos.system1.passcode"/>
+    </method>
+  </interface>
+</node>

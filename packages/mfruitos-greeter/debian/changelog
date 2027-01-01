@@ -1,3 +1,11 @@
+mfruitos-greeter (0.15) trixie; urgency=medium
+
+  * Takes a passcode, for who has one: six digits, and the last one logs in.
+    With a touch screen, or with no keyboard connected, on large number
+    buttons; digits from a keyboard always work.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 19:25:59 +1100
+
 mfruitos-greeter (0.14) trixie; urgency=medium
 
   * The round button and the keys of the on-screen keyboard take a finger

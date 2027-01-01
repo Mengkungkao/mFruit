@@ -129,6 +129,49 @@ private Q_SLOTS:
         QCOMPARE(accepted.count(), 0);
     }
 
+    void aPasscode()
+    {
+        // Two wrong ones, and it cannot be used any more.
+        std::atomic_int left = 2;
+        PasswordCheck check([](const Secret &) { return PasswordCheck::Right; });
+        QVERIFY(!check.passcode());
+        Field pane;
+        pane.text = QStringLiteral("000000");
+        // There is none: nothing is asked, and nothing taken.
+        check.checkPasscode(&pane);
+        QVERIFY(!check.checking());
+        QCOMPARE(pane.text, QStringLiteral("000000"));
+
+        check.setPasscode(
+            [&](const Secret &secret) {
+                if (secret.bytes() == "123456")
+                    return PasswordCheck::Right;
+                --left;
+                return PasswordCheck::Wrong;
+            },
+            [&] { return left > 0; });
+        QVERIFY(check.passcode());
+        QSignalSpy accepted(&check, &PasswordCheck::accepted);
+        QSignalSpy rejected(&check, &PasswordCheck::rejected);
+        check.checkPasscode(&pane);
+        QVERIFY(pane.text.isEmpty());
+        QTRY_COMPARE(rejected.count(), 1);
+        QVERIFY(check.passcode());
+        pane.text = QStringLiteral("000000");
+        check.checkPasscode(&pane);
+        QTRY_COMPARE(rejected.count(), 2);
+        QVERIFY(!check.passcode());
+        pane.text = QStringLiteral("123456");
+        check.checkPasscode(&pane);
+        QVERIFY(!check.checking());
+        QCOMPARE(accepted.count(), 0);
+        // The password still opens it.
+        Field field;
+        field.text = QStringLiteral("secret");
+        check.check(&field);
+        QTRY_COMPARE(accepted.count(), 1);
+    }
+
     void aSecretIsWiped()
     {
         QString typed = QStringLiteral("secret");

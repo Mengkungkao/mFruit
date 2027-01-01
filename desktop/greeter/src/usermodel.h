@@ -24,6 +24,9 @@ class UserModel : public QAbstractListModel
     // system's database (for tests). loginDefs likewise for /etc/login.defs.
     Q_PROPERTY(QString passwdFile READ passwdFile WRITE setPasswdFile NOTIFY sourceChanged)
     Q_PROPERTY(QString loginDefsFile READ loginDefsFile WRITE setLoginDefsFile NOTIFY sourceChanged)
+    // Where mfruitos-system keeps the passcodes: a file for each person that
+    // has one, which only root may read, by their number.
+    Q_PROPERTY(QString passcodeFolder MEMBER m_passcodeFolder NOTIFY sourceChanged)
 
 public:
     enum Role { NameRole = Qt::UserRole + 1, RealNameRole, InitialsRole };
@@ -45,6 +48,8 @@ public:
     Q_INVOKABLE QString nameAt(int row) const;
     Q_INVOKABLE QString realNameAt(int row) const;
     Q_INVOKABLE QString initialsAt(int row) const;
+    // They have a passcode, and it was not wrong too often. Looks each time.
+    Q_INVOKABLE bool passcodeAt(int row) const;
 
 Q_SIGNALS:
     void countChanged();
@@ -55,10 +60,12 @@ private:
         QString name;
         QString realName;
         QString initials;
+        uint uid = 0;
     };
     void reload();
 
     QVector<User> m_users;
     QString m_passwdFile;
+    QString m_passcodeFolder = QStringLiteral("/var/lib/mfruitos-passcode");
     QString m_loginDefsFile = QStringLiteral("/etc/login.defs");
 };

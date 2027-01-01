@@ -1,5 +1,7 @@
 #include "config.h"
 
+#include "passcode.h"
+
 #include <pwd.h>
 
 G_DEFINE_QUARK (mfruitos-system-error-quark, system_error)
@@ -46,6 +48,8 @@ system_config_new (const char * const *envp)
   config->timezone = under (root, "/etc/timezone");
   config->zoneinfo = under (root, "/usr/share/zoneinfo");
   config->passwd = under (root, "/etc/passwd");
+  config->shadow = under (root, "/etc/shadow");
+  config->passcodes = under (root, SYSTEM_PASSCODE_FOLDER);
   config->autologin = under (root, "/etc/systemd/system/getty@tty1.service.d/autologin.conf");
   config->cmdline = under (root, "/boot/firmware/cmdline.txt");
   config->drm = under (root, "/sys/class/drm");
@@ -78,6 +82,8 @@ system_config_free (SystemConfig *config)
   g_free (config->timezone);
   g_free (config->zoneinfo);
   g_free (config->passwd);
+  g_free (config->shadow);
+  g_free (config->passcodes);
   g_free (config->autologin);
   g_free (config->cmdline);
   g_free (config->drm);

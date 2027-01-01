@@ -1,11 +1,12 @@
 // mfruitos-system's settings for the pages (SystemSettings) against a
 // stand-in on a private bus: what waits for a restart, restarting, what the
-// firmware says about power and heat, clearing the downloaded packages, and
-// who is logged in. Changing a setting is tested with the Wi-Fi country
+// firmware says about power and heat, clearing the downloaded packages, the
+// passcode, and who is logged in. Changing a setting is tested with the Wi-Fi country
 // (tst_wifi) and the clock (tst_datetime).
 #include "displaysettings.h"
 #include "mockbus.h"
 #include "mockscreens.h"
+#include "passcodesettings.h"
 #include "systemsettings.h"
 
 #include <QSignalSpy>
@@ -127,6 +128,55 @@ private Q_SLOTS:
         QCOMPARE(system.busy(), QStringList());
         QCOMPARE(m_mock->systemCalls(u"ClearPackages"_s).size(), asked + 1);
         QCOMPARE(failed.count(), 0);
+    }
+
+    void passcode()
+    {
+        m_mock->setPasscode(QString());
+        PasscodeSettings passcode;
+        QVERIFY(!passcode.on());
+        QSignalSpy authorized(&passcode, &PasscodeSettings::authorized);
+        QSignalSpy failed(&passcode, &PasscodeSettings::failed);
+        passcode.authorize();
+        QVERIFY(passcode.busy());
+        // One at a time.
+        passcode.authorize();
+        QTRY_COMPARE(authorized.count(), 1);
+        QVERIFY(!passcode.busy() && !passcode.on());
+        QCOMPARE(m_mock->systemCalls(u"Authorize"_s).size(), 1);
+
+        passcode.set(u"123456"_s);
+        QTRY_VERIFY(passcode.on());
+        QCOMPARE(m_mock->passcode(), u"123456"_s);
+        // Another look at it, as when the page opens.
+        QVERIFY(PasscodeSettings().on());
+        QTRY_VERIFY(!passcode.busy());
+        passcode.remove();
+        QTRY_VERIFY(!passcode.on());
+        QCOMPARE(m_mock->passcode(), QString());
+        QCOMPARE(failed.count(), 0);
+    }
+
+    void passcodeRefused()
+    {
+        m_mock->setPasscode(QString());
+        PasscodeSettings passcode;
+        QSignalSpy authorized(&passcode, &PasscodeSettings::authorized);
+        QSignalSpy failed(&passcode, &PasscodeSettings::failed);
+        // Put away: the person knows.
+        m_mock->cancelPrompts();
+        passcode.authorize();
+        QTRY_VERIFY(!passcode.busy());
+        QCOMPARE(failed.count(), 0);
+        m_mock->configureSystem({}, true);
+        passcode.authorize();
+        QTRY_COMPARE(failed.count(), 1);
+        QCOMPARE(failed[0][0].toString(), u"That was not your password."_s);
+        m_mock->removeSystem();
+        passcode.authorize();
+        QTRY_COMPARE(failed.count(), 2);
+        QVERIFY2(failed[1][0].toString().contains(u"is not installed"_s), qPrintable(failed[1][0].toString()));
+        QCOMPARE(authorized.count(), 0);
     }
 
     void clearingRefused_data()

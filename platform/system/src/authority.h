@@ -9,6 +9,7 @@
 
 G_BEGIN_DECLS
 
+/* With no action (NULL), only who the caller is: polkit is not asked. */
 void system_authorize_async (GDBusConnection *bus, GDBusMethodInvocation *invocation, const char *action,
                              GAsyncReadyCallback callback, gpointer data);
 /* The caller, if allowed. If not: SYSTEM_ERROR_ACCESS_DENIED, or

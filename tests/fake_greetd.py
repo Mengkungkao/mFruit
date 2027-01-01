@@ -11,10 +11,11 @@ import threading
 
 
 class FakeGreetd:
-    def __init__(self, path, users, notes=None):
+    def __init__(self, path, users, notes=None, on_wrong=None):
         self.path = str(path)
         self.users = users            # name -> password
         self.notes = notes or {}      # name -> an info message before the password
+        self.on_wrong = on_wrong      # called with each wrong answer
         self.requests = []
         self.server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.server.bind(self.path)
@@ -73,6 +74,8 @@ class FakeGreetd:
                     reply = {"type": "success"}
                 else:
                     step = None
+                    if self.on_wrong:
+                        self.on_wrong(request.get("response"))
                     reply = {"type": "error", "error_type": "auth_error", "description": "pam_authenticate: AUTH_ERR"}
             elif kind == "start_session" and step == "in":
                 reply = {"type": "success"}

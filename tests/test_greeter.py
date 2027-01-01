@@ -9,9 +9,11 @@ package. Without it, or without the qml tool, they are skipped. `make
 pkgtest` runs them against the installed package.
 """
 
+import ctypes
 import json
 import os
 import pty
+import pwd
 import re
 import shutil
 import socket
@@ -75,7 +77,8 @@ def world(tmp_path):
     return tmp_path, passwd, defs, home
 
 
-def probe(qml, world, scenario, users=None, notes=None, passwd=None, socket_name="greetd.sock", keyboards=1):
+def probe(qml, world, scenario, users=None, notes=None, passwd=None, socket_name="greetd.sock", keyboards=1,
+          on_wrong=None):
     tmp, default_passwd, defs, home = world
     # The stand-in for udev: a file for each keyboard connected.
     folder = tmp / "keyboards"
@@ -85,12 +88,12 @@ def probe(qml, world, scenario, users=None, notes=None, passwd=None, socket_name
     socket = tmp / socket_name
     fake = None
     if users is not None:
-        fake = FakeGreetd(socket, users, notes)
+        fake = FakeGreetd(socket, users, notes, on_wrong)
     env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"),
                MFRUIT_KEYBOARDS=str(folder))
     try:
         output = run_qml([qml, *module_imports(), str(PROBE), "--", scenario, str(socket),
-                          str(passwd or default_passwd), str(defs)], env=env, timeout=60)
+                          str(passwd or default_passwd), str(defs), str(tmp / "passcodes")], env=env, timeout=60)
     finally:
         if fake:
             fake.close()
@@ -213,6 +216,77 @@ def test_the_keyboard_logs_in(qml, world):
     assert result["shownStill"]
 
 
+# A passcode: 123456 is alice's, and greetd is told it in the password's place.
+
+@pytest.fixture
+def passcodes(world):
+    folder = world[0] / "passcodes"
+    folder.mkdir()
+    (folder / "1000").touch()
+    return folder
+
+
+SHOWN = {"pane": True, "pad": True, "field": False, "error": "", "focus": True}
+NOT_SHOWN = {"pane": False, "pad": False, "field": True, "error": "", "focus": True}
+
+
+def test_the_passcode_logs_in_after_a_wrong_one(qml, world, passcodes):
+    result, requests, _ = probe(qml, world, "passcode", users={"alice": "123456"}, keyboards=0)
+    assert result["start"] == SHOWN
+    # The sixth digit sends it.
+    assert result["sent"] == ""
+    assert result["afterWrong"] == {**SHOWN, "error": "Wrong passcode. Try again."}
+    assert [r["response"] for r in requests if r["type"] == "post_auth_message_response"] == ["000000", "123456"]
+    assert requests[-1]["type"] == "start_session"
+    assert result["welcome"] == {"running": True, "faded": True, "power": False}
+
+
+def test_the_passcode_is_typed_on_a_connected_keyboard(qml, world, passcodes):
+    result, requests, _ = probe(qml, world, "passcode-typed", users={"alice": "123456"})
+    assert result["start"] == {**SHOWN, "pad": False}
+    assert requests[1]["response"] == "123456"
+
+
+def test_after_too_many_wrong_ones_the_password_is_asked_for(qml, world, passcodes):
+    result, requests, _ = probe(qml, world, "passcode-spent", users={"alice": "secret"}, keyboards=0,
+                                on_wrong=lambda _: (passcodes / "1000.password").touch())
+    assert result["spent"] == NOT_SHOWN
+    assert result["error"] == "Too many wrong passcodes. Enter your password."
+    assert requests[-1]["type"] == "start_session"
+
+
+def test_who_has_no_passcode_gets_the_password_field(qml, world, passcodes):
+    result, requests, _ = probe(qml, world, "passcode-people", users={}, keyboards=0)
+    assert result["alice"] == result["again"] == result["passcode"] == SHOWN
+    assert result["bob"] == result["password"] == NOT_SHOWN
+    assert result["back"] is True
+    assert requests == []
+
+
+@pytest.mark.parametrize("people", [1, 2])
+def test_the_passcode_fits_every_screen(qml, world, passcodes, people):
+    passwd = world[0] / "people"
+    passwd.write_text("".join(PASSWD.splitlines(keepends=True)[:2 + people]))
+    result, _, _ = probe(qml, world, "passcode-fits", users={}, passwd=passwd, keyboards=0)
+    # The first is the window's own size.
+    sizes = result["sizes"][1:]
+    assert len(sizes) == 6
+    for size in sizes:
+        boxes = size["boxes"]
+        key = boxes.pop("passcode 1")
+        assert key[2] - key[0] >= 44, size
+        # In the card.
+        assert (boxes.pop("userRow", None) is not None) == (people == 2), size
+        assert set(boxes) == {"clock", "card", "powerRow", "passcodeDots", "passcodePad", "usePassword"}, size
+        for name, (left, top, right, bottom) in boxes.items():
+            assert left >= 0 and top >= 0 and right <= size["width"] and bottom <= size["height"], (name, size)
+        names = sorted(boxes)
+        for i, one in enumerate(names):
+            for other in names[i + 1:]:
+                a, b = boxes[one], boxes[other]
+                assert a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1], (one, other, size)
+
+
 def test_greetd_runs_the_greeter_as_its_own_user():
     config = tomllib.loads((GREETER / "greetd" / "mfruitos.toml").read_text())
     assert config["default_session"] == {
@@ -262,7 +336,18 @@ def test_greetd_logs_in_through_pam_files_without_the_login_message():
     assert login[0] == ["auth", "requisite", "pam_nologin.so"]
     assert ["@include", "common-auth"] in login and ["@include", "common-account"] in login
     assert ["session", "required", "pam_loginuid.so"] in login
-    assert not any("pam_permit.so" in rule or "pam_succeed_if.so" in rule for rule in login)
+    # Only the right passcode reaches pam_permit, and leaves the password out.
+    helper = "/usr/libexec/mfruitos-passcode"
+    assert [rule for rule in login if helper in rule or "pam_permit.so" in rule or "common-auth" in rule] == [
+        ["auth", "[success=ignore", "default=2]", "pam_exec.so", "quiet", helper, "has"],
+        ["auth", "[success=ignore", "default=1]", "pam_exec.so", "quiet", "expose_authtok", helper, "check"],
+        ["auth", "sufficient", "pam_permit.so"],
+        ["@include", "common-auth"],
+        ["auth", "optional", "pam_exec.so", "quiet", helper, "renew"],
+    ]
+    at = login.index(["auth", "sufficient", "pam_permit.so"])
+    assert helper in login[at - 1] and helper in login[at - 2]
+    assert not any("pam_succeed_if.so" in rule for rule in login)
 
     # The login screen gets credentials and a session, as greetd asks for
     # both, and nobody but greetd's own user gets through with it.
@@ -353,6 +438,49 @@ def test_logins_need_the_password_and_a_running_system(system_pam):
     for user in (PAM_USER, "root", "nobody-here"):
         assert run_pam("mfruitos-greeter", user, "authenticate")[0] != {"authenticate": "Success"}, user
     assert run_pam("mfruitos-greeter", "_greetd", "authenticate")[0] == {"authenticate": "Success"}
+
+
+def hashed(secret):
+    crypt = ctypes.CDLL("libcrypt.so.1").crypt
+    crypt.restype = ctypes.c_char_p
+    return crypt(secret.encode(), b"$6$mfruitos$").decode()
+
+
+def test_logins_with_a_passcode(system_pam):
+    """Through the installed files and mfruitos-system's helper, as greetd
+    does it: the session is opened too, with its credentials."""
+    if not Path("/usr/libexec/mfruitos-passcode").exists():
+        pytest.skip("needs the mfruitos-system package installed")
+    folder = Path("/var/lib/mfruitos-passcode")
+    uid = pwd.getpwnam(PAM_USER).pw_uid
+    code, tries, needed = (folder / f"{uid}{ending}" for ending in ("", ".tries", ".password"))
+    steps = ("authenticate", "account", "open_session")
+
+    def log_in(secret):
+        return run_pam("mfruitos-login", PAM_USER, *steps, password=secret)[0]
+
+    folder.mkdir(mode=0o755, exist_ok=True)
+    try:
+        # Without one, nothing is different.
+        everything = log_in(PAM_PASSWORD)
+        assert everything["authenticate"] == "Success" and everything["account"] == "Success"
+        assert log_in("123456")["authenticate"] != "Success"
+        code.write_text(f"{PAM_USER}:{hashed('123456')}\n")
+        code.chmod(0o600)
+        assert log_in("123456") == everything
+        # The password is as good, and not counted as a wrong passcode.
+        assert log_in(PAM_PASSWORD) == everything
+        assert not tries.exists()
+        for _ in range(5):
+            assert log_in("000000")["authenticate"] != "Success"
+        # Wrong too often: the password only, after which it counts again.
+        assert needed.exists()
+        assert log_in("123456")["authenticate"] != "Success"
+        assert log_in(PAM_PASSWORD) == everything
+        assert log_in("123456") == everything
+    finally:
+        for path in (code, tries, needed):
+            path.unlink(missing_ok=True)
 
 
 LOGINS = """\

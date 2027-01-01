@@ -2,6 +2,7 @@
 #include "personname.h"
 
 #include <QFile>
+#include <QFileInfo>
 #include <QRegularExpression>
 #include <QTextStream>
 #include <algorithm>
@@ -86,7 +87,7 @@ void UserModel::reload()
         if (account.uid < uidMin || account.uid > uidMax || !isLoginShell(account.shell))
             continue;
         const QString realName = PersonName::realName(account.name, account.gecos);
-        users.append({account.name, realName, PersonName::initials(realName)});
+        users.append({account.name, realName, PersonName::initials(realName), account.uid});
     }
     std::sort(users.begin(), users.end(), [](const User &a, const User &b) {
         return a.realName.localeAwareCompare(b.realName) < 0;
@@ -148,4 +149,12 @@ QString UserModel::realNameAt(int row) const
 QString UserModel::initialsAt(int row) const
 {
     return row >= 0 && row < m_users.size() ? m_users.at(row).initials : QString();
+}
+
+bool UserModel::passcodeAt(int row) const
+{
+    if (row < 0 || row >= m_users.size())
+        return false;
+    const QString file = m_passcodeFolder + QLatin1Char('/') + QString::number(m_users.at(row).uid);
+    return QFileInfo::exists(file) && !QFileInfo::exists(file + QLatin1String(".password"));
 }

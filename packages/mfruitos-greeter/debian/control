@@ -25,6 +25,7 @@ Architecture: any
 Depends: cage,
          fonts-inter,
          greetd,
+         kanshi,
          mfruitos-session,
          mfruitos-theme (>= 0.8),
          qml-qt6,

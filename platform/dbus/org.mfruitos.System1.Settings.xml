@@ -15,13 +15,15 @@
   at the screen may; anyone else is asked for an administrator's password,
   and a call that does not allow interactive authorization fails instead.
 
-  Every setting but the time zone, networkTime and bootTo is read and
+  Every setting but the time zone, networkTime, bootTo and panelRotation is read and
   changed with Raspberry Pi's own raspi-config (`raspi-config nonint`), so it
   changes the same files in the same way as on Raspberry Pi OS. raspi-config
   changes the time zone too; whether the clock sets itself, and the time, go
   to systemd-timedated, as with timedatectl; what the computer starts to goes
   to systemd, as with `systemctl set-default`, since raspi-config knows no
-  desktop but LightDM's. A change reads the setting first, runs
+  desktop but LightDM's; panelRotation is an option on the line of
+  cmdline.txt (video=DSI-1:panel_orientation=...), which raspi-config does
+  not know. A change reads the setting first, runs
   raspi-config only if the value differs, and reads it back; it fails if the
   value did not change. The value is checked before raspi-config runs. One
   change runs at a time; others wait their turn. raspi-config runs as for
@@ -59,6 +61,12 @@
                        desktop and on the console,
                        or "" for nobody; someone who
                        can log in, not root
+    panelRotation s    how a built-in screen (on a   raspberry-pi
+                       DSI port) is turned for the
+                       boot splash and the login
+                       screen: "0", "90", "180" or
+                       "270" degrees, as Display in
+                       Settings counts them
     wifiCountry  s     a two-letter ISO 3166 code,    raspberry-pi
                        or "" when none is set (Set
                        takes upper or lower case,
@@ -66,8 +74,8 @@
 
   The polkit actions are org.mfruitos.system1.<action>. Settings marked
   "restart" take effect after a restart: see RestartNeeded in
-  org.mfruitos.System1.Power. bootTo and autologin matter the next time the
-  computer starts, and do not ask for a restart. Bluetooth and the serial port can share a
+  org.mfruitos.System1.Power. bootTo, autologin and panelRotation matter the
+  next time the computer starts, and do not ask for a restart. Bluetooth and the serial port can share a
   UART; turning the serial port on leaves Bluetooth on.
 
   Errors:

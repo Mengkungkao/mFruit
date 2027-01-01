@@ -2,6 +2,7 @@
 // screens are as labwc describes them.
 #include "displaylogic.h"
 
+#include <QRegularExpression>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
@@ -65,6 +66,17 @@ Screen off(Screen screen)
     return screen;
 }
 
+// The Whisplay HAT Plus: built in, and it says nothing of itself.
+Screen panel(int transform = 0)
+{
+    Screen screen;
+    screen.name = u"DSI-1"_s;
+    screen.modes = {{480, 640, 70981, true}};
+    screen.mode = screen.modes[0];
+    screen.transform = transform;
+    return screen;
+}
+
 // "1920x1080@60 at 0,0 x1", or "off", in the order of the screens.
 QStringList places(const QList<Screen> &screens)
 {
@@ -115,6 +127,8 @@ private Q_SLOTS:
     void profile();
     void profileOfScreensThatSayNothing();
     void replacesOnlyItsOwnProfile();
+    void theBuiltInPanelStaysTurned();
+    void aPortThatSaysNothing();
 
     void waysToUseTwoScreens();
     void duplicateNeedsASizeInCommon();
@@ -383,6 +397,55 @@ void TestDisplayLogic::replacesOnlyItsOwnProfile()
     QCOMPARE(kept.count(u"\nprofile "_s), 2);
     // The same twice changes nothing.
     QCOMPARE(withProfile(turned, {with(unknown(), 1.25), dell()}), turned);
+}
+
+void TestDisplayLogic::theBuiltInPanelStaysTurned()
+{
+    // Turned beside one monitor, while another set of screens is remembered.
+    Screen right = dell();
+    right.x = 480;
+    QString file = withProfile({}, {panel(), right});
+    Screen other = tv();
+    other.x = 480;
+    file = withProfile(file, {panel(), other});
+    QCOMPARE(file.count(u"output \"DSI-1\""_s), 5);
+    Screen moved = other;
+    moved.x = 640;
+    file = withProfile(file, {panel(3), moved}, {panel(), other});
+    // Everywhere, and the other monitor still touches it.
+    QCOMPARE(file.count(QRegularExpression(u"output \"DSI-1\".* transform 270\n"_s)), 5);
+    QVERIFY(file.contains(QRegularExpression(u"DELL U2415 7MT0186418CU\" enable mode 1920x1080@60.000Hz position 640,0 "_s)));
+    // With screens that have no profile, last, as kanshi takes the first.
+    const QString any = u"profile {\n\toutput \"DSI-1\" enable transform 270\n\toutput \"*\" enable\n}\n"
+                        "profile {\n\toutput \"DSI-1\" enable transform 270\n\toutput \"*\" enable\n"
+                        "\toutput \"*\" enable\n}\n"_s;
+    QVERIFY2(file.endsWith(any), qPrintable(file));
+    QCOMPARE(file.count(u"\"*\""_s), 3);
+    // The same twice changes nothing.
+    QCOMPARE(withProfile(file, {panel(3), moved}, {panel(3), moved}), file);
+    // Off, it keeps what it had; and a monitor alone has nothing to do with it.
+    Screen alone = other;
+    alone.x = 0;
+    QVERIFY(withProfile(file, {off(panel(3)), alone}, {panel(3), moved}).contains(any));
+    QVERIFY(withProfile(file, {alone}).contains(any));
+    QVERIFY(!withProfile({}, {alone}).contains(u'*'));
+}
+
+void TestDisplayLogic::aPortThatSaysNothing()
+{
+    QVERIFY(isSilentPort(unknown()));
+    Screen port = unknown();
+    port.make = port.model = u"Unknown"_s;
+    QVERIFY(isSilentPort(port));
+    QVERIFY(!isSilentPort(dell()));
+    QVERIFY(!isSilentPort(panel()));
+    QVERIFY(isBuiltIn(panel()) && !isBuiltIn(dell()));
+    // Beside the panel it makes no set of its own.
+    const QString file = withProfile({}, {panel(1), port}, {panel(), port});
+    QVERIFY2(!file.contains(u"HDMI"_s), qPrintable(file));
+    QVERIFY(file.contains(u"position 0,0 scale 1 transform 90\n}"_s));
+    // Without the panel it is the screen there is.
+    QVERIFY(withProfile({}, {unknown()}).contains(u"HDMI-A-2"_s));
 }
 
 // Several screens --------------------------------------------------------------

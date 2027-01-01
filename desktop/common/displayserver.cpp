@@ -5,6 +5,7 @@
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QDBusVariant>
 #include <QDeadlineTimer>
 #include <QDir>
 #include <QFile>
@@ -14,6 +15,7 @@
 #include <QStandardPaths>
 #include <algorithm>
 #include <cstring>
+#include <limits>
 #include <optional>
 #include <poll.h>
 #include <vector>
@@ -886,6 +888,53 @@ QString DisplayServer::savedText() const
     return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
 }
 
+// The boot splash and the login screen come before anyone's own settings:
+// mfruitos-system keeps how a built-in panel is turned for them. It is only
+// asked to change it when it differs, as that may take a password.
+void DisplayServer::tellSystem(const QList<Screen> &screens)
+{
+    const auto panel = std::find_if(screens.cbegin(), screens.cend(), [](const Screen &screen) {
+        return screen.enabled && DisplayLogic::isBuiltIn(screen) && screen.transform < 4;
+    });
+    if (panel == screens.cend() || DisplayLogic::together(screens) == u"duplicate"_s)
+        return;
+    const QString rotation = QString::number(panel->transform * 90);
+    const auto message = [](const QString &method) {
+        QDBusMessage call = QDBusMessage::createMethodCall(u"org.mfruitos.System1"_s, u"/org/mfruitos/System1"_s,
+                                                           u"org.mfruitos.System1.Settings"_s, method);
+        call << u"panelRotation"_s;
+        return call;
+    };
+    auto *reading = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message(u"Get"_s)), this);
+    connect(reading, &QDBusPendingCallWatcher::finished, this, [this, message, rotation](QDBusPendingCallWatcher *reading) {
+        reading->deleteLater();
+        const QDBusPendingReply<QDBusVariant> now = *reading;
+        if (now.isError()) {
+            qCDebug(m_log).noquote() << "display: the login screen's rotation is not known:" << now.error().message();
+            return;
+        }
+        if (now.value().variant().toString() == rotation)
+            return;
+        QDBusMessage set = message(u"Set"_s);
+        set << QVariant::fromValue(QDBusVariant(rotation));
+        set.setInteractiveAuthorizationAllowed(true);
+        // No limit: someone may be typing a password.
+        auto *setting = new QDBusPendingCallWatcher(
+            QDBusConnection::systemBus().asyncCall(set, std::numeric_limits<int>::max()), this);
+        connect(setting, &QDBusPendingCallWatcher::finished, this, [this, rotation](QDBusPendingCallWatcher *setting) {
+            setting->deleteLater();
+            if (!setting->isError()) {
+                qCInfo(m_log).noquote() << "display: the login screen is turned too:" << rotation;
+                return;
+            }
+            qCWarning(m_log).noquote() << "display: the login screen stays as it is:" << setting->error().message();
+            // Put away, they know.
+            if (setting->error().name() != u"org.mfruitos.System1.Error.Cancelled"_s)
+                Q_EMIT failed(u"The login screen could not be turned. This screen stays as you set it."_s);
+        });
+    });
+}
+
 void DisplayServer::save(const QList<Screen> &screens)
 {
     const QString name = path();
@@ -899,6 +948,7 @@ void DisplayServer::save(const QList<Screen> &screens)
         return;
     }
     qCInfo(m_log).noquote() << "display: saved in" << name;
+    tellSystem(screens);
 
     // kanshi reads it again; or starts, with the first setting ever saved.
     QDBusMessage call = QDBusMessage::createMethodCall(u"org.freedesktop.systemd1"_s, u"/org/freedesktop/systemd1"_s,

@@ -96,6 +96,22 @@ unplugged, the login screen moves to the next. Which screen is
 the main one in the desktop is each person's own choice, which the login
 screen cannot know before they log in.
 
+## A built-in screen, turned
+
+A panel on a DSI port, such as the Whisplay HAT Plus, is turned here as it was
+set in Settings (Display). A person's own settings are not there before they
+log in, so Settings has `mfruitos-system` write it to the line of
+`/boot/firmware/cmdline.txt` (`video=DSI-1:panel_orientation=right_side_up`
+for 270°), where the kernel finds it for the boot splash.
+`mfruitos-greeter` reads the same line and starts kanshi with it: cage itself
+cannot turn a screen.
+
+Nor does cage know which screen a touchscreen belongs to. It spreads the panel
+over all screens, so a touch landed elsewhere as soon as there was a second
+one, or a turned one. `PanelTouch` puts each touch where the finger is, and
+passes it on as the mouse; a second finger takes over from the first. A
+touchscreen that is not built in is left as cage has it.
+
 ## The on-screen keyboard
 
 `ScreenKeyboard.qml` comes up from the bottom edge when a field is pressed

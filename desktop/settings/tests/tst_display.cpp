@@ -68,6 +68,7 @@ private Q_SLOTS:
     void cannotSave();
     void compositorGoes();
     void kanshiPutsItBack();
+    void kanshiKeepsThePanelTurned();
 
     void arrangements();
     void duplicates();
@@ -447,6 +448,42 @@ void TestDisplay::compositorGoes()
     QCOMPARE(display.screens()->rowCount(), 0);
     display.choose(hdmi1, u"scale"_s, u"2"_s);
     QVERIFY(m_server.start());
+}
+
+// Turned alone; then with a monitor that no profile knows, as with an HDMI
+// port that is forced on.
+void TestDisplay::kanshiKeepsThePanelTurned()
+{
+    const QString program = QStandardPaths::findExecutable(u"kanshi"_s);
+    if (program.isEmpty())
+        QSKIP("needs kanshi");
+    const QString panel = u"DSI-1"_s;
+    m_server.plug(panel, QString(), {u"800x1280@60000!"_s});
+    {
+        DisplaySettings display;
+        QTRY_COMPARE(display.screens()->rowCount(), 1);
+        display.choose(panel, u"rotation"_s, u"3"_s);
+        QTRY_VERIFY(display.asking());
+        display.keep();
+        QTRY_VERIFY(m_server.saved().contains(u" transform 270\n"_s));
+    }
+    for (const QString &identity : {QString(), u"Acme|TV|1"_s}) {
+        m_server.unplug(panel);
+        m_server.unplug(hdmi1);
+        m_server.plug(hdmi1, identity, tvModes);
+        m_server.plug(panel, QString(), {u"800x1280@60000!"_s});
+        QVERIFY(m_server.state(panel).endsWith(u"transform 0"_s));
+        QProcess kanshi;
+        kanshi.start(program, {u"--config"_s, MockScreens::savedPath()});
+        const auto stop = qScopeGuard([&] {
+            kanshi.terminate();
+            if (!kanshi.waitForFinished(3000))
+                kanshi.kill();
+            kanshi.waitForFinished(1000);
+        });
+        QTRY_VERIFY(m_server.state(panel).endsWith(u"transform 3"_s));
+        QVERIFY(m_server.state(hdmi1).startsWith(u"3840x2160@30000 at 0,0 "_s));
+    }
 }
 
 void TestDisplay::kanshiPutsItBack()

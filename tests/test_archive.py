@@ -215,6 +215,7 @@ def build_package(base, name, version, arch="all"):
 class Archive:
     def __init__(self, base, key):
         self.base, self.key = base, key
+        base.mkdir(exist_ok=True)
         self.remote = base / "remote.git"
         run("git", "init", "--quiet", "--bare", self.remote)
 
@@ -439,6 +440,137 @@ def test_damaged_archive_is_not_published_again(tmp_path, archive, key, packages
     run("git", "-C", clone, "push", "--quiet", "origin", "gh-pages")
     damaged = archive.publish("export", check=False)
     assert damaged.returncode != 0
+
+
+# What someone who can push to gh-pages, but has no key, puts there
+
+
+def test_only_signing_again_can_skip_the_check():
+    """The owner names a commit in "Sign the archive again", by hand."""
+    workflows = {path.name: path.read_text() for path in (TOP / ".github/workflows").glob("*.yml")}
+    assert [name for name, text in workflows.items() if "ARCHIVE_TRUST_COMMIT" in text] == ["resign.yml"]
+    assert "ARCHIVE_TRUST_COMMIT: ${{ inputs.trust_commit }}" in workflows["resign.yml"]
+    assert "-e ARCHIVE_TRUST_COMMIT " in (TOP / "Makefile").read_text()
+
+
+def change_branch(archive, change):
+    """Push a commit to gh-pages without publish.sh: change() gets the files."""
+    clone = archive.base / f"clone-{len(list(archive.base.glob('clone-*')))}"
+    run("git", "clone", "--quiet", "--branch", "gh-pages", archive.remote, clone)
+    change(clone)
+    run("git", "-C", clone, "add", "--all", "--force", ".")
+    run("git", "-C", clone, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "-m", "change")
+    run("git", "-C", clone, "push", "--quiet", "origin", "gh-pages")
+
+
+def refuses_to_publish(archive, *args, **how):
+    """What publish.sh says as it refuses, leaving the branch as it is."""
+    before = archive.commits()
+    result = archive.publish(*(args or ("export",)), check=False, **how)
+    assert result.returncode != 0, "it signed what it did not check"
+    assert archive.commits() == before, "a refused run must not push"
+    return result.stderr
+
+
+@pytest.fixture
+def someone(tmp_path):
+    key = Key(tmp_path, "someone else")
+    yield key
+    key.close()
+
+
+@needs_reprepro
+@needs_debhelper
+def test_an_archive_that_someone_else_signed_is_not_signed_again(tmp_path, archive, key, someone, packages):
+    archive.publish("include", packages["mfruitos-one", "1.0"])
+    archive.publish("include", packages["mfruitos-two", "2.0"], key=someone,
+                    keys=keys_folder(tmp_path, "both", key, someone))
+    assert "is not signed by a key in" in refuses_to_publish(archive)
+    assert "is not signed by a key in" in refuses_to_publish(archive, "include", packages["mfruitos-one", "1.1"])
+    assert "is not signed by a key in" in refuses_to_publish(archive, "promote", "mfruitos-two")
+
+
+@needs_reprepro
+@needs_debhelper
+@pytest.mark.parametrize("keeps_inrelease", [True, False])
+def test_only_what_was_signed_is_published_again(tmp_path, archive, key, someone, packages, keeps_inrelease):
+    """Release, which nobody signed here, lists one package more than
+    InRelease does."""
+    archive.publish("include", packages["mfruitos-one", "1.0"])
+    other = Archive(tmp_path / "other", someone)
+    other.publish("include", packages["mfruitos-one", "1.0"], packages["mfruitos-two", "2.0"])
+    planted = other.tree()
+
+    def plant(site):
+        signed = {path: path.read_bytes() for path in site.glob("dists/*/InRelease")}
+        shutil.copytree(planted / "pool", site / "pool", dirs_exist_ok=True)
+        shutil.copytree(planted / "dists", site / "dists", dirs_exist_ok=True)
+        for path, text in signed.items():
+            path.write_bytes(text)
+            if not keeps_inrelease:
+                path.unlink()
+    change_branch(archive, plant)
+    refuses_to_publish(archive)
+
+
+@needs_reprepro
+@needs_debhelper
+def test_a_suite_in_the_place_of_another_is_refused(archive, packages):
+    """trixie-testing's own signature is good, but not for trixie: nobody
+    promoted that package."""
+    archive.publish("include", packages["mfruitos-one", "1.0"])
+
+    def swap(site):
+        shutil.rmtree(site / "dists/trixie")
+        shutil.copytree(site / "dists/trixie-testing", site / "dists/trixie")
+    change_branch(archive, swap)
+    assert "is the signed index of trixie-testing" in refuses_to_publish(archive)
+
+
+@needs_reprepro
+def test_a_link_on_the_branch_is_refused(tmp_path, archive, key):
+    """It would be followed, and a file of the computer that signs published."""
+    archive.publish("export")
+    secret = tmp_path / "secret"
+    secret.write_text("secret")
+
+    def link(site):
+        (site / "imager").mkdir(exist_ok=True)
+        (site / "imager/os-list.json").symlink_to(secret)
+    change_branch(archive, link)
+    assert "not a plain file" in refuses_to_publish(archive)
+
+
+@needs_reprepro
+def test_a_revoked_subkey_vouches_for_nothing(tmp_path, archive, key):
+    """The CI copy leaked: whoever has it can sign what they like."""
+    archive.publish("export")
+    run("gpg", "--homedir", key.home, "--batch", "--no-tty", "--passphrase", "", "--command-fd", "0",
+        "--pinentry-mode", "loopback", "--edit-key", key.fpr,
+        input="key 1\nrevkey\ny\n1\n\ny\nsave\n")
+    assert re.search(r"^sub:r:", key.gpg("--with-colons", "--list-keys"), re.M), "the subkey is revoked"
+    key.gpg("--quick-add-key", key.fpr, "ed25519", "sign", "1d")
+    (key.keys / "mfruitos-archive.asc").write_text(key.gpg("--armor", "--export", key.fpr))
+    assert "is not signed by a key in" in refuses_to_publish(archive)
+
+
+@needs_reprepro
+@needs_debhelper
+def test_the_owner_vouches_for_one_commit(tmp_path, archive, key, real_key, packages):
+    """After a theft no signature counts, and the owner names the state of the
+    archive that they know."""
+    archive.publish("include", packages["mfruitos-one", "1.0"])
+    (known,) = archive.commits()
+    only_real = keys_folder(tmp_path, "only-real", real_key)
+    how = {"key": real_key, "keys": only_real}
+    assert "is not signed by a key in" in refuses_to_publish(archive, **how)
+    for wrong in ("0" * 40, known[:12], "gh-pages"):
+        refuses_to_publish(archive, ARCHIVE_TRUST_COMMIT=wrong, **how)
+    archive.publish("export", ARCHIVE_TRUST_COMMIT=known, **how)
+    assert "mfruitos-one_1.0_all.deb" in archive.pool()
+    # From then on the new key's signature is enough.
+    shown = archive.publish("export", **how).stdout
+    assert archive.commits()[0] in shown, "the log names each state, to go back to"
 
 
 @needs_reprepro
@@ -691,7 +823,7 @@ def test_change_from_the_test_key_to_the_real_key(tmp_path, archive, key, real_k
         # Nothing signed with the test key is published or accepted any more.
         refused = archive.publish("export", key=key, keys=only_real, check=False)
         assert refused.returncode != 0 and "devices would reject it" in refused.stderr
-        archive.publish("export", key=key, keys=only_test)
+        archive.publish("export", key=key, keys=both)
         archive.tree()
         assert not follows.apt.accepts_the_archive()
     finally:

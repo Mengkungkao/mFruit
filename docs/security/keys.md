@@ -113,7 +113,7 @@ archive's own key.
 
 From now on a package's release tag must be on a commit that has the real
 public key. For an older commit the **Publish package** workflow stops with
-`devices would reject it`, and nothing is published.
+`is not signed by a key in`, and nothing is published.
 
 ### d. Take the test key out
 
@@ -574,7 +574,9 @@ sub=$(gpg --with-colons --list-keys "$fpr" | awk -F: '$1 == "sub" { s = 1 } s &&
   select the subkey (it is then marked `ssb*`). Type `revkey`, answer `y`,
   choose `1` ("Key has been compromised"), press Enter for no description,
   answer `y`, then type `save`. Then add the new subkey and do all of steps 4
-  to 10 at once, and release `mfruitos-keyring` straight away. Systems that
+  to 10 at once, [sign the archive
+  again](#sign-an-archive-that-the-old-key-signed), and release
+  `mfruitos-keyring` straight away. Systems that
   install it before CI switches to the new subkey keep updating. The others
   reject the archive from then on, and their owners must install the new
   `mfruitos-keyring` by hand.
@@ -621,7 +623,9 @@ The thief may also hold the subkey, so act at once:
    line to stop accidental use. The list must show `[revoked]`.
 2. Create a new key with this page, steps 1 to 10. In step 9, CI switches to
    the new subkey.
-3. Release `mfruitos-keyring` with only the new public key. A system that
+3. With only the new public key on `main`, [sign the archive
+   again](#sign-an-archive-that-the-old-key-signed). Then release
+   `mfruitos-keyring`. A system that
    installs it stops trusting the old key. Commit
    `packages/mfruitos-keyring/revoked/mfruitos-archive-revoked.asc` too, which
    stays out of the keyring.
@@ -629,3 +633,20 @@ The thief may also hold the subkey, so act at once:
 Systems that miss that keyring update reject the archive from then on. Their
 owners must install the new `mfruitos-keyring` by hand, after checking its
 fingerprint against this page.
+
+### Sign an archive that the old key signed
+
+Each run that publishes first checks that a key we trust signed the archive on
+`gh-pages`. After you revoke a key or take it out, that is no longer so: whoever
+has the old key could have signed anything. So you say which state is good:
+
+1. Find the ID of a `gh-pages` commit from before the key got out. The log of
+   each workflow run that published has it ("gh-pages is now at …"). If
+   `gh-pages` is at another commit now, put the good one back first:
+   [When it refuses the published
+   archive](../../build/archive/README.md#when-it-refuses-the-published-archive).
+   If you know of no good commit, delete the branch and release every package
+   again.
+2. In the repository's Actions tab, run **Sign the archive again** on `main`
+   with that full ID, and approve it. It signs that state with the new key, and
+   stops if `gh-pages` is at any other commit.

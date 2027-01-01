@@ -81,6 +81,20 @@ checksum of what it wrote. That is how it tells its own text from the user's.
 - Comments must not look like `name=value`. raspi-config rewrites a
   commented-out `#name=...` line when it sets `name`.
 
+## For other packages
+
+Another package can bring firmware settings of its own, as
+`mfruitos-whisplay-drivers` does: it installs them as
+`/usr/share/<package>/<file>`, depends on this package from version 0.2, and
+runs this in its `postinst`, and with `revert` in its `prerm`:
+
+```sh
+/usr/lib/mfruitos-boot-config/boot-config --owner <package> --include <file> apply
+```
+
+It gets a block and an include file of its own, by the rules above.
+`cmdline.txt` is left alone.
+
 ## Not handled
 
 - The `cmdline=` setting and `os_prefix` in `config.txt`, which can point the

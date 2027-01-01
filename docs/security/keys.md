@@ -105,10 +105,11 @@ Do this yourself: the subkey has no passphrase between steps 6 and 9.
 3. On each device, run `sudo apt update`. It must show no error and no
    warning about the mFruit OS archive.
 
-Nothing else needs a new signature. mFruit Store has no catalogue of its own:
-it shows Debian's, which Debian signs, and it installs through APT, which
-checks every archive with that archive's own key. If mFruit OS gets its own
-catalogue of apps before this change is made, sign that again here too.
+The same run signs mFruit OS's catalogue of apps again
+([build/catalogue](../../build/catalogue/README.md)), which has the archive's key.
+Nothing else needs a new signature: mFruit Store shows Debian's catalogue, which
+Debian signs, and it installs through APT, which checks every archive with that
+archive's own key.
 
 From now on a package's release tag must be on a commit that has the real
 public key. For an older commit the **Publish package** workflow stops with

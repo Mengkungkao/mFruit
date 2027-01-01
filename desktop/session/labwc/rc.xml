@@ -218,4 +218,10 @@
     </device>
   </libinput>
 
+  <!--
+    The touch screen of the Whisplay HAT Plus is on the HAT's own screen, also
+    with a monitor on HDMI. The names are in hardware/profiles/whisplay-hat-plus/.
+  -->
+  <touch deviceName="10-005d Goodix Capacitive TouchScreen" mapToOutput="DSI-1" mouseEmulation="no" />
+
 </labwc_config>

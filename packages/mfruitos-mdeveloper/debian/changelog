@@ -1,0 +1,6 @@
+mfruitos-mdeveloper (0.4.0) trixie; urgency=medium
+
+  * First mFruit desktop package of mDeveloper. Open the editor,
+    AI Engineer and serial monitor together in a Chromium window.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 31 Dec 2026 12:10:00 +1100

@@ -1,3 +1,10 @@
+mfruitos-boot-config (0.2) trixie; urgency=medium
+
+  * boot-config --owner and --include: another package can bring firmware
+    settings of its own, in a block and an include file of its own.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 13:50:33 +1100
+
 mfruitos-boot-config (0.1) trixie; urgency=medium
 
   * Initial release: the mFruit OS block in config.txt, its include file,

@@ -4,6 +4,11 @@
 # prerm runs "revert".
 #
 #   boot-config [--boot DIR] [--state DIR] [--data DIR] apply|revert
+#   boot-config --owner PACKAGE --include FILE [...] apply|revert
+#
+# The second form is for another package that brings firmware settings of its
+# own, as /usr/share/PACKAGE/FILE: a block and an include file of its own, by
+# the same rules. cmdline.txt is then left alone.
 #
 # apply
 #   copies mfruitos-config.txt to the boot partition;
@@ -20,13 +25,11 @@ set -eu
 export LC_ALL=C
 
 boot=/boot/firmware
-state=/var/lib/mfruitos-boot-config
-data=/usr/share/mfruitos-boot-config
+state=
+data=
 action=
-
+owner=mfruitos-boot-config
 INCLUDE=mfruitos-config.txt
-BEGIN='# >>> mfruitos-boot-config >>>'
-END='# <<< mfruitos-boot-config <<<'
 # The options raspi-config's "Splash Screen" setting adds and removes.
 SPLASH='quiet splash plymouth.ignore-serial-consoles'
 # Raspberry Pi 5 does not boot with a config.txt over 16 KiB.
@@ -34,18 +37,21 @@ MAX_CONFIG=16384
 CR=$(printf '\r')
 
 usage() {
-	echo "usage: boot-config [--boot DIR] [--state DIR] [--data DIR] apply|revert" >&2
+	echo "usage: boot-config [--boot DIR] [--state DIR] [--data DIR]" \
+		"[--owner PACKAGE --include FILE] apply|revert" >&2
 	exit 2
 }
 
 while [ $# -gt 0 ]; do
 	case $1 in
-		--boot | --state | --data)
+		--boot | --state | --data | --owner | --include)
 			[ $# -ge 2 ] || usage
 			case $1 in
 				--boot) boot=$2 ;;
 				--state) state=$2 ;;
 				--data) data=$2 ;;
+				--owner) owner=$2 ;;
+				--include) INCLUDE=$2 ;;
 			esac
 			shift 2
 			;;
@@ -57,6 +63,21 @@ while [ $# -gt 0 ]; do
 	esac
 done
 [ -n "$action" ] || usage
+# They go into files, folder names and patterns.
+case $owner$INCLUDE in
+	*[!a-z0-9.-]*) usage ;;
+esac
+# The splash options are this package's alone, and no other package may take
+# its block or its include file.
+case $owner/$INCLUDE in
+	mfruitos-boot-config/mfruitos-config.txt) splash=1 ;;
+	mfruitos-boot-config/* | */mfruitos-config.txt) usage ;;
+	*) splash=0 ;;
+esac
+state=${state:-/var/lib/$owner}
+data=${data:-/usr/share/$owner}
+BEGIN="# >>> $owner >>>"
+END="# <<< $owner <<<"
 
 config=$boot/config.txt
 cmdline=$boot/cmdline.txt
@@ -66,8 +87,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"; if [ -n "$tmp" ]; then rm -f "$tmp"; fi' EXIT
 trap 'exit 1' HUP INT TERM
 
-note() { echo "mfruitos-boot-config: $*"; }
-warn() { echo "mfruitos-boot-config: warning: $*" >&2; }
+note() { echo "$owner: $*"; }
+warn() { echo "$owner: warning: $*" >&2; }
 sum_of() { sha256sum < "$1" | cut -d ' ' -f 1; }
 recorded() { cat "$state/$1" 2> /dev/null || :; }
 record() { mkdir -p "$state" && echo "$2" > "$state/$1"; }
@@ -78,7 +99,7 @@ block() {
 	cat <<- EOF
 		$BEGIN
 		# mFruit OS settings are in $INCLUDE. Do not edit this block:
-		# the mfruitos-boot-config package manages it. Put your own settings
+		# the $owner package manages it. Put your own settings
 		# below it; a setting below overrides the same one in $INCLUDE.
 		[all]
 		include $INCLUDE
@@ -295,12 +316,12 @@ case $action in
 		# The include file goes first, so config.txt never names a missing file.
 		apply_include
 		apply_config
-		apply_cmdline
+		if [ "$splash" = 1 ]; then apply_cmdline; fi
 		;;
 	revert)
 		revert_config
 		revert_include
-		revert_cmdline
+		if [ "$splash" = 1 ]; then revert_cmdline; fi
 		rmdir "$state" 2> /dev/null || :
 		;;
 esac

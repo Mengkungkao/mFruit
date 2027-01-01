@@ -45,10 +45,16 @@ def test_hardware_value_outside_hardware_fails(repo, text):
     assert "platform/service.py:1:" in result.stdout
 
 
-@pytest.mark.parametrize("path", ["hardware/profiles/raspberry-pi-4/board.conf", "docs/notes.md"])
+@pytest.mark.parametrize("path", ["hardware/profiles/raspberry-pi-4/board.conf", "docs/notes.md",
+                                  "packages/mfruitos-x/upstream/demo/pins.py"])
 def test_hardware_and_docs_are_allowed(repo, path):
     add(repo, path, f"{CHIP}\n{SPI}\n")
     assert run_guard(repo).returncode == 0
+
+
+def test_only_a_packages_own_upstream_folder_is_allowed(repo):
+    add(repo, "desktop/upstream/pins.py", CHIP)
+    assert run_guard(repo).returncode == 1
 
 
 def test_chip_word_without_number_passes(repo):

@@ -1,4 +1,4 @@
-mfruitos-session (0.16) trixie; urgency=medium
+mfruitos-session (0.17) trixie; urgency=medium
 
   * The desktop does not wait for xdg-desktop-portal to rewrite the launchers
     of web apps, about a tenth of a second on a Raspberry Pi 4.

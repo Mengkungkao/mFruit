@@ -226,6 +226,9 @@ show as a line.) They wait until each window has drawn (`FirstFrame` says when
 its first frame is on the screen) and every icon has its picture (until then
 an icon shows a letter), but no more than a second after the first has drawn.
 The same happens when the shell starts again and when a screen comes back.
+With more than one screen, the main one comes in first after login, and the
+others once it is in place.
+
 The log says `first drawn on <name>`, `coming in on <name>`, with what it did
 not wait for any longer, and `in place on <name>` when it is done.
 

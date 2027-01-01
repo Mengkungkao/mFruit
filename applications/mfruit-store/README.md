@@ -65,7 +65,7 @@ mfruit-store music player    # a search
 - **mFruit's own apps**: with `mfruit-app` ([platform/apps](../../platform/apps/README.md))
   the apps in mFruit OS's own format are in the list too, from its signed
   catalogue. Those that mFruit makes, whose IDs begin with `org.mfruitos.`, have
-  the category **By mFruit**, the first. An app's page says what the app uses,
+  the category **mFruit**, the first. An app's page says what the app uses,
   as its manifest does; a button in a list installs only those by mFruit,
   anyone else's has its page opened first. They are the person's own: no
   password, and Update All takes them along.

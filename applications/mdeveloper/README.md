@@ -1,6 +1,6 @@
 # mDeveloper on mFruit
 
-Install **mDeveloper** from **mFruit Store**, in the category **By mFruit**.
+Install **mDeveloper** from **mFruit Store**, in the category **mFruit**.
 Open **mDeveloper** from the home screen or search for a board name.
 Use **GPIO & Sensors** and **Thonny** for Python on the Pi itself. Use
 **mDeveloper** for a microcontroller plugged into USB.

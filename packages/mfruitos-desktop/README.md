@@ -7,7 +7,7 @@ of its own; the rest is what it depends on.
 |---|---|
 | `mfruitos-greeter` (0.2 or later), `mfruitos-session`, `mfruitos-shell` (0.5 or later), `mfruitos-desktop-theme` (0.4 or later, which gives the file manager its look and draws its and Command's icons) | The login screen, the session (labwc) and the shell, and the look of other apps |
 | `mfruitos-hardware` | The notification with the port of a board that is plugged into USB, and what the hardware apps read |
-| `ca-certificates`, `curl`, `git`, `python3-pyudev`, `python3-venv` | What mDeveloper needs of the system. It is an app of mFruit Store, in the category By mFruit, and an app in mFruit OS's own format cannot bring packages |
+| `ca-certificates`, `curl`, `git`, `python3-pyudev`, `python3-venv` | What mDeveloper needs of the system. It is an app of mFruit Store, in the category mFruit, and an app in mFruit OS's own format cannot bring packages |
 | `mfruitos-gpio` | GPIO & Sensors for the Pi's header and I2C devices |
 | `mfruitos-lock` | The lock screen: Super+L, and the password after the screen turned off |
 | `mfruitos-processing` | Processing, which shows what is running and quits an app that hangs |

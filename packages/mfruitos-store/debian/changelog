@@ -2,7 +2,7 @@ mfruitos-store (0.9) trixie; urgency=medium
 
   * Lists, installs, updates, opens and removes the apps in mFruit OS's own
     format, through mfruit-app. An app's page says what it uses.
-  * A category of its own for the apps that mFruit makes: By mFruit.
+  * A category of its own for the apps that mFruit makes: mFruit.
   * Draws an app's SVG icon as large as it is shown.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 17:27:43 +1100

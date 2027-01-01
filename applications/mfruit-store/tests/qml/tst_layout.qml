@@ -158,12 +158,12 @@ Item {
             mouseClick(find("nav-categories"));
             compare(view.categories[1].id, "mfruit");
             mouseClick(find("category-mfruit"));
-            compare(find("listTitle").text, "By mFruit");
+            compare(find("listTitle").text, "mFruit");
             compare(view.store.apps.count, 1);
             keyClick(Qt.Key_Return);
             tryVerify(() => view.appPage !== null);
             compare(view.title, "Maker");
-            compare(view.appPage.backTitle, "By mFruit");
+            compare(view.appPage.backTitle, "mFruit");
         }
 
         function test_search_from_anywhere() {

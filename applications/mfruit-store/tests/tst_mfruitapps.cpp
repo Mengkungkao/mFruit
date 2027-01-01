@@ -1,4 +1,4 @@
-// The apps in mFruit OS's own format: which there are, the category "By mFruit",
+// The apps in mFruit OS's own format: which there are, the category "mFruit",
 // and installing, updating and removing one through mfruit-app, here a stand-in.
 #include "mfruitapps.h"
 #include "mfruitappsoftware.h"
@@ -67,7 +67,7 @@ private Q_SLOTS:
         QTRY_COMPARE(store.apps()->total(), 13);
         const QVariantMap first = store.apps()->categories().constFirst().toMap();
         QCOMPARE(first.value(u"id"_s).toString(), u"mfruit"_s);
-        QCOMPARE(first.value(u"name"_s).toString(), u"By mFruit"_s);
+        QCOMPARE(first.value(u"name"_s).toString(), u"mFruit"_s);
         QCOMPARE(first.value(u"count"_s).toInt(), 1);
         store.apps()->setFilter(u"mfruit"_s);
         QCOMPARE(store.apps()->rowCount(), 1);

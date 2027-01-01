@@ -12,6 +12,7 @@
 #include <QDBusObjectPath>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QElapsedTimer>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -254,6 +255,35 @@ private Q_SLOTS:
         QVERIFY(m_kit->actions().isEmpty());
         QCOMPARE(package->problem(), QString());
         QCOMPARE(package->state(), SoftwarePackage::Available);
+    }
+
+    // Between polkit's answer and PackageKit's first word it cannot be
+    // stopped, and the button hears of it at once: a Cancel would be lost.
+    void saysWhenItCannotBeCancelled()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_polkit->hold();
+        m_kit->hold(u"InstallPackages"_s);
+        bool said = false;
+        connect(package.get(), &SoftwarePackage::changed, this, [&] { said = package->canCancel(); });
+        package->install();
+        QTRY_COMPARE(m_polkit->asked().size(), 1);
+        QVERIFY(package->canCancel());
+        QVERIFY(said);
+        m_polkit->release();
+        // Not QTRY_VERIFY, which looks so late that PackageKit has spoken.
+        QElapsedTimer time;
+        time.start();
+        while (package->canCancel() && time.elapsed() < 5000)
+            QCoreApplication::processEvents();
+        QVERIFY(!package->canCancel());
+        QVERIFY(!said);
+        QTRY_VERIFY(m_kit->holding());
+        m_kit->step(8, 40, true);
+        QTRY_VERIFY(said);
+        package->cancel();
+        QTRY_VERIFY(!package->busy());
     }
 
     // Then PackageKit decides, which asks polkit too.

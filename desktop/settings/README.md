@@ -370,7 +370,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `qml/NumberColumn.qml` | A number with a button above and one below it, for a date or a time |
 | `qml/EntryField.qml` | A field for a name or a password on a sheet |
 | `qml/FieldsForm.qml` | The texts and fields of a sheet, which scroll to the field typed into |
-| `qml/typing.js` | What a key types, for lists with a search field |
+| `../common/qml/typing.js` | What a key types, for lists with a search field; shared with mFruit Store |
 | `src/keyboardwatch.*` | Whether squeekboard shows, from the session bus |
 | `org.mfruitos.Settings.desktop`, `org.mfruitos.Settings.svg` | The desktop file and the icon |
 | `mfruit-settings.1` | The manual page |

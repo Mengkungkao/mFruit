@@ -1,3 +1,10 @@
+mfruitos-processing (0.7) trixie; urgency=medium
+
+  * The on-screen keyboard comes up for a text field only, not for the window,
+    and goes when the text field is left.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 22:15:01 +1100
+
 mfruitos-processing (0.5) trixie; urgency=medium
 
   * Does not look at the computer while the screen is off, or while other

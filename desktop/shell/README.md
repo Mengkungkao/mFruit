@@ -370,9 +370,9 @@ Keyboard option at Always Off there is none, and no button.
 
 Qt 6.8 tells the compositor that text is typed for every window that gets
 the keyboard, so Control Centre or a menu would bring squeekboard up.
-`TypingRule` (`desktop/common/typingrule.h`), in the shell and in Settings,
-says so only while a text field has the keyboard. Other Qt apps still have
-the fault.
+`TypingRule` (`desktop/common/typingrule.h`), in the shell, Settings, mFruit
+Store and Processing, says so only while a text field has the keyboard. Other
+Qt apps still have the fault.
 
 Settings > Accessibility > Open for Every Text Field opens it with a keyboard
 connected too.

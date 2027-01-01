@@ -4,9 +4,9 @@
 # 6.8, as Debian Trixie ships it, and the MFruit QML module (mfruitos-theme)
 # at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-store VERSION 0.9 LANGUAGES CXX)
+project(mfruitos-store VERSION 0.11 LANGUAGES CXX)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Network Qml Quick)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Network Qml Quick WaylandClient)
 find_package(PkgConfig REQUIRED)
 # The catalogue of Debian's archives.
 pkg_check_modules(APPSTREAM REQUIRED IMPORTED_TARGET appstream>=1.0)
@@ -91,6 +91,12 @@ foreach(file ${store_qml})
     get_filename_component(name "${file}" NAME)
     set_source_files_properties("${file}" PROPERTIES QT_RESOURCE_ALIAS "${name}")
 endforeach()
+# qmllint 6.8.2 crashes on any .js file with --max-warnings, as the test has it.
+set_source_files_properties("${common_dir}/qml/typing.js" PROPERTIES
+    QT_RESOURCE_ALIAS typing.js QT_QML_SKIP_QMLLINT TRUE)
+# typingrule.h: the on-screen keyboard only for a text field. The shell has
+# its test.
+include("${common_dir}/typingrule.cmake")
 
 # The module, as a static library that the program and the tests link.
 qt_add_library(mfruitstore STATIC)
@@ -98,7 +104,7 @@ qt_add_qml_module(mfruitstore
     URI MFruit.Store
     VERSION 1.0
     SOURCES ${store_sources}
-    QML_FILES ${store_qml}
+    QML_FILES ${store_qml} "${common_dir}/qml/typing.js"
     # For the title of its first page.
     RESOURCES org.mfruitos.Store.svg
     # AppList is a QAbstractListModel, which QtQml.Models describes.
@@ -117,6 +123,7 @@ target_compile_definitions(mfruitstore PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_C
     MFRUIT_STORE_DATA_DIR="${CMAKE_INSTALL_FULL_DATADIR}/mfruit-store")
 target_link_libraries(mfruitstore PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick
     PRIVATE PkgConfig::APPSTREAM PkgConfig::GIO)
+typing_rule(mfruitstore)
 
 qt_add_executable(mfruit-store src/main.cpp)
 target_compile_options(mfruit-store PRIVATE -Wall -Wextra)

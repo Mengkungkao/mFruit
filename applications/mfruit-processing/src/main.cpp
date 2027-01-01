@@ -9,6 +9,7 @@
 #include "iconprovider.h"
 #include "logging.h"
 #include "onewindow.h"
+#include "typingrule.h"
 #include "waylandwindows.h"
 
 #include <QCommandLineParser>
@@ -33,6 +34,7 @@ int main(int argc, char *argv[])
             qputenv("QT_QPA_PLATFORM", "offscreen");
     }
     QGuiApplication app(argc, argv);
+    TypingRule::install();
     QGuiApplication::setApplicationName(u"mfruit-processing"_s);
     QGuiApplication::setApplicationDisplayName(u"Processing"_s);
     QGuiApplication::setApplicationVersion(QStringLiteral(MFRUITOS_PROCESSING_VERSION));

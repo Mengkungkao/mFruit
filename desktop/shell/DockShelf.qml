@@ -4,7 +4,8 @@
 // nearest most and its neighbours less, and the name of the one under the
 // pointer shows above it. An app that is starting bounces until its window
 // shows; under Reduce Motion its dot pulses instead, and the icons grow
-// without easing in. A tap starts an app or brings its window forward.
+// without easing in. A tap starts an app or brings its window forward; a
+// right click, or an app held, asks for its menu (DockMenu).
 //
 // The dock is two of these, one over the other. The one on the desktop
 // (Dock.qml) sits under the apps' windows and always shows, where they leave
@@ -61,6 +62,8 @@ Item {
     property bool held: false
     // How tall the strip along the edge is that brings the shelf forward.
     property int revealHeight: 2
+    // An app from the home screen is over it, to be added.
+    property bool dropTarget: false
     // How long the shelf stays after the pointer leaves it, and after the
     // last touch, in milliseconds.
     property int hideDelay: 600
@@ -140,6 +143,9 @@ Item {
                                       + (dividerIndex > 0 ? dividerWidth + spacing : 0)
 
     signal activated(int index)
+    // An app's menu, over its icon; anchor is that in the shelf's
+    // coordinates.
+    signal menuRequested(string key, rect anchor, bool touch)
     // A finger on it: the dock under the windows tells the one in front.
     signal touched
 
@@ -311,6 +317,23 @@ Item {
             }
             backdrop: shelf.backdrop
             backdropOffset: Qt.point(shelf.screenPosition.x + x, shelf.screenPosition.y + body.y + y)
+
+            Rectangle {
+                objectName: "dropTarget"
+                anchors.fill: parent
+                radius: pill.radius
+                color: Theme.color.fill
+                border.width: 2
+                border.color: Theme.color.accent
+                opacity: shelf.dropTarget ? 1 : 0
+                visible: opacity > 0
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Theme.motion.fade
+                    }
+                }
+            }
         }
 
         Row {
@@ -367,6 +390,10 @@ Item {
                     padding: shelf.padding
                     dividerWidth: shelf.dividerWidth
                     grown: shelf.scaleAt(index)
+                    onMenuRequested: touch => {
+                        const left = mapToItem(shelf, iconLeft, 0).x;
+                        shelf.menuRequested(key, Qt.rect(left, shelf.shelfRect.y, width - iconLeft, shelf.shelfHeight), touch);
+                    }
                     onActivated: {
                         shelf.activated(index);
                         // Tapped with a finger: the app comes forward, and the

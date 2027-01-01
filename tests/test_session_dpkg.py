@@ -1852,6 +1852,46 @@ def test_full_screen_has_its_buttons_in_the_status_bar(session, shell, app):
         toplevels(session, "focus", "app_id:org.qt-project.qml")
 
 
+def test_dock_menu(session, shell, app):
+    """A right click on an app in the dock opens its menu, as on a Mac, on a
+    surface over everything; what is chosen with the keys happens: taken out
+    of the dock, added again, which the settings keep, and shown."""
+    entry, runtime, display = session
+    _, log_path = shell
+    settings = Path(pwd.getpwnam(PERSON).pw_dir) / ".config/mfruitos/shell.conf"
+    mark = len(log_path.read_text(errors="replace"))
+    assert toplevels(session, "minimize", "app_id:org.qt-project.qml").returncode == 0
+    wait_in_log(log_path, mark, "windows: none shows")
+    time.sleep(1)
+    width, height, _ = grim(runtime, display, OUT / "dock-menu-before.png")
+    # The one app in the dock is in its middle.
+    at = (width // 2, height - dock_height(log_path) // 2)
+
+    def choose(name, *downs):
+        start = len(log_path.read_text(errors="replace"))
+        click_at(session, *at, "right")
+        said = wait_in_log(log_path, start, "dock menu: mfruit-session-probe.desktop: ")
+        time.sleep(0.5)
+        grim(runtime, display, OUT / f"dock-menu-{name}.png")
+        keys = [word for _ in downs for word in ("-k", "Down")]
+        press_after_pointer(session, *keys, "-k", "Return")
+        wait_in_log(log_path, start, f"dock menu: {name} mfruit-session-probe.desktop")
+        return re.findall(r"dock menu: mfruit-session-probe.desktop: (.*)", said)[-1].strip()
+
+    shown = choose("unpin", 1, 2)
+    assert shown.startswith("Show, Remove from Dock, Quit"), shown
+    assert wait_for(lambda: "dock: mfruit-session-probe.desktop [running 1 window(s)" in since(log_path, mark), 10), \
+        since(log_path, mark)[-3000:]
+    assert "mfruit-session-probe" not in settings.read_text()
+    middle_of = len(log_path.read_text(errors="replace"))
+    shown = choose("pin", 1, 2)
+    assert shown.startswith("Show, Add to Dock, Quit"), shown
+    wait_in_log(log_path, middle_of, "dock: mfruit-session-probe.desktop [pinned running 1 window(s)")
+    assert "mfruit-session-probe" in settings.read_text()
+    choose("open", 1)
+    assert wait_for(lambda: toplevels(session, "find", "app_id:org.qt-project.qml", "state:active").returncode == 0, 10)
+
+
 def test_status_bar_menu_opens_and_switches(session, status, shell, app):
     """A click on the status bar's Wi-Fi icon opens its menu under it, on a
     surface of its own on the overlay layer that takes the keyboard; Space

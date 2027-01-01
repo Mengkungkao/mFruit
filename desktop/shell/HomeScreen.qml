@@ -5,7 +5,8 @@
 // or opens a folder. Press and hold an icon (or an empty spot) to arrange:
 // the icons jiggle and can be dragged to another place, to the edge of the
 // screen for the page beside, or onto another app to make a folder (or onto
-// a folder to put it in). Done, or a tap on an empty spot, ends it. The
+// a folder to put it in), or onto the dock to have it there. A right click on
+// an app asks for its menu. Done, or a tap on an empty spot, ends it. The
 // layout is saved when each drag ends.
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -43,6 +44,12 @@ Item {
     property point pointer: Qt.point(0, 0)
     // The item the dragged app would make a folder with, when dropped.
     property string folderTarget: ""
+    // Where the dock is, in home's coordinates, and whether the dragged app
+    // would be added to it, when dropped. A folder would not.
+    property rect dockArea: Qt.rect(0, 0, 0, 0)
+    readonly property bool overDock: dragItem !== null && !dragItem.folder
+                                     && pointer.x >= dockArea.x && pointer.x < dockArea.x + dockArea.width
+                                     && pointer.y >= dockArea.y && pointer.y < dockArea.y + dockArea.height
     // Whether every icon has its picture.
     readonly property bool loaded: {
         for (let i = 0; i < cells.count; i++) {
@@ -57,6 +64,8 @@ Item {
 
     signal searchRequested
     signal launched(string desktopId)
+    // An app's menu, at its icon in the window's coordinates.
+    signal menuRequested(string desktopId, rect icon)
 
     // The grid. Icons are as big as in the dock (sizes.js): 56 pixels on a
     // 1080-line screen, from 40 to 72; the cells spread over the space
@@ -189,6 +198,11 @@ Item {
         const cell = dragItem;
         if (!cell)
             return;
+        if (overDock) {
+            edgeWait.stop();
+            hover("", -1);
+            return;
+        }
         const edge = Math.max(24, Math.round(iconSize * 0.4));
         if ((pointer.x < edge && pager.page > 0) || (pointer.x > width - edge && pager.page < pager.pages - 1)) {
             const direction = pointer.x < edge ? -1 : 1;
@@ -225,6 +239,7 @@ Item {
         edgeWait.stop();
         const key = cell.key;
         const onto = folderTarget;
+        const toDock = overDock ? cell.desktopId : "";
         const slot = hovering.running && hoverKey === "" ? hoverSlot : -1;
         hovering.stop();
         hover("", -1);
@@ -232,7 +247,11 @@ Item {
         dragItem = null;
         cell.dragging = false;
         let gone = false;
-        if (onto !== "") {
+        if (toDock !== "") {
+            // It leaves the home screen, and its delegate goes.
+            DockApps.pin(toDock);
+            gone = true;
+        } else if (onto !== "") {
             // The dragged app's row goes, and its delegate with it.
             gone = HomeLayout.isFolder(onto) ? HomeLayout.addToFolder(key, onto)
                                              : HomeLayout.makeFolder(key, onto) !== "";
@@ -250,7 +269,7 @@ Item {
             dragItem = null;
             cell.rest();
         }
-        console.debug(log, "home: dropped " + key + (onto !== "" ? " on " + onto : ""));
+        console.debug(log, "home: dropped " + key + (toDock !== "" ? " on the dock" : onto !== "" ? " on " + onto : ""));
     }
 
     // Size the pages: the layout holds as many per page as the grid shows,
@@ -343,6 +362,7 @@ Item {
                 onDragStarted: (grab, at) => home.startDrag(cell, grab, at)
                 onDragMoved: at => home.dragTo(at)
                 onDropped: home.drop()
+                onMenuRequested: icon => home.menuRequested(cell.desktopId, icon)
             }
         }
     }
@@ -498,6 +518,7 @@ Item {
         editing: home.editing
         page: pager.page
         onLaunched: desktopId => home.launched(desktopId)
+        onMenuRequested: (desktopId, icon) => home.menuRequested(desktopId, icon)
         onEditingRequested: home.editing = true
     }
 

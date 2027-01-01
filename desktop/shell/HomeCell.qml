@@ -46,6 +46,8 @@ Item {
     signal dragStarted(point grab, point at)
     signal dragMoved(point at)
     signal dropped
+    // A right click on an app; its icon, in the window's coordinates.
+    signal menuRequested(rect icon)
 
     // Back to its slot, gliding there from where it was dropped.
     function rest() {
@@ -167,6 +169,7 @@ Item {
         width: Math.min(cell.width, cell.iconSize + 2 * Theme.space.md)
         height: visual.height
         pressAndHoldInterval: 450
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
         preventStealing: cell.editing || cell.dragging
 
         Accessible.role: Accessible.Button
@@ -178,13 +181,15 @@ Item {
             moved = false;
         }
         onPressAndHold: event => {
+            if (event.button !== Qt.LeftButton)
+                return;
             moved = true;
             cell.dragStarted(mapToItem(cell, event.x, event.y), mapToItem(null, event.x, event.y));
         }
         onPositionChanged: event => {
             if (cell.dragging) {
                 cell.dragMoved(mapToItem(null, event.x, event.y));
-            } else if (cell.editing && !moved
+            } else if (cell.editing && !moved && pressedButtons & Qt.LeftButton
                        && Math.hypot(event.x - pressedAt.x, event.y - pressedAt.y) > 10) {
                 moved = true;
                 cell.dragStarted(mapToItem(cell, pressedAt.x, pressedAt.y), mapToItem(null, event.x, event.y));
@@ -192,6 +197,13 @@ Item {
         }
         onReleased: if (cell.dragging) cell.dropped()
         onCanceled: if (cell.dragging) cell.dropped()
-        onClicked: if (!moved) cell.activated()
+        onClicked: event => {
+            if (event.button === Qt.RightButton) {
+                if (!cell.folder && !cell.editing)
+                    cell.menuRequested(visual.mapToItem(null, (visual.width - cell.iconSize) / 2, 0, cell.iconSize, cell.iconSize));
+            } else if (!moved) {
+                cell.activated();
+            }
+        }
     }
 }

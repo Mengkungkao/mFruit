@@ -140,7 +140,7 @@ install(FILES
     DESTINATION "${module_dir}")
 
 set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml HomeLabel.qml StatusBar.qml StatusBarContent.qml
-    StatusButton.qml WindowButtons.qml StatusMenu.qml StatusMenuPanel.qml Dock.qml DockFront.qml DockShelf.qml
+    StatusButton.qml WindowButtons.qml StatusMenu.qml StatusMenuPanel.qml Dock.qml DockFront.qml DockMenu.qml DockMenuPanel.qml DockShelf.qml
     DockSlot.qml Entrance.qml HomeScreen.qml
     HomeCell.qml FolderIcon.qml FolderView.qml HomeFolder.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
     SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml SoundTile.qml SoundList.qml
@@ -207,7 +207,7 @@ if(MFRUITOS_QML_IMPORT_PATH)
     # module, whose types Debian's package does not describe.
     foreach(file Main.qml Background.qml Wallpaper.qml HomeLabel.qml StatusBar.qml StatusBarContent.qml StatusButton.qml WindowButtons.qml
                  StatusMenu.qml
-                 StatusMenuPanel.qml Dock.qml DockFront.qml DockShelf.qml DockSlot.qml Entrance.qml
+                 StatusMenuPanel.qml Dock.qml DockFront.qml DockMenu.qml DockMenuPanel.qml DockShelf.qml DockSlot.qml Entrance.qml
                  HomeScreen.qml HomeCell.qml
                  FolderIcon.qml FolderView.qml HomeFolder.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
                  SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml SoundTile.qml

@@ -83,6 +83,29 @@ QtObject {
                 screen: perScreen.screen
                 entrance: perScreen.entrance
                 visible: true
+                menuOpen: perScreen.dockMenu.dockStays
+                dropTarget: perScreen.background.homeScreen.overDock
+                onMenuRequested: (key, anchor, touch) => shell.openDockMenu(perScreen, key, anchor, touch, true)
+            }
+            // The menu of an app in the dock or on the home screen.
+            property DockMenu dockMenu: DockMenu {
+                screen: perScreen.screen
+                barHeight: perScreen.statusBar.height
+            }
+            property Binding dockArea: Binding {
+                target: perScreen.background.homeScreen
+                property: "dockArea"
+                value: perScreen.dock.area
+            }
+            property Connections homeMenus: Connections {
+                target: perScreen.background.homeScreen
+
+                // A folder's window is under the status bar.
+                function onMenuRequested(desktopId: string, icon: rect) {
+                    const top = perScreen.folder.open ? perScreen.statusBar.height : 0;
+                    shell.openDockMenu(perScreen, desktopId, Qt.rect(icon.x, icon.y + top, icon.width, icon.height),
+                                       false, false);
+                }
             }
             property DockFront dockFront: DockFront {
                 screen: perScreen.screen
@@ -116,6 +139,7 @@ QtObject {
             // would move them to whatever screen is left.
             function retire() {
                 menu.close();
+                dockMenu.close();
                 folder.close();
                 folder.visible = false;
                 background.visible = false;
@@ -212,8 +236,10 @@ QtObject {
                 if (panel.visible)
                     closePanel(panel);
             }
-            for (const one of next)
+            for (const one of next) {
                 one.menu.close();
+                one.dockMenu.close();
+            }
         }
         syncMirrors(same ? all.slice(real.length) : []);
         if (perScreens.length > 0 && next.length === 0)
@@ -338,6 +364,8 @@ QtObject {
         for (const one of perScreens) {
             if (one.menu !== keep)
                 one.menu.close();
+            if (one.dockMenu !== keep)
+                one.dockMenu.close();
             if (one.folder !== keep)
                 one.folder.close();
         }
@@ -375,6 +403,23 @@ QtObject {
             one.menu.close();
         else
             one.menu.open(kind, anchor);
+    }
+
+    // Opens the menu of an app in the dock or on the home screen; whatever
+    // else is open closes. The anchor is its icon on that screen.
+    function openDockMenu(one: var, key: string, anchor: rect, touch: bool, fromDock: bool) {
+        if (!hasScreen || passwordPrompt.visible || screensQuestion.visible)
+            return;
+        closeAll(one.dockMenu);
+        one.dockMenu.open(key, anchor, touch, fromDock);
+    }
+
+    property Connections dockWatch: Connections {
+        target: DockApps
+
+        function onTerminateFailed(name: string, why: string) {
+            Notifications.notify(qsTr("Dock"), 0, "", qsTr("%1 could not be ended").arg(name), why, [], {}, -1);
+        }
     }
 
     property Connections service: Connections {

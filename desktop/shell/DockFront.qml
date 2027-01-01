@@ -50,7 +50,7 @@ ShellWindow {
         front: true
         mode: Windows.showing === Windows.Maximised ? DockShelf.Hide
             : Windows.showing === Windows.Windowed ? DockShelf.Behind : DockShelf.Rest
-        held: root.dock.pointerOn
+        held: root.dock.pointerOn || root.dock.menuOpen
         model: DockApps
         iconSize: root.dock.iconSize
         bottomGap: root.dock.gap
@@ -58,6 +58,9 @@ ShellWindow {
         screenPosition: Qt.point((root.dock.screenWidth - root.width) / 2, root.dock.screenHeight - root.height)
 
         onActivated: index => DockApps.activate(index)
+        onMenuRequested: (key, anchor, touch) => root.dock.menuRequested(key, Qt.rect(screenPosition.x + anchor.x,
+                                                                                    screenPosition.y + anchor.y,
+                                                                                    anchor.width, anchor.height), touch)
         onModeChanged: {
             blurred.active = true;
             console.info("mfruit-shell: dock " + ["at rest", "behind the windows", "hidden"][mode] + " on " + Screen.name);

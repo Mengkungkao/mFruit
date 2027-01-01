@@ -71,8 +71,8 @@ int main(int argc, char *argv[])
     if (!window)
         return 1;
     one.setWindow(window);
-    // It fills the screen in mFruit OS, as every app but Settings (labwc's rule
-    // in desktop/session). Asked for here, it opens at that size at once.
-    window->showMaximized();
+    // At its own size on a monitor; on a built-in screen labwc's rule in
+    // desktop/session puts it in full screen.
+    window->show();
     return QGuiApplication::exec();
 }

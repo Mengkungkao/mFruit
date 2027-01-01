@@ -152,6 +152,7 @@ def palette(tokens, accent, scheme):
         "shadow": c["shadow"],
         # The window buttons: the dark look's colours, which show on a light
         # title bar too.
+        "idleButton": mix(page if not dark else bar, c["label"], 0.24),
         "close": buttons["danger"],
         "minimise": buttons["warning"],
         "fullScreen": buttons["success"],
@@ -253,7 +254,7 @@ def window_buttons(folder, p, contrast):
     for button, (colour, symbol) in WINDOW_BUTTONS.items():
         for hover in (False, True):
             for state in ("active", "inactive"):
-                fill = p[colour] if state == "active" or hover else p["separator"]
+                fill = p[colour] if state == "active" or hover else p["idleButton"]
                 edge = mix(fill, (0, 0, 0, 255), 0.55 if contrast else 0.14)
                 lines = [f'  <circle cx="12" cy="12" r="6.5" fill="{rgb(fill)}" stroke="{rgb(edge)}" stroke-width="1"/>']
                 if hover or contrast:
@@ -289,6 +290,7 @@ def gtk_css(p, name):
         "mfruit_separator": p["separator"],
         "mfruit_hover": p["hover"],
         "mfruit_close": p["close"],
+        "mfruit_idle_button": p["idleButton"],
         "mfruit_minimise": p["minimise"],
         "mfruit_full_screen": p["fullScreen"],
         # Adwaita's own names, which some apps look up.

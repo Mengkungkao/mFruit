@@ -46,65 +46,64 @@ def rc():
     return ET.parse(SESSION / "labwc" / "rc.xml").getroot()
 
 
-def test_apps_open_maximised_but_dialogs_do_not():
+def on_a_built_in_screen(check):
+    """The actions of an If that asks for a built-in screen, by the names that
+    isBuiltIn in desktop/common/displaylogic.cpp goes by."""
+    assert check.get("name") == "If" and check.find("else") is None
+    queries = [q.attrib for q in check.findall("query")]
+    assert all(set(q) == {"monitor"} for q in queries), queries
+    screens = {q["monitor"] for q in queries}
+    assert screens == {"DSI-1", "DSI-2", "eDP-1", "LVDS-1"}
+    source = (REPO / "desktop/common/displaylogic.cpp").read_text()
+    source = source[source.index("bool isBuiltIn("):]
+    kinds = re.findall(r'startsWith\(u"(\w+-)"_s\)', source[:source.index("\n}")])
+    assert {s.rstrip("0123456789") for s in screens} == set(kinds)
+    return check.find("then").findall("action")
+
+
+def test_apps_open_as_windows_and_in_full_screen_on_a_built_in_screen():
     rules = rc().find("windowRules").findall("windowRule")
     # Every app (identifier="*"), but only normal windows: labwc calls a
     # native window with a parent or a fixed size a dialog.
     assert rules[0].attrib == {"identifier": "*", "type": "normal"}
     [check] = rules[0].findall("action")
-    assert check.get("name") == "If"
-    assert [a.get("name") for a in check.find("else").findall("action")] == ["Maximize"]
-
-
-def test_settings_opens_as_a_window():
-    """Settings is the one app that is not maximised: it opens at a size of
-    its own (desktop/settings/src/settingswindow.h). Its app ID is its
-    desktop file's name."""
-    rules = rc().find("windowRules").findall("windowRule")
-    [check] = rules[0].findall("action")
+    # Settings has a size of its own (desktop/settings/src/settingswindow.h).
+    # Its app ID is its desktop file's name.
+    assert check.get("name") == "If" and check.find("then") is None
     assert [q.attrib for q in check.findall("query")] == [{"identifier": "org.mfruitos.Settings"}]
-    assert check.find("then") is None
     assert (REPO / "desktop" / "settings" / "org.mfruitos.Settings.desktop").is_file()
-    # No other rule catches it.
+    [screen] = check.find("else").findall("action")
+    assert [a.attrib for a in on_a_built_in_screen(screen)] == [{"name": "Maximize"}]
+    # No other rule catches Settings.
     others = [r.get("identifier") for r in rules[1:]]
     assert not [i for i in others if fnmatch("org.mfruitos.settings", i.lower())], others
 
 
-@pytest.mark.parametrize("app,folder", [("Store", "mfruit-store"), ("Processing", "mfruit-processing")])
-def test_apps_that_ask_to_be_maximised_have_a_size_to_go_back_to(app, folder):
-    """mFruit Store and Processing ask to be maximised before their window
-    shows, so that it does not come up small first. labwc knows no other size
-    for such a window, and 0.20.2 gives it almost the whole screen when it is
-    restored: a rule gives it the one in its Main.qml, in the middle, and
-    maximises it again."""
-    assert "window->showMaximized();" in (REPO / "applications" / folder / "src" / "main.cpp").read_text()
-    rules = rc().find("windowRules").findall("windowRule")
-    [rule] = [r for r in rules if r.get("identifier") == f"org.mfruitos.{app}"]
-    assert [a.get("name") for a in rule.findall("action")] == ["UnMaximize", "ResizeTo", "AutoPlace", "Maximize"]
-    resize, place = rule.findall("action")[1:3]
-    main = (REPO / "applications" / folder / "qml" / "Main.qml").read_text()
-    for side in ("width", "height"):
-        assert re.search(rf"^    {side}: (\d+)$", main, re.M)[1] == resize.get(side)
-    assert place.get("policy") == "center"
+@pytest.mark.parametrize("folder", ["mfruit-store", "mfruit-processing"])
+def test_our_apps_open_at_their_own_size(folder):
+    """They asked to be maximised themselves once. labwc 0.20.2 knows no size
+    to go back to for such a window."""
+    assert "Maximized" not in (REPO / "applications" / folder / "src" / "main.cpp").read_text()
 
 
 @pytest.mark.parametrize("window_class", ["Zutty", "XTerm", "UXTerm", "KOI8RXTerm", "Thonny"])
-def test_x11_apps_that_name_no_window_type_open_maximised(window_class):
+def test_x11_apps_that_name_no_window_type(window_class):
     """The terminals (Command, and apps that run in it) and Thonny set no window
     type, so for labwc their windows are not "normal" ones. A rule by their
-    window class maximises them, but not their dialogs. Debian's
-    x-terminal-emulator may be any of xterm's wrappers, each with a class of
-    its own."""
+    window class puts them in full screen on a built-in screen, but not their
+    dialogs. Debian's x-terminal-emulator may be any of xterm's wrappers, each
+    with a class of its own."""
     rules = rc().find("windowRules").findall("windowRule")
     # labwc matches with globs, in any case (labwc-config(5)).
     [rule] = [r for r in rules if r.get("identifier") != "*"
               and fnmatch(window_class.lower(), r.get("identifier").lower())]
     assert set(rule.attrib) == {"identifier"}
     [check] = rule.findall("action")
-    assert check.get("name") == "If"
-    assert check.find("query").attrib == {"type": "dialog"}
-    assert check.find("then") is None
-    assert [a.get("name") for a in check.find("else").findall("action")] == ["Maximize"]
+    [dialog] = on_a_built_in_screen(check)
+    assert dialog.get("name") == "If"
+    assert [q.attrib for q in dialog.findall("query")] == [{"type": "dialog"}]
+    assert dialog.find("then") is None
+    assert [a.attrib for a in dialog.find("else").findall("action")] == [{"name": "Maximize"}]
 
 
 def test_window_decorations_use_the_mfruit_theme_and_inter():

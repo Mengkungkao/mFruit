@@ -128,8 +128,14 @@ def test_window_buttons(built, name):
                 ns = "{http://www.w3.org/2000/svg}"
                 [circle] = root.findall(f"{ns}circle")
                 coloured = state == "active" or hover
-                grey = opaque(TOKENS[name]["opaqueSeparator"])
-                assert circle.get("fill") == (opaque(colours[token]) if coloured else grey), (button, hover, state)
+                fill = circle.get("fill")
+                if coloured:
+                    assert fill == opaque(colours[token]), (button, hover, state)
+                else:
+                    channels = [int(fill[i:i + 2], 16) for i in (1, 3, 5)]
+                    assert max(channels) - min(channels) < 12, fill
+                    bar = read_themerc(folder / "themerc")["window.inactive.title.bg.color"]
+                    assert contrast(fill, bar) > 1.4, (fill, bar)
                 symbol = bool(root.findall(f"{ns}path"))
                 assert symbol == bool(hover or "-Contrast" in name), (button, hover, state)
     rc = read_themerc(folder / "themerc")

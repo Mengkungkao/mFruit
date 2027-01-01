@@ -187,7 +187,7 @@ button.titlebutton.maximize { background-image: image(@mfruit_full_screen); }
 button.titlebutton.close:backdrop:not(:hover),
 button.titlebutton.minimize:backdrop:not(:hover),
 button.titlebutton.maximize:backdrop:not(:hover) {
-  background-image: image(@mfruit_separator);
+  background-image: image(@mfruit_idle_button);
 }
 button.titlebutton.close:hover, button.titlebutton.minimize:hover, button.titlebutton.maximize:hover {
   color: rgba(0, 0, 0, 0.7);

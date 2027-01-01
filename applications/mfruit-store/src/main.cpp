@@ -86,10 +86,9 @@ int main(int argc, char *argv[])
     one.setWindow(window);
     QObject::connect(&one, &OneWindow::pageRequested, window,
                      [window](const QString &word) { QMetaObject::invokeMethod(window, "openWord", word); });
-    // It fills the screen in mFruit OS (labwc's rule in desktop/session). The
-    // rule comes after the window: asked for here, it opens at that size, not
-    // small first, with a page that is laid out twice.
-    window->showMaximized();
+    // At its own size on a monitor; on a built-in screen labwc's rule in
+    // desktop/session puts it in full screen.
+    window->show();
 
     const auto endWhenDone = [window, &store] {
         if (!window->isVisible() && !store.busy())

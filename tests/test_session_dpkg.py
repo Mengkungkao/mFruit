@@ -55,6 +55,8 @@ PACKAGES = ["mfruitos-greeter", "mfruitos-session", "mfruitos-shell", "mfruitos-
             "mfruitos-gpio", "mfruitos-lock", "mfruitos-mdeveloper"]
 PERSON = "mfruit-test"
 # The colours of the MFruit tokens (light) that the pictures should show.
+# The window buttons: danger, warning and success of the dark look.
+WINDOW_BUTTONS = {"close": (0xff, 0x61, 0x57), "minimise": (0xf5, 0xc4, 0x43), "full screen": (0x3c, 0xcf, 0x6a)}
 TITLE_BAR = (0xf5, 0xf4, 0xf2)       # secondaryBackground; the thin material's plain colour too
 WINDOW_PROBE_COLOUR = (0x3c, 0x4f, 0xa2)
 SECOND_PROBE_COLOUR = (0x2f, 0x8f, 0x5b)  # a second window, for the switcher
@@ -433,9 +435,48 @@ def as_person(entry, runtime, display, *argv):
                check=False)
 
 
+LABWC_RC = Path("/etc/xdg/labwc/rc.xml")
+
+
+@contextlib.contextmanager
+def built_in_screens():
+    """labwc's rules with the headless screens for built-in ones, on which
+    apps open in full screen. on_a_monitor() has them as they are."""
+    shipped = LABWC_RC.read_text()
+    assert shipped.count('monitor="DSI-1"') == shipped.count('monitor="DSI-2"') == 4
+    LABWC_RC.write_text(shipped.replace('monitor="DSI-', 'monitor="HEADLESS-'))
+    try:
+        yield
+    finally:
+        LABWC_RC.write_text(shipped)
+
+
+@contextlib.contextmanager
+def on_a_monitor(entry):
+    """The screens are monitors, on which apps open as windows."""
+    def labwc_reads(text):
+        LABWC_RC.write_text(text)
+        os.kill(int(labwc_pid(entry)), signal.SIGHUP)
+        time.sleep(1)
+
+    built_in = LABWC_RC.read_text()
+    assert 'monitor="HEADLESS-1"' in built_in
+    labwc_reads(built_in.replace('monitor="HEADLESS-', 'monitor="DSI-'))
+    try:
+        yield
+    finally:
+        labwc_reads(built_in)
+
+
 @pytest.fixture(scope="module")
 def session(person, session_bus):
-    """mfruitos-session, as greetd would start it, on a headless screen."""
+    """mfruitos-session, as greetd would start it, on a headless screen, which
+    is a built-in one to labwc's rules."""
+    with built_in_screens():
+        yield from start_session(person, session_bus)
+
+
+def start_session(person, session_bus):
     entry, runtime = person
     OUT.mkdir(parents=True, exist_ok=True)
     log_path = OUT / "labwc.log"
@@ -780,27 +821,26 @@ def app_sizes(log):
 
 
 def clear_of_the_shell(log, reserved):
-    """Whether the app's last size is the screen's less the status bar's and
-    labwc's title bar's: under the status bar and down to the bottom edge,
-    where the dock hides. Without the shell it would have the status bar's
-    room too."""
+    """Whether the app's last size is the screen's less the status bar's:
+    under it, with no title bar, and down to the bottom edge, where the dock
+    hides. Without the shell it would have the status bar's room too."""
     (out_w, out_h), sizes = app_sizes(log)
     width, height = sizes[-1]
     free = out_h - reserved["mfruit-shell-status-bar"] - reserved["mfruit-shell-dock"]
-    return out_w - 4 <= width <= out_w and free - 80 < height < free - 10
+    return out_w - 2 <= width <= out_w and free - 2 <= height <= free
 
 
-def test_apps_open_maximised_with_a_title_bar(shell, app):
+def test_apps_open_in_full_screen_on_a_built_in_screen(shell, app):
     _, log_path = app
     log = log_path.read_text(errors="replace")
-    # As wide as the screen, and as tall as what the status bar leaves less
-    # labwc's title bar, though the app asked for 480 by 320.
+    # As wide as the screen, and as tall as what the status bar leaves, though
+    # the app asked for 480 by 320.
     assert clear_of_the_shell(log, zones(shell[1])), (app_sizes(log), zones(shell[1]))
-    # labwc draws the title bar (server-side decorations).
+    # labwc draws the title bar when it has one (server-side decorations).
     assert re.search(r"zxdg_toplevel_decoration_v1[@#]\d+\.configure\(2\)", log), log[-4000:]
 
 
-def test_app_window_has_the_mfruit_title_bar(session, shell, app):
+def test_no_title_bar_in_full_screen(session, shell, app):
     _, runtime, display = session
     # With the app's window maximised, the dock is under it, and the one in
     # front waits below the edge.
@@ -809,14 +849,128 @@ def test_app_window_has_the_mfruit_title_bar(session, shell, app):
     time.sleep(1)
     width, height, rows = grim(runtime, display, OUT / "app.png")
     bar = zones(shell[1])["mfruit-shell-status-bar"]
-    # The title bar under the status bar, in the theme's colour, then the app
-    # down to the bottom edge, where the dock was, the middle too.
-    assert close_to(rows[bar + 6][width // 5], TITLE_BAR, 8), rows[bar + 6][width // 5]
-    for x, y in ((width // 2, height // 2), (3, height - 3), (width // 2, height - 3),
+    # The app right under the status bar, and down to the bottom edge, where
+    # the dock was, the middle too.
+    for x, y in ((width // 5, bar + 3), (width // 2, height // 2), (3, height - 3), (width // 2, height - 3),
                  (width // 2, height - dock_height(shell[1]) // 2)):
         assert close_to(rows[y][x], WINDOW_PROBE_COLOUR, 8), (x, y, rows[y][x])
     # The status bar is still drawn over the top.
     assert count(rows, ORANGE, 24, width * 3 // 4, width, 0, bar) > 5
+
+
+def probe_at(rows):
+    """Where the probe's window is in a picture: left, top, right, bottom."""
+    xs, ys = set(), set()
+    for y, row in enumerate(rows):
+        across = [x for x, px in enumerate(row) if close_to(px, WINDOW_PROBE_COLOUR, 8)]
+        if len(across) > 40:
+            xs |= {across[0], across[-1]}
+            ys.add(y)
+    assert ys, "no window"
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def title_bar_over(rows):
+    """The title bar over the probe's window: the theme's colour, with the
+    three round buttons at its left, and none at its right. Gives where the
+    middle of each is."""
+    left, top, right, _ = probe_at(rows)
+    bar = rows[max(0, top - 40):top]
+    assert close_to(rows[top - 6][(left + right) // 2 + 120], TITLE_BAR, 8), rows[top - 6][(left + right) // 2 + 120]
+    found = {}
+    for button, colour in WINDOW_BUTTONS.items():
+        at = [(x, top - len(bar) + y) for y, row in enumerate(bar) for x in range(left, right) if close_to(row[x], colour, 12)]
+        assert len(at) > 60, (button, len(at))
+        found[button] = tuple(sum(p[i] for p in at) // len(at) for i in (0, 1))
+    assert left < found["close"][0] < found["minimise"][0] < found["full screen"][0] < left + 100, (left, found)
+    return found
+
+
+def toplevels(session, *argv):
+    entry, runtime, display = session
+    return as_person(entry, runtime, display, "wlrctl", "toplevel", *argv)
+
+
+def test_apps_are_windows_on_a_monitor(session, shell, app):
+    """As on a Mac. The window opens at its own size in the middle, with its
+    buttons at the left. Green puts it in full screen, without a title bar;
+    the keys make halves of it and a window again; a right click on green has
+    the halves too; yellow puts it away, and red closes it. A window that
+    wants more than the screen has its title bar where it can be reached."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    bar = zones(shell_log)["mfruit-shell-status-bar"]
+    environment = {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software"}
+
+    def shot(name):
+        time.sleep(1.2)
+        return grim(runtime, display, OUT / f"monitor-{name}.png")
+
+    # The app of the other tests is out of the way, and back at the end.
+    assert toplevels(session, "minimize", "app_id:org.qt-project.qml").returncode == 0
+    process = None
+    with on_a_monitor(entry), open(OUT / "monitor-app.log", "w") as log:
+        try:
+            process = as_user(entry, runtime, ["/usr/lib/qt6/bin/qml", str(WINDOW_PROBE)], environment, log)
+            assert wait_for(lambda: "windows: " in shell_log.read_text(errors="replace"), 5)
+            time.sleep(1.5)
+            width, height, rows = shot("window")
+            left, top, right, bottom = probe_at(rows)
+            assert (right - left, bottom - top) == (479, 319), (left, top, right, bottom)
+            assert abs((left + right) - width) < 6 and top > bar, (left, top, right, bottom)
+            buttons = title_bar_over(rows)
+
+            click_at(session, *buttons["full screen"])
+            _, _, rows = shot("full-screen")
+            left, top, right, bottom = probe_at(rows)
+            assert left == 0 and top == bar and right == width - 1 and bottom == height - 1, (left, top, right, bottom)
+
+            press_after_pointer(session, "-M", "logo", "-k", "Left", "-m", "logo")
+            _, _, rows = shot("left-half")
+            left, top, right, bottom = probe_at(rows)
+            assert left <= 2 and abs(right - width // 2) < 6 and bottom >= height - 3, (left, top, right, bottom)
+            title_bar_over(rows)
+            press_after_pointer(session, "-M", "logo", "-k", "Down", "-m", "logo")
+            _, _, rows = shot("window-again")
+            left, top, right, bottom = probe_at(rows)
+            assert (right - left, bottom - top) == (479, 319), (left, top, right, bottom)
+
+            # The menu of green: its second line is Right Half.
+            x, y = title_bar_over(rows)["full screen"]
+            click_at(session, x, y, "right")
+            shot("split-menu")
+            press_after_pointer(session, "-k", "Down", "-k", "Down", "-k", "Return")
+            _, _, rows = shot("right-half")
+            left, top, right, bottom = probe_at(rows)
+            assert abs(left - width // 2) < 6 and right >= width - 3 and bottom >= height - 3, (left, top, right, bottom)
+
+            press_after_pointer(session, "-M", "logo", "-k", "Down", "-m", "logo")
+            _, _, rows = shot("window-before-minimise")
+            click_at(session, *title_bar_over(rows)["minimise"])
+            _, _, rows = shot("minimised")
+            assert not any(close_to(px, WINDOW_PROBE_COLOUR, 8) for px in rows[height // 2])
+            assert toplevels(session, "focus", "app_id:org.qt-project.qml", "state:minimized").returncode == 0
+        finally:
+            if process:
+                stop(process)
+        # Taller and wider than the screen.
+        large = Path("/tmp/mfruit-large-probe.qml")
+        large.write_text(WINDOW_PROBE.read_text().replace("width: 480", "width: 2400").replace("height: 320", "height: 1400"))
+        large.chmod(0o644)
+        assert toplevels(session, "minimize", "app_id:org.qt-project.qml").returncode == 0
+        process = as_user(entry, runtime, ["/usr/lib/qt6/bin/qml", str(large)], environment, log)
+        try:
+            time.sleep(1.5)
+            _, _, rows = shot("large")
+            left, top, right, bottom = probe_at(rows)
+            assert top >= bar + 24 and left <= 2, (left, top, right, bottom)
+            click_at(session, *title_bar_over(rows)["close"])
+            assert wait_for(lambda: process.poll() is not None, 10), "red did not close it"
+        finally:
+            stop(process)
+    mark = len(shell_log.read_text(errors="replace"))
+    assert toplevels(session, "focus", "app_id:org.qt-project.qml").returncode == 0
+    wait_in_log(shell_log, mark, "(active) (maximised)")
 
 
 def test_dock_stays_under_windows(session, shell, app):
@@ -836,6 +990,7 @@ def test_dock_stays_under_windows(session, shell, app):
     # probe's icon.
     assert close_to(rows[height // 2][width // 2], WINDOW_PROBE_COLOUR, 8), rows[height // 2][width // 2]
     assert count(rows, PROBE_ICON, 24, width // 2 - dock, width // 2 + dock, height - dock, height) > 100
+    title_bar_over(rows)
     # As tall as the screen, from where it was: down over the dock, which
     # stays under it.
     press(session, "t")
@@ -1583,12 +1738,12 @@ def pointer(session, *argv):
     assert done.returncode == 0, done.stderr
 
 
-def click_at(session, x, y):
+def click_at(session, x, y, button="left"):
     """A click at (x, y): first to the top left corner, where labwc stops
     the pointer, then there."""
     pointer(session, "move", "-100000", "-100000")
     pointer(session, "move", str(x), str(y))
-    pointer(session, "click", "left")
+    pointer(session, "click", button)
 
 
 def said_by(path):

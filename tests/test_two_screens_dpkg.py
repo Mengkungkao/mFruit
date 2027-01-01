@@ -35,6 +35,7 @@ from test_session_dpkg import (  # noqa: F401
     WINDOW_PROBE_COLOUR,
     add_probe_apps,
     as_user,
+    built_in_screens,
     call_shell,
     count,
     layer_requests,
@@ -74,7 +75,8 @@ def desk(person, session_bus):  # noqa: F811
     OUT.mkdir(parents=True, exist_ok=True)
     write_as(entry, ".config/labwc/rc.xml", CABLE.format(screen=TWO))
     log_path = OUT / "two-labwc.log"
-    with open(log_path, "w") as log:
+    # To labwc's rules both are built-in ones: apps open in full screen.
+    with built_in_screens(), open(log_path, "w") as log:
         labwc = as_user(entry, runtime, ["mfruitos-session"],
                         {**HEADLESS, "WLR_HEADLESS_OUTPUTS": "2", **session_bus_environment(runtime)}, log)
         try:
@@ -101,7 +103,7 @@ def at_one_place(desk):
 
 @contextlib.contextmanager
 def probe(desk, name):
-    """An app's window, which opens maximised."""
+    """An app's window, in full screen."""
     entry, runtime, display = desk
     log_path = OUT / f"two-{name}.log"
     with open(log_path, "w") as log:

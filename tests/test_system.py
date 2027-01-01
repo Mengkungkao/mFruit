@@ -49,9 +49,11 @@ PATH = "/org/mfruitos/System1"
 SETTINGS = "org.mfruitos.System1.Settings"
 POWER = "org.mfruitos.System1.Power"
 STORAGE = "org.mfruitos.System1.Storage"
+PASSCODE = "org.mfruitos.System1.Passcode"
 PI_ACTION = "org.mfruitos.system1.raspberry-pi"
 TIME_ACTION = "org.mfruitos.system1.set-time"
 CLEAR_ACTION = "org.mfruitos.system1.clear-packages"
+PASSCODE_ACTION = "org.mfruitos.system1.passcode"
 
 INVALID = "org.freedesktop.DBus.Error.InvalidArgs"
 DENIED = "org.freedesktop.DBus.Error.AccessDenied"
@@ -103,7 +105,7 @@ def test_unit_tests_pass(build):
                             text=True, timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "100% tests passed" in result.stdout
-    for name in ("raspi", "settings", "timezone", "clock", "boot", "firmware", "packages", "restart", "service",
+    for name in ("raspi", "settings", "timezone", "clock", "boot", "firmware", "packages", "passcode", "restart", "service",
                  "wifi"):
         assert f" {name} " in result.stdout, name
 
@@ -129,7 +131,7 @@ def test_version_is_the_packages(program):
 
 def interfaces():
     infos = {}
-    for name in (SETTINGS, POWER, STORAGE):
+    for name in (SETTINGS, POWER, STORAGE, PASSCODE):
         node = Gio.DBusNodeInfo.new_for_xml((DBUS / f"{name}.xml").read_text())
         infos[name] = node.lookup_interface(name)
         assert infos[name] is not None, name
@@ -143,6 +145,7 @@ def test_interface_files_name_their_interfaces():
     assert sorted(m.name for m in infos[POWER].methods) == ["GetThrottled", "PowerOff", "Reboot"]
     assert [(p.name, p.signature) for p in infos[POWER].properties] == [("RestartNeeded", "as")]
     assert sorted(m.name for m in infos[STORAGE].methods) == ["ClearPackages"]
+    assert sorted(m.name for m in infos[PASSCODE].methods) == ["Authorize", "Check", "Remove", "Renew", "Set"]
     # The settings the file describes are the service's.
     text = (DBUS / f"{SETTINGS}.xml").read_text()
     for setting in ("hostname", "timezone", "networkTime", "i2c", "spi", "serial", "camera", "ssh", "vnc", "bootTo",
@@ -191,6 +194,8 @@ def test_polkit_actions():
         "org.mfruitos.system1.set-time": admin,
         "org.mfruitos.system1.raspberry-pi": admin,
         "org.mfruitos.system1.clear-packages": admin,
+        # Their own password, whoever they are.
+        PASSCODE_ACTION: ("auth_self_keep",) * 3,
         # As systemd-logind: anyone at the screen may restart.
         "org.mfruitos.system1.power": ("auth_admin_keep", "auth_admin_keep", "yes"),
     }
@@ -210,6 +215,7 @@ def test_polkit_rule_lets_administrators_at_the_screen_go_ahead():
     for condition in ("subject.local", "subject.active", 'subject.isInGroup("sudo")'):
         assert condition in code
     assert 'action.id != "org.mfruitos.system1.clear-packages"' in code
+    assert f'action.id != "{PASSCODE_ACTION}"' in code
     assert code.count("polkit.Result.YES") == 1 and "polkit.Result.NO" not in code
     if shutil.which("node"):
         # The rule as polkit runs it, with a stand-in for polkit.
@@ -226,10 +232,11 @@ def test_polkit_rule_lets_administrators_at_the_screen_go_ahead():
                 ask("org.mfruitos.system1.raspberry-pi", true, false, ["sudo"]),
                 ask("org.mfruitos.system1.raspberry-pi", true, true, ["users"]),
                 ask("org.mfruitos.system1.clear-packages", true, true, ["sudo"]),
+                ask("org.mfruitos.system1.passcode", true, true, ["sudo"]),
                 ask("org.freedesktop.login1.reboot", true, true, ["sudo"])]));
         """ % rule
         result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
-        assert json.loads(result.stdout) == ["yes", "yes", None, None, None, None, None], result.stderr
+        assert json.loads(result.stdout) == ["yes", "yes", None, None, None, None, None, None], result.stderr
 
 
 def test_polkit_rule_lets_administrators_at_the_screen_install():
@@ -514,6 +521,7 @@ def system(bus):
     localtime.unlink()
     localtime.symlink_to("/usr/share/zoneinfo/Europe/London")
     shutil.rmtree(bus.sysroot / "etc/systemd", ignore_errors=True)
+    shutil.rmtree(bus.sysroot / "var/lib/mfruitos-passcode", ignore_errors=True)
     for name in ("polkit.jsonl", "logind.jsonl", "timedate.jsonl", "timedate.json", "timedate-refuses",
                  "timedate-ignores", "systemd.jsonl", "default-target", "systemd-refuses"):
         (bus.root / name).unlink(missing_ok=True)
@@ -713,7 +721,7 @@ def test_polkit_decides(system):
     # An action that needs an administrator's password.
     system.polkit({PI_ACTION: "password"})
     assert system.set("i2c", GLib.Variant("b", True)) == (
-        INTERACTIVE, f"{PI_ACTION} needs an administrator's password, and the call did not allow asking for it")
+        INTERACTIVE, f"{PI_ACTION} needs a password, and the call did not allow asking for it")
     assert system.stand_in("i2c") == "1"
     system.polkit({PI_ACTION: "password"}, password="wrong")
     assert system.set("i2c", GLib.Variant("b", True), interactive=True)[0] == DENIED
@@ -772,6 +780,11 @@ ARGUMENTS = {
     (POWER, "PowerOff"): None,
     (POWER, "GetThrottled"): None,
     (STORAGE, "ClearPackages"): None,
+    (PASSCODE, "Check"): GLib.Variant("(s)", ("193847",)),
+    (PASSCODE, "Renew"): GLib.Variant("(s)", ("wrong",)),
+    (PASSCODE, "Authorize"): None,
+    (PASSCODE, "Set"): GLib.Variant("(s)", ("193847",)),
+    (PASSCODE, "Remove"): None,
 }
 # Set is called for each setting, with a value it takes. A new setting needs
 # its value here.
@@ -1025,6 +1038,103 @@ def test_clearing_while_something_is_being_installed(system):
     assert "cannot clear the downloaded packages, as " in system.log.read_text()
     (system.tools / "apt-fails").unlink()
     assert system.call(STORAGE, "ClearPackages") == ()
+
+
+# The passcode ------------------------------------------------------------------------
+
+# openssl passwd -6 -salt salt "apple pie"
+HASH_OF_APPLE_PIE = ("$6$salt$McUi/yj0nn0QCFebhMBI7KbUqJtTa9LsJdcBlGrwzGmOSQQBShjJ"
+                     "bDLRI/4bpj7OBX5z.xOpNUcJ2pabYV5Bn/")
+
+
+def passcode_files(system):
+    folder = system.sysroot / "var/lib/mfruitos-passcode"
+    return sorted(f.name for f in folder.iterdir()) if folder.is_dir() else []
+
+
+def check(system, code):
+    return system.call(PASSCODE, "Check", GLib.Variant("(s)", (code,)))
+
+
+def test_a_passcode(system):
+    """Set with the person's password, checked without one, and removed."""
+    system.polkit({PASSCODE_ACTION: "password"}, password="right")
+    assert check(system, "193847") == ("password",)
+    assert system.call(PASSCODE, "Authorize", interactive=True) == ()
+    assert passcode_files(system) == []
+    assert system.call(PASSCODE, "Set", GLib.Variant("(s)", ("193847",)), interactive=True) == ()
+    me = str(os.getuid())
+    assert passcode_files(system) == [me, "lock"]
+    assert {r["action"] for r in system.records("polkit.jsonl")} == {PASSCODE_ACTION}
+    assert check(system, "193847") == ("right",)
+    assert check(system, "193848") == ("wrong",)
+    assert system.records("polkit.jsonl") == []
+    assert system.call(PASSCODE, "Remove", interactive=True) == ()
+    assert passcode_files(system) == ["lock"]
+    # What was typed is in no log.
+    assert "19384" not in system.log.read_text()
+
+
+def test_only_six_digits_make_a_passcode(system):
+    system.polkit({PASSCODE_ACTION: "password"}, password="right")
+    for code in ("", "1234", "12345a", "1234567"):
+        assert system.call(PASSCODE, "Set", GLib.Variant("(s)", (code,)), interactive=True) == (
+            INVALID, "a passcode is six digits")
+    assert system.records("polkit.jsonl") == [] and passcode_files(system) == []
+
+
+def test_no_password_no_passcode(system):
+    system.polkit({PI_ACTION: "yes", PASSCODE_ACTION: "password"}, password="cancelled")
+    new = GLib.Variant("(s)", ("193847",))
+    assert system.call(PASSCODE, "Authorize", interactive=True)[0] == CANCELLED
+    assert system.call(PASSCODE, "Set", new, interactive=True)[0] == CANCELLED
+    system.polkit({PASSCODE_ACTION: "password"}, password="wrong")
+    assert system.call(PASSCODE, "Set", new, interactive=True)[0] == DENIED
+    assert system.call(PASSCODE, "Set", new)[0] == INTERACTIVE
+    assert passcode_files(system) == []
+
+
+def test_too_many_wrong_passcodes(system):
+    """Then only the password helps, and it has to be the right one."""
+    import pwd
+    name = pwd.getpwuid(os.getuid()).pw_name
+    write(system.sysroot / "etc/shadow", f"{name}:{HASH_OF_APPLE_PIE}:20000:0:99999:7:::\n")
+    system.polkit({PASSCODE_ACTION: "yes"})
+    assert system.call(PASSCODE, "Set", GLib.Variant("(s)", ("193847",))) == ()
+    assert [check(system, "111111") for _ in range(6)] == [("wrong",)] * 4 + [("password",)] * 2
+    assert check(system, "193847") == ("password",)
+    assert f"{os.getuid()}.password" in passcode_files(system)
+    started = time.monotonic()
+    assert system.call(PASSCODE, "Renew", GLib.Variant("(s)", ("apple",))) == (False,)
+    assert time.monotonic() - started >= 2
+    assert check(system, "193847") == ("password",)
+    assert system.call(PASSCODE, "Renew", GLib.Variant("(s)", ("apple pie",))) == (True,)
+    assert check(system, "193847") == ("right",)
+    assert "apple" not in system.log.read_text()
+
+
+@pytest.fixture
+def pam_helper(build, tmp_path):
+    """mfruitos-passcode, as pam_exec runs it: the secret and a zero byte on
+    the standard input, and the person's name."""
+    import pwd
+    name = pwd.getpwuid(os.getuid()).pw_name
+
+    def run(step, typed="", user=name):
+        return subprocess.run([str(build / "mfruitos-passcode"), step], input=typed + "\0", text=True,
+                              capture_output=True, timeout=30,
+                              env={"PAM_USER": user, "MFRUITOS_PASSCODE_FOLDER": str(tmp_path / "passcodes")})
+    return run
+
+
+def test_pams_program_without_a_passcode(pam_helper):
+    for step in ("has", "check"):
+        result = pam_helper(step, "193847")
+        assert (result.returncode, result.stdout, result.stderr) == (1, "", ""), step
+    assert pam_helper("renew").returncode == 0
+    for user in ("root", "nobody-of-this-name"):
+        assert pam_helper("check", "193847", user).returncode == 1
+    assert pam_helper("open").returncode == 2
 
 
 def test_introspection_is_the_files(system):

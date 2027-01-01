@@ -16,6 +16,10 @@ Item {
     property int appCount: 0
     readonly property int added: store.otherUpdates.filter(update => update.added).length
 
+    // Nothing but mFruit apps has an update, which SoftwareUpdates knows
+    // nothing of.
+    readonly property bool appsOnly: all.state === SoftwareUpdates.UpToDate && store.appUpdateCount > 0
+
     // From an earlier check. How many there were by the lists that were here
     // before the first one is not said: they may be old.
     readonly property bool knowsSome: store.updatesChecked && store.updateCount > 0
@@ -25,6 +29,8 @@ Item {
         case SoftwareUpdates.Available:
             return available();
         case SoftwareUpdates.UpToDate:
+            if (appsOnly)
+                return available();
             return all.installed === 0 ? "Everything Is Up to Date"
                                        : all.installed === 1 ? "1 Package Updated" : all.installed + " Packages Updated";
         case SoftwareUpdates.Preparing:
@@ -83,7 +89,7 @@ Item {
     function act() {
         if (all.installing)
             all.cancel();
-        else if (all.state === SoftwareUpdates.Available)
+        else if (all.state === SoftwareUpdates.Available || appsOnly)
             updateAll();
         else
             all.check();
@@ -153,12 +159,12 @@ Item {
 
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        plain: header.all.state !== SoftwareUpdates.Available
+                        plain: header.all.state !== SoftwareUpdates.Available && !header.appsOnly
                         enabled: header.all.installing ? header.all.canCancel
                                  : header.all.state === SoftwareUpdates.Available ? header.store.canUpdateAll
-                                 : !header.all.busy
+                                 : !header.all.busy && !(header.appsOnly && header.store.busy)
                         text: header.all.installing ? "Stop"
-                              : header.all.state === SoftwareUpdates.Available
+                              : header.all.state === SoftwareUpdates.Available || header.appsOnly
                                 || (header.all.busy && header.store.updateCount > 0) ? "Update All" : "Check Again"
                         onClicked: header.act()
                         Keys.onDownPressed: header.entered()

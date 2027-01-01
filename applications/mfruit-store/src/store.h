@@ -5,7 +5,8 @@
 // is none, or the apps' icons are not there, it gets the lists once, through
 // PackageKit, which anyone at the screen may do.
 //
-// With the plugin for Pi-Apps its apps are in the list too (PiApps).
+// With the plugin for Pi-Apps its apps are in the list too (PiApps), and with
+// mfruit-app those in mFruit OS's own format (MFruitApps).
 //
 // Which updates there are it asks PackageKit after a start; SoftwareUpdates,
 // which Settings has too, gets the lists first, and installs all of them. That
@@ -19,6 +20,7 @@
 #include "desktoplook.h"
 #include "discover.h"
 #include "installedpackages.h"
+#include "mfruitapps.h"
 #include "softwarepackage.h"
 #include "softwareupdates.h"
 
@@ -40,6 +42,9 @@ class Store : public QObject
     // to get it.
     Q_PROPERTY(bool loading READ loading NOTIFY changed)
     Q_PROPERTY(bool waiting READ waiting NOTIFY changed)
+    // The mFruit apps that are here or known are in the list too. Until then an
+    // app that is not found may still come.
+    Q_PROPERTY(bool complete READ complete NOTIFY changed)
     // Why there is none, or "".
     Q_PROPERTY(QString problem READ problem NOTIFY changed)
     // Something is being installed, updated or removed.
@@ -50,6 +55,9 @@ class Store : public QObject
     // {name, version, summary, added}.
     Q_PROPERTY(SoftwareUpdates *updates READ updates CONSTANT)
     Q_PROPERTY(int updateCount READ updateCount NOTIFY updatesChanged)
+    // How many of those are mFruit apps, which updates does not install, but
+    // updateApps().
+    Q_PROPERTY(int appUpdateCount READ appUpdateCount NOTIFY updatesChanged)
     // updates has looked, with new lists: until then the count is of the lists
     // that were here.
     Q_PROPERTY(bool updatesChecked READ updatesChecked NOTIFY updatesChanged)
@@ -71,10 +79,12 @@ public:
     Discover *discover() { return &m_discover; }
     bool loading() const { return m_reading || m_refreshing || !m_installed.ready() ? m_apps.total() == 0 : false; }
     bool waiting() const;
+    bool complete() const { return m_mfruitLooked && !m_reading && !m_readAgain; }
     QString problem() const { return loading() || m_apps.total() > 0 ? QString() : m_problem; }
     bool busy() const { return m_busy; }
     SoftwareUpdates *updates() { return &m_all; }
     int updateCount() const { return m_updateCount; }
+    int appUpdateCount() const { return m_appUpdateCount; }
     bool updatesChecked() const { return m_updatesChecked; }
     QVariantList otherUpdates() const;
     bool canUpdateAll() const { return m_all.state() == SoftwareUpdates::Available && !m_busy; }
@@ -89,6 +99,8 @@ public:
     // would take something else away, or does not work, getFailed says so.
     Q_INVOKABLE void get(const QString &appId);
     Q_INVOKABLE void cancel(const QString &appId);
+    // Updates the mFruit apps that have an update.
+    Q_INVOKABLE void updateApps();
     // Starts an installed app, through mfruitos-core.
     Q_INVOKABLE void open(const QString &appId);
     // Gets the lists from the archives and reads them.
@@ -122,14 +134,21 @@ private:
     void read();
     void refresh();
     void updateBusy();
-    // What is installed, for the list: dpkg's and Pi-Apps'.
+    // What is installed, for the list: dpkg's, Pi-Apps' and the mFruit apps.
     void showInstalled();
+    // mfruit-app said what there is.
+    void takeMFruitApps();
     // The plugin came or went, or it is time to look for new apps in it.
     void fetchPiApps();
 
     AppList m_apps;
     Discover m_discover{&m_apps};
     InstalledPackages m_installed;
+    MFruitApps m_mfruit;
+    // Those that the list was made with.
+    QList<StoreApp> m_mfruitShown;
+    // It said so once, or is not there.
+    bool m_mfruitLooked = false;
     DesktopLook m_look;
     QHash<QString, Software *> m_packages;
     // The one whose page was opened last.
@@ -142,6 +161,7 @@ private:
     // when PackageKit said so.
     QHash<QString, QString> m_updates;
     int m_updateCount = 0;
+    int m_appUpdateCount = 0;
     bool m_updatesChecked = false;
     SoftwareUpdates m_all;
     // Those that are shown as being updated by it.

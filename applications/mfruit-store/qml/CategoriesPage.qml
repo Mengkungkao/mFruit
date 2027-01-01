@@ -17,6 +17,7 @@ FocusScope {
     readonly property alias grid: grid
     readonly property var colors: ({
         all: Theme.color.accent,
+        mfruit: Theme.color.mint,
         games: Theme.color.purple,
         graphics: Theme.color.pink,
         media: Theme.color.red,

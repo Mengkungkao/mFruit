@@ -92,6 +92,13 @@ FocusScope {
         listPage.list.forceActiveFocus();
     }
 
+    // The packages, when there are any, and the mFruit apps.
+    function updateAll() {
+        if (store.updates.state === SoftwareUpdates.Available)
+            store.updates.install();
+        store.updateApps();
+    }
+
     function categoryName(id) {
         const found = categories.find(c => c.id === id);
         return found !== undefined ? found.name : "";
@@ -135,9 +142,20 @@ FocusScope {
             openApp(id);
             return;
         }
+        if (!store.complete) {
+            pendingWord = word;
+            return;
+        }
         back();
         listPage.searchText = word;
         listPage.focusSearch();
+    }
+
+    function openPending() {
+        const word = pendingWord;
+        pendingWord = "";
+        openWord(word);
+        makeDiscover();
     }
 
     function back() {
@@ -195,9 +213,16 @@ FocusScope {
         function onTotalChanged() {
             if (view.store.apps.total === 0)
                 return;
-            view.openWord(view.pendingWord);
-            view.pendingWord = "";
-            view.makeDiscover();
+            view.openPending();
+        }
+    }
+
+    Connections {
+        target: view.store
+
+        function onChanged() {
+            if (view.pendingWord !== "" && view.store.complete)
+                view.openPending();
         }
     }
 
@@ -371,7 +396,7 @@ FocusScope {
                 if (view.store.updates.removals.length > 0)
                     updateAlert.open();
                 else
-                    view.store.updates.install();
+                    view.updateAll();
             }
             onRestart: restartAlert.open()
             onEntered: listPage.enterList()
@@ -399,7 +424,7 @@ FocusScope {
         buttons: [{ text: "Cancel", role: "cancel" }, { text: "Update All", role: "default" }]
         onClicked: index => {
             if (index === 1)
-                view.store.updates.install();
+                view.updateAll();
         }
     }
     Alert {

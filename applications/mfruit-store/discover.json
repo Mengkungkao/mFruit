@@ -103,6 +103,13 @@
                 "com.calibre_ebook.calibre",
                 "net.thunderbird.Thunderbird"
             ]
+        },
+        {
+            "title": "Made by mFruit",
+            "category": "mfruit",
+            "apps": [
+                "org.mfruitos.MDeveloper"
+            ]
         }
     ]
 }

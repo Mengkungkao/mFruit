@@ -38,6 +38,7 @@ Item {
             mockCore.reset();
             testStore.setCatalogue(true, true);
             testStore.takePiAppsAway();
+            testStore.takeMFruitAppsAway();
             testStore.setAsksForUpdates(false);
             testStore.setLook(false, "orange");
             mockPackages.addPackage("vlc", "3.0");

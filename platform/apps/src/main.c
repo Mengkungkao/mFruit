@@ -184,6 +184,8 @@ add_app (JsonBuilder *json, const AppManifest *manifest, const char *installed, 
   add_string (json, "category", manifest->category);
   add_string (json, "version", manifest->version);
   add_string (json, "installed", installed);
+  json_builder_set_member_name (json, "update");
+  json_builder_add_boolean_value (json, installed[0] != '\0' && app_version_compare (installed, manifest->version) < 0);
   add_string (json, "icon", icon);
   add_strings (json, "permissions", manifest->permissions);
   add_strings (json, "ports", manifest->ports);

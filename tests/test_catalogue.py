@@ -373,14 +373,14 @@ def test_the_list_for_mfruit_store(computer, make, entries, key, web):
     size = notes.pop("size")
     assert size == next(web.path.glob("org.example.Notes-*")).stat().st_size
     assert notes == {"name": "Notes", "description": "Small notes", "category": "utilities", "version": "1.0",
-                     "installed": "", "permissions": ["files", "network"], "ports": ["8785/tcp"], "unfit": ""}
+                     "installed": "", "update": False, "permissions": ["files", "network"], "ports": ["8785/tcp"], "unfit": ""}
     assert "needs mFruit OS 9.0" in apps["org.example.Later"]["unfit"]
 
     computer.do("install", "--yes", ID)
     entries(version="1.1")
     sign(key, make(LATER), served)
     notes = listed()[0][ID]
-    assert (notes["version"], notes["installed"]) == ("1.1", "1.0")
+    assert (notes["version"], notes["installed"], notes["update"]) == ("1.1", "1.0", True)
 
     # Without a connection, the one that is here; and an app that left the
     # catalogue, or never was in it, can still be seen and removed.
@@ -390,7 +390,7 @@ def test_the_list_for_mfruit_store(computer, make, entries, key, web):
     (entries.folder / f"{ID}.json").unlink()
     sign(key, make("2027-01-03T12:00:00Z"), served)
     notes = listed()[0][ID]
-    assert (notes["version"], notes["installed"], notes["size"]) == ("1.0", "1.0", 0)
+    assert (notes["version"], notes["installed"], notes["update"], notes["size"]) == ("1.0", "1.0", False, 0)
     assert Path(notes["icon"]).read_text() == "<svg/>"
 
 

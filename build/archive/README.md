@@ -59,9 +59,11 @@ whose commit is not on `main`.
 
 The `gh-pages` branch is the archive's only state. Each run:
 
-1. fetches `gh-pages` and loads it into a new reprepro database with
-   `reprepro update`, which checks every index and file against the
-   checksums that the published `Release` files list;
+1. fetches `gh-pages`, and checks that a key in
+   `packages/mfruitos-keyring/keys/` signed each suite's `InRelease`, for that
+   suite, and that the branch holds plain files only. It then loads what was
+   signed into a new reprepro database with `reprepro update`, which checks
+   every index and file against the checksums listed there;
 2. applies the change (`include`, `promote` or `export`), and checks that the
    new version really landed, because reprepro skips an older version without
    an error;
@@ -79,6 +81,31 @@ Every run carries the Raspberry Pi Imager list, `imager/os-list.json`, over
 from the published branch. `publish.sh imager <os-list.json>` replaces it: it
 copies the published archive as it is, without reprepro or a key, adds the
 list, checks the signatures as in step 4 and pushes as in step 5.
+
+## When it refuses the published archive
+
+`is not signed by a key in …` means that somebody changed `gh-pages` without
+our key, or that the key that signed it was revoked or is no longer in
+`packages/mfruitos-keyring/keys/`.
+
+- **Nobody changed the key:** treat it as a break-in. Devices refuse such an
+  archive, and signing it is what the change was waiting for. Find out who
+  pushed to `gh-pages`, and change the access that they used. Then put the last
+  good state back. The logs of the workflows that publish name it ("gh-pages is
+  now at …"):
+
+  ```sh
+  git fetch origin THE-COMMIT
+  git push --force origin THE-COMMIT:refs/heads/gh-pages
+  ```
+
+  GitHub does not keep a replaced commit for ever. If it is gone, delete the
+  branch and release every package again.
+- **The key was revoked or taken out:** follow
+  [docs/security/keys.md](../../docs/security/keys.md#sign-an-archive-that-the-old-key-signed).
+
+An older state of the archive with a good signature is not noticed: nothing in
+it says that it is old.
 
 ## Size limits
 
@@ -103,6 +130,6 @@ ARCHIVE_REMOTE=/tmp/archive.git ARCHIVE_KEYS=/path/to/keys GNUPGHOME=/path/to/ke
 ```
 
 `tests/test_archive.py` does this for every case: a new archive, include,
-promote, a newer version, refused changes, a damaged archive, two runs at
-once, `wait-for-pages.sh` when another run pushes while it waits, and the
+promote, a newer version, refused changes, a damaged archive, an archive that
+somebody else changed, two runs at once, `wait-for-pages.sh` when another run pushes while it waits, and the
 change from the test key to the real key.

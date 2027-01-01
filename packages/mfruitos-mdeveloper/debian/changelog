@@ -1,3 +1,12 @@
+mfruitos-mdeveloper (0.4.2) trixie; urgency=medium
+
+  * Serial output goes over USB for an ESP32 that is plugged in while the New
+    Project window is open, too.
+  * However the Serial Monitor is opened, it offers to turn that on for a
+    project that does not have it.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 21:46:16 +1100
+
 mfruitos-mdeveloper (0.4.1) trixie; urgency=medium
 
   * A new ESP32 project for a board that is connected through the chip's own

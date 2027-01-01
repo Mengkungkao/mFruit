@@ -59,7 +59,7 @@ the project chooser, board illustrations, editor and desktop styling.
 - mFruit Store has the per-user archive, an app in mFruit OS's own format. Build it with
   `python3 applications/mdeveloper/desktop/stage.py --archive build/out/mdeveloper`.
   It includes CodeMirror for offline editing. Install it with `mfruit-app install
-  build/out/mdeveloper/mdeveloper-0.4.1.mfruitapp` and open it with `mfruit-app run
+  build/out/mdeveloper/mdeveloper-0.4.2.mfruitapp` and open it with `mfruit-app run
   org.mfruitos.MDeveloper`. It uses the data directory mfruit-app provides.
   The archive needs Python 3, Chromium, git, curl, CA certificates,
   python3-pyudev and python3-venv, which `mfruitos-desktop` brings. It uses the first free port from 8785 to 8794.

@@ -88,6 +88,7 @@ public:
         TestMFruitApps::setInstalled(id, here);
         TestMFruitApps::setVersion(there);
     }
+    Q_INVOKABLE void setMFruitAppBefore(const QString &version) { TestMFruitApps::setBefore(version); }
     Q_INVOKABLE void releaseMFruitApps() { TestMFruitApps::release(); }
 
     // The pictures of VLC on the server, and what was asked of it since the

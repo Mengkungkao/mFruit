@@ -22,13 +22,13 @@ fetched from its author's address and has to have the SHA-256 in the catalogue.
 
 ```json
 {"problem": "", "apps": [{"id": "org.mfruitos.Hello", "name": "Hello", "description": "...",
-  "category": "utilities", "version": "1.1", "installed": "1.0", "update": true, "size": 1154,
-  "icon": "/home/me/.cache/mfruit-app/icons/...", "permissions": [], "ports": [], "unfit": ""}]}
+  "category": "utilities", "version": "1.1", "installed": "1.0", "update": true, "before": "",
+  "size": 1154, "icon": "/home/me/.cache/mfruit-app/icons/...", "permissions": [], "ports": [], "unfit": ""}]}
 ```
 
 `problem` says why there is no catalogue, or no new one; `installed` is empty for an
-app that is not; `unfit` says why an app is not for this computer. With
-`--offline` it fetches nothing.
+app that is not; `before` is the older version that `rollback` would bring, or empty;
+`unfit` says why an app is not for this computer. With `--offline` it fetches nothing.
 
 **An app is not in a sandbox:** it runs as the person who opens it and can read
 and change what they can. `mfruit-app` says so before it installs one.

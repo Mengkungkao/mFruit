@@ -27,7 +27,7 @@ Package: mfruitos-store
 Architecture: any
 Depends: apt-config-icons,
          appstream,
-         mfruitos-apps (>= 0.3),
+         mfruitos-apps (>= 0.5),
          mfruitos-core,
          mfruitos-system (>= 0.12),
          mfruitos-theme (>= 0.15),

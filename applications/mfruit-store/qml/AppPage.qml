@@ -16,6 +16,7 @@ StackPage {
     readonly property bool installed: software.state === Software.Installed
     readonly property bool canUpdate: installed && software.newVersion !== ""
     readonly property bool canRemove: software.removable && !software.busy
+    readonly property bool canGoBack: software.versionBefore !== "" && !software.busy
     // Its own script installs it: see PiApps.
     readonly property bool fromPiApps: app.origin === "pi-apps"
     readonly property bool fromMFruit: app.origin === "mfruit"
@@ -528,9 +529,18 @@ StackPage {
 
                     GroupedList {
                         width: parent.width
-                        visible: page.canRemove || page.software.required
+                        visible: page.canGoBack || page.canRemove || page.software.required
                         footer: page.software.required ? "The desktop needs it, so it cannot be removed." : ""
 
+                        ListRow {
+                            objectName: "goBackRow"
+
+                            visible: page.canGoBack
+                            text: "Go Back to Version " + page.software.versionBefore
+                            onClicked: confirmAlert.ask("Go Back")
+                            Keys.onReturnPressed: click()
+                            Keys.onEnterPressed: click()
+                        }
                         ListRow {
                             id: removeRow
                             objectName: "removeRow"
@@ -558,7 +568,7 @@ StackPage {
     Alert {
         id: confirmAlert
 
-        // "Install", "Update" or "Remove".
+        // "Install", "Update", "Go Back" or "Remove".
         property string action: ""
 
         function ask(what) {
@@ -567,8 +577,13 @@ StackPage {
         }
 
         z: 3
-        title: action + " " + page.app.name + "?"
+        title: action === "Go Back" ? "Go Back to Version " + page.software.versionBefore + "?"
+                                    : action + " " + page.app.name + "?"
         message: {
+            if (action === "Go Back") {
+                return "It takes the place of version " + page.software.version
+                       + ". What " + page.app.name + " has saved stays as it is.";
+            }
             if (action !== "Remove") {
                 return page.software.replaced.length === 0 ? ""
                        : "This removes " + page.list(page.software.replaced) + ".";
@@ -582,6 +597,8 @@ StackPage {
         onClicked: index => {
             if (index === 1 && action === "Remove")
                 page.software.remove();
+            else if (index === 1 && action === "Go Back")
+                page.software.goBack();
             else if (index === 1 && action === "Update")
                 page.software.update();
             else if (index === 1)

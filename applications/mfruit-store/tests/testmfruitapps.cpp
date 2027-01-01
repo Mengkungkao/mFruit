@@ -17,6 +17,7 @@ app() { # id name category version unfit
 	[ -n "$here" ] && [ "$here" != "$4" ] && update=true
 	printf '{"id":"%s","name":"%s","description":"%s for you","category":"%s","version":"%s","installed":"%s",' \
 		"$1" "$2" "$2" "$3" "$4" "$here"
+	[ "$1" = org.mfruitos.Maker ] && [ -n "$here" ] && printf '"before":"%s",' "$(cat before 2>/dev/null)"
 	printf '"update":%s,"icon":"%s","permissions":["usb-serial","files"],"ports":["8785/tcp","8786/tcp"],' \
 		$update "$PWD/maker.svg"
 	printf '"size":300000,"unfit":"%s"}' "$5"
@@ -37,6 +38,9 @@ install | update)
 	[ "$id" = org.mfruitos.Maker ] && while [ ! -e go ]; do sleep 0.02; done
 	[ -e broken ] && { echo "mfruit-app: cannot fetch it: no connection" >&2; exit 1; }
 	[ "$id" = org.mfruitos.Maker ] && cp version "installed/$id" || echo 2.0 >"installed/$id" ;;
+rollback)
+	[ -e broken ] && { echo "mfruit-app: Maker is open: close it first" >&2; exit 1; }
+	cat before >"installed/$id"; rm before ;;
 uninstall)
 	[ "$id" = org.example.Guest ] && { echo "mfruit-app: Guest is open: close it first" >&2; exit 1; }
 	rm "installed/$id" ;;
@@ -90,6 +94,16 @@ void setInstalled(const QString &id, const QString &version)
 void setVersion(const QString &version)
 {
     write(data() + u"/version"_s, version.toUtf8());
+}
+
+void setBefore(const QString &version)
+{
+    write(data() + u"/before"_s, version.toUtf8());
+}
+
+void setBroken()
+{
+    write(data() + u"/broken"_s, {});
 }
 
 void setSlow(bool slow)

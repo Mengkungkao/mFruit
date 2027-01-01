@@ -35,6 +35,29 @@ so that the whole desktop feels like one.
 - **The whole screen:** a video or a game that asks for it covers the status
   bar too, as now.
 
+## The dock
+
+The owner, 2027-01-01: "make it able to pin another apps, add more to dock or
+remove apps from dock, when holding (if touch screen) or right click mouse on
+the running application show a option lists and "terminate" on the most
+buttom".
+
+- A right click, or a finger held, on an app in the dock opens a menu over its
+  icon: the app's windows by name when it has several, or Open when it has
+  none; Minimise, Full Screen; **Add to Dock** or **Remove from Dock**; Quit,
+  which closes its windows, so the app can ask about unsaved work; and last, in
+  red, **Terminate**, which ends the app at once. That loses unsaved work, so
+  it asks once more, in the same place. An app that is not running has only
+  Open and Remove from Dock.
+- An app that is not running is added from the home screen: a right click on
+  it, Add to Dock; or drag it onto the dock, with a finger too. Removed from
+  the dock, it is on the home screen again.
+- Terminate ends everything in the app's own systemd unit, as the person, not
+  as root. An app that has no unit of its own cannot be ended so, and the menu
+  leaves Terminate out.
+- The choices are kept in the person's `~/.config/mfruitos/shell.conf`
+  (`Dock/pinned`), which the dock reads today.
+
 ## Approaches
 
 1. **labwc's own maximising with no title bar, and the shell's buttons**
@@ -61,5 +84,5 @@ so that the whole desktop feels like one.
 
 ## Not part of this
 
-Animation, Mission Control, several desktops, a menu bar with the app's menus.
+Changing the order of apps in the dock, animation, Mission Control, several desktops, a menu bar with the app's menus.
 Settings keeps opening at its own size.

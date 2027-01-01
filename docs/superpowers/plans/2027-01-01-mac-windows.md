@@ -77,7 +77,24 @@
 - [ ] Session test: maximise, close, open: maximised. Restore, close, open: a window.
 - [ ] See them fail; build it; see them pass; commit.
 
-### Task 6: Finish
+### Task 6: Pins that change, and ending an app
+
+**Files:** `desktop/shell/src/pinned.{h,cpp}`, `dockapps.{h,cpp}`, `homelayout.{h,cpp}`, new `desktop/shell/src/appunits.{h,cpp}`; tests `tst_home.cpp`, new `tst_dockapps.cpp`.
+
+**Interfaces:** `Pinned` becomes one object with `apps()`, `add(id)`, `remove(id)`, signal `changed()`; the dock and the home screen follow it. `DockApps` gains `Q_INVOKABLE void pin(int row)`, `unpin(int row)`, `pinApp(QString id)`, `quit(int row)`, `terminate(int row)`, `windowList(int row)`, role `canTerminate`. `AppUnits::ofApp(units, desktopId)` picks `app[-<launcher>]-<ID>-<random>.scope` and `app[-<launcher>]-<ID>@<random>.service`.
+
+- [ ] Tests first: adding and removing is saved, synced and followed by both; removing all leaves an empty dock, not the defaults; units of another app whose ID starts the same are not picked.
+- [ ] See them fail; build it; see them pass; commit.
+
+### Task 7: The dock's menu, and adding from the home screen
+
+**Files:** new `desktop/shell/DockMenuPanel.qml`, `DockMenu.qml`; `DockSlot.qml`, `DockShelf.qml`, `Dock.qml`, `DockFront.qml`, `HomeCell.qml`, `HomeScreen.qml`, `Main.qml`; tests `tst_dock.qml`, `tst_home.qml`, new `tst_dockmenu.qml`.
+
+- [ ] Tests first: right click and a finger held open it and do not start the app; what is in it for each state; Terminate is last and needs a second press; Escape, a click beside it and a choice close it; the arrow keys; it stays on the screen at 480 px; the dock in front stays while it is open; an app dropped on the dock is pinned and a folder is not.
+- [ ] Session test: pin the probe, close it, it is still in the dock and not on the home screen; terminate it: its process is gone.
+- [ ] See them fail; build it; see them pass; commit.
+
+### Task 8: Finish
 
 **Files:** READMEs of session, shell and desktop theme, `docs/STATUS.md`, `docs/decisions.md`, changelogs, `tests/device/session.sh`.
 

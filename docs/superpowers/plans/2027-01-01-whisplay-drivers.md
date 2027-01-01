@@ -13,5 +13,5 @@
 - [x] `tests/conversion/whisplay.sh`: both modules for every kernel of Raspberry
   Pi OS, in CI
 - [ ] CI passes (push: ask the owner)
-- [ ] `tests/device/whisplay.sh` passes on the Pi 4B with the HAT on, with the
+- [x] `tests/device/whisplay.sh` passes on the Pi 4B with the HAT on, with the
   owner; then STATUS

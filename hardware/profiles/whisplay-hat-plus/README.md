@@ -18,7 +18,8 @@ code needs, in `hat.conf`. It is not the earlier Whisplay HAT, which has a
 
 "The Pi 4B" is the test of 2026-12-16 on a Raspberry Pi 4 Model B Rev 1.5
 under Raspberry Pi OS (Trixie, kernel 6.18.65), with the vendor's driver
-1.1.0. On mFruit OS nothing has been tested yet. A Raspberry Pi 5 has not been
+1.1.0, and again on mFruit OS on 2027-01-01, with 1.1.3
+(`tests/device/whisplay.sh`). A Raspberry Pi 5 has not been
 tested at all: what is said about it is PiSugar's README.
 
 The button and the LED have no driver: a program uses their pins itself.

@@ -1,0 +1,14 @@
+{
+  "id": "org.example.App",
+  "name": "App",
+  "description": "",
+  "version": "1.0",
+  "category": "utilities",
+  "entrypoint": "main.py",
+  "icon": "icon.svg",
+  "permissions": [],
+  "minimum_os_version": "0.1",
+  "supported_editions": ["desktop"],
+  "supported_boards": ["raspberry-pi-4"],
+  "network_ports": []
+}

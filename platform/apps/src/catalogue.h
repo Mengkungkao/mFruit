@@ -23,6 +23,13 @@ const CatalogueApp *catalogue_find (GPtrArray *catalogue, const char *id);
 /* The app's picture, as a file in the person's cache; "" without one. */
 char *catalogue_icon (const CatalogueApp *app);
 
+/* Whether an address is one for the catalogue: https://, as build/catalogue/ has
+ * it. */
+gboolean catalogue_url_is_valid (const char *url);
+
+/* The SHA-256 of what is at an address; what it fetched is taken away. */
+char *catalogue_look_at (const char *url, GError **error);
+
 /* Fetches an app to a file of its own, and returns its path if it is the one
  * that the catalogue means. */
 char *catalogue_download (const CatalogueApp *app, GError **error);

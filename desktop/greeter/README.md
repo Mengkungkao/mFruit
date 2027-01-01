@@ -13,6 +13,7 @@ field, and Restart and Shut Down, in the MFruit design (dark). It is a
 | `greetd/`, `start-greetd` | `/etc/greetd/mfruitos.toml` (VT 1) and the drop-in that makes `greetd.service` run `start-greetd`, which starts greetd with it, and stop the text login on tty1 |
 | `pam/mfruitos-login`, `pam/mfruitos-greeter` | `/etc/pam.d/` files that `mfruitos.toml` names: PAM for the people who log in (with a password or automatically) and for the login screen itself, made from LightDM's, the login of Raspberry Pi OS's desktop. greetd's own files include `/etc/pam.d/login`, whose `pam_motd` would run the login message where nobody sees it, using up the one-time welcome after the first boot. The login screen's file lets only `_greetd` through |
 | `plymouth/`, `plymouth-quit` | A drop-in for `plymouth-quit.service` that runs `plymouth-quit`: when greetd is starting, greetd's VT is cleared and its cursor hidden under the splash, and the splash quits with `--retain-splash`, so its last picture stays until greetd starts the login screen |
+| `systemd/mfruitos-login-generator` | A systemd generator: the login screen does not wait for the network ([below](#not-waiting-for-the-network)) |
 | `systemd/mfruitos-boot-to-desktop.service`, `boot-to-desktop` | Make the graphical target the default once, after Raspberry Pi's first-boot setup |
 
 ## How a login goes
@@ -45,6 +46,29 @@ field, and Restart and Shut Down, in the MFruit design (dark). It is a
 
 The person who logged in last comes first next time
 (`/var/lib/greetd/.config/mfruitos-greeter.conf`).
+
+## Not waiting for the network
+
+`greetd.service` waits for `systemd-user-sessions.service`, which lets people
+log in, and that one waits for `network.target`: on a Raspberry Pi 4 about
+three seconds, until NetworkManager runs. The wait is for people and home
+folders that come over the network. systemd has waits for just those
+(`nss-user-lookup.target` and `remote-fs.target`), and they stay.
+
+A drop-in cannot take an `After=` back, so `mfruitos-login-generator` puts a
+copy of the installed unit without that name in
+`/run/systemd/generator.early/`, at each boot. It makes nothing when the unit
+is missing, reads differently, or somebody has one of their own in
+`/etc/systemd/system`; the boot then goes as systemd has it. To see whether it
+did: `systemctl cat systemd-user-sessions`. To turn it off:
+
+```sh
+sudo mkdir -p /etc/systemd/system-generators
+sudo ln -s /dev/null /etc/systemd/system-generators/mfruitos-login-generator
+```
+
+As the order holds both ways, sessions and the network now also end side by
+side when the computer shuts down.
 
 ## Logging in automatically
 

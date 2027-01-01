@@ -381,6 +381,8 @@ def test_package_builds_the_shell_with_cmake():
     for build in ("cmake", "gsettings-desktop-schemas", "libasound2-dev", "libglib2.0-dev", "libpulse-dev",
                   "libudev-dev", "qt6-base-dev", "qt6-base-private-dev", "qt6-declarative-dev", "qt6-wayland-dev",
                   "qt6-wayland-dev-tools", "qt6-wayland-private-dev",
+                  # Its plugin, for the test of when text is typed.
+                  "qt6-wayland <!nocheck>",
                   "qml6-module-org-kde-layershell", "qml6-module-qttest"):
         assert re.search(rf"^\s+{re.escape(build)},?$", control.split("\n\n", 1)[0], re.M), build
     rules = (PACKAGE / "debian" / "rules").read_text()

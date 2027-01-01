@@ -17,6 +17,17 @@ ESP32_USB = ("303a", "1001")
 BRIDGE = ("10c4", "ea60")
 
 
+def plug_in(folder, usb):
+    device = folder / "sys/devices/usb1/1-1"
+    tty = device / "1-1:1.0/tty/ttyACM0"
+    tty.mkdir(parents=True)
+    (device / "idVendor").write_text(usb[0] + "\n")
+    (device / "idProduct").write_text(usb[1] + "\n")
+    (tty / "device").symlink_to(device / "1-1:1.0")
+    (folder / "sys/class/tty/ttyACM0").symlink_to(tty)
+    (folder / "dev/ttyACM0").touch()
+
+
 @pytest.fixture
 def studio(tmp_path, monkeypatch):
     """studio(usb ID) has one board connected, or none."""
@@ -28,14 +39,7 @@ def studio(tmp_path, monkeypatch):
         dev.mkdir()
         (sysfs / "class/tty").mkdir(parents=True)
         if usb:
-            device = sysfs / "devices/usb1/1-1"
-            tty = device / "1-1:1.0/tty/ttyACM0"
-            tty.mkdir(parents=True)
-            (device / "idVendor").write_text(usb[0] + "\n")
-            (device / "idProduct").write_text(usb[1] + "\n")
-            (tty / "device").symlink_to(device / "1-1:1.0")
-            (sysfs / "class/tty/ttyACM0").symlink_to(tty)
-            (dev / "ttyACM0").touch()
+            plug_in(tmp_path, usb)
         it = Studio(data_dir=str(tmp_path / "data"), sysfs=str(sysfs), devroot=str(dev))
         it.devices.scan()
         assert len(it.devices.list()) == (1 if usb else 0)
@@ -71,6 +75,16 @@ def test_any_other_connection_keeps_the_uart(studio, usb):
     it = studio(usb)
     assert api(it, "GET", "boards/defaults")["usb_serial"] is False
     assert create(it).fqbn() == "esp32:esp32:esp32c3"
+
+
+def test_plugged_in_while_the_project_is_being_made(studio, tmp_path):
+    """The New Project window asks when it opens. The board that counts is the one
+    that is there when the project is created."""
+    it = studio()
+    assert api(it, "GET", "boards/defaults")["usb_serial"] is False
+    plug_in(tmp_path, ESP32_USB)
+    it.devices.scan()
+    assert create(it).usb_cdc_on_boot
 
 
 def test_what_was_chosen_comes_first(studio):

@@ -1,0 +1,14 @@
+{
+  "id": "org.mfruitos.HelloHardware",
+  "name": "Hello Hardware",
+  "description": "A sample app: an LED and a button on the Raspberry Pi's pins.",
+  "version": "1.0",
+  "category": "coding",
+  "entrypoint": "main.py",
+  "icon": "icon.svg",
+  "permissions": ["gpio"],
+  "minimum_os_version": "0.1",
+  "supported_editions": ["desktop"],
+  "supported_boards": ["raspberry-pi-4"],
+  "network_ports": []
+}

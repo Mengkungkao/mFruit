@@ -6,6 +6,7 @@ for it, are those of tests/test_apps.py.
 import hashlib
 import json
 import os
+import signal
 import subprocess
 import sys
 import tarfile
@@ -358,7 +359,113 @@ def test_the_template_starts_after_its_data_was_damaged(sdk, desk):
     assert drive(sdk, desk / "clock", ADD, "My Clock") == "1\n"
 
 
-@pytest.mark.parametrize("name", ["template"])
+# The sample with an LED and a button ---------------------------------------------
+
+HARDWARE = SDK / "hello-hardware"
+MOCK = {"GPIOZERO_PIN_FACTORY": "mock", "GPIOZERO_MOCK_PIN_CLASS": "mockpwmpin"}
+PINS = """
+from gpiozero import Device
+led, button = Device.pin_factory.pin(17), Device.pin_factory.pin(27)
+def item(name): return window.findChild(QObject, name)
+def see(name, what="text"): app.processEvents(); return item(name).property(what)
+"""
+
+
+def drive_hardware(computer, steps, **env):
+    pytest.importorskip("gpiozero")
+    return drive(computer, HARDWARE, PINS + steps, "Hello Hardware", "PICTURE_HARDWARE", **MOCK, **env).split("\n")[:-1]
+
+
+def test_the_led_is_switched_dimmed_and_blinked(computer):
+    assert drive_hardware(computer, """
+import time
+lamp = window.property("hardware")
+print(float(led.state))
+lamp.set_mode("on"); print(led.state)
+lamp.set_brightness(0.25); print(led.state)
+lamp.set_mode("blink"); levels = set()
+end = time.monotonic() + 1.5
+while time.monotonic() < end: levels.add(led.state); time.sleep(0.02)
+print(sorted(levels))
+lamp.set_mode("on"); print(led.state)
+lamp.set_mode("off"); print(led.state)
+""") == ["0.0", "1.0", "0.25", "[0.0, 1.0]", "0.25", "0.0"]
+
+
+def test_the_button_is_seen_in_the_window(computer):
+    assert drive_hardware(computer, """
+import time
+def value():
+    time.sleep(0.1); return see("button", "value")
+print(value())
+button.drive_low(); print(value())
+button.drive_high(); print(value())
+""") == ["Not pressed", "Pressed", "Not pressed"]
+
+
+def test_closing_the_window_lets_go_of_the_pins(computer):
+    assert drive_hardware(computer, """
+lamp = window.property("hardware")
+lamp.set_mode("on")
+app.aboutToQuit.emit()
+print(led.function, lamp.works("led"), lamp.works("button"))
+""") == ["input False False"]
+
+
+@pytest.mark.parametrize("pin, other, other_works", [(17, "button", True), (27, "led", True)])
+def test_a_pin_that_something_else_has(computer, pin, other, other_works):
+    """It says which, and the rest works."""
+    pytest.importorskip("gpiozero")
+    script = f"""
+import sys; sys.path.insert(0, {str(HARDWARE)!r})
+from gpiozero import LED
+other = LED({pin})
+import main
+hardware = main.Hardware()
+print(hardware.problem)
+print(hardware.works({other!r}))
+"""
+    data = computer.folder / "data"
+    data.mkdir()
+    pytest.importorskip("PySide6.QtQml")
+    result = subprocess.run([sys.executable, "-B", "-c", script], capture_output=True, text=True, timeout=60,
+                            env={**computer.env, **MOCK, "MFRUIT_APP_DATA": str(data)})
+    assert result.returncode == 0, result.stderr
+    problem, works = result.stdout.splitlines()
+    assert f"GPIO{pin}" in problem and works == str(other_works)
+
+
+def test_ctrl_c_and_being_asked_to_stop_let_go_of_the_pins(computer):
+    pytest.importorskip("gpiozero")
+    pytest.importorskip("PySide6.QtQml")
+    data = computer.folder / "data"
+    data.mkdir()
+    for number in (signal.SIGINT, signal.SIGTERM):
+        script = f"""
+import sys; sys.argv = [{str(HARDWARE / "main.py")!r}]; sys.path.insert(0, {str(HARDWARE)!r})
+import main, os, signal
+close = main.Hardware.close
+def closing(self):
+    close(self); print("let go", not self.works("led"))
+main.Hardware.close = closing
+from PySide6.QtCore import QTimer
+load = main.load
+def soon():
+    loaded = load(); QTimer.singleShot(200, lambda: os.kill(os.getpid(), {int(number)})); return loaded
+main.load = soon
+main.main()
+"""
+        result = subprocess.run([sys.executable, "-B", "-c", script], capture_output=True, text=True, timeout=30, env={
+            **computer.env, **MOCK, "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software",
+            "QML_IMPORT_PATH": str(REPO / "desktop/themes"), "MFRUIT_APP_ID": "a.b.c", "MFRUIT_APP_DATA": str(data)})
+        assert (result.stdout, result.stderr) == ("let go True\n", ""), result.returncode
+
+
+def test_the_sample_builds_and_says_that_it_uses_the_pins(computer, desk):
+    assert "gpio" in computer.do("build", HARDWARE)
+
+
+@pytest.mark.parametrize("name", ["template", "hello-hardware"])
 def test_the_manifests_fit_the_schema(name):
     jsonschema = pytest.importorskip("jsonschema")
     jsonschema.validate(json.loads((SDK / name / "manifest.json").read_text()), json.loads(SCHEMA.read_text()))

@@ -1,26 +1,31 @@
-mfruitos-store (0.12) trixie; urgency=medium
-
-  * Has both the window of 0.10 and the on-screen keyboard of 0.11.
-  * Just after the password, or when none is needed, an installation cannot
-    be cancelled for a moment. The button did not know, and a Cancel was
-    lost (0.9.1).
-
- -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 04:31:17 +1100
-
-mfruitos-store (0.11) trixie; urgency=medium
+mfruitos-store (0.14) trixie; urgency=medium
 
   * Opens without the keyboard in the search field, and leaving an app's page
     does not put it there: the on-screen keyboard does not come up by itself.
     Typing searches all the same.
   * The on-screen keyboard comes up for a text field only, not for the window.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 22:15:01 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 05:45:16 +1100
 
-mfruitos-store (0.10) trixie; urgency=medium
+mfruitos-store (0.13) trixie; urgency=medium
 
   * Opens as a window on a monitor, and in full screen on a built-in screen.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 18:55:56 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 05:39:33 +1100
+
+mfruitos-store (0.12) trixie; urgency=medium
+
+  * An app in mFruit OS's own format can go back to the version before, as
+    long as that is kept: Go Back to Version, on its page.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 04:30:00 +1100
+
+mfruitos-store (0.9.1) trixie; urgency=medium
+
+  * Just after the password, or when none is needed, an installation cannot
+    be cancelled for a moment. The button did not know, and a Cancel was lost.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 23:10:00 +1100
 
 mfruitos-store (0.9) trixie; urgency=medium
 

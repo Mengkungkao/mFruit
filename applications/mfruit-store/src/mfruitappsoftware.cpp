@@ -23,11 +23,12 @@ MFruitAppSoftware::MFruitAppSoftware(const QString &id, const QString &name, MFr
     });
 }
 
-void MFruitAppSoftware::act(Activity activity, const QStringList &arguments)
+void MFruitAppSoftware::act(Activity activity, const QString &failed, const QStringList &arguments)
 {
     if (busy())
         return;
     m_activity = activity;
+    m_failed = failed;
     m_problem.clear();
     m_cancelled = false;
     m_process = new QProcess(this);
@@ -41,6 +42,12 @@ void MFruitAppSoftware::act(Activity activity, const QStringList &arguments)
     qCDebug(lcStore).noquote() << "mfruit-app" << arguments.join(u' ');
     m_process->start(MFruitApps::program(), arguments);
     Q_EMIT changed();
+}
+
+void MFruitAppSoftware::goBack()
+{
+    if (!m_about.before.isEmpty())
+        act(Installing, u"go back to version %1"_s.arg(m_about.before), {u"rollback"_s, m_id});
 }
 
 void MFruitAppSoftware::cancel()
@@ -62,7 +69,7 @@ void MFruitAppSoftware::ended(bool good)
         QString why = said.constLast();
         if (why.startsWith("mfruit-app: "_L1))
             why.remove(0, 12);
-        m_problem = (m_activity == Removing ? u"%1 could not be removed"_s : u"%1 could not be installed"_s).arg(m_name)
+        m_problem = u"%1 could not %2"_s.arg(m_name, m_failed)
                     + (why.isEmpty() ? u"."_s : u": "_s + why + (why.endsWith(u'.') ? u""_s : u"."_s));
         qCWarning(lcStore).noquote() << m_problem;
     }

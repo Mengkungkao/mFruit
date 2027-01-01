@@ -177,6 +177,42 @@ private Q_SLOTS:
         QCOMPARE(app->newVersion(), QString());
     }
 
+    void goesBackToTheVersionBefore()
+    {
+        TestMFruitApps::setVersion(u"1.1"_s);
+        TestMFruitApps::setInstalled(maker, u"1.1"_s);
+        Store store;
+        QTRY_COMPARE(store.apps()->total(), 13);
+        Software *app = store.package(maker);
+        QCOMPARE(app->versionBefore(), QString());
+        TestMFruitApps::setBefore(u"1.0"_s);
+        app->look();
+        QTRY_COMPARE(app->versionBefore(), u"1.0"_s);
+        app->goBack();
+        QVERIFY(app->busy());
+        QTRY_VERIFY(!app->busy());
+        QCOMPARE(app->problem(), QString());
+        QCOMPARE(app->version(), u"1.0"_s);
+        QCOMPARE(app->versionBefore(), QString());
+        // The newer one is an update again.
+        QCOMPARE(app->newVersion(), u"1.1"_s);
+    }
+
+    void saysWhyItCannotGoBack()
+    {
+        TestMFruitApps::setVersion(u"1.1"_s);
+        TestMFruitApps::setInstalled(maker, u"1.1"_s);
+        TestMFruitApps::setBefore(u"1.0"_s);
+        TestMFruitApps::setBroken();
+        Store store;
+        QTRY_COMPARE(store.apps()->total(), 13);
+        Software *app = store.package(maker);
+        app->goBack();
+        QTRY_VERIFY(!app->busy());
+        QCOMPARE(app->problem(), u"Maker could not go back to version 1.0: Maker is open: close it first."_s);
+        QCOMPARE(app->version(), u"1.1"_s);
+    }
+
     void anAppOfSomeoneElsesIsSeenFirst()
     {
         // From a list, without the page that says what it uses.

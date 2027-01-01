@@ -645,6 +645,18 @@ QList<Screen> thatCount(const QList<Screen> &screens)
     return real.isEmpty() ? screens : real;
 }
 
+bool isBuiltIn(const Screen &screen)
+{
+    return !screen.isVirtual
+        && (screen.name.startsWith(u"DSI-"_s) || screen.name.startsWith(u"eDP-"_s) || screen.name.startsWith(u"LVDS-"_s));
+}
+
+bool isSilentPort(const Screen &screen)
+{
+    const auto silent = [](const QString &text) { return text.isEmpty() || text == u"Unknown"_s; };
+    return !screen.isVirtual && !isBuiltIn(screen) && silent(screen.make) && silent(screen.model);
+}
+
 QSize size(const Screen &screen)
 {
     QSize size(screen.mode.width, screen.mode.height);
@@ -884,9 +896,46 @@ QString mainText(const QList<Screen> &screens, const QString &name)
     return {};
 }
 
-QString withProfile(const QString &file, const QList<Screen> &screens, const QList<Screen> &before)
+namespace {
+// The built-in panel with any others, for kanshi, whose "*" is any screen: it
+// stays turned beside a monitor that has no profile yet. kanshi takes the
+// first profile that fits, so these come last.
+QString withAnyOthers(const Screen &panel)
 {
+    const QString own = u"\toutput "_s + quoted(identities({panel}).first()) + u" enable transform "_s
+        + transforms.value(panel.transform, transforms.first()) + u'\n';
+    const QString other = u"\toutput \"*\" enable\n"_s;
+    return u"profile {\n"_s + own + other + u"}\nprofile {\n"_s + own + other + other + u"}\n"_s;
+}
+
+// The profile with the panel turned this way, and the others still beside it.
+QString turned(const Piece &piece, const QString &name, int transform)
+{
+    for (Screen screen : piece.screens) {
+        if (screen.name != name || !screen.enabled || screen.transform == transform)
+            continue;
+        screen.transform = transform;
+        return profile(fromTheCorner(arrange(piece.screens, screen)));
+    }
+    return piece.text;
+}
+} // namespace
+
+QString withProfile(const QString &file, const QList<Screen> &all, const QList<Screen> &allBefore)
+{
+    const auto panel = std::find_if(all.cbegin(), all.cend(), [](const Screen &s) { return s.enabled && isBuiltIn(s); });
+    const auto thatSay = [&](QList<Screen> list) {
+        if (panel != all.cend())
+            list.removeIf(isSilentPort);
+        return list;
+    };
+    const QList<Screen> screens = thatSay(all);
+    const QList<Screen> before = thatSay(allBefore);
     const QList<Piece> old = pieces(file);
+    // Only while it shows its own picture: to show the same as another, the
+    // two are turned alike.
+    const bool own = panel != all.cend() && hasItsOwn(*panel, all);
+    const QString panelName = own ? identities({*panel}).first() : QString();
     const QStringList names = identities(screens);
     const QSet<QString> set(names.cbegin(), names.cend());
     // kanshi takes the first that matches.
@@ -918,10 +967,15 @@ QString withProfile(const QString &file, const QList<Screen> &screens, const QLi
         }
     }
     for (const Piece &piece : old) {
-        if (piece.screens.isEmpty() || !written.contains(namesOf(piece.screens)))
+        const QSet<QString> its = namesOf(piece.screens);
+        if (own && its == QSet<QString>{panelName, u"*"_s})
+            continue;
+        if (own && its.contains(panelName) && !written.contains(its) && together(piece.screens) != u"duplicate"_s)
+            text += turned(piece, panelName, panel->transform);
+        else if (piece.screens.isEmpty() || !written.contains(its))
             text += piece.text;
     }
-    return text;
+    return own ? text + withAnyOthers(*panel) : text;
 }
 
 } // namespace DisplayLogic

@@ -176,7 +176,14 @@ mfruit-settings --list             # what can be opened (no screen needed)
     ([mfruitos-session](../session/README.md)) puts it back at the next login;
     Settings asks systemd to reload it. A person's own
     `~/.config/kanshi/config` is left alone.
-  - The login screen stays at the screen's own resolution, and upright.
+  - How a built-in screen (on a DSI port) is turned goes for every set of
+    screens that it is in, and the file ends with profiles for it beside any
+    other. An HDMI port that says nothing makes no profile beside it: it may
+    be forced on with nothing plugged in.
+  - The login screen stays at each screen's own resolution, and a monitor is
+    upright there. A built-in screen is turned there, and in the boot splash,
+    as it was last set: `panelRotation` of
+    [mfruitos-system](../../platform/system/README.md).
 
 - **Accessibility**: Text Size, the keys for Zoom and whether it shows the
     whole screen, Increase Contrast, Reduce Motion, Pointer Size, and the

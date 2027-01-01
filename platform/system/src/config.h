@@ -27,6 +27,8 @@ typedef struct {
   char *zoneinfo;       /* /usr/share/zoneinfo */
   char *passwd;         /* /etc/passwd */
   char *autologin;      /* the drop-in of getty@tty1.service that logs someone in */
+  char *cmdline;        /* /boot/firmware/cmdline.txt */
+  char *drm;            /* /sys/class/drm, with the screens' plugs */
   char *wayvnc;         /* the VNC server: /usr/bin/wayvnc */
   char *apt_get;        /* apt-get */
   char *vcgencmd;       /* vcgencmd, which asks the firmware */

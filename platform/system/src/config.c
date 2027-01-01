@@ -47,6 +47,8 @@ system_config_new (const char * const *envp)
   config->zoneinfo = under (root, "/usr/share/zoneinfo");
   config->passwd = under (root, "/etc/passwd");
   config->autologin = under (root, "/etc/systemd/system/getty@tty1.service.d/autologin.conf");
+  config->cmdline = under (root, "/boot/firmware/cmdline.txt");
+  config->drm = under (root, "/sys/class/drm");
   config->wayvnc = under (root, "/usr/bin/wayvnc");
   const char *apt_get = g_environ_getenv ((char **) envp, "MFRUITOS_SYSTEM_APT_GET");
   config->apt_get = g_strdup (apt_get != NULL && *apt_get != '\0' ? apt_get : "apt-get");
@@ -77,6 +79,8 @@ system_config_free (SystemConfig *config)
   g_free (config->zoneinfo);
   g_free (config->passwd);
   g_free (config->autologin);
+  g_free (config->cmdline);
+  g_free (config->drm);
   g_free (config->wayvnc);
   g_free (config->apt_get);
   g_free (config->vcgencmd);

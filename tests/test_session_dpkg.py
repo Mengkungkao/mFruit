@@ -1165,6 +1165,8 @@ def test_the_pointer_holds_a_banner(session, shell, app):
     grim(runtime, display, OUT / "banner-held.png")
     pointer(session, "move", "-100000", "0")
     wait_in_log(log_path, start, "notifications: banners gone")
+    # The keyboard back, for the keys that follow: Shift does nothing.
+    press_after_pointer(session, "-k", "Shift_L")
 
 
 def test_notification_centre_keeps_them(session, shell, app):
@@ -1197,6 +1199,8 @@ def test_notification_centre_keeps_them(session, shell, app):
     time.sleep(1)
     click_at(session, width // 4, height // 2)
     wait_in_log(log_path, start, "notifications: centre closed")
+    # The keyboard back, for the keys that follow: Shift does nothing.
+    press_after_pointer(session, "-k", "Shift_L")
 
 
 @pytest.fixture(scope="module")

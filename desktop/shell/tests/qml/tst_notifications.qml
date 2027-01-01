@@ -409,6 +409,37 @@ Item {
             compare(Notifications.banners.rowCount(), 0);
         }
 
+        // The pointer was on a banner that was closed, and has left since: the
+        // next one is not held by it.
+        function test_8_a_closed_banner_lets_go_of_the_pointer() {
+            const first = send("Closed");
+            tryCompare(stack, "busy", true);
+            const card = inPlace(first);
+            mouseMove(card, 100, 30);
+            const button = findChild(card, "closeButton");
+            tryVerify(() => button.visible);
+            mouseClick(button, button.width / 2, button.height / 2);
+            tryCompare(stack, "busy", false);
+            mouseMove(list.parent, 890, 590);
+            const next = send("Next");
+            tryCompare(stack, "busy", true);
+            inPlace(next);
+            compare(stack.hovered, false);
+            Notifications.hideBanner(next);
+            tryCompare(stack, "busy", false);
+        }
+
+        // With nothing moving the pointer: it is gone with the window.
+        function test_8_a_hidden_stack_is_not_hovered() {
+            const first = send("Under the pointer");
+            tryCompare(stack, "busy", true);
+            mouseMove(inPlace(first), 100, 30);
+            tryCompare(stack, "hovered", true);
+            stack.covered = true;
+            tryCompare(stack, "busy", false);
+            compare(stack.hovered, false);
+        }
+
         function test_8_a_banners_action() {
             const id = send("Invite", ["accept", "Accept", "decline", "Decline"]);
             tryCompare(stack, "busy", true);

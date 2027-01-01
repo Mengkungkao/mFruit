@@ -82,9 +82,15 @@ touch=$(fact Touch Name)
 card=$(fact Sound Card)
 check "the EEPROM says it is the $(fact Hat Product)" \
 	"tr -d '\\0' </proc/device-tree/hat/product | grep -Fx '$(fact Hat Product)'"
+if ! pi 'test -e /proc/device-tree/hat/product'; then
+	say "The Pi sees no HAT, so the rest would test nothing. Shut it down, take the power off,"
+	say "press the HAT onto all 40 pins, start the Pi and run this again without the .deb files."
+	exit 1
+fi
 check "config.txt has no second overlay line" \
 	"! grep -n '^[[:space:]]*dtoverlay=whisplay-plus' /boot/firmware/config.txt"
-check "the modules for this kernel" "modinfo -F filename st7701p_pisugar snd-soc-whisplay-soundcard | tr '\\n' ' '"
+# sbin: it is not in the path of a command over SSH.
+check "the modules for this kernel" "/usr/sbin/modinfo -F filename st7701p_pisugar snd-soc-whisplay-soundcard"
 check "the screen is $size" "cat /sys/class/drm/card*-$output/modes | grep -Fx '$size'"
 check "the brightness can be set" "cat /sys/class/backlight/$backlight/max_brightness"
 check "the touch controller" "grep -F 'Name=\"$touch\"' /proc/bus/input/devices"

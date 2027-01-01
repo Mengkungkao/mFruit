@@ -47,6 +47,8 @@ def depends():
 
 
 def test_it_brings_the_desktop_its_services_and_apps():
+    """Not mfruitos-gpio: a pin that a HAT uses can be damaged by driving it
+    (docs/decisions.md, 2027-01-01)."""
     assert depends() == {
         # The desktop, at the versions that work with Settings.
         "mfruitos-greeter": ">= 0.6",
@@ -60,8 +62,6 @@ def test_it_brings_the_desktop_its_services_and_apps():
         # The notification for a board that is plugged in, and what the
         # hardware apps read.
         "mfruitos-hardware": ">= 0.1",
-        # GPIO & Sensors: the pins of the 40-pin header, and I2C sensors.
-        "mfruitos-gpio": ">= 0.1",
         # What mDeveloper needs, which is an app of mFruit Store: one in mFruit
         # OS's own format cannot bring packages. Never mfruitos-mdeveloper
         # itself: mfruit-app refuses an app that a package has too.

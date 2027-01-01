@@ -444,3 +444,14 @@ polkit policy file and in the service's code, and a test reads the
 annotations. The product code is searched for what opens a network socket.
 Every line of `build/security/exceptions.txt` must name something in the
 repository.
+
+## The Whisplay HAT Plus
+
+`test_whisplay.py` checks that PiSugar's files are unchanged, that the overlay,
+the firmware settings and the session's labwc configuration say what
+`hardware/profiles/whisplay-hat-plus/hat.conf` says, and the scripts that
+change the boot partition. The conversion test runs `conversion/whisplay.sh`
+last: it installs `mfruitos-whisplay-demo` with apt, checks that DKMS built
+both modules for every kernel of Raspberry Pi OS, and removes it. With the HAT,
+`device/whisplay.sh <user>@<address> [<.deb>...]` installs the packages,
+restarts the Pi, reads what the kernel found, and asks about PiSugar's demo.

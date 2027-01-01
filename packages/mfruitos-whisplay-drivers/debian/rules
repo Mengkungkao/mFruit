@@ -1,0 +1,42 @@
+#!/usr/bin/make -f
+
+include /usr/share/dpkg/default.mk
+
+UPSTREAM := $(shell cat upstream/VERSION)
+DRIVERS := debian/mfruitos-whisplay-drivers
+DEMO := debian/mfruitos-whisplay-demo
+
+%:
+	dh $@
+
+override_dh_auto_clean:
+	rm -rf build
+
+# The preprocessor puts the overlay together, as PiSugar's install.sh does.
+# dtc's warnings are about the nodes the overlay adds to, which it cannot see.
+override_dh_auto_build:
+	mkdir -p build
+	cd upstream/overlay && cpp -nostdinc -undef -x assembler-with-cpp whisplay-plus.dts >../../build/whisplay-plus.pre
+	dtc -q -@ -I dts -O dtb -o build/whisplay-plus.dtbo build/whisplay-plus.pre
+
+override_dh_auto_install:
+	install -D -m 0755 whisplay-overlay.sh $(DRIVERS)/usr/lib/mfruitos-whisplay-drivers/whisplay-overlay
+	install -D -m 0644 mfruitos-whisplay.txt $(DRIVERS)/usr/share/mfruitos-whisplay-drivers/mfruitos-whisplay.txt
+	install -D -m 0644 build/whisplay-plus.dtbo $(DRIVERS)/usr/share/mfruitos-whisplay-drivers/whisplay-plus.dtbo
+	set -e; for file in display/driver/Makefile display/driver/st7701p_pisugar.c \
+		sound/Makefile sound/es8389.c sound/es8389.h sound/whisplay-core.c \
+		sound/whisplay-gain-lut.h sound/whisplay.h; do \
+		install -D -m 0644 "upstream/$$file" "$(DRIVERS)/usr/src/whisplay-plus-$(UPSTREAM)/$$file"; \
+	done
+	mkdir -p $(DEMO)/usr/lib/mfruitos-whisplay-demo/sensors
+	cp -r upstream/demo $(DEMO)/usr/lib/mfruitos-whisplay-demo/
+	rm $(DEMO)/usr/lib/mfruitos-whisplay-demo/demo/*.desktop
+	cp upstream/sensors/whisplay_sensors.py $(DEMO)/usr/lib/mfruitos-whisplay-demo/sensors/
+	chmod 0755 $(DEMO)/usr/lib/mfruitos-whisplay-demo/demo/run-whisplay-hat-plus-demo.sh
+	install -D -m 0644 upstream/demo/whisplay-hat-plus-demo.desktop \
+		$(DEMO)/usr/share/applications/whisplay-hat-plus-demo.desktop
+	sed -i 's,^Exec=.*,Exec=/usr/lib/mfruitos-whisplay-demo/demo/run-whisplay-hat-plus-demo.sh,' \
+		$(DEMO)/usr/share/applications/whisplay-hat-plus-demo.desktop
+
+override_dh_dkms:
+	dh_dkms -pmfruitos-whisplay-drivers -V $(UPSTREAM)

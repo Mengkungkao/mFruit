@@ -231,12 +231,30 @@ def test_core_files():
     assert run("/usr/libexec/mfruitos-core", "--version").stdout.strip() == f"mfruitos-core {version}"
 
 
+def test_the_login_screen_does_not_wait_for_the_network(tmp_path):
+    """The generator, as systemd runs it, on the systemd of this Raspberry Pi
+    OS: its unit is one that the generator knows."""
+    unit = Path("/usr/lib/systemd/system/systemd-user-sessions.service").read_text()
+    assert re.search(r"^After=.*\bnetwork\.target\b", unit, re.M), unit
+    folders = [tmp_path / name for name in ("generator", "generator.early", "generator.late")]
+    for folder in folders:
+        folder.mkdir()
+    subprocess.run(["/usr/lib/systemd/system-generators/mfruitos-login-generator", *map(str, folders)],
+                   env={"PATH": "/usr/bin:/bin"}, check=True)
+    made = (folders[1] / "systemd-user-sessions.service").read_text()
+    assert not re.search(r"^After=.*(?<![\w-])network\.target(?![\w.])", made, re.M), made
+    kept = [line for line in made.splitlines() if not line.startswith("# mFruit OS:")]
+    before = [line for line in unit.splitlines()]
+    assert len(kept) == len(before) and sum(a != b for a, b in zip(kept, before)) == 1, made
+
+
 def test_greeter_files_and_greetd():
     files = files_of("mfruitos-greeter")
     for path in ("/usr/bin/mfruitos-greeter", "/usr/share/mfruitos-greeter/Main.qml",
                  "/usr/libexec/mfruitos-greeter/greeter-session", "/usr/libexec/mfruitos-greeter/boot-to-desktop",
                  "/usr/libexec/mfruitos-greeter/start-greetd",
                  "/usr/libexec/mfruitos-greeter/plymouth-quit",
+                 "/usr/lib/systemd/system-generators/mfruitos-login-generator",
                  "/etc/greetd/mfruitos.toml", "/usr/lib/systemd/system/greetd.service.d/mfruitos-greeter.conf",
                  "/usr/lib/systemd/system/plymouth-quit.service.d/mfruitos-greeter.conf",
                  "/usr/lib/systemd/system/mfruitos-boot-to-desktop.service",
@@ -4397,10 +4415,10 @@ def test_qt_apps_get_the_accent_through_gtk(session):
 
 # The login screen in cage -----------------------------------------------------
 
-@pytest.fixture(scope="module")
-def login_screen(person):
+@contextlib.contextmanager
+def login_screen_on(screens, log_name):
     """greeter-session as greetd runs it: as _greetd, against a stand-in
-    greetd's socket, on a headless screen."""
+    greetd's socket, on that many headless screens."""
     greeter = pwd.getpwnam("_greetd")
     runtime = Path(f"/run/user/{greeter.pw_uid}")
     runtime.mkdir(parents=True, exist_ok=True)
@@ -4415,10 +4433,11 @@ def login_screen(person):
     no_keyboards = sockets / "keyboards"
     no_keyboards.mkdir(mode=0o755)
     OUT.mkdir(parents=True, exist_ok=True)
-    log_path = OUT / "greeter.log"
+    log_path = OUT / log_name
     log = open(log_path, "w")
     process = as_user(greeter, runtime, ["/usr/libexec/mfruitos-greeter/greeter-session"],
-                      {"GREETD_SOCK": str(sockets / "greetd.sock"), "MFRUIT_KEYBOARDS": str(no_keyboards), **HEADLESS},
+                      {"GREETD_SOCK": str(sockets / "greetd.sock"), "MFRUIT_KEYBOARDS": str(no_keyboards), **HEADLESS,
+                       "WLR_HEADLESS_OUTPUTS": str(screens)},
                       log)
     try:
         display = wait_for_socket(runtime, process, log_path)
@@ -4431,6 +4450,57 @@ def login_screen(person):
         log.close()
         fake.close()
         shutil.rmtree(sockets)
+
+
+def test_login_screen_is_in_the_middle_of_the_first_of_two_screens(person):
+    """cage stretches the login screen's window over both, so the middle of the
+    window is where they meet."""
+    def orange(name):
+        """The columns with the submit button's or the picture's orange."""
+        picture = OUT / f"login-two-{name}.png"
+        run("env", f"XDG_RUNTIME_DIR={runtime}", f"WAYLAND_DISPLAY={display}", "grim", "-o", name, str(picture))
+        width, _, rows = read_png(picture)
+        return width, [x for row in rows[::2] for x, px in enumerate(row) if close_to(px, DARK_ACCENT, 12)], rows
+
+    def randr(*arguments):
+        return run("env", f"XDG_RUNTIME_DIR={runtime}", f"WAYLAND_DISPLAY={display}", "wlr-randr", *arguments).stdout
+
+    def in_the_middle(name):
+        width, columns, _ = orange(name)
+        # The password field is 300 wide and in the middle, with its button at the
+        # right end and the person's picture above it.
+        return bool(columns) and width / 2 - 160 < min(columns) < width / 2 < max(columns) < width / 2 + 160
+
+    with login_screen_on(2, "greeter-two.log") as (runtime, display, process, fake, log_path):
+        places = dict(re.findall(r"^(HEADLESS-\d).*?Position: (\d+),0$", randr(), re.M | re.S))
+        assert sorted(places.values(), key=int)[0] == "0" and len(places) == 2, places
+        first, other = sorted(places, key=lambda name: int(places[name]))
+        assert in_the_middle(first), log_path.read_text(errors="replace")[-2000:]
+        _, columns, rows = orange(other)
+        assert columns == [] and max(max(px) for row in rows[::8] for px in row[::8]) < 8, "the other is not black"
+        # The first is unplugged: the login screen goes to the other.
+        randr("--output", first, "--off")
+        assert wait_for(lambda: in_the_middle(other), 10), log_path.read_text(errors="replace")[-2000:]
+
+    # A port forced on with nothing plugged in says nothing of itself, as a
+    # headless screen: with the first one taken for such a port, the login
+    # screen is on the other.
+    main = Path("/usr/share/mfruitos-greeter/Main.qml")
+    original = main.read_text()
+    assert original.count('startsWith("HDMI-")') == 1
+    try:
+        main.write_text(original.replace('startsWith("HDMI-")', f'startsWith("{first}")'))
+        with login_screen_on(2, "greeter-empty-port.log") as (runtime, display, process, fake, log_path):
+            assert in_the_middle(other), log_path.read_text(errors="replace")[-2000:]
+            assert orange(first)[1] == []
+    finally:
+        main.write_text(original)
+
+
+@pytest.fixture(scope="module")
+def login_screen(person):
+    with login_screen_on(1, "greeter.log") as screen:
+        yield screen
 
 
 def test_login_screen_shows_in_cage(login_screen):

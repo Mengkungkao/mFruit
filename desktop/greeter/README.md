@@ -13,6 +13,7 @@ field, and Restart and Shut Down, in the MFruit design (dark). It is a
 | `greetd/`, `start-greetd` | `/etc/greetd/mfruitos.toml` (VT 1) and the drop-in that makes `greetd.service` run `start-greetd`, which starts greetd with it, and stop the text login on tty1 |
 | `pam/mfruitos-login`, `pam/mfruitos-greeter` | `/etc/pam.d/` files that `mfruitos.toml` names: PAM for the people who log in (with a password or automatically) and for the login screen itself, made from LightDM's, the login of Raspberry Pi OS's desktop. greetd's own files include `/etc/pam.d/login`, whose `pam_motd` would run the login message where nobody sees it, using up the one-time welcome after the first boot. The login screen's file lets only `_greetd` through |
 | `plymouth/`, `plymouth-quit` | A drop-in for `plymouth-quit.service` that runs `plymouth-quit`: when greetd is starting, greetd's VT is cleared and its cursor hidden under the splash, and the splash quits with `--retain-splash`, so its last picture stays until greetd starts the login screen |
+| `systemd/mfruitos-login-generator` | A systemd generator: the login screen does not wait for the network ([below](#not-waiting-for-the-network)) |
 | `systemd/mfruitos-boot-to-desktop.service`, `boot-to-desktop` | Make the graphical target the default once, after Raspberry Pi's first-boot setup |
 
 ## How a login goes
@@ -46,6 +47,29 @@ field, and Restart and Shut Down, in the MFruit design (dark). It is a
 The person who logged in last comes first next time
 (`/var/lib/greetd/.config/mfruitos-greeter.conf`).
 
+## Not waiting for the network
+
+`greetd.service` waits for `systemd-user-sessions.service`, which lets people
+log in, and that one waits for `network.target`: on a Raspberry Pi 4 about
+three seconds, until NetworkManager runs. The wait is for people and home
+folders that come over the network. systemd has waits for just those
+(`nss-user-lookup.target` and `remote-fs.target`), and they stay.
+
+A drop-in cannot take an `After=` back, so `mfruitos-login-generator` puts a
+copy of the installed unit without that name in
+`/run/systemd/generator.early/`, at each boot. It makes nothing when the unit
+is missing, reads differently, or somebody has one of their own in
+`/etc/systemd/system`; the boot then goes as systemd has it. To see whether it
+did: `systemctl cat systemd-user-sessions`. To turn it off:
+
+```sh
+sudo mkdir -p /etc/systemd/system-generators
+sudo ln -s /dev/null /etc/systemd/system-generators/mfruitos-login-generator
+```
+
+As the order holds both ways, sessions and the network now also end side by
+side when the computer shuts down.
+
 ## Logging in automatically
 
 Settings (the Raspberry Pi page) and `raspi-config` keep who is logged in
@@ -58,6 +82,19 @@ configuration in `/run/mfruitos-greeter/` that is `mfruitos.toml` with an
 and logging out shows the login screen. In every other case, and if anything
 goes wrong on the way, greetd reads `mfruitos.toml` and the login screen
 shows. An `[initial_session]` of your own in `mfruitos.toml` is left alone.
+
+## Several screens
+
+cage stretches the one window it shows over all screens, side by side. The
+login screen takes the place of the first one in it, the one that was there
+first, and the others stay black. A screen that is connected but has no
+picture size, such as a monitor that is still waking up, does not count. Nor
+does an HDMI port that has not said what is plugged into it, as long as there
+is another screen: `cmdline.txt` can force a port on (`video=HDMI-A-1:...D`),
+and it then counts as connected with no cable in it. When the first is
+unplugged, the login screen moves to the next. Which screen is
+the main one in the desktop is each person's own choice, which the login
+screen cannot know before they log in.
 
 ## The on-screen keyboard
 

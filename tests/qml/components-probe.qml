@@ -231,13 +231,35 @@ Window {
                 return 50;
             },
             () => {
-                record("banner", { shown: banner.shown, cardY: banner.card.y });
+                record("banner", { shown: banner.shown, cardX: banner.card.x });
                 return 400;
             },
             () => {
                 results.banner.shownAfterTimeout = banner.shown;
                 results.banner.keptAfterTimeout = keptBanner.shown;
                 keptBanner.dismiss();
+                const last = probe.find(actionsBanner, "action1");
+                results.banner.buttonsBottom = last.mapToItem(actionsBanner.card, 0, last.height).y;
+                results.banner.buttonsCardHeight = actionsBanner.card.height;
+                return 400;
+            },
+            // And without Reduce Motion: it slides.
+            () => {
+                Theme.reduceMotion = false;
+                return 1000;
+            },
+            () => {
+                results.banner.slideFrom = keptBanner.card.x;
+                bannerWatch.watching = true;
+                keptBanner.show();
+                return 1500;
+            },
+            () => {
+                bannerWatch.watching = false;
+                results.banner.slideBetween = bannerWatch.between;
+                results.banner.slideLeast = bannerWatch.least;
+                results.banner.slideEnd = keptBanner.card.x;
+                Theme.reduceMotion = true;
                 return 0;
             },
             // ControlCentreTile: the level and the switch.
@@ -510,6 +532,32 @@ Window {
         shown: false
         title: "Kept"
         onDismissed: probe.count("keptBannerDismissed")
+    }
+
+    QtObject {
+        id: bannerWatch
+
+        property bool watching: false
+        property int between: 0
+        property real least: 0
+        readonly property real x: keptBanner.card.x
+
+        onXChanged: {
+            if (!watching)
+                return;
+            least = Math.min(least, x);
+            if (x > 0.5 && x < keptBanner.slideDistance - 0.5)
+                between++;
+        }
+    }
+
+    NotificationBanner {
+        id: actionsBanner
+
+        y: 760
+        width: 300
+        title: "Invite"
+        actions: [{ key: "yes", label: "Accept" }, { key: "no", label: "Decline" }]
     }
 
     ControlCentreTile {

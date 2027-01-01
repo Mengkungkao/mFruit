@@ -5,7 +5,7 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.30 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.31 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -142,7 +142,7 @@ set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml HomeLabel.qm
     DockSlot.qml Entrance.qml HomeScreen.qml
     HomeCell.qml FolderIcon.qml FolderView.qml HomeFolder.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
     SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml SoundTile.qml SoundList.qml
-    MicrophoneGlyph.qml Banners.qml BannerCard.qml
+    MicrophoneGlyph.qml Banners.qml BannerCard.qml BannerStack.qml
     NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml ScreensTile.qml
     ScreensQuestion.qml MirrorRoom.qml RestCover.qml RestBlack.qml sizes.js
     # Shared with Settings; here a link to it, for the tests.
@@ -202,7 +202,7 @@ if(MFRUITOS_QML_IMPORT_PATH)
                  FolderIcon.qml FolderView.qml HomeFolder.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
                  SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml SoundTile.qml
                  SoundList.qml MicrophoneGlyph.qml Banners.qml
-                 BannerCard.qml NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml
+                 BannerCard.qml BannerStack.qml NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml
                  ScreensTile.qml ScreensQuestion.qml MirrorRoom.qml RestCover.qml RestBlack.qml
                  ScreensPicture.qml)
         add_test(NAME "qmllint-${file}"

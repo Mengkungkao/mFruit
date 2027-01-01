@@ -126,7 +126,7 @@ Three translucent materials, `thin`, `regular` and `thick`, each with a tint,
 a fallback and a hairline border:
 
 - **Over the wallpaper**, the tint lies over the wallpaper blurred: the status
-  bar and the dock use `thin`, Control Centre and banners `regular`, sheets and
+  bar and the dock use `thin`, Control Centre `regular`, banners, sheets and
   alerts `thick`.
 - **Over anything else**, the surface uses its fallback, almost opaque.
 
@@ -158,7 +158,7 @@ how quickly it settles (`dampingRatio`, 1 is no overshoot):
 |---|---|---|---|---|
 | `smooth` | 0.45 s | 1 | 0 | Anything that moves |
 | `snappy` | 0.3 s | 0.85 | 0.6 % | Switches, sliders, buttons |
-| `bouncy` | 0.45 s | 0.65 | 6.8 % | Icons landing, a banner arriving |
+| `bouncy` | 0.45 s | 0.65 | 6.8 % | Icons landing |
 | `gentle` | 0.6 s | 1 | 0 | Sheets, Control Centre |
 
 `Spring { preset: Theme.motion.snappy }` is a `SpringAnimation`. Qt's
@@ -197,7 +197,7 @@ draws the rest.
 | `Sheet` | A card that slides up over a dimmed background; Cancel and Done | `title`, `cancelText`, `doneText`, `doneEnabled`, `detent`, `opened`; `open()`, `close()`; `accepted`, `rejected` |
 | `Alert`, `AlertPanel` | A question in the middle of a dimmed window, and its box alone | `title`, `message`, `buttons` (roles `cancel`, `default`, `destructive`), `current` (the button the keyboard is on); `open()`; `clicked(index)` |
 | `SearchField` | A text field with a magnifier and a clear button (a `TextField`) | `text`, `placeholderText`; `accepted` |
-| `NotificationBanner` | A notification that slides down from the top | `appName`, `time`, `title`, `body`, `glyph`, `iconSource`, `timeout`, `backdrop`; `show()`, `dismiss()`; `clicked`, `dismissed` |
+| `NotificationBanner` | A notification as a card that slides in from the right edge | `appName`, `time`, `title`, `body`, `note`, `glyph`, `iconSource`, `actions` (`{key, label}`, buttons in the card), `closable` (a close button under the pointer), `raised` (its shadow), `timeout` (waits while the pointer is over it), `slideDistance`, `backdrop`, `hovered`, `away`; `show()`, `dismiss()`; `clicked`, `dismissed`, `actionChosen(key)` |
 | `ControlCentreTile` | A tile of Control Centre: a button, a wide button, or a level | `kind` (`ControlCentreTile.Button`, `Wide`, `Slider`), `glyph`, `title`, `subtitle`, `checked`, `value`, `backdrop`, `dragging`; `toggled`, `moved`, `glyphTapped` (a tap on a level's glyph, or Space) |
 | `ActivityIndicator` | Something under way: a ring of bars that turns | `running`, `size`, `color` |
 
@@ -212,7 +212,7 @@ How they move, and what Reduce Motion changes:
 | `Toggle`, `SegmentedControl`, `AppIcon` (pressed) | `snappy` | Jumps |
 | `Sheet` | `gentle` | Fades in and out instead of sliding |
 | `Alert` | `snappy`, from a little larger | Fades only |
-| `NotificationBanner` | `bouncy` | Fades in and out instead of sliding |
+| `NotificationBanner` | `smooth` | Fades in and out instead of sliding |
 | `ActivityIndicator` | Turns once a second, in eight steps | Turns all the same: it is small |
 
 The squircle's corner starts 1.5287 times its radius from each corner, where a

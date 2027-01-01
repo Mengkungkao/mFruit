@@ -1,3 +1,13 @@
+mfruitos-theme (0.16) trixie; urgency=medium
+
+  * NotificationBanner slides in from the right edge without a bounce, and out
+    the same way: a swipe to the right puts it away, and the pointer over it
+    keeps it. The app's name is small above a bold title, the actions are
+    buttons inside the card, a close button shows under the pointer, the
+    corners are rounder and the shadow is soft.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 14:28:06 +1100
+
 mfruitos-theme (0.15) trixie; urgency=medium
 
   * Theme.highContrast: colours with stronger text (7:1) and edges (3:1),

@@ -1111,25 +1111,46 @@ def test_notify_send_shows_a_banner(session, shell, app):
     shown = (time.monotonic() - began) * 1000
     assert "notifications: banners shown" in log, log
     assert f'notifications: banner for #{number} "Hello from a terminal"' in log, log
-    # Its own surface, on the overlay layer over the app, at the top under
-    # the status bar (anchored to the top only, keeping clear of the status
-    # bar's zone), never taking the keyboard.
+    # Its own surface, on the overlay layer over the app, at the top right
+    # under the status bar (anchored to the top and the right, keeping clear
+    # of the status bar's zone), never taking the keyboard.
     assert LAYER_SURFACE.findall(log) == [("3", "mfruit-shell-banners")], log[-4000:]
-    assert layer_requests(log, "set_anchor") == {"mfruit-shell-banners": 1}
+    assert layer_requests(log, "set_anchor") == {"mfruit-shell-banners": 1 | 8}
     assert layer_requests(log, "set_exclusive_zone") == {"mfruit-shell-banners": 0}
     assert layer_requests(log, "set_keyboard_interactivity") == {"mfruit-shell-banners": 0}
     time.sleep(1)
     width, height, rows = grim(runtime, display, OUT / "banner.png")
     bar = zones(log_path)["mfruit-shell-status-bar"]
     # The bell, grey for want of an app icon, in the banner over the app,
-    # under the status bar in the middle; the app beside it.
-    assert count(rows, GRAY, 30, width // 2 - 220, width // 2 + 220, bar, bar + 120) > 300
-    assert close_to(rows[bar + 60][10], WINDOW_PROBE_COLOUR, 8), rows[bar + 60][10]
+    # under the status bar at the right; the app beside it.
+    assert count(rows, GRAY, 30, width - 380, width - 300, bar, bar + 120) > 300
+    for x in (10, width // 2, width - 400):
+        assert close_to(rows[bar + 60][x], WINDOW_PROBE_COLOUR, 8), (x, rows[bar + 60][x])
     # Five seconds, then it goes; the notification stays for Notification
     # Centre.
     log = wait_in_log(log_path, start, "notifications: banners gone", 10)
     assert f"notifications: #{number} banner gone" in log and f"#{number} closed" not in log, log
     (OUT / "banner-times.json").write_text(json.dumps({"notify_to_banner_ms": round(shown, 1)}) + "\n")
+
+
+def test_the_pointer_holds_a_banner(session, shell, app):
+    """A banner stays while the pointer is over it, although its time is up,
+    and goes once the pointer leaves."""
+    entry, runtime, display = session
+    _, log_path = shell
+    width, _, _ = grim(runtime, display, OUT / "before-held.png")
+    bar = zones(log_path)["mfruit-shell-status-bar"]
+    start = len(log_path.read_text(errors="replace"))
+    number = notify(session, "--expire-time=1500", "--transient", "Held", "By the pointer")
+    wait_in_log(log_path, start, "notifications: banners shown")
+    pointer(session, "move", "-100000", "-100000")
+    pointer(session, "move", str(width - 150), str(bar + 40))
+    log = wait_in_log(log_path, start, f"notifications: #{number} closed")
+    time.sleep(2)
+    assert "notifications: banners gone" not in since(log_path, start), log[-3000:]
+    grim(runtime, display, OUT / "banner-held.png")
+    pointer(session, "move", "-100000", "0")
+    wait_in_log(log_path, start, "notifications: banners gone")
 
 
 def test_notification_centre_keeps_them(session, shell, app):
@@ -1145,9 +1166,22 @@ def test_notification_centre_keeps_them(session, shell, app):
     assert layer_requests(log, "set_keyboard_interactivity") == {"mfruit-shell-notification-centre": 1}
     time.sleep(0.5)
     width, height, rows = grim(runtime, display, OUT / "notification-centre.png")
-    # The notification's bell in the list on the left.
-    assert count(rows, GRAY, 30, 0, width // 2, 0, height // 2) > 300
+    # The notification's bell in the panel at the right; the app beside it,
+    # not dimmed.
+    assert count(rows, GRAY, 30, width - 390, width, 0, height // 2) > 300
+    for x in (10, width // 2):
+        assert close_to(rows[height // 2][x], WINDOW_PROBE_COLOUR, 8), (x, rows[height // 2][x])
     press(session, "-k", "Escape")
+    wait_in_log(log_path, start, "notifications: centre closed")
+    # It slides out, and a click beside it closes it too.
+    time.sleep(1.5)
+    _, _, rows = grim(runtime, display, OUT / "notification-centre-closed.png")
+    assert close_to(rows[height // 2][width - 100], WINDOW_PROBE_COLOUR, 8), rows[height // 2][width - 100]
+    start = len(log_path.read_text(errors="replace"))
+    call_shell(session, "ToggleNotifications")
+    wait_in_log(log_path, start, "notifications: centre shown in")
+    time.sleep(1)
+    click_at(session, width // 4, height // 2)
     wait_in_log(log_path, start, "notifications: centre closed")
 
 
@@ -1490,7 +1524,7 @@ def test_do_not_disturb_holds_banners_back(session, shell, app):
     time.sleep(1)
     width, height, rows = grim(runtime, display, OUT / "do-not-disturb.png")
     bar = zones(log_path)["mfruit-shell-status-bar"]
-    assert count(rows, RED, 30, width // 2 - 220, width // 2 + 220, bar, bar + 120) > 300
+    assert count(rows, RED, 30, width - 380, width - 300, bar, bar + 120) > 300
     done = as_person(entry, runtime, display, "busctl", "--user", "call", "org.freedesktop.Notifications",
                      "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "CloseNotification", "u",
                      str(urgent))

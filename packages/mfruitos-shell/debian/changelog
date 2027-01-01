@@ -1,3 +1,15 @@
+mfruitos-shell (0.31) trixie; urgency=medium
+
+  * Notifications are at the right: banners slide in at the top right, stay
+    while the pointer is over them, and go with a swipe to the right or their
+    close button; the others slide up. Clicks beside them reach the apps.
+  * Notification Centre is a panel at the right edge that slides in and out
+    and does not dim the screen. Notifications are grouped by app: a stack
+    opens with a click and closes with Show Less. Clear one, a group or all.
+  * No banner shows while Notification Centre is open.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 14:28:06 +1100
+
 mfruitos-shell (0.30) trixie; urgency=medium
 
   * Control Centre has Lock beside Rest, when mfruitos-lock is installed.

@@ -40,8 +40,8 @@ and the main screen gets, over everything:
   a backlight), the volume, how several screens work together, and Log Out,
   Restart and Shut Down;
 - **notifications**: the shell is the session's notification server, and
-  shows them as banners under the status bar and in **Notification
-  Centre**, from the status bar's date and time or Super+N;
+  shows them as banners at the top right, under the status bar, and in
+  **Notification Centre**, a panel at the right edge, from the status bar's date and time or Super+N;
 - **the password prompt**, when an app asks for something that needs an
   administrator's password.
 
@@ -63,8 +63,8 @@ and the main screen gets, over everything:
 | `Switcher.qml`, `SwitcherPanel.qml` | The app switcher's window, and its cards |
 | `ControlCentre.qml`, `ControlCentrePanel.qml`, `ControlTile.qml` | Control Centre's window, its tiles and controls, and a tile for a value kept elsewhere (NetworkManager, BlueZ, GSettings) |
 | `SoundTile.qml`, `SoundList.qml`, `MicrophoneGlyph.qml` | Control Centre's tile for the output or the microphone, the list to choose from, also in the status bar's Sound menu, and a microphone |
-| `Banners.qml`, `BannerCard.qml` | The banners' window, and a notification as a card with its actions (in Notification Centre too) |
-| `NotificationCentre.qml`, `NotificationList.qml` | Notification Centre's window, and its list |
+| `Banners.qml`, `BannerStack.qml`, `BannerCard.qml` | The banners' window; the banners in it, which slide in and out and wait for the pointer; and a notification as a card (in Notification Centre too) |
+| `NotificationCentre.qml`, `NotificationList.qml` | Notification Centre's window, which slides in from the right edge, and its list, grouped by app |
 | `PasswordPrompt.qml`, `PasswordPanel.qml` | The password prompt's window, and the box on it |
 | `ShellBackdrop.qml` | The wallpaper, blurred once, for the materials of the bar, the dock and the panels |
 | `src/` | The `MFruit.Shell` QML module, in C++ (below); `inputregion.*` (`InputRegion`) sets where a window takes the pointer |
@@ -100,8 +100,8 @@ normal windows would end up under apps and in Alt+Tab.
 | `mfruit-shell-search` | overlay | every edge | none (-1); only while search is open |
 | `mfruit-shell-switcher` | overlay | every edge | none (-1); only while the switcher is open |
 | `mfruit-shell-control-centre` | overlay | every edge | none (-1); only while Control Centre is open |
-| `mfruit-shell-notification-centre` | overlay | every edge | none (-1); only while Notification Centre is open |
-| `mfruit-shell-banners` | overlay | top (centred) | 0: under the status bar; only while there are banners |
+| `mfruit-shell-notification-centre` | overlay | every edge | none (-1); only while Notification Centre is open, or slides out |
+| `mfruit-shell-banners` | overlay | top, right | 0: under the status bar; only while there are banners |
 | `mfruit-shell-screens` | overlay | every edge | none (-1); only while it asks whether to keep an arrangement of the screens |
 | `mfruit-shell-rest` | overlay | all | none; only as a screen fades to rest and while it is off |
 | `mfruit-shell-mirror` | bottom | top, left, right | the status bar's height; only on a screen that shows the same as the main one |
@@ -134,7 +134,8 @@ back only a strip two pixels tall along the edge under it: the rest is
 outside its input region (`InputRegion`), and taps there reach the apps
 under it. In front the shelf uses the thick material, which shows little of
 the wallpaper's blur (it is not what is under it), and casts a small
-shadow. The banners' window is only as wide as what it shows. A fullscreen
+shadow. The banners' window is as wide as a banner and its shadow, and only
+the banners take the pointer. A fullscreen
 app covers the bar and the dock, as it should.
 
 The bar, the dock and the panels show the wallpaper, blurred, under their
@@ -451,16 +452,26 @@ app's notifications reach it:
 notify-send "Hello" "From a terminal"
 ```
 
-Each one shows as a banner under the status bar, newest on top, at most
-three: for the time the app asks for (at most a minute), 5 seconds if it
-leaves that to the server, or until it is dismissed if it asks for no time
-or is critical. A tap does its default action or puts the banner away; a
-swipe up puts it away; its action buttons do theirs. With Do Not Disturb on,
-only critical notifications show a banner.
+Each one shows as a banner at the top right, under the status bar, newest on
+top, at most three: for the time the app asks for (at most a minute), 5
+seconds if it leaves that to the server, or until it is dismissed if it asks
+for no time or is critical. It slides in from beyond the right edge and out
+the same way, and the others slide up. While the pointer is over the banners
+they stay, and nothing moves under it. A tap does a banner's default action
+or puts it away; a swipe to the right, or the close button that shows under
+the pointer, puts it away; its action buttons do theirs. Clicks beside the
+banners reach the apps. With Do Not Disturb on, only critical notifications
+show a banner.
 
 Notification Centre, from the status bar's date and time or Super+N
-(`ToggleNotifications`), lists the last 100, newest first, until they are
-cleared one by one or all at once. A dot by the clock says some have not
+(`ToggleNotifications`), is a panel that slides in at the right edge, under
+the status bar; the rest of the screen stays as it is. It lists the last 100,
+newest first and grouped by app, until they are cleared: one by one, an app's
+at once, or all. An app with two or more shows a stack; a click opens it, and
+Show Less closes it. The close button on a stack, or a swipe to the right,
+clears the group. A click beside the panel, Escape, Super+N or the date and
+time closes it. While it is open no banner shows; a critical one comes after.
+A dot by the clock says some have not
 been seen; a crossed-out bell, that Do Not Disturb is on. The server says it takes
 actions, bodies (plain text), pictures and persistence:
 `image-data`, `image-path`, `app_icon` and `desktop-entry` give the picture,

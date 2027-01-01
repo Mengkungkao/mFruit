@@ -529,7 +529,7 @@ since=$(on_pi date +%s)
 # The done-when: notify-send from a terminal (here over SSH) shows a banner.
 if on_pi command -v notify-send >/dev/null; then
 	on_pi "notify-send 'Hello from mFruit OS' 'Sent with notify-send from a terminal'" >>"$log" 2>&1 || true
-	if ask "Did a banner saying \"Hello from mFruit OS\" come down under the status bar, and go after a few seconds?"; then
+	if ask "Did a banner saying \"Hello from mFruit OS\" slide in from the right edge, at the top right under the status bar, and slide out again after a few seconds?"; then
 		pass "notify-send from a terminal shows a banner"
 	else
 		fail "notify-send did not show a banner"
@@ -537,10 +537,24 @@ if on_pi command -v notify-send >/dev/null; then
 else
 	fail "notify-send is not on the Pi: sudo apt install libnotify-bin, then run this again"
 fi
-if ask "Click the date and time at the top right (or press Super+N). Does Notification Centre list that notification? Press Escape."; then
-	pass "Notification Centre keeps the notification"
+if on_pi command -v notify-send >/dev/null; then
+	on_pi "notify-send 'One' 'Put the pointer on me'; notify-send 'Two' 'Put the pointer on me'; notify-send 'Three' 'Put the pointer on me'" >>"$log" 2>&1 || true
+	if ask "Three banners came. Put the pointer on one before they go: do they stay, with a small close button at the top left corner of that one? Move it away: do they slide out to the right? (Answer n if they went before you got there, and run this again.)"; then
+		pass "banners stay under the pointer, then slide out"
+	else
+		fail "banners did not stay under the pointer, or did not slide out"
+	fi
+	on_pi "notify-send -t 30000 'Swipe me' 'To the right'" >>"$log" 2>&1 || true
+	if ask "A banner says \"Swipe me\". Click on an app or the wallpaper just left of it: does the click go there? Drag the banner to the right with the mouse or a finger: does it go?"; then
+		pass "a swipe puts a banner away, and clicks beside it reach what is there"
+	else
+		fail "a swipe or a click beside the banner went wrong"
+	fi
+fi
+if ask "Click the date and time at the top right (or press Super+N). Does Notification Centre slide in at the right edge, without dimming the screen, with those notifications as one stack? Click the stack: does it open, and does Show Less close it? Press Escape: does the panel slide out?"; then
+	pass "Notification Centre keeps the notifications, as a stack"
 else
-	fail "Notification Centre does not show the notification"
+	fail "Notification Centre does not show the notifications as it should"
 fi
 if ask "Hold Alt and press Tab. Do cards of the open windows show (the Gallery and the app search opened)?"; then
 	pass "Alt+Tab shows the app switcher"
@@ -672,7 +686,7 @@ else
 fi
 if on_pi command -v notify-send >/dev/null; then
 	on_pi "notify-send 'Not now' 'Do Not Disturb is on'" >>"$log" 2>&1 || true
-	if ask "Did no banner come down this time?"; then
+	if ask "Did no banner slide in this time?"; then
 		pass "Do Not Disturb holds banners back"
 	else
 		fail "a banner showed with Do Not Disturb on"

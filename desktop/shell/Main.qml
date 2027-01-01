@@ -54,7 +54,7 @@ QtObject {
                 // menu, or a panel on the main screen.
                 openItem: perScreen.menu.visible ? perScreen.menu.kind
                           : perScreen.first && shell.controlCentre.visible ? "controlCentre"
-                          : perScreen.first && shell.notificationCentre.visible ? "notifications" : ""
+                          : perScreen.first && shell.notificationCentre.showing ? "notifications" : ""
                 onNotificationsRequested: shell.only(shell.notificationCentre)
                 onControlCentreRequested: shell.only(shell.controlCentre)
                 onSearchRequested: shell.only(shell.search)
@@ -175,7 +175,7 @@ QtObject {
             // closed by labwc, which has no output to put it on.
             for (const panel of [search, switcher, controlCentre, notificationCentre]) {
                 if (panel.visible)
-                    panel.close();
+                    closePanel(panel);
             }
             for (const one of next)
                 one.menu.close();
@@ -255,9 +255,11 @@ QtObject {
         now: shell.clock.now
         timeFormat: shell.clock.timeFormat
     }
-    // Banners show whatever is open: they are notifications.
+    // Banners show whatever is open, but Notification Centre: it has them.
     property Banners banners: Banners {
         screen: shell.firstScreen
+        barHeight: shell.barHeight
+        covered: shell.notificationCentre.showing
         hasScreen: shell.hasScreen
     }
 
@@ -282,12 +284,21 @@ QtObject {
         }
     }
 
+    // Closes a panel for something else, or because its screen has gone:
+    // without a slide, so that two are never there at once.
+    function closePanel(panel: var) {
+        if (panel === notificationCentre)
+            notificationCentre.closeNow();
+        else
+            panel.close();
+    }
+
     // Closes what is open over the apps, but `keep`: the panels, and every
     // screen's status bar menu and folder.
     function closeAll(keep: var) {
         for (const other of [search, switcher, controlCentre, notificationCentre]) {
             if (other !== keep && other.visible)
-                other.close();
+                closePanel(other);
         }
         for (const one of perScreens) {
             if (one.menu !== keep)
@@ -306,7 +317,8 @@ QtObject {
         }
         if (passwordPrompt.visible || screensQuestion.visible)
             return;
-        const wasOpen = panel.visible;
+        // Notification Centre is still visible while it slides out.
+        const wasOpen = panel === notificationCentre ? notificationCentre.showing : panel.visible;
         closeAll(panel);
         if (wasOpen)
             panel.close();

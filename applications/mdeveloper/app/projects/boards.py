@@ -140,7 +140,7 @@ BOARDS: List[Board] = [
           upload_speeds=ESP_SPEEDS, default_upload_speed=921600, native_usb=True,
           usb_ids=("303a:1001",),
           notes="DevKitC-1 has two USB ports: UART (bridge) and USB (the chip's USB-Serial/JTAG). "
-                "On the USB port, Serial needs 'USB CDC on boot'."),
+                "On the USB port, Serial needs 'USB serial on boot'."),
     Board("esp32-c3", "ESP32-C3", "esp32", "ESP32-C3", "riscv",
           fqbn="esp32:esp32:esp32c3", core="esp32:esp32",
           pio_board="esp32-c3-devkitm-1", pio_platform="espressif32",
@@ -156,7 +156,7 @@ BOARDS: List[Board] = [
                 "Espressif's core 3.3 or newer; ESP-IDF needs a release with C5 support "
                 "(5.5 or newer). PlatformIO's official platform has no ESP32-C5 board "
                 "(checked espressif32 8.0.0). On the chip's own USB port, Serial needs "
-                "'USB CDC on boot'."),
+                "'USB serial on boot'."),
     Board("esp32-c6", "ESP32-C6", "esp32", "ESP32-C6", "riscv",
           fqbn="esp32:esp32:esp32c6", core="esp32:esp32",
           pio_board="esp32-c6-devkitc-1", pio_platform="espressif32", pio_frameworks=("espidf",),

@@ -40,6 +40,7 @@ Item {
             mockCore.reset();
             testStore.setCatalogue(true, true);
             testStore.takePiAppsAway();
+            testStore.takeMFruitAppsAway();
             testStore.takePicturesAway();
             root.width = 760;
             root.height = 1000;
@@ -343,8 +344,36 @@ Item {
             verify(find("details").text.endsWith("E: it went wrong"));
         }
 
+        function test_an_mfruit_app() {
+            testStore.addMFruitApps();
+            const page = start("org.mfruitos.Maker");
+            compare(find("appName").text, "Maker");
+            compare(find("developer").text, "mFruit");
+            compare(find("originRow").value, "mFruit OS");
+            compare(find("versionRow").value, "1.0");
+            verify(!find("packageRow").visible);
+            verify(!find("piAppsWarning").visible);
+            // Before Install, what it uses.
+            verify(find("uses").visible);
+            verify(labelOf(find("uses"), "Boards connected by USB") !== null);
+            click("getButton");
+            tryCompare(find("activityRow"), "text", "Installing\u2026");
+            verify(find("cancelRow").visible);
+            testStore.releaseMFruitApps();
+            tryCompare(find("openButton"), "visible", true);
+            verify(!find("problem").visible);
+            click("openButton");
+            tryVerify(() => mockCore.launched().length === 1);
+            compare(mockCore.launched()[0], "org.mfruitos.Maker.desktop");
+            click("removeRow");
+            tryCompare(page.confirmAlert, "opened", true);
+            page.confirmAlert.clicked(1);
+            tryCompare(find("getButton"), "visible", true);
+        }
+
         function test_debians_apps_say_nothing_of_pi_apps() {
             start();
+            verify(!find("uses").visible);
             verify(!find("piAppsWarning").visible);
             verify(!find("originRow").visible);
             verify(!find("detailsRow").visible);

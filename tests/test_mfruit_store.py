@@ -60,8 +60,16 @@ def test_nothing_runs_as_root():
             # script of the plugin for Pi-Apps, and nothing else, as the person.
             assert set(re.findall(r"->start\(([^,]+),", text)) <= {"PiApps::script()"}
             text = text.replace("QProcess", "").replace("runs commands as root, for which sudo asks", "")
+        if path.name in ("mfruitapps.h", "mfruitapps.cpp", "mfruitappsoftware.h", "mfruitappsoftware.cpp"):
+            # The other (docs/decisions.md, 2027-01-01): it runs mfruit-app, and
+            # nothing else, as the person, whose own apps these are.
+            assert set(re.findall(r"->start\(([^,]+),", text)) <= {"ownProgram", "MFruitApps::program()"}
+            text = text.replace("QProcess", "")
+        # Only tests have another program in its place.
+        assert "MFruitApps::setProgram(" not in text or path.name == "mfruitapps.cpp", path
         for word in ("sudo", "pkexec", "setuid", "QProcess", "system(", "popen", "unlink", "flock", "fcntl"):
             assert word not in text, (path, word)
+    assert 'QString ownProgram = u"/usr/bin/mfruit-app"_s;' in (STORE / "src" / "mfruitapps.cpp").read_text()
     assert "/usr/lib/systemd" not in CMAKE and not list((PACKAGE / "debian").glob("*.service"))
     assert not list((PACKAGE / "debian").glob("*inst")) and not list((PACKAGE / "debian").glob("*rm"))
 
@@ -191,7 +199,7 @@ def test_discover_can_be_shown():
         # They fit the narrowest window.
         assert len(card["heading"]) <= 24 and len(card["text"]) <= 64, card
     categories = set(re.findall(r'\{u"(\w+)"_s, u"[^"]+"_s, \{', (STORE / "src" / "appcatalogue.cpp").read_text()))
-    assert len(categories) == 10
+    assert len(categories) == 11
     for row in discover["rows"]:
         assert set(row) == {"title", "category", "apps"}, row
         assert row["category"] in categories, row

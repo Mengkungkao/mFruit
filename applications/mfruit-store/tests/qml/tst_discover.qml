@@ -39,6 +39,7 @@ Item {
             testStore.setCatalogue(true, true);
             testStore.setDiscover(true);
             testStore.takePiAppsAway();
+            testStore.takeMFruitAppsAway();
             testStore.setAsksForUpdates(false);
             testStore.setLook(false, "orange");
             mockPackages.addPackage("vlc", "3.0");

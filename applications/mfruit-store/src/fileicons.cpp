@@ -2,6 +2,8 @@
 
 #include "icontile.h"
 
+#include <QImageReader>
+
 using namespace Qt::StringLiterals;
 
 FileIcons::FileIcons()
@@ -13,7 +15,11 @@ QImage FileIcons::requestImage(const QString &id, QSize *size, const QSize &requ
 {
     const int side = requestedSize.isEmpty() ? 128 : qMax(requestedSize.width(), requestedSize.height());
     const icontile::Request asked = icontile::request(id);
-    QImage picture(asked.icon);
+    QImageReader reader(asked.icon);
+    // A drawing has no size of its own.
+    if (reader.format().startsWith("svg"))
+        reader.setScaledSize(reader.size().scaled(side, side, Qt::KeepAspectRatio));
+    QImage picture = reader.read();
     if (!picture.isNull()) {
         // As IconProvider: never larger than it is, on a tile of the size.
         if (picture.width() > side || picture.height() > side)

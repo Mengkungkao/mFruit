@@ -1,6 +1,7 @@
 #include "store.h"
 
 #include "logging.h"
+#include "mfruitappsoftware.h"
 #include "packagekit.h"
 #include "packagelogic.h"
 #include "piapps.h"
@@ -59,17 +60,36 @@ Store::Store(QObject *parent)
         updateBusy();
         Q_EMIT updatesChanged();
     });
+    connect(&m_mfruit, &MFruitApps::refreshed, this, &Store::takeMFruitApps);
     m_piApps = PiApps::there();
     m_installed.refresh();
     read();
     fetchPiApps();
+    // What is here at once, and then what is new: see takeMFruitApps().
+    m_mfruitLooked = !MFruitApps::there();
+    m_mfruit.refresh(false);
+}
+
+void Store::takeMFruitApps()
+{
+    if (m_mfruit.apps() != m_mfruitShown) {
+        m_mfruitShown = m_mfruit.apps();
+        read();
+    }
+    showInstalled();
+    showUpdates();
+    if (!m_mfruitLooked) {
+        m_mfruitLooked = true;
+        Q_EMIT changed();
+        m_mfruit.refresh(true);
+    }
 }
 
 void Store::showInstalled()
 {
     const QHash<QString, QString> &versions = m_installed.versions();
     const QSet<QString> piApps = PiApps::installed();
-    m_apps.setInstalled(QSet<QString>(versions.keyBegin(), versions.keyEnd()) + piApps);
+    m_apps.setInstalled(QSet<QString>(versions.keyBegin(), versions.keyEnd()) + piApps + m_mfruit.installed());
     if (m_hasPiApps == piApps.isEmpty()) {
         m_hasPiApps = !m_hasPiApps;
         Q_EMIT changed();
@@ -100,11 +120,12 @@ void Store::read()
     }
     m_reading = true;
     Q_EMIT changed();
-    QThreadPool::globalInstance()->start([self = QPointer(this)] {
+    QThreadPool::globalInstance()->start([self = QPointer(this), mfruit = m_mfruit.apps()] {
         QList<StoreApp> apps = AppCatalogue::read();
         // Without the archives' apps, the page says why there are none.
         if (!apps.isEmpty()) {
             apps << PiApps::read(apps);
+            apps << mfruit;
             if (PiApps::offered())
                 apps << PiApps::itself();
             AppCatalogue::sort(&apps);
@@ -123,9 +144,10 @@ void Store::read()
                     self->m_problem = u"The places this computer gets its software from have no list of apps."_s;
                     qCWarning(lcStore).noquote() << self->m_problem;
                 }
-                Q_EMIT self->changed();
                 if (std::exchange(self->m_readAgain, false))
                     self->read();
+                else
+                    Q_EMIT self->changed();
             },
             Qt::QueuedConnection);
     });
@@ -185,6 +207,8 @@ Software *Store::software(const QString &appId)
             if (!package->busy())
                 showInstalled();
         });
+    } else if (app.value(u"origin"_s).toString() == MFruitApps::origin) {
+        package = new MFruitAppSoftware(appId, title, &m_mfruit, this);
     } else {
         auto *debian = new SoftwarePackage(name, title, m_installed.versions().value(name), this);
         debian->setInstalledSize(m_installed.size(name));
@@ -225,6 +249,13 @@ void Store::get(const QString &appId)
                          u"This would also remove %1."_s.arg(goes.join(u", "_s)));
         return;
     }
+    // Nor is one of someone else's installed unseen: its page says what it uses.
+    if (m_apps.app(appId).value(u"origin"_s).toString() == MFruitApps::origin && !appId.startsWith(MFruitApps::ours)
+        && package->state() != Software::Installed) {
+        Q_EMIT getFailed(appId, package->name(),
+                         u"This app is not made by mFruit. Open its page to see what it uses, and install it there."_s);
+        return;
+    }
     qCDebug(lcStore).noquote() << "gets" << appId;
     m_got.insert(package, appId);
     if (package->state() == Software::Installed)
@@ -234,6 +265,19 @@ void Store::get(const QString &appId)
     // There was nothing to do.
     if (!package->busy())
         m_got.remove(package);
+}
+
+void Store::updateApps()
+{
+    const QList<StoreApp> &apps = m_mfruit.apps();
+    for (const StoreApp &app : apps) {
+        if (!m_mfruit.app(app.id).update)
+            continue;
+        if (Software *package = software(app.id); package != nullptr && !package->busy()) {
+            m_got.insert(package, app.id);
+            package->update();
+        }
+    }
 }
 
 void Store::cancel(const QString &appId)
@@ -282,6 +326,9 @@ void Store::showUpdates()
         if (!it.value().isEmpty() && m_installed.versions().value(it.key()) == it.value())
             packages << it.key();
     }
+    const QSet<QString> mfruit = m_mfruit.updates();
+    packages += mfruit;
+    m_appUpdateCount = int(mfruit.size());
     m_apps.setUpdates(packages);
     m_updateCount = int(packages.size());
     Q_EMIT updatesChanged();

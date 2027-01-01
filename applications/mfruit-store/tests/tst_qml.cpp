@@ -18,6 +18,7 @@
 #include "store.h"
 #include "testbus.h"
 #include "testcatalogue.h"
+#include "testmfruitapps.h"
 #include "testpiapps.h"
 #include "testpictures.h"
 #include "wheel.h"
@@ -78,6 +79,16 @@ public:
     Q_INVOKABLE void addPiApps() { TestPiApps::add(); }
     Q_INVOKABLE void takePiAppsAway() { TestPiApps::takeAway(); }
     Q_INVOKABLE void releasePiApps() { TestPiApps::release(); }
+
+    // See testmfruitapps.h.
+    Q_INVOKABLE void addMFruitApps() { TestMFruitApps::add(); }
+    Q_INVOKABLE void takeMFruitAppsAway() { TestMFruitApps::takeAway(); }
+    Q_INVOKABLE void setMFruitApp(const QString &id, const QString &here, const QString &there)
+    {
+        TestMFruitApps::setInstalled(id, here);
+        TestMFruitApps::setVersion(there);
+    }
+    Q_INVOKABLE void releaseMFruitApps() { TestMFruitApps::release(); }
 
     // The pictures of VLC on the server, and what was asked of it since the
     // last question. See testpictures.h.

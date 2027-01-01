@@ -1,3 +1,10 @@
+mfruitos-shell (0.38) trixie; urgency=medium
+
+  * 0.37 was built without what 0.35 brought for the windows of web apps;
+    this has both.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 21:47:31 +1100
+
 mfruitos-shell (0.37) trixie; urgency=medium
 
   * Control Centre, notifications and the menus of the status bar no longer
@@ -6,11 +13,18 @@ mfruitos-shell (0.37) trixie; urgency=medium
 
  -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 19:14:39 +1100
 
+mfruitos-shell (0.35) trixie; urgency=medium
+
+  * The windows of a web app in mFruit OS's own format have its name and icon
+    in the Dock and the status bar, whichever version of it runs.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 17:27:43 +1100
+
 mfruitos-shell (0.34) trixie; urgency=medium
 
   * A button on the on-screen keyboard puts it away.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 17:30:06 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 17:20:00 +1100
 
 mfruitos-shell (0.33) trixie; urgency=medium
 

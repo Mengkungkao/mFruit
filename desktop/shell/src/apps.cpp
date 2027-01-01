@@ -521,6 +521,15 @@ QString Apps::idForAppId(const QString &appId) const
         return {};
     if (find(appId + u".desktop"_s))
         return appId + u".desktop"_s;
+    // An app in mFruit OS's own format (platform/apps) that is a web page in a
+    // Chromium window: Chromium names it after the page's file, which is in
+    // the person's home and in the folder of the app's version, so that its
+    // desktop file cannot say it.
+    static const QRegularExpression own(u"^chrome-_.*_mfruitos_apps_(.+?)_versions_"_s);
+    if (const QRegularExpressionMatch match = own.match(appId); match.hasMatch()) {
+        if (const QString id = match.captured(1) + u".desktop"_s; find(id))
+            return id;
+    }
     const QString id = m_byAppId.value(appId.toLower());
     return find(id) ? id : QString();
 }

@@ -1,3 +1,14 @@
+mfruitos-apps (0.2) trixie; urgency=medium
+
+  * mfruit-app available lists the apps in mFruit OS's catalogue, and install
+    and update take the ID of one. The catalogue has to be signed by a key of
+    mFruit OS's archive and not be older than the one before, and an app has
+    to be the very file that the catalogue names.
+  * mfruit-app manifest FILE prints the manifest of an app that is well made,
+    whatever computer it is for.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 13:30:00 +1100
+
 mfruitos-apps (0.1) trixie; urgency=medium
 
   * First release: mfruit-app installs, updates, rolls back, uninstalls and

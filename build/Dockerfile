@@ -33,6 +33,7 @@ RUN apt-get update \
       gnupg \
       iproute2 \
       libarchive-dev \
+      libcurl4-openssl-dev \
       libglib2.0-dev \
       libgudev-1.0-dev \
       libjson-glib-dev \

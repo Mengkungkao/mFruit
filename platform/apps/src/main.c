@@ -1,6 +1,7 @@
 /* mfruit-app: installs, updates, rolls back and removes the person's mFruit OS
  * apps, and starts them. */
 #include "apps.h"
+#include "catalogue.h"
 #include "files.h"
 
 #include <locale.h>
@@ -11,14 +12,16 @@
 static const char usage[] =
     "Usage: mfruit-app COMMAND\n"
     "\n"
-    "  install [--yes] FILE           install an app, or update it\n"
-    "  update [--yes] FILE            update an app that is installed\n"
+    "  available                      the apps in mFruit OS's catalogue\n"
+    "  install [--yes] FILE|ID        install an app, or update it\n"
+    "  update [--yes] FILE|ID         update an app that is installed\n"
     "  rollback ID                    use the version before again, with today's data\n"
     "  uninstall [--delete-data] ID   remove an app; its data stays unless you say so\n"
     "  list                           the installed apps\n"
     "  info ID                        what an app says about itself, and where it is\n"
     "  run ID [ARGUMENT...]           start an app\n"
     "  check FILE                     whether a file is an app for this computer\n"
+    "  manifest FILE                  the manifest.json of an app for any computer\n"
     "\n"
     "Apps are not kept apart from your files: an app can read and change what you can.\n";
 
@@ -62,14 +65,22 @@ ask (const AppManifest *manifest, const AppManifest *old, gpointer data)
 }
 
 static gboolean
-check (Apps *apps, const char *package, GError **error)
+check (Apps *apps, const char *package, gboolean any_computer, GError **error)
 {
   g_autofree char *folder = g_dir_make_tmp ("mfruit-app-XXXXXX", error);
   if (folder == NULL)
     return FALSE;
   g_autoptr (AppManifest) manifest = app_unpack (package, folder, error) ? app_manifest_load (folder, error) : NULL;
-  const gboolean good = manifest != NULL && app_manifest_fits (manifest, apps->root, error);
-  if (good)
+  gboolean good = manifest != NULL && (any_computer || app_manifest_fits (manifest, apps->root, error));
+  if (good && any_computer)
+    {
+      g_autofree char *path = g_build_filename (folder, "manifest.json", NULL);
+      g_autofree char *text = NULL;
+      good = g_file_get_contents (path, &text, NULL, error);
+      if (good)
+        fputs (text, stdout);
+    }
+  else if (good)
     print_manifest (manifest);
   app_remove (folder, NULL);
   return good;
@@ -113,6 +124,60 @@ list (Apps *apps)
     }
 }
 
+/* The apps in the catalogue: in the newest one, or without a connection in the
+ * one that is here. */
+static gboolean
+available (Apps *apps, GError **error)
+{
+  g_autoptr (GError) wrong = NULL;
+  if (!catalogue_refresh (apps, &wrong))
+    g_printerr ("mfruit-app: there is no newer catalogue: %s\n", wrong->message);
+  g_autoptr (GPtrArray) catalogue = catalogue_load (apps, error);
+  if (catalogue == NULL)
+    return FALSE;
+  if (catalogue->len == 0)
+    g_print ("The catalogue has no apps yet.\n");
+  for (guint i = 0; i < catalogue->len; i++)
+    {
+      const CatalogueApp *app = catalogue->pdata[i];
+      g_autoptr (GError) unfit = NULL;
+      g_autoptr (AppState) state = apps_get_state (apps, app->manifest->id, NULL);
+      g_autoptr (AppManifest) installed = state != NULL ? apps_get_manifest (apps, state, NULL) : NULL;
+      g_autofree char *note = NULL;
+      if (!app_manifest_fits (app->manifest, apps->root, &unfit))
+        note = g_strdup_printf ("  (%s)", unfit->message);
+      else if (installed != NULL && app_version_compare (installed->version, app->manifest->version) < 0)
+        note = g_strdup_printf ("  (update: %s is installed)", installed->version);
+      else if (installed != NULL)
+        note = g_strdup ("  (installed)");
+      g_print ("%s  %s  %s%s\n", app->manifest->id, app->manifest->version, app->manifest->name,
+               note != NULL ? note : "");
+    }
+  return TRUE;
+}
+
+/* Installs a file, or an app of the catalogue by its ID. */
+static gboolean
+install (Apps *apps, const char *what, gboolean update_only, gboolean yes, GError **error)
+{
+  if (g_file_test (what, G_FILE_TEST_EXISTS) || !app_id_is_valid (what))
+    return apps_install (apps, what, update_only, ask, GINT_TO_POINTER (yes), error);
+  g_autoptr (GPtrArray) catalogue = catalogue_refresh (apps, error) ? catalogue_load (apps, error) : NULL;
+  if (catalogue == NULL)
+    return FALSE;
+  const CatalogueApp *app = catalogue_find (catalogue, what);
+  if (app == NULL)
+    {
+      g_set_error (error, APP_ERROR, 0, "there is no file and no app in the catalogue called %s", what);
+      return FALSE;
+    }
+  g_autofree char *package = catalogue_download (app, error);
+  const gboolean good = package != NULL && apps_install (apps, package, update_only, ask, GINT_TO_POINTER (yes), error);
+  if (package != NULL)
+    app_remove (package, NULL);
+  return good;
+}
+
 int
 main (int argc, char **argv)
 {
@@ -154,9 +219,11 @@ main (int argc, char **argv)
       list (apps);
       return 0;
     }
-  if (what != NULL && (g_str_equal (command, "install") || g_str_equal (command, "update")) && (option == NULL || yes))
+  if (g_str_equal (command, "available") && argc == 2)
+    good = available (apps, &error);
+  else if (what != NULL && (g_str_equal (command, "install") || g_str_equal (command, "update")) && (option == NULL || yes))
     {
-      good = apps_install (apps, what, g_str_equal (command, "update"), ask, GINT_TO_POINTER (yes), &error);
+      good = install (apps, what, g_str_equal (command, "update"), yes, &error);
       if (good)
         g_print ("Installed. It is on the home screen.\n");
     }
@@ -178,7 +245,9 @@ main (int argc, char **argv)
   else if (what != NULL && g_str_equal (command, "info") && option == NULL)
     good = info (apps, what, &error);
   else if (what != NULL && g_str_equal (command, "check") && option == NULL)
-    good = check (apps, what, &error);
+    good = check (apps, what, FALSE, &error);
+  else if (what != NULL && g_str_equal (command, "manifest") && option == NULL)
+    good = check (apps, what, TRUE, &error);
   else
     {
       g_printerr ("%s", usage);

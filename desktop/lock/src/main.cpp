@@ -10,6 +10,7 @@
 #include "desktoplook.h"
 #include "logging.h"
 #include "pam.h"
+#include "passcode.h"
 #include "sessionlock.h"
 
 #include <QCommandLineParser>
@@ -81,8 +82,12 @@ int main(int argc, char *argv[])
     }
 
     PasswordCheck check([user = account.name.toLocal8Bit()](const Secret &secret) {
-        return askPam("mfruitos-lock", user.constData(), secret);
+        const PasswordCheck::Answer answer = askPam("mfruitos-lock", user.constData(), secret);
+        if (answer == PasswordCheck::Right)
+            renewPasscode(secret);
+        return answer;
     });
+    check.setPasscode(askPasscode, passcodeUsable);
 
     // How it looks, once for all the windows; before the lock, so that a fault
     // in it leaves the desktop open.

@@ -29,7 +29,11 @@ TestCase {
     property SignalSpy rejected: SignalSpy { signalName: "rejected" }
 
     function show(broken) {
-        check = checks.make(broken === true);
+        return showWith(checks.make(broken === true));
+    }
+
+    function showWith(made) {
+        check = made;
         accepted.target = check;
         rejected.target = check;
         accepted.clear();
@@ -60,6 +64,7 @@ TestCase {
     function init() {
         Theme.reduceMotion = false;
         setup.connectKeyboard(false);
+        setup.connectTouchScreen(false);
         tests.width = 1280;
         tests.height = 800;
     }
@@ -266,5 +271,162 @@ TestCase {
         tryCompare(screen, "keyboardUp", 1);
         const up = field.mapToItem(screen, 0, 0);
         verify(up.y >= 0 && up.y + field.height <= findChild(screen, "keyboard").y, up.y);
+    }
+
+    function tap(digits) {
+        for (const digit of digits)
+            mouseClick(findChild(screen, "passcode " + digit));
+    }
+
+    function test_without_a_passcode_nothing_of_it_shows() {
+        show();
+        verify(!findChild(screen, "passcodePane").visible);
+        verify(!findChild(screen, "usePasscode").visible);
+    }
+
+    // The sixth digit opens it: nothing else to press.
+    function test_the_passcode_opens_it() {
+        showWith(checks.makeWithPasscode(5));
+        const pane = findChild(screen, "passcodePane");
+        verify(pane.visible);
+        verify(!findChild(screen, "passwordField").visible);
+        verify(!findChild(screen, "keyboardButton").visible);
+        tap("12345");
+        compare(pane.text, "12345");
+        verify(!check.checking);
+        tap("6");
+        compare(pane.text, "");
+        verify(pane.busy);
+        accepted.wait(3000);
+        compare(rejected.count, 0);
+    }
+
+    // A number counts when the finger comes down, also where it slips off.
+    function test_a_finger_that_slips() {
+        showWith(checks.makeWithPasscode(5));
+        const key = findChild(screen, "passcode 5");
+        const at = key.mapToItem(screen, key.width / 2, key.height / 2);
+        const touch = touchEvent(screen);
+        touch.press(0, screen, at.x, at.y).commit();
+        compare(findChild(screen, "passcodePane").text, "5");
+        touch.move(0, screen, at.x + 3 * key.width, at.y).commit();
+        touch.release(0, screen, at.x + 3 * key.width, at.y).commit();
+        compare(findChild(screen, "passcodePane").text, "5");
+        // Between two of them it is one of them.
+        mouseClick(key, key.width + 4, key.height / 2);
+        compare(findChild(screen, "passcodePane").text, "55");
+        mouseClick(findChild(screen, "passcode erase"));
+        compare(findChild(screen, "passcodePane").text, "5");
+    }
+
+    function test_a_wrong_passcode() {
+        showWith(checks.makeWithPasscode(5));
+        const pane = findChild(screen, "passcodePane");
+        tap("000000");
+        tryVerify(() => pane.shakeOffset !== 0);
+        compare(findChild(screen, "passcodeMessage").text, "Wrong passcode. Try again.");
+        compare(pane.text, "");
+        // The next one at once.
+        tap("1");
+        verify(findChild(screen, "passcodeMessage").text !== "Wrong passcode. Try again.");
+        tap("23456");
+        accepted.wait(3000);
+    }
+
+    function test_too_many_wrong_ones() {
+        showWith(checks.makeWithPasscode(2));
+        tap("000000");
+        rejected.wait(3000);
+        tap("111111");
+        rejected.wait(3000);
+        verify(!findChild(screen, "passcodePane").visible);
+        verify(!findChild(screen, "usePasscode").visible);
+        const message = findChild(screen, "message");
+        verify(message.visible);
+        compare(message.text, "Too many wrong passcodes. Enter your password.");
+        const field = findChild(screen, "passwordField");
+        verify(field.visible && field.activeFocus);
+        type("secret");
+        keyClick(Qt.Key_Return);
+        accepted.wait(3000);
+    }
+
+    // At a monitor the digits are typed; the buttons are there without a
+    // keyboard, and always at a touch screen.
+    function test_typed_on_a_keyboard() {
+        setup.connectKeyboard(true);
+        showWith(checks.makeWithPasscode(5));
+        const pane = findChild(screen, "passcodePane");
+        const pad = findChild(screen, "passcodePad");
+        tryVerify(() => !pad.visible);
+        compare(findChild(screen, "passcodeMessage").text, "Type your passcode");
+        type("12x3");
+        compare(pane.text, "123");
+        keyClick(Qt.Key_Backspace);
+        compare(pane.text, "12");
+        keyClick(Qt.Key_Escape);
+        compare(pane.text, "");
+        setup.connectTouchScreen(true);
+        tryVerify(() => pad.visible);
+        type("12");
+        tap("34");
+        setup.connectTouchScreen(false);
+        tryVerify(() => !pad.visible);
+        setup.connectKeyboard(false);
+        tryVerify(() => pad.visible);
+        type("56");
+        accepted.wait(3000);
+    }
+
+    function test_the_password_instead() {
+        showWith(checks.makeWithPasscode(5));
+        const pane = findChild(screen, "passcodePane");
+        const field = findChild(screen, "passwordField");
+        tap("12");
+        mouseClick(findChild(screen, "usePassword"));
+        verify(!pane.visible && field.visible && field.activeFocus);
+        mouseClick(findChild(screen, "usePasscode"));
+        verify(pane.visible && !field.visible);
+        compare(pane.text, "");
+        type("12");
+        compare(pane.text, "12");
+        mouseClick(findChild(screen, "usePassword"));
+        type("secret");
+        keyClick(Qt.Key_Return);
+        accepted.wait(3000);
+    }
+
+    function test_the_passcode_keeps_the_keys() {
+        showWith(checks.makeWithPasscode(5));
+        keyClick(Qt.Key_Tab);
+        mouseClick(screen, 5, 5);
+        type("1");
+        compare(findChild(screen, "passcodePane").text, "1");
+    }
+
+    // Everything is on the screen, nothing over another, and the buttons are
+    // large enough for a finger.
+    function test_the_passcode_fits_data() {
+        return [{ tag: "monitor", w: 1920, h: 1080 }, { tag: "small monitor", w: 1280, h: 720 },
+                { tag: "Whisplay", w: 640, h: 480 }, { tag: "Whisplay upright", w: 480, h: 640 },
+                { tag: "touch", w: 800, h: 480 }, { tag: "upright", w: 480, h: 800 }];
+    }
+    function test_the_passcode_fits(data) {
+        tests.width = data.w;
+        tests.height = data.h;
+        showWith(checks.makeWithPasscode(5));
+        const pane = findChild(screen, "passcodePane");
+        const box = item => item.mapToItem(screen, 0, 0, item.width, item.height);
+        for (const name of ["passcodeDots", "passcode 1", "passcode 3", "passcode 0", "passcode erase", "usePassword"]) {
+            const at = box(findChild(pane, name));
+            verify(at.x >= 0 && at.x + at.width <= data.w, name + " " + at);
+            verify(at.y >= 0 && at.y + at.height <= data.h, name + " " + at);
+        }
+        verify(findChild(pane, "passcode 1").width >= 44);
+        const apart = (a, b) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+        const around = box(pane);
+        verify(apart(box(findChild(screen, "date")), around), "date " + box(findChild(screen, "date")) + around);
+        verify(apart(box(findChild(screen, "card")), around), "card " + box(findChild(screen, "card")) + around);
+        verify(apart(box(findChild(screen, "card")), box(findChild(screen, "date"))), "card and date");
     }
 }

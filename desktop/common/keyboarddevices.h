@@ -14,6 +14,8 @@
 // One that a program makes (uinput) does not count: RustDesk has one for the
 // keys that come over the network, for as long as it runs, and nobody has
 // it under their hands.
+//
+// It knows of touch screens too, for the passcode's number buttons.
 #pragma once
 
 #include <QByteArray>
@@ -34,6 +36,8 @@ public:
     ~KeyboardDevices() override;
 
     bool connected() const { return m_connected; }
+    // There is a touch screen.
+    bool touchScreen() const { return m_touchScreen; }
 
     // Whether an input device is a keyboard a person types on: what udev
     // says of it (ID_INPUT_KEYBOARD), and the kernel's bus type and lights,
@@ -43,12 +47,18 @@ public:
 
 Q_SIGNALS:
     void connectedChanged();
+    void touchScreenChanged();
 
 private:
+    struct Found {
+        bool keyboard = false;
+        bool touchScreen = false;
+    };
     void look();
-    bool any() const;
+    Found find() const;
 
-    // The tests' stand-in for udev: a folder, with a file for each keyboard.
+    // The tests' stand-in for udev: a folder, with a file for each keyboard,
+    // and one called touchscreen.
     QString m_folder;
     QFileSystemWatcher *m_files = nullptr;
     udev *m_udev = nullptr;
@@ -56,4 +66,5 @@ private:
     QSocketNotifier *m_notifier = nullptr;
     QTimer *m_settle;
     bool m_connected = false;
+    bool m_touchScreen = false;
 };

@@ -3,6 +3,7 @@
 //
 //     Keyboards { id: keyboards }
 //     ... keyboards.connected
+//     ... keyboards.touchScreen
 #pragma once
 
 #include <QtQml/qqmlregistration.h>
@@ -14,6 +15,7 @@ class Keyboards : public KeyboardDevices
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(bool connected READ connected NOTIFY connectedChanged)
+    Q_PROPERTY(bool touchScreen READ touchScreen NOTIFY touchScreenChanged)
 
 public:
     using KeyboardDevices::KeyboardDevices;

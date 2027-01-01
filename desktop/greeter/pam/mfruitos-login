@@ -16,7 +16,18 @@ auth      requisite pam_nologin.so
 session   required  pam_env.so readenv=1
 session   required  pam_env.so readenv=1 envfile=/etc/default/locale
 
+# A passcode, for who has one (mfruitos-system): with the right one, what
+# follows is left out. Anything else that was typed goes on to be checked as
+# the password, and when that is right the wrong passcodes are forgotten.
+# Without a passcode, or without mfruitos-system, the first line skips two.
+# Only the right one reaches pam_permit, which makes the credentials step
+# afterwards succeed too: pam_exec has none.
+auth      [success=ignore default=2] pam_exec.so quiet /usr/libexec/mfruitos-passcode has
+auth      [success=ignore default=1] pam_exec.so quiet expose_authtok /usr/libexec/mfruitos-passcode check
+auth      sufficient pam_permit.so
+
 @include common-auth
+auth      optional  pam_exec.so quiet /usr/libexec/mfruitos-passcode renew
 -auth     optional  pam_gnome_keyring.so
 
 @include common-account

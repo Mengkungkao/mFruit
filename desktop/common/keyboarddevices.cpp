@@ -46,7 +46,9 @@ KeyboardDevices::KeyboardDevices(QObject *parent)
         }
     }
     // Following before looking, so none is missed in between.
-    m_connected = any();
+    const Found found = find();
+    m_connected = found.keyboard;
+    m_touchScreen = found.touchScreen;
     qCDebug(lcKeyboards) << "keyboards:" << (m_connected ? "connected" : "none connected");
 }
 
@@ -76,30 +78,37 @@ bool KeyboardDevices::counts(bool udevKeyboard, const QByteArray &busType, const
     return false;
 }
 
-bool KeyboardDevices::any() const
+KeyboardDevices::Found KeyboardDevices::find() const
 {
-    if (!m_folder.isEmpty())
-        return !QDir(m_folder).isEmpty(QDir::Files);
+    Found found;
+    if (!m_folder.isEmpty()) {
+        QStringList files = QDir(m_folder).entryList(QDir::Files);
+        found.touchScreen = files.removeAll(QStringLiteral("touchscreen")) > 0;
+        found.keyboard = !files.isEmpty();
+        return found;
+    }
     if (!m_udev)
-        return false;
-    bool found = false;
+        return found;
     udev_enumerate *list = udev_enumerate_new(m_udev);
     udev_enumerate_add_match_subsystem(list, "input");
     udev_enumerate_add_match_sysname(list, "event*");
     udev_enumerate_scan_devices(list);
-    for (udev_list_entry *entry = udev_enumerate_get_list_entry(list); entry && !found;
+    for (udev_list_entry *entry = udev_enumerate_get_list_entry(list); entry && !(found.keyboard && found.touchScreen);
          entry = udev_list_entry_get_next(entry)) {
         udev_device *event = udev_device_new_from_syspath(m_udev, udev_list_entry_get_name(entry));
         if (!event)
             continue;
         const bool udevKeyboard = qstrcmp(udev_device_get_property_value(event, "ID_INPUT_KEYBOARD"), "1") == 0;
+        if (qstrcmp(udev_device_get_property_value(event, "ID_INPUT_TOUCHSCREEN"), "1") == 0)
+            found.touchScreen = true;
         // The input device the event device reads: it holds what the device
         // says of itself. It belongs to event, and goes with it.
         if (udev_device *input = udev_device_get_parent_with_subsystem_devtype(event, "input", nullptr)) {
-            found = counts(udevKeyboard, udev_device_get_sysattr_value(input, "id/bustype"),
-                           udev_device_get_sysattr_value(input, "capabilities/led"),
-                           udev_device_get_syspath(input));
-            if (found)
+            const bool keyboard = counts(udevKeyboard, udev_device_get_sysattr_value(input, "id/bustype"),
+                                         udev_device_get_sysattr_value(input, "capabilities/led"),
+                                         udev_device_get_syspath(input));
+            found.keyboard = found.keyboard || keyboard;
+            if (keyboard)
                 qCDebug(lcKeyboards) << "keyboards:" << udev_device_get_sysattr_value(input, "name");
         }
         udev_device_unref(event);
@@ -110,10 +119,14 @@ bool KeyboardDevices::any() const
 
 void KeyboardDevices::look()
 {
-    const bool connected = any();
-    if (connected == m_connected)
+    const Found found = find();
+    if (found.touchScreen != m_touchScreen) {
+        m_touchScreen = found.touchScreen;
+        Q_EMIT touchScreenChanged();
+    }
+    if (found.keyboard == m_connected)
         return;
-    m_connected = connected;
-    qCDebug(lcKeyboards) << "keyboards:" << (connected ? "connected" : "none connected");
+    m_connected = found.keyboard;
+    qCDebug(lcKeyboards) << "keyboards:" << (m_connected ? "connected" : "none connected");
     Q_EMIT connectedChanged();
 }

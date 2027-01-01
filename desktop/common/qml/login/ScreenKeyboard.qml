@@ -7,7 +7,8 @@
 //
 // It has every character of a US keyboard, on three pages: letters, numbers
 // and symbols. Shift is for one letter; pressed twice quickly it stays, until
-// it is pressed again. Backspace repeats while it is held.
+// it is pressed again. Backspace repeats while it is held. A press between
+// two keys goes to the nearer one.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
@@ -35,7 +36,8 @@ Rectangle {
     })
     readonly property var rows: pages[page]
     readonly property real gap: Theme.space.xxs + 2
-    readonly property real keyHeight: Math.round(Math.max(40, Math.min(56, shortSide * 0.085)))
+    // On the smallest the field above them needs the room as well.
+    readonly property real keyHeight: Math.round(Math.max(shortSide < 400 ? 40 : 46, Math.min(56, shortSide * 0.085)))
     readonly property real keyWidth: Math.min((width - 2 * Theme.space.xs - 9 * gap) / 10, keyHeight * 1.6)
     readonly property real rowWidth: 10 * keyWidth + 9 * gap
     readonly property real wideWidth: 1.5 * keyWidth + gap / 2
@@ -82,7 +84,7 @@ Rectangle {
     implicitHeight: keys.implicitHeight + 2 * Theme.space.sm
     color: Theme.color.secondaryBackground
 
-    // What is pressed between the keys goes nowhere.
+    // What is pressed beside the keys goes nowhere.
     TapHandler {
     }
 
@@ -103,6 +105,15 @@ Rectangle {
         height: board.keyHeight
         focusPolicy: Qt.NoFocus
         Accessible.name: text
+
+        // Half the gap on every side is the key's.
+        containmentMask: QtObject {
+            function contains(point: point): bool {
+                const beside = board.gap / 2;
+                return point.x >= -beside && point.x < key.width + beside
+                    && point.y >= -beside && point.y < key.height + beside;
+            }
+        }
 
         background: Rectangle {
             radius: Theme.radius.control

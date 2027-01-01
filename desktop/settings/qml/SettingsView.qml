@@ -127,7 +127,7 @@ FocusScope {
         page.opacity = 1;
         if (wide && animated)
             appear.restart();
-        // The page at first leaves the keyboard in the search field.
+        // The page at first leaves the keyboard with the list.
         if (!byDefault)
             page.forceActiveFocus();
         frame.awaited = 1;

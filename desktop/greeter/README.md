@@ -109,6 +109,10 @@ it has the 95 characters of a US keyboard, on three pages. A password with
 another character needs a real keyboard. What does not fit above it makes
 room: the clock, and on a small screen the person's picture.
 
+On a small screen the round button is about 3 mm across, so it is pressed by
+a finger beside it too, and one that slips off it; no press falls between two
+keys. The button turns from the press until the password has been checked.
+
 ## Booting to it
 
 Raspberry Pi's first-boot user setup (`userconf`, run by cloud-init for

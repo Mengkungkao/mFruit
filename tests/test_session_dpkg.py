@@ -1681,10 +1681,24 @@ def test_keyboard_button_shows_squeekboard(session, shell, app):
         pytest.skip("squeekboard did not show on the headless screen: " + " | ".join(said[-8:]))
     assert keyboard_visible(session) == "b true"
     time.sleep(1)
-    grim(runtime, display, OUT / "keyboard.png")
+    width, tall, rows = grim(runtime, display, OUT / "keyboard.png")
     mark = len(log_path.read_text(errors="replace"))
     click_at(session, middle(items, "keyboardButton"), height // 2)
     wait_in_log(log_path, mark, "keyboard: hidden")
+    # The tab that stands on it, at the right, hides it too. It is the first
+    # thing down from the middle of the screen that was not there without it.
+    time.sleep(1)
+    _, _, before = grim(runtime, display, OUT / "keyboard-hidden.png")
+    column = width - 44
+    top = next((y for y in range(tall // 4, tall) if rows[y][column] != before[y][column]), None)
+    assert top is not None and top < tall - 100, top
+    mark = len(log_path.read_text(errors="replace"))
+    click_at(session, middle(items, "keyboardButton"), height // 2)
+    wait_in_log(log_path, mark, "keyboard: shown")
+    time.sleep(1)
+    click_at(session, column, top + 22)
+    wait_in_log(log_path, mark, "keyboard: hidden")
+    assert keyboard_visible(session) == "b false"
 
 
 def test_keyboard_opens_by_itself_only_with_none_connected(session, status, shell, app):

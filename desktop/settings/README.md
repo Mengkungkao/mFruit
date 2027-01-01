@@ -31,7 +31,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
   window and at most 280 pixels wide, as mFruit Store's sidebar does, with the
   current page marked; the page is on the right. A tap on another page shows
   it in the place of the one there, at once, with a short fade. There is
-  always a page: General at first, with the keyboard in the search field.
+  always a page: General at first, with the keyboard in the list.
   Return in the list goes into the page, Escape goes back to its row, and Up
   and Down stay in the list. Sheets and questions cover the whole window.
 - **Narrow**: one column, as the next two points tell. When the window crosses
@@ -52,6 +52,12 @@ mfruit-settings --list             # what can be opened (no screen needed)
   slide the page out again; a short, slow swipe springs back. The keyboard
   comes back to the row that opened it. Under Reduce Motion pages fade in
   and out instead.
+- **The on-screen keyboard** comes up only for a text field that was asked
+  for: no field has the focus when Settings opens, nor when the lists of
+  countries and time zones do. Typing on a keyboard goes into the search
+  field all the same. While it shows, a window takes the room there is over
+  it (`KeyboardWatch`), for the compositor leaves windows under it that are
+  not maximised, and a sheet scrolls to the field that is typed into.
 - **Search**, as you type: pages, and the settings on them with their
   page's name under them. It ignores case and accents and reads "Wi-Fi",
   "wi fi" and "wifi" alike; every word typed must begin a word of the name
@@ -352,6 +358,9 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `qml/InfoButton.qml` | The (i) at the end of a row, which opens the details |
 | `qml/NumberColumn.qml` | A number with a button above and one below it, for a date or a time |
 | `qml/EntryField.qml` | A field for a name or a password on a sheet |
+| `qml/FieldsForm.qml` | The texts and fields of a sheet, which scroll to the field typed into |
+| `qml/typing.js` | What a key types, for lists with a search field |
+| `src/keyboardwatch.*` | Whether squeekboard shows, from the session bus |
 | `org.mfruitos.Settings.desktop`, `org.mfruitos.Settings.svg` | The desktop file and the icon |
 | `mfruit-settings.1` | The manual page |
 | `tests/tst_settings.cpp` | Unit tests (Qt Test): the catalog, search, the navigator |

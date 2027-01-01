@@ -6,10 +6,11 @@ The parts of the mFruit OS desktop that are not apps, in QML with the
 - **the background**: the wallpaper, under every app, and on the first
   screen the **home screen** (below);
 - **the status bar** along the top, as a Mac's menu bar: the name of the
-  app in front on the left; on the right Search, the on-screen keyboard,
+  app in front on the left; on the right Search,
   Wi-Fi with its signal (or a wired network), Bluetooth, the volume, an
   orange bolt when the power supply cannot keep up (low voltage), the
-  battery if there is one, a Control Centre button, and the date and time.
+  battery if there is one, a Control Centre button, the date and time, and in
+  the corner the on-screen keyboard.
   Wi-Fi, Bluetooth, Sound and Battery open small menus under their icons
   (below);
 - **the dock** along the bottom: a frosted shelf with the pinned apps,
@@ -376,6 +377,8 @@ extra "keyboard" of a mouse's USB receiver does not have. So:
 - a wireless keyboard's USB receiver counts for as long as it is plugged in,
   even with the keyboard switched off, because it does not say;
 - a USB keyboard with no such lights at all does not count;
+- one that a program makes does not count, such as RustDesk's, for the keys
+  that come over the network;
 - an X11 app, such as Thonny or Command, does not tell anyone when a text
   field is pressed: for those, use the button.
 

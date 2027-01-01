@@ -1,3 +1,11 @@
+mfruitos-shell (0.32) trixie; urgency=medium
+
+  * A keyboard that a program makes does not count as connected, such as
+    RustDesk's: the on-screen keyboard opens when a text field is pressed.
+  * The on-screen keyboard's button is in the corner of the status bar.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 15:07:07 +1100
+
 mfruitos-shell (0.31) trixie; urgency=medium
 
   * The desktop fades in within 0.4 seconds after login, not 0.7.

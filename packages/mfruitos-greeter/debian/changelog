@@ -1,3 +1,10 @@
+mfruitos-greeter (0.11) trixie; urgency=medium
+
+  * A keyboard that a program makes does not count as connected, such as
+    RustDesk's: the on-screen keyboard opens when a field is pressed.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 15:07:07 +1100
+
 mfruitos-greeter (0.10) trixie; urgency=medium
 
   * Once the password is right, the indicator turns for 0.3 seconds at least,

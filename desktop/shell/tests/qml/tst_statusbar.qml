@@ -1,7 +1,7 @@
 // The status bar with the mouse: its height on each screen, the items in a
 // Mac's order (the app in front on the left; Do Not Disturb, Search,
-// Keyboard, Wi-Fi, Bluetooth, Sound, low voltage, Battery, Control Centre
-// and the date and time on the right), which show when, what a click asks
+// Wi-Fi, Bluetooth, Sound, low voltage, Battery, Control Centre, the date
+// and time and, in the corner, Keyboard on the right), which show when, what a click asks
 // for, and the pointer moving from one menu's icon to another while a menu
 // is open.
 import QtQuick
@@ -80,9 +80,9 @@ Item {
             signalName: "laidOut"
         }
 
-        readonly property var order: ["doNotDisturbIndicator", "searchButton", "keyboardButton", "wifiButton",
+        readonly property var order: ["doNotDisturbIndicator", "searchButton", "wifiButton",
             "bluetoothButton", "soundButton", "underVoltageIndicator", "batteryButton", "controlCentreButton",
-            "clockButton"]
+            "clockButton", "keyboardButton"]
 
         function item(name) {
             const found = findChild(bar, name);
@@ -140,8 +140,8 @@ Item {
             compare(item("appName").mapToItem(bar, 0, 0).x, 16);
             compare(item("appName").text, "Thonny");
             // The last item stops at the right margin.
-            const clock = item("clockButton");
-            verify(clock.mapToItem(bar, clock.width, 0).x <= bar.width - 8);
+            const last = item("keyboardButton");
+            compare(last.mapToItem(bar, last.width, 0).x, bar.width - 8);
         }
 
         function test_visibility() {

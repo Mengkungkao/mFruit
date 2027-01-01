@@ -152,8 +152,8 @@ ShellWindow {
     function logItems() {
         if (!canLog)
             return;
-        const names = ["searchButton", "keyboardButton", "wifiButton", "bluetoothButton", "soundButton",
-                       "batteryButton", "controlCentreButton", "clockButton"];
+        const names = ["searchButton", "wifiButton", "bluetoothButton", "soundButton",
+                       "batteryButton", "controlCentreButton", "clockButton", "keyboardButton"];
         const found = [];
         const visit = item => {
             if (names.indexOf(item.objectName) >= 0 && item.visible) {

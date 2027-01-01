@@ -1,3 +1,11 @@
+mfruitos-greeter (0.11) trixie; urgency=medium
+
+  * An HDMI port that cmdline.txt forces on no longer gets the login screen
+    when nothing is plugged into it and another screen is there, such as the
+    Whisplay HAT Plus. That screen stayed black.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 15:20:00 +1100
+
 mfruitos-greeter (0.10) trixie; urgency=medium
 
   * With several screens, the login screen is in the middle of the first one.

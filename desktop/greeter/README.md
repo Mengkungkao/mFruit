@@ -88,8 +88,11 @@ shows. An `[initial_session]` of your own in `mfruitos.toml` is left alone.
 cage stretches the one window it shows over all screens, side by side. The
 login screen takes the place of the first one in it, the one that was there
 first, and the others stay black. A screen that is connected but has no
-picture size, such as a monitor that is still waking up, does not count. When
-the first is unplugged, the login screen moves to the next. Which screen is
+picture size, such as a monitor that is still waking up, does not count. Nor
+does an HDMI port that has not said what is plugged into it, as long as there
+is another screen: `cmdline.txt` can force a port on (`video=HDMI-A-1:...D`),
+and it then counts as connected with no cable in it. When the first is
+unplugged, the login screen moves to the next. Which screen is
 the main one in the desktop is each person's own choice, which the login
 screen cannot know before they log in.
 

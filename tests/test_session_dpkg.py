@@ -4482,6 +4482,20 @@ def test_login_screen_is_in_the_middle_of_the_first_of_two_screens(person):
         randr("--output", first, "--off")
         assert wait_for(lambda: in_the_middle(other), 10), log_path.read_text(errors="replace")[-2000:]
 
+    # A port forced on with nothing plugged in says nothing of itself, as a
+    # headless screen: with the first one taken for such a port, the login
+    # screen is on the other.
+    main = Path("/usr/share/mfruitos-greeter/Main.qml")
+    original = main.read_text()
+    assert original.count('startsWith("HDMI-")') == 1
+    try:
+        main.write_text(original.replace('startsWith("HDMI-")', f'startsWith("{first}")'))
+        with login_screen_on(2, "greeter-empty-port.log") as (runtime, display, process, fake, log_path):
+            assert in_the_middle(other), log_path.read_text(errors="replace")[-2000:]
+            assert orange(first)[1] == []
+    finally:
+        main.write_text(original)
+
 
 @pytest.fixture(scope="module")
 def login_screen(person):

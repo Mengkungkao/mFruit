@@ -1,8 +1,9 @@
 // mfruitos-greeter: the login screen, in dark, filling the first screen. cage
 // stretches its one window over all screens, side by side, so with several the
 // middle of the window is on none of them: the login screen is then put on the
-// first that is connected, and the others stay black. It quits once greetd has accepted the session and the login screen has
-// faded to black, so greetd can start the session.
+// first that is connected, and the others stay black. It quits once greetd has
+// accepted the session and the login screen has faded to black, so greetd can
+// start the session.
 import QtQuick
 import MFruit
 import MFruit.Greeter
@@ -18,6 +19,13 @@ Window {
 
     Component.onCompleted: Theme.colorScheme = Qt.ColorScheme.Dark
 
+    // An HDMI port that cmdline.txt forces on (video=HDMI-A-1:...D) counts as
+    // connected with nothing plugged in. A monitor says what it is; such a port
+    // does not. A built-in panel never does, and is always there.
+    function answers(screen: var): bool {
+        return !screen.name.startsWith("HDMI-") || !["", "Unknown"].includes(screen.model);
+    }
+
     // The first screen's place in the window; all of it with a single screen.
     readonly property rect place: {
         // One without a size is connected but shows nothing.
@@ -27,7 +35,8 @@ Window {
         // The window starts at the screens' top left corner, wherever that is.
         const left = Math.min(...shown.map(screen => screen.virtualX));
         const top = Math.min(...shown.map(screen => screen.virtualY));
-        return Qt.rect(shown[0].virtualX - left, shown[0].virtualY - top, shown[0].width, shown[0].height);
+        const first = shown.find(answers) ?? shown[0];
+        return Qt.rect(first.virtualX - left, first.virtualY - top, first.width, first.height);
     }
 
     LoginScreen {

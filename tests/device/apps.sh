@@ -51,18 +51,36 @@ on_pi "mkdir -p $place"
 scp -q -o IPQoS=none "$packed"/*.mfruitapp "$host:$place/"
 
 if [ "$what" = --power-cut ]; then
+	boot=$(on_pi "cat /proc/sys/kernel/random/boot_id")
 	on_pi "mfruit-app list | grep -q $id" || check Installed "mfruit-app install --yes $place/hello-1.0.mfruitapp"
-	say "Updating without end. Cut the Pi's power now, and switch it on again."
-	# Back to 1.0 and forward, with 20 MB of data to copy each time.
-	on_pi "d=~/.local/share/mfruitos/apps/$id/data; [ -e \$d/large ] || head -c 20000000 /dev/urandom >\$d/large
-		[ -e \$d/sum ] || sha256sum <\$d/large >\$d/sum; sync
-		while :; do
-			mfruit-app update --yes $place/hello-1.1.mfruitapp && mfruit-app rollback $id &&
-				mfruit-app uninstall $id && mfruit-app install --yes $place/hello-1.0.mfruitapp || exit
+	# With 5 MB of data to copy each time, for ten minutes at most.
+	on_pi "d=~/.local/share/mfruitos/apps/$id/data; [ -e \$d/large ] || head -c 5000000 /dev/urandom >\$d/large
+		[ -e \$d/sum ] || sha256sum <\$d/large >\$d/sum; sync"
+	if ! on_pi "flock -n ~/.local/share/mfruitos/apps/$id/lock true"; then
+		say "Hello is open on the Pi: close it. Waiting for that."
+		on_pi -o ServerAliveInterval=15 "flock -w 3600 ~/.local/share/mfruitos/apps/$id/lock true"
+	fi
+	say "Updating again and again. Cut the Pi's power now, and switch it on again."
+	on_pi -o ServerAliveInterval=3 -o ServerAliveCountMax=3 "end=\$((\$(date +%s) + 600)); n=0
+		mfruit-app uninstall $id
+		while [ \$(date +%s) -lt \$end ]; do
+			mfruit-app install --yes $place/hello-1.0.mfruitapp && mfruit-app update --yes $place/hello-1.1.mfruitapp &&
+				mfruit-app rollback $id && mfruit-app uninstall $id || exit
+			n=\$((n + 1)); echo round \$n
 		done" >>"$log" 2>&1 </dev/null || true
 	say "The connection has ended. Waiting for the Pi."
-	until on_pi -o ConnectTimeout=5 true 2>/dev/null; do sleep 5; done
-	on_pi "mfruit-app list; ls -laR ~/.local/share/mfruitos/apps | head -40" | tee -a "$log"
+	until now=$(on_pi -o ConnectTimeout=5 "cat /proc/sys/kernel/random/boot_id" 2>/dev/null); do sleep 5; done
+	if [ "$now" = "$boot" ]; then
+		say "FAIL: the Pi's power was not cut, or an update failed: see $log"
+		exit 1
+	fi
+	say "Rounds before the cut: $(grep -c '^round' "$log"). What the cut left:"
+	on_pi "date; mfruit-app list; cd ~/.local/share/mfruitos/apps && cat $id/state; find . | head -40; echo Empty files:; find . -type f -size 0" |
+		tee -a "$log"
+	if on_pi "mfruit-app list" | grep -q "$id"; then
+		# As it is, before any other command puts something right. 124: it ran until it was stopped.
+		check "ended with 124" "QT_QPA_PLATFORM=offscreen timeout 12 mfruit-app run $id; echo ended with \$?"
+	fi
 	check "the data is whole" "d=~/.local/share/mfruitos/apps/$id/data; sha256sum <\$d/large | cmp - \$d/sum && echo the data is whole"
 	# An installation finishes or clears away what was left; none is damaged.
 	on_pi "mfruit-app list" | grep -q "$id  1.1" || check Installed "mfruit-app install --yes $place/hello-1.1.mfruitapp"

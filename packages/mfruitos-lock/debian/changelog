@@ -7,6 +7,7 @@ mfruitos-lock (0.5) trixie; urgency=medium
     bottom, under a large clock.
   * The dots of the passcode turn into the password field, and back.
   * Once it is right the screen moves up and away to the desktop.
+  * Depends on Qt's SVG reader, for a wallpaper of that kind.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 06:00:39 +1100
 

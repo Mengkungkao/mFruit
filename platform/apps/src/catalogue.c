@@ -10,6 +10,8 @@
 #include <unistd.h>
 
 #define KEYRING "/usr/share/keyrings/mfruitos-archive-keyring.pgp"
+/* As build/catalogue/catalogue.py has it. */
+#define LARGEST_APP (G_GINT64_CONSTANT (500) * 1000 * 1000)
 #define LARGEST_CATALOGUE (4 * 1024 * 1024)
 #ifdef APP_TESTING
 #define PROTOCOLS "http,https"
@@ -264,8 +266,9 @@ catalogue_icon (const CatalogueApp *app)
   return g_file_set_contents (path, (const char *) picture, length, NULL) ? g_steal_pointer (&path) : g_strdup ("");
 }
 
-char *
-catalogue_download (const CatalogueApp *app, GError **error)
+/* Fetches what is at an address to a new file, whose path it returns. */
+static char *
+fetch_to_cache (const char *url, gint64 largest, char **sha256, GError **error)
 {
   /* Apps can be large, and /tmp is in memory. */
   g_autofree char *folder = g_build_filename (g_get_user_cache_dir (), "mfruit-app", NULL);
@@ -278,11 +281,43 @@ catalogue_download (const CatalogueApp *app, GError **error)
       return NULL;
     }
   close (fd);
-  g_autofree char *sha256 = fetch_to (app->url, path, app->size, error);
-  if (sha256 != NULL && g_str_equal (sha256, app->sha256))
+  *sha256 = fetch_to (url, path, largest, error);
+  if (*sha256 != NULL)
     return g_steal_pointer (&path);
-  if (sha256 != NULL)
-    g_set_error (error, APP_ERROR, 0, "%s is not the file that the catalogue means", app->url);
   app_remove (path, NULL);
   return NULL;
+}
+
+char *
+catalogue_download (const CatalogueApp *app, GError **error)
+{
+  g_autofree char *sha256 = NULL;
+  g_autofree char *path = fetch_to_cache (app->url, app->size, &sha256, error);
+  if (path == NULL || g_str_equal (sha256, app->sha256))
+    return g_steal_pointer (&path);
+  g_set_error (error, APP_ERROR, 0, "%s is not the file that the catalogue means", app->url);
+  app_remove (path, NULL);
+  return NULL;
+}
+
+char *
+catalogue_look_at (const char *url, GError **error)
+{
+  char *sha256 = NULL;
+  g_autofree char *path = fetch_to_cache (url, LARGEST_APP, &sha256, error);
+  if (path != NULL)
+    app_remove (path, NULL);
+  return sha256;
+}
+
+gboolean
+catalogue_url_is_valid (const char *url)
+{
+  for (const char *c = url; *c != '\0'; c++)
+    if (*c < '!' || *c > '~')
+      return FALSE;
+  g_autoptr (GUri) uri = g_uri_parse (url, G_URI_FLAGS_NONE, NULL);
+  g_auto (GStrv) schemes = g_strsplit (PROTOCOLS, ",", -1);
+  return uri != NULL && g_strv_contains ((const char * const *) schemes, g_uri_get_scheme (uri))
+         && g_uri_get_host (uri) != NULL && g_uri_get_host (uri)[0] != '\0' && g_uri_get_userinfo (uri) == NULL;
 }

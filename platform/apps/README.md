@@ -33,6 +33,12 @@ app that is not; `unfit` says why an app is not for this computer. With
 **An app is not in a sandbox:** it runs as the person who opens it and can read
 and change what they can. `mfruit-app` says so before it installs one.
 
+## For who makes an app
+
+`mfruit-app new`, `try`, `build` and `publish`: [the guide](../../docs/apps/README.md).
+`build` reads what it has packed as `install` does, so what it builds installs, and
+makes the same file from the same folder each time.
+
 ## An app
 
 A tar file, plain or compressed with gzip, xz or zstd, whose name ends in
@@ -52,10 +58,12 @@ versions 1.0 and 1.1, and a 1.2 that does not start.
 ## The code
 
 - `src/manifest.c`: reads and checks a manifest, and whether it fits this computer
-- `src/files.c`: unpacks an app, and copies, removes and flushes folders
+- `src/files.c`: unpacks and packs an app, and copies, removes and flushes folders
 - `src/apps.c`: the installed apps, their versions, and starting them
 - `src/catalogue.c`: the catalogue and the apps in it, fetched with libcurl
+- `src/author.c`: new, try, build and publish
 - `src/main.c`: the command line
 
 `tests/test_apps.py` tests it, among others by stopping every command at each of
-its steps, as a power cut would; `tests/test_catalogue.py` the catalogue.
+its steps, as a power cut would; `tests/test_catalogue.py` the catalogue, and
+`tests/test_app_tools.py` what authors use.

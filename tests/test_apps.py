@@ -587,8 +587,10 @@ def test_a_line_end_after_an_id(computer):
 
 
 def test_files_that_the_manifest_names(computer):
-    for changes in ({"entrypoint": "none"}, {"entrypoint": "icon.svg"}, {"icon": "none.png"}, {"entrypoint": "bin"}):
+    for changes in ({"entrypoint": "none"}, {"icon": "none.png"}, {"entrypoint": "bin"}):
         assert "is not a file in the app" in computer.fail("check", pack(computer.folder / "a.mfruitapp", **changes))
+    wrong = computer.fail("check", pack(computer.folder / "a.mfruitapp", entrypoint="icon.svg"))
+    assert "chmod +x icon.svg" in wrong
 
 
 def test_the_schema_knows_the_boards_there_are():

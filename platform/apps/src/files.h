@@ -8,6 +8,10 @@
  * that stay inside. */
 gboolean app_unpack (const char *package, const char *folder, GError **error);
 
+/* Packs a folder into a file that app_unpack() reads: the same file for the same
+ * content. Names that start with a dot, __pycache__ and *.mfruitapp stay out. */
+gboolean app_pack (const char *folder, const char *package, GError **error);
+
 /* Copies a folder to one that is not there yet, links as links. */
 gboolean app_copy (const char *from, const char *to, GError **error);
 

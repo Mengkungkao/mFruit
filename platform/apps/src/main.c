@@ -1,9 +1,11 @@
 /* mfruit-app: installs, updates, rolls back and removes the person's mFruit OS
  * apps, and starts them. */
 #include "apps.h"
+#include "author.h"
 #include "catalogue.h"
 #include "files.h"
 
+#include <langinfo.h>
 #include <locale.h>
 #include <stdio.h>
 #include <string.h>
@@ -22,6 +24,12 @@ static const char usage[] =
     "  run ID [ARGUMENT...]           start an app\n"
     "  check FILE                     whether a file is an app for this computer\n"
     "  manifest FILE                  the manifest.json of an app for any computer\n"
+    "\n"
+    "For who makes an app:\n"
+    "  new ID NAME                    make a folder with a small app that works\n"
+    "  try FOLDER [ARGUMENT...]       start the app in a folder, without installing it\n"
+    "  build FOLDER                   make the app's file, if it would install\n"
+    "  publish FILE ADDRESS           ask for a place in mFruit OS's catalogue, for an app on the web\n"
     "\n"
     "Apps are not kept apart from your files: an app can read and change what you can.\n";
 
@@ -261,10 +269,28 @@ install (Apps *apps, const char *what, gboolean update_only, gboolean yes, GErro
   return good;
 }
 
+static gboolean
+build (Apps *apps, const char *folder, GError **error)
+{
+  g_autoptr (AppManifest) manifest = NULL;
+  g_autofree char *package = author_build (apps, folder, &manifest, error);
+  if (package == NULL)
+    return FALSE;
+  print_manifest (manifest);
+  g_autoptr (GError) unfit = NULL;
+  if (!app_manifest_fits (manifest, apps->root, &unfit))
+    g_print ("It is not for this computer: %s\n", unfit->message);
+  g_print ("Made %s\n", package);
+  return TRUE;
+}
+
 int
 main (int argc, char **argv)
 {
   setlocale (LC_ALL, "");
+  /* The names in an app are UTF-8, which libarchive takes from the locale. */
+  if (!g_str_equal (nl_langinfo (CODESET), "UTF-8"))
+    setlocale (LC_CTYPE, "C.UTF-8");
   const char *command = argc > 1 ? argv[1] : "";
   if (g_str_equal (command, "--help") || g_str_equal (command, "help"))
     {
@@ -289,11 +315,41 @@ main (int argc, char **argv)
   if (g_str_equal (command, "run") && argc > 2)
     return apps_run (apps, argv[2], argv + 3);
 
+  g_autoptr (GError) error = NULL;
+  if (g_str_equal (command, "try") && argc > 2)
+    {
+      author_try (apps, argv[2], argv + 3, &error);
+      g_printerr ("mfruit-app: %s\n", error->message);
+      return 1;
+    }
+  if (g_str_equal (command, "new") && argc == 4)
+    {
+      g_autofree char *folder = author_new (argv[2], argv[3], &error);
+      if (folder == NULL)
+        {
+          g_printerr ("mfruit-app: %s\n", error->message);
+          return 1;
+        }
+      g_print ("Made the folder %s. To start the app in it: mfruit-app try %s\n", folder, folder);
+      return 0;
+    }
+
+  if (g_str_equal (command, "publish") && argc == 4)
+    {
+      g_autofree char *next = author_publish (apps, argv[2], argv[3], &error);
+      if (next == NULL)
+        {
+          g_printerr ("mfruit-app: %s\n", error->message);
+          return 1;
+        }
+      g_print ("%s", next);
+      return 0;
+    }
+
   const char *option = argc == 4 ? argv[2] : NULL;
   const char *what = argc == 3 || argc == 4 ? argv[argc - 1] : NULL;
   const gboolean yes = g_strcmp0 (option, "--yes") == 0;
   const gboolean with_data = g_strcmp0 (option, "--delete-data") == 0;
-  g_autoptr (GError) error = NULL;
   gboolean good;
   if (what != NULL && what[0] == '-')
     what = NULL;
@@ -343,6 +399,8 @@ main (int argc, char **argv)
     good = check (apps, what, FALSE, &error);
   else if (what != NULL && g_str_equal (command, "manifest") && option == NULL)
     good = check (apps, what, TRUE, &error);
+  else if (what != NULL && g_str_equal (command, "build") && option == NULL)
+    good = build (apps, what, &error);
   else
     {
       g_printerr ("%s", usage);

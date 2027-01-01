@@ -1,3 +1,10 @@
+mfruitos-shell (0.35) trixie; urgency=medium
+
+  * The windows of a web app in mFruit OS's own format have its name and icon
+    in the Dock and the status bar, whichever version of it runs.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 17:27:43 +1100
+
 mfruitos-shell (0.30) trixie; urgency=medium
 
   * Control Centre has Lock beside Rest, when mfruitos-lock is installed.

@@ -2,7 +2,7 @@
 
 `mfruit-app`: installs, updates, rolls back, uninstalls and starts apps in mFruit
 OS's own format, from a terminal, for the person who runs it. C on GLib,
-json-glib and libarchive. Packaged as
+json-glib, libarchive and libcurl. Packaged as
 [`mfruitos-apps`](../../packages/mfruitos-apps/README.md). Why it is as it is:
 [the design](../../docs/superpowers/specs/2026-12-31-app-format-design.md).
 
@@ -10,6 +10,13 @@ json-glib and libarchive. Packaged as
     mfruit-app update hello-1.1.mfruitapp
     mfruit-app rollback org.mfruitos.Hello
     mfruit-app uninstall org.mfruitos.Hello
+
+`mfruit-app available` lists the apps in mFruit OS's
+[catalogue](../../build/catalogue/README.md), and `install` and `update` take the
+ID of one in the place of a file. The catalogue is one file beside the APT
+archive, signed with the archive's key. `gpgv` checks it with the keys in
+`mfruitos-keyring`, and it must not be older than the one before. An app is
+fetched from its author's address and has to have the SHA-256 in the catalogue.
 
 **An app is not in a sandbox:** it runs as the person who opens it and can read
 and change what they can. `mfruit-app` says so before it installs one.
@@ -35,7 +42,8 @@ versions 1.0 and 1.1, and a 1.2 that does not start.
 - `src/manifest.c`: reads and checks a manifest, and whether it fits this computer
 - `src/files.c`: unpacks an app, and copies, removes and flushes folders
 - `src/apps.c`: the installed apps, their versions, and starting them
+- `src/catalogue.c`: the catalogue and the apps in it, fetched with libcurl
 - `src/main.c`: the command line
 
 `tests/test_apps.py` tests it, among others by stopping every command at each of
-its steps, as a power cut would.
+its steps, as a power cut would; `tests/test_catalogue.py` the catalogue.

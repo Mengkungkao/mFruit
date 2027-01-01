@@ -2,6 +2,7 @@
 #pragma once
 
 #include <gio/gio.h>
+#include <json-glib/json-glib.h>
 
 #define APP_ERROR (app_error_quark ())
 GQuark app_error_quark (void);
@@ -23,6 +24,9 @@ typedef struct {
 
 void app_manifest_free (AppManifest *manifest);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (AppManifest, app_manifest_free)
+
+/* What a manifest says, without looking for any file. */
+AppManifest *app_manifest_parse (JsonObject *object, GError **error);
 
 /* manifest.json in an app's folder, whose entrypoint and icon must be there. */
 AppManifest *app_manifest_load (const char *folder, GError **error);

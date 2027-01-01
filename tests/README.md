@@ -130,6 +130,12 @@ cut. `test_apps_dpkg.py` checks the installed package, in the session test's
 container. `device/apps.sh <user>@<address> [mfruitos-apps.deb]` does it on a
 Pi, and with `--power-cut` you cut the Pi's power while it updates.
 
+`test_catalogue.py` does the whole way of the catalogue of apps with a throwaway
+key: `build/catalogue/catalogue.py` makes it and refuses what is wrong,
+`publish.sh` signs it beside an archive and again with a new key, and `mfruit-app`
+installs from it, and refuses one that is not signed, changed or older, and an
+app that is another file.
+
 `test_system.py` builds `mfruitos-system` (`platform/system`) with CMake, with
 no compiler warnings allowed, and runs its unit tests in C with `ctest`
 against `platform/system/tests/raspi-config.sh`, a stand-in `raspi-config`

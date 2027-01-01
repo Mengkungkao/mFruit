@@ -43,8 +43,6 @@ A window opens with a number and **Add one**. Close it, change something in
 
 `try` keeps its data apart from that of the installed app.
 
-For an LED and a button on the Pi's pins, look at [Hello Hardware](hello-hardware.md).
-
 **Python packages** that mFruit OS does not have go into the app's own folder:
 
     python3 -m pip install --target lib requests

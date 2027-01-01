@@ -50,7 +50,8 @@ or token of theirs is asked for or kept, and no other program is needed.
 
 - `platform/sdk/template/`: the app that `new` copies: `manifest.json`, `main.py`,
   `Main.qml`, `icon.svg`, `README.md`.
-- `platform/sdk/hello-hardware/`: the GPIO sample: an LED on a pin that is
+- Taken out on 2027-01-01 at the owner's word, for the sake of the HAT on their Pi:
+  `platform/sdk/hello-hardware/`, the GPIO sample: an LED on a pin that is
   switched, dimmed and blinked, and a button that is read, with GPIO Zero. It says
   so when another program has the pin, and lets go of its pins when it is closed.
 - `new`, `try`, `build`, `publish` in `mfruit-app`. `build` leaves out `.git`,

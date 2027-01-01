@@ -16,8 +16,8 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 # platform/api/ beside this folder (api/ beside apps/ in the source package).
 set(API_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../api" CACHE PATH "The folder of the manifest's schema")
 
-# The template that "new" copies, and the sample: platform/sdk/.
-set(SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../sdk" CACHE PATH "The folder of the template and the sample")
+# The template that "new" copies: platform/sdk/.
+set(SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../sdk" CACHE PATH "The folder with the template")
 
 function(add_program name)
     add_executable(${name} src/apps.c src/apps.h src/author.c src/author.h src/catalogue.c src/catalogue.h src/files.c src/files.h src/main.c src/manifest.c src/manifest.h)
@@ -34,7 +34,7 @@ endfunction()
 add_program(mfruit-app)
 install(TARGETS mfruit-app RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES ${API_DIR}/manifest.schema.json DESTINATION ${CMAKE_INSTALL_DATADIR}/mfruitos/api)
-install(DIRECTORY ${SDK_DIR}/template ${SDK_DIR}/hello-hardware DESTINATION ${CMAKE_INSTALL_DATADIR}/mfruitos/sdk
+install(DIRECTORY ${SDK_DIR}/template DESTINATION ${CMAKE_INSTALL_DATADIR}/mfruitos/sdk
     USE_SOURCE_PERMISSIONS PATTERN __pycache__ EXCLUDE)
 
 # The same program, which tests/test_apps.py can stop at any step, as a power

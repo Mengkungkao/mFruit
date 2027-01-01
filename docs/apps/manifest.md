@@ -29,7 +29,7 @@ The rules for programs are in the [schema](../../platform/api/manifest.schema.js
 | `bluetooth` | Bluetooth |
 | `camera` | the camera |
 | `microphone` | the microphone |
-| `gpio` | the Raspberry Pi's pins |
+| `gpio` | the Raspberry Pi's pins. A HAT uses some of them: an app that drives one of those can damage the HAT |
 | `usb-serial` | boards and devices on USB |
 | `files` | the person's own files |
 

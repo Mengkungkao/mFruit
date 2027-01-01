@@ -23,7 +23,6 @@ Depends: gpgv,
          python3-pyside6.qtquick,
          ${misc:Depends},
          ${shlibs:Depends}
-Recommends: python3-gpiozero, python3-lgpio
 Description: mFruit OS app manager: install, update and roll back apps
  mfruit-app installs, updates, rolls back, uninstalls and starts apps in the
  format of mFruit OS, from a terminal. They are kept in the home folder of the
@@ -36,9 +35,8 @@ Description: mFruit OS app manager: install, update and roll back apps
  It installs them from a file, or by name from the catalogue of apps that
  mFruit OS signs.
  .
- For who makes an app it has a template in Python with a Qt Quick window, a
- sample that uses a Raspberry Pi's pins, and commands that try an app, build its
- file and ask for a place in the catalogue.
+ For who makes an app it has a template in Python with a Qt Quick window, and
+ commands that try an app, build its file and ask for a place in the catalogue.
  .
  Apps are not kept apart from the person's files: an app can read and change
  what the person can.

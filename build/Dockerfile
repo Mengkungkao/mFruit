@@ -6,7 +6,7 @@
 # umockdev, which makes USB devices up, are for tests/test_hardware.py. GPIO
 # Zero, smbus2 and bme280 are for tests/test_gpio_helper.py, on mock pins.
 # PySide6 and the QML modules are for tests/test_app_tools.py, which opens the
-# windows of the template and the sample for app authors.
+# window of the template for app authors.
 #
 # BUILD_UID and BUILD_GID are the user and group that the Makefile runs the
 # container as. sbuild and mmdebstrap need that user to have a name and a

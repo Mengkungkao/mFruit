@@ -5,7 +5,7 @@ mfruitos-greeter (0.13) trixie; urgency=medium
   * Once the password is right, the indicator turns for 0.3 seconds at least,
     not 0.8: the desktop comes up that much sooner.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 15:07:07 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 17:00:18 +1100
 
 mfruitos-greeter (0.11) trixie; urgency=medium
 

@@ -614,3 +614,15 @@ def test_the_versions_agree(build):
     version = re.match(r"mfruitos-apps \(([^)]+)\)", changelog).group(1)
     result = subprocess.run([str(build / "mfruit-app"), "--version"], capture_output=True, text=True)
     assert result.stdout == f"mfruit-app {version}\n"
+
+
+def test_the_store_is_told_which_version_it_can_go_back_to(computer):
+    def before():
+        return json.loads(computer.do("available", "--json", "--offline"))["apps"][0]["before"]
+    computer.install()
+    assert before() == ""
+    computer.install("1.1")
+    assert before() == "1.0"
+    # Then the one that is kept is the newer: an update, and no way back.
+    computer.do("rollback", ID)
+    assert before() == ""

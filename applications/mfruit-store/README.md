@@ -68,7 +68,9 @@ mfruit-store music player    # a search
   the category **mFruit**, the first. An app's page says what the app uses,
   as its manifest does; a button in a list installs only those by mFruit,
   anyone else's has its page opened first. They are the person's own: no
-  password, and Update All takes them along.
+  password, and Update All takes them along. After an update the version before
+  is kept, and the page has **Go Back to Version 1.0**, which asks first. What
+  the app saved stays as it is; the newer version is then an update again.
 - **Closed while it works**, the program goes on without a window until that is
   done, and then ends. Opened again meanwhile, the same window comes back.
 - **One window**: started again, mFruit Store comes forward, at the app that was
@@ -162,7 +164,7 @@ apps of Pi-Apps have none.
 | `src/piapps.*` | The apps of Pi-Apps, read from the person's copy of it in `~/.local/share/mfruit-store/pi-apps` |
 | `src/piappssoftware.*` | `PiAppsSoftware`: installing and removing one of them, with the plugin's script |
 | `src/mfruitapps.*` | The apps in mFruit OS's own format, as `mfruit-app available --json` lists them: what is here at once, then what is new on the web |
-| `src/mfruitappsoftware.*` | `MFruitAppSoftware`: installing, updating and removing one of them, with `mfruit-app` |
+| `src/mfruitappsoftware.*` | `MFruitAppSoftware`: installing, updating, going back and removing one of them, with `mfruit-app` |
 | `pi-apps/pi-apps` | The plugin's script: fetches Pi-Apps, installs and removes, one at a time |
 | `pi-apps/bin/sudo`, `pi-apps/ask` | `sudo` as Pi-Apps' scripts find it, which asks in a window |
 | `pi-apps/main.cpp`, `passwordwindow.*`, `Password*.qml` | That window, `mfruit-store-password`: the shell's password box (`PasswordPanel.qml` is a link to it) over the whole screen, or in a plain window where there is no labwc |

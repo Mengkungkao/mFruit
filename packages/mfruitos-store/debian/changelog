@@ -1,3 +1,10 @@
+mfruitos-store (0.12) trixie; urgency=medium
+
+  * An app in mFruit OS's own format can go back to the version before, as
+    long as that is kept: Go Back to Version, on its page.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 04:30:00 +1100
+
 mfruitos-store (0.9.1) trixie; urgency=medium
 
   * Just after the password, or when none is needed, an installation cannot

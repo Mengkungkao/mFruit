@@ -181,10 +181,19 @@ add_string (JsonBuilder *json, const char *name, const char *value)
   json_builder_add_string_value (json, value);
 }
 
-static void
-add_app (JsonBuilder *json, const AppManifest *manifest, const char *installed, const char *icon, gint64 size,
-         const char *unfit)
+/* The version that rollback would bring, if that is an older one; or "". */
+static char *
+version_before (const AppState *state, const char *installed)
 {
+  g_autofree char *before = state != NULL ? g_strndup (state->previous, strcspn (state->previous, "-")) : g_strdup ("");
+  return g_strdup (before[0] != '\0' && app_version_compare (before, installed) < 0 ? before : "");
+}
+
+static void
+add_app (JsonBuilder *json, const AppManifest *manifest, const AppState *state, const char *installed, const char *icon,
+         gint64 size, const char *unfit)
+{
+  g_autofree char *before = version_before (state, installed);
   json_builder_begin_object (json);
   add_string (json, "id", manifest->id);
   add_string (json, "name", manifest->name);
@@ -194,6 +203,7 @@ add_app (JsonBuilder *json, const AppManifest *manifest, const char *installed, 
   add_string (json, "installed", installed);
   json_builder_set_member_name (json, "update");
   json_builder_add_boolean_value (json, installed[0] != '\0' && app_version_compare (installed, manifest->version) < 0);
+  add_string (json, "before", before);
   add_string (json, "icon", icon);
   add_strings (json, "permissions", manifest->permissions);
   add_strings (json, "ports", manifest->ports);
@@ -225,7 +235,7 @@ available_json (Apps *apps, gboolean offline)
       g_autoptr (AppManifest) installed = state != NULL ? apps_get_manifest (apps, state, NULL) : NULL;
       g_autofree char *icon = catalogue_icon (app);
       app_manifest_fits (app->manifest, apps->root, &unfit);
-      add_app (json, app->manifest, installed != NULL ? installed->version : "", icon, app->size,
+      add_app (json, app->manifest, state, installed != NULL ? installed->version : "", icon, app->size,
                unfit != NULL ? unfit->message : "");
     }
   g_auto (GStrv) ids = apps_list (apps);
@@ -238,7 +248,7 @@ available_json (Apps *apps, gboolean offline)
       if (manifest == NULL)
         continue;
       g_autofree char *icon = apps_get_icon (apps, state, manifest);
-      add_app (json, manifest, manifest->version, icon, 0, "");
+      add_app (json, manifest, state, manifest->version, icon, 0, "");
     }
   json_builder_end_array (json);
   json_builder_end_object (json);

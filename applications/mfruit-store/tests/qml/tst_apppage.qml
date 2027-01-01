@@ -371,8 +371,32 @@ Item {
             tryCompare(find("getButton"), "visible", true);
         }
 
+        function test_goes_back_to_the_version_before() {
+            testStore.addMFruitApps();
+            testStore.setMFruitApp("org.mfruitos.Maker", "1.1", "1.1");
+            testStore.setMFruitAppBefore("1.0");
+            const page = start("org.mfruitos.Maker");
+            tryCompare(find("goBackRow"), "visible", true);
+            compare(find("goBackRow").text, "Go Back to Version 1.0");
+            click("goBackRow");
+            tryCompare(page.confirmAlert, "opened", true);
+            compare(page.confirmAlert.title, "Go Back to Version 1.0?");
+            // Nothing happens without a yes.
+            page.confirmAlert.clicked(0);
+            page.confirmAlert.close();
+            compare(find("versionRow").value, "1.1");
+            tryCompare(page.confirmAlert, "opened", false);
+            click("goBackRow");
+            tryCompare(page.confirmAlert, "opened", true);
+            page.confirmAlert.clicked(1);
+            tryCompare(find("versionRow"), "value", "1.0");
+            tryCompare(find("goBackRow"), "visible", false);
+            verify(find("removeRow").visible);
+        }
+
         function test_debians_apps_say_nothing_of_pi_apps() {
             start();
+            verify(!find("goBackRow").visible);
             verify(!find("uses").visible);
             verify(!find("piAppsWarning").visible);
             verify(!find("originRow").visible);

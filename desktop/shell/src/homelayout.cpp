@@ -78,6 +78,12 @@ HomeLayout::HomeLayout(QObject *parent)
     : QAbstractListModel(parent)
 {
     connect(Apps::instance(), &Apps::changed, this, &HomeLayout::refresh);
+    // An app added to the dock leaves the home screen, and comes back to its
+    // place, or after the others, when it is taken out.
+    connect(Pinned::instance(), &Pinned::changed, this, [this] {
+        m_pinned = Pinned::instance()->apps();
+        refresh();
+    });
     reload();
 }
 
@@ -113,7 +119,7 @@ QString HomeLayout::folderName(const QStringList &categories, const QStringList 
 
 void HomeLayout::reload()
 {
-    m_pinned = Pinned::apps();
+    m_pinned = Pinned::instance()->apps();
     m_rules = {};
     m_defaultPages = {};
     m_items.clear();

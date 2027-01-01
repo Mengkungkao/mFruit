@@ -50,6 +50,7 @@ set(shell_sources
     src/pinned.h src/pinned.cpp
     src/homelayout.h src/homelayout.cpp
     src/appsearch.h src/appsearch.cpp
+    src/appunits.h src/appunits.cpp
     src/recency.h src/frontwindow.h
     src/leftfull.h src/leftfull.cpp
     src/notifications.h src/notifications.cpp
@@ -184,6 +185,14 @@ if(BUILD_TESTING)
         add_test(NAME ${name} COMMAND tst_${name})
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     endforeach()
+    # Ending an app, against a systemd of the test's own.
+    qt_add_executable(tst_appunits tests/tst_appunits.cpp ${shell_sources}
+        "${common_dir}/tests/testbus.h" "${common_dir}/tests/testbus.cpp")
+    target_include_directories(tst_appunits PRIVATE src "${common_dir}" "${common_dir}/tests")
+    target_compile_definitions(tst_appunits PRIVATE MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}")
+    target_link_libraries(tst_appunits PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::DBus Qt6::Test PkgConfig::GIO
+        PkgConfig::UDEV PkgConfig::POLKIT PkgConfig::PULSE PkgConfig::ALSA)
+    add_test(NAME appunits COMMAND tst_appunits)
     # The sound against a PulseAudio of the test's own; skipped without it.
     qt_add_executable(tst_volume tests/tst_volume.cpp src/logging.h src/logging.cpp ${volume_sources}
         "${common_dir}/tests/mocksound.h" "${common_dir}/tests/mocksound.cpp")

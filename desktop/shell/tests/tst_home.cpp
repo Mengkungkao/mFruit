@@ -4,12 +4,14 @@
 #include "appsearch.h"
 #include "apps.h"
 #include "homelayout.h"
+#include "pinned.h"
 
 #include <QAbstractItemModelTester>
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QSettings>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -322,6 +324,51 @@ private Q_SLOTS:
         QCOMPARE(m_layout->describe(), u"[Beta, Zeta, Alpha, Settings{Delta, Gamma}, Utilities{\u00c9clair}, Omega]"_s);
         QVERIFY(QFile::remove(m_apps + u"omega.desktop"_s));
         QVERIFY(rescanned());
+    }
+
+    // Added to the dock, an app leaves the home screen; taken out, it is
+    // there again. The choice is kept, also that there are none.
+    void pinsChange()
+    {
+        fresh();
+        Pinned *pinned = Pinned::instance();
+        QSignalSpy changed(pinned, &Pinned::changed);
+        const auto kept = [] {
+            return QSettings(u"mfruitos"_s, u"shell"_s).value(u"Dock/pinned"_s).toStringList();
+        };
+        QCOMPARE(pinned->apps(), QStringList{u"pinned.desktop"_s});
+        QVERIFY(row(u"app:alpha.desktop"_s) >= 0 && row(u"app:pinned.desktop"_s) < 0);
+        pinned->add(u"alpha.desktop"_s);
+        QCOMPARE(changed.count(), 1);
+        QCOMPARE(pinned->apps(), QStringList({u"pinned.desktop"_s, u"alpha.desktop"_s}));
+        QCOMPARE(kept(), pinned->apps());
+        QCOMPARE(row(u"app:alpha.desktop"_s), -1);
+        pinned->add(u"alpha.desktop"_s);
+        pinned->add(QString());
+        pinned->remove(u"beta.desktop"_s);
+        QCOMPARE(changed.count(), 1);
+
+        pinned->remove(u"pinned.desktop"_s);
+        QVERIFY(row(u"app:pinned.desktop"_s) >= 0);
+        pinned->remove(u"alpha.desktop"_s);
+        QVERIFY(row(u"app:alpha.desktop"_s) >= 0);
+        // None, and not the defaults, after a restart too.
+        QCOMPARE(pinned->apps(), QStringList());
+        pinned->add(u"pinned.desktop"_s);
+        pinned->remove(u"pinned.desktop"_s);
+        pinned->reload();
+        QCOMPARE(pinned->apps(), QStringList());
+
+        // In a layout of the person's own it goes back to its place.
+        m_layout->move(u"app:alpha.desktop"_s, 0, 0);
+        m_layout->commit();
+        const QString before = m_layout->describe();
+        pinned->add(u"alpha.desktop"_s);
+        QVERIFY(m_layout->describe() != before);
+        pinned->remove(u"alpha.desktop"_s);
+        QCOMPARE(m_layout->describe(), before);
+        pinned->add(u"pinned.desktop"_s);
+        fresh();
     }
 
     void searchFolds()

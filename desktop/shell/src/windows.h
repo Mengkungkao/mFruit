@@ -143,6 +143,9 @@ public:
     Showing showing() const { return m_showing; }
     QString activeAppId() const { return m_activeAppId; }
     int revision() const { return m_revision; }
+    // A row's ID, and when it was last in use (ToplevelHandle::recent).
+    int idOf(int row) const { return m_windows.at(row)->id(); }
+    quint64 recentOf(int row) const { return m_windows.at(row)->recent(); }
     int rowCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;

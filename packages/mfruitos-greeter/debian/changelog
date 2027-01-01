@@ -1,4 +1,4 @@
-mfruitos-greeter (0.11) trixie; urgency=medium
+mfruitos-greeter (0.13) trixie; urgency=medium
 
   * A keyboard that a program makes does not count as connected, such as
     RustDesk's: the on-screen keyboard opens when a field is pressed.

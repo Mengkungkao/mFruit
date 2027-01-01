@@ -1,3 +1,11 @@
+mfruitos-desktop (0.18) trixie; urgency=medium
+
+  * Does not bring GPIO & Sensors (mfruitos-gpio) for now: a HAT uses pins
+    of its own, and driving one of those can damage it. Where it is
+    installed it stays, and can now be removed by itself.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 22:04:21 +1100
+
 mfruitos-desktop (0.17) trixie; urgency=medium
 
   * mDeveloper is an app of mFruit Store now, in the category mFruit, and

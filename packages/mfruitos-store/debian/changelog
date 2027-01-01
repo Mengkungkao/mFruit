@@ -1,9 +1,16 @@
-mfruitos-store (0.10) trixie; urgency=medium
+mfruitos-store (0.12) trixie; urgency=medium
 
   * An app in mFruit OS's own format can go back to the version before, as
     long as that is kept: Go Back to Version, on its page.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 22:22:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 04:30:00 +1100
+
+mfruitos-store (0.9.1) trixie; urgency=medium
+
+  * Just after the password, or when none is needed, an installation cannot
+    be cancelled for a moment. The button did not know, and a Cancel was lost.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 23:10:00 +1100
 
 mfruitos-store (0.9) trixie; urgency=medium
 

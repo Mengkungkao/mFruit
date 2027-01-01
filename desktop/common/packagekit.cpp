@@ -63,6 +63,8 @@ void PackageKitTransaction::start()
         switch (answer) {
         case PolkitAsk::Answer::Allowed:
             create();
+            // It cannot be cancelled until PackageKit says so.
+            Q_EMIT changed();
             break;
         case PolkitAsk::Answer::Denied:
             Q_EMIT error(errorNotAuthorized, u"polkit did not allow it."_s);

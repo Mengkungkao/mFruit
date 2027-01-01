@@ -56,7 +56,14 @@ Item {
             chosen.clear();
             dismissed.clear();
             mouseMove(panel, 2, 2);
-            wait(0);
+            laidOut();
+        }
+
+        // The rows and the card are where they belong only after the next
+        // polish, which wait(0) does not wait for: until then a press lands
+        // on the menu as it was before.
+        function laidOut() {
+            verify(waitForPolish(root.Window.window));
         }
 
         function rows() {
@@ -68,6 +75,7 @@ Item {
             return found;
         }
         function press(action, index) {
+            laidOut();
             const item = row(action, index);
             mouseClick(item, item.width / 2, item.height / 2);
         }
@@ -108,8 +116,6 @@ Item {
 
         function test_a_press_says_what_was_chosen() {
             panel.app = app([theWindow(4, "one"), theWindow(9, "two")]);
-            // The rows are in place a frame later.
-            tryVerify(() => row("quit").y > row("window", 1).y && row("window", 1).y > 0);
             press("window", 1);
             compare(chosen.signalArguments[0][0], "window");
             compare(chosen.signalArguments[0][1], 9);
@@ -202,7 +208,7 @@ Item {
         function test_where_the_card_goes(data) {
             panel.width = data.width;
             panel.anchor = data.anchor;
-            wait(0);
+            laidOut();
             const card = panel.card;
             verify(card.x >= 8 && card.x + card.width <= data.width - 8, card.x + " " + card.width);
             verify(card.y >= panel.topInset && card.y + card.height <= panel.height);
@@ -219,7 +225,7 @@ Item {
             for (let i = 0; i < 40; ++i)
                 many.push(theWindow(i + 1, "window " + i));
             panel.app = app(many);
-            wait(0);
+            laidOut();
             const card = panel.card;
             verify(card.y >= panel.topInset && card.y + card.height <= 660);
             keyClick(Qt.Key_Up);
@@ -248,7 +254,7 @@ Item {
         function test_rows_for_a_finger() {
             verify(row("quit").height >= 28);
             panel.touch = true;
-            wait(0);
+            laidOut();
             verify(row("quit").height >= 44);
         }
     }

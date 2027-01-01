@@ -77,7 +77,8 @@ Item {
             apps.setProperty(3, "firstUnpinned", true);
             apps.setProperty(1, "active", true);
             mouseMove(shelf, 5, 5);
-            tryCompare(shelf, "grow", 0);
+            // Exactly 0: tryCompare takes the last of the shrinking for it.
+            tryVerify(() => shelf.grow === 0);
             activated.clear();
             menuAsked.clear();
             settle();

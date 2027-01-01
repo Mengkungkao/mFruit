@@ -7,6 +7,11 @@ name: Sign the archive again
 
 on:
   workflow_dispatch:
+    inputs:
+      trust_commit:
+        description: "Only after a key was revoked or taken out: the full ID of the gh-pages commit that you know is good"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -28,6 +33,7 @@ jobs:
         env:
           MFRUITOS_ARCHIVE_SIGNING_KEY: ${{ secrets.MFRUITOS_ARCHIVE_SIGNING_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
+          ARCHIVE_TRUST_COMMIT: ${{ inputs.trust_commit }}
         run: make archive ARGS=export
 
       - name: Check the archive that GitHub Pages serves

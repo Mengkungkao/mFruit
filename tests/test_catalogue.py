@@ -19,7 +19,8 @@ from pathlib import Path
 import pytest
 
 from test_apps import ID, MANIFEST, Computer, build, pack  # noqa: F401
-from test_archive import CHECK, DEARMOR, TOP, WAIT, Archive, Key, needs_reprepro, run
+from test_archive import (CHECK, DEARMOR, TOP, WAIT, Archive, Key, change_branch, needs_reprepro,
+                          refuses_to_publish, run)
 
 spec = importlib.util.spec_from_file_location("catalogue", TOP / "build/catalogue/catalogue.py")
 catalogue = importlib.util.module_from_spec(spec)
@@ -247,6 +248,48 @@ def test_it_changes_to_a_new_key_with_the_archive(tmp_path, key):
         archive.publish("export", key=other, keys=other.keys)
     finally:
         other.close()
+
+
+@needs_reprepro
+def test_a_revoked_keys_catalogue_is_signed_again_only_for_the_owner(tmp_path, key):
+    """After a theft the old key signs for nothing: the owner names the one
+    state of gh-pages that they know, and the catalogue in it comes along."""
+    archive = Archive(tmp_path, key)
+    file = tmp_path / "catalogue.json"
+    file.write_text(json.dumps({"format": 1, "made": MADE, "apps": []}))
+    archive.publish("export")
+    archive.publish("catalogue", file)
+    (known,) = archive.commits()
+    other = Key(tmp_path, "mFruit OS archive test key two")
+    try:
+        how = {"key": other, "keys": other.keys}
+        assert archive.publish("export", check=False, **how).returncode != 0
+        archive.publish("export", ARCHIVE_TRUST_COMMIT=known, **how)
+        assert signed_text(archive.tree(), other.keys, tmp_path)["made"] == MADE
+        # From then on its own signature is enough.
+        archive.publish("export", **how)
+    finally:
+        other.close()
+
+
+@needs_reprepro
+def test_a_catalogue_signed_with_a_revoked_subkey_is_not_signed_again(tmp_path, key):
+    """gpgv alone accepts one: the archive here has our good signature, the
+    catalogue that of a subkey that leaked and was revoked."""
+    archive = Archive(tmp_path, key)
+    archive.publish("export")
+    file = tmp_path / "catalogue.json"
+    file.write_text(json.dumps({"format": 1, "made": MADE, "apps": []}))
+    archive.publish("catalogue", file)
+    (known,) = archive.commits()
+    planted = (archive.tree() / "catalogue/catalogue.json.asc").read_bytes()
+    run("gpg", "--homedir", key.home, "--batch", "--no-tty", "--passphrase", "", "--command-fd", "0",
+        "--pinentry-mode", "loopback", "--edit-key", key.fpr, input="key 1\nrevkey\ny\n1\n\ny\nsave\n")
+    key.gpg("--quick-add-key", key.fpr, "ed25519", "sign", "1d")
+    (key.keys / "mfruitos-archive.asc").write_text(key.gpg("--armor", "--export", key.fpr))
+    archive.publish("export", ARCHIVE_TRUST_COMMIT=known)
+    change_branch(archive, lambda site: (site / "catalogue/catalogue.json.asc").write_bytes(planted))
+    assert "the published catalogue is not signed by a key in" in refuses_to_publish(archive)
 
 
 @needs_reprepro

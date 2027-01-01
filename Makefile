@@ -100,7 +100,7 @@ catalogue: image
 	$(RUN) $(IMAGE) build/catalogue/make.sh
 
 archive: image
-	$(RUN) -e MFRUITOS_ARCHIVE_SIGNING_KEY -e GITHUB_TOKEN $(IMAGE) build/archive/publish.sh $(ARGS)
+	$(RUN) -e MFRUITOS_ARCHIVE_SIGNING_KEY -e GITHUB_TOKEN -e ARCHIVE_TRUST_COMMIT $(IMAGE) build/archive/publish.sh $(ARGS)
 
 os-image:
 	git submodule update --init build/pi-gen

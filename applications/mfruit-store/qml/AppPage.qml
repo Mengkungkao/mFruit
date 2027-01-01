@@ -18,6 +18,7 @@ StackPage {
     readonly property bool canRemove: software.removable && !software.busy
     // Its own script installs it: see PiApps.
     readonly property bool fromPiApps: app.origin === "pi-apps"
+    readonly property bool fromMFruit: app.origin === "mfruit"
     // For tests.
     readonly property alias confirmAlert: confirmAlert
     readonly property alias messageAlert: messageAlert
@@ -404,7 +405,7 @@ StackPage {
                             here ? { label: "Size", value: software.installedSize }
                                  : { label: "Download", value: software.downloadSize || later },
                             { label: "Category", value: page.app.category },
-                            { label: "From", value: page.fromPiApps ? "Pi-Apps" : "" }].filter(fact => fact.value);
+                            { label: "From", value: page.fromPiApps ? "Pi-Apps" : page.fromMFruit ? "mFruit OS" : "" }].filter(fact => fact.value);
                 }
             }
 
@@ -493,16 +494,35 @@ StackPage {
                         InfoRow {
                             objectName: "originRow"
 
-                            visible: page.fromPiApps
+                            visible: page.fromPiApps || page.fromMFruit
                             text: "From"
-                            value: "Pi-Apps"
+                            value: page.fromMFruit ? "mFruit OS" : "Pi-Apps"
                         }
                         InfoRow {
                             objectName: "packageRow"
 
-                            visible: !page.fromPiApps
+                            visible: !page.fromPiApps && !page.fromMFruit
                             text: "Debian Package"
                             value: page.app.package
+                        }
+                    }
+
+                    GroupedList {
+                        objectName: "uses"
+
+                        width: parent.width
+                        visible: page.app.uses.length > 0
+                        header: "What It Uses"
+                        footer: "As the app says itself. mFruit OS does not hold it to that."
+
+                        Repeater {
+                            model: page.app.uses
+
+                            InfoRow {
+                                required property string modelData
+
+                                text: modelData
+                            }
                         }
                     }
 

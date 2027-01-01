@@ -12,7 +12,7 @@
 static const char usage[] =
     "Usage: mfruit-app COMMAND\n"
     "\n"
-    "  available                      the apps in mFruit OS's catalogue\n"
+    "  available [--json] [--offline] the apps in mFruit OS's catalogue\n"
     "  install [--yes] FILE|ID        install an app, or update it\n"
     "  update [--yes] FILE|ID         update an app that is installed\n"
     "  rollback ID                    use the version before again, with today's data\n"
@@ -127,10 +127,10 @@ list (Apps *apps)
 /* The apps in the catalogue: in the newest one, or without a connection in the
  * one that is here. */
 static gboolean
-available (Apps *apps, GError **error)
+available (Apps *apps, gboolean offline, GError **error)
 {
   g_autoptr (GError) wrong = NULL;
-  if (!catalogue_refresh (apps, &wrong))
+  if (!offline && !catalogue_refresh (apps, &wrong))
     g_printerr ("mfruit-app: there is no newer catalogue: %s\n", wrong->message);
   g_autoptr (GPtrArray) catalogue = catalogue_load (apps, error);
   if (catalogue == NULL)
@@ -154,6 +154,89 @@ available (Apps *apps, GError **error)
                note != NULL ? note : "");
     }
   return TRUE;
+}
+
+static void
+add_strings (JsonBuilder *json, const char *name, GStrv list)
+{
+  json_builder_set_member_name (json, name);
+  json_builder_begin_array (json);
+  for (guint i = 0; list[i] != NULL; i++)
+    json_builder_add_string_value (json, list[i]);
+  json_builder_end_array (json);
+}
+
+static void
+add_string (JsonBuilder *json, const char *name, const char *value)
+{
+  json_builder_set_member_name (json, name);
+  json_builder_add_string_value (json, value);
+}
+
+static void
+add_app (JsonBuilder *json, const AppManifest *manifest, const char *installed, const char *icon, gint64 size,
+         const char *unfit)
+{
+  json_builder_begin_object (json);
+  add_string (json, "id", manifest->id);
+  add_string (json, "name", manifest->name);
+  add_string (json, "description", manifest->description);
+  add_string (json, "category", manifest->category);
+  add_string (json, "version", manifest->version);
+  add_string (json, "installed", installed);
+  json_builder_set_member_name (json, "update");
+  json_builder_add_boolean_value (json, installed[0] != '\0' && app_version_compare (installed, manifest->version) < 0);
+  add_string (json, "icon", icon);
+  add_strings (json, "permissions", manifest->permissions);
+  add_strings (json, "ports", manifest->ports);
+  json_builder_set_member_name (json, "size");
+  json_builder_add_int_value (json, size);
+  add_string (json, "unfit", unfit);
+  json_builder_end_object (json);
+}
+
+/* The same for a program, mFruit Store, with the apps that are installed and
+ * in no catalogue. "problem" says why the catalogue is an old one, or none. */
+static void
+available_json (Apps *apps, gboolean offline)
+{
+  g_autoptr (GError) wrong = NULL;
+  if (!offline)
+    catalogue_refresh (apps, &wrong);
+  g_autoptr (GPtrArray) catalogue = catalogue_load (apps, wrong == NULL ? &wrong : NULL);
+  g_autoptr (JsonBuilder) json = json_builder_new ();
+  json_builder_begin_object (json);
+  add_string (json, "problem", wrong != NULL ? wrong->message : "");
+  json_builder_set_member_name (json, "apps");
+  json_builder_begin_array (json);
+  for (guint i = 0; catalogue != NULL && i < catalogue->len; i++)
+    {
+      const CatalogueApp *app = catalogue->pdata[i];
+      g_autoptr (GError) unfit = NULL;
+      g_autoptr (AppState) state = apps_get_state (apps, app->manifest->id, NULL);
+      g_autoptr (AppManifest) installed = state != NULL ? apps_get_manifest (apps, state, NULL) : NULL;
+      g_autofree char *icon = catalogue_icon (app);
+      app_manifest_fits (app->manifest, apps->root, &unfit);
+      add_app (json, app->manifest, installed != NULL ? installed->version : "", icon, app->size,
+               unfit != NULL ? unfit->message : "");
+    }
+  g_auto (GStrv) ids = apps_list (apps);
+  for (guint i = 0; ids[i] != NULL; i++)
+    {
+      if (catalogue != NULL && catalogue_find (catalogue, ids[i]) != NULL)
+        continue;
+      g_autoptr (AppState) state = apps_get_state (apps, ids[i], NULL);
+      g_autoptr (AppManifest) manifest = state != NULL ? apps_get_manifest (apps, state, NULL) : NULL;
+      if (manifest == NULL)
+        continue;
+      g_autofree char *icon = apps_get_icon (apps, state, manifest);
+      add_app (json, manifest, manifest->version, icon, 0, "");
+    }
+  json_builder_end_array (json);
+  json_builder_end_object (json);
+  g_autoptr (JsonNode) root = json_builder_get_root (json);
+  g_autofree char *text = json_to_string (root, FALSE);
+  g_print ("%s\n", text);
 }
 
 /* Installs a file, or an app of the catalogue by its ID. */
@@ -219,8 +302,20 @@ main (int argc, char **argv)
       list (apps);
       return 0;
     }
-  if (g_str_equal (command, "available") && argc == 2)
-    good = available (apps, &error);
+  gboolean json = FALSE, offline = FALSE, known = TRUE;
+  for (int i = 2; i < argc && g_str_equal (command, "available"); i++)
+    {
+      json |= g_str_equal (argv[i], "--json");
+      offline |= g_str_equal (argv[i], "--offline");
+      known &= g_str_equal (argv[i], "--json") || g_str_equal (argv[i], "--offline");
+    }
+  if (g_str_equal (command, "available") && known && json)
+    {
+      available_json (apps, offline);
+      return 0;
+    }
+  if (g_str_equal (command, "available") && known)
+    good = available (apps, offline, &error);
   else if (what != NULL && (g_str_equal (command, "install") || g_str_equal (command, "update")) && (option == NULL || yes))
     {
       good = install (apps, what, g_str_equal (command, "update"), yes, &error);

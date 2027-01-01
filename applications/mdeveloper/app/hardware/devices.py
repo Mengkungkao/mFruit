@@ -318,6 +318,13 @@ class DeviceManager:
                 out.append(board.id)
         return out
 
+    def on_own_usb(self, project=None) -> bool:
+        """Whether the board in use, or any while none was chosen, is an ESP32 on the
+        chip's own USB port: what its program prints gets there only when it was built
+        for that ("USB serial on boot")."""
+        chosen = self.selected(project)
+        return any(d.kind == "native-esp" for d in ([chosen] if chosen else self.list()))
+
     def select(self, device: Device, project=None) -> None:
         choices = dict(self.state.get("device_choice", {}) or {})
         choices[project.id if project else "_"] = {"key": device.key, "port": device.port}

@@ -5,7 +5,7 @@ What can be set comes from the tools themselves, never invented:
 * **Board**: the catalogue boards the project's toolchain and framework
   support (projects.boards); an ESP32 that esptool identified on a connected
   port is offered first.
-* **USB CDC on boot** (ESP32 with built-in USB, Arduino framework) and
+* **USB serial on boot** (ESP32 with built-in USB, Arduino framework) and
   **Upload speed** (esptool boards): the project's own fields, which every
   toolchain uses (Arduino CLI options, platformio.ini, idf.py -b).
 * **The board's menus** (Arduino CLI): ``arduino-cli board details --fqbn F
@@ -104,9 +104,8 @@ class BoardConfig:
                        note=board.notes if board else "")]
         if board is None:
             return out
-        if board.platform == "esp32" and board.native_usb and project.framework == "arduino" \
-                and project.toolchain in (boards.ARDUINO_CLI, boards.PLATFORMIO):
-            out.append(Setting("usb_cdc_on_boot", "USB CDC on boot",
+        if project.has_usb_serial and project.toolchain in (boards.ARDUINO_CLI, boards.PLATFORMIO):
+            out.append(Setting("usb_cdc_on_boot", "USB serial on boot",
                                "1" if project.usb_cdc_on_boot else "0", kind="toggle",
                                note="On: Serial prints on the chip's own USB port "
                                     "(USB-Serial/JTAG). Off: Serial uses the UART pins / "

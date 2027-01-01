@@ -3,6 +3,8 @@
 mfruit-app \- install, update, roll back and remove mFruit OS apps
 .SH SYNOPSIS
 .B mfruit-app available
+.RB [ \-\-json ]
+.RB [ \-\-offline ]
 .br
 .B mfruit-app install
 .RB [ \-\-yes ]
@@ -42,6 +44,11 @@ are shown before it is installed are what its author says.
 .TP
 .B available
 Fetches mFruit OS's catalogue, which is signed, and lists its apps.
+.B \-\-json
+lists them for a program, with those that are installed and which of them have
+an update.
+.B \-\-offline
+fetches nothing: it uses the catalogue that came last.
 .TP
 .B install
 Shows what an app says about itself, asks, and installs it, or updates it.

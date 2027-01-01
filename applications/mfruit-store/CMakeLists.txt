@@ -41,6 +41,8 @@ set(store_sources
     src/storelogic.h src/storelogic.cpp
     src/software.h
     src/softwarepackage.h src/softwarepackage.cpp
+    src/mfruitapps.h src/mfruitapps.cpp
+    src/mfruitappsoftware.h src/mfruitappsoftware.cpp
     src/piapps.h src/piapps.cpp
     src/piappssoftware.h src/piappssoftware.cpp
     src/pictures.h src/pictures.cpp
@@ -170,6 +172,7 @@ if(BUILD_TESTING)
         tests/testcatalogue.h tests/testcatalogue.cpp
         tests/testbus.h tests/testbus.cpp
         tests/mockpackages.h tests/mockpackages.cpp
+        tests/testmfruitapps.h tests/testmfruitapps.cpp
         tests/testpiapps.h tests/testpiapps.cpp
         tests/testpictures.h tests/testpictures.cpp
         "${common_dir}/tests/mockpolkit.h"
@@ -211,6 +214,11 @@ if(BUILD_TESTING)
     target_link_libraries(tst_piapps PRIVATE storetests Qt6::Test)
     add_test(NAME piapps COMMAND tst_piapps)
     set_tests_properties(piapps PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    # The apps in mFruit OS's own format, with a stand-in for mfruit-app.
+    qt_add_executable(tst_mfruitapps tests/tst_mfruitapps.cpp)
+    target_link_libraries(tst_mfruitapps PRIVATE storetests Qt6::Test)
+    add_test(NAME mfruitapps COMMAND tst_mfruitapps)
+    set_tests_properties(mfruitapps PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     # It says its version without a screen.
     add_test(NAME version COMMAND mfruit-store --version)
     set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "mfruit-store ${PROJECT_VERSION}")

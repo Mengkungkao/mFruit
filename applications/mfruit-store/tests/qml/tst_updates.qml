@@ -42,6 +42,7 @@ Item {
             mockSystem.reset();
             testStore.setCatalogue(true, true);
             testStore.takePiAppsAway();
+            testStore.takeMFruitAppsAway();
             testStore.setAsksForUpdates(false);
             testStore.forgetRestart();
             testStore.setLook(false, "orange");
@@ -122,6 +123,31 @@ Item {
             compare(findChild(find("nav-updates"), "badge").visible, true);
             compare(find("nav-updates").badge, 3);
             verify(!find("removals").visible && !find("restartCard").visible && !find("message").visible);
+            compare(updateActions(), []);
+        }
+
+        // mFruit apps come with the packages, and alone.
+        function test_mfruit_apps() {
+            testStore.addMFruitApps();
+            testStore.setMFruitApp("org.mfruitos.Maker", "1.0", "1.1");
+            testStore.releaseMFruitApps();
+            open("4 Updates Available");
+            compare(view.listPage.list.count, 3);
+            mouseClick(find("updateAll"));
+            tryCompare(view.store, "appUpdateCount", 0);
+            verify(updateActions().length > 0);
+        }
+
+        function test_only_an_mfruit_app() {
+            for (const name of ["vlc", "thonny", "linux-image-rpi-v8"])
+                mockPackages.setInstalled(name, "");
+            testStore.addMFruitApps();
+            testStore.setMFruitApp("org.mfruitos.Maker", "1.0", "1.1");
+            testStore.releaseMFruitApps();
+            open("1 Update Available");
+            compare(find("updateAll").text, "Update All");
+            mouseClick(find("updateAll"));
+            tryVerify(() => title() === "Everything Is Up to Date");
             compare(updateActions(), []);
         }
 

@@ -57,14 +57,14 @@ def build(tmp_path_factory):
     return folder
 
 
-def pack(path, manifest=None, program=NOTES, more=(), **changes):
+def pack(path, manifest=None, program=NOTES, more=(), picture="<svg/>", **changes):
     """An app's file. more: tarfile.TarInfo objects, or (name, text)."""
     if manifest is None:
         manifest = {**MANIFEST, **changes}
     text = manifest if isinstance(manifest, str) else json.dumps(manifest)
     with tarfile.open(path, "w:gz") as tar:
         for name, content, mode in (("./manifest.json", text, 0o644), ("./bin/notes", program, 0o755),
-                                    ("./icon.svg", "<svg/>", 0o644)):
+                                    ("./icon.svg", picture, 0o644)):
             info = tarfile.TarInfo(name)
             info.mode, info.size = mode, len(content.encode())
             tar.addfile(info, io.BytesIO(content.encode()))

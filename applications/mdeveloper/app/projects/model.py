@@ -93,6 +93,13 @@ class Project:
         return board.mcu if board else ""
 
     @property
+    def has_usb_serial(self) -> bool:
+        """Whether Serial can go to the chip's own USB port (usb_cdc_on_boot)."""
+        board = self.board
+        return bool(board and board.platform == "esp32" and board.native_usb
+                    and self.framework == "arduino")
+
+    @property
     def slug(self) -> str:
         return os.path.basename(self.path.rstrip(os.sep))
 

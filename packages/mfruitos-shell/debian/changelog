@@ -1,4 +1,4 @@
-mfruitos-shell (0.36) trixie; urgency=medium
+mfruitos-shell (0.39) trixie; urgency=medium
 
   * A window in full screen has its close, minimise and full-screen buttons
     in the status bar, which names the app in front on its own screen.
@@ -10,7 +10,7 @@ mfruitos-shell (0.36) trixie; urgency=medium
 
  -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 18:55:56 +1100
 
-mfruitos-shell (0.35) trixie; urgency=medium
+mfruitos-shell (0.36) trixie; urgency=medium
 
   * Notifications are at the right: banners slide in at the top right, stay
     while the pointer is over them, and go with a swipe to the right or their
@@ -21,6 +21,13 @@ mfruitos-shell (0.35) trixie; urgency=medium
   * No banner shows while Notification Centre is open.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 17:30:18 +1100
+
+mfruitos-shell (0.35) trixie; urgency=medium
+
+  * The windows of a web app in mFruit OS's own format have its name and icon
+    in the Dock and the status bar, whichever version of it runs.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 17:27:43 +1100
 
 mfruitos-shell (0.33) trixie; urgency=medium
 

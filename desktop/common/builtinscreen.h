@@ -25,7 +25,7 @@ inline bool isBuiltInScreen(const QString &name)
 // leaves it to labwc.
 inline bool onlyBuiltInScreens(const QStringList &names)
 {
-    return false;
+    return !names.isEmpty() && std::all_of(names.cbegin(), names.cend(), isBuiltInScreen);
 }
 
 inline void openAsTheScreenHasIt(QWindow *window)

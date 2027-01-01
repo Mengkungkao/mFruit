@@ -22,7 +22,9 @@
 #
 # The gh-pages branch is the archive's only state. Each run loads the branch
 # into a new reprepro database (reprepro checks each file against the indexes
-# as it copies it), applies the change and signs the result. Then it replaces
+# as it copies it), applies the change and signs the result. Before that it
+# checks that the indexes have our signature: whoever can push to the branch
+# could otherwise have their packages signed. Then it replaces
 # the branch with one new commit that has no parent, so that old packages leave
 # the repository instead of piling up in its history. If another run changed
 # the branch in the meantime, the push fails and the run starts again from the
@@ -39,6 +41,9 @@
 #   ARCHIVE_KEYS     directory of armored public keys that systems trust
 #                    (default: packages/mfruitos-keyring/keys). Each run checks
 #                    that they accept the new signatures. Tests change it.
+#   ARCHIVE_TRUST_COMMIT  the full ID of a commit of the branch that is loaded
+#                    without a signature that counts, because you know what is
+#                    in it. Only for a stolen key: see docs/security/keys.md.
 #   GITHUB_TOKEN     a token that can push to the repository. The workflows
 #                    pass the job's own: the build container does not see the
 #                    credentials that actions/checkout stored.
@@ -50,6 +55,7 @@ keys=${ARCHIVE_KEYS:-$top/packages/mfruitos-keyring/keys}
 remote=${ARCHIVE_REMOTE:-origin}
 branch=${ARCHIVE_BRANCH:-gh-pages}
 push=${ARCHIVE_PUSH:-1}
+trust_commit=${ARCHIVE_TRUST_COMMIT:-}
 testing=trixie-testing
 stable=trixie
 
@@ -187,6 +193,11 @@ fetch() {
 			git --git-dir="$git_dir" fetch --quiet --no-tags "$remote" \
 				"+refs/heads/$branch:$fetched"
 			old_commit=$(git --git-dir="$git_dir" rev-parse "$fetched")
+			# A link would be followed, out of the archive.
+			git --git-dir="$git_dir" ls-tree -r "$old_commit" >"$work/files"
+			if grep -v '^100' "$work/files" >&2; then
+				die "$branch has something that is not a plain file"
+			fi
 			git --git-dir="$git_dir" archive "$old_commit" | tar -x -C "$old"
 			;;
 		2)
@@ -196,6 +207,37 @@ fetch() {
 			die "cannot read $branch from $remote"
 			;;
 	esac
+}
+
+# Write what $1, an InRelease file, says to $2, if a key that systems trust
+# signed it. gpgv alone also accepts a key that has expired or was revoked.
+signed_text() {
+	rm -f "$2"
+	gpgv --status-fd 3 --keyring "$trusted" --output "$2" "$1" 3>"$work/status" 2>/dev/null &&
+		grep -q '^\[GNUPG:\] GOODSIG ' "$work/status" &&
+		! grep -qE '^\[GNUPG:\] (BADSIG|ERRSIG|EXPSIG|EXPKEYSIG|REVKEYSIG) ' "$work/status"
+}
+
+# Check that each suite in $old has our signature, and leave only what was
+# signed as its Release file, which is all that reprepro then reads.
+check_published() {
+	if [ -n "$trust_commit" ]; then
+		[ "$old_commit" = "$trust_commit" ] ||
+			die "$branch is at ${old_commit:-no commit}, not at ARCHIVE_TRUST_COMMIT"
+		echo "publish.sh: $old_commit is loaded without checking its signature (ARCHIVE_TRUST_COMMIT)"
+		return
+	fi
+	for codename in $(codenames); do
+		dir=$old/dists/$codename
+		[ -e "$dir" ] || continue
+		signed_text "$dir/InRelease" "$work/Release" ||
+			die "dists/$codename/InRelease on $branch ($old_commit) is not signed by a key in $keys:" \
+				"its packages may be somebody else's. See build/archive/README.md"
+		name=$(sed -n 's/^Codename: //p' "$work/Release")
+		[ "$name" = "$codename" ] ||
+			die "dists/$codename/InRelease on $branch ($old_commit) is the signed index of $name"
+		mv "$work/Release" "$dir/Release"
+	done
 }
 
 reprepro_() {
@@ -210,6 +252,7 @@ version_in() {
 # Load $old into a new reprepro database, apply the change, and write the
 # signed archive to $site.
 build_archive() {
+	check_published
 	repo=$work/reprepro
 	rm -rf "$repo"
 	mkdir -p "$repo/conf"
@@ -223,9 +266,11 @@ build_archive() {
 			close(release)
 		}
 	' "$here/conf/distributions" >"$repo/conf/distributions"
+	# check_published has checked the signature.
 	cat >"$repo/conf/updates" <<-EOF
 		Name: published
 		Method: file:$old
+		GetInRelease: no
 		VerifyRelease: blindtrust
 	EOF
 	if grep -q '^Update: ' "$repo/conf/distributions"; then
@@ -274,7 +319,9 @@ add_catalogue() {
 	text=$work/catalogue.json
 	rm -f "$text"
 	if [ -f "$published" ]; then
-		gpgv --keyring "$trusted" --output "$text" "$published" 2>/dev/null ||
+		# In a commit that the owner vouches for, an old key's is read too.
+		signed_text "$published" "$text" ||
+			{ [ -n "$trust_commit" ] && [ "$old_commit" = "$trust_commit" ] && [ -f "$text" ] && [ -n "$(made "$text")" ]; } ||
 			die "the published catalogue is not signed by a key in $keys"
 	fi
 	if [ "$command" = catalogue ]; then
@@ -356,6 +403,7 @@ while :; do
 	fi
 	if commit_and_push; then
 		echo "publish.sh: pushed $branch:$message"
+		echo "publish.sh: $branch is now at $new_commit"
 		break
 	fi
 	[ "$attempt" -lt 5 ] || die "could not push $branch after $attempt attempts"

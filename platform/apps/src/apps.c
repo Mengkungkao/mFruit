@@ -223,14 +223,20 @@ desktop_category (const char *category)
   return "Utility;";
 }
 
+char *
+apps_get_icon (Apps *apps, const AppState *state, const AppManifest *manifest)
+{
+  g_autofree char *folder = version_folder (apps, state->id, state->current);
+  return g_build_filename (folder, manifest->icon, NULL);
+}
+
 static gboolean
 write_entry (Apps *apps, const AppState *state, GError **error)
 {
   g_autoptr (AppManifest) manifest = apps_get_manifest (apps, state, error);
   if (manifest == NULL)
     return FALSE;
-  g_autofree char *folder = version_folder (apps, state->id, state->current);
-  g_autofree char *icon = g_build_filename (folder, manifest->icon, NULL);
+  g_autofree char *icon = apps_get_icon (apps, state, manifest);
   g_autofree char *command = g_strdup_printf ("%s run %s", apps->program, state->id);
   g_autoptr (GKeyFile) keys = g_key_file_new ();
   const char *group = G_KEY_FILE_DESKTOP_GROUP;

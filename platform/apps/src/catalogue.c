@@ -187,6 +187,7 @@ catalogue_app_free (CatalogueApp *app)
   app_manifest_free (app->manifest);
   g_free (app->url);
   g_free (app->sha256);
+  g_free (app->icon);
   g_free (app);
 }
 
@@ -223,6 +224,10 @@ catalogue_load (Apps *apps, GError **error)
       app->url = g_strdup (get_string (object, "url"));
       app->sha256 = g_strdup (get_string (object, "sha256"));
       app->size = get_int (object, "size");
+      JsonNode *icon = json_object_get_member (object, "icon");
+      app->icon = g_strdup (icon != NULL && JSON_NODE_HOLDS_VALUE (icon) && json_node_get_value_type (icon) == G_TYPE_STRING
+                                ? json_node_get_string (icon)
+                                : "");
       g_ptr_array_add (catalogue, app);
     }
   return g_steal_pointer (&catalogue);
@@ -238,6 +243,25 @@ catalogue_find (GPtrArray *catalogue, const char *id)
         return app;
     }
   return NULL;
+}
+
+char *
+catalogue_icon (const CatalogueApp *app)
+{
+  gsize length = 0;
+  g_autofree guchar *picture = g_base64_decode (app->icon, &length);
+  if (length == 0)
+    return g_strdup ("");
+  /* Another picture has another name, which a program that keeps pictures by
+   * their names sees. */
+  g_autofree char *sum = g_compute_checksum_for_data (G_CHECKSUM_SHA256, picture, length);
+  g_autofree char *name = g_strdup_printf ("%s-%.12s%s", app->manifest->id, sum, strrchr (app->manifest->icon, '.'));
+  g_autofree char *folder = g_build_filename (g_get_user_cache_dir (), "mfruit-app", "icons", NULL);
+  g_autofree char *path = g_build_filename (folder, name, NULL);
+  if (g_file_test (path, G_FILE_TEST_EXISTS))
+    return g_steal_pointer (&path);
+  g_mkdir_with_parents (folder, 0700);
+  return g_file_set_contents (path, (const char *) picture, length, NULL) ? g_steal_pointer (&path) : g_strdup ("");
 }
 
 char *

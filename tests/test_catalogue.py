@@ -7,6 +7,7 @@ throwaway key. The publishing tests need reprepro and gpg, which the build
 container has; without them they are skipped.
 """
 
+import base64
 import functools
 import hashlib
 import http.server
@@ -125,6 +126,18 @@ def test_it_has_what_the_manifests_say(make, entries):
     assert notes["manifest"] == {**MANIFEST, "version": "1.2", "permissions": ["camera"]}
     assert (notes["url"], notes["sha256"]) == (entry["url"], entry["sha256"])
     assert notes["size"] > 100
+    assert base64.b64decode(notes["icon"]) == b"<svg/>"
+
+
+def test_a_large_icon_is_left_out(make, entries, web):
+    """The catalogue is fetched whole by every device."""
+    path = entries()
+    entry = json.loads(path.read_text())
+    file = pack(web.path / "large.mfruitapp", MANIFEST, picture="<svg>" + "x" * catalogue.MAX_ICON + "</svg>")
+    path.write_text(json.dumps({"url": f"{web.url}/{file.name}",
+                                "sha256": hashlib.sha256(file.read_bytes()).hexdigest()}))
+    [app] = make()["apps"]
+    assert "icon" not in app and entry["url"] != app["url"]
 
 
 def test_entries_that_are_refused(make, entries, web):
@@ -301,7 +314,7 @@ def computer(build, tmp_path, web, key):  # noqa: F811
     # Nothing that was fetched is left.
     assert list((tmp_path / "tmp").iterdir()) == []
     cache = tmp_path / "cache" / "mfruit-app"
-    assert not cache.exists() or list(cache.iterdir()) == []
+    assert not cache.exists() or [path.name for path in cache.iterdir()] in ([], ["icons"])
 
 
 @needs_gpg
@@ -333,6 +346,63 @@ def test_an_app_is_installed_and_updated_from_the_catalogue(computer, make, entr
     result = computer.run("available")
     assert result.returncode == 0 and "1.1  Notes  (installed)" in result.stdout
     assert "there is no newer catalogue: cannot fetch" in result.stderr
+
+
+@needs_gpg
+def test_the_list_for_mfruit_store(computer, make, entries, key, web):
+    """available --json, which mFruit Store reads."""
+    served = web.path / "catalogue/catalogue.json.asc"
+
+    def listed(*options):
+        answer = json.loads(computer.do("available", "--json", *options))
+        return {app.pop("id"): app for app in answer["apps"]}, answer["problem"]
+
+    # Nothing is known yet, and that is an answer too.
+    apps, problem = listed("--offline")
+    assert apps == {} and "no catalogue here yet" in problem
+
+    entries(description="Small notes", permissions=["files", "network"], network_ports=[{"port": 8785, "protocol": "tcp"}])
+    entries(id="org.example.Later", name="Later", minimum_os_version="9.0")
+    sign(key, make(), served)
+    assert listed("--offline")[0] == {}, "it does not fetch"
+    apps, problem = listed()
+    assert problem == ""
+    notes = apps[ID]
+    icon = Path(notes.pop("icon"))
+    assert icon.read_text() == "<svg/>" and icon.suffix == ".svg"
+    size = notes.pop("size")
+    assert size == next(web.path.glob("org.example.Notes-*")).stat().st_size
+    assert notes == {"name": "Notes", "description": "Small notes", "category": "utilities", "version": "1.0",
+                     "installed": "", "permissions": ["files", "network"], "ports": ["8785/tcp"], "unfit": ""}
+    assert "needs mFruit OS 9.0" in apps["org.example.Later"]["unfit"]
+
+    computer.do("install", "--yes", ID)
+    entries(version="1.1")
+    sign(key, make(LATER), served)
+    notes = listed()[0][ID]
+    assert (notes["version"], notes["installed"]) == ("1.1", "1.0")
+
+    # Without a connection, the one that is here; and an app that left the
+    # catalogue, or never was in it, can still be seen and removed.
+    served.unlink()
+    apps, problem = listed()
+    assert apps[ID]["version"] == "1.1" and "cannot fetch" in problem
+    (entries.folder / f"{ID}.json").unlink()
+    sign(key, make("2027-01-03T12:00:00Z"), served)
+    notes = listed()[0][ID]
+    assert (notes["version"], notes["installed"], notes["size"]) == ("1.0", "1.0", 0)
+    assert Path(notes["icon"]).read_text() == "<svg/>"
+
+
+@needs_gpg
+def test_an_icon_in_the_catalogue_that_is_wrong(computer, make, entries, key, web):
+    entries()
+    made = make()
+    for icon in ("!", 5, ""):
+        made["apps"][0]["icon"] = icon
+        sign(key, made, web.path / "catalogue/catalogue.json.asc")
+        [app] = json.loads(computer.do("available", "--json"))["apps"]
+        assert app["icon"] == "" and app["name"] == "Notes"
 
 
 @needs_gpg

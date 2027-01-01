@@ -103,13 +103,16 @@ Item {
             mouseClick(row);
             const sheet = page.zoneSheet;
             tryVerify(() => sheet.opened);
+            // The list has the keyboard, and typing goes to the search field.
             const search = find("zoneSearch");
-            verify(search.activeFocus);
+            verify(!search.activeFocus);
+            tryVerify(() => find("zoneList").activeFocus);
             // The one in use is ticked and in view.
             const list = find("zoneList");
             tryVerify(() => findChild(sheet, "zone-Europe/London") !== null);
             verify(findChild(sheet, "zone-Europe/London").checked);
             type("kolkata");
+            verify(search.activeFocus);
             compare(list.count, 1);
             const place = findChild(sheet, "zone-Asia/Kolkata");
             compare(place.text, "Kolkata");

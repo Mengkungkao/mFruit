@@ -3,7 +3,7 @@
 # links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
 # Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-settings VERSION 0.28 LANGUAGES C CXX)
+project(mfruitos-settings VERSION 0.29 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 # The sound server's client library, for the Sound page.
@@ -39,6 +39,7 @@ set(settings_sources
     src/search.h src/search.cpp
     src/navigator.h src/navigator.cpp
     src/settingswindow.h src/settingswindow.cpp
+    src/keyboardwatch.h src/keyboardwatch.cpp
     src/wifilogic.h src/wifilogic.cpp
     src/wifi.h src/wifi.cpp
     src/countries.h src/countries.cpp
@@ -96,6 +97,7 @@ set(settings_qml
     qml/WifiPage.qml
     qml/NetworkRow.qml
     qml/EntryField.qml
+    qml/FieldsForm.qml
     qml/BluetoothPage.qml
     qml/DeviceRow.qml
     qml/SoundPage.qml
@@ -128,6 +130,9 @@ foreach(file ${settings_qml})
     get_filename_component(name "${file}" NAME)
     set_source_files_properties("${file}" PROPERTIES QT_RESOURCE_ALIAS "${name}")
 endforeach()
+# qmllint 6.8.2 crashes on any .js file with --max-warnings, as the test has it.
+set_source_files_properties(qml/typing.js PROPERTIES
+    QT_RESOURCE_ALIAS typing.js QT_QML_SKIP_QMLLINT TRUE)
 set_source_files_properties(pages.json PROPERTIES QT_RESOURCE_ALIAS pages.json)
 
 # outputprotocol: wlr-output-management, for the Display page.
@@ -139,7 +144,7 @@ qt_add_qml_module(mfruitsettings
     URI MFruit.Settings
     VERSION 1.0
     SOURCES ${settings_sources}
-    QML_FILES ${settings_qml}
+    QML_FILES ${settings_qml} qml/typing.js
     RESOURCES pages.json
     # SettingsSearch is a QAbstractListModel, which QtQml.Models describes.
     DEPENDENCIES
@@ -196,6 +201,11 @@ if(BUILD_TESTING)
     target_include_directories(tst_wifi PRIVATE tests)
     target_link_libraries(tst_wifi PRIVATE mfruitsettings Qt6::DBus Qt6::Test)
     add_test(NAME wifi COMMAND tst_wifi)
+    # Whether the on-screen keyboard shows, from a stand-in on the same bus.
+    qt_add_executable(tst_keyboardwatch tests/tst_keyboardwatch.cpp tests/mockbus.h tests/mockbus.cpp)
+    target_include_directories(tst_keyboardwatch PRIVATE tests)
+    target_link_libraries(tst_keyboardwatch PRIVATE mfruitsettings Qt6::DBus Qt6::Test)
+    add_test(NAME keyboardwatch COMMAND tst_keyboardwatch)
     # The Bluetooth page's own decisions.
     qt_add_executable(tst_bluetoothlogic tests/tst_bluetoothlogic.cpp)
     target_link_libraries(tst_bluetoothlogic PRIVATE mfruitsettings Qt6::Test)

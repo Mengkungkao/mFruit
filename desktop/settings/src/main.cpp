@@ -10,6 +10,7 @@
 // There is one Settings window: started again, it comes forward, at the page
 // that was asked for (OneWindow in desktop/common).
 #include "catalog.h"
+#include "keyboardwatch.h"
 #include "logging.h"
 #include "onewindow.h"
 #include "settingswindow.h"
@@ -107,5 +108,7 @@ int main(int argc, char *argv[])
                      [window](const QString &page) { QMetaObject::invokeMethod(window, "openPage", page); });
     SettingsWindow size(window);
     size.open();
+    const KeyboardWatch keyboard;
+    QObject::connect(&keyboard, &KeyboardWatch::shownChanged, &size, &SettingsWindow::setKeyboardShown);
     return QGuiApplication::exec();
 }

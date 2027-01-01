@@ -3,7 +3,11 @@
 //
 //     PasswordField { onSubmitted: screen.submit() }
 //
-// busy dims it while the password is checked. revealed shows the text,
+// On a small screen the button is about 3 mm across, so a finger presses it
+// beside it too: from the end of the text to a little past the field.
+//
+// busy dims it while the password is checked, and turns an indicator in the
+// button, from the press on. revealed shows the text,
 // for a question that is not secret (a one-time code, a user name).
 // fadedOut hides it and keeps its place.
 import QtQuick
@@ -81,6 +85,15 @@ T.TextField {
 
         onClicked: field.submitted()
 
+        // Where a press, and the finger's leaving, count as on it.
+        containmentMask: QtObject {
+            function contains(point: point): bool {
+                const beside = Theme.space.md;
+                return point.x >= -beside && point.x <= go.width + 2 * beside
+                    && point.y >= -beside && point.y <= go.height + beside;
+            }
+        }
+
         background: Rectangle {
             radius: height / 2
             color: go.pressed ? Qt.darker(Theme.color.accent, 1.2) : Theme.color.accent
@@ -89,10 +102,19 @@ T.TextField {
         contentItem: Item {
             Glyph {
                 anchors.centerIn: parent
+                visible: !field.busy
                 name: "chevronRight"
                 size: 20
                 weight: 2.5
                 color: Theme.color.accentLabel
+            }
+            ActivityIndicator {
+                objectName: "checking"
+                anchors.centerIn: parent
+                size: 20
+                color: Theme.color.accentLabel
+                visible: field.busy
+                running: field.busy
             }
         }
     }

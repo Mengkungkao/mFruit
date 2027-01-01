@@ -54,6 +54,7 @@ Item {
 
         function init() {
             root.width = 760;
+            root.height = 720;
             if (typeof mockBus === "undefined" || mockBus === null)
                 skip("needs dbus-daemon and python3-dbusmock");
             Theme.reduceMotion = true;
@@ -374,6 +375,40 @@ Item {
             verify(settings.includes("802-11-wireless-security.psk=correct horse"), settings.join(" "));
         }
 
+        // The on-screen keyboard leaves little of a small screen: the field
+        // typed into is in sight, in a window that gets smaller under it too.
+        function test_the_field_typed_into_stays_in_sight_data() {
+            return [{ tag: "the 7-inch touch screen", width: 800, height: 220 },
+                    { tag: "a small one on its side", width: 640, height: 200 },
+                    { tag: "upright", width: 480, height: 330 }];
+        }
+
+        function test_the_field_typed_into_stays_in_sight(data) {
+            mockBus.addWifiDevice();
+            const page = start("wifi");
+            tryVerify(() => find("item-networks").visible);
+            page.openHidden(find("otherNetwork"));
+            tryVerify(() => page.hiddenSheet.opened);
+            const inSight = name => {
+                const field = find(name);
+                const form = find("hiddenForm");
+                const top = field.mapToItem(form, 0, 0).y;
+                return top >= 0 && top + field.height <= form.height
+                    && form.mapToItem(view, 0, form.height).y <= view.height + 0.5;
+            };
+            find("hiddenPassword").forceActiveFocus();
+            root.width = data.width;
+            root.height = data.height;
+            tryVerify(() => inSight("hiddenPassword"));
+            find("hiddenName").forceActiveFocus();
+            tryVerify(() => inSight("hiddenName"));
+            find("hiddenPassword").forceActiveFocus();
+            tryVerify(() => inSight("hiddenPassword"));
+            // With the keyboard gone, all of it is there.
+            root.height = 720;
+            tryVerify(() => find("hiddenForm").contentY === 0);
+        }
+
         function test_an_open_network_needs_no_password() {
             mockBus.addWifiDevice();
             mockBus.addAccessPoint("AP1", "Library", 60, open);
@@ -436,8 +471,9 @@ Item {
             tryVerify(() => sheet.opened);
             // The country set is ticked.
             verify(findChild(sheet, "country-GB").checked);
-            verify(find("countrySearch").activeFocus);
+            verify(!find("countrySearch").activeFocus);
             type("austral");
+            verify(find("countrySearch").activeFocus);
             const list = find("countryList");
             compare(list.count, 1);
             keyClick(Qt.Key_Return);

@@ -149,18 +149,15 @@ DetailPage {
             cancelText: "Cancel"
             doneText: "Save"
             doneEnabled: problem === "" && nameField.text !== page.name
-            detent: 0.5
+            detent: nameForm.detentFor(height, 0.5)
             onAccepted: {
                 page.giveBackKeyboard();
                 page.system.set("hostname", nameField.text);
             }
             onRejected: page.giveBackKeyboard()
 
-            Column {
-                x: Theme.space.margin
-                y: Theme.space.lg
-                width: parent.width - 2 * Theme.space.margin
-                spacing: Theme.space.sm
+            FieldsForm {
+                id: nameForm
 
                 Label {
                     width: parent.width

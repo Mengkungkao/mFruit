@@ -99,6 +99,80 @@ private Q_SLOTS:
         settings.fit(QSize(1920, 1080));
         QVERIFY(window.windowStates().testFlag(Qt::WindowMaximized));
     }
+
+    // The on-screen keyboard shows: the window takes the room left, where
+    // the compositor puts it over the keyboard, and goes back after.
+    void makesRoomForTheKeyboard()
+    {
+        QWindow window;
+        SettingsWindow settings(&window);
+        settings.open(QSize(1920, 1080));
+        window.resize(700, 600);
+        window.requestActivate();
+        QTRY_VERIFY(window.isActive());
+        settings.setKeyboardShown(true);
+        QVERIFY(window.windowStates().testFlag(Qt::WindowMaximized));
+        settings.setKeyboardShown(false);
+        QCOMPARE(window.windowStates(), Qt::WindowNoState);
+        QCOMPARE(window.size(), QSize(700, 600));
+    }
+
+    // The keyboard is for another app's window, until this one is used.
+    void leavesTheKeyboardToOthers()
+    {
+        QWindow other;
+        QWindow window;
+        SettingsWindow settings(&window);
+        settings.open(QSize(1920, 1080));
+        other.show();
+        other.requestActivate();
+        QTRY_VERIFY(other.isActive());
+        settings.setKeyboardShown(true);
+        QCOMPARE(window.windowStates(), Qt::WindowNoState);
+        window.requestActivate();
+        QTRY_VERIFY(window.windowStates().testFlag(Qt::WindowMaximized));
+    }
+
+    // One that fills the screen stays so, and so does one a person made
+    // smaller while the keyboard showed.
+    void keyboardChangesNothingElse()
+    {
+        QWindow window;
+        SettingsWindow settings(&window);
+        settings.open(QSize(480, 640));
+        window.requestActivate();
+        QTRY_VERIFY(window.isActive());
+        settings.setKeyboardShown(true);
+        settings.setKeyboardShown(false);
+        QVERIFY(window.windowStates().testFlag(Qt::WindowMaximized));
+
+        settings.fit(QSize(1920, 1080));
+        settings.setKeyboardShown(true);
+        window.showNormal();
+        window.resize(640, 480);
+        settings.setKeyboardShown(false);
+        QCOMPARE(window.size(), QSize(640, 480));
+    }
+
+    // The screen changed while the keyboard showed.
+    void screenChangesUnderTheKeyboard()
+    {
+        QWindow window;
+        SettingsWindow settings(&window);
+        settings.open(QSize(1920, 1080));
+        window.requestActivate();
+        QTRY_VERIFY(window.isActive());
+        settings.setKeyboardShown(true);
+        settings.fit(QSize(1280, 720));
+        QVERIFY(window.windowStates().testFlag(Qt::WindowMaximized));
+        settings.setKeyboardShown(false);
+        QCOMPARE(window.size(), QSize(960, 540));
+
+        settings.setKeyboardShown(true);
+        settings.fit(QSize(480, 640));
+        settings.setKeyboardShown(false);
+        QVERIFY(window.windowStates().testFlag(Qt::WindowMaximized));
+    }
 };
 
 QTEST_MAIN(TestWindow)

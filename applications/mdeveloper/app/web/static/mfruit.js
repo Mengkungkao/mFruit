@@ -50,9 +50,16 @@
       closeOutput();
     } else {
       showPanel("serial");
-      offerUsbSerial();
     }
   }
+  // The toolbar, the tab, and Monitor beside a board all open it with this.
+  const originalPanel = showPanel;
+  showPanel = function(name) {
+    originalPanel(name);
+    if (name === "serial") offerUsbSerial();
+  };
+  // The board may have been plugged in since.
+  $("#serial-connect").addEventListener("click", () => offerUsbSerial());
   // Otherwise the monitor of a board on its own USB port stays empty, and
   // nothing says why.
   const offered = new Set();
@@ -257,7 +264,10 @@
     const tool = h("select");
     const rate = h("select", {}, [9600, 57600, 115200, 230400, 460800, 921600].map(n => option(n, n)));
     rate.value = "115200";
-    const usb = h("input", {type: "checkbox"});
+    // Until somebody chooses, it is for the board that is there when the
+    // project is created: it may be plugged in while this is open.
+    let usbChosen = false;
+    const usb = h("input", {type: "checkbox", onchange: () => { usbChosen = true; }});
     const usbLabel = h("label", {}, usb, "USB serial on boot");
     const hint = h("p", {class: "muted"});
     const row = (title, control) => h("label", {}, h("span", {}, title), control);
@@ -286,7 +296,7 @@
       tool.replaceChildren(...board.options.map((o, i) => option(i, o.label)));
       const preferred = board.options.findIndex(o => o.toolchain === d.toolchain && o.framework === d.framework);
       if (preferred >= 0) tool.selectedIndex = preferred;
-      usb.checked = usbSerial;
+      if (!usbChosen) usb.checked = usbSerial;
       changeTool();
     }
     function changeFamily() {
@@ -306,7 +316,8 @@
       try {
         const res = await POST("projects/create", {name: name.value.trim(), board_id: board.id,
           toolchain: selected.toolchain, framework: selected.framework,
-          baud: Number(rate.value), usb_cdc_on_boot: !usbLabel.hidden && usb.checked});
+          baud: Number(rate.value),
+          ...(usbChosen && !usbLabel.hidden ? {usb_cdc_on_boot: usb.checked} : {})});
         closeModal();
         await loadProject(res.project.id);
         setView("explorer");

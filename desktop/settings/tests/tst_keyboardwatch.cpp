@@ -86,5 +86,5 @@ private Q_SLOTS:
     }
 };
 
-QTEST_MAIN(TestKeyboardWatch)
+QTEST_GUILESS_MAIN(TestKeyboardWatch)
 #include "tst_keyboardwatch.moc"

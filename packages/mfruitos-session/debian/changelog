@@ -1,3 +1,21 @@
+mfruitos-session (0.18) trixie; urgency=medium
+
+  * On a monitor, apps open as windows; on a built-in screen in full screen,
+    as before.
+  * The title bar's buttons are at the left. A window in full screen has no
+    title bar; its buttons are in the status bar (mfruitos-shell 0.36).
+  * Halves of the screen with Super+Left and Super+Right, or a right click on
+    the full-screen button.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 18:55:56 +1100
+
+mfruitos-session (0.17) trixie; urgency=medium
+
+  * The desktop does not wait for xdg-desktop-portal to rewrite the launchers
+    of web apps, about a tenth of a second on a Raspberry Pi 4.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 14:49:54 +1100
+
 mfruitos-session (0.16) trixie; urgency=medium
 
   * The touch screen of the Whisplay HAT Plus stays on the HAT's own screen

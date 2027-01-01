@@ -13,6 +13,7 @@ Item {
 
     // The model's roles.
     required property int index
+    required property string key
     required property string name
     required property string iconName
     required property bool running
@@ -38,6 +39,8 @@ Item {
     property real lift
 
     signal activated
+    // A right click, or held: with a finger or the mouse.
+    signal menuRequested(bool touch)
 
     objectName: "dockSlot" + index
     width: iconLeft + iconSize * grown
@@ -65,7 +68,35 @@ Item {
         Accessible.name: slot.name
         Accessible.description: slot.running ? qsTr("Running") : ""
 
-        onClicked: slot.activated()
+        // Held, it is not a tap any more: the app does not start, however
+        // soon after that the finger goes.
+        onClicked: {
+            if (!holding.held)
+                slot.activated();
+        }
+
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            // A finger has no buttons, and would count as any.
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onTapped: slot.menuRequested(false)
+        }
+        TapHandler {
+            id: holding
+
+            property bool held: false
+
+            acceptedButtons: Qt.LeftButton
+            longPressThreshold: 0.45
+            onPressedChanged: {
+                if (pressed)
+                    held = false;
+            }
+            onLongPressed: {
+                held = true;
+                slot.menuRequested(holding.point.device.type === PointerDevice.TouchScreen);
+            }
+        }
     }
 
     // The dot of an app that runs, under its icon: the app with the focus

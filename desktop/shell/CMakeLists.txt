@@ -5,7 +5,7 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.35 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.39 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -42,6 +42,8 @@ set(common_dir "${CMAKE_CURRENT_SOURCE_DIR}/../common")
 # outputprotocol: wlr-output-management, for how several screens work
 # together.
 include("${common_dir}/outputprotocol.cmake")
+# typingrule.h: the on-screen keyboard only for a text field.
+include("${common_dir}/typingrule.cmake")
 
 # The C++ the module and its tests share.
 set(shell_sources
@@ -50,7 +52,9 @@ set(shell_sources
     src/pinned.h src/pinned.cpp
     src/homelayout.h src/homelayout.cpp
     src/appsearch.h src/appsearch.cpp
-    src/recency.h
+    src/appunits.h src/appunits.cpp
+    src/recency.h src/frontwindow.h
+    src/leftfull.h src/leftfull.cpp
     src/notifications.h src/notifications.cpp
     src/appearance.h src/appearance.cpp
     src/labwcfile.h src/labwcfile.cpp
@@ -129,6 +133,7 @@ target_compile_definitions(mfruitshell PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_C
 target_link_libraries(mfruitshell PRIVATE
     Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus Qt6::WaylandClient PkgConfig::PULSE PkgConfig::GIO
     PkgConfig::UDEV PkgConfig::POLKIT PkgConfig::ALSA outputprotocol)
+typing_rule(mfruitshell)
 
 set(module_dir "${MFRUITOS_QML_DIR}/MFruit/Shell")
 install(TARGETS mfruitshell LIBRARY DESTINATION "${module_dir}")
@@ -138,13 +143,14 @@ install(FILES
     DESTINATION "${module_dir}")
 
 set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml HomeLabel.qml StatusBar.qml StatusBarContent.qml
-    StatusButton.qml StatusMenu.qml StatusMenuPanel.qml Dock.qml DockFront.qml DockShelf.qml
+    StatusButton.qml WindowButtons.qml StatusMenu.qml StatusMenuPanel.qml Dock.qml DockFront.qml DockMenu.qml DockMenuPanel.qml DockShelf.qml
     DockSlot.qml Entrance.qml HomeScreen.qml
     HomeCell.qml FolderIcon.qml FolderView.qml HomeFolder.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
     SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml SoundTile.qml SoundList.qml
-    MicrophoneGlyph.qml Banners.qml BannerCard.qml
+    MicrophoneGlyph.qml Banners.qml BannerCard.qml BannerStack.qml
     NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml ScreensTile.qml
-    ScreensQuestion.qml MirrorRoom.qml RestCover.qml RestBlack.qml sizes.js
+    ScreensQuestion.qml MirrorRoom.qml RestCover.qml RestBlack.qml KeyboardHide.qml
+    KeyboardHideButton.qml sizes.js
     # Shared with Settings; here a link to it, for the tests.
     "${common_dir}/qml/ScreensPicture.qml")
 install(FILES home.json DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/mfruitos")
@@ -172,7 +178,7 @@ if(BUILD_TESTING)
         DEPENDS "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml" "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
         VERBATIM)
     add_custom_target(test-schemas DEPENDS "${test_schemas}/gschemas.compiled")
-    foreach(name apps home notifications controls icons password screensound speakersound rest locker)
+    foreach(name apps home notifications controls icons password screensound speakersound rest locker windows)
         qt_add_executable(tst_${name} tests/tst_${name}.cpp ${shell_sources})
         target_include_directories(tst_${name} PRIVATE src "${common_dir}")
         target_compile_definitions(tst_${name} PRIVATE MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}"
@@ -183,28 +189,39 @@ if(BUILD_TESTING)
         add_test(NAME ${name} COMMAND tst_${name})
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     endforeach()
+    # Ending an app, against a systemd of the test's own.
+    qt_add_executable(tst_appunits tests/tst_appunits.cpp ${shell_sources}
+        "${common_dir}/tests/testbus.h" "${common_dir}/tests/testbus.cpp")
+    target_include_directories(tst_appunits PRIVATE src "${common_dir}" "${common_dir}/tests")
+    target_compile_definitions(tst_appunits PRIVATE MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}")
+    target_link_libraries(tst_appunits PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::DBus Qt6::Test PkgConfig::GIO
+        PkgConfig::UDEV PkgConfig::POLKIT PkgConfig::PULSE PkgConfig::ALSA)
+    add_test(NAME appunits COMMAND tst_appunits)
     # The sound against a PulseAudio of the test's own; skipped without it.
     qt_add_executable(tst_volume tests/tst_volume.cpp src/logging.h src/logging.cpp ${volume_sources}
         "${common_dir}/tests/mocksound.h" "${common_dir}/tests/mocksound.cpp")
     target_include_directories(tst_volume PRIVATE src "${common_dir}" "${common_dir}/tests")
     target_link_libraries(tst_volume PRIVATE Qt6::Core Qt6::Qml Qt6::Test PkgConfig::PULSE)
     add_test(NAME volume COMMAND tst_volume)
+    # When text is typed, against a Wayland compositor of the test's own.
+    pkg_check_modules(WAYLAND_SERVER REQUIRED IMPORTED_TARGET wayland-server)
+    typing_rule_test()
 endif()
 
 if(MFRUITOS_QML_IMPORT_PATH)
     enable_testing()
     # Every QML file but ShellWindow.qml, which alone uses the layer-shell
     # module, whose types Debian's package does not describe.
-    foreach(file Main.qml Background.qml Wallpaper.qml HomeLabel.qml StatusBar.qml StatusBarContent.qml StatusButton.qml
+    foreach(file Main.qml Background.qml Wallpaper.qml HomeLabel.qml StatusBar.qml StatusBarContent.qml StatusButton.qml WindowButtons.qml
                  StatusMenu.qml
-                 StatusMenuPanel.qml Dock.qml DockFront.qml DockShelf.qml DockSlot.qml Entrance.qml
+                 StatusMenuPanel.qml Dock.qml DockFront.qml DockMenu.qml DockMenuPanel.qml DockShelf.qml DockSlot.qml Entrance.qml
                  HomeScreen.qml HomeCell.qml
                  FolderIcon.qml FolderView.qml HomeFolder.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
                  SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml SoundTile.qml
                  SoundList.qml MicrophoneGlyph.qml Banners.qml
-                 BannerCard.qml NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml
+                 BannerCard.qml BannerStack.qml NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml
                  ScreensTile.qml ScreensQuestion.qml MirrorRoom.qml RestCover.qml RestBlack.qml
-                 ScreensPicture.qml)
+                 KeyboardHide.qml KeyboardHideButton.qml ScreensPicture.qml)
         add_test(NAME "qmllint-${file}"
             COMMAND Qt6::qmllint --max-warnings 0 -I "${QT_QML_OUTPUT_DIRECTORY}" -I "${MFRUITOS_QML_IMPORT_PATH}"
                     "${CMAKE_CURRENT_SOURCE_DIR}/${file}")

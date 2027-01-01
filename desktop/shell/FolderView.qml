@@ -56,6 +56,7 @@ Item {
     property bool showing: false
 
     signal launched(string desktopId)
+    signal menuRequested(string desktopId, rect icon)
     signal editingRequested
 
     function appAt(index: int): var {
@@ -384,6 +385,7 @@ Item {
                         width: Math.min(app.width, view.appSize + 2 * Theme.space.md)
                         height: view.appSize + Theme.space.xxs + Theme.type.footnote.lineHeight + Theme.space.xxs
                         pressAndHoldInterval: 450
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
                         preventStealing: view.editing
 
                         Accessible.role: Accessible.Button
@@ -400,13 +402,15 @@ Item {
                             moved = false;
                         }
                         onPressAndHold: event => {
+                            if (event.button !== Qt.LeftButton)
+                                return;
                             moved = true;
                             app.grab = mapToItem(app, event.x, event.y);
                             view.startDrag(app, app.index);
                         }
                         onPositionChanged: event => {
                             const at = mapToItem(null, event.x, event.y);
-                            if (!app.dragging && view.editing && !moved
+                            if (!app.dragging && view.editing && !moved && pressedButtons & Qt.LeftButton
                                     && Math.hypot(event.x - pressedAt.x, event.y - pressedAt.y) > 10) {
                                 moved = true;
                                 app.grab = mapToItem(app, pressedAt.x, pressedAt.y);
@@ -428,9 +432,14 @@ Item {
                             if (app.dragging)
                                 view.dragItem = null;
                         }
-                        onClicked: {
+                        onClicked: event => {
                             if (moved || view.editing)
                                 return;
+                            if (event.button === Qt.RightButton) {
+                                view.menuRequested(app.desktopId, picture.mapToItem(null, (picture.width - view.appSize) / 2, 0,
+                                                                                    view.appSize, view.appSize));
+                                return;
+                            }
                             const id = app.desktopId;
                             if (Apps.launch(id)) {
                                 view.launched(id);

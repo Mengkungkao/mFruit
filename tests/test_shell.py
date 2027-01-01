@@ -143,13 +143,25 @@ def test_shell_surfaces_are_layer_surfaces():
     # Search is over everything and takes the keyboard while it shows.
     for qml in ("Search.qml", "Switcher.qml", "ControlCentre.qml", "NotificationCentre.qml"):
         text = (SHELL / qml).read_text()
-        assert "keyboard: ShellWindow.ExclusiveKeyboard" in text and "exclusiveZone: -1" in text, qml
+        assert "ShellWindow.ExclusiveKeyboard" in text and "exclusiveZone: -1" in text, qml
         assert "visible: false" in text, qml
     # Banners sit under the status bar, over apps, and leave the keyboard to
     # them; they are there only while there is one to show.
     banners = (SHELL / "Banners.qml").read_text()
-    assert "edges: ShellWindow.TopEdge\n" in banners and "exclusiveZone: 0" in banners
-    assert "keyboard: ShellWindow.NoKeyboard" in banners and "visible: hasScreen && list.count > 0" in banners
+    assert "edges: ShellWindow.TopEdge | ShellWindow.RightEdge\n" in banners and "exclusiveZone: 0" in banners
+    assert "keyboard: ShellWindow.NoKeyboard" in banners and "visible: hasScreen && stack.busy" in banners
+    # They take clicks where the cards are, not beside them, and make way for
+    # Notification Centre, which is in the same place.
+    # The blur stays: a card destroyed after it crashes Qt Quick Shapes.
+    assert "active: root.used\n" in banners and "used = false" not in banners
+    assert "InputRegion {" in banners and "active: stack.inputRect.height > 0" in banners
+    main = (SHELL / "Main.qml").read_text()
+    assert "covered: shell.notificationCentre.showing" in main
+    # Notification Centre dims nothing, and lets go of the keyboard and the
+    # clicks when it closes, before it has slid out.
+    centre = (SHELL / "NotificationCentre.qml").read_text()
+    assert "scrim" not in centre and "active: root.showing" in centre
+    assert "keyboard: showing ? ShellWindow.ExclusiveKeyboard : ShellWindow.NoKeyboard" in centre
     # The password prompt takes the keyboard too, and shows only while someone
     # is asked. The compositor keeps it clear of the on-screen keyboard, which
     # it is typed on without another: its exclusive zone is 0, not -1.
@@ -287,13 +299,14 @@ def test_build_version_is_the_changelogs():
 
 
 def test_qml_tests_run_offscreen_in_the_build():
-    for test in ("home", "homefolder", "search", "switcher", "controlcentre", "notifications", "dock", "entrance", "password"):
+    for test in ("home", "homefolder", "search", "switcher", "controlcentre", "notifications", "dock", "dockmenu",
+                 "statusbar", "entrance", "password"):
         assert (SHELL / "tests" / "qml" / f"tst_{test}.qml").exists(), test
     assert "add_test(NAME qml COMMAND tst_qml)" in CMAKE
     assert "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" in CMAKE
     names = cmake_list(r"foreach\(name ([^)]*)\)")
     assert names == ["apps", "home", "notifications", "controls", "icons", "password", "screensound",
-                     "speakersound", "rest", "locker"]
+                     "speakersound", "rest", "locker", "windows"]
     for name in names:
         assert (SHELL / "tests" / f"tst_{name}.cpp").exists(), name
 
@@ -374,12 +387,16 @@ def test_apps_start_in_scopes_of_their_own():
 def test_package_builds_the_shell_with_cmake():
     control = (PACKAGE / "debian" / "control").read_text()
     assert "Architecture: any" in control and "${shlibs:Depends}" in control
-    # More contrast is mfruitos-theme 0.15's, and an older desktop theme would
-    # leave GTK apps without the theme that the shell names.
-    assert re.search(r"mfruitos-theme \(>= 0\.15\)", control)
+    # Banners that slide in from the right are mfruitos-theme 0.16's, and an
+    # older desktop theme would leave GTK apps without the theme that the
+    # shell names.
+    assert re.search(r"mfruitos-theme \(>= 0\.16\)", control)
     assert re.search(r"^Breaks:.*?mfruitos-desktop-theme \(<< 0\.6\)", control, re.M | re.S)
     for build in ("cmake", "gsettings-desktop-schemas", "libasound2-dev", "libglib2.0-dev", "libpulse-dev",
-                  "libudev-dev", "qt6-base-dev", "qt6-declarative-dev", "qt6-wayland-dev", "qt6-wayland-dev-tools",
+                  "libudev-dev", "qt6-base-dev", "qt6-base-private-dev", "qt6-declarative-dev", "qt6-wayland-dev",
+                  "qt6-wayland-dev-tools", "qt6-wayland-private-dev",
+                  # Its plugin, for the test of when text is typed.
+                  "qt6-wayland <!nocheck>",
                   "qml6-module-org-kde-layershell", "qml6-module-qttest"):
         assert re.search(rf"^\s+{re.escape(build)},?$", control.split("\n\n", 1)[0], re.M), build
     rules = (PACKAGE / "debian" / "rules").read_text()

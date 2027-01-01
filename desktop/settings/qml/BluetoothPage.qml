@@ -414,7 +414,7 @@ DetailPage {
             cancelText: "Cancel"
             doneText: "Pair"
             doneEnabled: problem === ""
-            detent: 0.5
+            detent: pinForm.detentFor(height, 0.5)
             onAccepted: {
                 page.bluetooth.answerPin(pinField.text);
                 pinField.clear();
@@ -425,11 +425,8 @@ DetailPage {
                 page.giveBackFocus();
             }
 
-            Column {
-                x: Theme.space.margin
-                y: Theme.space.lg
-                width: parent.width - 2 * Theme.space.margin
-                spacing: Theme.space.sm
+            FieldsForm {
+                id: pinForm
 
                 Label {
                     objectName: "pinText"

@@ -1,10 +1,13 @@
 #include "windows.h"
 #include "apps.h"
+#include "displaylogic.h"
+#include "frontwindow.h"
 #include "logging.h"
 
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QJSEngine>
+#include <QScreen>
 
 using namespace Qt::StringLiterals;
 
@@ -45,8 +48,31 @@ void ToplevelHandle::zwlr_foreign_toplevel_handle_v1_state(wl_array *state)
     }
 }
 
+void ToplevelHandle::zwlr_foreign_toplevel_handle_v1_output_enter(struct ::wl_output *output)
+{
+    if (!m_outputs.contains(output))
+        m_outputs.append(output);
+}
+
+void ToplevelHandle::zwlr_foreign_toplevel_handle_v1_output_leave(struct ::wl_output *output)
+{
+    m_outputs.removeAll(output);
+}
+
+QStringList ToplevelHandle::screens() const
+{
+    QStringList names;
+    for (const QScreen *screen : QGuiApplication::screens()) {
+        const auto *wayland = screen->nativeInterface<QNativeInterface::QWaylandScreen>();
+        if (wayland && m_outputs.contains(wayland->output()))
+            names << screen->name();
+    }
+    return names;
+}
+
 void ToplevelHandle::zwlr_foreign_toplevel_handle_v1_done()
 {
+    m_fullChanged = m_ready && m_state.maximized != m_pending.maximized;
     // A terminal opened for an app is that app's window from the start, and
     // for as long as it is open.
     if (!m_ready)
@@ -96,13 +122,15 @@ Windows::Windows(QObject *parent)
         handle->setParent(this);
         connect(handle, &ToplevelHandle::changed, this, [this, handle] {
             noteActive(handle);
+            noteFull(handle);
             const qsizetype row = m_windows.indexOf(handle);
             if (row < 0) {
                 add(handle);
+                opened(handle);
                 return;
             }
             Q_EMIT dataChanged(index(int(row)), index(int(row)));
-            Q_EMIT windowsChanged();
+            tellChanged();
             updateShowing();
             log();
         });
@@ -135,7 +163,7 @@ void Windows::add(ToplevelHandle *handle)
     m_windows.append(handle);
     endInsertRows();
     Q_EMIT countChanged();
-    Q_EMIT windowsChanged();
+    tellChanged();
     updateShowing();
     log();
 }
@@ -184,6 +212,40 @@ void Windows::noteActive(ToplevelHandle *handle)
     handle->setRecent(++m_clock);
 }
 
+void Windows::noteFull(ToplevelHandle *handle)
+{
+    // On a built-in screen every app opens in full screen: that says nothing
+    // of how it should open on a monitor.
+    if (!handle->fullChanged())
+        return;
+    // Nor does a window of which the screen is not known yet.
+    const QStringList screens = handle->screens();
+    if (!screens.isEmpty() && std::none_of(screens.cbegin(), screens.cend(), isBuiltIn))
+        m_leftFull.note(handle->state().appId, handle->state().maximized);
+}
+
+// An app that was left in full screen opens so: its first window does.
+// Settings always opens at its own size.
+void Windows::opened(ToplevelHandle *handle)
+{
+    const ToplevelHandle::State &state = handle->state();
+    if (state.maximized || state.fullscreen || state.minimized || state.appId == "org.mfruitos.Settings"_L1
+        || !m_leftFull.has(state.appId))
+        return;
+    for (const ToplevelHandle *other : std::as_const(m_windows)) {
+        if (other != handle && other->state().appId == state.appId)
+            return;
+    }
+    qCDebug(lcWindows).noquote() << "windows:" << state.appId << "was left in full screen";
+    handle->set_maximized();
+}
+
+void Windows::tellChanged()
+{
+    ++m_revision;
+    Q_EMIT windowsChanged();
+}
+
 void Windows::remove(ToplevelHandle *handle)
 {
     const qsizetype row = m_windows.indexOf(handle);
@@ -192,7 +254,7 @@ void Windows::remove(ToplevelHandle *handle)
         m_windows.removeAt(row);
         endRemoveRows();
         Q_EMIT countChanged();
-        Q_EMIT windowsChanged();
+        tellChanged();
         updateShowing();
         log();
     }
@@ -295,6 +357,47 @@ void Windows::activateWindow(int id)
 void Windows::closeWindow(int id)
 {
     close(int(rowOf(id)));
+}
+
+void Windows::minimizeWindow(int id)
+{
+    minimize(int(rowOf(id)));
+}
+
+void Windows::setFullScreen(int id, bool full)
+{
+    const qsizetype row = rowOf(id);
+    if (row < 0)
+        return;
+    if (full)
+        m_windows.at(row)->set_maximized();
+    else
+        m_windows.at(row)->unset_maximized();
+}
+
+QVariantMap Windows::front(const QString &screen) const
+{
+    QList<OnScreen> all;
+    all.reserve(m_windows.size());
+    for (const ToplevelHandle *w : m_windows)
+        all.append({{w->id(), w->recent()}, w->state().minimized, w->screens()});
+    const int id = frontOf(all, screen);
+    if (!id)
+        return {};
+    const ToplevelHandle::State &s = m_windows.at(rowOf(id))->state();
+    return {
+        {u"id"_s, id},
+        {u"appId"_s, s.appId},
+        {u"maximized"_s, s.maximized},
+        {u"fullscreen"_s, s.fullscreen},
+    };
+}
+
+bool Windows::isBuiltIn(const QString &screen)
+{
+    DisplayLogic::Screen named;
+    named.name = screen;
+    return DisplayLogic::isBuiltIn(named);
 }
 
 bool Windows::activateApp(const QString &desktopId)

@@ -1,8 +1,8 @@
 // What the status bar shows, as on a Mac's menu bar. On the left, the name
-// of the app in front, in bold. On the right, in this order:
+// of the app in front, in bold; before it the window's buttons, while that
+// window is in full screen and has no title bar of its own. On the right, in this order:
 // - Do Not Disturb, while it is on;
 // - Search;
-// - the on-screen keyboard;
 // - Wi-Fi (or the wired network);
 // - Bluetooth;
 // - Sound;
@@ -10,7 +10,8 @@
 // - Battery;
 // - Control Centre;
 // - the date and time, with a dot when notifications have come that nobody
-//   has seen.
+//   has seen;
+// - the on-screen keyboard, in the corner.
 // Wi-Fi, Bluetooth, Sound and Battery each ask for their menu under them.
 // While one is open, moving the pointer onto another of these opens that one
 // instead. The others ask for search, the keyboard, Control Centre and
@@ -24,6 +25,11 @@ Item {
     id: bar
 
     property string appName: ""
+    // The window in front is in full screen: its buttons are here. A double
+    // click on the name then makes it a window again, as on a title bar.
+    property bool windowButtons: false
+    // The screen is for fingers.
+    property bool touchTargets: false
     property date now: new Date()
     // How the time is written (Qt.formatTime): hours and minutes.
     property string timeFormat: "HH:mm"
@@ -56,6 +62,9 @@ Item {
     property string openItem: ""
 
     readonly property int buttonHeight: height - 8
+    // Too narrow for everything (the Whisplay HAT Plus: 480): the date and
+    // the battery's number are left out; the battery's menu has the number.
+    readonly property bool narrow: width < 600
     readonly property var menuKinds: ["wifi", "bluetooth", "sound", "battery"]
 
     signal menuRequested(string kind, rect anchor)
@@ -63,6 +72,9 @@ Item {
     signal keyboardRequested
     signal controlCentreRequested
     signal notificationsRequested
+    signal closeRequested
+    signal minimizeRequested
+    signal restoreRequested
     // The icons have moved: one came or went, or the bar changed size.
     signal laidOut
 
@@ -77,11 +89,27 @@ Item {
             ask(kind, button);
     }
 
+    WindowButtons {
+        id: windowButtons
+
+        x: 6
+        height: parent.height
+        visible: bar.windowButtons
+        factor: bar.glyphSize / 16
+        touchTargets: bar.touchTargets
+        room: icons.x - x
+        onCloseRequested: bar.closeRequested()
+        onMinimizeRequested: bar.minimizeRequested()
+        onRestoreRequested: bar.restoreRequested()
+        onVisibleChanged: bar.laidOut()
+        onWidthChanged: bar.laidOut()
+    }
+
     Label {
         id: appLabel
 
         objectName: "appName"
-        x: 16
+        x: windowButtons.visible ? windowButtons.x + windowButtons.width + 6 : 16
         anchors.verticalCenter: parent.verticalCenter
         width: Math.max(0, icons.x - 16 - x)
         textStyle: Theme.type.subheadline
@@ -90,6 +118,12 @@ Item {
         emphasized: true
         elide: Text.ElideRight
         text: bar.appName
+
+        MouseArea {
+            anchors.fill: parent
+            enabled: bar.windowButtons
+            onDoubleClicked: bar.restoreRequested()
+        }
     }
 
     Row {
@@ -129,23 +163,6 @@ Item {
 
             Glyph {
                 name: "search"
-                size: bar.glyphSize
-                color: Theme.color.label
-            }
-        }
-
-        StatusButton {
-            objectName: "keyboardButton"
-            height: bar.buttonHeight
-            visible: bar.keyboardAvailable
-            highlighted: bar.keyboardVisible
-            onClicked: bar.keyboardRequested()
-
-            Accessible.name: bar.keyboardVisible ? qsTr("Hide the on-screen keyboard")
-                                                 : qsTr("Show the on-screen keyboard")
-
-            Glyph {
-                name: "keyboard"
                 size: bar.glyphSize
                 color: Theme.color.label
             }
@@ -272,6 +289,7 @@ Item {
 
             Label {
                 anchors.verticalCenter: parent.verticalCenter
+                visible: !bar.narrow
                 textStyle: Theme.type.footnote
                 font.pixelSize: bar.textSize - 1
                 lineHeight: bar.textSize + 3
@@ -338,7 +356,7 @@ Item {
                 font.pixelSize: bar.textSize
                 lineHeight: bar.textSize + 4
                 emphasized: true
-                text: Qt.formatDate(bar.now, "ddd d MMM") + "  "
+                text: (bar.narrow ? "" : Qt.formatDate(bar.now, "ddd d MMM") + "  ")
                       + Qt.formatTime(bar.now, bar.timeFormat)
             }
 
@@ -354,6 +372,25 @@ Item {
 
                 Accessible.role: Accessible.Indicator
                 Accessible.name: qsTr("%n new notification(s)", "", bar.unreadNotifications)
+            }
+        }
+
+        // In the corner, where it is found without looking: it is pressed
+        // again and again, to open the keyboard and to close it.
+        StatusButton {
+            objectName: "keyboardButton"
+            height: bar.buttonHeight
+            visible: bar.keyboardAvailable
+            highlighted: bar.keyboardVisible
+            onClicked: bar.keyboardRequested()
+
+            Accessible.name: bar.keyboardVisible ? qsTr("Hide the on-screen keyboard")
+                                                 : qsTr("Show the on-screen keyboard")
+
+            Glyph {
+                name: "keyboard"
+                size: bar.glyphSize
+                color: Theme.color.label
             }
         }
     }

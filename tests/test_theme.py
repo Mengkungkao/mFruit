@@ -498,8 +498,14 @@ def test_sheet(probe):
 
 def test_notification_banner(probe):
     banner = probe["banner"]
-    assert banner["shown"] and banner["cardY"] == 0
+    assert banner["shown"] and banner["cardX"] == 0
     assert not banner["shownAfterTimeout"]
+    # Without Reduce Motion it slides in from beyond its right side, through
+    # the places in between, and no further.
+    assert banner["slideFrom"] > 300 and banner["slideBetween"] >= 3
+    assert banner["slideEnd"] == 0 and banner["slideLeast"] >= -0.5
+    # Its buttons are inside the card.
+    assert banner["buttonsBottom"] <= banner["buttonsCardHeight"]
     assert probe["signals"]["bannerDismissed"] == 1
     # With no timeout it stays until it is dismissed.
     assert banner["keptAfterTimeout"]

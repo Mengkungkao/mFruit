@@ -10,6 +10,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
+import "typing.js" as Typing
 
 DetailPage {
     id: page
@@ -89,9 +90,11 @@ DetailPage {
             return;
         countrySearch.clear();
         countrySheet.used = true;
-        countryView.positionViewAtIndex(Math.max(0, countryView.indexOf(page.country)), ListView.Center);
+        countryView.currentIndex = countryView.indexOf(page.country);
+        countryView.positionViewAtIndex(Math.max(0, countryView.currentIndex), ListView.Center);
         countrySheet.open();
-        countrySearch.forceActiveFocus();
+        // Not the search field, which would bring up the on-screen keyboard.
+        countryView.forceActiveFocus();
     }
 
     function tell(title, text) {
@@ -438,7 +441,7 @@ DetailPage {
             cancelText: "Cancel"
             doneText: "Join"
             doneEnabled: problem === ""
-            detent: 0.5
+            detent: passwordForm.detentFor(height, 0.5)
             onAccepted: {
                 page.wifi.join(ssid, passwordField.text);
                 passwordField.clear();
@@ -449,11 +452,8 @@ DetailPage {
                 page.giveBackFocus();
             }
 
-            Column {
-                x: Theme.space.margin
-                y: Theme.space.lg
-                width: parent.width - 2 * Theme.space.margin
-                spacing: Theme.space.sm
+            FieldsForm {
+                id: passwordForm
 
                 Label {
                     objectName: "passwordPrompt"
@@ -499,7 +499,7 @@ DetailPage {
             cancelText: "Cancel"
             doneText: "Join"
             doneEnabled: hiddenName.text !== "" && problem === ""
-            detent: 0.7
+            detent: hiddenForm.detentFor(height, 0.7)
             onAccepted: {
                 page.wifi.joinHidden(hiddenName.text, security, security === "open" ? "" : hiddenPassword.text);
                 hiddenPassword.clear();
@@ -510,11 +510,9 @@ DetailPage {
                 page.giveBackFocus();
             }
 
-            Column {
-                x: Theme.space.margin
-                y: Theme.space.lg
-                width: parent.width - 2 * Theme.space.margin
-                spacing: Theme.space.sm
+            FieldsForm {
+                id: hiddenForm
+                objectName: "hiddenForm"
 
                 Label {
                     width: parent.width
@@ -615,6 +613,7 @@ DetailPage {
                 boundsBehavior: Flickable.StopAtBounds
                 model: countrySheet.used ? countries.matching(countrySearch.text) : []
                 keyNavigationEnabled: true
+                Keys.onPressed: event => event.accepted = Typing.search(event, countrySearch)
                 Keys.onUpPressed: event => {
                     if (currentIndex <= 0)
                         countrySearch.forceActiveFocus();

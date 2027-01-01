@@ -240,7 +240,8 @@ def test_package_builds_settings_with_cmake():
     # and what is kept of the screens against the real kanshi.
     for build in ("dbus-daemon <!nocheck>", "python3-dbusmock <!nocheck>", "tzdata <!nocheck>", "libpulse-dev",
                   "pkgconf", "pulseaudio <!nocheck>", "pulseaudio-utils <!nocheck>", "libwayland-dev",
-                  "kanshi <!nocheck>", "libglib2.0-dev", "qml6-module-qtquick-dialogs", "qt6-svg-plugins <!nocheck>"):
+                  "kanshi <!nocheck>", "libglib2.0-dev", "qml6-module-qtquick-dialogs", "qt6-svg-plugins <!nocheck>",
+                  "qt6-base-private-dev", "qt6-wayland-dev", "qt6-wayland-private-dev"):
         assert re.search(rf"^\s+{re.escape(build)},?$", source, re.M), build
 
 

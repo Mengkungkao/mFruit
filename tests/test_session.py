@@ -46,65 +46,64 @@ def rc():
     return ET.parse(SESSION / "labwc" / "rc.xml").getroot()
 
 
-def test_apps_open_maximised_but_dialogs_do_not():
+def on_a_built_in_screen(check):
+    """The actions of an If that asks for a built-in screen, by the names that
+    isBuiltIn in desktop/common/displaylogic.cpp goes by."""
+    assert check.get("name") == "If" and check.find("else") is None
+    queries = [q.attrib for q in check.findall("query")]
+    assert all(set(q) == {"monitor"} for q in queries), queries
+    screens = {q["monitor"] for q in queries}
+    assert screens == {"DSI-1", "DSI-2", "eDP-1", "LVDS-1"}
+    source = (REPO / "desktop/common/displaylogic.cpp").read_text()
+    source = source[source.index("bool isBuiltIn("):]
+    kinds = re.findall(r'startsWith\(u"(\w+-)"_s\)', source[:source.index("\n}")])
+    assert {s.rstrip("0123456789") for s in screens} == set(kinds)
+    return check.find("then").findall("action")
+
+
+def test_apps_open_as_windows_and_in_full_screen_on_a_built_in_screen():
     rules = rc().find("windowRules").findall("windowRule")
     # Every app (identifier="*"), but only normal windows: labwc calls a
     # native window with a parent or a fixed size a dialog.
     assert rules[0].attrib == {"identifier": "*", "type": "normal"}
     [check] = rules[0].findall("action")
-    assert check.get("name") == "If"
-    assert [a.get("name") for a in check.find("else").findall("action")] == ["Maximize"]
-
-
-def test_settings_opens_as_a_window():
-    """Settings is the one app that is not maximised: it opens at a size of
-    its own (desktop/settings/src/settingswindow.h). Its app ID is its
-    desktop file's name."""
-    rules = rc().find("windowRules").findall("windowRule")
-    [check] = rules[0].findall("action")
+    # Settings has a size of its own (desktop/settings/src/settingswindow.h).
+    # Its app ID is its desktop file's name.
+    assert check.get("name") == "If" and check.find("then") is None
     assert [q.attrib for q in check.findall("query")] == [{"identifier": "org.mfruitos.Settings"}]
-    assert check.find("then") is None
     assert (REPO / "desktop" / "settings" / "org.mfruitos.Settings.desktop").is_file()
-    # No other rule catches it.
+    [screen] = check.find("else").findall("action")
+    assert [a.attrib for a in on_a_built_in_screen(screen)] == [{"name": "Maximize"}]
+    # No other rule catches Settings.
     others = [r.get("identifier") for r in rules[1:]]
     assert not [i for i in others if fnmatch("org.mfruitos.settings", i.lower())], others
 
 
-@pytest.mark.parametrize("app,folder", [("Store", "mfruit-store"), ("Processing", "mfruit-processing")])
-def test_apps_that_ask_to_be_maximised_have_a_size_to_go_back_to(app, folder):
-    """mFruit Store and Processing ask to be maximised before their window
-    shows, so that it does not come up small first. labwc knows no other size
-    for such a window, and 0.20.2 gives it almost the whole screen when it is
-    restored: a rule gives it the one in its Main.qml, in the middle, and
-    maximises it again."""
-    assert "window->showMaximized();" in (REPO / "applications" / folder / "src" / "main.cpp").read_text()
-    rules = rc().find("windowRules").findall("windowRule")
-    [rule] = [r for r in rules if r.get("identifier") == f"org.mfruitos.{app}"]
-    assert [a.get("name") for a in rule.findall("action")] == ["UnMaximize", "ResizeTo", "AutoPlace", "Maximize"]
-    resize, place = rule.findall("action")[1:3]
-    main = (REPO / "applications" / folder / "qml" / "Main.qml").read_text()
-    for side in ("width", "height"):
-        assert re.search(rf"^    {side}: (\d+)$", main, re.M)[1] == resize.get(side)
-    assert place.get("policy") == "center"
+@pytest.mark.parametrize("folder", ["mfruit-store", "mfruit-processing"])
+def test_our_apps_open_at_their_own_size(folder):
+    """They asked to be maximised themselves once. labwc 0.20.2 knows no size
+    to go back to for such a window."""
+    assert "Maximized" not in (REPO / "applications" / folder / "src" / "main.cpp").read_text()
 
 
 @pytest.mark.parametrize("window_class", ["Zutty", "XTerm", "UXTerm", "KOI8RXTerm", "Thonny"])
-def test_x11_apps_that_name_no_window_type_open_maximised(window_class):
+def test_x11_apps_that_name_no_window_type(window_class):
     """The terminals (Command, and apps that run in it) and Thonny set no window
     type, so for labwc their windows are not "normal" ones. A rule by their
-    window class maximises them, but not their dialogs. Debian's
-    x-terminal-emulator may be any of xterm's wrappers, each with a class of
-    its own."""
+    window class puts them in full screen on a built-in screen, but not their
+    dialogs. Debian's x-terminal-emulator may be any of xterm's wrappers, each
+    with a class of its own."""
     rules = rc().find("windowRules").findall("windowRule")
     # labwc matches with globs, in any case (labwc-config(5)).
     [rule] = [r for r in rules if r.get("identifier") != "*"
               and fnmatch(window_class.lower(), r.get("identifier").lower())]
     assert set(rule.attrib) == {"identifier"}
     [check] = rule.findall("action")
-    assert check.get("name") == "If"
-    assert check.find("query").attrib == {"type": "dialog"}
-    assert check.find("then") is None
-    assert [a.get("name") for a in check.find("else").findall("action")] == ["Maximize"]
+    [dialog] = on_a_built_in_screen(check)
+    assert dialog.get("name") == "If"
+    assert [q.attrib for q in dialog.findall("query")] == [{"type": "dialog"}]
+    assert dialog.find("then") is None
+    assert [a.attrib for a in dialog.find("else").findall("action")] == [{"name": "Maximize"}]
 
 
 def test_window_decorations_use_the_mfruit_theme_and_inter():
@@ -116,9 +115,44 @@ def test_window_decorations_use_the_mfruit_theme_and_inter():
     assert {f.get("place") for f in fonts} == {"ActiveWindow", "InactiveWindow", "MenuHeader", "MenuItem",
                                                "OnScreenDisplay"}
     assert {f.findtext("name") for f in fonts} == {"Inter"}
-    # Restore (maximise) is a title bar button: maximised apps stay normal
-    # windows.
-    assert "max" in theme.find("titlebar").findtext("layout").split(":")[1].split(",")
+
+
+def test_window_buttons_are_at_the_left_and_go_in_full_screen():
+    """As on a Mac: close, minimise and full screen at the left. labwc's
+    maximising is mFruit OS's full screen: such a window has no title bar,
+    and the shell has its buttons in the status bar."""
+    theme = rc().find("theme")
+    assert theme.find("titlebar").findtext("layout") == "close,iconify,max:"
+    assert theme.findtext("maximizedDecoration") == "none"
+
+
+def test_green_has_a_menu_for_split_screen():
+    """A right click on the full screen button: labwc's buttons do not know a
+    long press."""
+    contexts = {c.get("name"): c for c in rc().find("mouse").findall("context")}
+    [bind] = contexts["Maximize"].findall("mousebind")
+    assert (bind.get("button"), bind.get("action")) == ("Right", "Click")
+    assert bind.find("action").attrib == {"name": "ShowMenu", "menu": "split-menu"}
+    menus = {m.get("id"): m for m in ET.parse(SESSION / "labwc" / "menu.xml").getroot().findall("menu")}
+    items = [(i.get("label"), dict(i.find("action").attrib)) for i in menus["split-menu"].findall("item")]
+    assert items == [("Left Half", {"name": "SnapToEdge", "direction": "left"}),
+                     ("Right Half", {"name": "SnapToEdge", "direction": "right"}),
+                     ("Full Screen", {"name": "Maximize"})]
+
+
+def test_windows_snap_to_edges_and_corners():
+    """Dragged to the left or right edge: half; to a corner: a quarter; to
+    the top: full screen, with a picture of where it will go."""
+    snapping = rc().find("snapping")
+    assert int(snapping.find("range").findtext("inner")) > 0
+    assert int(snapping.findtext("cornerRange")) > 0
+    assert snapping.find("overlay").findtext("enabled") == "yes"
+    assert snapping.findtext("topMaximize") == "yes"
+    actions = {k.get("key"): k.find("action").attrib for k in rc().find("keyboard").findall("keybind")}
+    assert actions["W-Left"] == {"name": "SnapToEdge", "direction": "left"}
+    assert actions["W-Right"] == {"name": "SnapToEdge", "direction": "right"}
+    assert actions["W-Up"] == {"name": "Maximize"}
+    assert actions["W-Down"] == {"name": "UnSnap"}
 
 
 def test_keeps_labwc_keys_and_adds_the_menu():
@@ -132,7 +166,8 @@ def test_keeps_labwc_keys_and_adds_the_menu():
     # commands against the shell), and Ctrl+Shift+Escape (Processing).
     keys = [k.get("key") for k in keyboard.findall("keybind")]
     assert keys == ["W-Escape", "Super_L", "Super_R", "W-d", "A-Tab", "A-S-Tab", "W-Tab", "W-s", "W-l", "W-p",
-                    "W-n", "C-S-Escape", "W-equal", "W-S-plus", "W-plus", "W-KP_Add", "W-minus", "W-KP_Subtract", "W-0"]
+                    "W-n", "C-S-Escape", "W-equal", "W-S-plus", "W-plus", "W-KP_Add", "W-minus", "W-KP_Subtract", "W-0",
+                    "W-Left", "W-Right", "W-Up", "W-Down"]
 
 
 def test_zoom():
@@ -146,8 +181,7 @@ def test_zoom():
     mouse = root.find("mouse")
     # Without it labwc has only these, and no window could be moved.
     assert mouse.find("default") is not None
-    [context] = mouse.findall("context")
-    assert context.get("name") == "All"
+    [context] = [c for c in mouse.findall("context") if c.get("name") == "All"]
     assert {(b.get("direction"), b.get("action"), b.find("action").get("name")) for b in context} == {
         ("W-Up", "Scroll", "ZoomIn"), ("W-Down", "Scroll", "ZoomOut")}
     magnifier = root.find("magnifier")
@@ -174,7 +208,7 @@ def test_ctrl_shift_escape_opens_processing():
 
 def test_menu_has_log_out():
     menus = {m.get("id"): m for m in ET.parse(SESSION / "labwc" / "menu.xml").getroot().findall("menu")}
-    assert set(menus) == {"root-menu", "client-menu"}
+    assert set(menus) == {"root-menu", "client-menu", "split-menu"}
     [log_out] = menus["root-menu"].findall("item")
     assert log_out.get("label") == "Log Out"
     assert log_out.find("action").get("name") == "Exit"
@@ -493,3 +527,16 @@ def test_scripts_are_executable():
     for path in (SESSION / "mfruitos-session", SHELL / "mfruit-shell", GREETER / "mfruitos-greeter",
                  GREETER / "greeter-session", GREETER / "boot-to-desktop", GREETER / "start-greetd"):
         assert os.access(path, os.X_OK), path
+
+
+def test_the_desktop_does_not_wait_for_the_portals_launchers():
+    """xdg-desktop-portal rewrites the launchers that web apps have made
+    before a session's own programs start, in case one starts by itself. Here
+    none does, so the target that the shell waits for does not wait for it: a
+    target waits for what it wants unless either says DefaultDependencies=no."""
+    name = "xdg-desktop-portal-rewrite-launchers.service.d/mfruitos.conf"
+    lines = [line for line in (REPO / "desktop/session/systemd" / name).read_text().splitlines()
+             if line and not line.startswith("#")]
+    assert lines == ["[Unit]", "DefaultDependencies=no"]
+    makefile = (REPO / "packages/mfruitos-session/Makefile").read_text()
+    assert f"install -m 0644 session/systemd/{name} $(USER_UNITS)/{name.split('/')[0]}/" in makefile

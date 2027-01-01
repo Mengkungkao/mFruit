@@ -44,6 +44,13 @@ Item {
         }
 
         SignalSpy {
+            id: menuAsked
+
+            target: shelf
+            signalName: "menuRequested"
+        }
+
+        SignalSpy {
             id: touched
 
             target: shelf
@@ -51,7 +58,7 @@ Item {
         }
 
         function app(name, running) {
-            return { name: name, iconName: "", running: running, active: false, launching: false,
+            return { key: name.toLowerCase() + ".desktop", name: name, iconName: "", running: running, active: false, launching: false,
                      firstUnpinned: false };
         }
 
@@ -70,8 +77,10 @@ Item {
             apps.setProperty(3, "firstUnpinned", true);
             apps.setProperty(1, "active", true);
             mouseMove(shelf, 5, 5);
-            tryCompare(shelf, "grow", 0);
+            // Exactly 0: tryCompare takes the last of the shrinking for it.
+            tryVerify(() => shelf.grow === 0);
             activated.clear();
+            menuAsked.clear();
             settle();
         }
 
@@ -192,6 +201,56 @@ Item {
             mouseClick(shelf, at.x, at.y);
             compare(activated.count, 1);
             compare(activated.signalArguments[0][0], 3);
+        }
+
+        // A right click, the mouse held or a finger held: the app's menu,
+        // over its icon, and the app does not start.
+        function test_asksForTheMenu_data() {
+            return [{ tag: "right click", how: "right", touch: false }, { tag: "mouse held", how: "hold", touch: false },
+                    { tag: "finger held", how: "touch", touch: true }];
+        }
+        function test_asksForTheMenu(data) {
+            const p = iconPoint(3);
+            if (data.how === "right") {
+                mouseClick(shelf, p.x, p.y, Qt.RightButton);
+            } else if (data.how === "hold") {
+                mousePress(shelf, p.x, p.y);
+                tryCompare(menuAsked, "count", 1);
+                mouseRelease(shelf, p.x, p.y);
+            } else {
+                const touch = touchEvent(shelf);
+                touch.press(0, shelf, p.x, p.y).commit();
+                tryCompare(menuAsked, "count", 1);
+                touch.release(0, shelf, p.x, p.y).commit();
+            }
+            wait(50);
+            compare(menuAsked.count, 1);
+            compare(activated.count, 0);
+            compare(menuAsked.signalArguments[0][0], "elm.desktop");
+            const anchor = menuAsked.signalArguments[0][1];
+            verify(anchor.x <= p.x && anchor.x + anchor.width >= p.x, anchor + " " + p.x);
+            compare(anchor.y, shelf.shelfRect.y);
+            compare(menuAsked.signalArguments[0][2], data.touch);
+        }
+
+        function test_aFingersTapOnlyStarts() {
+            const p = iconPoint(3);
+            const touch = touchEvent(shelf);
+            touch.press(0, shelf, p.x, p.y).commit();
+            touch.release(0, shelf, p.x, p.y).commit();
+            tryCompare(activated, "count", 1);
+            wait(600);
+            compare(activated.count, 1);
+            compare(menuAsked.count, 0);
+        }
+
+        function test_showsWhereAnAppWouldBeDropped() {
+            const mark = findChild(shelf, "dropTarget");
+            verify(!mark.visible);
+            shelf.dropTarget = true;
+            tryCompare(mark, "opacity", 1);
+            shelf.dropTarget = false;
+            tryCompare(mark, "visible", false);
         }
 
         function test_launchingBounces() {

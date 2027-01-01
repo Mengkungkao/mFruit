@@ -3,6 +3,7 @@
 // need the engine.
 #include "iconprovider.h"
 #include "notifications.h"
+#include "typingrule.h"
 
 #include <QGuiApplication>
 #include <QQmlEngine>
@@ -54,6 +55,9 @@ public:
         // all (labwc closes a surface it has no output for): it must not
         // quit then, with a clean exit that systemd does not restart.
         QGuiApplication::setQuitOnLastWindowClosed(false);
+        // Control Centre and the others take the keyboard, for Escape: only
+        // a text field in them brings up the on-screen keyboard.
+        TypingRule::install();
         if (!engine->imageProvider(QStringLiteral("mfruiticon")))
             engine->addImageProvider(QStringLiteral("mfruiticon"), new IconProvider);
         if (!engine->imageProvider(QStringLiteral("mfruitnotification")))

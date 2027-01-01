@@ -7,12 +7,13 @@ settings, and the shell as a systemd user service.
 | File | Installed as |
 |---|---|
 | `mfruitos-session` | `/usr/bin/mfruitos-session`: the session's environment and keyboard layout, the VT cleared and its cursor hidden, then `labwc --merge-config`, printing to the journal (`journalctl -t labwc`) |
-| `labwc/rc.xml` | `/etc/xdg/labwc/rc.xml`: the mFruit theme and Inter, title bar buttons, apps open maximised, the keys below |
+| `labwc/rc.xml` | `/etc/xdg/labwc/rc.xml`: the mFruit theme and Inter, title bar buttons, how windows open, the keys below |
 | `labwc/menu.xml` | `/etc/xdg/labwc/menu.xml`: the window menu, and Log Out |
 | `labwc/environment` | `/etc/xdg/labwc/environment`: Qt apps follow the GTK theme; the Adwaita pointer |
 | `labwc/autostart`, `labwc/shutdown` | `/etc/xdg/labwc/`: start and stop `mfruitos-session.target` |
 | `systemd/mfruitos-session.target` | `/usr/lib/systemd/user/`: binds `graphical-session.target` and wants `mfruit-shell.service`, the on-screen keyboard's `app-squeekboard@autostart.service` and `mfruitos-displays.service` |
 | `systemd/mfruitos-displays.service` | `/usr/lib/systemd/user/`: puts the screens back as Settings set them, with `kanshi` |
+| `systemd/xdg-desktop-portal-rewrite-launchers.service.d/mfruitos.conf` | `/usr/lib/systemd/user/`: the desktop comes up beside that service, not after it |
 | `systemd/mfruitos-preload.service`, `preload` | `/usr/lib/systemd/system/`, `/usr/libexec/mfruitos-session/`: beside the login screen, reads the files the desktop starts from into memory |
 | `mfruitos.desktop` | `/usr/share/wayland-sessions/`: the session, for display managers that list sessions |
 
@@ -86,22 +87,32 @@ second after the kill.
 Apps keep running: labwc, not the shell, holds their windows, and apps do not
 run inside the shell's service.
 
-## Apps open maximised
+## Windows
 
-A window rule maximises every window of type `normal` when it first maps.
-Some X11 apps name no type for their windows, which labwc then does not count
-as normal: the terminals (Command, and Processing in it) and Thonny have
-rules of their own, by window class, which leave their dialogs alone.
-They stay normal windows: the title bar's middle button or a double click on
-it restores them, and they can be moved and resized. Windows
-with a parent or a fixed size (dialogs) keep their size, and so does
-Settings, which opens as a window at a size for the screen.
+As on a Mac when the screen is a monitor, as on an iPad when it is a
+built-in one:
 
-The rule comes once the window is there: an app shows at its own size for a
-moment, and then again at the screen's. mFruit Store and Processing ask to be
-maximised before that (`showMaximized()`), which labwc grants with the first
-size it gives the window. labwc 0.20.2 then has no size to restore it to, so
-each has a rule with that size.
+| | Monitor (HDMI) | Built-in screen (`DSI-1`, `DSI-2`, `eDP-1`, `LVDS-1`) |
+|---|---|---|
+| An app opens | as a window at its own size, or in full screen if it was left so | in full screen |
+| Settings, dialogs, windows of a fixed size | at their own size | at their own size |
+
+The title bar has round buttons at its left: close, minimise, full screen.
+Full screen is labwc's maximised state: the window fills the room under the
+status bar and has no title bar (`maximizedDecoration` is `none`), and its
+buttons are in the status bar, which the shell draws. That leaves an app that
+covers everything, such as a video, a state of its own.
+
+For half the screen, drag a window to the left or right edge (a corner gives
+a quarter, the top full screen), right-click the full-screen button, or press
+Super+Left or Super+Right. Super+Up is full screen, Super+Down a window again.
+
+The rules in `rc.xml` that open an app in full screen ask for the built-in
+screens by name, as labwc cannot ask what kind a screen is. Some X11 apps
+name no type for their windows, which labwc then does not count as normal:
+the terminals and Thonny have rules of their own, by window class, which
+leave their dialogs alone. On a monitor, the shell opens an app as it was
+left.
 
 ## Keys
 

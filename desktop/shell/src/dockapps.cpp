@@ -1,18 +1,32 @@
 #include "dockapps.h"
 #include "apps.h"
 #include "logging.h"
+#include "appunits.h"
 #include "pinned.h"
 #include "windows.h"
 
 #include <QJSEngine>
 #include <QTimer>
 
+#include <algorithm>
+
 using namespace Qt::StringLiterals;
 
 DockApps::DockApps(QObject *parent)
     : QAbstractListModel(parent)
+    , m_units(new AppUnits(this))
 {
-    readSettings();
+    m_pinned = Pinned::instance()->apps();
+    connect(Pinned::instance(), &Pinned::changed, this, [this] {
+        m_pinned = Pinned::instance()->apps();
+        Q_EMIT pinnedChanged();
+        rebuild();
+    });
+    connect(m_units, &AppUnits::found, this, &DockApps::terminable);
+    connect(m_units, &AppUnits::failed, this, [this](const QString &id, const QString &why) {
+        const DesktopEntry *e = Apps::instance()->find(id);
+        Q_EMIT terminateFailed(e ? e->name : id, why);
+    });
     Windows *windows = Windows::instance();
     connect(windows, &QAbstractItemModel::rowsInserted, this, &DockApps::rebuild);
     connect(windows, &QAbstractItemModel::rowsRemoved, this, &DockApps::rebuild);
@@ -27,15 +41,6 @@ DockApps *DockApps::create(QQmlEngine *, QJSEngine *)
     static DockApps *dock = new DockApps(Windows::instance());
     QJSEngine::setObjectOwnership(dock, QJSEngine::CppOwnership);
     return dock;
-}
-
-void DockApps::readSettings()
-{
-    const QStringList pinned = Pinned::apps();
-    if (pinned != m_pinned) {
-        m_pinned = pinned;
-        Q_EMIT pinnedChanged();
-    }
 }
 
 void DockApps::rebuild()
@@ -108,6 +113,8 @@ void DockApps::rebuild()
         endResetModel();
         Q_EMIT countChanged();
     }
+    ++m_revision;
+    Q_EMIT revisionChanged();
 
     if (lcDock().isDebugEnabled()) {
         QStringList list;
@@ -196,4 +203,108 @@ void DockApps::activate(int row)
             focused = i;
     const int target = focused < 0 ? item.windows.last() : item.windows.at((focused + 1) % item.windows.size());
     windows->activate(target);
+}
+
+int DockApps::rowOf(const QString &key) const
+{
+    for (qsizetype i = 0; i < m_items.size(); ++i)
+        if (m_items.at(i).key == key)
+            return int(i);
+    return -1;
+}
+
+QVariantMap DockApps::describe(const QString &key) const
+{
+    QString name, desktopId;
+    bool pinned = false;
+    QVariantList windows;
+    if (const int row = rowOf(key); row >= 0) {
+        const Item &item = m_items.at(row);
+        name = item.name;
+        desktopId = item.desktopId;
+        pinned = item.pinned;
+        for (const int w : item.windows) {
+            const auto &s = Windows::instance()->state(w);
+            windows << QVariantMap{
+                {u"id"_s, Windows::instance()->idOf(w)}, {u"title"_s, s.title},         {u"active"_s, s.activated},
+                {u"minimized"_s, s.minimized},           {u"maximized"_s, s.maximized},
+            };
+        }
+    } else if (const DesktopEntry *e = Apps::instance()->find(key)) {
+        // On the home screen only.
+        name = e->name;
+        desktopId = e->id;
+    } else {
+        return {};
+    }
+    return {
+        {u"key"_s, key},       {u"name"_s, name},       {u"desktopId"_s, desktopId},
+        {u"pinned"_s, pinned}, {u"windows"_s, windows},
+    };
+}
+
+void DockApps::open(const QString &key)
+{
+    if (const int row = rowOf(key); row >= 0)
+        activate(row);
+    else
+        Apps::instance()->launch(key);
+}
+
+void DockApps::pin(const QString &desktopId)
+{
+    if (Apps::instance()->find(desktopId))
+        Pinned::instance()->add(desktopId);
+}
+
+void DockApps::unpin(const QString &desktopId)
+{
+    Pinned::instance()->remove(desktopId);
+}
+
+void DockApps::minimize(const QString &key)
+{
+    for (const int id : windowIds(key))
+        Windows::instance()->minimizeWindow(id);
+}
+
+void DockApps::setFullScreen(const QString &key, bool full)
+{
+    // The one used last.
+    Windows *windows = Windows::instance();
+    const int row = rowOf(key);
+    if (row < 0 || m_items.at(row).windows.isEmpty())
+        return;
+    const QList<int> &rows = m_items.at(row).windows;
+    const int id = windows->idOf(*std::max_element(rows.cbegin(), rows.cend(), [windows](int a, int b) {
+        return windows->recentOf(a) < windows->recentOf(b);
+    }));
+    windows->setFullScreen(id, full);
+    windows->activateWindow(id);
+}
+
+void DockApps::quit(const QString &key)
+{
+    for (const int id : windowIds(key))
+        Windows::instance()->closeWindow(id);
+}
+
+void DockApps::askTerminable(const QString &desktopId)
+{
+    if (!desktopId.isEmpty())
+        m_units->find(desktopId);
+}
+
+void DockApps::terminate(const QString &desktopId)
+{
+    m_units->end(desktopId);
+}
+
+QList<int> DockApps::windowIds(const QString &key) const
+{
+    QList<int> ids;
+    if (const int row = rowOf(key); row >= 0)
+        for (const int w : m_items.at(row).windows)
+            ids << Windows::instance()->idOf(w);
+    return ids;
 }

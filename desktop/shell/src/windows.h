@@ -17,6 +17,7 @@
 #include <QtQml/qqmlregistration.h>
 #include <QtWaylandClient/QWaylandClientExtension>
 
+#include "leftfull.h"
 #include "qwayland-wlr-foreign-toplevel-management-unstable-v1.h"
 #include "recency.h"
 
@@ -44,11 +45,16 @@ public:
     const State &state() const { return m_state; }
     // The first done event has come: the window is ready to show.
     bool ready() const { return m_ready; }
+    // Whether the last change put it in full screen (maximised) or made it a
+    // window again.
+    bool fullChanged() const { return m_fullChanged; }
     // Stays the same while the window is open; never 0.
     int id() const { return m_id; }
     // When the shell last saw it active: larger is more recent, 0 is never.
     quint64 recent() const { return m_recent; }
     void setRecent(quint64 recent) { m_recent = recent; }
+    // The screens it shows on, by name.
+    QStringList screens() const;
 
 Q_SIGNALS:
     void changed();
@@ -58,6 +64,8 @@ protected:
     void zwlr_foreign_toplevel_handle_v1_title(const QString &title) override;
     void zwlr_foreign_toplevel_handle_v1_app_id(const QString &appId) override;
     void zwlr_foreign_toplevel_handle_v1_state(wl_array *state) override;
+    void zwlr_foreign_toplevel_handle_v1_output_enter(struct ::wl_output *output) override;
+    void zwlr_foreign_toplevel_handle_v1_output_leave(struct ::wl_output *output) override;
     void zwlr_foreign_toplevel_handle_v1_done() override;
     void zwlr_foreign_toplevel_handle_v1_closed() override;
 
@@ -65,7 +73,11 @@ private:
     State m_state;
     State m_pending;
     QString m_inTerminal;
+    // The compositor's screens it is on. Only compared with the ones Qt has:
+    // one may be gone.
+    QList<struct ::wl_output *> m_outputs;
     bool m_ready = false;
+    bool m_fullChanged = false;
     int m_id;
     quint64 m_recent = 0;
 };
@@ -101,6 +113,9 @@ class Windows : public QAbstractListModel
     // The app of the window that has the focus, unless it is minimised: the
     // status bar names it. Empty when none has.
     Q_PROPERTY(QString activeAppId READ activeAppId NOTIFY activeAppIdChanged)
+    // Goes up whenever a window opens, closes or changes: what asks front()
+    // in QML reads it, to be asked again.
+    Q_PROPERTY(int revision READ revision NOTIFY windowsChanged)
 
 public:
     enum Role {
@@ -127,6 +142,10 @@ public:
     bool available() const;
     Showing showing() const { return m_showing; }
     QString activeAppId() const { return m_activeAppId; }
+    int revision() const { return m_revision; }
+    // A row's ID, and when it was last in use (ToplevelHandle::recent).
+    int idOf(int row) const { return m_windows.at(row)->id(); }
+    quint64 recentOf(int row) const { return m_windows.at(row)->recent(); }
     int rowCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
@@ -141,6 +160,14 @@ public:
     // The same, for the window with this ID.
     Q_INVOKABLE void activateWindow(int id);
     Q_INVOKABLE void closeWindow(int id);
+    Q_INVOKABLE void minimizeWindow(int id);
+    // Full screen (maximised), or a window again at the size it had.
+    Q_INVOKABLE void setFullScreen(int id, bool full);
+    // The window in front on a screen: id, appId, maximized and fullscreen;
+    // empty with none.
+    Q_INVOKABLE QVariantMap front(const QString &screen) const;
+    // Whether a screen is a built-in one, by its name.
+    Q_INVOKABLE static bool isBuiltIn(const QString &screen);
     // Brings the app's window forward, the one used last if it has several;
     // false if it has none. The app is named by its desktop file ID.
     bool activateApp(const QString &desktopId);
@@ -161,6 +188,9 @@ private:
     void add(ToplevelHandle *handle);
     void remove(ToplevelHandle *handle);
     void noteActive(ToplevelHandle *handle);
+    void noteFull(ToplevelHandle *handle);
+    void opened(ToplevelHandle *handle);
+    void tellChanged();
     void updateShowing();
     qsizetype rowOf(int id) const;
     void log() const;
@@ -172,4 +202,6 @@ private:
     quint64 m_clock = 0;
     Showing m_showing = NoWindow;
     QString m_activeAppId;
+    int m_revision = 0;
+    LeftFull m_leftFull;
 };

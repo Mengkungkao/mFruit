@@ -1,3 +1,9 @@
+mfruitos-store (0.13) trixie; urgency=medium
+
+  * Opens as a window on a monitor, and in full screen on a built-in screen.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 05:39:33 +1100
+
 mfruitos-store (0.12) trixie; urgency=medium
 
   * An app in mFruit OS's own format can go back to the version before, as

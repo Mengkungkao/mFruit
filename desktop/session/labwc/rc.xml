@@ -11,8 +11,14 @@
     <icon>mFruit</icon>
     <cornerRadius>10</cornerRadius>
     <dropShadows>yes</dropShadows>
+    <!--
+      As on a Mac: the buttons at the left. Maximised is mFruit OS's full
+      screen: the window has no title bar, and the shell has its buttons in
+      the status bar, beside the app's name.
+    -->
+    <maximizedDecoration>none</maximizedDecoration>
     <titlebar>
-      <layout>icon:iconify,max,close</layout>
+      <layout>close,iconify,max:</layout>
       <showTitle>yes</showTitle>
     </titlebar>
     <font place="ActiveWindow">
@@ -121,6 +127,11 @@
     <keybind key="W-minus"><action name="ZoomOut" /></keybind>
     <keybind key="W-KP_Subtract"><action name="ZoomOut" /></keybind>
     <keybind key="W-0"><action name="ToggleMagnify" /></keybind>
+    <!-- Split screen: half to the left or right, all of it, a window again. -->
+    <keybind key="W-Left"><action name="SnapToEdge" direction="left" /></keybind>
+    <keybind key="W-Right"><action name="SnapToEdge" direction="right" /></keybind>
+    <keybind key="W-Up"><action name="Maximize" /></keybind>
+    <keybind key="W-Down"><action name="UnSnap" /></keybind>
   </keyboard>
 
   <mouse>
@@ -130,7 +141,27 @@
       <mousebind direction="W-Up" action="Scroll"><action name="ZoomIn" /></mousebind>
       <mousebind direction="W-Down" action="Scroll"><action name="ZoomOut" /></mousebind>
     </context>
+    <!-- A right click on the full screen button: the halves (menu.xml). -->
+    <context name="Maximize">
+      <mousebind button="Right" action="Click"><action name="ShowMenu" menu="split-menu" /></mousebind>
+    </context>
   </mouse>
+
+  <!--
+    A window dragged to the left or right edge takes that half, to a corner a
+    quarter, to the top the whole screen. Colour shows where it will go.
+  -->
+  <snapping>
+    <range>
+      <inner>10</inner>
+      <outer>10</outer>
+    </range>
+    <cornerRange>50</cornerRange>
+    <overlay>
+      <enabled>yes</enabled>
+    </overlay>
+    <topMaximize>yes</topMaximize>
+  </snapping>
 
   <!--
     Zoom shows the whole screen larger, where the pointer is. With Only Around
@@ -145,38 +176,29 @@
   </magnifier>
 
   <!--
-    Apps open maximised, for a phone-like feel, but stay normal windows that
-    can be restored, moved and resized. A window with a parent or a fixed
-    size (a dialog) keeps the size it asks for, and so does Settings, which
-    opens as a window at a size for the screen.
+    On a monitor an app opens as a window, at its own size, as on a Mac. On a
+    built-in screen, such as the Whisplay HAT Plus's, it opens in full screen,
+    as on an iPad: these are the names a built-in screen can have
+    (isBuiltIn, desktop/common/displaylogic.cpp). A window with a parent or a
+    fixed size (a dialog) keeps the size it asks for everywhere, and so does
+    Settings, which has a size for each screen, and fills a small one.
   -->
   <windowRules>
     <windowRule identifier="*" type="normal">
       <action name="If">
         <query identifier="org.mfruitos.Settings" />
         <else>
-          <action name="Maximize" />
+          <action name="If">
+            <query monitor="DSI-1" />
+            <query monitor="DSI-2" />
+            <query monitor="eDP-1" />
+            <query monitor="LVDS-1" />
+            <then>
+              <action name="Maximize" />
+            </then>
+          </action>
         </else>
       </action>
-    </windowRule>
-    <!--
-      mFruit Store and Processing ask to be maximised before their window
-      shows, so that it does not come up small first. labwc then knows no
-      other size for it, and 0.20.2 gives such a window almost the whole screen
-      when it is restored ("cannot set size 0x0" in its log). These are the
-      sizes in their Main.qml; the window sees only the last action.
-    -->
-    <windowRule identifier="org.mfruitos.Store">
-      <action name="UnMaximize" />
-      <action name="ResizeTo" width="1100" height="760" />
-      <action name="AutoPlace" policy="center" />
-      <action name="Maximize" />
-    </windowRule>
-    <windowRule identifier="org.mfruitos.Processing">
-      <action name="UnMaximize" />
-      <action name="ResizeTo" width="1000" height="720" />
-      <action name="AutoPlace" policy="center" />
-      <action name="Maximize" />
     </windowRule>
     <!--
       An X11 app that names no window type is not "normal" to labwc: the
@@ -187,26 +209,50 @@
     -->
     <windowRule identifier="Zutty">
       <action name="If">
-        <query type="dialog" />
-        <else>
-          <action name="Maximize" />
-        </else>
+        <query monitor="DSI-1" />
+        <query monitor="DSI-2" />
+        <query monitor="eDP-1" />
+        <query monitor="LVDS-1" />
+        <then>
+          <action name="If">
+            <query type="dialog" />
+            <else>
+              <action name="Maximize" />
+            </else>
+          </action>
+        </then>
       </action>
     </windowRule>
     <windowRule identifier="*XTerm">
       <action name="If">
-        <query type="dialog" />
-        <else>
-          <action name="Maximize" />
-        </else>
+        <query monitor="DSI-1" />
+        <query monitor="DSI-2" />
+        <query monitor="eDP-1" />
+        <query monitor="LVDS-1" />
+        <then>
+          <action name="If">
+            <query type="dialog" />
+            <else>
+              <action name="Maximize" />
+            </else>
+          </action>
+        </then>
       </action>
     </windowRule>
     <windowRule identifier="Thonny">
       <action name="If">
-        <query type="dialog" />
-        <else>
-          <action name="Maximize" />
-        </else>
+        <query monitor="DSI-1" />
+        <query monitor="DSI-2" />
+        <query monitor="eDP-1" />
+        <query monitor="LVDS-1" />
+        <then>
+          <action name="If">
+            <query type="dialog" />
+            <else>
+              <action name="Maximize" />
+            </else>
+          </action>
+        </then>
       </action>
     </windowRule>
   </windowRules>

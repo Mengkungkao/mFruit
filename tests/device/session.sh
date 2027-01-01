@@ -17,15 +17,16 @@
 # the desktop came in. It asks you to arrange the home
 # screen and to find and start an app with search (the Super key), and times
 # search from the shell's messages against 300 ms. It asks you to open
-# Chromium and the file manager from the dock and close them. It starts an
+# Chromium and the file manager from the dock, to try their buttons, full
+# screen, halves and the dock's menu, and to close them. It starts an
 # app in the session. With an app open it asks you about the dock: under a
-# maximised window, and brought up over it from the screen's bottom edge;
+# window in full screen, and brought up over it from the screen's bottom edge;
 # behind a plain window, and brought forward over it. It sends a
 # notification with notify-send and asks you to
 # try the app switcher (Alt+Tab, Super+Tab), Control Centre (all but Wi-Fi,
 # which may carry this SSH connection) and Do Not Disturb, and to pull the
 # HDMI cable out and push it back in. With Dark Mode on it asks you to start
-# Command, Processing and Thonny, and whether they open full size. It kills
+# Command, Processing and Thonny, and whether they open as they should. It kills
 # the shell twice (SIGTERM, then SIGKILL) and checks that each time the shell has drawn its
 # background, status bar and dock again within 3 seconds and that the app is
 # still running. Last, it asks you to shut the Pi down from Control Centre
@@ -423,10 +424,10 @@ for app in chromium pcmanfm; do
 		fail "$app is not installed (sudo apt install mfruitos-desktop)"
 	fi
 done
-if ask "Tap the Chromium icon in the dock. Did Chromium open maximised, from under the status bar to the bottom edge of the screen with no strip of wallpaper under it, and show a page?"; then
-	pass "Chromium opened from the dock, maximised to the bottom edge"
+if ask "Tap the Chromium icon in the dock. Did Chromium open and show a page? Put it in full screen with the green button (on a built-in screen it is already): does it reach from the status bar to the bottom edge, without a title bar, with its red, yellow and green buttons at the left of the status bar?"; then
+	pass "Chromium opened from the dock, and fills the screen with its buttons in the status bar"
 else
-	fail "Chromium did not open from the dock to the bottom edge"
+	fail "Chromium did not open, or not fill the screen with its buttons in the status bar"
 fi
 
 say "== The dock over apps"
@@ -449,7 +450,7 @@ if ask "Move the pointer along the dock's icons, then up onto Chromium. Did the 
 else
 	fail "the dock in front did not work, or did not go"
 fi
-if ask "Click the middle button in Chromium's title bar, so it is a plain window. If it does not reach the dock, drag it by its title bar down over part of the dock. Is the dock behind Chromium, showing only where Chromium leaves room?"; then
+if ask "Click the green button in the status bar, so that Chromium is a plain window, with the three buttons at the left of its own title bar. If it does not reach the dock, drag it by its title bar down over part of the dock. Is the dock behind Chromium, showing only where Chromium leaves room?"; then
 	pass "the dock stays behind a plain window"
 else
 	fail "the dock is not behind a plain window"
@@ -469,7 +470,7 @@ if ask "Through all of this, was the dock smooth: no flicker, no jump, never two
 else
 	fail "the dock flickered, jumped or left marks"
 fi
-if ask "Click the middle button in Chromium's title bar again. Is Chromium maximised to the bottom edge, with the dock out of sight?"; then
+if ask "Click the green button in Chromium's title bar. Is Chromium in full screen again, with the dock out of sight?"; then
 	pass "maximised again, over the dock"
 else
 	fail "maximised again, the dock did not go out of sight"
@@ -482,17 +483,47 @@ for line in "dock hidden on" "dock behind the windows on" "dock brought forward 
 		fail "the shell did not log \"$line\" (see dock-journal.txt)"
 	fi
 done
-if ask "Bring the dock up from the bottom edge and tap the file manager's icon. Did it open maximised and show your home folder?"; then
+if ask "Bring the dock up from the bottom edge and tap the file manager's icon. Did it open (on a monitor as a window) and show your home folder?"; then
 	pass "the file manager opened from the dock"
 else
 	fail "the file manager did not open from the dock"
+fi
+if ask "Drag the file manager by its title bar to the left edge of the screen: did it take the left half? Right-click its green button and choose Right Half: did it go to the right half, with its title bar? (On a small screen answer y if both happened.)"; then
+	pass "halves of the screen, by dragging and by the green button"
+else
+	fail "a half of the screen did not work"
+fi
+if ask "Click its yellow button: did it go away? Click its icon in the dock: is it back, where it was?"; then
+	pass "minimise, and back from the dock"
+else
+	fail "minimise, or back from the dock, did not work"
+fi
+if ask "Put the file manager in full screen with the green button, close it with the red one in the status bar, and open it again from the dock. Is it in full screen again? Make it a window again with the green button in the status bar."; then
+	pass "an app opens as it was left"
+else
+	fail "an app did not open as it was left"
+fi
+if ask "Right-click the file manager in the dock (or hold it with a finger). Is there a menu with Minimise, Full Screen, Remove from Dock, Quit and, last and red, Terminate? Choose Remove from Dock, then Add to Dock from the same menu: is it still in the dock?"; then
+	pass "the dock's menu takes an app out and adds it"
+else
+	fail "the dock's menu did not take an app out and add it"
+fi
+if ask "On the home screen (Super+D), hold an app and drag it onto the dock: is it in the dock, and no longer on the home screen? Take it out again with its menu: is it back on the home screen? (Super+D again after that.)"; then
+	pass "an app dragged onto the dock is added"
+else
+	fail "an app dragged onto the dock was not added, or did not come back"
+fi
+if ask "Start Calculator or another small app from the home screen. In its dock menu choose Terminate: does it ask once more? Press it again: did the app end at once?"; then
+	pass "Terminate asks twice and ends the app"
+else
+	fail "Terminate did not ask twice, or did not end the app"
 fi
 if ask "Does the file manager look like the rest of mFruit OS: a plain bar with one-colour icons (a folder with a plus among them), and a grey side pane with a soft highlight on Home Folder?"; then
 	pass "the file manager has the shell's look"
 else
 	fail "the file manager does not have the shell's look"
 fi
-if ask "Close both with the close button in their title bars. Did both close, and their dots under the dock icons go?"; then
+if ask "Close both with their red buttons: in the title bar, or in the status bar when in full screen. Did both close, and their dots under the dock icons go?"; then
 	pass "Chromium and the file manager closed"
 else
 	fail "Chromium and the file manager did not close cleanly"
@@ -508,10 +539,10 @@ if [ "$(on_pi systemctl --user is-active mfruit-session-probe.service || true)" 
 else
 	fail "the Gallery did not start in the session"
 fi
-if ask "Did the Gallery open maximised, with the mFruit title bar, from under the status bar to the bottom edge?"; then
-	pass "the app opened maximised, under the status bar, to the bottom edge"
+if ask "Did the Gallery open as a window with the three buttons at the left (on a built-in screen: in full screen, its buttons in the status bar)?"; then
+	pass "the app opened as it should on this screen"
 else
-	fail "the app did not open maximised under the status bar to the bottom edge"
+	fail "the app did not open as it should on this screen"
 fi
 if ask "Bring the dock up with the pointer at the bottom edge. Does it show an icon for the Gallery, with a dot under it?"; then
 	pass "the dock shows the app running"
@@ -529,7 +560,7 @@ since=$(on_pi date +%s)
 # The done-when: notify-send from a terminal (here over SSH) shows a banner.
 if on_pi command -v notify-send >/dev/null; then
 	on_pi "notify-send 'Hello from mFruit OS' 'Sent with notify-send from a terminal'" >>"$log" 2>&1 || true
-	if ask "Did a banner saying \"Hello from mFruit OS\" come down under the status bar, and go after a few seconds?"; then
+	if ask "Did a banner saying \"Hello from mFruit OS\" slide in from the right edge, at the top right under the status bar, and slide out again after a few seconds?"; then
 		pass "notify-send from a terminal shows a banner"
 	else
 		fail "notify-send did not show a banner"
@@ -537,10 +568,24 @@ if on_pi command -v notify-send >/dev/null; then
 else
 	fail "notify-send is not on the Pi: sudo apt install libnotify-bin, then run this again"
 fi
-if ask "Click the date and time at the top right (or press Super+N). Does Notification Centre list that notification? Press Escape."; then
-	pass "Notification Centre keeps the notification"
+if on_pi command -v notify-send >/dev/null; then
+	on_pi "notify-send 'One' 'Put the pointer on me'; notify-send 'Two' 'Put the pointer on me'; notify-send 'Three' 'Put the pointer on me'" >>"$log" 2>&1 || true
+	if ask "Three banners came. Put the pointer on one before they go: do they stay, with a small close button at the top left corner of that one? Move it away: do they slide out to the right? (Answer n if they went before you got there, and run this again.)"; then
+		pass "banners stay under the pointer, then slide out"
+	else
+		fail "banners did not stay under the pointer, or did not slide out"
+	fi
+	on_pi "notify-send -t 30000 'Swipe me' 'To the right'" >>"$log" 2>&1 || true
+	if ask "A banner says \"Swipe me\". Click on an app or the wallpaper just left of it: does the click go there? Drag the banner to the right with the mouse or a finger: does it go?"; then
+		pass "a swipe puts a banner away, and clicks beside it reach what is there"
+	else
+		fail "a swipe or a click beside the banner went wrong"
+	fi
+fi
+if ask "Click the date and time at the top right (or press Super+N). Does Notification Centre slide in at the right edge, without dimming the screen, with those notifications as one stack? Click the stack: does it open, and does Show Less close it? Press Escape: does the panel slide out?"; then
+	pass "Notification Centre keeps the notifications, as a stack"
 else
-	fail "Notification Centre does not show the notification"
+	fail "Notification Centre does not show the notifications as it should"
 fi
 if ask "Hold Alt and press Tab. Do cards of the open windows show (the Gallery and the app search opened)?"; then
 	pass "Alt+Tab shows the app switcher"
@@ -639,20 +684,20 @@ else
 fi
 # These three name no window type, so labwc has a rule for each; Command
 # (Zutty) needs a GPU, so only a Pi can show its.
-if ask "Did Command and Processing each open full size, from under the status bar to the bottom edge of the screen, as Chromium did?"; then
-	pass "Command and Processing open maximised"
+if ask "Did Command and Processing each open as a window with its title bar in reach (on a built-in screen: in full screen)?"; then
+	pass "Command and Processing open as they should"
 else
-	fail "Command or Processing does not open maximised"
+	fail "Command or Processing does not open as it should"
 fi
 if ask "Start Thonny from search. Is its window dark, the code area and the Shell too?"; then
 	pass "Thonny starts dark in Dark Mode"
 else
 	fail "Thonny does not start dark in Dark Mode"
 fi
-if ask "Did Thonny open full size too? In it, choose Tools, then Options: is that a smaller window over Thonny? Close Options, then Command, Processing and Thonny, and open Control Centre again."; then
-	pass "Thonny opens maximised, and its dialog at its own size"
+if ask "Did Thonny open so too? In it, choose Tools, then Options: is that a smaller window over Thonny? Close Options, then Command, Processing and Thonny, and open Control Centre again."; then
+	pass "Thonny opens as it should, and its dialog at its own size"
 else
-	fail "Thonny does not open maximised, or its dialog does not keep its size"
+	fail "Thonny does not open as it should, or its dialog does not keep its size"
 fi
 if ask "Tap the moon again. Is everything light again?"; then
 	pass "Dark Mode turns off"
@@ -672,7 +717,7 @@ else
 fi
 if on_pi command -v notify-send >/dev/null; then
 	on_pi "notify-send 'Not now' 'Do Not Disturb is on'" >>"$log" 2>&1 || true
-	if ask "Did no banner come down this time?"; then
+	if ask "Did no banner slide in this time?"; then
 		pass "Do Not Disturb holds banners back"
 	else
 		fail "a banner showed with Do Not Disturb on"

@@ -46,7 +46,16 @@ ShellWindow {
     // For DockFront: the pointer on this dock, and a finger.
     readonly property bool pointerOn: shelf.pointerOn
 
+    // Its menu is open: the dock in front stays meanwhile.
+    property bool menuOpen: false
+    // An app from the home screen is over it; where that is, on the screen.
+    property alias dropTarget: shelf.dropTarget
+    readonly property rect area: Qt.rect(shelf.screenPosition.x + shelf.shelfRect.x, shelf.screenPosition.y + shelf.shelfRect.y,
+                                         shelf.shelfRect.width, shelf.shelfRect.height)
+
     signal touched
+    // An app's menu, over its icon on the screen.
+    signal menuRequested(string key, rect anchor, bool touch)
 
     scope: "mfruit-shell-dock"
     title: "mfruit-shell dock"
@@ -91,6 +100,9 @@ ShellWindow {
 
         onActivated: index => DockApps.activate(index)
         onTouched: root.touched()
+        onMenuRequested: (key, anchor, touch) => root.menuRequested(key, Qt.rect(screenPosition.x + anchor.x,
+                                                                               screenPosition.y + anchor.y,
+                                                                               anchor.width, anchor.height), touch)
     }
 
     InputRegion {

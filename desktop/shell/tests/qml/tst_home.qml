@@ -54,6 +54,13 @@ Item {
             signalName: "searchRequested"
         }
 
+        SignalSpy {
+            id: menuAsked
+
+            target: home
+            signalName: "menuRequested"
+        }
+
         function initTestCase() {
             Theme.reduceMotion = true;
             HomeLayout.reset();
@@ -271,6 +278,76 @@ Item {
             tryCompare(pill, "dots", false); // a moment after arranging
             mouseClick(pill);
             compare(searchAsked.count, 1);
+        }
+
+        function test_a_right_click_asks_for_the_menu() {
+            HomeLayout.reset();
+            wait(0);
+            launched.clear();
+            const at = middle(cell("birch"));
+            mouseClick(home, at.x, at.y, Qt.RightButton);
+            compare(menuAsked.count, 1);
+            compare(launched.count, 0);
+            verify(!home.editing);
+            compare(menuAsked.signalArguments[0][0], "birch.desktop");
+            const icon = menuAsked.signalArguments[0][1];
+            compare(icon.width, home.iconSize);
+            verify(Math.abs(icon.x + icon.width / 2 - at.x) <= 1 && Math.abs(icon.y + icon.height / 2 - at.y) <= 1);
+            // Held, it does not arrange.
+            mousePress(home, at.x, at.y, Qt.RightButton);
+            wait(600);
+            verify(!home.editing);
+            mouseRelease(home, at.x, at.y, Qt.RightButton);
+        }
+
+        // Onto the dock: it is there, and no longer here. Beside the dock it
+        // stays, and a folder stays too.
+        function test_b_drop_on_the_dock() {
+            HomeLayout.reset();
+            home.dockArea = Qt.rect(100, 340, 140, 50);
+            wait(0);
+            drag(middle(cell("cedar")), Qt.point(20, 365));
+            verify(!home.overDock);
+            mouseRelease(home, 20, 365);
+            compare(DockApps.pinned.indexOf("cedar.desktop"), -1);
+
+            drag(middle(cell("cedar")), Qt.point(170, 365));
+            verify(home.overDock);
+            mouseRelease(home, 170, 365);
+            verify(!home.overDock);
+            verify(DockApps.pinned.indexOf("cedar.desktop") >= 0);
+            verify(HomeLayout.describe().indexOf("Cedar") < 0, HomeLayout.describe());
+            compare(DockApps.describe("cedar.desktop").pinned, true);
+            DockApps.unpin("cedar.desktop");
+            verify(HomeLayout.describe().indexOf("Cedar") >= 0, HomeLayout.describe());
+
+            HomeLayout.makeFolder("app:alder.desktop", "app:birch.desktop");
+            HomeLayout.commit();
+            wait(0);
+            // An app in a folder has the menu too.
+            home.editing = false;
+            menuAsked.clear();
+            const inFolder = HomeLayout.keyAt(0, 0);
+            const folderAt = middle(findChild(home, "cell " + inFolder));
+            mouseClick(home, folderAt.x, folderAt.y, Qt.RightButton);
+            compare(menuAsked.count, 0);
+            mouseClick(home, folderAt.x, folderAt.y);
+            tryCompare(findChild(home, "folder"), "opacity", 1);
+            const alder = findChild(home, "folder app alder.desktop");
+            mouseClick(alder, alder.width / 2, alder.height / 3, Qt.RightButton);
+            compare(menuAsked.count, 1);
+            compare(menuAsked.signalArguments[0][0], "alder.desktop");
+            home.closeFolder();
+            tryCompare(home, "folderShown", false);
+            const folder = HomeLayout.keyAt(0, 0);
+            verify(HomeLayout.isFolder(folder), folder);
+            drag(middle(findChild(home, "cell " + folder)), Qt.point(170, 365));
+            verify(!home.overDock);
+            mouseRelease(home, 170, 365);
+            verify(HomeLayout.isFolder(HomeLayout.keyAt(0, HomeLayout.itemCount(0) - 1))
+                   || HomeLayout.isFolder(folder));
+            home.editing = false;
+            home.dockArea = Qt.rect(0, 0, 0, 0);
         }
 
         function cleanupTestCase() {

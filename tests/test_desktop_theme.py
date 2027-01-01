@@ -113,6 +113,35 @@ def test_labwc_theme_has_the_token_colours(built, name):
             assert re.fullmatch(r"#[0-9a-f]{6}([0-9a-f]{2})?", value), (key, value)
 
 
+@pytest.mark.parametrize("name", SCHEMES)
+def test_window_buttons(built, name):
+    """Round ones, as on a Mac: close, minimise and full screen in the colours
+    of the dark look's danger, warning and success, which show on any title
+    bar. The symbol is there under the pointer, and always with more
+    contrast. In a window that is not in front they are grey."""
+    colours = ALL["darkContrast" if "-Contrast" in name else "dark"]
+    folder = built / "themes" / name / "labwc"
+    for button, token in (("close", "danger"), ("iconify", "warning"), ("max", "success"), ("max_toggled", "success")):
+        for hover in ("", "_hover"):
+            for state in ("active", "inactive"):
+                root = ET.parse(folder / f"{button}{hover}-{state}.svg").getroot()
+                ns = "{http://www.w3.org/2000/svg}"
+                [circle] = root.findall(f"{ns}circle")
+                coloured = state == "active" or hover
+                fill = circle.get("fill")
+                if coloured:
+                    assert fill == opaque(colours[token]), (button, hover, state)
+                else:
+                    channels = [int(fill[i:i + 2], 16) for i in (1, 3, 5)]
+                    assert max(channels) - min(channels) < 12, fill
+                    bar = read_themerc(folder / "themerc")["window.inactive.title.bg.color"]
+                    assert contrast(fill, bar) > 1.4, (fill, bar)
+                symbol = bool(root.findall(f"{ns}path"))
+                assert symbol == bool(hover or "-Contrast" in name), (button, hover, state)
+    rc = read_themerc(folder / "themerc")
+    assert rc["window.button.width"] == rc["window.button.height"] == root.get("width") == "24"
+
+
 def test_light_and_dark_title_bars_differ(built):
     light = read_themerc(built / "themes/mFruit/labwc/themerc")
     dark = read_themerc(built / "themes/mFruit-Dark/labwc/themerc")
@@ -302,6 +331,9 @@ def test_gsettings_defaults_are_valid(tmp_path):
     assert interface["accent-color"] == "'orange'"
     background = parsed["org.gnome.desktop.background"]
     assert background["picture-uri"] == background["picture-uri-dark"] == "''"
+    # GTK apps with a header of their own have their buttons where labwc has
+    # them.
+    assert parsed["org.gnome.desktop.wm.preferences"]["button-layout"] == "'close,minimize,maximize:'"
     # The screen turns off after ten minutes.
     assert parsed["org.gnome.desktop.session"]["idle-delay"] == "uint32 600"
     # --strict does catch a key that does not exist.

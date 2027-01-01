@@ -10,6 +10,7 @@
 // that was asked for (OneWindow in desktop/common). Closed while something is
 // being installed or removed, the program goes on without a window until that
 // is done; started meanwhile, the window comes back.
+#include "builtinscreen.h"
 #include "fileicons.h"
 #include "iconprovider.h"
 #include "logging.h"
@@ -86,10 +87,8 @@ int main(int argc, char *argv[])
     one.setWindow(window);
     QObject::connect(&one, &OneWindow::pageRequested, window,
                      [window](const QString &word) { QMetaObject::invokeMethod(window, "openWord", word); });
-    // It fills the screen in mFruit OS (labwc's rule in desktop/session). The
-    // rule comes after the window: asked for here, it opens at that size, not
-    // small first, with a page that is laid out twice.
-    window->showMaximized();
+    // A window on a monitor, and in full screen on a built-in screen.
+    openAsTheScreenHasIt(window);
 
     const auto endWhenDone = [window, &store] {
         if (!window->isVisible() && !store.busy())

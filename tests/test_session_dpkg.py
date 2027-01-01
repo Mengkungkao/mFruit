@@ -55,6 +55,8 @@ PACKAGES = ["mfruitos-greeter", "mfruitos-session", "mfruitos-shell", "mfruitos-
             "mfruitos-gpio", "mfruitos-lock", "mfruitos-mdeveloper"]
 PERSON = "mfruit-test"
 # The colours of the MFruit tokens (light) that the pictures should show.
+# The window buttons: danger, warning and success of the dark look.
+WINDOW_BUTTONS = {"close": (0xff, 0x61, 0x57), "minimise": (0xf5, 0xc4, 0x43), "full screen": (0x3c, 0xcf, 0x6a)}
 TITLE_BAR = (0xf5, 0xf4, 0xf2)       # secondaryBackground; the thin material's plain colour too
 WINDOW_PROBE_COLOUR = (0x3c, 0x4f, 0xa2)
 SECOND_PROBE_COLOUR = (0x2f, 0x8f, 0x5b)  # a second window, for the switcher
@@ -180,6 +182,7 @@ def test_session_files():
     files = files_of("mfruitos-session")
     for path in ("/usr/bin/mfruitos-session", "/usr/share/wayland-sessions/mfruitos.desktop",
                  "/usr/lib/systemd/user/mfruitos-session.target", "/usr/lib/systemd/user/mfruitos-displays.service",
+                 "/usr/lib/systemd/user/xdg-desktop-portal-rewrite-launchers.service.d/mfruitos.conf",
                  "/usr/lib/systemd/system/mfruitos-preload.service",
                  "/usr/libexec/mfruitos-session/preload",
                  "/usr/share/man/man1/mfruitos-session.1.gz",
@@ -432,9 +435,48 @@ def as_person(entry, runtime, display, *argv):
                check=False)
 
 
+LABWC_RC = Path("/etc/xdg/labwc/rc.xml")
+
+
+@contextlib.contextmanager
+def built_in_screens():
+    """labwc's rules with the headless screens for built-in ones, on which
+    apps open in full screen. on_a_monitor() has them as they are."""
+    shipped = LABWC_RC.read_text()
+    assert shipped.count('monitor="DSI-1"') == shipped.count('monitor="DSI-2"') == 4
+    LABWC_RC.write_text(shipped.replace('monitor="DSI-', 'monitor="HEADLESS-'))
+    try:
+        yield
+    finally:
+        LABWC_RC.write_text(shipped)
+
+
+@contextlib.contextmanager
+def on_a_monitor(entry):
+    """The screens are monitors, on which apps open as windows."""
+    def labwc_reads(text):
+        LABWC_RC.write_text(text)
+        os.kill(int(labwc_pid(entry)), signal.SIGHUP)
+        time.sleep(1)
+
+    built_in = LABWC_RC.read_text()
+    assert 'monitor="HEADLESS-1"' in built_in
+    labwc_reads(built_in.replace('monitor="HEADLESS-', 'monitor="DSI-'))
+    try:
+        yield
+    finally:
+        labwc_reads(built_in)
+
+
 @pytest.fixture(scope="module")
 def session(person, session_bus):
-    """mfruitos-session, as greetd would start it, on a headless screen."""
+    """mfruitos-session, as greetd would start it, on a headless screen, which
+    is a built-in one to labwc's rules."""
+    with built_in_screens():
+        yield from start_session(person, session_bus)
+
+
+def start_session(person, session_bus):
     entry, runtime = person
     OUT.mkdir(parents=True, exist_ok=True)
     log_path = OUT / "labwc.log"
@@ -779,27 +821,26 @@ def app_sizes(log):
 
 
 def clear_of_the_shell(log, reserved):
-    """Whether the app's last size is the screen's less the status bar's and
-    labwc's title bar's: under the status bar and down to the bottom edge,
-    where the dock hides. Without the shell it would have the status bar's
-    room too."""
+    """Whether the app's last size is the screen's less the status bar's:
+    under it, with no title bar, and down to the bottom edge, where the dock
+    hides. Without the shell it would have the status bar's room too."""
     (out_w, out_h), sizes = app_sizes(log)
     width, height = sizes[-1]
     free = out_h - reserved["mfruit-shell-status-bar"] - reserved["mfruit-shell-dock"]
-    return out_w - 4 <= width <= out_w and free - 80 < height < free - 10
+    return out_w - 2 <= width <= out_w and free - 2 <= height <= free
 
 
-def test_apps_open_maximised_with_a_title_bar(shell, app):
+def test_apps_open_in_full_screen_on_a_built_in_screen(shell, app):
     _, log_path = app
     log = log_path.read_text(errors="replace")
-    # As wide as the screen, and as tall as what the status bar leaves less
-    # labwc's title bar, though the app asked for 480 by 320.
+    # As wide as the screen, and as tall as what the status bar leaves, though
+    # the app asked for 480 by 320.
     assert clear_of_the_shell(log, zones(shell[1])), (app_sizes(log), zones(shell[1]))
-    # labwc draws the title bar (server-side decorations).
+    # labwc draws the title bar when it has one (server-side decorations).
     assert re.search(r"zxdg_toplevel_decoration_v1[@#]\d+\.configure\(2\)", log), log[-4000:]
 
 
-def test_app_window_has_the_mfruit_title_bar(session, shell, app):
+def test_no_title_bar_in_full_screen(session, shell, app):
     _, runtime, display = session
     # With the app's window maximised, the dock is under it, and the one in
     # front waits below the edge.
@@ -808,14 +849,141 @@ def test_app_window_has_the_mfruit_title_bar(session, shell, app):
     time.sleep(1)
     width, height, rows = grim(runtime, display, OUT / "app.png")
     bar = zones(shell[1])["mfruit-shell-status-bar"]
-    # The title bar under the status bar, in the theme's colour, then the app
-    # down to the bottom edge, where the dock was, the middle too.
-    assert close_to(rows[bar + 6][width // 5], TITLE_BAR, 8), rows[bar + 6][width // 5]
-    for x, y in ((width // 2, height // 2), (3, height - 3), (width // 2, height - 3),
+    # The app right under the status bar, and down to the bottom edge, where
+    # the dock was, the middle too.
+    for x, y in ((width // 5, bar + 3), (width // 2, height // 2), (3, height - 3), (width // 2, height - 3),
                  (width // 2, height - dock_height(shell[1]) // 2)):
         assert close_to(rows[y][x], WINDOW_PROBE_COLOUR, 8), (x, y, rows[y][x])
     # The status bar is still drawn over the top.
     assert count(rows, ORANGE, 24, width * 3 // 4, width, 0, bar) > 5
+
+
+def probe_at(rows):
+    """Where the probe's window is in a picture: left, top, right, bottom."""
+    xs, ys = set(), set()
+    for y, row in enumerate(rows):
+        across = [x for x, px in enumerate(row) if close_to(px, WINDOW_PROBE_COLOUR, 8)]
+        if len(across) > 40:
+            xs |= {across[0], across[-1]}
+            ys.add(y)
+    assert ys, "no window"
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def title_bar_of_probe(session, name):
+    """The colour of the title bar over the probe's window, which is in full
+    screen, without one, and for this a plain window (its n and m keys)."""
+    _, runtime, display = session
+    press(session, "n")
+    time.sleep(1)
+    _, _, rows = grim(runtime, display, OUT / f"{name}.png")
+    left, top, right, _ = probe_at(rows)
+    press(session, "m")
+    time.sleep(1)
+    return rows[top - 6][(left + right) // 2 + 120]
+
+
+def title_bar_over(rows):
+    """The title bar over the probe's window: the theme's colour, with the
+    three round buttons at its left, and none at its right. Gives where the
+    middle of each is."""
+    left, top, right, _ = probe_at(rows)
+    bar = rows[max(0, top - 40):top]
+    assert close_to(rows[top - 6][(left + right) // 2 + 120], TITLE_BAR, 8), rows[top - 6][(left + right) // 2 + 120]
+    found = {}
+    for button, colour in WINDOW_BUTTONS.items():
+        at = [(x, top - len(bar) + y) for y, row in enumerate(bar) for x in range(left, right) if close_to(row[x], colour, 12)]
+        assert len(at) > 60, (button, len(at))
+        found[button] = tuple(sum(p[i] for p in at) // len(at) for i in (0, 1))
+    assert left < found["close"][0] < found["minimise"][0] < found["full screen"][0] < left + 100, (left, found)
+    return found
+
+
+def toplevels(session, *argv):
+    entry, runtime, display = session
+    return as_person(entry, runtime, display, "wlrctl", "toplevel", *argv)
+
+
+def test_apps_are_windows_on_a_monitor(session, shell, app):
+    """As on a Mac. The window opens at its own size in the middle, with its
+    buttons at the left. Green puts it in full screen, without a title bar;
+    the keys make halves of it and a window again; a right click on green has
+    the halves too; yellow puts it away, and red closes it. A window that
+    wants more than the screen has its title bar where it can be reached."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    bar = zones(shell_log)["mfruit-shell-status-bar"]
+    environment = {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software"}
+
+    def shot(name):
+        time.sleep(1.2)
+        return grim(runtime, display, OUT / f"monitor-{name}.png")
+
+    # The app of the other tests is out of the way, and back at the end.
+    assert toplevels(session, "minimize", "app_id:org.qt-project.qml").returncode == 0
+    process = None
+    with on_a_monitor(entry), open(OUT / "monitor-app.log", "w") as log:
+        try:
+            process = as_user(entry, runtime, ["/usr/lib/qt6/bin/qml", str(WINDOW_PROBE)], environment, log)
+            assert wait_for(lambda: "windows: " in shell_log.read_text(errors="replace"), 5)
+            time.sleep(1.5)
+            width, height, rows = shot("window")
+            left, top, right, bottom = probe_at(rows)
+            assert (right - left, bottom - top) == (479, 319), (left, top, right, bottom)
+            assert abs((left + right) - width) < 6 and top > bar, (left, top, right, bottom)
+            buttons = title_bar_over(rows)
+
+            click_at(session, *buttons["full screen"])
+            _, _, rows = shot("full-screen")
+            left, top, right, bottom = probe_at(rows)
+            assert left == 0 and top == bar and right == width - 1 and bottom == height - 1, (left, top, right, bottom)
+
+            press_after_pointer(session, "-M", "logo", "-k", "Left", "-m", "logo")
+            _, _, rows = shot("left-half")
+            left, top, right, bottom = probe_at(rows)
+            assert left <= 2 and abs(right - width // 2) < 6 and bottom >= height - 3, (left, top, right, bottom)
+            title_bar_over(rows)
+            press_after_pointer(session, "-M", "logo", "-k", "Down", "-m", "logo")
+            _, _, rows = shot("window-again")
+            left, top, right, bottom = probe_at(rows)
+            assert (right - left, bottom - top) == (479, 319), (left, top, right, bottom)
+
+            # The menu of green: its second line is Right Half.
+            x, y = title_bar_over(rows)["full screen"]
+            click_at(session, x, y, "right")
+            shot("split-menu")
+            press_after_pointer(session, "-k", "Down", "-k", "Down", "-k", "Return")
+            _, _, rows = shot("right-half")
+            left, top, right, bottom = probe_at(rows)
+            assert abs(left - width // 2) < 6 and right >= width - 3 and bottom >= height - 3, (left, top, right, bottom)
+
+            press_after_pointer(session, "-M", "logo", "-k", "Down", "-m", "logo")
+            _, _, rows = shot("window-before-minimise")
+            click_at(session, *title_bar_over(rows)["minimise"])
+            _, _, rows = shot("minimised")
+            assert not any(close_to(px, WINDOW_PROBE_COLOUR, 8) for px in rows[height // 2])
+            assert toplevels(session, "focus", "app_id:org.qt-project.qml", "state:minimized").returncode == 0
+        finally:
+            if process:
+                stop(process)
+        # Taller and wider than the screen.
+        large = Path("/tmp/mfruit-large-probe.qml")
+        large.write_text(WINDOW_PROBE.read_text().replace("width: 480", "width: 2400").replace("height: 320", "height: 1400"))
+        large.chmod(0o644)
+        assert toplevels(session, "minimize", "app_id:org.qt-project.qml").returncode == 0
+        process = as_user(entry, runtime, ["/usr/lib/qt6/bin/qml", str(large)], environment, log)
+        try:
+            time.sleep(1.5)
+            _, _, rows = shot("large")
+            left, top, right, bottom = probe_at(rows)
+            assert top >= bar + 24 and left <= 2, (left, top, right, bottom)
+            click_at(session, *title_bar_over(rows)["close"])
+            assert wait_for(lambda: process.poll() is not None, 10), "red did not close it"
+        finally:
+            stop(process)
+    mark = len(shell_log.read_text(errors="replace"))
+    assert toplevels(session, "focus", "app_id:org.qt-project.qml").returncode == 0
+    wait_in_log(shell_log, mark, "(active) (maximised)")
 
 
 def test_dock_stays_under_windows(session, shell, app):
@@ -835,6 +1003,7 @@ def test_dock_stays_under_windows(session, shell, app):
     # probe's icon.
     assert close_to(rows[height // 2][width // 2], WINDOW_PROBE_COLOUR, 8), rows[height // 2][width // 2]
     assert count(rows, PROBE_ICON, 24, width // 2 - dock, width // 2 + dock, height - dock, height) > 100
+    title_bar_over(rows)
     # As tall as the screen, from where it was: down over the dock, which
     # stays under it.
     press(session, "t")
@@ -1143,25 +1312,48 @@ def test_notify_send_shows_a_banner(session, shell, app):
     shown = (time.monotonic() - began) * 1000
     assert "notifications: banners shown" in log, log
     assert f'notifications: banner for #{number} "Hello from a terminal"' in log, log
-    # Its own surface, on the overlay layer over the app, at the top under
-    # the status bar (anchored to the top only, keeping clear of the status
-    # bar's zone), never taking the keyboard.
+    # Its own surface, on the overlay layer over the app, at the top right
+    # under the status bar (anchored to the top and the right, keeping clear
+    # of the status bar's zone), never taking the keyboard.
     assert LAYER_SURFACE.findall(log) == [("3", "mfruit-shell-banners")], log[-4000:]
-    assert layer_requests(log, "set_anchor") == {"mfruit-shell-banners": 1}
+    assert layer_requests(log, "set_anchor") == {"mfruit-shell-banners": 1 | 8}
     assert layer_requests(log, "set_exclusive_zone") == {"mfruit-shell-banners": 0}
     assert layer_requests(log, "set_keyboard_interactivity") == {"mfruit-shell-banners": 0}
     time.sleep(1)
     width, height, rows = grim(runtime, display, OUT / "banner.png")
     bar = zones(log_path)["mfruit-shell-status-bar"]
     # The bell, grey for want of an app icon, in the banner over the app,
-    # under the status bar in the middle; the app beside it.
-    assert count(rows, GRAY, 30, width // 2 - 220, width // 2 + 220, bar, bar + 120) > 300
-    assert close_to(rows[bar + 60][10], WINDOW_PROBE_COLOUR, 8), rows[bar + 60][10]
+    # under the status bar at the right; the app beside it.
+    assert count(rows, GRAY, 30, width - 380, width - 300, bar, bar + 120) > 300
+    for x in (10, width // 2, width - 400):
+        assert close_to(rows[bar + 60][x], WINDOW_PROBE_COLOUR, 8), (x, rows[bar + 60][x])
     # Five seconds, then it goes; the notification stays for Notification
     # Centre.
     log = wait_in_log(log_path, start, "notifications: banners gone", 10)
     assert f"notifications: #{number} banner gone" in log and f"#{number} closed" not in log, log
     (OUT / "banner-times.json").write_text(json.dumps({"notify_to_banner_ms": round(shown, 1)}) + "\n")
+
+
+def test_the_pointer_holds_a_banner(session, shell, app):
+    """A banner stays while the pointer is over it, although its time is up,
+    and goes once the pointer leaves."""
+    entry, runtime, display = session
+    _, log_path = shell
+    width, _, _ = grim(runtime, display, OUT / "before-held.png")
+    bar = zones(log_path)["mfruit-shell-status-bar"]
+    start = len(log_path.read_text(errors="replace"))
+    number = notify(session, "--expire-time=1500", "--transient", "Held", "By the pointer")
+    wait_in_log(log_path, start, "notifications: banners shown")
+    pointer(session, "move", "-100000", "-100000")
+    pointer(session, "move", str(width - 150), str(bar + 40))
+    log = wait_in_log(log_path, start, f"notifications: #{number} closed")
+    time.sleep(2)
+    assert "notifications: banners gone" not in since(log_path, start), log[-3000:]
+    grim(runtime, display, OUT / "banner-held.png")
+    pointer(session, "move", "-100000", "0")
+    wait_in_log(log_path, start, "notifications: banners gone")
+    # The keyboard back, for the keys that follow: Shift does nothing.
+    press_after_pointer(session, "-k", "Shift_L")
 
 
 def test_notification_centre_keeps_them(session, shell, app):
@@ -1177,10 +1369,25 @@ def test_notification_centre_keeps_them(session, shell, app):
     assert layer_requests(log, "set_keyboard_interactivity") == {"mfruit-shell-notification-centre": 1}
     time.sleep(0.5)
     width, height, rows = grim(runtime, display, OUT / "notification-centre.png")
-    # The notification's bell in the list on the left.
-    assert count(rows, GRAY, 30, 0, width // 2, 0, height // 2) > 300
+    # The notification's bell in the panel at the right; the app beside it,
+    # not dimmed.
+    assert count(rows, GRAY, 30, width - 390, width, 0, height // 2) > 300
+    for x in (10, width // 2):
+        assert close_to(rows[height // 2][x], WINDOW_PROBE_COLOUR, 8), (x, rows[height // 2][x])
     press(session, "-k", "Escape")
     wait_in_log(log_path, start, "notifications: centre closed")
+    # It slides out, and a click beside it closes it too.
+    time.sleep(1.5)
+    _, _, rows = grim(runtime, display, OUT / "notification-centre-closed.png")
+    assert close_to(rows[height // 2][width - 100], WINDOW_PROBE_COLOUR, 8), rows[height // 2][width - 100]
+    start = len(log_path.read_text(errors="replace"))
+    call_shell(session, "ToggleNotifications")
+    wait_in_log(log_path, start, "notifications: centre shown in")
+    time.sleep(1)
+    click_at(session, width // 4, height // 2)
+    wait_in_log(log_path, start, "notifications: centre closed")
+    # The keyboard back, for the keys that follow: Shift does nothing.
+    press_after_pointer(session, "-k", "Shift_L")
 
 
 @pytest.fixture(scope="module")
@@ -1478,10 +1685,10 @@ def test_dark_mode_reaches_gtk_labwc_and_the_shell(session, shell, app):
     close_control_centre(session, log_path, start)
     time.sleep(1)
     width, height, rows = grim(runtime, display, OUT / "dark.png")
-    bar = zones(log_path)["mfruit-shell-status-bar"]
     # The status bar is dark, and so is labwc's title bar over the app.
     assert luminance(rows[4][4]) < 60, rows[4][4]
-    assert luminance(rows[bar + 6][width // 5]) < 90, rows[bar + 6][width // 5]
+    title_bar = title_bar_of_probe(session, "dark-title-bar")
+    assert luminance(title_bar) < 60, title_bar
     labwc = (OUT / "labwc.log").read_text(errors="replace")
     assert not re.search(r"rc\.xml.*(error|invalid|unknown)", labwc, re.I), labwc[-3000:]
     # Back to light, the same way.
@@ -1496,7 +1703,8 @@ def test_dark_mode_reaches_gtk_labwc_and_the_shell(session, shell, app):
     time.sleep(1)
     width, height, rows = grim(runtime, display, OUT / "light-again.png")
     assert close_to(rows[4][4], TITLE_BAR, 8), rows[4][4]
-    assert close_to(rows[bar + 6][width // 5], TITLE_BAR, 8), rows[bar + 6][width // 5]
+    title_bar = title_bar_of_probe(session, "light-title-bar")
+    assert close_to(title_bar, TITLE_BAR, 8), title_bar
 
 
 def test_do_not_disturb_holds_banners_back(session, shell, app):
@@ -1522,7 +1730,7 @@ def test_do_not_disturb_holds_banners_back(session, shell, app):
     time.sleep(1)
     width, height, rows = grim(runtime, display, OUT / "do-not-disturb.png")
     bar = zones(log_path)["mfruit-shell-status-bar"]
-    assert count(rows, RED, 30, width // 2 - 220, width // 2 + 220, bar, bar + 120) > 300
+    assert count(rows, RED, 30, width - 380, width - 300, bar, bar + 120) > 300
     done = as_person(entry, runtime, display, "busctl", "--user", "call", "org.freedesktop.Notifications",
                      "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "CloseNotification", "u",
                      str(urgent))
@@ -1544,12 +1752,12 @@ def pointer(session, *argv):
     assert done.returncode == 0, done.stderr
 
 
-def click_at(session, x, y):
+def click_at(session, x, y, button="left"):
     """A click at (x, y): first to the top left corner, where labwc stops
     the pointer, then there."""
     pointer(session, "move", "-100000", "-100000")
     pointer(session, "move", str(x), str(y))
-    pointer(session, "click", "left")
+    pointer(session, "click", button)
 
 
 def said_by(path):
@@ -1582,6 +1790,120 @@ def bar_items(log_path):
 def middle(items, name):
     x, width = items[name]
     return x + width // 2
+
+
+def test_full_screen_has_its_buttons_in_the_status_bar(session, shell, app):
+    """As on a Mac: a window in full screen has its three buttons in the
+    status bar. Green there makes it a window again, yellow puts it away, red
+    closes it. An app closed in full screen opens in full screen the next
+    time, and one left as a window opens as a window."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    environment = {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software"}
+    # An app of its own: the name of its program is its app ID.
+    program = Path("/tmp/mfruit-full-probe")
+    shutil.copy("/usr/lib/qt6/bin/qml", program)
+    program.chmod(0o755)
+    app_id = "app_id:org.qt-project.mfruit-full-probe"
+    names = ("windowCloseButton", "windowMinimizeButton", "windowRestoreButton")
+    processes = []
+
+    def start(name):
+        log = open(OUT / f"full-probe-{name}.log", "w")
+        processes.append(as_user(entry, runtime, [str(program), str(WINDOW_PROBE)], environment, log))
+        assert wait_for(lambda: toplevels(session, "find", app_id).returncode == 0, 10), name
+        time.sleep(1.5)
+
+    def size(name):
+        _, _, rows = grim(runtime, display, OUT / f"full-probe-{name}.png")
+        left, top, right, bottom = probe_at(rows)
+        return right - left + 1, bottom - top + 1
+
+    def in_bar():
+        return [name for name in names if name in bar_items(shell_log)[0]]
+
+    def press_in_bar(name):
+        assert wait_for(lambda: in_bar() == list(names), 5), bar_items(shell_log)
+        items, height = bar_items(shell_log)
+        click_at(session, middle(items, name), height // 2)
+        time.sleep(1.5)
+
+    assert toplevels(session, "minimize", "app_id:org.qt-project.qml").returncode == 0
+    try:
+        with on_a_monitor(entry):
+            start("window")
+            assert size("window") == (480, 320)
+            assert in_bar() == [], bar_items(shell_log)
+            _, _, rows = grim(runtime, display, OUT / "full-probe-before.png")
+            click_at(session, *title_bar_over(rows)["full screen"])
+            time.sleep(1.5)
+            full = size("full")
+            assert full[0] > 480 and full[1] > 320, full
+            press_in_bar("windowRestoreButton")
+            assert size("restored") == (480, 320)
+            assert wait_for(lambda: in_bar() == [], 5), bar_items(shell_log)
+
+            assert toplevels(session, "maximize", app_id).returncode == 0
+            press_in_bar("windowMinimizeButton")
+            assert toplevels(session, "find", app_id, "state:minimized").returncode == 0
+            assert wait_for(lambda: in_bar() == [], 5), bar_items(shell_log)
+            assert toplevels(session, "focus", app_id).returncode == 0
+            press_in_bar("windowCloseButton")
+            assert wait_for(lambda: toplevels(session, "find", app_id).returncode != 0, 10)
+
+            start("again")
+            assert size("again") == full
+            press_in_bar("windowRestoreButton")
+            assert size("again-restored") == (480, 320)
+            assert toplevels(session, "close", app_id).returncode == 0
+            assert wait_for(lambda: toplevels(session, "find", app_id).returncode != 0, 10)
+            start("as-a-window")
+            assert size("as-a-window") == (480, 320)
+    finally:
+        for process in processes:
+            stop(process)
+        program.unlink(missing_ok=True)
+        toplevels(session, "focus", "app_id:org.qt-project.qml")
+
+
+def test_dock_menu(session, shell, app):
+    """A right click on an app in the dock opens its menu, as on a Mac, on a
+    surface over everything; what is chosen with the keys happens: taken out
+    of the dock, added again, which the settings keep, and shown."""
+    entry, runtime, display = session
+    _, log_path = shell
+    settings = Path(pwd.getpwnam(PERSON).pw_dir) / ".config/mfruitos/shell.conf"
+    mark = len(log_path.read_text(errors="replace"))
+    assert toplevels(session, "minimize", "app_id:org.qt-project.qml").returncode == 0
+    wait_in_log(log_path, mark, "windows: none shows")
+    time.sleep(1)
+    width, height, _ = grim(runtime, display, OUT / "dock-menu-before.png")
+    # The one app in the dock is in its middle.
+    at = (width // 2, height - dock_height(log_path) // 2)
+
+    def choose(name, *downs):
+        start = len(log_path.read_text(errors="replace"))
+        click_at(session, *at, "right")
+        said = wait_in_log(log_path, start, "dock menu: mfruit-session-probe.desktop: ")
+        time.sleep(0.5)
+        grim(runtime, display, OUT / f"dock-menu-{name}.png")
+        keys = [word for _ in downs for word in ("-k", "Down")]
+        press_after_pointer(session, *keys, "-k", "Return")
+        wait_in_log(log_path, start, f"dock menu: {name} mfruit-session-probe.desktop")
+        return re.findall(r"dock menu: mfruit-session-probe.desktop: (.*)", said)[-1].strip()
+
+    shown = choose("unpin", 1, 2)
+    assert shown.startswith("Show, Remove from Dock, Quit"), shown
+    assert wait_for(lambda: "dock: mfruit-session-probe.desktop [running 1 window(s)" in since(log_path, mark), 10), \
+        since(log_path, mark)[-3000:]
+    assert "mfruit-session-probe" not in settings.read_text()
+    middle_of = len(log_path.read_text(errors="replace"))
+    shown = choose("pin", 1, 2)
+    assert shown.startswith("Show, Add to Dock, Quit"), shown
+    wait_in_log(log_path, middle_of, "dock: mfruit-session-probe.desktop [pinned running 1 window(s)")
+    assert "mfruit-session-probe" in settings.read_text()
+    choose("open", 1)
+    assert wait_for(lambda: toplevels(session, "find", "app_id:org.qt-project.qml", "state:active").returncode == 0, 10)
 
 
 def test_status_bar_menu_opens_and_switches(session, status, shell, app):
@@ -1680,10 +2002,24 @@ def test_keyboard_button_shows_squeekboard(session, shell, app):
         pytest.skip("squeekboard did not show on the headless screen: " + " | ".join(said[-8:]))
     assert keyboard_visible(session) == "b true"
     time.sleep(1)
-    grim(runtime, display, OUT / "keyboard.png")
+    width, tall, rows = grim(runtime, display, OUT / "keyboard.png")
     mark = len(log_path.read_text(errors="replace"))
     click_at(session, middle(items, "keyboardButton"), height // 2)
     wait_in_log(log_path, mark, "keyboard: hidden")
+    # The tab that stands on it, at the right, hides it too. It is the first
+    # thing down from the middle of the screen that was not there without it.
+    time.sleep(1)
+    _, _, before = grim(runtime, display, OUT / "keyboard-hidden.png")
+    column = width - 44
+    top = next((y for y in range(tall // 4, tall) if rows[y][column] != before[y][column]), None)
+    assert top is not None and top < tall - 100, top
+    mark = len(log_path.read_text(errors="replace"))
+    click_at(session, middle(items, "keyboardButton"), height // 2)
+    wait_in_log(log_path, mark, "keyboard: shown")
+    time.sleep(1)
+    click_at(session, column, top + 22)
+    wait_in_log(log_path, mark, "keyboard: hidden")
+    assert keyboard_visible(session) == "b false"
 
 
 def test_keyboard_opens_by_itself_only_with_none_connected(session, status, shell, app):
@@ -1750,6 +2086,34 @@ def test_keyboard_opens_by_itself_only_with_none_connected(session, status, shel
         status.plug_in_keyboard()
         stop(field)
         log.close()
+
+
+def test_panels_do_not_open_the_keyboard(session, status, shell, app):
+    """With no keyboard connected, Control Centre, Notification Centre and a
+    menu of the status bar take the keyboard, for Escape, and squeekboard
+    stays away: none has a text field. Search has one, and brings it up."""
+    _, log_path = shell
+    size = lambda: len(log_path.read_text(errors="replace"))  # noqa: E731
+    if keyboard_visible(session) != "b false":
+        pytest.skip("squeekboard does not run, or shows: " + keyboard_visible(session))
+    items, height = bar_items(log_path)
+    start = size()
+    status.unplug_keyboard()
+    try:
+        wait_in_log(log_path, start, "keyboard: opens by itself")
+        for button in ("controlCentreButton", "clockButton", "wifiButton"):
+            assert button in items, items
+            click_at(session, middle(items, button), height // 2)
+            time.sleep(2)
+            assert keyboard_visible(session) == "b false", button
+            press(session, "-k", "Escape")
+            time.sleep(1)
+        assert "keyboard: shown" not in since(log_path, start)
+        click_at(session, middle(items, "searchButton"), height // 2)
+        wait_in_log(log_path, start, "keyboard: shown", 10)
+    finally:
+        press(session, "-k", "Escape")
+        status.plug_in_keyboard()
 
 
 def wlr_randr(session, *args):
@@ -4119,13 +4483,14 @@ def window_pictures(log):
 @pytest.mark.parametrize("program,ready,size", [("store", "mfruit.store: catalogue:", (1100, 760)),
                                                 ("processing", "mfruit.processing: list:", (1000, 720))])
 def test_apps_that_open_at_their_size(session, status, program, ready, size):
-    """labwc makes an app fill the screen once its window is there. mFruit
-    Store and Processing ask for that themselves, before: their window does
-    not come up small first, with a page that is laid out twice. Restored, it
-    has the size in its Main.qml."""
+    """mFruit Store and Processing open as windows of their own size on a
+    monitor. This one is not as tall as they are: labwc makes them fit, with
+    their title bar, once. In full screen they fill it, and are that size
+    again after it. On a built-in screen they ask for full screen themselves
+    (tst_builtinscreen): a headless screen is not one to them."""
     entry, runtime, display = session
     log_path = OUT / f"{program}-opens.log"
-    with open(log_path, "w") as log:
+    with on_a_monitor(entry), open(log_path, "w") as log:
         process = as_user(entry, runtime, [f"mfruit-{program}"],
                           {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "1", "QT_QPA_PLATFORM": "wayland",
                            "QT_QUICK_BACKEND": "software", "QT_LOGGING_RULES": f"mfruit.{program}.debug=true",
@@ -4135,16 +4500,20 @@ def test_apps_that_open_at_their_size(session, status, program, ready, size):
             assert wait_for(lambda: ready in text() and ".attach(wl_buffer" in text(), 60), \
                 text()[-4000:]
             time.sleep(2)
-            width, _, _ = grim(runtime, display, OUT / f"{program}-opens.png")
+            width, height, _ = grim(runtime, display, OUT / f"{program}-opens.png")
             shown = window_pictures(text())
-            assert len(shown) == 1, shown
-            assert shown[0][0] == width, shown
-            # labwc's key for the title bar's middle button.
+            assert len(shown) <= 2 and {wide for wide, _ in shown} == {size[0]}, shown
+            # The status bar and a title bar are over it.
+            assert height - 100 < shown[-1][1] < height - 50, shown
+            # labwc's key for the title bar's green button, twice.
             press_after_pointer(session, "-M", "logo", "-k", "a", "-m", "logo")
-            assert wait_for(lambda: len(window_pictures(text())) > 1, 10), text()[-4000:]
+            assert wait_for(lambda: window_pictures(text())[-1][0] == width, 10), window_pictures(text())
             time.sleep(1)
-            grim(runtime, display, OUT / f"{program}-restored.png")
-            assert window_pictures(text()) == [*shown, size]
+            grim(runtime, display, OUT / f"{program}-full.png")
+            press_after_pointer(session, "-M", "logo", "-k", "a", "-m", "logo")
+            assert wait_for(lambda: window_pictures(text())[-1][0] == size[0], 10), window_pictures(text())
+            time.sleep(1)
+            assert window_pictures(text())[-1] == shown[-1], window_pictures(text())
             assert process.poll() is None, text()[-4000:]
         finally:
             stop(process)

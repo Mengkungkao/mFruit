@@ -13,9 +13,9 @@ app that is starting bounces. A tap on an app in the dock starts it, or
 brings its window forward.
 .PP
 The status bar, sized to the screen, names the app in front on its left.
-On its right are Search, the on-screen keyboard, Wi-Fi, Bluetooth, the
-volume, a low-voltage warning, the battery, a Control Centre button and the
-date and time. Wi-Fi, Bluetooth, Sound and Battery each open a small menu
+On its right are Search, Wi-Fi, Bluetooth, the
+volume, a low-voltage warning, the battery, a Control Centre button, the
+date and time and, in the corner, the on-screen keyboard. Wi-Fi, Bluetooth, Sound and Battery each open a small menu
 under their icon: Wi-Fi and Bluetooth on or off, the network in use and the
 devices connected, the volume and Mute, and the battery's charge. With a
 menu open, moving the pointer onto another of those icons opens that one;
@@ -25,7 +25,8 @@ The keyboard button shows and hides Raspberry Pi's on-screen keyboard,
 and starts it if it isn't running; it shows only when squeekboard is
 installed and
 .BR raspi\-config 's
-Onscreen Keyboard option is on. One menu or panel is open at a time, and
+Onscreen Keyboard option is on. A tab on the keyboard itself puts it away
+too. One menu or panel is open at a time, and
 the status bar stays within reach under Control Centre and Notification
 Centre.
 .PP
@@ -155,7 +156,10 @@ in the
 .B [Dock]
 section, separated by commas. A copy in
 .I ~/.config/mfruitos/shell.conf
-takes its place.
+takes its place; the dock's menu writes it.
+.TP
+.I ~/.config/mfruitos/windows.conf
+The apps that were left in full screen, which open so again.
 .TP
 .I ~/.local/state/mfruitos/shell.ini
 Whether Do Not Disturb is on.

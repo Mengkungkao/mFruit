@@ -35,6 +35,7 @@ from test_session_dpkg import (  # noqa: F401
     WINDOW_PROBE_COLOUR,
     add_probe_apps,
     as_user,
+    built_in_screens,
     call_shell,
     count,
     layer_requests,
@@ -74,7 +75,8 @@ def desk(person, session_bus):  # noqa: F811
     OUT.mkdir(parents=True, exist_ok=True)
     write_as(entry, ".config/labwc/rc.xml", CABLE.format(screen=TWO))
     log_path = OUT / "two-labwc.log"
-    with open(log_path, "w") as log:
+    # To labwc's rules both are built-in ones: apps open in full screen.
+    with built_in_screens(), open(log_path, "w") as log:
         labwc = as_user(entry, runtime, ["mfruitos-session"],
                         {**HEADLESS, "WLR_HEADLESS_OUTPUTS": "2", **session_bus_environment(runtime)}, log)
         try:
@@ -101,7 +103,7 @@ def at_one_place(desk):
 
 @contextlib.contextmanager
 def probe(desk, name):
-    """An app's window, which opens maximised."""
+    """An app's window, in full screen."""
     entry, runtime, display = desk
     log_path = OUT / f"two-{name}.log"
     with open(log_path, "w") as log:
@@ -273,6 +275,16 @@ def keep(desk, log_path, start):
 def saved(desk):
     path = Path(desk[0].pw_dir) / ".config" / "mfruitos" / "displays.conf"
     return path.read_text() if path.exists() else ""
+
+
+def test_the_main_screen_comes_in_first(two_shell):
+    """The other screen's windows are made once the main one is in place, so
+    that one does not wait for them after login."""
+    _, log_path = two_shell
+    log = log_path.read_text(errors="replace")
+    places = [log.index(f"mfruit-shell: {what}") for what in
+              (f"background on {ONE}", f"in place on {ONE}", f"background on {TWO}", f"in place on {TWO}")]
+    assert places == sorted(places), places
 
 
 def test_the_home_screen_is_on_both(desk, two_shell):

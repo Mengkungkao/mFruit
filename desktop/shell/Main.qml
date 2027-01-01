@@ -32,7 +32,15 @@ QtObject {
                 started: perScreen.background.drawn || perScreen.statusBar.drawn || perScreen.dock.drawn
                 ready: perScreen.background.drawn && perScreen.statusBar.drawn && perScreen.dock.drawn
                        && perScreen.background.loaded && perScreen.statusBar.loaded && perScreen.dock.loaded
-                onDoneChanged: console.info("mfruit-shell: in place on " + perScreen.name)
+                // For the log: how long the black stays once something has
+                // drawn, and what it did not wait for any longer.
+                onStartedChanged: console.info("mfruit-shell: first drawn on " + perScreen.name)
+                onBeganChanged: console.info("mfruit-shell: coming in on " + perScreen.name
+                                             + (ready ? "" : ", without " + perScreen.late().join(", ")))
+                onDoneChanged: {
+                    console.info("mfruit-shell: in place on " + perScreen.name);
+                    shell.firstIsIn();
+                }
             }
             property Background background: Background {
                 screen: perScreen.screen
@@ -54,7 +62,7 @@ QtObject {
                 // menu, or a panel on the main screen.
                 openItem: perScreen.menu.visible ? perScreen.menu.kind
                           : perScreen.first && shell.controlCentre.visible ? "controlCentre"
-                          : perScreen.first && shell.notificationCentre.visible ? "notifications" : ""
+                          : perScreen.first && shell.notificationCentre.showing ? "notifications" : ""
                 onNotificationsRequested: shell.only(shell.notificationCentre)
                 onControlCentreRequested: shell.only(shell.controlCentre)
                 onSearchRequested: shell.only(shell.search)
@@ -75,6 +83,29 @@ QtObject {
                 screen: perScreen.screen
                 entrance: perScreen.entrance
                 visible: true
+                menuOpen: perScreen.dockMenu.dockStays
+                dropTarget: perScreen.background.homeScreen.overDock
+                onMenuRequested: (key, anchor, touch) => shell.openDockMenu(perScreen, key, anchor, touch, true)
+            }
+            // The menu of an app in the dock or on the home screen.
+            property DockMenu dockMenu: DockMenu {
+                screen: perScreen.screen
+                barHeight: perScreen.statusBar.height
+            }
+            property Binding dockArea: Binding {
+                target: perScreen.background.homeScreen
+                property: "dockArea"
+                value: perScreen.dock.area
+            }
+            property Connections homeMenus: Connections {
+                target: perScreen.background.homeScreen
+
+                // A folder's window is under the status bar.
+                function onMenuRequested(desktopId: string, icon: rect) {
+                    const top = perScreen.folder.open ? perScreen.statusBar.height : 0;
+                    shell.openDockMenu(perScreen, desktopId, Qt.rect(icon.x, icon.y + top, icon.width, icon.height),
+                                       false, false);
+                }
             }
             property DockFront dockFront: DockFront {
                 screen: perScreen.screen
@@ -97,10 +128,18 @@ QtObject {
                 when: perScreen.first
             }
 
+            // What has not drawn yet, or has pictures still to come.
+            function late(): var {
+                const parts = { "the background": perScreen.background,
+                                "the status bar": perScreen.statusBar, "the dock": perScreen.dock };
+                return Object.keys(parts).filter(part => !parts[part].drawn || !parts[part].loaded);
+            }
+
             // The screen has gone: its surfaces come down now, before Qt
             // would move them to whatever screen is left.
             function retire() {
                 menu.close();
+                dockMenu.close();
                 folder.close();
                 folder.visible = false;
                 background.visible = false;
@@ -130,6 +169,26 @@ QtObject {
     // nothing on it flickers.
     property var perScreens: []
 
+    // As the shell starts, the main screen comes in first, and the others
+    // once it is in place: each window takes its time for its first picture,
+    // and all of them wait for one another. Were the main screen not to draw,
+    // the others do not wait for long.
+    property bool mainIsIn: false
+    property PauseAnimation othersComeAnyway: PauseAnimation {
+        duration: 3000
+        running: true
+        onFinished: shell.firstIsIn()
+    }
+
+    function firstIsIn() {
+        if (mainIsIn)
+            return;
+        mainIsIn = true;
+        othersComeAnyway.stop();
+        // Not in the middle of what said so.
+        Qt.callLater(syncScreens);
+    }
+
     // The main screen, for what shows over everything (Qt's stand-in while
     // there is none).
     property var firstScreen: Application.screens[0]
@@ -150,7 +209,7 @@ QtObject {
     function syncScreens() {
         const all = realScreens();
         const same = Displays.arrangement === "duplicate";
-        const real = same ? all.slice(0, 1) : all;
+        const real = same || !mainIsIn ? all.slice(0, 1) : all;
         const names = real.map(screen => screen.name);
         const kept = [];
         for (const one of perScreens) {
@@ -175,12 +234,14 @@ QtObject {
             // closed by labwc, which has no output to put it on.
             for (const panel of [search, switcher, controlCentre, notificationCentre]) {
                 if (panel.visible)
-                    panel.close();
+                    closePanel(panel);
             }
-            for (const one of next)
+            for (const one of next) {
                 one.menu.close();
+                one.dockMenu.close();
+            }
         }
-        syncMirrors(all.slice(real.length));
+        syncMirrors(same ? all.slice(real.length) : []);
         if (perScreens.length > 0 && next.length === 0)
             console.info("mfruit-shell: no screen");
         perScreens = next;
@@ -255,8 +316,16 @@ QtObject {
         now: shell.clock.now
         timeFormat: shell.clock.timeFormat
     }
-    // Banners show whatever is open: they are notifications.
+    // Banners show whatever is open, but Notification Centre: it has them.
     property Banners banners: Banners {
+        screen: shell.firstScreen
+        barHeight: shell.barHeight
+        covered: shell.notificationCentre.showing
+        hasScreen: shell.hasScreen
+    }
+
+    // Puts the on-screen keyboard away, while it shows.
+    property KeyboardHide keyboardHide: KeyboardHide {
         screen: shell.firstScreen
         hasScreen: shell.hasScreen
     }
@@ -282,16 +351,27 @@ QtObject {
         }
     }
 
+    // Closes a panel for something else, or because its screen has gone:
+    // without a slide, so that two are never there at once.
+    function closePanel(panel: var) {
+        if (panel === notificationCentre)
+            notificationCentre.closeNow();
+        else
+            panel.close();
+    }
+
     // Closes what is open over the apps, but `keep`: the panels, and every
     // screen's status bar menu and folder.
     function closeAll(keep: var) {
         for (const other of [search, switcher, controlCentre, notificationCentre]) {
             if (other !== keep && other.visible)
-                other.close();
+                closePanel(other);
         }
         for (const one of perScreens) {
             if (one.menu !== keep)
                 one.menu.close();
+            if (one.dockMenu !== keep)
+                one.dockMenu.close();
             if (one.folder !== keep)
                 one.folder.close();
         }
@@ -306,7 +386,8 @@ QtObject {
         }
         if (passwordPrompt.visible || screensQuestion.visible)
             return;
-        const wasOpen = panel.visible;
+        // Notification Centre is still visible while it slides out.
+        const wasOpen = panel === notificationCentre ? notificationCentre.showing : panel.visible;
         closeAll(panel);
         if (wasOpen)
             panel.close();
@@ -328,6 +409,23 @@ QtObject {
             one.menu.close();
         else
             one.menu.open(kind, anchor);
+    }
+
+    // Opens the menu of an app in the dock or on the home screen; whatever
+    // else is open closes. The anchor is its icon on that screen.
+    function openDockMenu(one: var, key: string, anchor: rect, touch: bool, fromDock: bool) {
+        if (!hasScreen || passwordPrompt.visible || screensQuestion.visible)
+            return;
+        closeAll(one.dockMenu);
+        one.dockMenu.open(key, anchor, touch, fromDock);
+    }
+
+    property Connections dockWatch: Connections {
+        target: DockApps
+
+        function onTerminateFailed(name: string, why: string) {
+            Notifications.notify(qsTr("Dock"), 0, "", qsTr("%1 could not be ended").arg(name), why, [], {}, -1);
+        }
     }
 
     property Connections service: Connections {

@@ -1,3 +1,18 @@
+mfruitos-lock (0.3) trixie; urgency=medium
+
+  * The round button and the keys of the on-screen keyboard take a finger
+    beside them too, and the keys are taller on small screens.
+  * The round button turns while the password is checked.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 17:30:06 +1100
+
+mfruitos-lock (0.2) trixie; urgency=medium
+
+  * A keyboard that a program makes does not count as connected, such as
+    RustDesk's: the on-screen keyboard opens when a field is pressed.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 15:07:07 +1100
+
 mfruitos-lock (0.1) trixie; urgency=medium
 
   * First version: the lock screen of the mFruit OS desktop, with the look of

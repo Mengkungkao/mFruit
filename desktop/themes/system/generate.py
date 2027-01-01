@@ -117,8 +117,10 @@ def css_rgba(c):
     return "rgba(%d, %d, %d, %.3g)" % (c[0], c[1], c[2], c[3] / 255)
 
 
-def palette(colours, scheme):
+def palette(tokens, accent, scheme):
     """The colours the themes use, opaque where the programs need them so."""
+    colours = tokens[scheme][accent]
+    buttons = tokens["darkContrast" if SCHEMES[scheme][1] else "dark"][accent]
     c = dict(colours)
     dark, _ = SCHEMES[scheme]
     page = c["background"]
@@ -148,6 +150,12 @@ def palette(colours, scheme):
         "warning": c["warning"],
         "success": c["success"],
         "shadow": c["shadow"],
+        # The window buttons: the dark look's colours, which show on a light
+        # title bar too.
+        "idleButton": mix(page if not dark else bar, c["label"], 0.24),
+        "close": buttons["danger"],
+        "minimise": buttons["warning"],
+        "fullScreen": buttons["success"],
     }
 
 
@@ -165,7 +173,7 @@ def themerc(p, name):
         "",
         "border.width: 1",
         "window.titlebar.padding.width: 8",
-        "window.titlebar.padding.height: 6",
+        "window.titlebar.padding.height: 8",
         f"window.active.border.color: {rgb(p['separator'])}",
         f"window.inactive.border.color: {rgb(p['separator'])}",
         f"window.active.indicator.toggled-keybind.color: {rgb(p['danger'])}",
@@ -174,11 +182,11 @@ def themerc(p, name):
         f"window.active.label.text.color: {rgb(p['label'])}",
         f"window.inactive.label.text.color: {rgb(p['tertiaryLabel'])}",
         "window.label.text.justify: center",
-        "window.button.width: 28",
-        "window.button.height: 28",
-        "window.button.spacing: 4",
+        "window.button.width: 24",
+        "window.button.height: 24",
+        "window.button.spacing: 0",
         f"window.button.hover.bg.color: {rgb(p['hover'])}",
-        "window.button.hover.bg.corner-radius: 14",
+        "window.button.hover.bg.corner-radius: 12",
         f"window.active.button.unpressed.image.color: {rgb(p['secondaryLabel'])}",
         f"window.inactive.button.unpressed.image.color: {rgb(p['tertiaryLabel'])}",
         "window.active.shadow.size: 40",
@@ -227,6 +235,37 @@ def themerc(p, name):
     return "\n".join(lines)
 
 
+# The title bar's buttons, round and 14 across on a 24-pixel square: close,
+# minimise and full screen (labwc's iconify and max; max_toggled is max in a
+# maximised window). Each has its colour and its symbol, original drawings:
+# a cross, a line, and the corners of a screen, outwards or inwards.
+WINDOW_BUTTONS = {
+    "close": ("close", "M9.6 9.6 L14.4 14.4 M14.4 9.6 L9.6 14.4"),
+    "iconify": ("minimise", "M9 12 H15"),
+    "max": ("fullScreen", "M9.2 11 V9.2 H11 M13 14.8 H14.8 V13"),
+    "max_toggled": ("fullScreen", "M11.2 9 V11.2 H9 M15 12.8 H12.8 V15"),
+}
+
+
+def window_buttons(folder, p, contrast):
+    """The buttons of one theme. A window that is not in front has grey ones, until
+    the pointer is on them. The symbols show under the pointer, and always
+    with more contrast."""
+    for button, (colour, symbol) in WINDOW_BUTTONS.items():
+        for hover in (False, True):
+            for state in ("active", "inactive"):
+                fill = p[colour] if state == "active" or hover else p["idleButton"]
+                edge = mix(fill, (0, 0, 0, 255), 0.55 if contrast else 0.14)
+                lines = [f'  <circle cx="12" cy="12" r="6.5" fill="{rgb(fill)}" stroke="{rgb(edge)}" stroke-width="1"/>']
+                if hover or contrast:
+                    ink = mix(fill, (0, 0, 0, 255), 0.72)
+                    lines.append(f'  <path d="{symbol}" fill="none" stroke="{rgb(ink)}" stroke-width="1.5" '
+                                 'stroke-linecap="round" stroke-linejoin="round"/>')
+                (folder / f"{button}{'_hover' if hover else ''}-{state}.svg").write_text(
+                    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">\n'
+                    + "\n".join(lines) + "\n</svg>\n")
+
+
 # GTK 3 ----------------------------------------------------------------------
 
 ADWAITA = "resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained.css"
@@ -250,6 +289,10 @@ def gtk_css(p, name):
         "mfruit_secondary_label": p["secondaryLabel"],
         "mfruit_separator": p["separator"],
         "mfruit_hover": p["hover"],
+        "mfruit_close": p["close"],
+        "mfruit_idle_button": p["idleButton"],
+        "mfruit_minimise": p["minimise"],
+        "mfruit_full_screen": p["fullScreen"],
         # Adwaita's own names, which some apps look up.
         "theme_selected_bg_color": p["accent"],
         "theme_selected_fg_color": p["accentLabel"],
@@ -540,19 +583,20 @@ def generate(out, tokens_path=TOKENS):
     out = Path(out)
     tokens = read_tokens(tokens_path)
     for scheme, accents in tokens.items():
-        for accent, colours in accents.items():
+        for accent in accents:
             name = theme_name(accent, scheme)
-            p = palette(colours, scheme)
+            p = palette(tokens, accent, scheme)
             theme = out / "share" / "themes" / name
             (theme / "labwc").mkdir(parents=True, exist_ok=True)
             (theme / "gtk-3.0").mkdir(parents=True, exist_ok=True)
             (theme / "index.theme").write_text(INDEX.format(name=name, scheme=f"{look(scheme)}, {accent}"))
             (theme / "labwc" / "themerc").write_text(themerc(p, name))
+            window_buttons(theme / "labwc", p, SCHEMES[scheme][1])
             (theme / "gtk-3.0" / "gtk.css").write_text(gtk_css(p, name))
             if not p["dark"]:
                 # GTK asks a light theme for gtk-dark.css when an app prefers dark.
                 other = scheme.replace("light", "dark")
-                dark = palette(tokens[other][accent], other)
+                dark = palette(tokens, accent, other)
                 (theme / "gtk-3.0" / "gtk-dark.css").write_text(gtk_css(dark, name))
     for sheet in ("mfruit.css", "pcmanfm.css"):
         shutil.copyfile(HERE / "gtk-3.0" / sheet,

@@ -1,5 +1,6 @@
 // The status bar along the top of one screen, as on a Mac: the app in front
-// on the left; buttons for Search, the on-screen keyboard, Wi-Fi,
+// on that screen on the left, with its window's buttons while the window is
+// in full screen; buttons for Search, the on-screen keyboard, Wi-Fi,
 // Bluetooth, Sound, Battery and Control Centre, and the date and time with
 // a dot when notifications have come that nobody has seen, on the right
 // (StatusBarContent). It is as tall as suits the screen (sizes.js), keeps
@@ -74,20 +75,29 @@ ShellWindow {
     StatusBarContent {
         id: content
 
-        readonly property string entryId: Windows.activeAppId === "" ? "" : Apps.idForAppId(Windows.activeAppId)
+        // The window in front on this screen, not on another.
+        readonly property var front: {
+            void Windows.revision;
+            return Windows.front(root.Screen.name);
+        }
+        readonly property string frontAppId: front.appId ?? ""
+        readonly property string entryId: frontAppId === "" ? "" : Apps.idForAppId(frontAppId)
 
         anchors.fill: parent
         textSize: Sizes.statusText(height)
         glyphSize: Sizes.statusGlyph(height)
         // The app's name from its desktop file, else its app ID; Home when
-        // no window has the focus.
+        // no window shows here.
         appName: {
             void Apps.revision;
-            if (Windows.activeAppId === "")
+            if (front.id === undefined)
                 return qsTr("Home");
             const name = entryId === "" ? "" : Apps.entry(entryId).name;
-            return name ? name : Windows.activeAppId;
+            return name ? name : frontAppId;
         }
+        // A window that covers this bar too (a video) has none.
+        windowButtons: front.maximized === true && front.fullscreen !== true
+        touchTargets: Windows.isBuiltIn(root.Screen.name)
         now: root.now
         timeFormat: root.timeFormat
         unreadNotifications: Notifications.unread
@@ -117,6 +127,9 @@ ShellWindow {
         onKeyboardRequested: root.keyboardRequested()
         onControlCentreRequested: root.controlCentreRequested()
         onNotificationsRequested: root.notificationsRequested()
+        onCloseRequested: Windows.closeWindow(front.id)
+        onMinimizeRequested: Windows.minimizeWindow(front.id)
+        onRestoreRequested: Windows.setFullScreen(front.id, false)
         onAppNameChanged: root.logFrontApp()
         onClockTextChanged: root.logClock()
         onLaidOut: root.logItems()
@@ -152,8 +165,9 @@ ShellWindow {
     function logItems() {
         if (!canLog)
             return;
-        const names = ["searchButton", "keyboardButton", "wifiButton", "bluetoothButton", "soundButton",
-                       "batteryButton", "controlCentreButton", "clockButton"];
+        const names = ["searchButton", "wifiButton", "bluetoothButton", "soundButton",
+                       "batteryButton", "controlCentreButton", "clockButton", "keyboardButton",
+                       "windowCloseButton", "windowMinimizeButton", "windowRestoreButton"];
         const found = [];
         const visit = item => {
             if (names.indexOf(item.objectName) >= 0 && item.visible) {

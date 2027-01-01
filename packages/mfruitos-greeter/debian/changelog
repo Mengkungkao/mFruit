@@ -1,3 +1,20 @@
+mfruitos-greeter (0.14) trixie; urgency=medium
+
+  * The round button and the keys of the on-screen keyboard take a finger
+    beside them too, and the keys are taller on small screens.
+  * The round button turns while the password is checked.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 17:30:06 +1100
+
+mfruitos-greeter (0.13) trixie; urgency=medium
+
+  * A keyboard that a program makes does not count as connected, such as
+    RustDesk's: the on-screen keyboard opens when a field is pressed.
+  * Once the password is right, the indicator turns for 0.3 seconds at least,
+    not 0.8: the desktop comes up that much sooner.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 17:00:18 +1100
+
 mfruitos-greeter (0.12) trixie; urgency=medium
 
   * A built-in screen, such as the Whisplay HAT Plus, is turned at the login

@@ -23,17 +23,20 @@ Build-Depends: debhelper-compat (= 13),
                qml6-module-qtquick-window,
                qml6-module-qttest,
                qt6-base-dev,
+               qt6-base-private-dev,
                qt6-declarative-dev,
                qt6-declarative-dev-tools,
+               qt6-wayland <!nocheck>,
                qt6-wayland-dev,
-               qt6-wayland-dev-tools
+               qt6-wayland-dev-tools,
+               qt6-wayland-private-dev
 Standards-Version: 4.7.2
 Rules-Requires-Root: no
 Homepage: https://github.com/Mengkungkao/mFruit
 
 Package: mfruitos-shell
 Architecture: any
-Depends: mfruitos-theme (>= 0.15),
+Depends: mfruitos-theme (>= 0.16),
          qml-qt6,
          qml6-module-org-kde-layershell,
          qml6-module-qtqml-models,

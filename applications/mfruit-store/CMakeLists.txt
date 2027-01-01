@@ -4,7 +4,7 @@
 # 6.8, as Debian Trixie ships it, and the MFruit QML module (mfruitos-theme)
 # at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-store VERSION 0.12 LANGUAGES CXX)
+project(mfruitos-store VERSION 0.13 LANGUAGES CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Network Qml Quick)
 find_package(PkgConfig REQUIRED)
@@ -48,6 +48,7 @@ set(store_sources
     src/pictures.h src/pictures.cpp
     src/store.h src/store.cpp
     src/wheel.h src/wheel.cpp
+    "${common_dir}/builtinscreen.h"
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
     "${common_dir}/accesschoices.h" "${common_dir}/accesschoices.cpp"
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"

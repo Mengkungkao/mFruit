@@ -1,3 +1,10 @@
+mfruitos-settings (0.30) trixie; urgency=medium
+
+  * The on-screen keyboard comes up for a text field only, not for the
+    window, and goes when the text field is left.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 19:14:39 +1100
+
 mfruitos-settings (0.29) trixie; urgency=medium
 
   * Opens without the keyboard in the search field: the on-screen keyboard

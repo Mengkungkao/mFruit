@@ -3,9 +3,9 @@
 # links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
 # Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-settings VERSION 0.29 LANGUAGES C CXX)
+project(mfruitos-settings VERSION 0.30 LANGUAGES C CXX)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick WaylandClient)
 # The sound server's client library, for the Sound page.
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse)
@@ -137,6 +137,9 @@ set_source_files_properties(pages.json PROPERTIES QT_RESOURCE_ALIAS pages.json)
 
 # outputprotocol: wlr-output-management, for the Display page.
 include("${common_dir}/outputprotocol.cmake")
+# typingrule.h: the on-screen keyboard only for a text field. The shell has
+# its test.
+include("${common_dir}/typingrule.cmake")
 
 # The module, as a static library that the program and the tests link.
 qt_add_library(mfruitsettings STATIC)
@@ -160,6 +163,7 @@ target_compile_options(mfruitsettings PRIVATE -Wall -Wextra)
 target_compile_definitions(mfruitsettings PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING)
 target_link_libraries(mfruitsettings PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick
     PRIVATE PkgConfig::PULSE PkgConfig::GIO outputprotocol)
+typing_rule(mfruitsettings)
 
 qt_add_executable(mfruit-settings src/main.cpp)
 target_compile_options(mfruit-settings PRIVATE -Wall -Wextra)

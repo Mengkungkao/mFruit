@@ -12,6 +12,7 @@ pkgtest` runs them against the installed package.
 import json
 import os
 import pty
+import shutil
 import socket
 import subprocess
 import sys
@@ -126,7 +127,7 @@ def test_lists_people_and_logs_in_after_a_wrong_password(qml, world):
     # It turns for welcomeTime at least, though greetd was ready at once; then
     # the screen fades to black (200 ms), and only then may the greeter quit.
     leave = result["leave"]
-    assert leave["welcomeTime"] == 800
+    assert leave["welcomeTime"] == 300
     assert leave["opacity"] == 0
     assert leave["welcomeTime"] + 100 <= leave["turned"] < 4000, leave
     assert 0 < leave["afterStarted"] <= leave["turned"], leave
@@ -435,6 +436,87 @@ def test_greetd_starts_whatever_happens(tmp_path):
     assert path == tmp_path / "mfruitos.toml" and config["initial_session"]["user"] == "z"
     # /run cannot be written: the login screen.
     assert start_greetd(tmp_path, autologin_for("ann"), writable=False)[0] == tmp_path / "mfruitos.toml"
+
+
+# systemd's own, as Debian Trixie ships it (257.13).
+USER_SESSIONS = """\
+#  SPDX-License-Identifier: LGPL-2.1-or-later
+
+[Unit]
+Description=Permit User Sessions
+Documentation=man:systemd-user-sessions.service(8)
+After=remote-fs.target nss-user-lookup.target network.target home.mount
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/systemd/systemd-user-sessions start
+ExecStop=/usr/lib/systemd/systemd-user-sessions stop
+"""
+
+
+def login_generator(tmp_path, unit=USER_SESSIONS, own=None, writable=True):
+    """The unit that mfruitos-login-generator puts before systemd's, or None.
+    unit is systemd's own and own is one in /etc, or None for no file."""
+    root = tmp_path / "root"
+    shutil.rmtree(root, ignore_errors=True)
+    for path, text in (("usr/lib/systemd/system", unit), ("etc/systemd/system", own)):
+        (root / path).mkdir(parents=True)
+        if text is not None:
+            (root / path / "systemd-user-sessions.service").write_text(text)
+    folders = [root / "run" / name for name in ("generator", "generator.early", "generator.late")]
+    if writable:
+        for folder in folders:
+            folder.mkdir(parents=True)
+    result = subprocess.run(["sh", str(GREETER / "systemd" / "mfruitos-login-generator"), *map(str, folders)],
+                            env={"PATH": "/usr/bin:/bin", "MFRUITOS_ROOT": str(root)}, capture_output=True, text=True)
+    # The computer starts whatever happens, and nothing half done is left.
+    assert result.returncode == 0, result.stderr
+    if not writable:
+        return None
+    assert not list(folders[0].iterdir()) and not list(folders[2].iterdir())
+    made = list(folders[1].iterdir())
+    assert [path.name for path in made] in ([], ["systemd-user-sessions.service"])
+    return made[0].read_text() if made else None
+
+
+def test_the_login_screen_does_not_wait_for_the_network(tmp_path):
+    made = login_generator(tmp_path)
+    # Only that wait goes. The ones for home folders and people that come over
+    # the network stay, and so does what the unit does.
+    assert "After=remote-fs.target nss-user-lookup.target home.mount\n" in made
+    lines = [line for line in made.splitlines() if not line.startswith("# mFruit OS:")]
+    assert lines == USER_SESSIONS.replace("network.target ", "").splitlines()
+    assert "/usr/lib/systemd/system/systemd-user-sessions.service" in made.splitlines()[0]
+    # On a line of its own, last, and beside a name that is nearly the same.
+    for before, after in (("After=home.mount\nAfter=network.target\n", "After=home.mount\n"),
+                          ("After=home.mount network.target\n", "After=home.mount\n"),
+                          ("After=network.target my-network.target network.target.wants\n",
+                           "After=my-network.target network.target.wants\n"),
+                          # An empty one takes back those before it.
+                          ("After=network.target\nAfter=\nAfter=home.mount\n", "After=\nAfter=home.mount\n")):
+        made = login_generator(tmp_path, f"[Unit]\n{before}[Service]\nExecStart=/bin/true\n")
+        assert made.endswith(f"[Unit]\n{after}[Service]\nExecStart=/bin/true\n"), before
+
+
+def test_a_unit_that_is_not_as_expected_is_left_alone(tmp_path):
+    # Not there, empty, without the wait, and one that goes on on the next line.
+    for unit in (None, "", USER_SESSIONS.replace("network.target ", ""),
+                 USER_SESSIONS.replace("network.target ", "\\\n  network.target ")):
+        assert login_generator(tmp_path, unit) is None, unit
+    # Somebody's own in /etc counts, and what a generator makes would hide it.
+    assert login_generator(tmp_path, own=USER_SESSIONS) is None
+    login_generator(tmp_path, writable=False)
+
+
+@pytest.mark.skipif(not shutil.which("systemd-analyze"), reason="needs systemd-analyze")
+def test_systemd_accepts_the_unit(tmp_path):
+    folder = tmp_path / "check"
+    folder.mkdir()
+    unit = folder / "systemd-user-sessions.service"
+    unit.write_text(login_generator(tmp_path).replace("/usr/lib/systemd/systemd-user-sessions", "/bin/true"))
+    result = subprocess.run(["systemd-analyze", "verify", "--man=no", str(unit)], capture_output=True, text=True)
+    assert "systemd-user-sessions" not in result.stderr, result.stderr
 
 
 def plymouth_quit(tmp_path, jobs, config="[terminal]\nvt = 1\n"):

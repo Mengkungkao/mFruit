@@ -72,7 +72,7 @@ Item {
         // Long enough to be seen, short enough not to be waited for.
         function test_takesTheTimeItSays() {
             const entrance = make({ patience: 60000 });
-            verify(entrance.duration >= 500 && entrance.duration <= 900, entrance.duration);
+            verify(entrance.duration >= 300 && entrance.duration <= 500, entrance.duration);
             let first = 0;
             let last = 0;
             entrance.placeChanged.connect(() => {
@@ -107,6 +107,8 @@ Item {
         function test_comesInAnywayAfterAWhile() {
             const entrance = make({ patience: 50 });
             entrance.started = true;
+            compare(entrance.began, false);
+            tryCompare(entrance, "began", true);
             tryCompare(entrance, "done", true);
             compare(entrance.cover, 0);
         }

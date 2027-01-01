@@ -11,6 +11,7 @@ to it.
 | `/etc/xdg/labwc/rc.xml`, `menu.xml`, `environment`, `autostart`, `shutdown` | labwc's configuration for mFruit OS (conffiles) |
 | `/usr/lib/systemd/user/mfruitos-session.target` | Binds `graphical-session.target` and wants `mfruit-shell.service` |
 | `/usr/lib/systemd/user/mfruitos-displays.service` | Puts the screens back as Settings set them, with `kanshi` |
+| `/usr/lib/systemd/user/xdg-desktop-portal-rewrite-launchers.service.d/mfruitos.conf` | The desktop does not wait for the portal's launchers |
 | `/usr/share/wayland-sessions/mfruitos.desktop` | The session, for display managers that list sessions |
 
 It depends on labwc, Xwayland (for X11 apps), `dbus-user-session` (the

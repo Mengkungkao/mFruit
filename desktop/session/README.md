@@ -13,6 +13,7 @@ settings, and the shell as a systemd user service.
 | `labwc/autostart`, `labwc/shutdown` | `/etc/xdg/labwc/`: start and stop `mfruitos-session.target` |
 | `systemd/mfruitos-session.target` | `/usr/lib/systemd/user/`: binds `graphical-session.target` and wants `mfruit-shell.service`, the on-screen keyboard's `app-squeekboard@autostart.service` and `mfruitos-displays.service` |
 | `systemd/mfruitos-displays.service` | `/usr/lib/systemd/user/`: puts the screens back as Settings set them, with `kanshi` |
+| `systemd/xdg-desktop-portal-rewrite-launchers.service.d/mfruitos.conf` | `/usr/lib/systemd/user/`: the desktop comes up beside that service, not after it |
 | `systemd/mfruitos-preload.service`, `preload` | `/usr/lib/systemd/system/`, `/usr/libexec/mfruitos-session/`: beside the login screen, reads the files the desktop starts from into memory |
 | `mfruitos.desktop` | `/usr/share/wayland-sessions/`: the session, for display managers that list sessions |
 

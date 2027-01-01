@@ -16,7 +16,7 @@ build_image=${IMAGE:-mfruitos-build}
 work=$top/build/out/conversion
 
 for package in mfruitos-keyring mfruitos-archive mfruitos-branding mfruitos-minimal \
-	mfruitos-pi-dev mfruitos-venv; do
+	mfruitos-pi-dev mfruitos-venv mfruitos-boot-config mfruitos-whisplay-drivers; do
 	if ! ls "$top/build/out/$package"/*.changes >/dev/null 2>&1; then
 		echo "run.sh: build/out/$package/ has no .changes file: run make packages first" >&2
 		exit 1

@@ -60,9 +60,11 @@ KeyboardDevices::~KeyboardDevices()
         udev_unref(m_udev);
 }
 
-bool KeyboardDevices::counts(bool udevKeyboard, const QByteArray &busType, const QByteArray &lights)
+bool KeyboardDevices::counts(bool udevKeyboard, const QByteArray &busType, const QByteArray &lights,
+                             const QByteArray &sysPath)
 {
-    if (!udevKeyboard)
+    // A Bluetooth keyboard is under devices/virtual too, but in misc/uhid.
+    if (!udevKeyboard || sysPath.startsWith("/sys/devices/virtual/input/"))
         return false;
     if (busType.trimmed().toInt(nullptr, 16) != busUsb)
         return true;
@@ -95,7 +97,8 @@ bool KeyboardDevices::any() const
         // says of itself. It belongs to event, and goes with it.
         if (udev_device *input = udev_device_get_parent_with_subsystem_devtype(event, "input", nullptr)) {
             found = counts(udevKeyboard, udev_device_get_sysattr_value(input, "id/bustype"),
-                           udev_device_get_sysattr_value(input, "capabilities/led"));
+                           udev_device_get_sysattr_value(input, "capabilities/led"),
+                           udev_device_get_syspath(input));
             if (found)
                 qCDebug(lcKeyboards) << "keyboards:" << udev_device_get_sysattr_value(input, "name");
         }

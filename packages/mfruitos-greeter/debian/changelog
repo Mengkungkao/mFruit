@@ -1,3 +1,36 @@
+mfruitos-greeter (0.13) trixie; urgency=medium
+
+  * A keyboard that a program makes does not count as connected, such as
+    RustDesk's: the on-screen keyboard opens when a field is pressed.
+  * Once the password is right, the indicator turns for 0.3 seconds at least,
+    not 0.8: the desktop comes up that much sooner.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 17:00:18 +1100
+
+mfruitos-greeter (0.11) trixie; urgency=medium
+
+  * An HDMI port that cmdline.txt forces on no longer gets the login screen
+    when nothing is plugged into it and another screen is there, such as the
+    Whisplay HAT Plus. That screen stayed black.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 15:20:00 +1100
+
+mfruitos-greeter (0.10) trixie; urgency=medium
+
+  * With several screens, the login screen is in the middle of the first one.
+    It was in the middle of all of them together, where two screens meet.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 14:41:49 +1100
+
+mfruitos-greeter (0.9) trixie; urgency=medium
+
+  * The login screen does not wait for the network any more, about three
+    seconds on a Raspberry Pi 4. mfruitos-login-generator takes that one wait
+    out of systemd's systemd-user-sessions.service at each boot; where the
+    unit is not as expected, the boot goes as before.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 31 Dec 2026 11:28:34 +1100
+
 mfruitos-greeter (0.8) trixie; urgency=medium
 
   * The clock, the password field and the on-screen keyboard come from

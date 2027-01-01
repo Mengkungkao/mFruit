@@ -1,0 +1,43 @@
+Source: mfruitos-whisplay-drivers
+Section: kernel
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               device-tree-compiler,
+               dh-sequence-dkms
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-whisplay-drivers
+Architecture: all
+Depends: linux-headers-rpi-2712,
+         linux-headers-rpi-v8,
+         mfruitos-boot-config (>= 0.2),
+         ${misc:Depends}
+Description: screen, touch and sound of the Whisplay HAT Plus for mFruit OS
+ PiSugar's driver for the Whisplay HAT Plus on a Raspberry Pi: the kernel
+ modules for its screen and its sound card, built on the device with DKMS
+ for each kernel that is installed, and the device tree overlay that the
+ HAT's own EEPROM asks the firmware for. The touch controller's driver comes
+ with the kernel.
+ .
+ It also adds the firmware settings the HAT needs, as a marked block at the
+ top of /boot/firmware/config.txt. Removing the package takes them out.
+ Changes take effect at the next reboot. Without the HAT it does nothing.
+
+Package: mfruitos-whisplay-demo
+Architecture: all
+Section: utils
+Depends: fonts-dejavu-core,
+         mfruitos-whisplay-drivers,
+         pulseaudio-utils,
+         python3,
+         python3-libgpiod,
+         python3-pygame,
+         python3-smbus2,
+         ${misc:Depends}
+Description: PiSugar's hardware demo for the Whisplay HAT Plus
+ PiSugar's own demo, unchanged: one screen that shows the touch points, plays
+ a tone, records with the microphone, lights the RGB LED, reads the button,
+ and shows the motion sensor and the compass live.

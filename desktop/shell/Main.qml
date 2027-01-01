@@ -32,7 +32,15 @@ QtObject {
                 started: perScreen.background.drawn || perScreen.statusBar.drawn || perScreen.dock.drawn
                 ready: perScreen.background.drawn && perScreen.statusBar.drawn && perScreen.dock.drawn
                        && perScreen.background.loaded && perScreen.statusBar.loaded && perScreen.dock.loaded
-                onDoneChanged: console.info("mfruit-shell: in place on " + perScreen.name)
+                // For the log: how long the black stays once something has
+                // drawn, and what it did not wait for any longer.
+                onStartedChanged: console.info("mfruit-shell: first drawn on " + perScreen.name)
+                onBeganChanged: console.info("mfruit-shell: coming in on " + perScreen.name
+                                             + (ready ? "" : ", without " + perScreen.late().join(", ")))
+                onDoneChanged: {
+                    console.info("mfruit-shell: in place on " + perScreen.name);
+                    shell.firstIsIn();
+                }
             }
             property Background background: Background {
                 screen: perScreen.screen
@@ -97,6 +105,13 @@ QtObject {
                 when: perScreen.first
             }
 
+            // What has not drawn yet, or has pictures still to come.
+            function late(): var {
+                const parts = { "the background": perScreen.background,
+                                "the status bar": perScreen.statusBar, "the dock": perScreen.dock };
+                return Object.keys(parts).filter(part => !parts[part].drawn || !parts[part].loaded);
+            }
+
             // The screen has gone: its surfaces come down now, before Qt
             // would move them to whatever screen is left.
             function retire() {
@@ -130,6 +145,26 @@ QtObject {
     // nothing on it flickers.
     property var perScreens: []
 
+    // As the shell starts, the main screen comes in first, and the others
+    // once it is in place: each window takes its time for its first picture,
+    // and all of them wait for one another. Were the main screen not to draw,
+    // the others do not wait for long.
+    property bool mainIsIn: false
+    property PauseAnimation othersComeAnyway: PauseAnimation {
+        duration: 3000
+        running: true
+        onFinished: shell.firstIsIn()
+    }
+
+    function firstIsIn() {
+        if (mainIsIn)
+            return;
+        mainIsIn = true;
+        othersComeAnyway.stop();
+        // Not in the middle of what said so.
+        Qt.callLater(syncScreens);
+    }
+
     // The main screen, for what shows over everything (Qt's stand-in while
     // there is none).
     property var firstScreen: Application.screens[0]
@@ -150,7 +185,7 @@ QtObject {
     function syncScreens() {
         const all = realScreens();
         const same = Displays.arrangement === "duplicate";
-        const real = same ? all.slice(0, 1) : all;
+        const real = same || !mainIsIn ? all.slice(0, 1) : all;
         const names = real.map(screen => screen.name);
         const kept = [];
         for (const one of perScreens) {
@@ -180,7 +215,7 @@ QtObject {
             for (const one of next)
                 one.menu.close();
         }
-        syncMirrors(all.slice(real.length));
+        syncMirrors(same ? all.slice(real.length) : []);
         if (perScreens.length > 0 && next.length === 0)
             console.info("mfruit-shell: no screen");
         perScreens = next;

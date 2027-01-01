@@ -6,10 +6,11 @@ The parts of the mFruit OS desktop that are not apps, in QML with the
 - **the background**: the wallpaper, under every app, and on the first
   screen the **home screen** (below);
 - **the status bar** along the top, as a Mac's menu bar: the name of the
-  app in front on the left; on the right Search, the on-screen keyboard,
+  app in front on the left; on the right Search,
   Wi-Fi with its signal (or a wired network), Bluetooth, the volume, an
   orange bolt when the power supply cannot keep up (low voltage), the
-  battery if there is one, a Control Centre button, and the date and time.
+  battery if there is one, a Control Centre button, the date and time, and in
+  the corner the on-screen keyboard.
   Wi-Fi, Bluetooth, Sound and Battery open small menus under their icons
   (below);
 - **the dock** along the bottom: a frosted shelf with the pinned apps,
@@ -215,7 +216,7 @@ labwc is up a second or so before the shell draws, and the screen is black,
 as the login screen left it. Then the whole desktop comes in at once
 (`Entrance.qml`, one for each screen): the wallpaper, the home screen, the
 status bar and the dock fade in while the dock rises from the bottom edge.
-One clock of 0.7 seconds drives all of it, so everything starts together and
+One clock of 0.4 seconds drives all of it, so everything starts together and
 ends together. Under Reduce Motion the dock only fades too.
 
 Their windows are there from the start, so apps keep their place, and each is
@@ -226,7 +227,11 @@ show as a line.) They wait until each window has drawn (`FirstFrame` says when
 its first frame is on the screen) and every icon has its picture (until then
 an icon shows a letter), but no more than a second after the first has drawn.
 The same happens when the shell starts again and when a screen comes back.
-The log says `in place on <name>` when it is done.
+With more than one screen, the main one comes in first after login, and the
+others once it is in place.
+
+The log says `first drawn on <name>`, `coming in on <name>`, with what it did
+not wait for any longer, and `in place on <name>` when it is done.
 
 How long the screen is black is mostly how long the shell takes to load, and
 mfruitos-session has its files read into memory beside the login screen
@@ -376,6 +381,8 @@ extra "keyboard" of a mouse's USB receiver does not have. So:
 - a wireless keyboard's USB receiver counts for as long as it is plugged in,
   even with the keyboard switched off, because it does not say;
 - a USB keyboard with no such lights at all does not count;
+- one that a program makes does not count, such as RustDesk's, for the keys
+  that come over the network;
 - an X11 app, such as Thonny or Command, does not tell anyone when a text
   field is pressed: for those, use the button.
 

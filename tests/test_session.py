@@ -493,3 +493,16 @@ def test_scripts_are_executable():
     for path in (SESSION / "mfruitos-session", SHELL / "mfruit-shell", GREETER / "mfruitos-greeter",
                  GREETER / "greeter-session", GREETER / "boot-to-desktop", GREETER / "start-greetd"):
         assert os.access(path, os.X_OK), path
+
+
+def test_the_desktop_does_not_wait_for_the_portals_launchers():
+    """xdg-desktop-portal rewrites the launchers that web apps have made
+    before a session's own programs start, in case one starts by itself. Here
+    none does, so the target that the shell waits for does not wait for it: a
+    target waits for what it wants unless either says DefaultDependencies=no."""
+    name = "xdg-desktop-portal-rewrite-launchers.service.d/mfruitos.conf"
+    lines = [line for line in (REPO / "desktop/session/systemd" / name).read_text().splitlines()
+             if line and not line.startswith("#")]
+    assert lines == ["[Unit]", "DefaultDependencies=no"]
+    makefile = (REPO / "packages/mfruitos-session/Makefile").read_text()
+    assert f"install -m 0644 session/systemd/{name} $(USER_UNITS)/{name.split('/')[0]}/" in makefile

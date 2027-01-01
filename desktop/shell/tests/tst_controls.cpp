@@ -725,6 +725,14 @@ private Q_SLOTS:
         // Not a keyboard to udev: volume keys, a TV's remote over HDMI.
         QVERIFY(!KeyboardDevices::counts(false, "0003", "1f"));
         QVERIFY(!KeyboardDevices::counts(false, "0005", "0"));
+        // One that a program makes, as RustDesk does for the keys that come
+        // over the network: nobody has it under their hands. A Bluetooth
+        // keyboard is made by bluetoothd, and is real.
+        QVERIFY(!KeyboardDevices::counts(true, "0003", "7", "/sys/devices/virtual/input/input15/event14"));
+        QVERIFY(KeyboardDevices::counts(true, "0005", "1f",
+                                        "/sys/devices/virtual/misc/uhid/0005:046D:B342.0006/input/input20/event12"));
+        QVERIFY(KeyboardDevices::counts(true, "0003", "1f",
+                                        "/sys/devices/platform/scb/usb1/1-1/0003:320F:511C.0001/input/input0/event0"));
     }
 
     void keyboardDevicesFollowed()

@@ -14,6 +14,11 @@
 #       Publish the Raspberry Pi Imager list at imager/os-list.json, beside
 #       the archive as it is published. It signs nothing, so it needs no key.
 #       Every other run keeps the list that is published.
+#   build/archive/publish.sh catalogue <catalogue.json>
+#       Sign the catalogue of apps (build/catalogue/) and publish it at
+#       catalogue/catalogue.json.asc, beside the archive as it is published.
+#       Every run but imager signs the published catalogue again, so that the
+#       archive and it always have the same key's signature.
 #
 # The gh-pages branch is the archive's only state. Each run loads the branch
 # into a new reprepro database (reprepro checks each file against the indexes
@@ -69,6 +74,14 @@ check_name() {
 	esac
 }
 
+# When a catalogue was made, or nothing if it is none.
+made() {
+	python3 -I -c 'import json, re, sys
+c = json.load(open(sys.argv[1]))
+if c["format"] == 1 and isinstance(c["apps"], list) and re.fullmatch(r"[0-9TZ:-]{20}", c["made"]):
+    print(c["made"])' "$1" 2>/dev/null || true
+}
+
 [ $# -ge 1 ] || usage
 command=$1
 shift
@@ -99,6 +112,12 @@ case $command in
 		os_list=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 		python3 "$top/build/imager/os-list.py" check "$os_list" >/dev/null ||
 			die "$1 is not a list Imager can use"
+		;;
+	catalogue)
+		[ $# -eq 1 ] || usage
+		[ -f "$1" ] || die "$1 not found"
+		new_catalogue=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+		[ -n "$(made "$new_catalogue")" ] || die "$1 is not a catalogue"
 		;;
 	*)
 		usage
@@ -247,13 +266,38 @@ build_archive() {
 	cat "$keys"/*.asc >"$site/mfruitos-archive.asc"
 }
 
-# Write the new site to $site: the archive, the pages, and the Imager list.
+# Put the catalogue of apps into $site, signed in one file as InRelease is: it
+# can never be served with the signature of another one.
+add_catalogue() {
+	published=$old/catalogue/catalogue.json.asc
+	signed=$site/catalogue/catalogue.json.asc
+	text=$work/catalogue.json
+	rm -f "$text"
+	if [ -f "$published" ]; then
+		gpgv --keyring "$trusted" --output "$text" "$published" 2>/dev/null ||
+			die "the published catalogue is not signed by a key in $keys"
+	fi
+	if [ "$command" = catalogue ]; then
+		if [ -f "$text" ] && [ "$(made "$text" | tr -dc 0-9)" -gt "$(made "$new_catalogue" | tr -dc 0-9)" ]; then
+			die "the published catalogue is newer than $new_catalogue"
+		fi
+		cp "$new_catalogue" "$text"
+		message="$message publish the catalogue of $(made "$text");"
+	fi
+	[ -f "$text" ] || return 0
+	mkdir -p "$site/catalogue"
+	rm -f "$signed"
+	gpg --batch --quiet --pinentry-mode error --clearsign --output "$signed" "$text"
+}
+
+# Write the new site to $site: the archive, the pages, the Imager list and the
+# catalogue of apps.
 build() {
 	site=$work/site
 	rm -rf "$site"
 	mkdir -p "$site"
-	if [ "$command" = imager ]; then
-		# The archive is copied as it is, signatures and all: no key is needed.
+	if [ "$command" = imager ] || [ "$command" = catalogue ]; then
+		# The archive is copied as it is, signatures and all.
 		[ -n "$old_commit" ] || die "$remote has no $branch branch yet: publish the archive first"
 		cp -a "$old/." "$site/"
 	else
@@ -269,6 +313,7 @@ build() {
 	elif [ -f "$old/imager/os-list.json" ]; then
 		cp "$old/imager/os-list.json" "$site/imager/os-list.json"
 	fi
+	[ "$command" = imager ] || add_catalogue
 
 	for codename in $(codenames); do
 		gpgv --keyring "$trusted" "$site/dists/$codename/InRelease" 2>/dev/null ||

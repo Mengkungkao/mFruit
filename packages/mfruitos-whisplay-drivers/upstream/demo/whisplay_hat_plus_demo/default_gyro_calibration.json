@@ -1,0 +1,14 @@
+{
+  "mag_direction_accels": {},
+  "mag_direction_vectors": {},
+  "mag_heading_offset": 0.0,
+  "mag_offsets": [0.0, 0.0, 0.0],
+  "mag_rotation_extents": {},
+  "mag_scales": [
+    1.0,
+    1.0,
+    1.0
+  ],
+  "mag_tumble_extent": {},
+  "version": 9
+}

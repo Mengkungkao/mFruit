@@ -275,6 +275,16 @@ def saved(desk):
     return path.read_text() if path.exists() else ""
 
 
+def test_the_main_screen_comes_in_first(two_shell):
+    """The other screen's windows are made once the main one is in place, so
+    that one does not wait for them after login."""
+    _, log_path = two_shell
+    log = log_path.read_text(errors="replace")
+    places = [log.index(f"mfruit-shell: {what}") for what in
+              (f"background on {ONE}", f"in place on {ONE}", f"background on {TWO}", f"in place on {TWO}")]
+    assert places == sorted(places), places
+
+
 def test_the_home_screen_is_on_both(desk, two_shell):
     _, log_path = two_shell
     log = log_path.read_text(errors="replace")

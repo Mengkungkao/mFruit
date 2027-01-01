@@ -2,7 +2,6 @@
 // of the app in front, in bold. On the right, in this order:
 // - Do Not Disturb, while it is on;
 // - Search;
-// - the on-screen keyboard;
 // - Wi-Fi (or the wired network);
 // - Bluetooth;
 // - Sound;
@@ -10,7 +9,8 @@
 // - Battery;
 // - Control Centre;
 // - the date and time, with a dot when notifications have come that nobody
-//   has seen.
+//   has seen;
+// - the on-screen keyboard, in the corner.
 // Wi-Fi, Bluetooth, Sound and Battery each ask for their menu under them.
 // While one is open, moving the pointer onto another of these opens that one
 // instead. The others ask for search, the keyboard, Control Centre and
@@ -129,23 +129,6 @@ Item {
 
             Glyph {
                 name: "search"
-                size: bar.glyphSize
-                color: Theme.color.label
-            }
-        }
-
-        StatusButton {
-            objectName: "keyboardButton"
-            height: bar.buttonHeight
-            visible: bar.keyboardAvailable
-            highlighted: bar.keyboardVisible
-            onClicked: bar.keyboardRequested()
-
-            Accessible.name: bar.keyboardVisible ? qsTr("Hide the on-screen keyboard")
-                                                 : qsTr("Show the on-screen keyboard")
-
-            Glyph {
-                name: "keyboard"
                 size: bar.glyphSize
                 color: Theme.color.label
             }
@@ -354,6 +337,25 @@ Item {
 
                 Accessible.role: Accessible.Indicator
                 Accessible.name: qsTr("%n new notification(s)", "", bar.unreadNotifications)
+            }
+        }
+
+        // In the corner, where it is found without looking: it is pressed
+        // again and again, to open the keyboard and to close it.
+        StatusButton {
+            objectName: "keyboardButton"
+            height: bar.buttonHeight
+            visible: bar.keyboardAvailable
+            highlighted: bar.keyboardVisible
+            onClicked: bar.keyboardRequested()
+
+            Accessible.name: bar.keyboardVisible ? qsTr("Hide the on-screen keyboard")
+                                                 : qsTr("Show the on-screen keyboard")
+
+            Glyph {
+                name: "keyboard"
+                size: bar.glyphSize
+                color: Theme.color.label
             }
         }
     }

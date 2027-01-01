@@ -10,6 +10,10 @@
 // of itself, lit or not), and such a receiver has none: a USB device counts
 // only with them. A wireless keyboard's receiver counts for as long as it is
 // plugged in, for it does not say whether the keyboard is on.
+//
+// One that a program makes (uinput) does not count: RustDesk has one for the
+// keys that come over the network, for as long as it runs, and nobody has
+// it under their hands.
 #pragma once
 
 #include <QByteArray>
@@ -33,8 +37,9 @@ public:
 
     // Whether an input device is a keyboard a person types on: what udev
     // says of it (ID_INPUT_KEYBOARD), and the kernel's bus type and lights,
-    // both in hexadecimal, as in /sys.
-    static bool counts(bool udevKeyboard, const QByteArray &busType, const QByteArray &lights);
+    // both in hexadecimal, as in /sys, and where it is there.
+    static bool counts(bool udevKeyboard, const QByteArray &busType, const QByteArray &lights,
+                       const QByteArray &sysPath = {});
 
 Q_SIGNALS:
     void connectedChanged();

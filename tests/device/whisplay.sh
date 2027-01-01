@@ -1,0 +1,110 @@
+#!/bin/sh
+# Device test for the Whisplay HAT Plus: its driver and PiSugar's own demo, on
+# a Pi that has the HAT on. Over SSH, as the person logged in to the mFruit OS
+# desktop on the Pi:
+#
+#   tests/device/whisplay.sh <user>@<address> [<.deb>...]
+#
+# The .deb files, if given, are installed first and the Pi is restarted: sudo
+# on the Pi asks for the password of that user; type it when asked. Log in to
+# the desktop again after the restart. Put the HAT on while the Pi is off.
+#
+# The names it looks for are in hardware/profiles/whisplay-hat-plus/hat.conf.
+# The session is saved in build/out/device/.
+set -eu
+
+usage='usage: tests/device/whisplay.sh <user>@<address> [<.deb>...]'
+host=${1:?$usage}
+shift
+top=$(cd "$(dirname "$0")/../.." && pwd)
+profile=$top/hardware/profiles/whisplay-hat-plus/hat.conf
+stamp=$(date +%Y%m%d-%H%M%S)
+log=$top/build/out/device/whisplay-$stamp.log
+mkdir -p "$(dirname "$log")"
+
+say() { echo "$*" | tee -a "$log"; }
+
+ask() {
+	printf '%s [y/N] ' "$1"
+	read -r answer </dev/tty
+	case $answer in
+	y | Y | yes) say "PASS: the owner says yes: $1" ;;
+	*) say "FAIL: the owner says no: $1" ;;
+	esac
+}
+
+pi() { ssh -o IPQoS=none -o ConnectTimeout=10 "$host" "$@"; }
+
+# check <what> <command on the Pi>
+check() {
+	if out=$(pi "$2" 2>&1); then
+		say "PASS: $1${out:+: $out}"
+	else
+		say "FAIL: $1${out:+: $out}"
+	fi
+}
+
+# The value of $2 in section $1 of the profile.
+fact() {
+	sed -n "/^\[$1\]/,/^\[/s/^$2=//p" "$profile"
+}
+
+if [ $# -gt 0 ]; then
+	say "== Installing $*"
+	pi 'mkdir -p whisplay-test'
+	scp -q -o IPQoS=none "$@" "$host:whisplay-test/"
+	names=
+	for deb in "$@"; do names="$names ./whisplay-test/$(basename "$deb")"; done
+	ssh -t -o IPQoS=none "$host" "sudo apt-get install -y $names && sync && sudo systemctl reboot" 2>&1 | tee -a "$log" || :
+	say "The Pi restarts."
+	sleep 20
+	tries=0
+	until pi true 2>/dev/null; do
+		tries=$((tries + 1))
+		if [ "$tries" -ge 30 ]; then
+			say "FAIL: the Pi does not answer after the restart"
+			exit 1
+		fi
+		sleep 5
+	done
+fi
+
+say "== The Pi"
+# shellcheck disable=SC2016 # expands on the Pi
+pi 'tr -d "\0" </proc/device-tree/model; echo; . /etc/os-release; echo "$PRETTY_NAME"; uname -r
+	dpkg-query -W "mfruitos-whisplay*" mfruitos-boot-config mfruitos-session' | tee -a "$log"
+
+say "== The HAT"
+output=$(fact Display Output)
+size=$(fact Display Width)x$(fact Display Height)
+backlight=$(fact Display Backlight)
+touch=$(fact Touch Name)
+card=$(fact Sound Card)
+check "the EEPROM says it is the $(fact Hat Product)" \
+	"tr -d '\\0' </proc/device-tree/hat/product | grep -Fx '$(fact Hat Product)'"
+check "config.txt has no second overlay line" \
+	"! grep -n '^[[:space:]]*dtoverlay=whisplay-plus' /boot/firmware/config.txt"
+check "the modules for this kernel" "modinfo -F filename st7701p_pisugar snd-soc-whisplay-soundcard | tr '\\n' ' '"
+check "the screen is $size" "cat /sys/class/drm/card*-$output/modes | grep -Fx '$size'"
+check "the brightness can be set" "cat /sys/class/backlight/$backlight/max_brightness"
+check "the touch controller" "grep -F 'Name=\"$touch\"' /proc/bus/input/devices"
+check "the sound card" "aplay -l | grep -F '$card'"
+check "the sound card in PipeWire" "pactl list cards | grep -i -m 1 whisplay"
+pi 'journalctl -k -b --no-pager | grep -iE "st7701|goodix|whisplay|es8389|unknown dtparam" | tail -n 30' | tee -a "$log" || :
+
+say "== PiSugar's demo"
+echo "On the HAT's own screen: open Whisplay Hat+ Demo from the home screen."
+ask "Does the demo fill the HAT's screen, upright and with the right colours?"
+ask "Do the touch points follow your finger in all four corners?"
+ask "Do you hear the tone?"
+ask "Does the microphone's level move when you speak while it records?"
+ask "Does the LED show red, green, blue and white?"
+ask "Does it show the button pressed and released?"
+ask "Do the motion sensor's and the compass's numbers change when you turn it?"
+ask "Does Quit bring the desktop back?"
+
+if grep -q '^FAIL: ' "$log"; then
+	say "Some checks failed. The session is in $log"
+	exit 1
+fi
+say "All checks passed. The session is in $log"

@@ -319,7 +319,7 @@ def test_a_person_who_is_not_an_administrator_gets_a_password_prompt(system_bus)
     # Without an agent there is no one to ask.
     result = busctl(SETTINGS, "Set", "sv", "timezone", "s", new, user=PERSON, interactive=False, check=False)
     assert result.returncode != 0
-    assert "org.mfruitos.system1.set-timezone needs an administrator's password" in result.stderr, result.stderr
+    assert "org.mfruitos.system1.set-timezone needs a password" in result.stderr, result.stderr
 
     # With one: a prompt for an administrator's password. Their own does
     # not do.

@@ -6,6 +6,7 @@
 // There is one Processing window: started again, it comes forward (OneWindow
 // in desktop/common).
 #include "activity.h"
+#include "builtinscreen.h"
 #include "iconprovider.h"
 #include "logging.h"
 #include "onewindow.h"
@@ -71,8 +72,7 @@ int main(int argc, char *argv[])
     if (!window)
         return 1;
     one.setWindow(window);
-    // At its own size on a monitor; on a built-in screen labwc's rule in
-    // desktop/session puts it in full screen.
-    window->show();
+    // A window on a monitor, and in full screen on a built-in screen.
+    openAsTheScreenHasIt(window);
     return QGuiApplication::exec();
 }

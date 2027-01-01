@@ -870,6 +870,19 @@ def probe_at(rows):
     return min(xs), min(ys), max(xs), max(ys)
 
 
+def title_bar_of_probe(session, name):
+    """The colour of the title bar over the probe's window, which is in full
+    screen, without one, and for this a plain window (its n and m keys)."""
+    _, runtime, display = session
+    press(session, "n")
+    time.sleep(1)
+    _, _, rows = grim(runtime, display, OUT / f"{name}.png")
+    left, top, right, _ = probe_at(rows)
+    press(session, "m")
+    time.sleep(1)
+    return rows[top - 6][(left + right) // 2 + 120]
+
+
 def title_bar_over(rows):
     """The title bar over the probe's window: the theme's colour, with the
     three round buttons at its left, and none at its right. Gives where the
@@ -1672,10 +1685,10 @@ def test_dark_mode_reaches_gtk_labwc_and_the_shell(session, shell, app):
     close_control_centre(session, log_path, start)
     time.sleep(1)
     width, height, rows = grim(runtime, display, OUT / "dark.png")
-    bar = zones(log_path)["mfruit-shell-status-bar"]
     # The status bar is dark, and so is labwc's title bar over the app.
     assert luminance(rows[4][4]) < 60, rows[4][4]
-    assert luminance(rows[bar + 6][width // 5]) < 90, rows[bar + 6][width // 5]
+    title_bar = title_bar_of_probe(session, "dark-title-bar")
+    assert luminance(title_bar) < 60, title_bar
     labwc = (OUT / "labwc.log").read_text(errors="replace")
     assert not re.search(r"rc\.xml.*(error|invalid|unknown)", labwc, re.I), labwc[-3000:]
     # Back to light, the same way.
@@ -1690,7 +1703,8 @@ def test_dark_mode_reaches_gtk_labwc_and_the_shell(session, shell, app):
     time.sleep(1)
     width, height, rows = grim(runtime, display, OUT / "light-again.png")
     assert close_to(rows[4][4], TITLE_BAR, 8), rows[4][4]
-    assert close_to(rows[bar + 6][width // 5], TITLE_BAR, 8), rows[bar + 6][width // 5]
+    title_bar = title_bar_of_probe(session, "light-title-bar")
+    assert close_to(title_bar, TITLE_BAR, 8), title_bar
 
 
 def test_do_not_disturb_holds_banners_back(session, shell, app):
@@ -4427,13 +4441,13 @@ def window_pictures(log):
 @pytest.mark.parametrize("program,ready,size", [("store", "mfruit.store: catalogue:", (1100, 760)),
                                                 ("processing", "mfruit.processing: list:", (1000, 720))])
 def test_apps_that_open_at_their_size(session, status, program, ready, size):
-    """labwc makes an app fill the screen once its window is there. mFruit
-    Store and Processing ask for that themselves, before: their window does
-    not come up small first, with a page that is laid out twice. Restored, it
-    has the size in its Main.qml."""
+    """mFruit Store and Processing open as windows of their own size on a
+    monitor, laid out once. In full screen they fill it, and are that size
+    again after it. On a built-in screen they ask for full screen themselves
+    (tst_builtinscreen): a headless screen is not one to them."""
     entry, runtime, display = session
     log_path = OUT / f"{program}-opens.log"
-    with open(log_path, "w") as log:
+    with on_a_monitor(entry), open(log_path, "w") as log:
         process = as_user(entry, runtime, [f"mfruit-{program}"],
                           {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "1", "QT_QPA_PLATFORM": "wayland",
                            "QT_QUICK_BACKEND": "software", "QT_LOGGING_RULES": f"mfruit.{program}.debug=true",
@@ -4443,16 +4457,21 @@ def test_apps_that_open_at_their_size(session, status, program, ready, size):
             assert wait_for(lambda: ready in text() and ".attach(wl_buffer" in text(), 60), \
                 text()[-4000:]
             time.sleep(2)
-            width, _, _ = grim(runtime, display, OUT / f"{program}-opens.png")
+            width, height, _ = grim(runtime, display, OUT / f"{program}-opens.png")
             shown = window_pictures(text())
             assert len(shown) == 1, shown
-            assert shown[0][0] == width, shown
-            # labwc's key for the title bar's middle button.
+            # The test's screen is not as tall as the window would be.
+            assert shown[0][0] == size[0] and height - 100 < shown[0][1] <= min(size[1], height), shown
+            # labwc's key for the title bar's green button, twice.
             press_after_pointer(session, "-M", "logo", "-k", "a", "-m", "logo")
             assert wait_for(lambda: len(window_pictures(text())) > 1, 10), text()[-4000:]
             time.sleep(1)
-            grim(runtime, display, OUT / f"{program}-restored.png")
-            assert window_pictures(text()) == [*shown, size]
+            grim(runtime, display, OUT / f"{program}-full.png")
+            assert window_pictures(text())[1][0] == width, window_pictures(text())
+            press_after_pointer(session, "-M", "logo", "-k", "a", "-m", "logo")
+            assert wait_for(lambda: len(window_pictures(text())) > 2, 10), text()[-4000:]
+            time.sleep(1)
+            assert window_pictures(text())[2:] == shown, window_pictures(text())
             assert process.poll() is None, text()[-4000:]
         finally:
             stop(process)

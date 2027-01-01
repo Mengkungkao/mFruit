@@ -46,6 +46,7 @@ set(store_sources
     src/pictures.h src/pictures.cpp
     src/store.h src/store.cpp
     src/wheel.h src/wheel.cpp
+    "${common_dir}/builtinscreen.h"
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
     "${common_dir}/accesschoices.h" "${common_dir}/accesschoices.cpp"
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"

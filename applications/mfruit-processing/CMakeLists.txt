@@ -46,6 +46,7 @@ set(processing_sources
     src/units.h src/units.cpp
     src/waylandwindows.h src/waylandwindows.cpp
     src/wording.h src/wording.cpp
+    "${common_dir}/builtinscreen.h"
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
     "${common_dir}/accesschoices.h" "${common_dir}/accesschoices.cpp"
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
@@ -131,6 +132,10 @@ if(BUILD_TESTING)
     qt_add_executable(tst_tally tests/tst_tally.cpp)
     target_link_libraries(tst_tally PRIVATE processingtests Qt6::Test)
     add_test(NAME tally COMMAND tst_tally)
+    # Which screens are built in.
+    qt_add_executable(tst_builtinscreen tests/tst_builtinscreen.cpp)
+    target_link_libraries(tst_builtinscreen PRIVATE processingtests Qt6::Gui Qt6::Test)
+    add_test(NAME builtinscreen COMMAND tst_builtinscreen)
     # The list and its order.
     qt_add_executable(tst_activitylist tests/tst_activitylist.cpp)
     target_link_libraries(tst_activitylist PRIVATE processingtests Qt6::Test)

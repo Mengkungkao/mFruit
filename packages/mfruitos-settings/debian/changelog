@@ -1,3 +1,10 @@
+mfruitos-settings (0.32) trixie; urgency=medium
+
+  * Built with what mFruit Store 0.9.1 and the windows as on a Mac changed in
+    the code that they share.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 04:31:29 +1100
+
 mfruitos-settings (0.31) trixie; urgency=medium
 
   * Lock Screen: a passcode for the login screen and the lock screen, turned

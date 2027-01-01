@@ -1,3 +1,9 @@
+mfruitos-processing (0.8) trixie; urgency=medium
+
+  * Has both the window of 0.6 and the on-screen keyboard of 0.7.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 04:31:17 +1100
+
 mfruitos-processing (0.7) trixie; urgency=medium
 
   * The on-screen keyboard comes up for a text field only, not for the window,

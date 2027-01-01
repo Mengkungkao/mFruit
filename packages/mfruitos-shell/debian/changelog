@@ -1,3 +1,9 @@
+mfruitos-shell (0.40) trixie; urgency=medium
+
+  * Built together with the passcode of the login screen and the lock screen.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 04:31:17 +1100
+
 mfruitos-shell (0.39) trixie; urgency=medium
 
   * A window in full screen has its close, minimise and full-screen buttons

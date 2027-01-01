@@ -113,6 +113,7 @@ def test_package():
             "raspi-utils-core", "mfruitos-hardware", "mfruitos-core", "mfruitos-theme", "qt6-wayland"} <= names
     # GPIO Zero 1.6, which Debian has, keeps its pins in another way.
     assert "python3-gpiozero (>= 2.0)" in DEPENDS
-    # The desktop brings it.
-    desktop = (REPO / "packages" / "mfruitos-desktop" / "debian" / "control").read_text()
-    assert re.search(r"^\s+mfruitos-gpio \(>= 0\.1\),$", desktop, re.M)
+    # Nothing brings it: who wants it installs it (docs/decisions.md, 2027-01-01).
+    for control in (REPO / "packages").glob("*/debian/control"):
+        if control.parts[-3] != "mfruitos-gpio":
+            assert "mfruitos-gpio" not in control.read_text(), control

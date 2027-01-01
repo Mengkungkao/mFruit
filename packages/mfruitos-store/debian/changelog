@@ -1,3 +1,12 @@
+mfruitos-store (0.12) trixie; urgency=medium
+
+  * Has both the window of 0.10 and the on-screen keyboard of 0.11.
+  * Just after the password, or when none is needed, an installation cannot
+    be cancelled for a moment. The button did not know, and a Cancel was
+    lost (0.9.1).
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 04:31:17 +1100
+
 mfruitos-store (0.11) trixie; urgency=medium
 
   * Opens without the keyboard in the search field, and leaving an app's page

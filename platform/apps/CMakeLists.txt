@@ -20,6 +20,7 @@ function(add_program name)
     add_executable(${name} src/apps.c src/apps.h src/author.c src/author.h src/catalogue.c src/catalogue.h src/files.c src/files.h src/main.c src/manifest.c src/manifest.h)
     target_link_libraries(${name} PRIVATE PkgConfig::GIO PkgConfig::JSON PkgConfig::ARCHIVE PkgConfig::CURL)
     target_compile_definitions(${name} PRIVATE G_LOG_DOMAIN="mfruit-app" APPS_VERSION="${PROJECT_VERSION}"
+        CATALOGUE_PAGES="https://github.com/Mengkungkao/mFruit"
         CATALOGUE_URL="https://mengkungkao.github.io/mFruit/catalogue/catalogue.json.asc"
         APP_SDK="${CMAKE_INSTALL_FULL_DATADIR}/mfruitos/sdk"
         MFRUIT_APP="${CMAKE_INSTALL_FULL_BINDIR}/mfruit-app"

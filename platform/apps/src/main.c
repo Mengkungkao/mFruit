@@ -29,6 +29,7 @@ static const char usage[] =
     "  new ID NAME                    make a folder with a small app that works\n"
     "  try FOLDER [ARGUMENT...]       start the app in a folder, without installing it\n"
     "  build FOLDER                   make the app's file, if it would install\n"
+    "  publish FILE ADDRESS           ask for a place in mFruit OS's catalogue, for an app on the web\n"
     "\n"
     "Apps are not kept apart from your files: an app can read and change what you can.\n";
 
@@ -330,6 +331,18 @@ main (int argc, char **argv)
           return 1;
         }
       g_print ("Made the folder %s. To start the app in it: mfruit-app try %s\n", folder, folder);
+      return 0;
+    }
+
+  if (g_str_equal (command, "publish") && argc == 4)
+    {
+      g_autofree char *next = author_publish (apps, argv[2], argv[3], &error);
+      if (next == NULL)
+        {
+          g_printerr ("mfruit-app: %s\n", error->message);
+          return 1;
+        }
+      g_print ("%s", next);
       return 0;
     }
 

@@ -3,15 +3,19 @@ a folder to a file that installs. The computer, and the program that is built
 for it, are those of tests/test_apps.py.
 """
 
+import hashlib
 import json
 import os
 import subprocess
 import sys
 import tarfile
+import urllib.parse
 
 import pytest
 
 from test_apps import ID, MANIFEST, NOTES, REPO, SCHEMA, Computer, build  # noqa: F401
+from test_archive import DEARMOR, run
+from test_catalogue import LATER, MADE, catalogue, key, needs_gpg, sign, web  # noqa: F401
 
 SDK = REPO / "platform" / "sdk"
 
@@ -207,6 +211,100 @@ def test_an_app_for_another_computer_can_be_tried(computer, desk):
     write_app(desk / "app", supported_boards=["raspberry-pi-5"])
     result = computer.run("try", "app", XDG_CACHE_HOME=str(desk / "cache"))
     assert "not for this computer" in result.stderr and result.stdout == "notes 1.0 \n"
+
+
+# publish -----------------------------------------------------------------------
+
+@pytest.fixture
+def built(computer, desk, web):  # noqa: F811
+    """An app that is built and on the web: its file, with its address. There is
+    no catalogue yet."""
+    computer.env |= {"MFRUIT_APP_CATALOGUE": f"{web.url}/catalogue.json.asc", "XDG_CACHE_HOME": str(desk.parent / "cache")}
+    def make(**changes):
+        folder = desk / f"app-{len(os.listdir(desk))}"
+        write_app(folder, **changes)
+        computer.do("build", folder.name)
+        name = f"notes-{changes.get('version', '1.0')}.mfruitapp"
+        (web.path / name).write_bytes((desk / name).read_bytes())
+        return name, f"{web.url}/{name}"
+    yield make
+    cache = desk.parent / "cache/mfruit-app"
+    assert not cache.exists() or os.listdir(cache) == [], "something that was fetched is left"
+
+
+def in_catalogue(computer, web, key, apps, made=MADE):  # noqa: F811
+    sign(key, {"format": 1, "made": made, "apps": apps}, web.path / "catalogue.json.asc")
+    keyring = computer.root / "usr/share/keyrings/mfruitos-archive-keyring.pgp"
+    keyring.parent.mkdir(parents=True, exist_ok=True)
+    keyring.write_bytes(run("sh", DEARMOR, *key.keys.glob("*.asc"), text=False).stdout)
+
+
+def link_in(text):
+    return urllib.parse.urlsplit(next(line.strip() for line in text.splitlines() if "https://github.com" in line))
+
+
+def test_publish_gives_a_link_with_the_catalogue_s_file(computer, built, tmp_path):
+    name, url = built()
+    link = link_in(computer.do("publish", name, url))
+    assert link.path == "/Mengkungkao/mFruit/new/main/catalogue"
+    given = urllib.parse.parse_qs(link.query, strict_parsing=True)
+    assert given["filename"] == [f"{ID}.json"]
+    (tmp_path / "entry.json").write_text(given["value"][0])
+    assert catalogue.read_entry(tmp_path / "entry.json") == {
+        "url": url, "sha256": hashlib.sha256((tmp_path / "desk" / name).read_bytes()).hexdigest()}
+
+
+def test_an_address_with_signs_that_mean_something_in_a_link(computer, built, web, tmp_path):  # noqa: F811
+    name, _ = built()
+    (web.path / "a&b+c=d").write_bytes((tmp_path / "desk" / name).read_bytes())
+    url = f"{web.url}/a&b+c=d?x=%20#y"
+    given = urllib.parse.parse_qs(link_in(computer.do("publish", name, url)).query, strict_parsing=True)
+    assert json.loads(given["value"][0])["url"] == url
+
+
+def test_another_file_at_the_address(computer, built, web):  # noqa: F811
+    name, url = built()
+    (web.path / name).write_text("<html>a page about it</html>")
+    said = computer.fail("publish", name, url)
+    assert "not the same as" in said and "the file itself" in said
+
+
+def test_nothing_at_the_address(computer, built):
+    name, url = built()
+    assert "404" in computer.fail("publish", name, url + "x")
+
+
+@pytest.mark.parametrize("url", ["clock.mfruitapp", "ftp://example.org/a", "file:///etc/passwd",
+                                 "https://me:secret@example.org/a", "https://example.org/a b", "https:///a"])
+def test_what_is_no_address_for_the_catalogue(computer, built, url):
+    name, _ = built()
+    assert "https://" in computer.fail("publish", name, url)
+
+
+def test_only_https_outside_the_tests(computer, built, build):  # noqa: F811
+    name, url = built()
+    result = subprocess.run([build / "mfruit-app", "publish", name, url], capture_output=True, text=True)
+    assert result.returncode == 1 and "https://" in result.stderr
+
+
+def test_what_is_no_app_is_not_published(computer, desk, web):  # noqa: F811
+    (desk / "a.mfruitapp").write_text("x")
+    assert "cannot read a.mfruitapp" in computer.fail("publish", "a.mfruitapp", f"{web.url}/a.mfruitapp")
+
+
+@needs_gpg
+def test_a_new_version_of_an_app_in_the_catalogue(computer, built, web, key):  # noqa: F811
+    name, url = built()
+    entry = {"manifest": MANIFEST, "url": url, "size": (web.path / name).stat().st_size,
+             "sha256": hashlib.sha256((web.path / name).read_bytes()).hexdigest()}
+    in_catalogue(computer, web, key, [entry])
+    assert "is in the catalogue already" in computer.fail("publish", name, url)
+    newer, newer_url = built(version="1.1")
+    said = computer.do("publish", newer, newer_url)
+    assert link_in(said).path == f"/Mengkungkao/mFruit/edit/main/catalogue/{ID}.json"
+    assert json.loads(said[said.index("{"):said.index("}") + 1])["url"] == newer_url
+    in_catalogue(computer, web, key, [{**entry, "manifest": {**MANIFEST, "version": "2.0"}}], LATER)
+    assert "2.0" in computer.fail("publish", newer, newer_url)
 
 
 # The template ------------------------------------------------------------------

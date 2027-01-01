@@ -15,3 +15,7 @@ void author_try (Apps *apps, const char *folder, char **arguments, GError **erro
  * person is in, if it would install. Returns the file's name, and the manifest
  * of what is in it. */
 char *author_build (Apps *apps, const char *folder, AppManifest **manifest, GError **error);
+
+/* Compares an app's file with what is at an address. Returns what to do next to
+ * have it in mFruit OS's catalogue, with a link. */
+char *author_publish (Apps *apps, const char *package, const char *url, GError **error);

@@ -1,5 +1,6 @@
 #include "author.h"
 
+#include "catalogue.h"
 #include "files.h"
 
 #include <errno.h>
@@ -146,4 +147,77 @@ author_try (Apps *apps, const char *given, char **arguments, GError **error)
   if (g_mkdir_with_parents (data, 0700) == 0)
     apps_start (manifest, folder, data, arguments);
   g_set_error (error, APP_ERROR, 0, "cannot start it");
+}
+
+/* The app's file in catalogue/. */
+static char *
+catalogue_entry (const char *url, const char *sha256)
+{
+  g_autoptr (JsonBuilder) json = json_builder_new ();
+  json_builder_begin_object (json);
+  json_builder_set_member_name (json, "url");
+  json_builder_add_string_value (json, url);
+  json_builder_set_member_name (json, "sha256");
+  json_builder_add_string_value (json, sha256);
+  json_builder_end_object (json);
+  g_autoptr (JsonNode) root = json_builder_get_root (json);
+  return json_to_string (root, TRUE);
+}
+
+static char *
+checksum_of (const char *path, GError **error)
+{
+  g_autoptr (GMappedFile) file = g_mapped_file_new (path, FALSE, error);
+  if (file == NULL)
+    return NULL;
+  g_autoptr (GBytes) bytes = g_mapped_file_get_bytes (file);
+  return g_compute_checksum_for_bytes (G_CHECKSUM_SHA256, bytes);
+}
+
+char *
+author_publish (Apps *apps, const char *package, const char *url, GError **error)
+{
+  if (!catalogue_url_is_valid (url))
+    {
+      g_set_error (error, APP_ERROR, 0, "%s is not an address that starts with https://, without a name or a space in it",
+                   url);
+      return NULL;
+    }
+  g_autoptr (AppManifest) manifest = read_package (package, error);
+  g_autofree char *sha256 = manifest != NULL ? checksum_of (package, error) : NULL;
+  if (sha256 == NULL)
+    return NULL;
+
+  /* What no device would take in the place of the one that is there. */
+  catalogue_refresh (apps, NULL);
+  g_autoptr (GPtrArray) catalogue = catalogue_load (apps, NULL);
+  const CatalogueApp *there = catalogue != NULL ? catalogue_find (catalogue, manifest->id) : NULL;
+  const int newer = there != NULL ? app_version_compare (manifest->version, there->manifest->version) : 1;
+  if (newer <= 0)
+    {
+      g_set_error (error, APP_ERROR, 0, "version %s of %s is in the catalogue already%s", there->manifest->version,
+                   manifest->name, newer == 0 && g_str_equal (sha256, there->sha256) ? ""
+                   : ": give this one a higher version in manifest.json, and build it again");
+      return NULL;
+    }
+
+  g_autofree char *on_the_web = catalogue_look_at (url, error);
+  if (on_the_web == NULL)
+    return NULL;
+  if (!g_str_equal (on_the_web, sha256))
+    {
+      g_set_error (error, APP_ERROR, 0, "what is at %s is not the same as %s. The address has to be that of the file itself, "
+                   "not of a page about it, and the file the one that you built last", url, package);
+      return NULL;
+    }
+
+  g_autofree char *entry = catalogue_entry (url, sha256);
+  if (there != NULL)
+    return g_strdup_printf ("Open this page, put the text below in the place of what is there, and send it as a\n"
+                            "pull request. GitHub may make a copy (a fork) of the repository for you first.\n\n"
+                            "  " CATALOGUE_PAGES "/edit/main/catalogue/%s.json\n\n%s\n", manifest->id, entry);
+  g_autofree char *value = g_uri_escape_string (entry, NULL, FALSE);
+  return g_strdup_printf ("Open this page: the file is filled in. Send it as a pull request. GitHub may make a\n"
+                          "copy (a fork) of the repository for you first.\n\n"
+                          "  " CATALOGUE_PAGES "/new/main/catalogue?filename=%s.json&value=%s\n", manifest->id, value);
 }

@@ -18,6 +18,7 @@ Depends: bluez,
          libspa-0.2-bluetooth,
          mfruitos-core (>= 0.1),
          mfruitos-desktop-theme (>= 0.5),
+         mfruitos-mdeveloper (>= 0.4.0),
          mfruitos-gpio (>= 0.1),
          mfruitos-greeter (>= 0.6),
          mfruitos-hardware (>= 0.1),
@@ -47,7 +48,8 @@ Description: mFruit OS desktop and its everyday apps
  and settings services the status bar and Control Centre read, Settings with
  the mFruit OS core and system services behind it, the lock screen,
  Processing, which shows what is running, Raspberry Pi's on-screen keyboard
- (squeekboard), GPIO & Sensors for the 40-pin header, and the apps people
+ (squeekboard), GPIO & Sensors for the 40-pin header, mDeveloper for
+ programming microcontrollers, and the apps people
  expect on a Raspberry Pi desktop: the Chromium web browser and the PCManFM
  file manager.
  .

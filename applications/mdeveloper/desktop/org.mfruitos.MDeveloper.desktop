@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=mDeveloper
+GenericName=Embedded Development Environment
+Comment=Write, build and upload firmware, use the serial monitor and chat with AI Engineer
+Exec=mdeveloper
+Icon=org.mfruitos.MDeveloper
+Terminal=false
+StartupNotify=false
+StartupWMClass=chrome-__usr_share_mfruit-mdeveloper_app_web_static_open.html-Default
+Categories=Development;IDE;Electronics;
+Keywords=Arduino;ESP32;Pico;STM32;PlatformIO;serial;USB;microcontroller;sketch;firmware;Claude;AI Engineer;

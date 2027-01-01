@@ -1767,6 +1767,34 @@ def test_keyboard_opens_by_itself_only_with_none_connected(session, status, shel
         log.close()
 
 
+def test_panels_do_not_open_the_keyboard(session, status, shell, app):
+    """With no keyboard connected, Control Centre, Notification Centre and a
+    menu of the status bar take the keyboard, for Escape, and squeekboard
+    stays away: none has a text field. Search has one, and brings it up."""
+    _, log_path = shell
+    size = lambda: len(log_path.read_text(errors="replace"))  # noqa: E731
+    if keyboard_visible(session) != "b false":
+        pytest.skip("squeekboard does not run, or shows: " + keyboard_visible(session))
+    items, height = bar_items(log_path)
+    start = size()
+    status.unplug_keyboard()
+    try:
+        wait_in_log(log_path, start, "keyboard: opens by itself")
+        for button in ("controlCentreButton", "clockButton", "wifiButton"):
+            assert button in items, items
+            click_at(session, middle(items, button), height // 2)
+            time.sleep(2)
+            assert keyboard_visible(session) == "b false", button
+            press(session, "-k", "Escape")
+            time.sleep(1)
+        assert "keyboard: shown" not in since(log_path, start)
+        click_at(session, middle(items, "searchButton"), height // 2)
+        wait_in_log(log_path, start, "keyboard: shown", 10)
+    finally:
+        press(session, "-k", "Escape")
+        status.plug_in_keyboard()
+
+
 def wlr_randr(session, *args):
     entry, runtime, display = session
     done = as_person(entry, runtime, display, "wlr-randr", *args)

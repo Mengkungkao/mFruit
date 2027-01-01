@@ -5,7 +5,7 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.34 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.37 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -42,6 +42,8 @@ set(common_dir "${CMAKE_CURRENT_SOURCE_DIR}/../common")
 # outputprotocol: wlr-output-management, for how several screens work
 # together.
 include("${common_dir}/outputprotocol.cmake")
+# typingrule.h: the on-screen keyboard only for a text field.
+include("${common_dir}/typingrule.cmake")
 
 # The C++ the module and its tests share.
 set(shell_sources
@@ -129,6 +131,7 @@ target_compile_definitions(mfruitshell PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_C
 target_link_libraries(mfruitshell PRIVATE
     Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus Qt6::WaylandClient PkgConfig::PULSE PkgConfig::GIO
     PkgConfig::UDEV PkgConfig::POLKIT PkgConfig::ALSA outputprotocol)
+typing_rule(mfruitshell)
 
 set(module_dir "${MFRUITOS_QML_DIR}/MFruit/Shell")
 install(TARGETS mfruitshell LIBRARY DESTINATION "${module_dir}")
@@ -190,6 +193,9 @@ if(BUILD_TESTING)
     target_include_directories(tst_volume PRIVATE src "${common_dir}" "${common_dir}/tests")
     target_link_libraries(tst_volume PRIVATE Qt6::Core Qt6::Qml Qt6::Test PkgConfig::PULSE)
     add_test(NAME volume COMMAND tst_volume)
+    # When text is typed, against a Wayland compositor of the test's own.
+    pkg_check_modules(WAYLAND_SERVER REQUIRED IMPORTED_TARGET wayland-server)
+    typing_rule_test()
 endif()
 
 if(MFRUITOS_QML_IMPORT_PATH)

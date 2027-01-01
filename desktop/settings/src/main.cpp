@@ -14,6 +14,7 @@
 #include "logging.h"
 #include "onewindow.h"
 #include "settingswindow.h"
+#include "typingrule.h"
 
 #include <QCommandLineParser>
 #include <QGuiApplication>
@@ -38,6 +39,7 @@ int main(int argc, char *argv[])
             qputenv("QT_QPA_PLATFORM", "offscreen");
     }
     QGuiApplication app(argc, argv);
+    TypingRule::install();
     QGuiApplication::setApplicationName(u"mfruit-settings"_s);
     QGuiApplication::setApplicationDisplayName(u"Settings"_s);
     QGuiApplication::setApplicationVersion(QStringLiteral(MFRUITOS_SETTINGS_VERSION));

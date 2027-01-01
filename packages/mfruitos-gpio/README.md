@@ -26,7 +26,8 @@ It depends on:
   `mfruitos-core`, which opens Thonny (recommended);
 - `mfruitos-theme` 0.12, and the Qt Quick modules and Wayland platform it uses.
 
-It runs nothing as root, and has no service. `mfruitos-desktop` brings it.
+It runs nothing as root, and has no service. Nothing brings it: a
+HAT uses pins of its own, and driving one of those can damage it.
 
 The build is CMake's (`debian/rules`), and it runs the tests: `qmllint` on
 every QML file with no warning allowed, the window driven with the keyboard and

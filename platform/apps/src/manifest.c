@@ -202,8 +202,10 @@ check_file (const char *folder, const char *name, int access_mode, GError **erro
   g_autofree char *path = g_build_filename (folder, name, NULL);
   if (g_file_test (path, G_FILE_TEST_IS_REGULAR) && access (path, access_mode) == 0)
     return TRUE;
-  g_set_error (error, APP_ERROR, 0, "manifest.json names %s, which is not a file in the app%s", name,
-               access_mode & X_OK ? " that may be run" : "");
+  if (g_file_test (path, G_FILE_TEST_IS_REGULAR) && access (path, R_OK) == 0)
+    g_set_error (error, APP_ERROR, 0, "%s may not be run. Its author can change that: chmod +x %s", name, name);
+  else
+    g_set_error (error, APP_ERROR, 0, "manifest.json names %s, which is not a file in the app", name);
   return FALSE;
 }
 

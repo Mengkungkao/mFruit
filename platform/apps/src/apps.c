@@ -645,6 +645,17 @@ become (const char *path, char **arguments)
   g_printerr ("mfruit-app: cannot start %s: %s\n", path, g_strerror (errno));
 }
 
+/* Tells the app where things are; returns its program. */
+static char *
+set_up (const AppManifest *manifest, const char *folder, const char *data)
+{
+  g_setenv ("MFRUIT_APP_ID", manifest->id, TRUE);
+  g_setenv ("MFRUIT_APP_VERSION", manifest->version, TRUE);
+  g_setenv ("MFRUIT_APP_DIR", folder, TRUE);
+  g_setenv ("MFRUIT_APP_DATA", data, TRUE);
+  return g_build_filename (folder, manifest->entrypoint, NULL);
+}
+
 /* The program of the version in use, with the environment it gets. */
 static char *
 prepare (Apps *apps, const AppState *state, GError **error)
@@ -656,11 +667,14 @@ prepare (Apps *apps, const AppState *state, GError **error)
   g_autofree char *data = apps_get_data (apps, state->id);
   if (!make_folder (data, error))
     return NULL;
-  g_setenv ("MFRUIT_APP_ID", state->id, TRUE);
-  g_setenv ("MFRUIT_APP_VERSION", manifest->version, TRUE);
-  g_setenv ("MFRUIT_APP_DIR", folder, TRUE);
-  g_setenv ("MFRUIT_APP_DATA", data, TRUE);
-  return g_build_filename (folder, manifest->entrypoint, NULL);
+  return set_up (manifest, folder, data);
+}
+
+void
+apps_start (const AppManifest *manifest, const char *folder, const char *data, char **arguments)
+{
+  g_autofree char *program = set_up (manifest, folder, data);
+  become (program, arguments);
 }
 
 /* Whether it ended by itself with an error, and not because it was asked to. */

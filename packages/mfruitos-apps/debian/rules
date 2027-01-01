@@ -1,6 +1,7 @@
 #!/usr/bin/make -f
 
-# apps/ is platform/apps, api/ platform/api with the manifest's schema. The
+# apps/ is platform/apps, api/ platform/api with the manifest's schema, sdk/
+# platform/sdk with the template for who makes apps. The
 # program for the tests is not built: tests/test_apps.py builds it.
 %:
 	dh $@ --buildsystem=cmake --sourcedirectory=apps

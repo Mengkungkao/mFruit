@@ -4484,7 +4484,8 @@ def window_pictures(log):
                                                 ("processing", "mfruit.processing: list:", (1000, 720))])
 def test_apps_that_open_at_their_size(session, status, program, ready, size):
     """mFruit Store and Processing open as windows of their own size on a
-    monitor, laid out once. In full screen they fill it, and are that size
+    monitor. This one is not as tall as they are: labwc makes them fit, with
+    their title bar, once. In full screen they fill it, and are that size
     again after it. On a built-in screen they ask for full screen themselves
     (tst_builtinscreen): a headless screen is not one to them."""
     entry, runtime, display = session
@@ -4501,19 +4502,18 @@ def test_apps_that_open_at_their_size(session, status, program, ready, size):
             time.sleep(2)
             width, height, _ = grim(runtime, display, OUT / f"{program}-opens.png")
             shown = window_pictures(text())
-            assert len(shown) == 1, shown
-            # The test's screen is not as tall as the window would be.
-            assert shown[0][0] == size[0] and height - 100 < shown[0][1] <= min(size[1], height), shown
+            assert len(shown) <= 2 and {wide for wide, _ in shown} == {size[0]}, shown
+            # The status bar and a title bar are over it.
+            assert height - 100 < shown[-1][1] < height - 50, shown
             # labwc's key for the title bar's green button, twice.
             press_after_pointer(session, "-M", "logo", "-k", "a", "-m", "logo")
-            assert wait_for(lambda: len(window_pictures(text())) > 1, 10), text()[-4000:]
+            assert wait_for(lambda: window_pictures(text())[-1][0] == width, 10), window_pictures(text())
             time.sleep(1)
             grim(runtime, display, OUT / f"{program}-full.png")
-            assert window_pictures(text())[1][0] == width, window_pictures(text())
             press_after_pointer(session, "-M", "logo", "-k", "a", "-m", "logo")
-            assert wait_for(lambda: len(window_pictures(text())) > 2, 10), text()[-4000:]
+            assert wait_for(lambda: window_pictures(text())[-1][0] == size[0], 10), window_pictures(text())
             time.sleep(1)
-            assert window_pictures(text())[2:] == shown, window_pictures(text())
+            assert window_pictures(text())[-1] == shown[-1], window_pictures(text())
             assert process.poll() is None, text()[-4000:]
         finally:
             stop(process)

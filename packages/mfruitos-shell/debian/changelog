@@ -20,7 +20,7 @@ mfruitos-shell (0.33) trixie; urgency=medium
     and what it did not wait for.
   * With more than one screen, the main one comes in first after login.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 15:07:07 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 17:00:18 +1100
 
 mfruitos-shell (0.32) trixie; urgency=medium
 

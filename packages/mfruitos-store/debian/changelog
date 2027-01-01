@@ -1,15 +1,8 @@
 mfruitos-store (0.11) trixie; urgency=medium
 
-  * 0.10 and 0.9.1 together: opens as a window on a monitor, and knows when an
-    installation cannot be cancelled.
-
- -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 04:27:01 +1100
-
-mfruitos-store (0.10) trixie; urgency=medium
-
   * Opens as a window on a monitor, and in full screen on a built-in screen.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 18:55:56 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 04:27:01 +1100
 
 mfruitos-store (0.9.1) trixie; urgency=medium
 

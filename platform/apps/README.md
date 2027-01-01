@@ -18,6 +18,18 @@ archive, signed with the archive's key. `gpgv` checks it with the keys in
 `mfruitos-keyring`, and it must not be older than the one before. An app is
 fetched from its author's address and has to have the SHA-256 in the catalogue.
 
+`mfruit-app available --json` is for [mFruit Store](../../applications/mfruit-store/README.md):
+
+```json
+{"problem": "", "apps": [{"id": "org.mfruitos.Hello", "name": "Hello", "description": "...",
+  "category": "utilities", "version": "1.1", "installed": "1.0", "update": true, "size": 1154,
+  "icon": "/home/me/.cache/mfruit-app/icons/...", "permissions": [], "ports": [], "unfit": ""}]}
+```
+
+`problem` says why there is no catalogue, or no new one; `installed` is empty for an
+app that is not; `unfit` says why an app is not for this computer. With
+`--offline` it fetches nothing.
+
 **An app is not in a sandbox:** it runs as the person who opens it and can read
 and change what they can. `mfruit-app` says so before it installs one.
 

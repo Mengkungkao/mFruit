@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 # The version is the package's (debian/changelog); tests/test_apps.py checks
 # that they agree.
-project(mfruitos-apps VERSION 0.2 LANGUAGES C)
+project(mfruitos-apps VERSION 0.3 LANGUAGES C)
 
 include(GNUInstallDirs)
 find_package(PkgConfig REQUIRED)

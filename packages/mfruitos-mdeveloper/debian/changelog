@@ -1,3 +1,12 @@
+mfruitos-mdeveloper (0.4.1) trixie; urgency=medium
+
+  * A new ESP32 project for a board that is connected through the chip's own
+    USB port sends its serial output there, so that the Serial Monitor shows
+    it. Opening the Serial Monitor of a project that does not offers to turn
+    it on.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 17:27:43 +1100
+
 mfruitos-mdeveloper (0.4.0) trixie; urgency=medium
 
   * First mFruit desktop package of mDeveloper. Open the editor,

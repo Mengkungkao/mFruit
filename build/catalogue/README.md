@@ -20,10 +20,13 @@ It is one clearsigned file, as APT's `InRelease` is. Inside is JSON:
 ```json
 {"format": 1,
  "made": "2027-01-01T12:00:00Z",
- "apps": [{"manifest": {}, "url": "https://...", "sha256": "...", "size": 1154}]}
+ "apps": [{"manifest": {}, "url": "https://...", "sha256": "...", "size": 1154,
+           "icon": "..."}]}
 ```
 
 - `manifest` is the app's own ([schema](../../platform/api/manifest.schema.json)).
+- `icon` is the app's picture, a PNG or SVG in base64, so that it can be shown
+  before the app is fetched. One over 64 KB is left out.
 - `made` is the time of the commit it was made from. A device refuses a catalogue
   that is older than the one it has, and `publish.sh` refuses to publish one.
 - A program that reads it leaves out an app whose manifest it does not

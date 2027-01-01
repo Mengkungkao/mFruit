@@ -1,5 +1,6 @@
 # mDeveloper on mFruit
 
+Install **mDeveloper** from **mFruit Store**, in the category **By mFruit**.
 Open **mDeveloper** from the home screen or search for a board name.
 Use **GPIO & Sensors** and **Thonny** for Python on the Pi itself. Use
 **mDeveloper** for a microcontroller plugged into USB.
@@ -19,7 +20,11 @@ Use **GPIO & Sensors** and **Thonny** for Python on the Pi itself. Use
    **Upload** checks the build and the board. Check the target before
    confirming. Upload replaces the firmware on that board.
 5. Open **Serial Monitor**, choose the same port and the project's baud
-   rate (115200 for the starter), then **Connect**.
+   rate (115200 for the starter), then **Connect**. A new project for an
+   ESP32 that is connected through the chip's own USB port, such as many
+   ESP32-C3 boards, sends its serial output there. For an older project that
+   does not, mDeveloper offers to turn on **USB serial on boot**, which is in
+   **Project settings** too. Build and upload again after that.
 
 **AI Engineer** is optional. It uses Claude Code and your own login.
 **Build and serial options** in a new project let you choose a different
@@ -51,17 +56,18 @@ The local sign-in link expires after one use. Closing the window removes
 the profile and revokes the desktop session. `app/web/static/` contains
 the project chooser, board illustrations, editor and desktop styling.
 
-- The desktop installs [mfruitos-mdeveloper](../../packages/mfruitos-mdeveloper/README.md).
-  Build it with `make package PKG=mfruitos-mdeveloper`. It uses Debian's
-  CodeMirror. The app uses `$XDG_DATA_HOME/mdeveloper` or `~/.local/share/mdeveloper`.
-- On a desktop without that package, build the per-user archive with
+- mFruit Store has the per-user archive, an app in mFruit OS's own format. Build it with
   `python3 applications/mdeveloper/desktop/stage.py --archive build/out/mdeveloper`.
   It includes CodeMirror for offline editing. Install it with `mfruit-app install
-  build/out/mdeveloper/mdeveloper-0.4.0.mfruitapp` and open it with `mfruit-app run
+  build/out/mdeveloper/mdeveloper-0.4.1.mfruitapp` and open it with `mfruit-app run
   org.mfruitos.MDeveloper`. It uses the data directory mfruit-app provides.
-  Both installations have the same desktop ID. Use one at a time.
   The archive needs Python 3, Chromium, git, curl, CA certificates,
-  python3-pyudev and python3-venv on the desktop. It uses the first free port from 8785 to 8794.
+  python3-pyudev and python3-venv, which `mfruitos-desktop` brings. It uses the first free port from 8785 to 8794.
+- The package [mfruitos-mdeveloper](../../packages/mfruitos-mdeveloper/README.md) is the same app
+  for APT: `make package PKG=mfruitos-mdeveloper`. It uses Debian's
+  CodeMirror, and `$XDG_DATA_HOME/mdeveloper` or `~/.local/share/mdeveloper`. Both have
+  the same desktop ID, and `mfruit-app` does not install the app beside the package:
+  remove that first. Projects stay where they are.
 
 Run `python3 -m pytest tests/test_mdeveloper.py tests/test_apps.py`.
 For a device check on the Pi 4B, repeat the first project with an Uno

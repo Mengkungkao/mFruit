@@ -1,3 +1,10 @@
+mfruitos-desktop (0.17) trixie; urgency=medium
+
+  * mDeveloper is an app of mFruit Store now, in the category By mFruit, and
+    not part of the desktop: what it needs of the system still is.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 17:27:43 +1100
+
 mfruitos-desktop (0.16) trixie; urgency=medium
 
   * Include mDeveloper for embedded development alongside GPIO & Sensors.

@@ -14,6 +14,8 @@
 #                              go to build/out/pkgtest/. Then the QML tests of
 #                              test_theme.py, with the Qt that apt installed.
 #                              Needs the network for apt.
+#   make catalogue             fetch and check the apps in catalogue/, and make the
+#                              catalogue in build/out/catalogue/
 #   make check                 lint, test, packages and pkgtest, as CI runs them
 #   make archive ARGS=...      run build/archive/publish.sh, as CI does
 #   make os-image              build the mFruit OS SD card image with pi-gen
@@ -49,7 +51,7 @@ SCRIPTS = "*.sh" "packages/*/debian/*.preinst" "packages/*/debian/*.postinst" \
 	"desktop/session/mfruitos-session" \
 	"desktop/shell/mfruit-shell"
 
-.PHONY: image shell package pkg-given packages lint test pkgtest check archive os-image
+.PHONY: image shell package pkg-given packages lint test pkgtest check catalogue archive os-image
 
 image:
 	$(DOCKER) build --platform $(PLATFORM) \
@@ -93,6 +95,9 @@ pkgtest: image
 			chown -R $(UID):$(GID) /out; exit $$status'
 
 check: lint test packages pkgtest
+
+catalogue: image
+	$(RUN) $(IMAGE) build/catalogue/make.sh
 
 archive: image
 	$(RUN) -e MFRUITOS_ARCHIVE_SIGNING_KEY -e GITHUB_TOKEN $(IMAGE) build/archive/publish.sh $(ARGS)

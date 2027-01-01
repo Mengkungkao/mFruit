@@ -366,7 +366,7 @@ HARDWARE = SDK / "hello-hardware"
 MOCK = {"GPIOZERO_PIN_FACTORY": "mock", "GPIOZERO_MOCK_PIN_CLASS": "mockpwmpin"}
 PINS = """
 from gpiozero import Device
-led, button = Device.pin_factory.pin(17), Device.pin_factory.pin(27)
+led, button = Device.pin_factory.pin(16), Device.pin_factory.pin(26)
 def item(name): return window.findChild(QObject, name)
 def see(name, what="text"): app.processEvents(); return item(name).property(what)
 """
@@ -413,7 +413,7 @@ print(led.function, lamp.works("led"), lamp.works("button"))
 """) == ["input False False"]
 
 
-@pytest.mark.parametrize("pin, other, other_works", [(17, "button", True), (27, "led", True)])
+@pytest.mark.parametrize("pin, other, other_works", [(16, "button", True), (26, "led", True)])
 def test_a_pin_that_something_else_has(computer, pin, other, other_works):
     """It says which, and the rest works."""
     pytest.importorskip("gpiozero")
@@ -460,6 +460,18 @@ main.main()
             **computer.env, **MOCK, "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software",
             "QML_IMPORT_PATH": str(REPO / "desktop/themes"), "MFRUIT_APP_ID": "a.b.c", "MFRUIT_APP_DATA": str(data)})
         assert (result.stdout, result.stderr) == ("let go True\n", ""), result.returncode
+
+
+def test_the_sample_s_pins_are_free_beside_a_hat():
+    """On the Whisplay HAT GPIO17, the tutorials' LED, is a button to 3.3 volts:
+    an output there would be shorted by pressing it."""
+    used = {int(pin) for hat in (REPO / "hardware/profiles").glob("*/hat.conf")
+            for pin in re.findall(r"^(\d+)=", hat.read_text(), re.M)}
+    line = re.search(r"^LED_PIN, BUTTON_PIN = (\d+), (\d+)$", (HARDWARE / "main.py").read_text(), re.M)
+    pins = {int(pin) for pin in line.groups()}
+    assert 17 in used and not pins & used
+    for text in ((HARDWARE / "Main.qml").read_text(), (GUIDE / "hello-hardware.md").read_text()):
+        assert {int(pin) for pin in re.findall(r"GPIO(\d+)", text)} == pins
 
 
 def test_the_sample_builds_and_says_that_it_uses_the_pins(computer, desk):

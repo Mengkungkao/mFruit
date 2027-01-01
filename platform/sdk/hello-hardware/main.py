@@ -12,7 +12,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 
 HERE = Path(__file__).resolve().parent
-LED_PIN, BUTTON_PIN = 17, 27
+LED_PIN, BUTTON_PIN = 16, 26
 
 
 class Hardware(QObject):

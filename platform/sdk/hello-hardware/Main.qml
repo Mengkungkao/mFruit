@@ -36,7 +36,7 @@ Window {
 
             Label {
                 textStyle: Theme.type.headline
-                text: "LED on GPIO17"
+                text: "LED on GPIO16"
             }
 
             SegmentedControl {
@@ -61,7 +61,7 @@ Window {
 
             ListRow {
                 objectName: "button"
-                text: "Button on GPIO27"
+                text: "Button on GPIO26"
                 value: !window.hardware.works("button") ? "Not there"
                                                         : window.hardware.pressed ? "Pressed" : "Not pressed"
             }

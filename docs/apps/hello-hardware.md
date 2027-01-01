@@ -11,13 +11,17 @@ Shut the Pi down and unplug it first.
 
 | Part | From | To |
 |---|---|---|
-| LED, long leg | GPIO17 (pin 11), through a resistor of 330 Ω | |
-| LED, short leg | | ground (pin 9) |
-| Button, one side | GPIO27 (pin 13) | |
-| Button, other side | | ground (pin 14) |
+| LED, long leg | GPIO16 (pin 36), through a resistor of 330 Ω | |
+| LED, short leg | | ground (pin 34) |
+| Button, one side | GPIO26 (pin 37) | |
+| Button, other side | | ground (pin 39) |
 
 **Do not leave the resistor out:** without it the LED draws more than a pin can give,
 which can break the Pi. Connect nothing of 5 volts to a GPIO pin.
+
+A HAT uses pins of its own. These two are free beside the Whisplay HAT Plus. Before you
+choose others, look up what your HAT uses: a pin that is an output in your app and
+connected to something else on the HAT can be damaged.
 
 ## Start it
 
@@ -29,8 +33,8 @@ cannot be used, another program has it: close that one and start this again.
 
 ## How it works
 
-- **`gpiozero.PWMLED(17)`** is the LED. Its `value` from 0 to 1 is its brightness;
-  `blink()` goes on by itself. **`gpiozero.Button(27)`** is the button.
+- **`gpiozero.PWMLED(16)`** is the LED. Its `value` from 0 to 1 is its brightness;
+  `blink()` goes on by itself. **`gpiozero.Button(26)`** is the button.
 - **A button calls from another thread.** A window may only be changed from the main
   one, so the sample sends a Qt signal, `_heard`, and changes the window in what that
   calls.

@@ -184,6 +184,19 @@ def test_data_that_stayed_can_be_deleted_later(computer):
     assert "is not installed" in computer.fail("uninstall", "--delete-data", ID)
 
 
+def test_mdeveloper_archive(computer, tmp_path):
+    source = REPO / "applications/mdeveloper"
+    subprocess.run(["python3", source / "desktop/stage.py", "--archive", tmp_path], check=True)
+    package, = tmp_path.glob("*.mfruitapp")
+    assert "mDeveloper" in computer.do("install", "--yes", package)
+    name = "org.mfruitos.MDeveloper"
+    entry = computer.data / "applications" / f"{name}.desktop"
+    assert "Categories=Development;" in entry.read_text()
+    assert computer.do("run", name, "--version").strip() == "mDeveloper " + package.stem.removeprefix("mdeveloper-")
+    computer.do("uninstall", name)
+    assert not entry.exists()
+
+
 def test_the_sample_app(computer, tmp_path):
     subprocess.run([str(APPS / "example" / "pack.sh"), str(tmp_path / "out")], check=True)
     assert sorted(path.name for path in (tmp_path / "out").iterdir()) == [f"hello-1.{n}.mfruitapp" for n in range(3)]

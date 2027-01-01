@@ -1,6 +1,6 @@
 # Tools for app authors: design
 
-The App Store prompt's task 5. Waiting for the owner's approval.
+The App Store prompt's task 5. Approved by the owner on 2027-01-01.
 
 **Done when:** someone following only the docs ships an app to the catalogue.
 

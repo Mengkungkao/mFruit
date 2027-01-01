@@ -146,14 +146,14 @@ with open("/var/lib/dpkg/lock-frontend", "a") as lock:
     fcntl.lockf(lock, fcntl.LOCK_EX)
     time.sleep(60)
 EOF
-if installed vlc || app_log | grep -qE 'package: vlc SoftwarePackage::(Preparing|Downloading|Installing)'; then
+if installed vlc || app_log | grep -qE 'package: vlc Software::(Preparing|Downloading|Installing)'; then
 	say "FAIL: Install was tapped already, before there was anything to wait for. Remove VLC, and run this again"
 	exit 1
 fi
 say "Something else takes apt's lock for a minute: type the Pi's password if it asks."
 run 'sudo setsid --fork python3 ./mfruit-hold-lock.py </dev/null >/dev/null 2>&1; sleep 1; rm mfruit-hold-lock.py'
 wait_for_owner "Tap Install now, at once."
-wait_for_log 'package: vlc SoftwarePackage::Waiting' 30 "it waits for the lock" || exit 1
+wait_for_log 'package: vlc Software::Waiting' 30 "it waits for the lock" || exit 1
 ask "Did the page say \"Waiting for another update to finish\"?" "it says that it waits"
 ask "Did it install without asking for a password?" "no password was wanted"
 wait_for_log 'package: vlc .*Installed version' 900 "it went on by itself and installed VLC" || exit 1

@@ -86,3 +86,6 @@ sh /t/pi-dev.sh /t
 
 echo "== mfruitos-venv, mfruit-venv"
 sh /t/venv.sh /t
+
+echo "== mfruitos-whisplay-drivers, the driver of the Whisplay HAT Plus"
+sh /t/whisplay.sh

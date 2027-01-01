@@ -1,0 +1,13 @@
+PACKAGE_NAME="whisplay-plus"
+PACKAGE_VERSION="#MODULE_VERSION#"
+AUTOINSTALL="yes"
+
+BUILT_MODULE_NAME[0]="st7701p_pisugar"
+BUILT_MODULE_LOCATION[0]="display/driver"
+DEST_MODULE_LOCATION[0]="/updates/dkms"
+
+BUILT_MODULE_NAME[1]="snd-soc-whisplay-soundcard"
+BUILT_MODULE_LOCATION[1]="sound"
+DEST_MODULE_LOCATION[1]="/updates/dkms"
+
+MAKE[0]="make -C display/driver KDIR=$kernel_source_dir && make -C sound KDIR=$kernel_source_dir"

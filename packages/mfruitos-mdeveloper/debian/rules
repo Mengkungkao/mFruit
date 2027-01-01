@@ -1,0 +1,24 @@
+#!/usr/bin/make -f
+
+include /usr/share/dpkg/pkg-info.mk
+
+runtime = debian/mfruitos-mdeveloper/usr/share/mfruit-mdeveloper
+vendor = $(runtime)/app/web/static/vendor
+
+%:
+	dh $@
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	desktop-file-validate desktop/org.mfruitos.MDeveloper.desktop
+	cd app/web/static/vendor && sha256sum --quiet -c SHA256SUMS
+endif
+
+override_dh_auto_install:
+	python3 desktop/stage.py --app app $(runtime)
+	$(runtime)/mdeveloper --version | grep -Fx "mDeveloper $(DEB_VERSION)"
+	install -Dm644 app/web/static/icon.svg \
+		debian/mfruitos-mdeveloper/usr/share/icons/hicolor/scalable/apps/org.mfruitos.MDeveloper.svg
+	# dh_link supplies Debian's CodeMirror. Notices are in debian/copyright.
+	rm -r $(vendor)/codemirror
+	rm $(vendor)/xterm/LICENSE $(vendor)/SHA256SUMS $(vendor)/README.md

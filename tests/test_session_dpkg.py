@@ -52,7 +52,7 @@ ICON_PROBE = REPO / "tests" / "qml" / "icon-probe.qml"
 TEXT_FIELD = REPO / "tests" / "gtk" / "text-field.py"
 PACKAGES = ["mfruitos-greeter", "mfruitos-session", "mfruitos-shell", "mfruitos-desktop-theme", "mfruitos-theme",
             "mfruitos-core", "mfruitos-settings", "mfruitos-store", "mfruitos-processing", "mfruitos-hardware",
-            "mfruitos-gpio", "mfruitos-lock"]
+            "mfruitos-gpio", "mfruitos-lock", "mfruitos-mdeveloper"]
 PERSON = "mfruit-test"
 # The colours of the MFruit tokens (light) that the pictures should show.
 TITLE_BAR = (0xf5, 0xf4, 0xf2)       # secondaryBackground; the thin material's plain colour too
@@ -160,6 +160,20 @@ def test_packages_are_installed():
     for package in PACKAGES:
         status = run("dpkg-query", "-W", "-f", "${db:Status-Status}", package).stdout
         assert status == "installed", (package, status)
+
+
+def test_mdeveloper_files():
+    files = files_of("mfruitos-mdeveloper")
+    for path in ("/usr/bin/mdeveloper", "/usr/share/applications/org.mfruitos.MDeveloper.desktop",
+                 "/usr/share/icons/hicolor/scalable/apps/org.mfruitos.MDeveloper.svg",
+                 "/usr/share/mfruit-mdeveloper/app/web/static/index.html",
+                 "/usr/share/man/man1/mdeveloper.1.gz"):
+        assert path in files and Path(path).is_file(), path
+    version = run("dpkg-query", "-W", "-f", "${Version}", "mfruitos-mdeveloper").stdout.strip()
+    assert run("mdeveloper", "--version").stdout.strip() == f"mDeveloper {version}"
+    static = Path("/usr/share/mfruit-mdeveloper/app/web/static")
+    for asset in re.findall(r'(?:src|href)="/static/([^"]+)"', (static / "index.html").read_text()):
+        assert (static / asset).is_file(), asset
 
 
 def test_session_files():
@@ -1770,6 +1784,7 @@ def test_everyday_apps_are_there_and_start(session, shell, app):
     _, log_path = shell
     layout = home_layouts(log_path.read_text(errors="replace"))[-1]
     assert "Chromium Web Browser" in layout and "PCMan File Manager" in layout, layout
+    assert layout.count("mDeveloper") == 1 and "Development Studio" not in layout, layout
     assert "Desktop Preferences" not in layout, layout
     # Processing is an app of mFruit OS's own, and htop, which Raspberry Pi OS
     # Lite has, stays off the home screen (mfruitos-desktop's Hidden copy of
@@ -4401,10 +4416,10 @@ def test_qt_apps_get_the_accent_through_gtk(session):
 
 # The login screen in cage -----------------------------------------------------
 
-@pytest.fixture(scope="module")
-def login_screen(person):
+@contextlib.contextmanager
+def login_screen_on(screens, log_name):
     """greeter-session as greetd runs it: as _greetd, against a stand-in
-    greetd's socket, on a headless screen."""
+    greetd's socket, on that many headless screens."""
     greeter = pwd.getpwnam("_greetd")
     runtime = Path(f"/run/user/{greeter.pw_uid}")
     runtime.mkdir(parents=True, exist_ok=True)
@@ -4419,10 +4434,11 @@ def login_screen(person):
     no_keyboards = sockets / "keyboards"
     no_keyboards.mkdir(mode=0o755)
     OUT.mkdir(parents=True, exist_ok=True)
-    log_path = OUT / "greeter.log"
+    log_path = OUT / log_name
     log = open(log_path, "w")
     process = as_user(greeter, runtime, ["/usr/libexec/mfruitos-greeter/greeter-session"],
-                      {"GREETD_SOCK": str(sockets / "greetd.sock"), "MFRUIT_KEYBOARDS": str(no_keyboards), **HEADLESS},
+                      {"GREETD_SOCK": str(sockets / "greetd.sock"), "MFRUIT_KEYBOARDS": str(no_keyboards), **HEADLESS,
+                       "WLR_HEADLESS_OUTPUTS": str(screens)},
                       log)
     try:
         display = wait_for_socket(runtime, process, log_path)
@@ -4435,6 +4451,43 @@ def login_screen(person):
         log.close()
         fake.close()
         shutil.rmtree(sockets)
+
+
+def test_login_screen_is_in_the_middle_of_the_first_of_two_screens(person):
+    """cage stretches the login screen's window over both, so the middle of the
+    window is where they meet."""
+    def orange(name):
+        """The columns with the submit button's or the picture's orange."""
+        picture = OUT / f"login-two-{name}.png"
+        run("env", f"XDG_RUNTIME_DIR={runtime}", f"WAYLAND_DISPLAY={display}", "grim", "-o", name, str(picture))
+        width, _, rows = read_png(picture)
+        return width, [x for row in rows[::2] for x, px in enumerate(row) if close_to(px, DARK_ACCENT, 12)], rows
+
+    def randr(*arguments):
+        return run("env", f"XDG_RUNTIME_DIR={runtime}", f"WAYLAND_DISPLAY={display}", "wlr-randr", *arguments).stdout
+
+    def in_the_middle(name):
+        width, columns, _ = orange(name)
+        # The password field is 300 wide and in the middle, with its button at the
+        # right end and the person's picture above it.
+        return bool(columns) and width / 2 - 160 < min(columns) < width / 2 < max(columns) < width / 2 + 160
+
+    with login_screen_on(2, "greeter-two.log") as (runtime, display, process, fake, log_path):
+        places = dict(re.findall(r"^(HEADLESS-\d).*?Position: (\d+),0$", randr(), re.M | re.S))
+        assert sorted(places.values(), key=int)[0] == "0" and len(places) == 2, places
+        first, other = sorted(places, key=lambda name: int(places[name]))
+        assert in_the_middle(first), log_path.read_text(errors="replace")[-2000:]
+        _, columns, rows = orange(other)
+        assert columns == [] and max(max(px) for row in rows[::8] for px in row[::8]) < 8, "the other is not black"
+        # The first is unplugged: the login screen goes to the other.
+        randr("--output", first, "--off")
+        assert wait_for(lambda: in_the_middle(other), 10), log_path.read_text(errors="replace")[-2000:]
+
+
+@pytest.fixture(scope="module")
+def login_screen(person):
+    with login_screen_on(1, "greeter.log") as screen:
+        yield screen
 
 
 def test_login_screen_shows_in_cage(login_screen):

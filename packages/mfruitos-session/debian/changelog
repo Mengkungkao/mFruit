@@ -5,6 +5,13 @@ mfruitos-session (0.17) trixie; urgency=medium
 
  -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 14:49:54 +1100
 
+mfruitos-session (0.16) trixie; urgency=medium
+
+  * The touch screen of the Whisplay HAT Plus stays on the HAT's own screen
+    when a monitor is connected too.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 13:51:48 +1100
+
 mfruitos-session (0.15) trixie; urgency=medium
 
   * Super+L locks the desktop (mfruitos-lock).

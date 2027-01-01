@@ -221,6 +221,14 @@ together.
 screen and asks you to blink an LED and to read a sensor, and to run both
 programs in Thonny.
 
+`test_mdeveloper.py` starts the real mDeveloper editor server with a stand-in browser.
+It checks the private login, creates an Uno project and checks that closing
+the window or ending the app releases the port. `test_apps.py` installs the
+per-user archive on its simulated Pi. The session test checks the desktop
+package and the home screen entry. See the [Pi 4B steps](../applications/mdeveloper/README.md)
+for the real boards.
+
+
 `test_mfruit_processing.py` checks what holds Processing
 (`applications/mfruit-processing`) together: every file built and linted, the
 desktop file named for the window's app ID, nothing run as root and no signal
@@ -430,3 +438,14 @@ polkit policy file and in the service's code, and a test reads the
 annotations. The product code is searched for what opens a network socket.
 Every line of `build/security/exceptions.txt` must name something in the
 repository.
+
+## The Whisplay HAT Plus
+
+`test_whisplay.py` checks that PiSugar's files are unchanged, that the overlay,
+the firmware settings and the session's labwc configuration say what
+`hardware/profiles/whisplay-hat-plus/hat.conf` says, and the scripts that
+change the boot partition. The conversion test runs `conversion/whisplay.sh`
+last: it installs `mfruitos-whisplay-demo` with apt, checks that DKMS built
+both modules for every kernel of Raspberry Pi OS, and removes it. With the HAT,
+`device/whisplay.sh <user>@<address> [<.deb>...]` installs the packages,
+restarts the Pi, reads what the kernel found, and asks about PiSugar's demo.

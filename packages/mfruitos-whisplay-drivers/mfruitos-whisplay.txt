@@ -1,0 +1,18 @@
+# Firmware settings for the Whisplay HAT Plus. The mfruitos-whisplay-drivers
+# package puts this file on the boot partition, and a block at the top of
+# config.txt includes it. Where each value comes from:
+# hardware/profiles/whisplay-hat-plus/ in mFruit OS's sources.
+#
+# The HAT's EEPROM already makes the firmware load the whisplay-plus overlay,
+# before it reads config.txt. The dtparam lines below go to that overlay, so
+# they must come before any dtoverlay line. Never add a dtoverlay line for
+# whisplay-plus: the overlay is then there twice and the screen stays black.
+
+[pi4]
+# The screen is on DSI1. On a Raspberry Pi 5 it is on DSI0, the default.
+dtparam=display_dsi=1
+# The I2C bus of the DSI connector, which the touch controller is on.
+dtparam=i2c_vc=on
+[all]
+# The brightness can be set, not only on and off.
+dtparam=pwm_backlight=on

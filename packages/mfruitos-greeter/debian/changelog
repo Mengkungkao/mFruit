@@ -7,6 +7,13 @@ mfruitos-greeter (0.11) trixie; urgency=medium
 
  -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 15:07:07 +1100
 
+mfruitos-greeter (0.10) trixie; urgency=medium
+
+  * With several screens, the login screen is in the middle of the first one.
+    It was in the middle of all of them together, where two screens meet.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 14:41:49 +1100
+
 mfruitos-greeter (0.9) trixie; urgency=medium
 
   * The login screen does not wait for the network any more, about three

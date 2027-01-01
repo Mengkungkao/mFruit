@@ -1,3 +1,10 @@
+mfruitos-apps (0.5) trixie; urgency=medium
+
+  * mfruit-app available --json says which older version rollback would
+    bring, for mFruit Store.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 22:22:00 +1100
+
 mfruitos-apps (0.4) trixie; urgency=medium
 
   * For who makes an app: mfruit-app new makes a small one that works, try

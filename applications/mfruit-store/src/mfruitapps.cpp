@@ -108,7 +108,7 @@ void MFruitApps::take(const QByteArray &json)
         const QJsonObject one = value.toObject();
         const QString id = one["id"_L1].toString();
         const App about{one["version"_L1].toString(), one["installed"_L1].toString(), one["update"_L1].toBool(),
-                        one["size"_L1].toInteger()};
+                        one["size"_L1].toInteger(), one["before"_L1].toString()};
         if (id.isEmpty() || (about.installed.isEmpty() && !one["unfit"_L1].toString().isEmpty()))
             continue;
         StoreApp app;

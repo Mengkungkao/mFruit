@@ -416,7 +416,7 @@ def test_the_list_for_mfruit_store(computer, make, entries, key, web):
     size = notes.pop("size")
     assert size == next(web.path.glob("org.example.Notes-*")).stat().st_size
     assert notes == {"name": "Notes", "description": "Small notes", "category": "utilities", "version": "1.0",
-                     "installed": "", "update": False, "permissions": ["files", "network"], "ports": ["8785/tcp"], "unfit": ""}
+                     "installed": "", "update": False, "before": "", "permissions": ["files", "network"], "ports": ["8785/tcp"], "unfit": ""}
     assert "needs mFruit OS 9.0" in apps["org.example.Later"]["unfit"]
 
     computer.do("install", "--yes", ID)

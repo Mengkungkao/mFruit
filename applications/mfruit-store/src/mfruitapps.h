@@ -30,6 +30,7 @@ public:
         QString installed; // the one here, or ""
         bool update = false;
         qint64 size = 0; // to download, or 0
+        QString before;  // the older version that is kept, or ""
     };
 
     using QObject::QObject;

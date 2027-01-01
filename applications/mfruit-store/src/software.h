@@ -26,6 +26,8 @@ class Software : public QObject
     Q_PROPERTY(QString version READ version NOTIFY changed)
     // The version an update would bring, or "".
     Q_PROPERTY(QString newVersion READ newVersion NOTIFY changed)
+    // The older version that is still kept and goBack() would bring, or "".
+    Q_PROPERTY(QString versionBefore READ versionBefore NOTIFY changed)
     // What the installed app takes, such as "372 MB", without other packages
     // that it needs, or "".
     Q_PROPERTY(QString installedSize READ installedSize NOTIFY changed)
@@ -80,6 +82,7 @@ public:
     virtual bool waiting() const { return activity() == Waiting; }
     virtual QString version() const { return {}; }
     virtual QString newVersion() const { return {}; }
+    virtual QString versionBefore() const { return {}; }
     virtual QString installedSize() const { return {}; }
     virtual QString downloadSize() const { return {}; }
     virtual int extraCount() const { return 0; }
@@ -97,6 +100,7 @@ public:
     Q_INVOKABLE virtual void look() = 0;
     Q_INVOKABLE virtual void install() = 0;
     Q_INVOKABLE virtual void update() = 0;
+    Q_INVOKABLE virtual void goBack() {}
     Q_INVOKABLE virtual void remove() = 0;
     Q_INVOKABLE virtual void cancel() = 0;
 

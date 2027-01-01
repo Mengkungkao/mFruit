@@ -14,6 +14,8 @@ dists/, the check fails unless:
     every binary package");
   - each --expect source package is in its suite at that version.
 
+The catalogue of apps, if there is one, must be signed by such a key too.
+
 For a directory it also fails if a file in pool/ belongs to no suite, if a
 file is larger than GitHub Pages allows, or if the archive is larger than
 GitHub Pages suits.
@@ -22,6 +24,7 @@ GitHub Pages suits.
 import argparse
 import gzip
 import hashlib
+import json
 import os
 import re
 import subprocess
@@ -129,6 +132,22 @@ def verify_signatures(archive, suite, keyring, errors):
                 errors.append(f"{suite}: {' '.join(command[3:])} has no good signature:\n{result.stderr}")
 
 
+def check_catalogue(archive, keyring, errors):
+    path = "catalogue/catalogue.json.asc"
+    if not archive.exists(path):
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        signed, text = os.path.join(tmp, "signed"), os.path.join(tmp, "text")
+        with open(signed, "wb") as f:
+            f.write(archive.read(path))
+        result = subprocess.run(["gpgv", "--keyring", keyring, "--output", text, signed], capture_output=True, text=True)
+        if result.returncode != 0:
+            errors.append(f"{path} has no good signature:\n{result.stderr}")
+            return
+        with open(text, encoding="utf-8") as f:
+            print(f"catalogue: {len(json.load(f)['apps'])} apps")
+
+
 def check_suite(archive, suite, keyring, errors, referenced, expected=()):
     if keyring:
         verify_signatures(archive, suite, keyring, errors)
@@ -233,6 +252,8 @@ def main():
     errors, referenced = [], set()
     for suite in args.suite or archive.suites():
         check_suite(archive, suite, args.keyring, errors, referenced, expected.pop(suite, ()))
+    if args.keyring:
+        check_catalogue(archive, args.keyring, errors)
     for suite in expected:
         errors.append(f"{suite} was not checked")
     if not archive.remote:

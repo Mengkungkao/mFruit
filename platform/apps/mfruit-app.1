@@ -2,13 +2,15 @@
 .SH NAME
 mfruit-app \- install, update, roll back and remove mFruit OS apps
 .SH SYNOPSIS
+.B mfruit-app available
+.br
 .B mfruit-app install
 .RB [ \-\-yes ]
-.I FILE
+.IR FILE | ID
 .br
 .B mfruit-app update
 .RB [ \-\-yes ]
-.I FILE
+.IR FILE | ID
 .br
 .B mfruit-app rollback
 .I ID
@@ -28,6 +30,9 @@ mfruit-app \- install, update, roll back and remove mFruit OS apps
 .br
 .B mfruit-app check
 .I FILE
+.br
+.B mfruit-app manifest
+.I FILE
 .SH DESCRIPTION
 Apps are installed for the person who runs the command, never for root.
 .PP
@@ -35,8 +40,12 @@ Apps are installed for the person who runs the command, never for root.
 an app can read and change what you can. The permissions and network ports that
 are shown before it is installed are what its author says.
 .TP
+.B available
+Fetches mFruit OS's catalogue, which is signed, and lists its apps.
+.TP
 .B install
 Shows what an app says about itself, asks, and installs it, or updates it.
+It takes a file, or the ID of an app in the catalogue.
 .B \-\-yes
 does not ask.
 .TP
@@ -57,6 +66,9 @@ version before is used again, with the data from before the update.
 .TP
 .B check
 Says whether a file is an app for this computer.
+.TP
+.B manifest
+Prints the manifest.json of an app, if it is well made, for any computer.
 .SH FILES
 .TP
 .I ~/.local/share/mfruitos/apps/

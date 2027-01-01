@@ -33,14 +33,15 @@ branch=${ARCHIVE_BRANCH:-gh-pages}
 keys=${ARCHIVE_KEYS:-$top/packages/mfruitos-keyring/keys}
 wait=${ARCHIVE_WAIT:-15}
 ref=refs/mfruitos-archive/pages-$$
+catalogue=catalogue/catalogue.json.asc
 
 work=$(mktemp -d)
 trap 'git -C "$top" update-ref -d "$ref" 2>/dev/null || true; rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
 sh "$top/packages/mfruitos-keyring/debian/dearmor.sh" "$keys"/*.asc >"$work/keyring"
 
-# served: whether GitHub Pages serves the Release files that are on the branch
-# now. The branch is read again each time, in case another run has pushed.
+# served: whether GitHub Pages serves the Release files and the catalogue of
+# apps that are on the branch now. The branch is read again each time, in case another run has pushed.
 served() {
 	git -C "$top" fetch --quiet --no-tags "$remote" "+refs/heads/$branch:$ref" || return 1
 	suites=$(git -C "$top" ls-tree --name-only "$ref" dists/ | sed 's|^dists/||')
@@ -51,6 +52,11 @@ served() {
 		curl -fsS --max-time 30 -o "$work/$suite.served" "$url/dists/$suite/Release" || return 1
 		cmp -s "$work/$suite.expected" "$work/$suite.served" || return 1
 	done
+	if git -C "$top" cat-file -e "$ref:$catalogue" 2>/dev/null; then
+		git -C "$top" show "$ref:$catalogue" >"$work/catalogue.expected" || return 1
+		curl -fsS --max-time 30 -o "$work/catalogue.served" "$url/$catalogue" || return 1
+		cmp -s "$work/catalogue.expected" "$work/catalogue.served" || return 1
+	fi
 }
 
 attempt=1

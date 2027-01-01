@@ -1,0 +1,62 @@
+name: Catalogue
+
+# mFruit OS's catalogue of apps (catalogue/). A pull request that changes it
+# gets its apps fetched and checked; nothing of them is run. On main the
+# catalogue is made, signed with the archive's key once the owner approves it,
+# and published beside the archive.
+
+on:
+  pull_request:
+    paths: ['catalogue/**', 'build/catalogue/**', '.github/workflows/catalogue.yml']
+  push:
+    branches: [main]
+    paths: ['catalogue/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  make:
+    name: Fetch and check the apps
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Make the catalogue
+        run: make catalogue
+
+      - name: Upload the catalogue
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: catalogue
+          path: build/out/catalogue/catalogue.json
+
+  publish:
+    name: Sign and publish
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: make
+    runs-on: ubuntu-24.04-arm
+    environment: archive
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Download the catalogue
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: catalogue
+          path: build/out/catalogue
+
+      - name: Build container
+        run: make image
+
+      - name: Sign and push
+        env:
+          MFRUITOS_ARCHIVE_SIGNING_KEY: ${{ secrets.MFRUITOS_ARCHIVE_SIGNING_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: make archive ARGS="catalogue build/out/catalogue/catalogue.json"
+
+      - name: Check what GitHub Pages serves
+        run: build/archive/wait-for-pages.sh

@@ -19,6 +19,7 @@ release the packages are built for, like the Raspberry Pi archive; see
 |---|---|
 | `conf/distributions` | The reprepro definition of the two suites |
 | `publish.sh` | Loads the published archive, applies a change, signs it and pushes `gh-pages` |
+| `../catalogue/` | Makes the catalogue of apps, which `publish.sh catalogue` signs; see [build/catalogue/](../catalogue/README.md) |
 | `check-archive.py` | Checks an archive, local or on the web, as APT reads it |
 | `check-tag.sh` | Checks a release tag before CI builds it |
 | `wait-for-pages.sh` | Waits until GitHub Pages serves the new archive, then checks it |
@@ -81,6 +82,12 @@ Every run carries the Raspberry Pi Imager list, `imager/os-list.json`, over
 from the published branch. `publish.sh imager <os-list.json>` replaces it: it
 copies the published archive as it is, without reprepro or a key, adds the
 list, checks the signatures as in step 4 and pushes as in step 5.
+
+`publish.sh catalogue <catalogue.json>` does the same with the catalogue of apps,
+which it signs: `catalogue/catalogue.json.asc`. It refuses one that is older than
+the published one. Every other run but `imager` signs the published catalogue
+again, so that it always has the key of the archive, once it has checked the
+signature on it as it does the archive's.
 
 ## When it refuses the published archive
 

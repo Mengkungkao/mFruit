@@ -1,6 +1,5 @@
 #include "manifest.h"
 
-#include <json-glib/json-glib.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -159,6 +158,43 @@ check_fields (JsonObject *object, GError **error)
   return TRUE;
 }
 
+AppManifest *
+app_manifest_parse (JsonObject *object, GError **error)
+{
+  g_autoptr (AppManifest) manifest = g_new0 (AppManifest, 1);
+  if (!check_fields (object, error)
+      || !(manifest->id = get_text (object, "id", 100, ID, error))
+      || !(manifest->name = get_text (object, "name", 40, "^[^\\x00-\\x20\\x7f]([^\\x00-\\x1f\\x7f]*[^\\x00-\\x20\\x7f])?$", error))
+      || !(manifest->description = json_object_has_member (object, "description")
+               ? get_text (object, "description", 160, "^[^\\x00-\\x1f\\x7f]*$", error) : g_strdup (""))
+      || !(manifest->version = get_text (object, "version", 40, VERSION, error))
+      || !(manifest->category = get_text (object, "category", 40, "^[a-z]+$", error))
+      || !(manifest->entrypoint = get_text (object, "entrypoint", 200, PATH, error))
+      || !(manifest->icon = get_text (object, "icon", 200, PATH, error))
+      || !(manifest->permissions = get_list (object, "permissions", permissions, NULL, 0, error))
+      || !(manifest->minimum_os_version = get_text (object, "minimum_os_version", 40, VERSION, error))
+      || !(manifest->editions = get_list (object, "supported_editions", editions, NULL, 1, error))
+      || !(manifest->boards = get_list (object, "supported_boards", NULL, "^[a-z0-9]+(-[a-z0-9]+)*$", 1, error))
+      || !(manifest->ports = get_ports (object, error)))
+    return NULL;
+  if (!g_strv_contains (categories, manifest->category))
+    {
+      g_set_error (error, APP_ERROR, 0, "manifest.json: there is no category \"%s\"", manifest->category);
+      return NULL;
+    }
+  if (!g_str_has_suffix (manifest->icon, ".png") && !g_str_has_suffix (manifest->icon, ".svg"))
+    {
+      g_set_error (error, APP_ERROR, 0, "manifest.json: \"icon\" is not a .png or .svg file");
+      return NULL;
+    }
+  if (manifest->ports[0] != NULL && !g_strv_contains ((const char * const *) manifest->permissions, "network"))
+    {
+      g_set_error (error, APP_ERROR, 0, "manifest.json has network_ports, but not the permission \"network\"");
+      return NULL;
+    }
+  return g_steal_pointer (&manifest);
+}
+
 /* A file in the app; links have been checked to stay in it. */
 static gboolean
 check_file (const char *folder, const char *name, int access_mode, GError **error)
@@ -197,39 +233,9 @@ app_manifest_load (const char *folder, GError **error)
                    wrong != NULL ? wrong->message : "");
       return NULL;
     }
-  JsonObject *object = json_node_get_object (json_parser_get_root (parser));
-  g_autoptr (AppManifest) manifest = g_new0 (AppManifest, 1);
-  if (!check_fields (object, error)
-      || !(manifest->id = get_text (object, "id", 100, ID, error))
-      || !(manifest->name = get_text (object, "name", 40, "^[^\\x00-\\x20\\x7f]([^\\x00-\\x1f\\x7f]*[^\\x00-\\x20\\x7f])?$", error))
-      || !(manifest->description = json_object_has_member (object, "description")
-               ? get_text (object, "description", 160, "^[^\\x00-\\x1f\\x7f]*$", error) : g_strdup (""))
-      || !(manifest->version = get_text (object, "version", 40, VERSION, error))
-      || !(manifest->category = get_text (object, "category", 40, "^[a-z]+$", error))
-      || !(manifest->entrypoint = get_text (object, "entrypoint", 200, PATH, error))
-      || !(manifest->icon = get_text (object, "icon", 200, PATH, error))
-      || !(manifest->permissions = get_list (object, "permissions", permissions, NULL, 0, error))
-      || !(manifest->minimum_os_version = get_text (object, "minimum_os_version", 40, VERSION, error))
-      || !(manifest->editions = get_list (object, "supported_editions", editions, NULL, 1, error))
-      || !(manifest->boards = get_list (object, "supported_boards", NULL, "^[a-z0-9]+(-[a-z0-9]+)*$", 1, error))
-      || !(manifest->ports = get_ports (object, error)))
-    return NULL;
-  if (!g_strv_contains (categories, manifest->category))
-    {
-      g_set_error (error, APP_ERROR, 0, "manifest.json: there is no category \"%s\"", manifest->category);
-      return NULL;
-    }
-  if (!g_str_has_suffix (manifest->icon, ".png") && !g_str_has_suffix (manifest->icon, ".svg"))
-    {
-      g_set_error (error, APP_ERROR, 0, "manifest.json: \"icon\" is not a .png or .svg file");
-      return NULL;
-    }
-  if (manifest->ports[0] != NULL && !g_strv_contains ((const char * const *) manifest->permissions, "network"))
-    {
-      g_set_error (error, APP_ERROR, 0, "manifest.json has network_ports, but not the permission \"network\"");
-      return NULL;
-    }
-  if (!check_file (folder, manifest->entrypoint, R_OK | X_OK, error) || !check_file (folder, manifest->icon, R_OK, error))
+  g_autoptr (AppManifest) manifest = app_manifest_parse (json_node_get_object (json_parser_get_root (parser)), error);
+  if (manifest == NULL || !check_file (folder, manifest->entrypoint, R_OK | X_OK, error)
+      || !check_file (folder, manifest->icon, R_OK, error))
     return NULL;
   return g_steal_pointer (&manifest);
 }

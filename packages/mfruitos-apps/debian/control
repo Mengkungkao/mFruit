@@ -5,6 +5,7 @@ Maintainer: Mengkungkao <mengkungkao@gmail.com>
 Build-Depends: debhelper-compat (= 13),
                cmake,
                libarchive-dev,
+               libcurl4-openssl-dev,
                libglib2.0-dev,
                libjson-glib-dev,
                pkgconf
@@ -14,7 +15,9 @@ Homepage: https://github.com/Mengkungkao/mFruit
 
 Package: mfruitos-apps
 Architecture: any
-Depends: mfruitos-hardware,
+Depends: gpgv,
+         mfruitos-hardware,
+         mfruitos-keyring,
          ${misc:Depends},
          ${shlibs:Depends}
 Description: mFruit OS app manager: install, update and roll back apps
@@ -25,6 +28,9 @@ Description: mFruit OS app manager: install, update and roll back apps
  A new version is unpacked beside the one in use, which is switched in one
  step: a power cut leaves the old version or the new one. If a new version does
  not start, the one before is used again, with the data from before the update.
+ .
+ It installs them from a file, or by name from the catalogue of apps that
+ mFruit OS signs.
  .
  Apps are not kept apart from the person's files: an app can read and change
  what the person can.

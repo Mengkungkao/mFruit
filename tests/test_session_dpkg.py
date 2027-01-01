@@ -4415,10 +4415,10 @@ def test_qt_apps_get_the_accent_through_gtk(session):
 
 # The login screen in cage -----------------------------------------------------
 
-@pytest.fixture(scope="module")
-def login_screen(person):
+@contextlib.contextmanager
+def login_screen_on(screens, log_name):
     """greeter-session as greetd runs it: as _greetd, against a stand-in
-    greetd's socket, on a headless screen."""
+    greetd's socket, on that many headless screens."""
     greeter = pwd.getpwnam("_greetd")
     runtime = Path(f"/run/user/{greeter.pw_uid}")
     runtime.mkdir(parents=True, exist_ok=True)
@@ -4433,10 +4433,11 @@ def login_screen(person):
     no_keyboards = sockets / "keyboards"
     no_keyboards.mkdir(mode=0o755)
     OUT.mkdir(parents=True, exist_ok=True)
-    log_path = OUT / "greeter.log"
+    log_path = OUT / log_name
     log = open(log_path, "w")
     process = as_user(greeter, runtime, ["/usr/libexec/mfruitos-greeter/greeter-session"],
-                      {"GREETD_SOCK": str(sockets / "greetd.sock"), "MFRUIT_KEYBOARDS": str(no_keyboards), **HEADLESS},
+                      {"GREETD_SOCK": str(sockets / "greetd.sock"), "MFRUIT_KEYBOARDS": str(no_keyboards), **HEADLESS,
+                       "WLR_HEADLESS_OUTPUTS": str(screens)},
                       log)
     try:
         display = wait_for_socket(runtime, process, log_path)
@@ -4449,6 +4450,43 @@ def login_screen(person):
         log.close()
         fake.close()
         shutil.rmtree(sockets)
+
+
+def test_login_screen_is_in_the_middle_of_the_first_of_two_screens(person):
+    """cage stretches the login screen's window over both, so the middle of the
+    window is where they meet."""
+    def orange(name):
+        """The columns with the submit button's or the picture's orange."""
+        picture = OUT / f"login-two-{name}.png"
+        run("env", f"XDG_RUNTIME_DIR={runtime}", f"WAYLAND_DISPLAY={display}", "grim", "-o", name, str(picture))
+        width, _, rows = read_png(picture)
+        return width, [x for row in rows[::2] for x, px in enumerate(row) if close_to(px, DARK_ACCENT, 12)], rows
+
+    def randr(*arguments):
+        return run("env", f"XDG_RUNTIME_DIR={runtime}", f"WAYLAND_DISPLAY={display}", "wlr-randr", *arguments).stdout
+
+    def in_the_middle(name):
+        width, columns, _ = orange(name)
+        # The password field is 300 wide and in the middle, with its button at the
+        # right end and the person's picture above it.
+        return bool(columns) and width / 2 - 160 < min(columns) < width / 2 < max(columns) < width / 2 + 160
+
+    with login_screen_on(2, "greeter-two.log") as (runtime, display, process, fake, log_path):
+        places = dict(re.findall(r"^(HEADLESS-\d).*?Position: (\d+),0$", randr(), re.M | re.S))
+        assert sorted(places.values(), key=int)[0] == "0" and len(places) == 2, places
+        first, other = sorted(places, key=lambda name: int(places[name]))
+        assert in_the_middle(first), log_path.read_text(errors="replace")[-2000:]
+        _, columns, rows = orange(other)
+        assert columns == [] and max(max(px) for row in rows[::8] for px in row[::8]) < 8, "the other is not black"
+        # The first is unplugged: the login screen goes to the other.
+        randr("--output", first, "--off")
+        assert wait_for(lambda: in_the_middle(other), 10), log_path.read_text(errors="replace")[-2000:]
+
+
+@pytest.fixture(scope="module")
+def login_screen(person):
+    with login_screen_on(1, "greeter.log") as screen:
+        yield screen
 
 
 def test_login_screen_shows_in_cage(login_screen):

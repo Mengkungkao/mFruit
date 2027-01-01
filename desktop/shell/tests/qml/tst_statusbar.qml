@@ -80,6 +80,26 @@ Item {
             signalName: "laidOut"
         }
 
+        SignalSpy {
+            id: closeAsked
+
+            target: bar
+            signalName: "closeRequested"
+        }
+        SignalSpy {
+            id: minimizeAsked
+
+            target: bar
+            signalName: "minimizeRequested"
+        }
+        SignalSpy {
+            id: restoreAsked
+
+            target: bar
+            signalName: "restoreRequested"
+        }
+
+        readonly property var windowButtons: ["windowCloseButton", "windowMinimizeButton", "windowRestoreButton"]
         readonly property var order: ["doNotDisturbIndicator", "searchButton", "wifiButton",
             "bluetoothButton", "soundButton", "underVoltageIndicator", "batteryButton", "controlCentreButton",
             "clockButton", "keyboardButton"]
@@ -100,6 +120,11 @@ Item {
             bar.appName = "Thonny";
             bar.openItem = "";
             bar.keyboardVisible = false;
+            bar.windowButtons = false;
+            bar.touchTargets = false;
+            closeAsked.clear();
+            minimizeAsked.clear();
+            restoreAsked.clear();
             bar.keyboardAvailable = true;
             bar.hasBattery = true;
             bar.doNotDisturb = true;
@@ -206,6 +231,95 @@ Item {
             mouseMove(bar, at.x, at.y);
             wait(50);
             compare(menu.count, 1);
+        }
+
+        // A window in full screen has its buttons here, before its name: red,
+        // yellow, green, as they were on the window.
+        function test_window_buttons() {
+            const label = item("appName");
+            const alone = label.mapToItem(bar, 0, 0).x;
+            for (const name of windowButtons)
+                verify(!item(name).visible, name);
+            bar.windowButtons = true;
+            wait(0);
+            let end = 0;
+            for (const name of windowButtons) {
+                const button = item(name);
+                verify(button.visible, name);
+                verify(button.width >= 28 && button.height >= 24, name);
+                verify(button.Accessible.name !== "", name);
+                const x = button.mapToItem(bar, 0, 0).x;
+                verify(x >= end, name);
+                end = x + button.width;
+            }
+            verify(label.mapToItem(bar, 0, 0).x >= end);
+            verify(label.mapToItem(bar, 0, 0).x > alone);
+            bar.windowButtons = false;
+            wait(0);
+            compare(label.mapToItem(bar, 0, 0).x, alone);
+        }
+
+        function test_window_buttons_click() {
+            bar.windowButtons = true;
+            wait(0);
+            const spies = [closeAsked, minimizeAsked, restoreAsked];
+            for (let i = 0; i < 3; ++i) {
+                const at = centre(windowButtons[i]);
+                mouseClick(bar, at.x, at.y);
+                for (let j = 0; j < 3; ++j)
+                    compare(spies[j].count, j <= i ? 1 : 0, windowButtons[i]);
+            }
+        }
+
+        // As on a window's title bar; and only where there is a window to
+        // restore.
+        function test_double_click_on_the_name_restores() {
+            const at = centre("appName");
+            mouseDoubleClickSequence(bar, 24, at.y);
+            compare(restoreAsked.count, 0);
+            bar.windowButtons = true;
+            wait(0);
+            const label = item("appName");
+            const x = label.mapToItem(bar, 0, 0).x + 10;
+            mouseClick(bar, x, at.y);
+            compare(restoreAsked.count, 0);
+            wait(600);
+            mouseDoubleClickSequence(bar, x, at.y);
+            compare(restoreAsked.count, 1);
+        }
+
+        // For a finger, on a built-in screen, wider; and on the narrowest
+        // (the Whisplay HAT Plus: 480 by 640) the name, the date and the
+        // battery's number give way, so that nothing covers the buttons.
+        function test_window_buttons_fit_a_small_touch_screen_data() {
+            return [
+                { tag: "usual", dnd: false, battery: false, voltage: false, least: 44 },
+                { tag: "battery", dnd: false, battery: true, voltage: false, least: 28 },
+                { tag: "battery and Do Not Disturb", dnd: true, battery: true, voltage: false, least: 28 },
+            ];
+        }
+        function test_window_buttons_fit_a_small_touch_screen(data) {
+            bar.width = 480;
+            bar.height = Sizes.statusBar(480, 640);
+            bar.doNotDisturb = data.dnd;
+            bar.hasBattery = data.battery;
+            bar.underVoltage = data.voltage;
+            bar.windowButtons = true;
+            bar.touchTargets = true;
+            wait(50);
+            let end = 0;
+            for (const name of windowButtons) {
+                verify(item(name).width >= data.least, name + " " + item(name).width);
+                end = item(name).mapToItem(bar, item(name).width, 0).x;
+            }
+            const first = item(data.dnd ? "doNotDisturbIndicator" : "searchButton").mapToItem(bar, 0, 0).x;
+            bar.underVoltage = true;
+            verify(end <= first, end + " " + first);
+            verify(item("appName").width >= 0);
+            const time = Qt.formatTime(bar.now, bar.timeFormat);
+            compare(bar.clockText, time);
+            bar.width = 1280;
+            verify(bar.clockText.length > time.length);
         }
 
         function test_open_highlight() {

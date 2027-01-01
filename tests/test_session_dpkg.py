@@ -1778,6 +1778,80 @@ def middle(items, name):
     return x + width // 2
 
 
+def test_full_screen_has_its_buttons_in_the_status_bar(session, shell, app):
+    """As on a Mac: a window in full screen has its three buttons in the
+    status bar. Green there makes it a window again, yellow puts it away, red
+    closes it. An app closed in full screen opens in full screen the next
+    time, and one left as a window opens as a window."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    environment = {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software"}
+    # An app of its own: the name of its program is its app ID.
+    program = Path("/tmp/mfruit-full-probe")
+    shutil.copy("/usr/lib/qt6/bin/qml", program)
+    program.chmod(0o755)
+    app_id = "app_id:org.qt-project.mfruit-full-probe"
+    names = ("windowCloseButton", "windowMinimizeButton", "windowRestoreButton")
+    processes = []
+
+    def start(name):
+        log = open(OUT / f"full-probe-{name}.log", "w")
+        processes.append(as_user(entry, runtime, [str(program), str(WINDOW_PROBE)], environment, log))
+        assert wait_for(lambda: toplevels(session, "find", app_id).returncode == 0, 10), name
+        time.sleep(1.5)
+
+    def size(name):
+        _, _, rows = grim(runtime, display, OUT / f"full-probe-{name}.png")
+        left, top, right, bottom = probe_at(rows)
+        return right - left + 1, bottom - top + 1
+
+    def in_bar():
+        return [name for name in names if name in bar_items(shell_log)[0]]
+
+    def press_in_bar(name):
+        assert wait_for(lambda: in_bar() == list(names), 5), bar_items(shell_log)
+        items, height = bar_items(shell_log)
+        click_at(session, middle(items, name), height // 2)
+        time.sleep(1.5)
+
+    assert toplevels(session, "minimize", "app_id:org.qt-project.qml").returncode == 0
+    try:
+        with on_a_monitor(entry):
+            start("window")
+            assert size("window") == (480, 320)
+            assert in_bar() == [], bar_items(shell_log)
+            _, _, rows = grim(runtime, display, OUT / "full-probe-before.png")
+            click_at(session, *title_bar_over(rows)["full screen"])
+            time.sleep(1.5)
+            full = size("full")
+            assert full[0] > 480 and full[1] > 320, full
+            press_in_bar("windowRestoreButton")
+            assert size("restored") == (480, 320)
+            assert wait_for(lambda: in_bar() == [], 5), bar_items(shell_log)
+
+            assert toplevels(session, "maximize", app_id).returncode == 0
+            press_in_bar("windowMinimizeButton")
+            assert toplevels(session, "find", app_id, "state:minimized").returncode == 0
+            assert wait_for(lambda: in_bar() == [], 5), bar_items(shell_log)
+            assert toplevels(session, "focus", app_id).returncode == 0
+            press_in_bar("windowCloseButton")
+            assert wait_for(lambda: toplevels(session, "find", app_id).returncode != 0, 10)
+
+            start("again")
+            assert size("again") == full
+            press_in_bar("windowRestoreButton")
+            assert size("again-restored") == (480, 320)
+            assert toplevels(session, "close", app_id).returncode == 0
+            assert wait_for(lambda: toplevels(session, "find", app_id).returncode != 0, 10)
+            start("as-a-window")
+            assert size("as-a-window") == (480, 320)
+    finally:
+        for process in processes:
+            stop(process)
+        program.unlink(missing_ok=True)
+        toplevels(session, "focus", "app_id:org.qt-project.qml")
+
+
 def test_status_bar_menu_opens_and_switches(session, status, shell, app):
     """A click on the status bar's Wi-Fi icon opens its menu under it, on a
     surface of its own on the overlay layer that takes the keyboard; Space

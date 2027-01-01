@@ -50,7 +50,8 @@ set(shell_sources
     src/pinned.h src/pinned.cpp
     src/homelayout.h src/homelayout.cpp
     src/appsearch.h src/appsearch.cpp
-    src/recency.h
+    src/recency.h src/frontwindow.h
+    src/leftfull.h src/leftfull.cpp
     src/notifications.h src/notifications.cpp
     src/appearance.h src/appearance.cpp
     src/labwcfile.h src/labwcfile.cpp
@@ -138,7 +139,7 @@ install(FILES
     DESTINATION "${module_dir}")
 
 set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml HomeLabel.qml StatusBar.qml StatusBarContent.qml
-    StatusButton.qml StatusMenu.qml StatusMenuPanel.qml Dock.qml DockFront.qml DockShelf.qml
+    StatusButton.qml WindowButtons.qml StatusMenu.qml StatusMenuPanel.qml Dock.qml DockFront.qml DockShelf.qml
     DockSlot.qml Entrance.qml HomeScreen.qml
     HomeCell.qml FolderIcon.qml FolderView.qml HomeFolder.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
     SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml SoundTile.qml SoundList.qml
@@ -172,7 +173,7 @@ if(BUILD_TESTING)
         DEPENDS "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml" "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
         VERBATIM)
     add_custom_target(test-schemas DEPENDS "${test_schemas}/gschemas.compiled")
-    foreach(name apps home notifications controls icons password screensound speakersound rest locker)
+    foreach(name apps home notifications controls icons password screensound speakersound rest locker windows)
         qt_add_executable(tst_${name} tests/tst_${name}.cpp ${shell_sources})
         target_include_directories(tst_${name} PRIVATE src "${common_dir}")
         target_compile_definitions(tst_${name} PRIVATE MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}"
@@ -195,7 +196,7 @@ if(MFRUITOS_QML_IMPORT_PATH)
     enable_testing()
     # Every QML file but ShellWindow.qml, which alone uses the layer-shell
     # module, whose types Debian's package does not describe.
-    foreach(file Main.qml Background.qml Wallpaper.qml HomeLabel.qml StatusBar.qml StatusBarContent.qml StatusButton.qml
+    foreach(file Main.qml Background.qml Wallpaper.qml HomeLabel.qml StatusBar.qml StatusBarContent.qml StatusButton.qml WindowButtons.qml
                  StatusMenu.qml
                  StatusMenuPanel.qml Dock.qml DockFront.qml DockShelf.qml DockSlot.qml Entrance.qml
                  HomeScreen.qml HomeCell.qml

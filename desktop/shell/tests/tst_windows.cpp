@@ -1,0 +1,78 @@
+// The windows as far as they need no compositor: which is in front on a
+// screen (frontOf), and the apps left in full screen (LeftFull).
+#include "frontwindow.h"
+#include "leftfull.h"
+
+#include <QSettings>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QTest>
+
+using namespace Qt::StringLiterals;
+
+class TestWindows : public QObject
+{
+    Q_OBJECT
+
+    QTemporaryDir m_home;
+
+private Q_SLOTS:
+    void initTestCase()
+    {
+        QVERIFY(m_home.isValid());
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, m_home.path());
+    }
+
+    void frontOnEachScreen()
+    {
+        const QString one = u"HDMI-A-1"_s, two = u"DSI-1"_s;
+        QCOMPARE(frontOf({}, one), 0);
+        const QList<OnScreen> windows{
+            {{1, 4}, false, {one}},
+            {{2, 9}, true, {one}}, // active last, but put away
+            {{3, 7}, false, {two}},
+            {{4, 0}, false, {two}},
+        };
+        QCOMPARE(frontOf(windows, one), 1);
+        QCOMPARE(frontOf(windows, two), 3);
+        QCOMPARE(frontOf(windows, u"HDMI-A-2"_s), 0);
+        // Across both, it is in front on both.
+        QCOMPARE(frontOf({{{1, 4}, false, {one}}, {{5, 6}, false, {one, two}}}, one), 5);
+        // None seen active since the shell started: the newest.
+        QCOMPARE(frontOf({{{1, 0}, false, {one}}, {{2, 0}, false, {one}}}, one), 2);
+    }
+
+    void leftInFullScreen()
+    {
+        {
+            LeftFull left;
+            QVERIFY(!left.has(u"thonny"_s));
+            left.note(u"thonny"_s, true);
+            left.note(u"chromium"_s, true);
+            left.note(QString(), true);
+            QVERIFY(left.has(u"thonny"_s) && left.has(u"chromium"_s) && !left.has(QString()));
+            left.note(u"thonny"_s, false);
+            QVERIFY(!left.has(u"thonny"_s));
+        }
+        // Kept, and there is an end to them: the oldest go.
+        LeftFull left;
+        QVERIFY(left.has(u"chromium"_s) && !left.has(u"thonny"_s));
+        for (int i = 0; i < 100; ++i)
+            left.note(u"app%1"_s.arg(i), true);
+        QVERIFY(left.has(u"app99"_s) && left.has(u"app0"_s) && !left.has(u"chromium"_s));
+        QCOMPARE(LeftFull().has(u"app0"_s), true);
+    }
+
+    // A file that cannot be written: it still knows, until it ends.
+    void cannotBeKept()
+    {
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, u"/proc/none"_s);
+        LeftFull left;
+        left.note(u"thonny"_s, true);
+        QVERIFY(left.has(u"thonny"_s));
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, m_home.path());
+    }
+};
+
+QTEST_GUILESS_MAIN(TestWindows)
+#include "tst_windows.moc"

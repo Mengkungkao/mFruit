@@ -26,6 +26,8 @@ static const char usage[] =
     "  manifest FILE                  the manifest.json of an app for any computer\n"
     "\n"
     "For who makes an app:\n"
+    "  new ID NAME                    make a folder with a small app that works\n"
+    "  try FOLDER [ARGUMENT...]       start the app in a folder, without installing it\n"
     "  build FOLDER                   make the app's file, if it would install\n"
     "\n"
     "Apps are not kept apart from your files: an app can read and change what you can.\n";
@@ -312,11 +314,29 @@ main (int argc, char **argv)
   if (g_str_equal (command, "run") && argc > 2)
     return apps_run (apps, argv[2], argv + 3);
 
+  g_autoptr (GError) error = NULL;
+  if (g_str_equal (command, "try") && argc > 2)
+    {
+      author_try (apps, argv[2], argv + 3, &error);
+      g_printerr ("mfruit-app: %s\n", error->message);
+      return 1;
+    }
+  if (g_str_equal (command, "new") && argc == 4)
+    {
+      g_autofree char *folder = author_new (argv[2], argv[3], &error);
+      if (folder == NULL)
+        {
+          g_printerr ("mfruit-app: %s\n", error->message);
+          return 1;
+        }
+      g_print ("Made the folder %s. To start the app in it: mfruit-app try %s\n", folder, folder);
+      return 0;
+    }
+
   const char *option = argc == 4 ? argv[2] : NULL;
   const char *what = argc == 3 || argc == 4 ? argv[argc - 1] : NULL;
   const gboolean yes = g_strcmp0 (option, "--yes") == 0;
   const gboolean with_data = g_strcmp0 (option, "--delete-data") == 0;
-  g_autoptr (GError) error = NULL;
   gboolean good;
   if (what != NULL && what[0] == '-')
     what = NULL;

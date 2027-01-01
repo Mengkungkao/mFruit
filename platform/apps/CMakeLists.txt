@@ -21,6 +21,7 @@ function(add_program name)
     target_link_libraries(${name} PRIVATE PkgConfig::GIO PkgConfig::JSON PkgConfig::ARCHIVE PkgConfig::CURL)
     target_compile_definitions(${name} PRIVATE G_LOG_DOMAIN="mfruit-app" APPS_VERSION="${PROJECT_VERSION}"
         CATALOGUE_URL="https://mengkungkao.github.io/mFruit/catalogue/catalogue.json.asc"
+        APP_SDK="${CMAKE_INSTALL_FULL_DATADIR}/mfruitos/sdk"
         MFRUIT_APP="${CMAKE_INSTALL_FULL_BINDIR}/mfruit-app"
         GLIB_VERSION_MIN_REQUIRED=GLIB_VERSION_2_80 GLIB_VERSION_MAX_ALLOWED=GLIB_VERSION_2_80)
     target_compile_options(${name} PRIVATE -Wall -Wextra -Wno-unused-parameter -Wshadow -Wstrict-prototypes)

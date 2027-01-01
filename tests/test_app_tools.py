@@ -5,11 +5,15 @@ for it, are those of tests/test_apps.py.
 
 import json
 import os
+import subprocess
+import sys
 import tarfile
 
 import pytest
 
-from test_apps import ID, MANIFEST, NOTES, Computer, build  # noqa: F401
+from test_apps import ID, MANIFEST, NOTES, REPO, SCHEMA, Computer, build  # noqa: F401
+
+SDK = REPO / "platform" / "sdk"
 
 
 @pytest.fixture
@@ -128,3 +132,135 @@ def test_an_app_for_another_computer_is_built(computer, desk):
 def test_no_folder(computer, desk):
     assert "app" in computer.fail("build", "app")
     assert computer.run("build").returncode == 2
+
+
+# new ---------------------------------------------------------------------------
+
+@pytest.fixture
+def sdk(computer):
+    computer.env["MFRUIT_APP_SDK"] = str(SDK)
+    return computer
+
+
+def test_a_new_app_builds_and_installs(sdk, desk):
+    assert "clock" in sdk.do("new", "org.example.Clock", "Clock")
+    manifest = json.loads((desk / "clock/manifest.json").read_text())
+    assert (manifest["id"], manifest["name"], manifest["version"]) == ("org.example.Clock", "Clock", "1.0")
+    sdk.do("build", "clock")
+    sdk.do("install", "--yes", "clock-1.0.mfruitapp")
+    assert "org.example.Clock  1.0  Clock" in sdk.do("list")
+
+
+def test_new_changes_nothing_but_the_id_and_the_name(sdk, desk):
+    name = 'A "fine" \\ app & more: 果物'
+    sdk.do("new", "org.example.Fine", name)
+    made = json.loads((desk / "fine/manifest.json").read_text())
+    template = json.loads((SDK / "template/manifest.json").read_text())
+    assert made == {**template, "id": "org.example.Fine", "name": name}
+    assert sorted(os.listdir(desk / "fine")) == sorted(
+        path.name for path in (SDK / "template").iterdir() if path.name != "__pycache__")
+
+
+def test_new_writes_into_no_folder_that_has_something(sdk, desk):
+    (desk / "clock").mkdir()
+    sdk.do("new", "org.example.Clock", "Clock")
+    (desk / "clock/manifest.json").write_text("mine")
+    assert "clock" in sdk.fail("new", "org.example.Clock", "Clock")
+    assert (desk / "clock/manifest.json").read_text() == "mine"
+
+
+@pytest.mark.parametrize("app_id, name, says", [
+    ("clock", "Clock", "org.example.Clock"), ("../a.b.c", "Clock", "org.example.Clock"),
+    ("org.example.Clock", "", '"name"'), ("org.example.Clock", "x" * 41, '"name"'),
+])
+def test_new_with_a_wrong_id_or_name_makes_nothing(sdk, desk, app_id, name, says):
+    assert says in sdk.fail("new", app_id, name)
+    assert os.listdir(desk) == []
+
+
+# try ---------------------------------------------------------------------------
+
+SAYS_ALL = ('#!/bin/sh\necho "$MFRUIT_APP_ID|$MFRUIT_APP_VERSION|$MFRUIT_APP_DIR|$*"\n'
+            'echo tried >>"$MFRUIT_APP_DATA/log"\nexit 7\n')
+
+
+def test_try_starts_it_as_an_installed_app_but_with_other_data(computer, desk, monkeypatch):
+    computer.install()
+    computer.do("run", ID)
+    app = write_app(desk / "app", SAYS_ALL, version="1.1")
+    monkeypatch.chdir(app)
+    result = computer.run("try", ".", "one", "two words", XDG_CACHE_HOME=str(desk / "cache"))
+    assert result.returncode == 7, result.stderr
+    assert result.stdout == f"{ID}|1.1|{app}|one two words\n"
+    assert computer.log() == ["1.0"]
+    assert (desk / f"cache/mfruitos/try/{ID}/log").read_text() == "tried\n"
+    assert f"{ID}  1.0  Notes" in computer.do("list")
+
+
+def test_try_says_what_is_wrong(computer, desk):
+    write_app(desk / "app", mode=0o644)
+    assert "chmod +x" in computer.fail("try", "app")
+    assert computer.run("try").returncode == 2
+
+
+def test_an_app_for_another_computer_can_be_tried(computer, desk):
+    write_app(desk / "app", supported_boards=["raspberry-pi-5"])
+    result = computer.run("try", "app", XDG_CACHE_HOME=str(desk / "cache"))
+    assert "not for this computer" in result.stderr and result.stdout == "notes 1.0 \n"
+
+
+# The template ------------------------------------------------------------------
+
+DRIVE = """
+import sys
+sys.path.insert(0, {folder!r})
+import main
+from PySide6.QtCore import QObject
+if {picture!r}:
+    import PySide6.QtQuick  # the window's type, for the picture
+app, engine = main.load()
+window = engine.rootObjects()[0]
+assert window.property("title") == {title!r}, window.property("title")
+{steps}
+if {picture!r}:
+    app.processEvents()
+    window.grabWindow().save({picture!r})
+"""
+
+
+def drive(computer, folder, steps, title, picture="", **env):
+    """Opens a Python app's window off screen and goes through steps in it."""
+    pytest.importorskip("PySide6.QtQml")
+    data = computer.folder / "data"
+    data.mkdir(exist_ok=True)
+    manifest = json.loads((folder / "manifest.json").read_text())
+    script = DRIVE.format(folder=str(folder), steps=steps, title=title, picture=os.environ.get(picture, ""))
+    result = subprocess.run([sys.executable, "-B", "-c", script], capture_output=True, text=True, timeout=60, env={
+        **computer.env, "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software",
+        "QML_IMPORT_PATH": str(REPO / "desktop/themes"), "MFRUIT_APP_ID": manifest["id"],
+        "MFRUIT_APP_VERSION": manifest["version"], "MFRUIT_APP_DIR": str(folder), "MFRUIT_APP_DATA": str(data), **env})
+    # Nothing in it: QML says there what is wrong in a window.
+    assert (result.returncode, result.stderr) == (0, ""), result.stdout + result.stderr
+    return result.stdout
+
+
+ADD = 'window.findChild(QObject, "add").click(); print(window.findChild(QObject, "count").property("text"))'
+
+
+def test_the_template_s_window_counts_and_keeps_the_count(sdk, desk):
+    sdk.do("new", "org.example.Clock", "My Clock")
+    assert drive(sdk, desk / "clock", f"{ADD}; {ADD}", "My Clock", "PICTURE_TEMPLATE") == "1\n2\n"
+    assert drive(sdk, desk / "clock", ADD, "My Clock") == "3\n"
+
+
+def test_the_template_starts_after_its_data_was_damaged(sdk, desk):
+    sdk.do("new", "org.example.Clock", "My Clock")
+    (sdk.folder / "data").mkdir()
+    (sdk.folder / "data/count.json").write_text("{")
+    assert drive(sdk, desk / "clock", ADD, "My Clock") == "1\n"
+
+
+@pytest.mark.parametrize("name", ["template"])
+def test_the_manifests_fit_the_schema(name):
+    jsonschema = pytest.importorskip("jsonschema")
+    jsonschema.validate(json.loads((SDK / name / "manifest.json").read_text()), json.loads(SCHEMA.read_text()))

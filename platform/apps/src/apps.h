@@ -46,6 +46,9 @@ gboolean apps_install (Apps *apps, const char *package, gboolean update_only, Ap
 gboolean apps_roll_back (Apps *apps, const char *id, GError **error);
 gboolean apps_uninstall (Apps *apps, const char *id, gboolean delete_data, GError **error);
 
+/* Becomes the program of the app in a folder, with what an app is told. Returns
+ * only if it could not. */
+void apps_start (const AppManifest *manifest, const char *folder, const char *data, char **arguments);
 /* Becomes the app, or stays with it when its version is new. Returns the exit
  * status, and only if it did not become it. */
 int apps_run (Apps *apps, const char *id, char **arguments);

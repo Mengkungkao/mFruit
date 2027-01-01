@@ -161,6 +161,7 @@ private:
     void ask();
     void stopAsking();
     void tick();
+    void tellSystem(const QList<DisplayLogic::Screen> &screens);
     void save(const QList<DisplayLogic::Screen> &screens);
     QString savedText() const;
 

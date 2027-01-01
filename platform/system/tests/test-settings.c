@@ -67,11 +67,12 @@ test_table (void)
 {
   gsize n;
   const SystemSetting *settings = system_settings (&n);
-  g_assert_cmpuint (n, ==, 12);
+  g_assert_cmpuint (n, ==, 13);
   g_autoptr (GString) names = g_string_new (NULL);
   for (gsize i = 0; i < n; i++)
     g_string_append_printf (names, "%s%s", i > 0 ? " " : "", settings[i].name);
-  g_assert_cmpstr (names->str, ==, "hostname timezone networkTime i2c spi serial camera ssh vnc bootTo autologin wifiCountry");
+  g_assert_cmpstr (names->str, ==, "hostname timezone networkTime i2c spi serial camera ssh vnc bootTo autologin "
+                   "panelRotation wifiCountry");
 
   g_assert_null (system_setting_find ("boot"));
   g_assert_null (system_setting_find ("wifi-country"));
@@ -92,6 +93,7 @@ test_table (void)
      * for now. */
     { "bootTo", "s", "org.mfruitos.system1.raspberry-pi", FALSE },
     { "autologin", "s", "org.mfruitos.system1.raspberry-pi", FALSE },
+    { "panelRotation", "s", "org.mfruitos.system1.raspberry-pi", FALSE },
     { "wifiCountry", "s", "org.mfruitos.system1.raspberry-pi", FALSE },
   };
   for (gsize i = 0; i < G_N_ELEMENTS (expected); i++)
@@ -204,7 +206,7 @@ test_reading (Fixture *fixture, gconstpointer data)
     { "hostname", "raspberrypi" }, { "timezone", "Europe/London" }, { "i2c", "off" }, { "spi", "off" },
     /* A console in cmdline.txt with the port off is off. */
     { "serial", "off" }, { "camera", "on" }, { "ssh", "on" }, { "vnc", "off" },
-    { "autologin", "not set" }, { "wifiCountry", "not set" },
+    { "autologin", "not set" }, { "panelRotation", "0" }, { "wifiCountry", "not set" },
   };
   for (gsize i = 0; i < G_N_ELEMENTS (expected); i++)
     {

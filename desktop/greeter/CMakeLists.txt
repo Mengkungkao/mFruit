@@ -45,13 +45,16 @@ qt_add_qml_module(mfruitgreeter
         src/greetdclient.h src/greetdclient.cpp
         src/usermodel.h src/usermodel.cpp
         src/power.h src/power.cpp
+        src/paneltouch.h src/paneltouch.cpp
         "${common_dir}/keyboards.h"
         "${common_dir}/keyboarddevices.h" "${common_dir}/keyboarddevices.cpp"
         "${common_dir}/personname.h" "${common_dir}/personname.cpp"
     QML_FILES ${greeter_qml}
     # UserModel is a QAbstractListModel, which QtQml.Models describes.
+    # PanelTouch takes a window, which QtQuick describes.
     DEPENDENCIES
         QtQml.Models
+        QtQuick
     IMPORT_PATH
         ${MFRUITOS_QML_IMPORT_PATH}
 )
@@ -73,6 +76,14 @@ install(PROGRAMS greeter-session boot-to-desktop plymouth-quit start-greetd DEST
 
 if(MFRUITOS_QML_IMPORT_PATH)
     enable_testing()
+    find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
+    set(CMAKE_AUTOMOC ON)
+    # Its own copy: a QML module cannot be linked into a program.
+    add_executable(tst_paneltouch tests/tst_paneltouch.cpp src/paneltouch.h src/paneltouch.cpp)
+    target_include_directories(tst_paneltouch PRIVATE src)
+    target_link_libraries(tst_paneltouch PRIVATE Qt6::Quick Qt6::Test)
+    add_test(NAME paneltouch COMMAND tst_paneltouch)
+    set_tests_properties(paneltouch PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
     add_test(NAME qmllint-module
         COMMAND Qt6::qmllint --max-warnings 0 "@${CMAKE_BINARY_DIR}/.rcc/qmllint/mfruitgreeter.rsp")
     add_test(NAME qmllint-main

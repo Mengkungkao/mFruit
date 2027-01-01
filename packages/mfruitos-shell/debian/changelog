@@ -10,6 +10,13 @@ mfruitos-shell (0.33) trixie; urgency=medium
 
  -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 15:07:07 +1100
 
+mfruitos-shell (0.32) trixie; urgency=medium
+
+  * What Control Centre keeps of the screens follows Settings 0.28: a built-in
+    screen stays turned whatever else is connected, and at the login screen.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 16:10:00 +1100
+
 mfruitos-shell (0.30) trixie; urgency=medium
 
   * Control Centre has Lock beside Rest, when mfruitos-lock is installed.

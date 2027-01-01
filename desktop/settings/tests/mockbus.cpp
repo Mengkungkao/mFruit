@@ -515,6 +515,7 @@ void MockBus::configureSystem(const QVariantMap &values, bool denySet)
     mock(system1Path, u"AddMethod"_s,
          {settings, u"GetAll"_s, QString(), u"a{sv}a{ss}"_s,
           u"ret = (dbus.Dictionary(self.values, signature='sv'), dbus.Dictionary({}, signature='ss'))"_s});
+    mock(system1Path, u"AddMethod"_s, {settings, u"Get"_s, u"s"_s, u"v"_s, u"ret = self.values[args[0]]"_s});
     mock(system1Path, u"AddMethod"_s,
          {settings, u"Set"_s, u"sv"_s, u"b"_s,
           deny

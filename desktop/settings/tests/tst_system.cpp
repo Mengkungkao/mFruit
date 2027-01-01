@@ -3,7 +3,9 @@
 // firmware says about power and heat, clearing the downloaded packages, and
 // who is logged in. Changing a setting is tested with the Wi-Fi country
 // (tst_wifi) and the clock (tst_datetime).
+#include "displaysettings.h"
 #include "mockbus.h"
+#include "mockscreens.h"
 #include "systemsettings.h"
 
 #include <QSignalSpy>
@@ -21,6 +23,7 @@ class TestSystem : public QObject
 private Q_SLOTS:
     void initTestCase()
     {
+        MockScreens::isolate();
         if (!MockBus::available())
             QSKIP("needs dbus-daemon and python3-dbusmock");
         m_mock = new MockBus;
@@ -165,6 +168,49 @@ private Q_SLOTS:
         system.clearPackages();
         QTRY_COMPARE(failed.count(), 1);
         QCOMPARE(failed[0], QVariantList({u"packages"_s, u"Only an administrator can change this."_s, true}));
+    }
+
+    // How a built-in panel is turned goes for the login screen too, and for
+    // nothing else on the Display page.
+    void theLoginScreenIsTurnedAlong()
+    {
+        m_mock->configureSystem({{u"panelRotation"_s, u"0"_s}});
+        MockScreens screens;
+        QVERIFY2(screens.start(), qPrintable(screens.why()));
+        screens.reset();
+        screens.plug(u"DSI-1"_s, QString(), {u"800x1280@60000!"_s});
+        screens.plug(u"HDMI-A-1"_s, u"Dell Inc.|DELL U2415|7MT0"_s, {u"1920x1080@60000!"_s});
+        DisplaySettings display;
+        QSignalSpy failed(&display, &DisplaySettings::failed);
+        QTRY_COMPARE(display.screens()->rowCount(), 2);
+        const auto turn = [&](const QString &screen, const QString &turns) {
+            QTRY_VERIFY(display.property("ready").toBool() || !display.asking());
+            display.choose(screen, u"rotation"_s, turns);
+            QTRY_VERIFY(display.asking());
+            display.keep();
+        };
+        turn(u"HDMI-A-1"_s, u"2"_s);
+        QTRY_COMPARE(m_mock->systemCalls(u"Get"_s).size(), 1);
+        QTest::qWait(100);
+        QCOMPARE(m_mock->systemCalls(u"Set"_s).size(), 0);
+        turn(u"DSI-1"_s, u"3"_s);
+        QTRY_COMPARE(m_mock->systemCalls(u"Set"_s).size(), 1);
+        SystemSettings system;
+        QTRY_COMPARE(system.values().value(u"panelRotation"_s).toString(), u"270"_s);
+        QCOMPARE(failed.count(), 0);
+        // Not allowed: the screen stays as it was set, and the person is told.
+        m_mock->configureSystem({{u"panelRotation"_s, u"270"_s}}, true);
+        turn(u"DSI-1"_s, u"1"_s);
+        QTRY_COMPARE(failed.count(), 1);
+        QVERIFY(screens.state(u"DSI-1"_s).endsWith(u"transform 1"_s));
+        // A prompt put away says nothing more.
+        m_mock->configureSystem({{u"panelRotation"_s, u"270"_s}});
+        m_mock->cancelPrompts();
+        turn(u"DSI-1"_s, u"0"_s);
+        QTRY_COMPARE(m_mock->systemCalls(u"Set"_s).size(), 1);
+        QTest::qWait(100);
+        QCOMPARE(failed.count(), 1);
+        QCOMPARE(screens.mistakes(), QString());
     }
 
     void whoIsLoggedIn()

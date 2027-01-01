@@ -83,6 +83,13 @@ bool needsAnswer(const Screen &before, const Screen &after);
 // make one of its own when no screen is on, and takes it away again.
 QList<Screen> thatCount(const QList<Screen> &screens);
 
+// A panel of the computer's own, such as the Whisplay HAT Plus: on a plug that
+// nobody pulls out.
+bool isBuiltIn(const Screen &screen);
+// A port that says nothing of what is plugged in, and may have nothing in it:
+// cmdline.txt can force an HDMI port on.
+bool isSilentPort(const Screen &screen);
+
 // What it takes of the desktop.
 QSize size(const Screen &screen);
 // What to call it, among the others.
@@ -140,6 +147,10 @@ QString mainText(const QList<Screen> &screens, const QString &name);
 // use is the first. After it comes what is only remembered: the last extended
 // desktop, and each screen alone, which is also what turns one on when the
 // only one in use is unplugged. The profiles of other screens stay.
+//
+// How a built-in panel is turned goes for every set of screens that it is in,
+// and the last profiles are for it with any others. A silent port beside it
+// makes no set of its own.
 QString withProfile(const QString &file, const QList<Screen> &screens, const QList<Screen> &before = {});
 
 } // namespace DisplayLogic

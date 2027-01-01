@@ -1,4 +1,4 @@
-mfruitos-shell (0.34) trixie; urgency=medium
+mfruitos-shell (0.35) trixie; urgency=medium
 
   * Notifications are at the right: banners slide in at the top right, stay
     while the pointer is over them, and go with a swipe to the right or their
@@ -8,7 +8,7 @@ mfruitos-shell (0.34) trixie; urgency=medium
     opens with a click and closes with Show Less. Clear one, a group or all.
   * No banner shows while Notification Centre is open.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 17:15:25 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 17:30:18 +1100
 
 mfruitos-shell (0.33) trixie; urgency=medium
 
@@ -21,6 +21,13 @@ mfruitos-shell (0.33) trixie; urgency=medium
   * With more than one screen, the main one comes in first after login.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 15:07:07 +1100
+
+mfruitos-shell (0.32) trixie; urgency=medium
+
+  * What Control Centre keeps of the screens follows Settings 0.28: a built-in
+    screen stays turned whatever else is connected, and at the login screen.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 16:10:00 +1100
 
 mfruitos-shell (0.30) trixie; urgency=medium
 

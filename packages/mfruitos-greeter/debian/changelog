@@ -7,6 +7,15 @@ mfruitos-greeter (0.13) trixie; urgency=medium
 
  -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 17:00:18 +1100
 
+mfruitos-greeter (0.12) trixie; urgency=medium
+
+  * A built-in screen, such as the Whisplay HAT Plus, is turned at the login
+    screen as it was set in Settings (Display).
+  * Touch on it lands where the finger is, also with a monitor connected and
+    with an HDMI port that is forced on: cage spread it over all screens.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 16:10:00 +1100
+
 mfruitos-greeter (0.11) trixie; urgency=medium
 
   * An HDMI port that cmdline.txt forces on no longer gets the login screen

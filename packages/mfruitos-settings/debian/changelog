@@ -1,3 +1,13 @@
+mfruitos-settings (0.28) trixie; urgency=medium
+
+  * Display: turning a built-in screen, such as the Whisplay HAT Plus, goes
+    for every set of screens that it is in, and for the login screen and the
+    boot splash (with mfruitos-system 0.14).
+  * Display: an HDMI port with nothing that answers in it makes no saved
+    layout of its own beside a built-in screen.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 16:10:00 +1100
+
 mfruitos-settings (0.27) trixie; urgency=medium
 
   * Lock Screen: Ask for the Password, how long after the screen turned off,

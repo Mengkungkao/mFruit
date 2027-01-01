@@ -65,7 +65,7 @@ sh -c 'pkttyagent --process $$ & sleep 0.5; exec busctl --system call org.mfruit
 
 ## Settings
 
-Every setting but the time zone, `networkTime` and `bootTo` is read and changed with
+Every setting but the time zone, `networkTime`, `bootTo` and `panelRotation` is read and changed with
 Raspberry Pi's own `raspi-config nonint`, so it changes the same files in the same way as on
 Raspberry Pi OS; mFruit OS has no settings tool of its own (the rule in
 [AGENTS.md](../../docs/AGENTS.md)). This replaces the Python wrapper
@@ -85,6 +85,7 @@ and keeps its rules:
 | `vnc` | b | `get_vnc`, `do_vnc` (wayvnc under labwc; `apt-get install wayvnc` first when it is missing) | no |
 | `bootTo` | s: `desktop`, `console` | none: systemd's `GetDefaultTarget` and `SetDefaultTarget` | at the next start |
 | `autologin` | s: a person's name, or empty | read from `/etc/systemd/system/getty@tty1.service.d/autologin.conf`; `do_autologin` | at the next start |
+| `panelRotation` | s: `0`, `90`, `180`, `270` | none: the option `video=DSI-1:panel_orientation=` on the line of `cmdline.txt` | at the next start |
 | `wifiCountry` | s | `get_wifi_country`, `do_wifi_country` | no |
 
 - A new value is checked before anyone is asked for a password and before
@@ -113,6 +114,12 @@ and keeps its rules:
 - raspi-config turns wayvnc on under labwc but does not install it. Raspberry
   Pi's package of it turns itself on when it is installed, so the desktop does
   not depend on it: it is installed when someone turns VNC on.
+- `panelRotation` is how a built-in screen on a DSI port, such as the
+  Whisplay HAT Plus, is turned before anyone has logged in. The kernel tells
+  the boot splash, and the login screen reads the line itself. Display in
+  Settings sets it along with the person's own setting. Only that one option
+  is added, changed or, for `0`, taken away; the line as it was first stays
+  in `cmdline.txt.before-rotation`. It is refused with no such screen.
 - The clock goes to systemd-timedated, as with `timedatectl`: `networkTime`
   turns systemd-timesyncd (or another time service it knows) on and off, and
   `SetTime` sets the time by hand, from 2000 to 2099. timedated refuses that

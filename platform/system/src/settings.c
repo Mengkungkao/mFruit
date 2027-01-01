@@ -2,6 +2,7 @@
 
 #include "boot.h"
 #include "clock.h"
+#include "panel.h"
 #include "raspi.h"
 #include "timezone.h"
 
@@ -22,6 +23,7 @@ static const SystemSetting SETTINGS[] = {
   { "vnc", "VNC", SYSTEM_KIND_VNC, "vnc", PI, FALSE },
   { "bootTo", "what the computer starts to", SYSTEM_KIND_BOOT_TO, NULL, PI, FALSE },
   { "autologin", "automatic login", SYSTEM_KIND_AUTOLOGIN, NULL, PI, FALSE },
+  { "panelRotation", "the rotation of the built-in screen", SYSTEM_KIND_PANEL, NULL, PI, FALSE },
   { "wifiCountry", "the Wi-Fi country", SYSTEM_KIND_COUNTRY, NULL, PI, FALSE },
 };
 
@@ -128,6 +130,14 @@ system_setting_check (const SystemConfig *config, const SystemSetting *setting, 
       if (*text != '\0' && !system_boot_person (config, text))
         {
           g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_INVALID, "'%s' is not a person who can log in", text);
+          return NULL;
+        }
+      break;
+    case SYSTEM_KIND_PANEL:
+      if (!system_panel_rotation_valid (text))
+        {
+          g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_INVALID,
+                       "the built-in screen is turned by \"0\", \"90\", \"180\" or \"270\" degrees, not '%s'", text);
           return NULL;
         }
       break;
@@ -252,6 +262,13 @@ system_setting_read (const SystemConfig *config, const SystemSetting *setting, G
     case SYSTEM_KIND_AUTOLOGIN:
       value = g_variant_new_take_string (system_boot_read_autologin (config));
       break;
+    case SYSTEM_KIND_PANEL:
+      {
+        char *rotation = system_panel_read_rotation (config, error);
+        if (rotation != NULL)
+          value = g_variant_new_take_string (rotation);
+        break;
+      }
     case SYSTEM_KIND_COUNTRY:
       {
         char *code = read_country (config, error);
@@ -323,6 +340,8 @@ change (const SystemConfig *config, const SystemCaller *caller, const SystemSett
       return system_boot_set_to (config, g_variant_get_string (value, NULL), error);
     case SYSTEM_KIND_AUTOLOGIN:
       return system_boot_set_autologin (config, g_variant_get_string (value, NULL), error);
+    case SYSTEM_KIND_PANEL:
+      return system_panel_set_rotation (config, g_variant_get_string (value, NULL), error);
     case SYSTEM_KIND_SERIAL:
       {
         /* As raspi-config's own menu does: the console first, then the
@@ -384,6 +403,7 @@ system_setting_write (const SystemConfig *config, const SystemCaller *caller, co
         g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_FAILED, "%s, but %s is %s%s",
                      setting->kind == SYSTEM_KIND_NETWORK_TIME ? "systemd-timedated answered"
                      : setting->kind == SYSTEM_KIND_BOOT_TO    ? "systemd answered"
+                     : setting->kind == SYSTEM_KIND_PANEL      ? "the startup file was changed"
                                                                : "raspi-config ran",
                      setting->label, g_variant_equal (now, was) ? "still " : "", shown);
       return FALSE;

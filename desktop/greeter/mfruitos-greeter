@@ -5,10 +5,40 @@
 # MFRUITOS_GREETER_DIR runs another copy of Main.qml, for example the one in
 # a source tree; MFRUIT_QML_IMPORT adds a directory of QML modules to use
 # before the installed ones; MFRUIT_QML names another qml tool.
+#
+# A built-in panel, such as the Whisplay HAT Plus, is turned as cmdline.txt
+# says, where Settings (Display) writes it for the boot splash too:
+# video=DSI-1:panel_orientation=right_side_up. cage cannot turn a screen;
+# kanshi does, alone and beside one or two others. MFRUITOS_CMDLINE_FILE and
+# MFRUIT_KANSHI name another file and another kanshi, for tests.
 set -eu
 
 dir=${MFRUITOS_GREETER_DIR:-/usr/share/mfruitos-greeter}
 qml=${MFRUIT_QML:-/usr/lib/qt6/bin/qml}
+
+cmdline=${MFRUITOS_CMDLINE_FILE:-/boot/firmware/cmdline.txt}
+kanshi=${MFRUIT_KANSHI:-kanshi}
+turned=
+if [ -r "$cmdline" ]; then
+	turned=$(head -n 1 "$cmdline" | tr '[:space:]' '\n' |
+		sed -n 's/^video=\(DSI-[0-9]\{1,\}\):panel_orientation=\([a-z_]*\)$/\1 \2/p' | tail -n 1)
+fi
+case ${turned#* } in
+left_side_up) turns=1 degrees=90 ;;
+upside_down) turns=2 degrees=180 ;;
+right_side_up) turns=3 degrees=270 ;;
+*) turns=0 degrees= ;;
+esac
+if [ -n "$degrees" ] && [ -n "${XDG_RUNTIME_DIR:-}" ] && command -v "$kanshi" >/dev/null 2>&1; then
+	config=$XDG_RUNTIME_DIR/mfruitos-greeter-screens
+	panel="output \"${turned% *}\" enable transform $degrees"
+	if printf 'profile {\n%s\n}\nprofile {\n%s\n%s\n}\nprofile {\n%s\n%s\n%s\n}\n' \
+		"$panel" "$panel" 'output "*" enable' "$panel" 'output "*" enable' 'output "*" enable' >"$config"; then
+		# It ends with cage.
+		"$kanshi" --config "$config" &
+		set -- --panel-turns "$turns" "$@"
+	fi
+fi
 
 if [ -n "${MFRUIT_QML_IMPORT:-}" ]; then
 	exec "$qml" -I "$MFRUIT_QML_IMPORT" "$dir/Main.qml" -- "$@"

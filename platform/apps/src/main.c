@@ -1,9 +1,11 @@
 /* mfruit-app: installs, updates, rolls back and removes the person's mFruit OS
  * apps, and starts them. */
 #include "apps.h"
+#include "author.h"
 #include "catalogue.h"
 #include "files.h"
 
+#include <langinfo.h>
 #include <locale.h>
 #include <stdio.h>
 #include <string.h>
@@ -22,6 +24,9 @@ static const char usage[] =
     "  run ID [ARGUMENT...]           start an app\n"
     "  check FILE                     whether a file is an app for this computer\n"
     "  manifest FILE                  the manifest.json of an app for any computer\n"
+    "\n"
+    "For who makes an app:\n"
+    "  build FOLDER                   make the app's file, if it would install\n"
     "\n"
     "Apps are not kept apart from your files: an app can read and change what you can.\n";
 
@@ -261,10 +266,28 @@ install (Apps *apps, const char *what, gboolean update_only, gboolean yes, GErro
   return good;
 }
 
+static gboolean
+build (Apps *apps, const char *folder, GError **error)
+{
+  g_autoptr (AppManifest) manifest = NULL;
+  g_autofree char *package = author_build (apps, folder, &manifest, error);
+  if (package == NULL)
+    return FALSE;
+  print_manifest (manifest);
+  g_autoptr (GError) unfit = NULL;
+  if (!app_manifest_fits (manifest, apps->root, &unfit))
+    g_print ("It is not for this computer: %s\n", unfit->message);
+  g_print ("Made %s\n", package);
+  return TRUE;
+}
+
 int
 main (int argc, char **argv)
 {
   setlocale (LC_ALL, "");
+  /* The names in an app are UTF-8, which libarchive takes from the locale. */
+  if (!g_str_equal (nl_langinfo (CODESET), "UTF-8"))
+    setlocale (LC_CTYPE, "C.UTF-8");
   const char *command = argc > 1 ? argv[1] : "";
   if (g_str_equal (command, "--help") || g_str_equal (command, "help"))
     {
@@ -343,6 +366,8 @@ main (int argc, char **argv)
     good = check (apps, what, FALSE, &error);
   else if (what != NULL && g_str_equal (command, "manifest") && option == NULL)
     good = check (apps, what, TRUE, &error);
+  else if (what != NULL && g_str_equal (command, "build") && option == NULL)
+    good = build (apps, what, &error);
   else
     {
       g_printerr ("%s", usage);

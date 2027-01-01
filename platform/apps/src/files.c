@@ -205,6 +205,122 @@ app_unpack (const char *package, const char *folder, GError **error)
   return good;
 }
 
+static gboolean
+stays_out (const char *name)
+{
+  return name[0] == '.' || g_str_equal (name, "__pycache__") || g_str_has_suffix (name, ".mfruitapp");
+}
+
+static gboolean
+pack_fail (struct archive *archive, GError **error)
+{
+  g_set_error (error, APP_ERROR, 0, "cannot write the app's file: %s", archive_error_string (archive));
+  return FALSE;
+}
+
+static gboolean
+pack_content (struct archive *archive, const char *path, gint64 size, GError **error)
+{
+  const int fd = open (path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+  if (fd < 0)
+    return fail (error, "read", path);
+  g_autofree char *block = g_malloc (64 * 1024);
+  gboolean good = TRUE;
+  while (good && size > 0)
+    {
+      const ssize_t length = read (fd, block, MIN (size, 64 * 1024));
+      if (length < 0 && errno == EINTR)
+        continue;
+      if (length < 0)
+        good = fail (error, "read", path);
+      else if (length == 0)
+        {
+          g_set_error (error, APP_ERROR, 0, "%s became shorter while it was read", path);
+          good = FALSE;
+        }
+      else if (archive_write_data (archive, block, length) != length)
+        good = pack_fail (archive, error);
+      size -= length;
+    }
+  close (fd);
+  return good;
+}
+
+static int
+compare_names (const void *a, const void *b)
+{
+  return strcmp (*(const char * const *) a, *(const char * const *) b);
+}
+
+/* What is in a folder; inside is its name in the app, "" for the app's own. */
+static gboolean
+pack_folder (struct archive *archive, const char *folder, const char *inside, GError **error)
+{
+  g_autoptr (GDir) dir = g_dir_open (folder, 0, error);
+  if (dir == NULL)
+    return FALSE;
+  g_autoptr (GPtrArray) names = g_ptr_array_new_with_free_func (g_free);
+  const char *found;
+  while ((found = g_dir_read_name (dir)) != NULL)
+    if (!stays_out (found))
+      g_ptr_array_add (names, g_strdup (found));
+  g_ptr_array_sort (names, compare_names);
+
+  for (guint i = 0; i < names->len; i++)
+    {
+      g_autofree char *path = g_build_filename (folder, names->pdata[i], NULL);
+      g_autofree char *name = inside[0] != '\0' ? g_strconcat (inside, "/", names->pdata[i], NULL)
+                                                 : g_strdup (names->pdata[i]);
+      struct stat info;
+      if (lstat (path, &info) != 0)
+        return fail (error, "read", path);
+      const gboolean is_link = S_ISLNK (info.st_mode);
+      g_autofree char *target = is_link ? g_file_read_link (path, error) : NULL;
+      if (is_link && target == NULL)
+        return FALSE;
+      if ((!is_link && !S_ISREG (info.st_mode) && !S_ISDIR (info.st_mode)) || !g_utf8_validate (name, -1, NULL)
+          || (is_link && !g_utf8_validate (target, -1, NULL)))
+        {
+          g_autofree char *shown = g_filename_display_name (name);
+          g_set_error (error, APP_ERROR, 0, "the app has something that is no file, folder or link: %s", shown);
+          return FALSE;
+        }
+      /* Nothing of when, where and by whom: the time stays 0, and the owner. */
+      struct archive_entry *entry = archive_entry_new ();
+      archive_entry_update_pathname_utf8 (entry, name);
+      archive_entry_set_filetype (entry, info.st_mode & S_IFMT);
+      archive_entry_set_perm (entry, S_ISREG (info.st_mode) && !(info.st_mode & 0100) ? 0644 : 0755);
+      archive_entry_set_mtime (entry, 0, 0);
+      archive_entry_set_size (entry, S_ISREG (info.st_mode) ? info.st_size : 0);
+      if (is_link)
+        archive_entry_update_symlink_utf8 (entry, target);
+      const gboolean begun = archive_write_header (archive, entry) == ARCHIVE_OK;
+      archive_entry_free (entry);
+      if (!begun)
+        return pack_fail (archive, error);
+      if (S_ISREG (info.st_mode) && !pack_content (archive, path, info.st_size, error))
+        return FALSE;
+      if (S_ISDIR (info.st_mode) && !pack_folder (archive, path, name, error))
+        return FALSE;
+    }
+  return TRUE;
+}
+
+gboolean
+app_pack (const char *folder, const char *package, GError **error)
+{
+  struct archive *archive = archive_write_new ();
+  archive_write_set_format_pax_restricted (archive);
+  archive_write_add_filter_gzip (archive);
+  archive_write_set_filter_option (archive, "gzip", "timestamp", NULL);
+  gboolean good = archive_write_open_filename (archive, package) == ARCHIVE_OK || pack_fail (archive, error);
+  good = good && pack_folder (archive, folder, "", error);
+  if (archive_write_close (archive) != ARCHIVE_OK && good)
+    good = pack_fail (archive, error);
+  archive_write_free (archive);
+  return good;
+}
+
 gboolean
 app_copy (const char *from, const char *to, GError **error)
 {

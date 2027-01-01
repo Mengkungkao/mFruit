@@ -17,7 +17,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(API_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../api" CACHE PATH "The folder of the manifest's schema")
 
 function(add_program name)
-    add_executable(${name} src/apps.c src/apps.h src/catalogue.c src/catalogue.h src/files.c src/files.h src/main.c src/manifest.c src/manifest.h)
+    add_executable(${name} src/apps.c src/apps.h src/author.c src/author.h src/catalogue.c src/catalogue.h src/files.c src/files.h src/main.c src/manifest.c src/manifest.h)
     target_link_libraries(${name} PRIVATE PkgConfig::GIO PkgConfig::JSON PkgConfig::ARCHIVE PkgConfig::CURL)
     target_compile_definitions(${name} PRIVATE G_LOG_DOMAIN="mfruit-app" APPS_VERSION="${PROJECT_VERSION}"
         CATALOGUE_URL="https://mengkungkao.github.io/mFruit/catalogue/catalogue.json.asc"

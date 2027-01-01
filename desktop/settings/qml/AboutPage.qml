@@ -10,6 +10,8 @@ import MFruit
 DetailPage {
     id: page
 
+    // Somebody can see the window.
+    property bool seen: true
     readonly property alias system: systemSettings
     readonly property alias computer: computerInfo
     // For tests.
@@ -42,7 +44,7 @@ DetailPage {
 
     Timer {
         interval: 3000
-        running: true
+        running: page.seen
         repeat: true
         triggeredOnStart: true
         onTriggered: page.look()

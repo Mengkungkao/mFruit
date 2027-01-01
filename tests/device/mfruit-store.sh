@@ -5,7 +5,7 @@
 #   tests/device/mfruit-store.sh <user>@<address> [<.deb> ...]
 #
 # The .deb files, if given, are installed first (mfruitos-store,
-# mfruitos-core and mfruitos-system 0.6 or later): sudo on the Pi asks for the
+# mfruitos-core and mfruitos-system 0.12 or later): sudo on the Pi asks for the
 # password of that user; type it when asked. The Pi needs the internet.
 #
 # It asks the owner to install VLC in mFruit Store while something else has
@@ -90,7 +90,7 @@ if [ $# -gt 0 ]; then
 	on_pi sync
 fi
 
-for need in mfruitos-store:0.1 mfruitos-core:0.1 mfruitos-system:0.6 packagekit:1.3; do
+for need in mfruitos-store:0.1 mfruitos-core:0.1 mfruitos-system:0.12 packagekit:1.3; do
 	package=${need%:*}
 	version=$(on_pi "dpkg-query -W -f '\${Version}' $package") || version=
 	if [ -n "$version" ] && dpkg --compare-versions "$version" ge "${need#*:}"; then
@@ -104,6 +104,14 @@ if on_pi "pgrep -u $person -x labwc" >/dev/null; then
 	say "PASS: $person is logged in to the desktop"
 else
 	say "FAIL: $person is not logged in to the desktop: log in on the Pi's screen and run this again"
+	exit 1
+fi
+# For a transaction that is not there: PackageKit itself would say so.
+if on_pi "busctl --system call org.freedesktop.PackageKit /1_none org.freedesktop.PackageKit.Transaction \
+	SetHints as 1 background=false 2>&1" | grep -q 'Access denied'; then
+	say "PASS: only root may give PackageKit hints"
+else
+	say "FAIL: $person may give PackageKit hints, by which a program can become root"
 	exit 1
 fi
 if installed vlc; then

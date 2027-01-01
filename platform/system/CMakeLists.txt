@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 # The version is the package's (debian/changelog); tests/test_system.py
 # checks that they agree.
-project(mfruitos-system VERSION 0.10 LANGUAGES C)
+project(mfruitos-system VERSION 0.13 LANGUAGES C)
 
 include(GNUInstallDirs)
 find_package(PkgConfig REQUIRED)
@@ -73,6 +73,8 @@ install(TARGETS mfruitos-system mfruitos-wifi-keepalive mfruitos-screens RUNTIME
 install(FILES ${INTERFACES} DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/interfaces)
 install(FILES org.mfruitos.System1.service DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/system-services)
 install(FILES org.mfruitos.System1.conf DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/system.d)
+# Read after PackageKit's own rules in /usr/share; the file says why.
+install(FILES mfruitos-packagekit.conf DESTINATION ${CMAKE_INSTALL_FULL_SYSCONFDIR}/dbus-1/system.d)
 install(FILES mfruitos-system.service mfruitos-wifi-keepalive.service mfruitos-screens.service
     DESTINATION lib/systemd/system)
 install(FILES 60-mfruitos-screens.rules DESTINATION lib/udev/rules.d)

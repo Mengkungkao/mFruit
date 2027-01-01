@@ -1,3 +1,24 @@
+mfruitos-system (0.13) trixie; urgency=medium
+
+  * A monitor that is plugged in and stays black because the desktop looked a
+    moment too early is set up again after five seconds, as when its cable is
+    pulled out and put back. One that the desktop turned off is left off.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 31 Dec 2026 03:55:40 +1100
+
+mfruitos-system (0.12) trixie; urgency=high
+
+  * Security: only root may give PackageKit hints
+    (/etc/dbus-1/system.d/mfruitos-packagekit.conf). PackageKit 1.3.1 in
+    Debian Trixie takes a language from anybody without checking it, and any
+    program on the computer could become root that way (GHSA-rrjq-gjgq-xvgj).
+    mFruit Store and Software Update do not need hints. pkcon and other
+    programs that use PackageKit's own library now work for root only.
+  * The password for removing an app is kept for a few minutes, as the one for
+    installing is: mFruit Store asks for it before PackageKit does.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Thu, 31 Dec 2026 02:06:45 +1100
+
 mfruitos-system (0.10) trixie; urgency=medium
 
   * The packages apt has downloaded and installed already can be cleared:

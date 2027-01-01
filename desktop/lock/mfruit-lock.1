@@ -1,0 +1,40 @@
+.TH MFRUIT-LOCK 1 2026-12-31 "mFruit OS" "mFruit OS"
+.SH NAME
+mfruit-lock \- lock the mFruit OS desktop
+.SH SYNOPSIS
+.B systemctl --user start mfruitos-lock.service
+.SH DESCRIPTION
+.B mfruit-lock
+locks the desktop until the password of the person who is logged in is typed.
+Every screen shows the time, the date and who is logged in, and nothing of the
+desktop. Super+L locks at once, as does Lock in Control Centre.
+.PP
+The compositor holds the lock. Should
+.B mfruit-lock
+end before the password was right, the screens stay black and locked, and
+mfruitos-lock.service starts it again.
+.PP
+A person who has no password is never locked out: the desktop stays open.
+.PP
+The password is checked by PAM and is never logged.
+.SH OPTIONS
+.TP
+.B \-\-version
+Print the version and exit.
+.SH EXIT STATUS
+0 when the desktop is unlocked, or is not locked because the person has no
+password or another program has the lock; 2 when the compositor cannot lock; 1
+for anything else.
+.SH ENVIRONMENT
+.TP
+.B QT_LOGGING_RULES
+.B mfruit.lock.debug=true
+logs more of what it does.
+.SH FILES
+.TP
+.I /etc/pam.d/mfruitos-lock
+How PAM checks the password.
+.SH SEE ALSO
+.BR mfruit\-shell (1),
+.BR passwd (1),
+.BR pam (7)

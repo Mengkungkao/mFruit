@@ -35,9 +35,12 @@ public:
     // Before run(): another one waited for the same thing, and this goes on
     // with that. It waits until PackageKit says that it does something.
     void setStillWaiting() { m_waiting = true; }
-    // Before run(): polkit may have the desktop ask for a password. A
-    // configuration file that was changed on this computer is kept either way.
-    void setInteractive(bool interactive) { m_interactive = interactive; }
+    // Before run(): asks polkit about this action first, which may have the
+    // desktop ask for a password. PackageKit asks polkit as well, but lets it
+    // ask nobody unless it is told to with SetHints, and mfruitos-system
+    // closes that call (mfruitos-packagekit.conf). A password given is kept
+    // for a few minutes, so PackageKit's own question is answered then.
+    void setPolkitAction(const QString &action) { m_polkitAction = action; }
 
     // Makes a transaction and calls a method of it.
     void run(const QString &method, const QVariantList &arguments);
@@ -55,7 +58,7 @@ public:
     uint percentage() const { return m_properties.value(QStringLiteral("Percentage"), 101u).toUInt(); }
     bool cancellable() const
     {
-        return m_waiting || m_properties.value(QStringLiteral("AllowCancel")).toBool();
+        return m_waiting || m_asking || m_properties.value(QStringLiteral("AllowCancel")).toBool();
     }
     qulonglong downloadSize() const { return m_properties.value(QStringLiteral("DownloadSizeRemaining")).toULongLong(); }
     bool ended() const { return m_ended; }
@@ -89,6 +92,7 @@ private Q_SLOTS:
 
 private:
     void start();
+    void create();
     void listen(const QString &path);
     void stopListening();
     void setWaiting(bool waiting);
@@ -107,8 +111,10 @@ private:
     QTimer m_retry;
     QTimer m_queued;
     bool m_patient = false;
-    bool m_interactive = false;
+    QString m_polkitAction;
     bool m_waiting = false;
+    // polkit has not answered yet: there is nothing at PackageKit.
+    bool m_asking = false;
     // This attempt found the lock taken.
     bool m_locked = false;
     bool m_ended = false;

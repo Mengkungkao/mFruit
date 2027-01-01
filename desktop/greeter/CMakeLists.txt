@@ -2,7 +2,7 @@
 # user list, power, and the login screen), the greeter's main QML file and
 # its launchers. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-greeter VERSION 0.6 LANGUAGES CXX)
+project(mfruitos-greeter VERSION 0.8 LANGUAGES CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick Network DBus)
 find_package(PkgConfig REQUIRED)
@@ -21,13 +21,21 @@ set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
 # it set, `ctest` lints every QML file and fails on any warning.
 set(MFRUITOS_QML_IMPORT_PATH "" CACHE PATH "Directory that holds the MFruit QML module, for qmllint")
 
-# What the shell and the login screen share (desktop/common).
+# What the login screen shares with the shell and the lock screen
+# (desktop/common).
 set(common_dir "${CMAKE_CURRENT_SOURCE_DIR}/../common")
 
+set(greeter_qml
+    qml/LoginScreen.qml
+    "${common_dir}/qml/login/ClockFace.qml"
+    "${common_dir}/qml/login/PasswordField.qml"
+    "${common_dir}/qml/login/ScreenKeyboard.qml"
+)
 # The QML files sit at the module's top, not in qml/.
-set_source_files_properties(qml/LoginScreen.qml PROPERTIES QT_RESOURCE_ALIAS LoginScreen.qml)
-set_source_files_properties(qml/PasswordField.qml PROPERTIES QT_RESOURCE_ALIAS PasswordField.qml)
-set_source_files_properties(qml/ScreenKeyboard.qml PROPERTIES QT_RESOURCE_ALIAS ScreenKeyboard.qml)
+foreach(file ${greeter_qml})
+    get_filename_component(name "${file}" NAME)
+    set_source_files_properties("${file}" PROPERTIES QT_RESOURCE_ALIAS "${name}")
+endforeach()
 
 qt_add_qml_module(mfruitgreeter
     URI MFruit.Greeter
@@ -37,12 +45,10 @@ qt_add_qml_module(mfruitgreeter
         src/greetdclient.h src/greetdclient.cpp
         src/usermodel.h src/usermodel.cpp
         src/power.h src/power.cpp
-        src/keyboards.h
+        "${common_dir}/keyboards.h"
         "${common_dir}/keyboarddevices.h" "${common_dir}/keyboarddevices.cpp"
-    QML_FILES
-        qml/LoginScreen.qml
-        qml/PasswordField.qml
-        qml/ScreenKeyboard.qml
+        "${common_dir}/personname.h" "${common_dir}/personname.cpp"
+    QML_FILES ${greeter_qml}
     # UserModel is a QAbstractListModel, which QtQml.Models describes.
     DEPENDENCIES
         QtQml.Models

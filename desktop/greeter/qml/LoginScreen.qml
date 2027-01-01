@@ -199,20 +199,6 @@ FocusScope {
         location: StandardPaths.writableLocation(StandardPaths.GenericConfigLocation) + "/mfruitos-greeter.conf"
     }
 
-    // The time, kept to the minute by a timer that wakes once a minute.
-    QtObject {
-        id: clock
-
-        property date now: new Date()
-    }
-
-    Timer {
-        interval: (60 - clock.now.getSeconds()) * 1000 - clock.now.getMilliseconds() + 50
-        running: true
-        repeat: true
-        onTriggered: clock.now = new Date()
-    }
-
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
@@ -221,7 +207,7 @@ FocusScope {
         }
     }
 
-    Column {
+    ClockFace {
         id: clockFace
 
         readonly property bool fits: y + height + Theme.space.xs <= card.raisedY
@@ -229,26 +215,11 @@ FocusScope {
         objectName: "clock"
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.round(parent.height * 0.1)
-        spacing: Theme.space.xxs
+        shortSide: Math.min(screen.width, screen.height)
         opacity: screen.welcoming || (screen.keyboardShown && !fits) ? 0 : 1
 
         Behavior on opacity {
             NumberAnimation { duration: Theme.motion.fade; easing.type: Theme.motion.easeOut }
-        }
-
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            font.family: "Inter Display"
-            font.pixelSize: Math.round(Math.min(screen.width, screen.height) * 0.12)
-            font.weight: Font.Bold
-            color: Theme.color.label
-            text: Qt.formatTime(clock.now, Qt.locale().timeFormat(Locale.ShortFormat).replace(/[:.]ss?/, ""))
-        }
-        Label {
-            anchors.horizontalCenter: parent.horizontalCenter
-            textStyle: Theme.type.title3
-            color: Theme.color.secondaryLabel
-            text: clock.now.toLocaleDateString(Qt.locale(), "dddd d MMMM")
         }
     }
 

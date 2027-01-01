@@ -1,5 +1,6 @@
 #include "packagekit.h"
 #include "packagelogic.h"
+#include "polkitask.h"
 
 #include <QDBusConnection>
 #include <QDBusError>
@@ -49,6 +50,33 @@ void PackageKitTransaction::run(const QString &method, const QVariantList &argum
 
 void PackageKitTransaction::start()
 {
+    if (m_polkitAction.isEmpty()) {
+        create();
+        return;
+    }
+    m_asking = true;
+    PolkitAsk::ask(this, m_polkitAction, [this](PolkitAsk::Answer answer) {
+        m_asking = false;
+        // Cancelled meanwhile.
+        if (m_ended)
+            return;
+        switch (answer) {
+        case PolkitAsk::Answer::Allowed:
+            create();
+            break;
+        case PolkitAsk::Answer::Denied:
+            Q_EMIT error(errorNotAuthorized, u"polkit did not allow it."_s);
+            end(exitFailed);
+            break;
+        case PolkitAsk::Answer::Cancelled:
+            end(exitCancelled);
+            break;
+        }
+    });
+}
+
+void PackageKitTransaction::create()
+{
     const QDBusMessage message = QDBusMessage::createMethodCall(service, path, service, u"CreateTransaction"_s);
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
@@ -62,12 +90,8 @@ void PackageKitTransaction::start()
             return;
         }
         listen(reply.value().path());
-        // Nobody answers questions: a configuration file that was changed
-        // here is kept, and polkit asks for a password only when it may.
-        QDBusMessage hints = QDBusMessage::createMethodCall(service, m_path, transactionInterface, u"SetHints"_s);
-        hints.setArguments({QStringList{m_interactive ? u"interactive=true"_s : u"interactive=false"_s,
-                                        u"background=false"_s}});
-        QDBusConnection::systemBus().asyncCall(hints);
+        // No hints: PackageKit then asks nobody anything, and a configuration
+        // file that was changed here is kept.
         call(m_method, m_arguments);
     });
 }

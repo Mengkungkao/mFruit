@@ -2,11 +2,16 @@
 // removing it, waiting for others, and everything that can go wrong. Against
 // a stand-in for PackageKit (MockPackages) on a bus of the test's own.
 #include "mockpackages.h"
+#include "mockpolkit.h"
 #include "packagekit.h"
 #include "softwarepackage.h"
 #include "testbus.h"
 #include "testcatalogue.h"
 
+#include <QDBusConnection>
+#include <QDBusObjectPath>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -28,6 +33,7 @@ class TestSoftwarePackage : public QObject
 
     TestBus m_bus{TestBus::System};
     MockPackages *m_kit = nullptr;
+    MockPolkit *m_polkit = nullptr;
 
     // Looked at, as when its page is opened.
     std::unique_ptr<SoftwarePackage> vlc()
@@ -35,6 +41,19 @@ class TestSoftwarePackage : public QObject
         auto package = std::make_unique<SoftwarePackage>(u"vlc"_s, u"VLC"_s, m_kit->installed(u"vlc"_s));
         package->look();
         return package;
+    }
+
+    // PackageKit has no transaction, and has told the Store how each ended: its
+    // answer comes after that.
+    static bool noAttemptRuns()
+    {
+        const QDBusMessage question = QDBusMessage::createMethodCall(
+            PackageKitTransaction::service, PackageKitTransaction::path, PackageKitTransaction::service,
+            u"GetTransactionList"_s);
+        QDBusPendingCallWatcher watcher(QDBusConnection::systemBus().asyncCall(question));
+        QSignalSpy answered(&watcher, &QDBusPendingCallWatcher::finished);
+        const QDBusPendingReply<QList<QDBusObjectPath>> reply = watcher;
+        return answered.wait() && reply.isValid() && reply.value().isEmpty();
     }
 
     // Something else installs a package that needs VLC.
@@ -53,6 +72,8 @@ private Q_SLOTS:
             QSKIP(qPrintable(m_bus.why()));
         m_kit = new MockPackages(this);
         QVERIFY(m_kit->start());
+        m_polkit = new MockPolkit(this);
+        QVERIFY(m_polkit->start());
         PackageKitTransaction::retryMs = 40;
         PackageKitTransaction::queuedMs = 60;
     }
@@ -62,6 +83,7 @@ private Q_SLOTS:
         if (m_kit == nullptr)
             QSKIP("no bus");
         m_kit->reset();
+        m_polkit->reset();
         m_kit->addPackage(u"vlc"_s, u"1:3.0.24-0+deb13u1+rpt4"_s);
     }
 
@@ -124,7 +146,7 @@ private Q_SLOTS:
         QCOMPARE(package->version(), u"3.0.24"_s);
         QCOMPARE(package->problem(), QString());
         QCOMPARE(m_kit->actions(), QStringList{u"InstallPackages vlc 1:3.0.24-0+deb13u1+rpt4"_s});
-        // Signed packages only, and a password may be asked for.
+        // Signed packages only.
         QCOMPARE(m_kit->flags(), 2.0);
     }
 
@@ -158,22 +180,93 @@ private Q_SLOTS:
         QCOMPARE(package->state(), SoftwarePackage::Available);
     }
 
-    void asksForAPassword()
+    // polkit is asked before PackageKit, which asks nobody for a password.
+    void asksPolkitFirst()
     {
         const auto package = vlc();
         QTRY_VERIFY(!package->looking());
-        QCOMPARE(m_kit->hints(), (QStringList{u"interactive=false"_s, u"background=false"_s}));
-        m_kit->hold(u"InstallPackages"_s);
+        // Looking changes nothing.
+        QCOMPARE(m_polkit->asked(), QStringList());
         package->install();
-        QTRY_VERIFY(m_kit->holding());
-        QCOMPARE(m_kit->hints(), (QStringList{u"interactive=true"_s, u"background=false"_s}));
-        // They put the prompt away. PackageKit says the same when nobody was
-        // asked, so the page says who can.
-        m_kit->finish(48, u"Failed to obtain authentication."_s);
+        QTRY_COMPARE(package->state(), SoftwarePackage::Installed);
+        QTRY_VERIFY(!package->looking());
+        QCOMPARE(m_polkit->asked(), QStringList{u"org.freedesktop.packagekit.package-install may ask"_s});
+        m_polkit->reset();
+        package->remove();
+        QTRY_COMPARE(package->state(), SoftwarePackage::Available);
+        QCOMPARE(m_polkit->asked(), QStringList{u"org.freedesktop.packagekit.package-remove may ask"_s});
+        QCOMPARE(m_kit->actions().size(), 2);
+        QVERIFY(!m_kit->hinted());
+    }
+
+    void asksPolkitForAnUpdate()
+    {
+        m_kit->setInstalled(u"vlc"_s, u"1:3.0.21-1"_s);
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        package->update();
+        QTRY_VERIFY(!package->busy());
+        QCOMPARE(m_polkit->asked(), QStringList{u"org.freedesktop.packagekit.system-update may ask"_s});
+        QCOMPARE(m_kit->actions().size(), 1);
+        QVERIFY(!m_kit->hinted());
+    }
+
+    // They put the password prompt away: they know why nothing happened.
+    void putsThePromptAway()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_polkit->says(MockPolkit::Cancelled);
+        package->install();
+        QTRY_VERIFY(!package->busy());
+        QCOMPARE(package->problem(), QString());
+        QCOMPARE(package->state(), SoftwarePackage::Available);
+        QVERIFY(m_kit->actions().isEmpty());
+    }
+
+    void polkitSaysNo()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_polkit->says(MockPolkit::No);
+        package->install();
         QTRY_VERIFY(!package->busy());
         QVERIFY2(package->problem().startsWith(u"Only an administrator can install or remove apps"_s),
                  qPrintable(package->problem()));
         QCOMPARE(package->state(), SoftwarePackage::Available);
+        QVERIFY(m_kit->actions().isEmpty());
+    }
+
+    // Cancelled while someone may be typing a password: the answer that comes
+    // after that installs nothing.
+    void cancelledWhilePolkitAsks()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_polkit->hold();
+        package->install();
+        QTRY_COMPARE(m_polkit->asked().size(), 1);
+        QVERIFY(package->canCancel());
+        package->cancel();
+        QTRY_VERIFY(!package->busy());
+        m_polkit->release();
+        QTest::qWait(50);
+        QVERIFY(m_kit->actions().isEmpty());
+        QCOMPARE(package->problem(), QString());
+        QCOMPARE(package->state(), SoftwarePackage::Available);
+    }
+
+    // Then PackageKit decides, which asks polkit too.
+    void withoutPolkit()
+    {
+        const auto package = vlc();
+        QTRY_VERIFY(!package->looking());
+        m_polkit->stop();
+        package->install();
+        QTRY_VERIFY(!package->busy());
+        QVERIFY(m_polkit->start());
+        QCOMPARE(package->state(), SoftwarePackage::Installed);
+        QCOMPARE(m_kit->actions().size(), 1);
     }
 
     void notAllowed()
@@ -270,6 +363,9 @@ private Q_SLOTS:
         PackageKitTransaction::retryMs = 300;
         package->install();
         QTRY_COMPARE(package->activity(), SoftwarePackage::Waiting);
+        // It says so before the attempt has ended; cancelledWhileItTries is
+        // about that. This is between two attempts.
+        QTRY_VERIFY(noAttemptRuns());
         package->cancel();
         QVERIFY(!package->busy());
         m_kit->fail(u"InstallPackages"_s, 0);

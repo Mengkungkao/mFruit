@@ -4,8 +4,8 @@
 // screen's brightness, only when it has a backlight, and the volume, whose
 // speaker mutes. With several screens connected, how they work together is
 // under those (ScreensTile). Then the output and the microphone in use; a tap
-// on one opens the list to choose from, right below. Log Out, Restart and Shut
-// Down are under all of it. It shows the values it is given and asks for
+// on one opens the list to choose from, right below. Lock, Rest, which turns the
+// screen off, and Log Out, Restart and Shut Down are under all of it. It shows the values it is given and asks for
 // changes through its signals; ControlCentre.qml connects them to the
 // shell's sources, the tests to their own.
 //
@@ -46,6 +46,9 @@ Item {
     // How several screens work together (Displays.arrangements); empty with
     // one.
     property var arrangements: []
+    // The screens can turn off.
+    property bool canLock: false
+    property bool canRest: false
     property bool canLogOut: true
     property bool canReboot: true
     property bool canPowerOff: true
@@ -72,6 +75,8 @@ Item {
     signal outputChosen(string device)
     signal inputChosen(string device)
     signal arrangementChosen(string value)
+    signal lockRequested
+    signal restRequested
     signal logOutRequested
     signal restartRequested
     signal shutDownRequested
@@ -425,20 +430,50 @@ Item {
         }
     }
 
-    // Log Out, Restart and Shut Down: words, on a strip of their own.
+    // Lock and Rest, and under them Log Out, Restart and Shut Down, which ask first:
+    // words, on a strip of their own.
     MaterialRect {
         id: power
 
         y: soundList.y + soundList.room
         width: panel.implicitWidth
-        height: 52
+        height: restRow.visible ? 2 * 52 : 52
         radius: Theme.radius.panel
         material: Theme.material.regular
         backdrop: panel.backdrop
         backdropOffset: panel.at(power)
 
         Row {
-            anchors.fill: parent
+            id: restRow
+
+            // Side by side, or the one there is.
+            readonly property real share: power.width / (panel.canLock && panel.canRest ? 2 : 1)
+
+            visible: panel.canLock || panel.canRest
+
+            // No KeyNavigation, which stops at a button that is not there when
+            // going backwards: the order that they are in does it.
+            PowerButton {
+                id: lock
+                objectName: "lockButton"
+
+                visible: panel.canLock
+                width: restRow.share
+                text: qsTr("Lock")
+                onClicked: panel.lockRequested()
+            }
+            PowerButton {
+                id: rest
+                objectName: "restButton"
+
+                visible: panel.canRest
+                width: restRow.share
+                text: qsTr("Rest")
+                onClicked: panel.restRequested()
+            }
+        }
+        Row {
+            y: power.height - height
 
             PowerButton {
                 id: logOut
@@ -478,7 +513,7 @@ Item {
         signal clicked
 
         width: power.width / 3
-        height: power.height
+        height: 52
         activeFocusOnTab: true
         opacity: enabled ? 1 : 0.4
 

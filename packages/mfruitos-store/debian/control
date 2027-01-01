@@ -28,7 +28,7 @@ Architecture: any
 Depends: apt-config-icons,
          appstream,
          mfruitos-core,
-         mfruitos-system (>= 0.6),
+         mfruitos-system (>= 0.12),
          mfruitos-theme (>= 0.15),
          packagekit,
          qml6-module-qtquick,

@@ -239,12 +239,14 @@ def test_polkit_rule_lets_administrators_at_the_screen_install():
     assert allowed == {f"org.freedesktop.packagekit.{name}"
                        for name in ("package-install", "package-remove", "system-update")}
     assert "indexOf" not in rule and rule.count("polkit.Result.YES") == 1
+    # Never less than PackageKit's own policy asks for.
+    assert set(re.findall(r"polkit\.Result\.(\w+)", rule)) == {"YES", "AUTH_ADMIN_KEEP"}
     assert "org.mfruitos.packages.rules" in (SYSTEM / "CMakeLists.txt").read_text()
     if not shutil.which("node"):
         pytest.skip("node is not here to run the rule")
     script = """
         let rules = [];
-        const polkit = {Result: {YES: "yes"}, addRule: (f) => rules.push(f)};
+        const polkit = {Result: {YES: "yes", AUTH_ADMIN_KEEP: "keep"}, addRule: (f) => rules.push(f)};
         %s
         const ask = (name, local, active, groups) => rules[0]({id: "org.freedesktop.packagekit." + name},
             {local: local, active: active, isInGroup: (g) => groups.includes(g)}) || "";
@@ -253,11 +255,15 @@ def test_polkit_rule_lets_administrators_at_the_screen_install():
             ask("package-install", false, true, ["sudo"]),
             ask("package-remove", true, false, ["sudo"]),
             ask("system-update", true, true, ["users"]),
+            // mFruit Store asks polkit before PackageKit does: the password
+            // for a removal has to last until then, as for the others.
+            ask("package-remove", true, true, ["users"]),
+            ask("package-remove", false, true, ["users"]),
             ...["package-install-untrusted", "package-downgrade", "system-sources-configure",
                 "system-trust-signing-key", "repair-system"].map(n => ask(n, true, true, ["sudo"]))]));
     """ % rule
     result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
-    assert json.loads(result.stdout) == ["yes"] * 3 + [""] * 8, result.stderr
+    assert json.loads(result.stdout) == ["yes"] * 3 + [""] * 3 + ["keep"] + [""] * 6, result.stderr
 
 
 # The service on a private system bus ------------------------------------------------

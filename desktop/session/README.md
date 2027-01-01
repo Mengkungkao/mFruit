@@ -115,6 +115,7 @@ with `busctl`:
 | Alt+Tab, Alt+Shift+Tab | The shell's app switcher (`NextWindow`, `PreviousWindow`), in place of labwc's own: let go of Alt to switch |
 | Super+Tab | The app switcher with no Alt to hold (`ToggleSwitcher`): it stays until a window is chosen |
 | Super+S | Control Centre (`ToggleControlCentre`) |
+| Super+L | The lock screen (`mfruitos-lock.service`; needs no shell) |
 | Super+P | How several screens work together, in Control Centre (`ToggleScreens`) |
 | Super+N | Notification Centre (`ToggleNotifications`) |
 | Super+D | Moves every window out of the way to show the home screen, and back |

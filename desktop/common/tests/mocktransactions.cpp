@@ -46,7 +46,7 @@ void MockTransactions::resetTransactions()
     m_holding.clear();
     m_transactions.clear();
     m_calls.clear();
-    m_hints.clear();
+    m_hinted = false;
 }
 
 QString MockTransactions::id(const QString &name, const QString &version)
@@ -125,8 +125,8 @@ bool MockTransactions::handleMessage(const QDBusMessage &message, const QDBusCon
         return true;
     }
     if (member == u"SetHints"_s) {
-        m_hints = message.arguments().value(0).toStringList();
-        m_bus.send(message.createReply());
+        m_hinted = true;
+        m_bus.send(message.createErrorReply(QDBusError::AccessDenied, u"Rejected send message"_s));
         return true;
     }
     if (member == u"Cancel"_s) {

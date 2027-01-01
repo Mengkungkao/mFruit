@@ -93,7 +93,7 @@ private Q_SLOTS:
         updates.setActive(true);
         QTRY_COMPARE(updates.state(), SoftwareUpdates::Available);
         QCOMPARE(m_kit->calls().constLast(), u"simulate chromium mfruitos-shell"_s);
-        QCOMPARE(m_kit->hints().contains(u"interactive=false"_s), true);
+        QVERIFY(!m_kit->hinted());
         const QVariantList changes = updates.changes();
         QCOMPARE(changes.size(), 3);
         QCOMPARE(changes[0].toMap(), QVariantMap({{u"name"_s, u"mfruitos-shell"_s},

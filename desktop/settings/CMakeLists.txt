@@ -3,7 +3,7 @@
 # links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
 # Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-settings VERSION 0.25 LANGUAGES C CXX)
+project(mfruitos-settings VERSION 0.27 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 # The sound server's client library, for the Sound page.
@@ -41,7 +41,6 @@ set(settings_sources
     src/settingswindow.h src/settingswindow.cpp
     src/wifilogic.h src/wifilogic.cpp
     src/wifi.h src/wifi.cpp
-    src/polkitask.h src/polkitask.cpp
     src/countries.h src/countries.cpp
     src/countrylist.h src/countrylist.cpp
     src/systemsettings.h src/systemsettings.cpp
@@ -65,7 +64,12 @@ set(settings_sources
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
     "${common_dir}/accesschoices.h" "${common_dir}/accesschoices.cpp"
+    "${common_dir}/restchoices.h" "${common_dir}/restchoices.cpp"
+    "${common_dir}/lockchoices.h" "${common_dir}/lockchoices.cpp"
+    "${common_dir}/account.h" "${common_dir}/account.cpp"
+    "${common_dir}/personname.h" "${common_dir}/personname.cpp"
     "${common_dir}/wallclock.h" "${common_dir}/wallclock.cpp"
+    "${common_dir}/windowseen.h" "${common_dir}/windowseen.cpp"
     "${common_dir}/searchtext.h" "${common_dir}/searchtext.cpp"
     "${common_dir}/soundlogic.h" "${common_dir}/soundlogic.cpp"
     "${common_dir}/soundserver.h" "${common_dir}/soundserver.cpp"
@@ -74,6 +78,7 @@ set(settings_sources
     "${common_dir}/onewindow.h" "${common_dir}/onewindow.cpp"
     "${common_dir}/packagelogic.h" "${common_dir}/packagelogic.cpp"
     "${common_dir}/packagekit.h" "${common_dir}/packagekit.cpp"
+    "${common_dir}/polkitask.h" "${common_dir}/polkitask.cpp"
     "${common_dir}/updatelogic.h" "${common_dir}/updatelogic.cpp"
     "${common_dir}/softwareupdates.h" "${common_dir}/softwareupdates.cpp"
 )
@@ -99,6 +104,7 @@ set(settings_qml
     qml/ScreenLayout.qml
     qml/ChoiceSheet.qml
     qml/AccessibilityPage.qml
+    qml/LockScreenPage.qml
     qml/AppearancePage.qml
     qml/ChoiceGrid.qml
     qml/ChoiceTile.qml
@@ -249,6 +255,11 @@ if(BUILD_TESTING)
     target_link_libraries(tst_accessibility PRIVATE mfruitsettings PkgConfig::GIO Qt6::Test)
     add_dependencies(tst_accessibility test-schemas)
     add_test(NAME accessibility COMMAND tst_accessibility)
+    # Whether a window can be seen.
+    qt_add_executable(tst_windowseen tests/tst_windowseen.cpp)
+    target_link_libraries(tst_windowseen PRIVATE mfruitsettings Qt6::Quick Qt6::Test)
+    add_test(NAME windowseen COMMAND tst_windowseen)
+    set_tests_properties(windowseen PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
     # The clock that the shell and Settings show.
     qt_add_executable(tst_clock tests/tst_clock.cpp)
     target_compile_definitions(tst_clock PRIVATE TEST_SCHEMAS="${test_schemas}")

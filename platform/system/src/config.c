@@ -52,6 +52,10 @@ system_config_new (const char * const *envp)
   config->passcodes = under (root, SYSTEM_PASSCODE_FOLDER);
   config->autologin = under (root, "/etc/systemd/system/getty@tty1.service.d/autologin.conf");
   config->cmdline = under (root, "/boot/firmware/cmdline.txt");
+  config->keyboard = under (root, "/etc/default/keyboard");
+  config->layouts = under (root, "/usr/share/X11/xkb/rules/evdev.lst");
+  const char *setupcon = g_environ_getenv ((char **) envp, "MFRUITOS_SYSTEM_SETUPCON");
+  config->setupcon = g_strdup (setupcon != NULL && *setupcon != '\0' ? setupcon : "setupcon");
   config->drm = under (root, "/sys/class/drm");
   config->wayvnc = under (root, "/usr/bin/wayvnc");
   const char *apt_get = g_environ_getenv ((char **) envp, "MFRUITOS_SYSTEM_APT_GET");
@@ -86,6 +90,9 @@ system_config_free (SystemConfig *config)
   g_free (config->passcodes);
   g_free (config->autologin);
   g_free (config->cmdline);
+  g_free (config->keyboard);
+  g_free (config->layouts);
+  g_free (config->setupcon);
   g_free (config->drm);
   g_free (config->wayvnc);
   g_free (config->apt_get);

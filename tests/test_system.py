@@ -52,6 +52,7 @@ STORAGE = "org.mfruitos.System1.Storage"
 PASSCODE = "org.mfruitos.System1.Passcode"
 PI_ACTION = "org.mfruitos.system1.raspberry-pi"
 TIME_ACTION = "org.mfruitos.system1.set-time"
+KEYBOARD_ACTION = "org.mfruitos.system1.set-keyboard"
 CLEAR_ACTION = "org.mfruitos.system1.clear-packages"
 PASSCODE_ACTION = "org.mfruitos.system1.passcode"
 
@@ -148,8 +149,8 @@ def test_interface_files_name_their_interfaces():
     assert sorted(m.name for m in infos[PASSCODE].methods) == ["Authorize", "Check", "Remove", "Renew", "Set"]
     # The settings the file describes are the service's.
     text = (DBUS / f"{SETTINGS}.xml").read_text()
-    for setting in ("hostname", "timezone", "networkTime", "i2c", "spi", "serial", "camera", "ssh", "vnc", "bootTo",
-                    "autologin", "panelRotation", "wifiCountry"):
+    for setting in ("hostname", "timezone", "networkTime", "keyboardLayout", "i2c", "spi", "serial", "camera", "ssh",
+                    "vnc", "bootTo", "autologin", "panelRotation", "wifiCountry"):
         assert re.search(rf"^    {setting} +[bs] ", text, re.M), setting
 
 
@@ -192,6 +193,7 @@ def test_polkit_actions():
         "org.mfruitos.system1.set-hostname": admin,
         "org.mfruitos.system1.set-timezone": admin,
         "org.mfruitos.system1.set-time": admin,
+        KEYBOARD_ACTION: admin,
         "org.mfruitos.system1.raspberry-pi": admin,
         "org.mfruitos.system1.clear-packages": admin,
         # Their own password, whoever they are.
@@ -323,6 +325,14 @@ class SystemBus:
             echo "$*" >>"$here/apt-calls"
             if [ -e "$here/apt-fails" ]; then cat "$here/apt-fails" >&2; exit 100; fi
             """).chmod(0o755)
+        # setupcon, which notes the same.
+        write(self.tools / "setupcon", f"""
+            #!/bin/sh
+            echo "$*" >>"{root}/setupcon"
+            """).chmod(0o755)
+        write(self.sysroot / "usr/share/X11/xkb/rules/evdev.lst",
+              "! layout\n  us              English (US)\n  gb              English (UK)\n\n"
+              "! variant\n  dvorak          us: English (Dvorak)\n")
         for name, value in STATE.items():
             write(self.state / name, value + "\n" if value else "")
         for zone in ZONES:
@@ -357,6 +367,7 @@ class SystemBus:
             "MFRUITOS_SYSTEM_ROOT": str(self.sysroot),
             "MFRUITOS_SYSTEM_APT_GET": str(self.tools / "apt-get"),
             "MFRUITOS_SYSTEM_VCGENCMD": str(self.tools / "vcgencmd"),
+            "MFRUITOS_SYSTEM_SETUPCON": str(self.tools / "setupcon"),
             "RUNTIME_DIRECTORY": str(self.run),
         }
         self.env.update(env or {})
@@ -512,7 +523,7 @@ def system(bus):
     bus.stop_service()
     (bus.run / "restart-needed").unlink(missing_ok=True)
     bus.polkit({a: "yes" for a in ("org.mfruitos.system1.set-hostname", "org.mfruitos.system1.set-timezone",
-                                   TIME_ACTION, PI_ACTION, "org.mfruitos.system1.power")})
+                                   TIME_ACTION, KEYBOARD_ACTION, PI_ACTION, "org.mfruitos.system1.power")})
     for path in bus.state.iterdir():
         path.unlink()
     for name, value in STATE.items():
@@ -544,7 +555,7 @@ def test_busctl_reads_every_setting(system):
     print(f"GetAll, with D-Bus starting the service: {(time.monotonic() - began) * 1000:.0f} ms")
     assert errors == {}
     assert unpack(values) == {"hostname": "raspberrypi", "timezone": "Europe/London", "networkTime": True,
-                              "i2c": False, "spi": False,
+                              "keyboardLayout": "us", "i2c": False, "spi": False,
                               "serial": "off", "camera": True, "ssh": True, "vnc": False,
                               "bootTo": "desktop", "autologin": "", "panelRotation": "0", "wifiCountry": ""}
     assert system.busctl(SETTINGS, "Get", "s", "i2c") == [{"type": "b", "data": False}]
@@ -695,6 +706,29 @@ def test_the_built_in_screen_turned_at_the_start(system):
     assert len(system.records("polkit.jsonl")) == asked
 
 
+def test_the_keyboard_layout_of_the_login_screen(system):
+    """Two lines of the file that the login screen and the session read, and
+    the console's own copy for the next start."""
+    keyboard = system.sysroot / "etc/default/keyboard"
+    keyboard.parent.mkdir(parents=True, exist_ok=True)
+    keyboard.write_text('XKBMODEL="pc105"\nXKBLAYOUT="gb"\nXKBVARIANT=""\nXKBOPTIONS=""\n\nBACKSPACE="guess"\n')
+    get = GLib.Variant("(s)", ("keyboardLayout",))
+    assert system.call(SETTINGS, "Get", get) == ("gb",)
+    assert system.set("keyboardLayout", GLib.Variant("s", "us+dvorak")) == (False,)
+    assert keyboard.read_text() == ('XKBMODEL="pc105"\nXKBLAYOUT="us"\nXKBVARIANT="dvorak"\nXKBOPTIONS=""\n\n'
+                                    'BACKSPACE="guess"\n')
+    assert system.call(SETTINGS, "Get", get) == ("us+dvorak",)
+    assert (system.root / "setupcon").read_text() == "--save-only -k\n"
+    assert system.restart_needed() == []
+    assert [r["action"] for r in system.records("polkit.jsonl")] == [KEYBOARD_ACTION]
+    system.wait(lambda: (SETTINGS, "Changed", ({"keyboardLayout": "us+dvorak"},)) in system.signals)
+    # Not one of the list: nobody is asked, and nothing of it reaches the file.
+    for name in ("", "nowhere", "us+nowhere", 'us"\nA="b', "us,au"):
+        assert system.set("keyboardLayout", GLib.Variant("s", name)) == (INVALID, f"'{name}' is not a keyboard layout")
+    assert system.records("polkit.jsonl") == []
+    assert "nowhere" not in keyboard.read_text()
+
+
 def test_values_are_checked_before_anyone_is_asked(system):
     for name, value, message in (
             ("i2c", GLib.Variant("s", "on"), "i2c takes a value of type b, not s"),
@@ -792,6 +826,7 @@ SET_VALUES = {
     "hostname": GLib.Variant("s", "kitchen-pi"),
     "timezone": GLib.Variant("s", "Australia/Sydney"),
     "networkTime": GLib.Variant("b", False),
+    "keyboardLayout": GLib.Variant("s", "us+dvorak"),
     "i2c": GLib.Variant("b", True),
     "spi": GLib.Variant("b", True),
     "serial": GLib.Variant("s", "port"),
@@ -1199,7 +1234,7 @@ def test_without_raspi_config(tmp_path, program):
         # The time zone, the clock and how it starts are not raspi-config's
         # to read.
         assert values == {"timezone": "Europe/London", "networkTime": True, "bootTo": "desktop", "autologin": "",
-                          "panelRotation": "0"}
+                          "panelRotation": "0", "keyboardLayout": "us"}
         assert set(errors) == {"hostname", "i2c", "spi", "serial", "camera", "ssh", "vnc", "wifiCountry"}
         assert errors["i2c"] == f"{b.tools / 'missing'} is not installed"
         assert b.set("i2c", GLib.Variant("b", True)) == (FAILED, f"{b.tools / 'missing'} is not installed")

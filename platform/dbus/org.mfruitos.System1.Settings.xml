@@ -2,8 +2,8 @@
  "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
 <!--
   org.mfruitos.System1.Settings: the computer's own settings, which only an
-  administrator may change: its name, its time zone, its clock, the
-  Raspberry Pi's interfaces and how it starts.
+  administrator may change: its name, its time zone, its clock, its keyboard
+  layout, the Raspberry Pi's interfaces and how it starts.
 
   Service: org.mfruitos.System1 on the system bus (mfruitos-system, which
   runs as root), at the object /org/mfruitos/System1. This file is the
@@ -15,15 +15,16 @@
   at the screen may; anyone else is asked for an administrator's password,
   and a call that does not allow interactive authorization fails instead.
 
-  Every setting but the time zone, networkTime, bootTo and panelRotation is read and
-  changed with Raspberry Pi's own raspi-config (`raspi-config nonint`), so it
+  Every setting but the time zone, networkTime, keyboardLayout, bootTo and
+  panelRotation is read and changed with Raspberry Pi's own raspi-config (`raspi-config nonint`), so it
   changes the same files in the same way as on Raspberry Pi OS. raspi-config
   changes the time zone too; whether the clock sets itself, and the time, go
   to systemd-timedated, as with timedatectl; what the computer starts to goes
   to systemd, as with `systemctl set-default`, since raspi-config knows no
   desktop but LightDM's; panelRotation is an option on the line of
   cmdline.txt (video=DSI-1:panel_orientation=...), which raspi-config does
-  not know. A change reads the setting first, runs
+  not know; keyboardLayout is two lines of /etc/default/keyboard, as
+  raspi-config knows no variants of a layout. A change reads the setting first, runs
   raspi-config only if the value differs, and reads it back; it fails if the
   value did not change. The value is checked before raspi-config runs. One
   change runs at a time; others wait their turn. raspi-config runs as for
@@ -41,6 +42,13 @@
                        from the network; cannot be
                        read when no time service is
                        installed
+    keyboardLayout s   a layout of xkb-data's list,   set-keyboard
+                       "au", or with its variant,
+                       "us+dvorak": what a keyboard
+                       types at the login screen and
+                       for who has chosen no other;
+                       reading gives the first when
+                       there are several
     i2c          b     on (true) or off (false)       raspberry-pi, restart
     spi          b                                    raspberry-pi, restart
     serial       s     "off", "port" (the serial      raspberry-pi, restart
@@ -125,7 +133,7 @@
       now differs from the one it had when the computer started.
     -->
     <method name="Set">
-      <annotation name="org.mfruitos.Polkit.Action" value="org.mfruitos.system1.set-hostname org.mfruitos.system1.set-timezone org.mfruitos.system1.set-time org.mfruitos.system1.raspberry-pi"/>
+      <annotation name="org.mfruitos.Polkit.Action" value="org.mfruitos.system1.set-hostname org.mfruitos.system1.set-timezone org.mfruitos.system1.set-time org.mfruitos.system1.set-keyboard org.mfruitos.system1.raspberry-pi"/>
       <arg name="name" type="s" direction="in"/>
       <arg name="value" type="v" direction="in"/>
       <arg name="restart_needed" type="b" direction="out"/>

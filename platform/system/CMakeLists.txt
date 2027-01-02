@@ -37,6 +37,7 @@ add_library(system STATIC
     src/clock.c src/clock.h
     src/boot.c src/boot.h
     src/panel.c src/panel.h
+    src/keyboard.c src/keyboard.h
     src/firmware.c src/firmware.h
     src/packages.c src/packages.h
     src/passcode.c src/passcode.h
@@ -94,7 +95,7 @@ install(FILES org.mfruitos.system1.rules org.mfruitos.packages.rules
 option(BUILD_TESTING "Build the unit tests" ON)
 if(BUILD_TESTING)
     enable_testing()
-    foreach(name raspi settings timezone clock boot panel firmware packages passcode restart service wifi screens)
+    foreach(name raspi settings timezone clock boot panel keyboard firmware packages passcode restart service wifi screens)
         add_executable(test-${name} tests/test-${name}.c)
         target_link_libraries(test-${name} PRIVATE system wifi screens)
         add_test(NAME ${name} COMMAND test-${name})

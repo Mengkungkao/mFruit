@@ -140,7 +140,9 @@ def test_shell_surfaces_are_layer_surfaces():
     # The one in front never reserves; it lies over the other one's space.
     front = (SHELL / "DockFront.qml").read_text()
     assert "exclusiveZone: dock.reserves ? -1 : 0" in front
-    assert "front: true" in front and "Windows.showing === Windows.Maximised && !root.dock.reserves ? DockShelf.Hide" in front
+    assert "front: true" in front and "root.dock.showing === Windows.Maximised && !root.dock.reserves ? DockShelf.Hide" in front
+    # By what shows on its own screen, not on any.
+    assert "Windows.showingOn(Screen.name)" in (SHELL / "Dock.qml").read_text() and "Windows.showing " not in front
     assert "active: shelf.mode !== DockShelf.Rest" in front
     # Search is over everything and takes the keyboard while it shows.
     for qml in ("Search.qml", "Switcher.qml", "ControlCentre.qml", "NotificationCentre.qml"):

@@ -2,7 +2,11 @@
 // with a picture for each, two in a row, the one in use marked. One tap
 // chooses.
 //
-//     ScreensChoices { arrangements: Displays.arrangements; onChosen: value => Displays.arrange(value) }
+//     ScreensChoices {
+//         arrangements: Displays.arrangements
+//         screens: Displays.shapes
+//         onChosen: value => Displays.arrange(value)
+//     }
 //
 // Tab stops here once, at the one in use; the left and right arrow keys go
 // along the others, up and down to the other row, and Space or Enter chooses.
@@ -15,6 +19,8 @@ Item {
 
     // Each has value, text, detail, current and possible.
     property var arrangements: []
+    // Their shapes and places, for the pictures.
+    property var screens: []
     // Where the keyboard is.
     property int at: 0
     property int gap: Theme.space.sm
@@ -107,7 +113,9 @@ Item {
                 ScreensPicture {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: Math.round(Math.max(56, Math.min(104, choice.height * 0.72)))
-                    height: implicitHeight
+                    // Leaves room for the name and two lines of why not.
+                    height: Math.min(implicitHeight, Math.round(choice.height * 0.36))
+                    screens: tile.screens
                     arrangement: choice.info.value.split(":")[0]
                     one: choice.index - 2
                 }

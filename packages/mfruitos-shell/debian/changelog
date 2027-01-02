@@ -1,3 +1,12 @@
+mfruitos-shell (0.54) trixie; urgency=medium
+
+  * Control Centre's Power page is small: three round buttons beside each
+    other, and the card gets as small as they need.
+  * Its pictures of how several screens work together show each screen as it
+    is, upright or lying, on the side where it stands.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 17:00:00 +1100
+
 mfruitos-shell (0.42) trixie; urgency=medium
 
   * The button of the Whisplay HAT Plus: a press locks and turns the screen

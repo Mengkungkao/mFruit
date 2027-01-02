@@ -306,6 +306,83 @@ Item {
             tryCompare(row("scale", "HDMI-A-2"), "value", "150%");
         }
 
+        // The HAT Plus, turned by 270 degrees, to the right of a monitor.
+        function startWithTheHat(turned) {
+            mockScreens.plug("HDMI-A-1", "GWD|ARZOPA|1", ["1920x1080@60000!"]);
+            mockScreens.plug("DSI-1", "", ["480x640@70981!"]);
+            mockScreens.set("DSI-1", "transform", turned);
+            start("display");
+            tryCompare(view.display.screens, "count", 2);
+            tryVerify(() => findChild(view, "arrange-only:DSI-1") !== null);
+            tryVerify(() => view.display.shapes.find(shape => shape.builtIn).width === (turned % 2 ? 640 : 480));
+            tryVerify(() => tile("extend").width > 0);
+        }
+
+        // The small pictures have the screens' own shapes and places, the
+        // same in each.
+        function test_pictures_of_the_screens_data() {
+            return [{ tag: "upright", turned: 0 }, { tag: "90", turned: 1 }, { tag: "180", turned: 2 }, { tag: "270", turned: 3 }];
+        }
+
+        function test_pictures_of_the_screens(data) {
+            startWithTheHat(data.turned);
+            const hatAt = view.display.shapes.findIndex(shape => shape.builtIn);
+            const right = view.display.shapes[hatAt].x > view.display.shapes[1 - hatAt].x;
+            for (const name of ["extend", "duplicate", "only:HDMI-A-1", "only:DSI-1"]) {
+                const hat = find("screen-" + hatAt, tile(name));
+                const monitor = find("screen-" + (1 - hatAt), tile(name));
+                fuzzyCompare(hat.width / hat.height, data.turned % 2 ? 4 / 3 : 3 / 4, 0.06);
+                fuzzyCompare(monitor.width / monitor.height, 16 / 9, 0.06);
+                verify(hat.width < monitor.width);
+                compare(hat.x > monitor.x, right);
+                verify(right ? hat.x >= monitor.x + monitor.width : monitor.x >= hat.x + hat.width);
+                // Only a monitor stands on a foot.
+                verify(!find("foot", hat).visible);
+                verify(find("foot", monitor).visible);
+                // None is drawn outside its picture.
+                for (const screen of [hat, monitor]) {
+                    verify(screen.x >= 0 && screen.y >= 0);
+                    verify(screen.x + screen.width <= screen.parent.width && screen.y + screen.height <= screen.parent.height);
+                }
+            }
+            compare(find("screen-" + hatAt, tile("only:DSI-1")).on, true);
+            compare(find("screen-" + hatAt, tile("only:HDMI-A-1")).on, false);
+        }
+
+        // One above the other, where they stand like that.
+        function test_pictures_one_above_the_other() {
+            startWithTheHat(3);
+            view.display.placeBeside("DSI-1", "below");
+            const at = view.display.shapes.findIndex(shape => shape.builtIn);
+            tryVerify(() => view.display.shapes[at].y === 1080);
+            const hat = find("screen-" + at, tile("extend"));
+            const monitor = find("screen-" + (1 - at), tile("extend"));
+            tryVerify(() => hat.y >= monitor.y + monitor.height);
+            verify(hat.y + hat.height <= hat.parent.height);
+            verify(!find("foot", monitor).visible);
+        }
+
+        // All in one row or two in each, never one alone in the last.
+        function test_rows_of_arrangements_data() {
+            return [
+                { tag: "HAT lying", width: 640, rows: 1 },
+                { tag: "HAT upright", width: 480, rows: 2 },
+                { tag: "HAT lying, at 125%", width: 512, rows: 2 },
+                { tag: "window with the list beside it", width: 760, rows: 2 },
+                { tag: "larger window", width: 960, rows: 1 },
+            ];
+        }
+
+        function test_rows_of_arrangements(data) {
+            startWithTheHat(3);
+            view.anchors.fill = undefined;
+            view.width = data.width;
+            view.height = 448;
+            const tiles = ["extend", "duplicate", "only:HDMI-A-1", "only:DSI-1"].map(tile);
+            tryVerify(() => new Set(tiles.map(t => t.y)).size === data.rows);
+            compare(new Set(tiles.map(t => t.x)).size, 4 / data.rows);
+        }
+
         function test_only_one_and_back() {
             startWithTv();
             view.display.secondsToAnswer = 1;

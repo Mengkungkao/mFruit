@@ -1,3 +1,16 @@
+mfruitos-browser (0.2) trixie; urgency=medium
+
+  * Smoother: the loading bar no longer builds the lists in the sidebar again
+    at each step, and only the list that is shown is built. With the sidebar
+    open, loading a page takes the window a ninth of the work it took.
+  * The history and the open tabs are written to the card beside the window,
+    which stood still for it before.
+  * Typing an address shows the bookmarks and the pages of the history that
+    fit, for a finger or the arrow keys. Nothing of it leaves the computer.
+  * Escape leaves the address. The search among the tabs finds addresses too.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 23:28:00 +1100
+
 mfruitos-browser (0.1) trixie; urgency=medium
 
   * New: Browser, a web browser of mFruit OS's own, on WebKitGTK. Like a

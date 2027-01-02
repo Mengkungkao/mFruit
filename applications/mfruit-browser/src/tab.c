@@ -16,7 +16,7 @@ struct _BrowserTab {
 
 G_DEFINE_FINAL_TYPE(BrowserTab, browser_tab, ADW_TYPE_BIN)
 
-enum { CHANGED, SCROLLED, NEW_TAB, SIGNALS };
+enum { CHANGED, PROGRESS, SCROLLED, NEW_TAB, SIGNALS };
 static guint signals[SIGNALS];
 
 // Tells when the page is scrolled down or up, in a world of its own, which the
@@ -34,6 +34,11 @@ static const char watch_scrolling[] =
 static void say_changed(BrowserTab *self)
 {
     g_signal_emit(self, signals[CHANGED], 0);
+}
+
+static void say_progress(BrowserTab *self)
+{
+    g_signal_emit(self, signals[PROGRESS], 0);
 }
 
 static void show(BrowserTab *self, const char *what)
@@ -235,11 +240,12 @@ BrowserTab *browser_tab_new(Library *library, WebKitNetworkSession *session, Gtk
     webkit_user_content_manager_add_script(manager, script);
     webkit_user_script_unref(script);
 
-    for (const char *const *name = (const char *const[]){"uri", "estimated-load-progress", "is-loading", NULL};
+    for (const char *const *name = (const char *const[]){"uri", "is-loading", NULL};
          *name != NULL; ++name) {
         g_autofree char *detailed = g_strconcat("notify::", *name, NULL);
         g_signal_connect_swapped(self->view, detailed, G_CALLBACK(say_changed), self);
     }
+    g_signal_connect_swapped(self->view, "notify::estimated-load-progress", G_CALLBACK(say_progress), self);
     g_signal_connect_swapped(self->view, "notify::title", G_CALLBACK(on_title), self);
     g_signal_connect(self->view, "load-changed", G_CALLBACK(on_load_changed), self);
     g_signal_connect(self->view, "load-failed", G_CALLBACK(on_load_failed), self);
@@ -286,6 +292,7 @@ static void browser_tab_class_init(BrowserTabClass *class)
 {
     G_OBJECT_CLASS(class)->dispose = browser_tab_dispose;
     signals[CHANGED] = g_signal_new("changed", BROWSER_TYPE_TAB, G_SIGNAL_RUN_LAST, 0, NULL, NULL, NULL, G_TYPE_NONE, 0);
+    signals[PROGRESS] = g_signal_new("progress", BROWSER_TYPE_TAB, G_SIGNAL_RUN_LAST, 0, NULL, NULL, NULL, G_TYPE_NONE, 0);
     signals[SCROLLED] = g_signal_new("scrolled", BROWSER_TYPE_TAB, G_SIGNAL_RUN_LAST, 0, NULL, NULL, NULL, G_TYPE_NONE,
                                      1, G_TYPE_BOOLEAN);
     signals[NEW_TAB] = g_signal_new("new-tab", BROWSER_TYPE_TAB, G_SIGNAL_RUN_LAST, 0, g_signal_accumulator_first_wins,

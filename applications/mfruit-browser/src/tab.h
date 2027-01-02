@@ -1,6 +1,7 @@
 // One tab: the start page, a web page, or why there is none. It asks the
 // window for what is not its own:
 //   "changed"        something that the bars show
+//   "progress"       more of the page is there, which is often
 //   "scrolled" (gboolean down)
 //   "new-tab"        a page opens another: the window gives back its tab
 #pragma once

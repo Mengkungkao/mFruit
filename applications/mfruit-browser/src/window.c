@@ -10,6 +10,8 @@
 // Below this width it is a phone's, and below this height slim.
 #define PHONE "max-width: 599px"
 #define SLIM "min-width: 600px and max-height: 519px"
+// As many rows a list at the side starts with; the rest comes with scrolling.
+#define MORE_ROWS 30
 
 typedef enum { WIDE, SLIM_FORM, PHONE_FORM } Form;
 
@@ -32,6 +34,8 @@ typedef struct {
     Glyph *state; // a lock, or that it is a search
     GtkWidget *unsafe;
     Glyph *again;
+    GtkListBox *guesses; // pages that fit what is being typed
+    GtkWidget *tools;    // what makes room for them, or NULL
 } Address;
 
 struct _BrowserWindow {
@@ -61,8 +65,10 @@ struct _BrowserWindow {
     GtkToggleButton *place_buttons[PLACES];
     GtkStack *side;
     GtkListBox *lists[PLACES];
+    guint rows[PLACES]; // as many are wanted in each
     gboolean scrolled;
     gboolean opening_again;
+    gboolean writing_address; // the program and not the person
 };
 
 G_DEFINE_FINAL_TYPE(BrowserWindow, browser_window, ADW_TYPE_APPLICATION_WINDOW)
@@ -125,13 +131,31 @@ static void update_form(BrowserWindow *self)
     adw_overlay_split_view_set_collapsed(self->split, !wide);
 }
 
-static void update_address(BrowserWindow *self, Address *address, const char *uri, gboolean loading, double progress)
+static void write_address(BrowserWindow *self, Address *address, const char *text)
 {
-    const gboolean typing = gtk_widget_has_focus(GTK_WIDGET(gtk_editable_get_delegate(GTK_EDITABLE(address->entry))));
+    // Writing the same again would measure and draw all of it again.
+    if (g_str_equal(gtk_editable_get_text(GTK_EDITABLE(address->entry)), text))
+        return;
+    self->writing_address = TRUE;
+    gtk_editable_set_text(GTK_EDITABLE(address->entry), text);
+    self->writing_address = FALSE;
+}
+
+static void update_progress(BrowserWindow *self)
+{
+    WebKitWebView *view = browser_tab_view(current(self));
+    const double progress = webkit_web_view_is_loading(view) ? MAX(0.08, webkit_web_view_get_estimated_load_progress(view)) : 0;
+    for (gsize i = 0; i < G_N_ELEMENTS(self->addresses); ++i)
+        gtk_entry_set_progress_fraction(self->addresses[i].entry, progress);
+}
+
+static void update_address(BrowserWindow *self, Address *address, const char *uri, gboolean loading)
+{
+    GtkWidget *focus = gtk_window_get_focus(GTK_WINDOW(self));
+    const gboolean typing = focus != NULL && gtk_widget_is_ancestor(focus, GTK_WIDGET(address->entry));
     g_autofree char *shown = address_shown(uri);
     if (!typing)
-        gtk_editable_set_text(GTK_EDITABLE(address->entry), shown);
-    gtk_entry_set_progress_fraction(address->entry, loading ? MAX(0.08, progress) : 0);
+        write_address(self, address, shown);
     const gboolean unsafe = *uri != '\0' && !address_is_secure(uri) && !address_is_local(uri);
     gtk_widget_set_visible(address->unsafe, unsafe && !typing);
     gtk_widget_set_visible(GTK_WIDGET(address->state), !unsafe && (*uri == '\0' || address_is_secure(uri)) && !typing);
@@ -151,7 +175,8 @@ static void update(BrowserWindow *self)
     const char *uri = browser_tab_uri(tab);
     const gboolean loading = webkit_web_view_is_loading(view);
     for (gsize i = 0; i < G_N_ELEMENTS(self->addresses); ++i)
-        update_address(self, &self->addresses[i], uri, loading, webkit_web_view_get_estimated_load_progress(view));
+        update_address(self, &self->addresses[i], uri, loading);
+    update_progress(self);
     enable(self, "back", browser_tab_can_go_back(tab));
     enable(self, "forward", webkit_web_view_can_go_forward(view));
     enable(self, "reload", *uri != '\0');
@@ -195,11 +220,23 @@ static void on_tab_changed(BrowserTab *tab, gpointer data)
 {
     BrowserWindow *self = data;
     AdwTabPage *page = adw_tab_view_get_page(self->tabs, GTK_WIDGET(tab));
-    adw_tab_page_set_title(page, browser_tab_title(tab));
+    const char *title = browser_tab_title(tab), *uri = browser_tab_uri(tab);
+    const gboolean is_new = g_strcmp0(adw_tab_page_get_title(page), title) != 0
+        || g_strcmp0(adw_tab_page_get_keyword(page), uri) != 0;
+    adw_tab_page_set_title(page, title);
+    adw_tab_page_set_keyword(page, uri); // the search among the cards finds it
     adw_tab_page_set_loading(page, webkit_web_view_is_loading(browser_tab_view(tab)));
     if (tab == current(self))
         update(self);
-    remember_tabs(self);
+    if (is_new)
+        remember_tabs(self);
+}
+
+static void on_tab_progress(BrowserTab *tab, gpointer data)
+{
+    BrowserWindow *self = data;
+    if (tab == current(self))
+        update_progress(self);
 }
 
 static void on_tab_scrolled(BrowserTab *tab, gboolean down, gpointer data)
@@ -226,6 +263,7 @@ static BrowserTab *add_tab(BrowserWindow *self, BrowserTab *from, gboolean selec
     adw_tab_page_set_title(page, browser_tab_title(tab));
     adw_tab_page_set_live_thumbnail(page, FALSE);
     g_signal_connect_object(tab, "changed", G_CALLBACK(on_tab_changed), self, 0);
+    g_signal_connect_object(tab, "progress", G_CALLBACK(on_tab_progress), self, 0);
     g_signal_connect_object(tab, "scrolled", G_CALLBACK(on_tab_scrolled), self, 0);
     g_signal_connect_object(tab, "new-tab", G_CALLBACK(on_tab_opens), self, 0);
     if (select)
@@ -294,15 +332,78 @@ void browser_window_open_again(BrowserWindow *self)
 
 // The address -----------------------------------------------------------------------
 
-static void on_typed(GtkEntry *entry, gpointer data)
+static Address *address_of(BrowserWindow *self, gpointer entry)
 {
-    BrowserWindow *self = data;
-    g_autofree char *uri = address_from_typed(gtk_editable_get_text(GTK_EDITABLE(entry)));
+    return &self->addresses[GTK_ENTRY(entry) == self->addresses[0].entry ? 0 : 1];
+}
+
+static void open_typed(BrowserWindow *self, const char *uri)
+{
     BrowserTab *tab = current(self);
     if (uri == NULL || tab == NULL)
         return;
     gtk_widget_grab_focus(GTK_WIDGET(browser_tab_view(tab)));
     browser_tab_open(tab, uri);
+}
+
+static void on_typed(GtkEntry *entry, gpointer data)
+{
+    BrowserWindow *self = data;
+    GtkListBoxRow *row = gtk_list_box_get_selected_row(address_of(self, entry)->guesses);
+    g_autofree char *uri = row != NULL
+        ? g_variant_dup_string(gtk_actionable_get_action_target_value(GTK_ACTIONABLE(row)), NULL)
+        : address_from_typed(gtk_editable_get_text(GTK_EDITABLE(entry)));
+    open_typed(self, uri);
+}
+
+static void show_guesses(Address *address, gboolean shown)
+{
+    gtk_list_box_unselect_all(address->guesses);
+    gtk_widget_set_visible(GTK_WIDGET(address->guesses), shown);
+    if (address->tools != NULL)
+        gtk_widget_set_visible(address->tools, !shown);
+}
+
+// The person changed the address.
+static void on_edited(GtkEditable *entry, gpointer data)
+{
+    BrowserWindow *self = data;
+    Address *address = address_of(self, entry);
+    if (self->writing_address || !is_typing(self))
+        return;
+    // As many as fit above the on-screen keyboard.
+    const guint most = self->form == WIDE ? 6 : self->form == SLIM_FORM ? 3 : 4;
+    g_autoptr(GPtrArray) found = library_suggest(self->library, gtk_editable_get_text(entry), most);
+    gtk_list_box_remove_all(address->guesses);
+    for (guint i = 0; i < found->len; ++i) {
+        GtkWidget *row = start_row_new(g_ptr_array_index(found, i), NULL, TRUE);
+        // A press on it must not take the keyboard from the address, which
+        // would put the list away under the finger.
+        gtk_widget_set_focusable(row, FALSE);
+        gtk_list_box_append(address->guesses, row);
+    }
+    show_guesses(address, found->len > 0);
+}
+
+// Down and up go through the pages that fit; Escape leaves the address.
+static gboolean on_address_key(GtkEventControllerKey *keys, guint key, guint code, GdkModifierType state, gpointer data)
+{
+    BrowserWindow *self = data;
+    Address *address = address_of(self, gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(keys)));
+    if (key == GDK_KEY_Escape && current(self) != NULL) {
+        gtk_widget_grab_focus(GTK_WIDGET(browser_tab_view(current(self))));
+        return TRUE;
+    }
+    if ((key != GDK_KEY_Down && key != GDK_KEY_Up) || !gtk_widget_get_visible(GTK_WIDGET(address->guesses)))
+        return FALSE;
+    GtkListBoxRow *row = gtk_list_box_get_selected_row(address->guesses);
+    const int at = (row != NULL ? gtk_list_box_row_get_index(row) : key == GDK_KEY_Down ? -1 : 0) + (key == GDK_KEY_Down ? 1 : -1);
+    // Above the first one is what was typed.
+    if (at < 0)
+        gtk_list_box_unselect_all(address->guesses);
+    else if ((row = gtk_list_box_get_row_at_index(address->guesses, at)) != NULL)
+        gtk_list_box_select_row(address->guesses, row);
+    return TRUE;
 }
 
 static gboolean select_all(gpointer data)
@@ -318,9 +419,10 @@ static void on_entry_focus(GtkEventControllerFocus *focus, GParamSpec *spec, gpo
     GtkWidget *entry = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(focus));
     const gboolean typing = gtk_event_controller_focus_contains_focus(focus);
     gtk_editable_set_alignment(GTK_EDITABLE(entry), typing ? 0 : 0.5F);
+    show_guesses(address_of(self, entry), FALSE);
     update(self);
     if (typing && current(self) != NULL) {
-        gtk_editable_set_text(GTK_EDITABLE(entry), browser_tab_uri(current(self)));
+        write_address(self, address_of(self, entry), browser_tab_uri(current(self)));
         // After the press that brought the keyboard here has put its cursor.
         g_idle_add_full(G_PRIORITY_DEFAULT_IDLE, select_all, g_object_ref(entry), g_object_unref);
     }
@@ -337,6 +439,16 @@ static void address_init(BrowserWindow *self, Address *address)
     gtk_widget_add_css_class(GTK_WIDGET(address->entry), "address");
     gtk_accessible_update_property(GTK_ACCESSIBLE(address->entry), GTK_ACCESSIBLE_PROPERTY_LABEL, "Address", -1);
     g_signal_connect(address->entry, "activate", G_CALLBACK(on_typed), self);
+    g_signal_connect(address->entry, "changed", G_CALLBACK(on_edited), self);
+    GtkEventController *keys = gtk_event_controller_key_new();
+    gtk_event_controller_set_propagation_phase(keys, GTK_PHASE_CAPTURE);
+    g_signal_connect(keys, "key-pressed", G_CALLBACK(on_address_key), self);
+    gtk_widget_add_controller(GTK_WIDGET(address->entry), keys);
+    address->guesses = GTK_LIST_BOX(gtk_list_box_new());
+    gtk_list_box_set_selection_mode(address->guesses, GTK_SELECTION_SINGLE);
+    gtk_widget_set_can_focus(GTK_WIDGET(address->guesses), FALSE);
+    gtk_widget_set_visible(GTK_WIDGET(address->guesses), FALSE);
+    gtk_widget_add_css_class(GTK_WIDGET(address->guesses), "guesses");
     GtkEventController *focus = gtk_event_controller_focus_new();
     g_signal_connect(focus, "notify::contains-focus", G_CALLBACK(on_entry_focus), self);
     gtk_widget_add_controller(GTK_WIDGET(address->entry), focus);
@@ -387,7 +499,7 @@ static void fill_tabs(BrowserWindow *self)
     const int count = adw_tab_view_get_n_pages(self->tabs);
     g_autofree char *name = g_strdup_printf(count == 1 ? "%d Tab" : "%d Tabs", count);
     gtk_label_set_text(self->place_names[TABS], name);
-    if (!adw_overlay_split_view_get_show_sidebar(self->split))
+    if (!adw_overlay_split_view_get_show_sidebar(self->split) || !gtk_toggle_button_get_active(self->place_buttons[TABS]))
         return;
     gtk_list_box_remove_all(self->lists[TABS]);
     for (int i = 0; i < count; ++i) {
@@ -400,18 +512,43 @@ static void fill_tabs(BrowserWindow *self)
     }
 }
 
+// Only the list that is to be seen: a visit changes the history each time.
 static void update_lists(BrowserWindow *self)
 {
     if (!adw_overlay_split_view_get_show_sidebar(self->split))
         return;
-    fill_list(self->lists[BOOKMARKS], library_bookmarks(self->library), G_MAXUINT, NULL);
-    fill_list(self->lists[HISTORY], library_history(self->library), 200, "history");
+    if (gtk_toggle_button_get_active(self->place_buttons[BOOKMARKS]))
+        fill_list(self->lists[BOOKMARKS], library_bookmarks(self->library), self->rows[BOOKMARKS], NULL);
+    else if (gtk_toggle_button_get_active(self->place_buttons[HISTORY]))
+        fill_list(self->lists[HISTORY], library_history(self->library), self->rows[HISTORY], "history");
+}
+
+static void on_end_of_list(GtkScrolledWindow *scroller, GtkPositionType edge, gpointer data)
+{
+    BrowserWindow *self = data;
+    if (edge != GTK_POS_BOTTOM)
+        return;
+    for (int i = BOOKMARKS; i <= HISTORY; ++i) {
+        if (!gtk_toggle_button_get_active(self->place_buttons[i]))
+            continue;
+        GPtrArray *all = i == HISTORY ? library_history(self->library) : library_bookmarks(self->library);
+        const guint end = MIN(self->rows[i] + MORE_ROWS, all->len);
+        for (guint at = self->rows[i]; at < end; ++at)
+            gtk_list_box_append(self->lists[i], start_row_new(g_ptr_array_index(all, at), i == HISTORY ? "history" : NULL, TRUE));
+        self->rows[i] = MAX(self->rows[i], end);
+    }
+}
+
+static void show_lists(BrowserWindow *self)
+{
+    self->rows[BOOKMARKS] = self->rows[HISTORY] = MORE_ROWS;
+    update_lists(self);
+    fill_tabs(self);
 }
 
 static void on_side(BrowserWindow *self)
 {
-    update_lists(self);
-    fill_tabs(self);
+    show_lists(self);
     update_form(self);
 }
 
@@ -431,10 +568,14 @@ static GtkWidget *empty_new(const char *text)
 static void on_place(GtkToggleButton *button, gpointer data)
 {
     BrowserWindow *self = data;
+    if (!gtk_toggle_button_get_active(button))
+        return;
     for (int i = 0; i < PLACES; ++i) {
-        if (self->place_buttons[i] == button && gtk_toggle_button_get_active(button))
+        if (self->place_buttons[i] == button)
             gtk_stack_set_visible_child_name(self->side, places[i].name);
     }
+    if (self->library != NULL)
+        show_lists(self);
 }
 
 static GtkWidget *window_buttons_new(void);
@@ -453,6 +594,7 @@ static GtkWidget *side_new(BrowserWindow *self)
         gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroller), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
         gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroller), GTK_WIDGET(self->lists[i]));
         gtk_widget_set_vexpand(scroller, TRUE);
+        g_signal_connect(scroller, "edge-reached", G_CALLBACK(on_end_of_list), self);
         gtk_stack_add_named(self->side, scroller, places[i].name);
 
         GtkWidget *inside = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
@@ -637,7 +779,7 @@ static void act_open(GSimpleAction *action, GVariant *value, gpointer data)
         return;
     if (self->form != WIDE)
         adw_overlay_split_view_set_show_sidebar(self->split, FALSE);
-    browser_tab_open(tab, uri);
+    open_typed(self, uri);
 }
 
 // For a website that does not work here.
@@ -772,6 +914,8 @@ static GtkWidget *bottom_new(BrowserWindow *self)
     gtk_box_append(GTK_BOX(tools), glyph_button_new("tabs", 26, "Tabs", "win.tabs"));
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     gtk_widget_add_css_class(box, "phone-bar");
+    self->addresses[1].tools = tools;
+    gtk_box_append(GTK_BOX(box), GTK_WIDGET(self->addresses[1].guesses));
     gtk_box_append(GTK_BOX(box), self->addresses[1].box);
     gtk_box_append(GTK_BOX(box), tools);
     GtkWidget *revealer = gtk_revealer_new();
@@ -867,9 +1011,17 @@ static void browser_window_init(BrowserWindow *self)
     gtk_overlay_set_child(GTK_OVERLAY(page), GTK_WIDGET(self->tabs));
     gtk_overlay_add_overlay(GTK_OVERLAY(page), self->pill);
     gtk_overlay_add_overlay(GTK_OVERLAY(page), self->bottom);
+    self->top = top_new(self);
+    // Under the address at the top, over the page.
+    GtkWidget *guesses = adw_clamp_new();
+    adw_clamp_set_maximum_size(ADW_CLAMP(guesses), 560);
+    adw_clamp_set_child(ADW_CLAMP(guesses), GTK_WIDGET(self->addresses[0].guesses));
+    gtk_widget_set_valign(guesses, GTK_ALIGN_START);
+    gtk_widget_add_css_class(GTK_WIDGET(self->addresses[0].guesses), "card-of-guesses");
+    g_object_bind_property(self->addresses[0].guesses, "visible", guesses, "visible", G_BINDING_SYNC_CREATE);
+    gtk_overlay_add_overlay(GTK_OVERLAY(page), guesses);
     adw_toast_overlay_set_child(self->toasts, page);
     self->split = ADW_OVERLAY_SPLIT_VIEW(adw_overlay_split_view_new());
-    self->top = top_new(self);
     GtkWidget *content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_box_append(GTK_BOX(content), self->top);
     gtk_box_append(GTK_BOX(content), GTK_WIDGET(self->toasts));

@@ -22,12 +22,33 @@ The window's size decides, not the kind of screen:
 On a device's own screen it opens in full screen, and the window buttons are in
 the desktop's status bar.
 
+While an address is typed, the bookmarks and the pages of the history that fit
+are shown above or under it. They come from this computer only.
+
+## Smooth
+
+GTK draws and answers in one thread, so what takes long there is a stutter.
+Three rules keep it short, and `tests/test-window.c` checks the first two:
+
+- A tab's `progress`, which comes many times for one page, moves the loading
+  bar and nothing else. Its `changed` builds the list of tabs again only for a
+  new name or address.
+- The sidebar builds the list that is shown, 30 rows at first and the rest with
+  scrolling.
+- `library.c` writes its files in a thread of its own. It waits for the SD card
+  only when the browser ends.
+
+Work of that thread on the Jetson with the sidebar open, for ten pages of the
+test: 5.5 seconds with version 0.1, 0.6 with the tabs shown and 1.5 with the
+history shown. The longest pause went from 449 to 16 and from 497 to 64
+milliseconds.
+
 ## The code
 
 | File | What |
 |---|---|
 | `src/address.c` | What was typed: an address or a search; what the bar shows. |
-| `src/library.c` | Bookmarks, history and the open tabs, in `~/.local/share/mfruit-browser`. |
+| `src/library.c` | Bookmarks, history and the open tabs, and which of them fit what is typed, in `~/.local/share/mfruit-browser`. |
 | `src/tab.c` | One tab: the start page, a page, or why there is none. Asks before a website gets the camera, the microphone or the location. |
 | `src/window.c` | The window, its forms, the sidebar, downloads and every action (`win.*`). |
 | `src/start.c` | The start page. |

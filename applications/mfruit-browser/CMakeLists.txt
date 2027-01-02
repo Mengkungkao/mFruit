@@ -2,7 +2,7 @@
 # ones. C with GTK 4, libadwaita and WebKitGTK: the one app that is not Qt, as
 # docs/decisions.md says.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-browser VERSION 0.1 LANGUAGES C)
+project(mfruitos-browser VERSION 0.2 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)

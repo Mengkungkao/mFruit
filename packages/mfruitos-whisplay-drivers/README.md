@@ -27,6 +27,7 @@ needs, unchanged. `tests/test_whisplay.py` checks them against
 | `camera_auto_detect=0` on a Raspberry Pi 4 | Not changed | It would turn a camera off. Not tested with a camera yet |
 | Turns on I2C and I2S with `dtparam`, and SPI | Not changed | The overlay turns on the I2C and I2S it needs; nothing on the HAT uses SPI |
 | Replaces `/etc/asound.conf` | Not changed | Sound goes through PipeWire, which finds the card itself |
+| Leaves the button and the LED to programs, which use their pins themselves | `controls.dtsi`, which the build adds to the overlay, describes them for the kernel's drivers: the button is the input device `whisplay-button`, and the LEDs are `whisplay:red`, `:green` and `:blue` in `/sys/class/leds` | One owner for each pin: no app has to drive a pin, and none can turn the light off. The button's pin is only read. PiSugar's demo then cannot use them |
 | Edits labwc's `rc.xml`, the person's own too | `mfruitos-session` has the line for the touch screen | Packages do not change files in home folders |
 | Installs a sound, a touch and a gyro test app | Left out | The gyro test opens a web server on the network, and the sound test can leave the microphone recording when it quits |
 
@@ -36,5 +37,6 @@ needs, unchanged. `tests/test_whisplay.py` checks them against
    `upstream/`, and make `upstream.sha256` again: in `upstream/`,
    `find . -type f | sort | sed 's,^\./,,' | xargs sha256sum >../upstream.sha256`.
 2. Read what changed in `install.sh` and in the overlay: the table above says
-   what we do in its place.
+   what we do in its place. If the overlay got a driver for the button or the
+   LED, `controls.dtsi` must go.
 3. Add a changelog entry, build, and run `tests/device/whisplay.sh`.

@@ -343,6 +343,52 @@ Item {
             HomeLayout.reset();
         }
 
+        // The dock is over the home screen, so HomeDrag draws an app there,
+        // and the home screen leaves it out; only once HomeDrag can, and not
+        // a folder, which the dock does not take.
+        function test_a_over_the_dock_it_is_drawn_in_front() {
+            HomeLayout.reset();
+            home.dockArea = Qt.rect(100, 340, 140, 50);
+            home.goTo(0, false);
+            home.editing = false;
+            wait(0);
+            const birch = cell("birch");
+            tryVerify(() => birch.x === home.cellX(0, 1) && birch.y === home.cellY(1));
+            const from = middle(birch);
+            drag(from, Qt.point(170, 250));
+            home.carriedDrawn = true;
+            verify(!home.carriedInFront);
+            compare(birch.opacity, 1);
+            // The icon reaches the dock before the pointer does.
+            mouseMove(home, 170, 325, -1, Qt.LeftButton);
+            verify(!home.overDock);
+            verify(home.carriedInFront);
+            compare(birch.opacity, 0);
+            compare(home.carriedAt, Qt.point(170 - birch.grab.x, 325 - birch.grab.y));
+            home.carriedDrawn = false;
+            compare(birch.opacity, 1);
+            home.carriedDrawn = true;
+            mouseMove(home, 170, 200, -1, Qt.LeftButton);
+            verify(!home.carriedInFront);
+            compare(birch.opacity, 1);
+            mouseRelease(home, 170, 200);
+            verify(!home.carriedInFront);
+
+            const folder = HomeLayout.makeFolder("app:alder.desktop", "app:birch.desktop");
+            HomeLayout.commit();
+            const icon = findChild(home, "cell " + folder);
+            tryVerify(() => icon.x === home.cellX(0, icon.slot) && icon.y === home.cellY(icon.slot));
+            drag(middle(icon), Qt.point(170, 365));
+            verify(icon.dragging);
+            verify(!home.carriedInFront);
+            compare(icon.opacity, 1);
+            mouseRelease(home, 170, 365);
+            home.carriedDrawn = false;
+            home.editing = false;
+            home.dockArea = Qt.rect(0, 0, 0, 0);
+            HomeLayout.reset();
+        }
+
         // Held at a side with an app from the dock: the next page comes, and a
         // new one past the last.
         function test_a_from_the_dock_to_another_page() {

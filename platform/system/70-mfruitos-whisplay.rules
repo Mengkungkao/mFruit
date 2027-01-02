@@ -1,0 +1,8 @@
+# The light and the button of the Whisplay HAT Plus, which its overlay
+# describes (mfruitos-whisplay-drivers).
+#
+# The light: mfruitos-light says what it shows.
+ACTION!="remove", SUBSYSTEM=="leds", KERNEL=="whisplay:red", TAG+="systemd", ENV{SYSTEMD_WANTS}+="mfruitos-light.service"
+# The button: the desktop looks for MFRUITOS_BUTTON, whoever is at the screen
+# may read it, and the compositor leaves it alone.
+ACTION!="remove", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="whisplay-button", TAG+="uaccess", ENV{MFRUITOS_BUTTON}="1", ENV{LIBINPUT_IGNORE_DEVICE}="1"

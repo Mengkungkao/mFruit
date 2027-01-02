@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 # The version is the package's (debian/changelog); tests/test_system.py
 # checks that they agree.
-project(mfruitos-system VERSION 0.16 LANGUAGES C)
+project(mfruitos-system VERSION 0.17 LANGUAGES C)
 
 include(GNUInstallDirs)
 find_package(PkgConfig REQUIRED)
@@ -20,7 +20,8 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 # system/ in the source package). They are compiled in.
 set(DBUS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../dbus" CACHE PATH "The folder of the D-Bus interface files")
 set(INTERFACES "${DBUS_DIR}/org.mfruitos.System1.Settings.xml" "${DBUS_DIR}/org.mfruitos.System1.Power.xml"
-    "${DBUS_DIR}/org.mfruitos.System1.Storage.xml" "${DBUS_DIR}/org.mfruitos.System1.Passcode.xml")
+    "${DBUS_DIR}/org.mfruitos.System1.Storage.xml" "${DBUS_DIR}/org.mfruitos.System1.Passcode.xml"
+    "${DBUS_DIR}/org.mfruitos.Light1.Warnings.xml")
 add_custom_command(
     OUTPUT resources.c resources.h
     COMMAND ${GLIB_COMPILE_RESOURCES} --sourcedir=${DBUS_DIR} --c-name=system --generate-source
@@ -45,6 +46,8 @@ add_library(system STATIC
     src/restart.c src/restart.h
     src/authority.c src/authority.h
     src/service.c src/service.h
+    src/light.c src/light.h
+    src/guard.c src/guard.h
     ${CMAKE_CURRENT_BINARY_DIR}/resources.c ${CMAKE_CURRENT_BINARY_DIR}/resources.h)
 target_include_directories(system PUBLIC src ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(system PUBLIC PkgConfig::GIO PkgConfig::CRYPT)
@@ -79,23 +82,29 @@ add_executable(mfruitos-screens src/screens_main.c)
 target_link_libraries(mfruitos-screens PRIVATE screens)
 target_compile_definitions(mfruitos-screens PRIVATE _GNU_SOURCE SYSTEM_VERSION="${PROJECT_VERSION}")
 
-install(TARGETS mfruitos-system mfruitos-passcode mfruitos-wifi-keepalive mfruitos-screens RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR})
+# What the light of the Whisplay HAT Plus shows.
+add_executable(mfruitos-light src/light_main.c)
+target_link_libraries(mfruitos-light PRIVATE system)
+target_compile_definitions(mfruitos-light PRIVATE SYSTEM_VERSION="${PROJECT_VERSION}")
+
+install(TARGETS mfruitos-system mfruitos-passcode mfruitos-wifi-keepalive mfruitos-screens mfruitos-light RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR})
 install(FILES ${INTERFACES} DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/interfaces)
 install(FILES org.mfruitos.System1.service DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/system-services)
-install(FILES org.mfruitos.System1.conf DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/system.d)
+install(FILES org.mfruitos.System1.conf org.mfruitos.Light1.conf DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/system.d)
 # Read after PackageKit's own rules in /usr/share; the file says why.
 install(FILES mfruitos-packagekit.conf DESTINATION ${CMAKE_INSTALL_FULL_SYSCONFDIR}/dbus-1/system.d)
 install(FILES mfruitos-system.service mfruitos-wifi-keepalive.service mfruitos-screens.service
+    mfruitos-light.service
     DESTINATION lib/systemd/system)
-install(FILES 60-mfruitos-screens.rules DESTINATION lib/udev/rules.d)
-install(FILES org.mfruitos.system1.policy DESTINATION ${CMAKE_INSTALL_DATADIR}/polkit-1/actions)
+install(FILES 60-mfruitos-screens.rules 70-mfruitos-whisplay.rules DESTINATION lib/udev/rules.d)
+install(FILES org.mfruitos.system1.policy org.mfruitos.light1.policy DESTINATION ${CMAKE_INSTALL_DATADIR}/polkit-1/actions)
 install(FILES org.mfruitos.system1.rules org.mfruitos.packages.rules
     DESTINATION ${CMAKE_INSTALL_DATADIR}/polkit-1/rules.d)
 
 option(BUILD_TESTING "Build the unit tests" ON)
 if(BUILD_TESTING)
     enable_testing()
-    foreach(name raspi settings timezone clock boot panel keyboard firmware packages passcode restart service wifi screens)
+    foreach(name raspi settings timezone clock boot panel keyboard firmware packages passcode restart service wifi screens light guard)
         add_executable(test-${name} tests/test-${name}.c)
         target_link_libraries(test-${name} PRIVATE system wifi screens)
         add_test(NAME ${name} COMMAND test-${name})

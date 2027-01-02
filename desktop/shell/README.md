@@ -46,6 +46,8 @@ and the main screen gets, over everything:
 - **notifications**: the shell is the session's notification server, and
   shows them as banners at the top right, under the status bar, and in
   **Notification Centre**, a panel at the right edge, from the status bar's date and time or Super+N;
+- **the button of a HAT** that has one (the Whisplay HAT Plus): a press locks
+  and turns the screen off, and holding it shows Log Out, Restart and Shut Down;
 - **the password prompt**, when an app asks for something that needs an
   administrator's password.
 
@@ -53,6 +55,7 @@ and the main screen gets, over everything:
 |---|---|
 | `Main.qml` | For every screen (`Application.screens`), the background, the status bar and its menus, and the dock, kept by the screen's name, made when a screen comes and taken down at once when it goes (below); on the main one search, the switcher, Control Centre, Notification Centre and the banners; one menu, folder or panel open at a time; the clock (`WallClock` in `desktop/common`, shared with Settings), which wakes once a minute and when the time or the time zone is changed; Dark Mode and the accent colour for the shell's own theme |
 | `ScreensChoices.qml`, `ScreensPicture.qml`, `ScreensQuestion.qml` | How several screens work together: Control Centre's pictures to choose from; one such picture (a link to `desktop/common/qml`, shared with Settings); and the question afterwards, in a window of its own |
+| `PowerScreen.qml`, `PowerChoices.qml`, `PowerQuestion.qml` | What holding the HAT's button shows: its window on each screen; the dimmed screen with the three buttons; and the question before each, which Control Centre asks too |
 | `MirrorRoom.qml` | On a screen that shows the same as the main one, the status bar's room, with nothing in it |
 | `ShellWindow.qml` | A window that is a layer-shell surface: the `org.kde.layershell` attached properties (LayerShellQt) in one place |
 | `Background.qml`, `Wallpaper.qml` | The background window, and the wallpaper it draws: the picture chosen in Settings, or a gradient from the theme's background into its accent |
@@ -60,6 +63,7 @@ and the main screen gets, over everything:
 | `StatusMenu.qml`, `StatusMenuPanel.qml` | A status bar menu's window, and the card it shows under the icon: Wi-Fi, Bluetooth, Sound or Battery |
 | `Dock.qml`, `DockFront.qml`, `DockShelf.qml`, `DockSlot.qml` | The dock: its layer-shell window on the desktop, under the apps; the one in front, over them, which shows only when brought forward; the shelf, which grows the icons under the pointer, shows the app's name, and in front comes forward and goes back; one app in it, with its dot and its bounce |
 | `DockDrag.qml` | The app that is dragged from the dock, over everything, and where it lands |
+| `HomeDrag.qml` | The app that is dragged from the home screen, in front of the dock |
 | `DockMenu.qml`, `DockMenuPanel.qml` | An app's menu, from the dock or the home screen: its window, and the card with what can be chosen |
 | `Entrance.qml` | How a screen's desktop comes in as one when the shell starts ("The first picture") |
 | `HomeScreen.qml`, `HomeCell.qml`, `HomeLabel.qml`, `FolderIcon.qml`, `FolderView.qml` | The home screen: its pages, an app or folder on a page, the name under one, a folder's icon, and an open folder |
@@ -84,6 +88,8 @@ and the main screen gets, over everything:
 | `tests/tst_controls.cpp` | The C++ test of what Control Centre changes: Dark Mode in GSettings and labwc's `rc.xml`, the backlight it picks and the brightness it asks logind for, the switcher's order of windows; and of the on-screen keyboard: when it opens by itself, and which devices count as keyboards |
 | `tests/tst_screensound.cpp` | The C++ test of when a screen's sound on HDMI is brought back, and when it is left alone, with stand-ins for the ports and for systemd |
 | `tests/tst_volume.cpp` | The C++ test of choosing the output and the microphone, against a PulseAudio of its own; what `Volume` shares with Settings has its tests there |
+| `tests/tst_hatbutton.cpp` | The C++ test of what is a click and what is holding the HAT's button, with a pipe in its place |
+| `tests/tst_securitywarnings.cpp` | The C++ test of the security warnings as notifications, with a stand-in for `mfruitos-light` |
 | `tests/tst_speakersound.cpp` | The C++ test of when a Bluetooth speaker's sound is connected, and when it is left alone, with a stand-in for BlueZ |
 | `tests/tst_password.cpp` | The C++ test of the password prompt: whose password, wrong and right ones, several requests at once, and polkit's agent called as polkit's library calls it, with a stand-in for its helper |
 | `tests/tst_qml.cpp`, `tests/qml/` | Qt Quick Test: the home screen, search, the switcher, Control Centre, Notification Centre and the password prompt, driven with taps, drags, the wheel and keys |
@@ -113,6 +119,7 @@ normal windows would end up under apps and in Alt+Tab.
 | `mfruit-shell-notification-centre` | overlay | every edge | none (-1); only while Notification Centre is open, or slides out |
 | `mfruit-shell-banners` | overlay | top, right | 0: under the status bar; only while there are banners |
 | `mfruit-shell-screens` | overlay | every edge | none (-1); only while it asks whether to keep an arrangement of the screens |
+| `mfruit-shell-power` | overlay | every edge | none (-1); only while the three buttons of the HAT's button show; one per screen |
 | `mfruit-shell-rest` | overlay | all | none; only as a screen fades to rest and while it is off |
 | `mfruit-shell-mirror` | bottom | top, left, right | the status bar's height; only on a screen that shows the same as the main one |
 
@@ -535,6 +542,27 @@ monitors off instead, and the computer goes on.
 - A shell that starts turns the monitors on: the one before may have ended
   while they were off.
 
+## The HAT's button
+
+The Whisplay HAT Plus has a button, which the kernel has as the input device
+`whisplay-button` (`mfruitos-whisplay-drivers`). `HatButton` reads it, and the
+compositor leaves it alone. Without such a HAT there is none.
+
+| The person | What happens |
+|---|---|
+| Presses it | The desktop locks and the screens turn off |
+| Presses it while they are off | They turn on, at the lock screen, and nothing else |
+| Holds it for 3 seconds | Every screen dims and shows Log Out, Restart and Shut Down, nothing else |
+| Presses it while those show, or taps beside them | They go, and nothing else |
+
+Each of the three asks first. While it is locked, holding the button does
+nothing: whoever cannot unlock the computer does not turn it off here either.
+`Locker` asks systemd whether `mfruitos-lock.service` runs.
+
+The HAT's light is `mfruitos-light`'s ([platform/system](../../platform/system/README.md#the-light-of-the-whisplay-hat)).
+When it blinks red, `SecurityWarnings` shows why, as a critical notification;
+closing that puts the light out.
+
 ## Notifications
 
 The shell is `org.freedesktop.Notifications` on the session bus (the
@@ -658,8 +686,10 @@ shell's log says `a Bluetooth speaker is linked without its sound`.
 | `Volume` | `volume` (0 to 1), `muted`; `setVolume`, `setMuted` | The sound server's default output, through libpulse (PipeWire's `pipewire-pulse`, or PulseAudio) |
 | `ScreenSound` | Nothing: it brings back the sound output of a screen on HDMI (above) | ALSA's HDMI cards, the sound server's cards through libpulse, udev's `drm` events; WirePlumber through systemd's `TryRestartUnit` on the session bus |
 | `Displays` | `arrangements` (each with its name, and whether it is in use and possible), `arrangement`, `mainScreen`, and the question: `asking`, `secondsLeft`; `arrange(value)`, `keep`, `goBack`; `settled()` when the screens have changed | The compositor, through `wlr-output-management` on a connection of its own; `~/.config/mfruitos/main-screen`, watched; `DisplayServer` in `desktop/common`, shared with Settings |
-| `Locker` | `available`, `screenOff`; `now` | The person's systemd, which starts `mfruitos-lock.service`; GSettings, for how long the screen has to be off |
-| `Rest` | `available`, `dark`, `resting`, `fadeTime`; `now` | The compositor, through `ext-idle-notify` and `wlr-output-power-management`; GSettings |
+| `HatButton` | `pressed()`, then `clicked()` or `held()`; `swallow` | The kernel's input device that udev has marked with `MFRUITOS_BUTTON` (or the file `MFRUIT_SHELL_BUTTON`) |
+| `SecurityWarnings` | Nothing: it shows the warnings as notifications | `org.mfruitos.Light1` on the system bus |
+| `Locker` | `available`, `screenOff`; `now`; `look`, which `looked(locked)` answers | The person's systemd, which starts `mfruitos-lock.service`; GSettings, for how long the screen has to be off |
+| `Rest` | `available`, `dark`, `resting`, `fadeTime`; `now`, `end` | The compositor, through `ext-idle-notify` and `wlr-output-power-management`; GSettings |
 | `Brightness` | `available`, `brightness` (0 to 1); `setBrightness`, `rescan` | The backlight in `/sys/class/backlight` (or `MFRUIT_SHELL_BACKLIGHT`), its `actual_brightness` watched for changes; set through systemd-logind's `Session.SetBrightness` on the system bus |
 | `Power` | `hasBattery`, `percentage`, `charging`, `batteryLow`, `batteryCritical`, `underVoltage` | UPower's display device; the kernel's low-voltage alarms (`/sys/class/hwmon/*/in*_lcrit_alarm`, which Raspberry Pi's firmware driver gives) |
 | `Icons` | `url(name)`: an icon from the icon theme (`mFruit`, then what it inherits, then `hicolor`), or none; SVG icons through Qt's SVG icon engine (`qt6-svg-plugins`). The image provider gives each as a square tile of the size asked for, so all icons look alike in their squircles: one that fills its square to the edges fills the tile; one of another shape (a round logo, a sheet of paper, letters) sits smaller in the middle of a light plate, as a Mac does with such icons. An app with no icon gets the first letter of its name on a colour (AppIcon) | The icon themes in `~/.icons` and `icons/` in each XDG data folder, which the shell adds to Qt's search paths itself |
@@ -669,7 +699,7 @@ shell's log says `a Bluetooth speaker is linked without its sound`.
 | `Appearance` | `dark`, `accent`, `wallpaper`, `ownPicture`; `setDark` | GNOME's `org.gnome.desktop.interface` and `org.gnome.desktop.background` in GSettings, watched for changes (`DesktopLook` in `desktop/common`, shared with Settings); names the theme for both in `gtk-theme` and in labwc's `rc.xml` |
 | `InputSettings` | | The mouse, the trackpad and the keyboard as chosen on Settings' Keyboard & Mouse page (GNOME's settings and `org.mfruitos.desktop.input`, `InputChoices`): written into the person's `rc.xml` (`<libinput>`, `<keyboard>`, `<mouse>`) and `environment` (`XKB_DEFAULT_*`), then `SIGHUP` to labwc. Nothing is written until something is chosen |
 | `AccessChoices` | `textScale`, `pointerSize`, `reduceMotion`, `highContrast`, `zoomLens`, `keyboardAlways` | GNOME's settings and `org.mfruitos.desktop.a11y`, watched for changes; `Appearance` writes what labwc does of them to `~/.config/labwc/rc.xml` and `environment` |
-| `SessionControl` | `canLogOut`, `canReboot`, `canPowerOff`; `logOut`, `reboot`, `powerOff` | labwc (`$LABWC_PID`) and systemd-logind |
+| `SessionControl` | `canLogOut`, `canReboot`, `canPowerOff`; `logOut`, `reboot`, `powerOff`, `act` | labwc (`$LABWC_PID`) and systemd-logind |
 | `Keyboard` | `available` (squeekboard is installed and its autostart file is there), `running`, `visible`; `toggle` | `sm.puri.OSK0` at `/sm/puri/OSK0` on the session bus (its owner watched, its `Visible` followed); the autostart folder, watched for changes; the keyboards connected, from udev and its events (`KeyboardDevices`); sets GNOME's `screen-keyboard-enabled` in GSettings |
 | `PasswordAgent` | `asking`, `request`, `message`, `people`, `person`, `question`, `answerVisible`, `checking`, `problem`; `answer`, `choose`, `cancel`; `wrong()` | polkit, whose authentication agent it is for the session (`PolkitAgent`, through `libpolkit-agent-1`) |
 | `Notifications` | The notifications, newest first, `count`, `unread`, `doNotDisturb`, and `banners`, the ones showing as banners; `dismiss`, `hideBanner`, `invoke`, `clear`, `markRead` | `org.freedesktop.Notifications` at `/org/freedesktop/Notifications` on the session bus |

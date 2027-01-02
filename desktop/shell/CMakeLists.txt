@@ -5,7 +5,7 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.47 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.51 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -86,6 +86,8 @@ set(shell_sources
     src/speakersound.h src/speakersound.cpp
     src/rest.h src/rest.cpp
     src/locker.h src/locker.cpp
+    src/hatbutton.h src/hatbutton.cpp
+    src/securitywarnings.h src/securitywarnings.cpp
 )
 
 # The sound, for the status bar and Control Centre.
@@ -151,11 +153,11 @@ install(FILES
 set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml HomeLabel.qml StatusBar.qml StatusBarContent.qml
     StatusButton.qml WindowButtons.qml StatusMenu.qml StatusMenuPanel.qml Dock.qml DockFront.qml DockDrag.qml DockMenu.qml DockMenuPanel.qml DockShelf.qml
     DockSlot.qml Entrance.qml HomeScreen.qml
-    HomeCell.qml FolderIcon.qml FolderView.qml HomeFolder.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
+    HomeCell.qml FolderIcon.qml FolderView.qml HomeFolder.qml HomeDrag.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
     SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml CentreButton.qml CentreIcon.qml CentreLevel.qml CentreSurface.qml SoundList.qml
     Banners.qml BannerCard.qml BannerStack.qml
     NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml ScreensChoices.qml
-    ScreensQuestion.qml MirrorRoom.qml RestCover.qml RestBlack.qml KeyboardHide.qml
+    ScreensQuestion.qml MirrorRoom.qml PowerChoices.qml PowerQuestion.qml PowerScreen.qml RestCover.qml RestBlack.qml KeyboardHide.qml
     KeyboardHideButton.qml sizes.js
     # Shared with Settings; here a link to it, for the tests.
     "${common_dir}/qml/ScreensPicture.qml")
@@ -198,6 +200,21 @@ if(BUILD_TESTING)
         add_test(NAME ${name} COMMAND tst_${name})
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     endforeach()
+    # The button of a HAT, with a pipe in its place.
+    qt_add_executable(tst_hatbutton tests/tst_hatbutton.cpp src/logging.h src/logging.cpp
+        src/hatbutton.h src/hatbutton.cpp)
+    target_include_directories(tst_hatbutton PRIVATE src)
+    target_link_libraries(tst_hatbutton PRIVATE Qt6::Core Qt6::Qml Qt6::Test PkgConfig::UDEV)
+    add_test(NAME hatbutton COMMAND tst_hatbutton)
+    # The warnings, from a service of the test's own.
+    qt_add_executable(tst_securitywarnings tests/tst_securitywarnings.cpp src/logging.h src/logging.cpp
+        src/securitywarnings.h src/securitywarnings.cpp src/notifications.h src/notifications.cpp
+        src/apps.h src/apps.cpp
+        "${common_dir}/tests/testbus.h" "${common_dir}/tests/testbus.cpp")
+    target_include_directories(tst_securitywarnings PRIVATE src "${common_dir}" "${common_dir}/tests")
+    target_compile_definitions(tst_securitywarnings PRIVATE MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}")
+    target_link_libraries(tst_securitywarnings PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::DBus Qt6::Test)
+    add_test(NAME securitywarnings COMMAND tst_securitywarnings)
     # Ending an app, against a systemd of the test's own.
     qt_add_executable(tst_appunits tests/tst_appunits.cpp ${shell_sources}
         "${common_dir}/tests/testbus.h" "${common_dir}/tests/testbus.cpp")
@@ -225,11 +242,11 @@ if(MFRUITOS_QML_IMPORT_PATH)
                  StatusMenu.qml
                  StatusMenuPanel.qml Dock.qml DockFront.qml DockDrag.qml DockMenu.qml DockMenuPanel.qml DockShelf.qml DockSlot.qml Entrance.qml
                  HomeScreen.qml HomeCell.qml
-                 FolderIcon.qml FolderView.qml HomeFolder.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
+                 FolderIcon.qml FolderView.qml HomeFolder.qml HomeDrag.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
                  SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml CentreButton.qml CentreIcon.qml CentreLevel.qml CentreSurface.qml
                  SoundList.qml Banners.qml
                  BannerCard.qml BannerStack.qml NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml
-                 ScreensChoices.qml ScreensQuestion.qml MirrorRoom.qml RestCover.qml RestBlack.qml
+                 ScreensChoices.qml ScreensQuestion.qml MirrorRoom.qml PowerChoices.qml PowerQuestion.qml PowerScreen.qml RestCover.qml RestBlack.qml
                  KeyboardHide.qml KeyboardHideButton.qml ScreensPicture.qml)
         add_test(NAME "qmllint-${file}"
             COMMAND Qt6::qmllint --max-warnings 0 -I "${QT_QML_OUTPUT_DIRECTORY}" -I "${MFRUITOS_QML_IMPORT_PATH}"

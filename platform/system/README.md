@@ -280,6 +280,61 @@ The tests give it other files with `MFRUITOS_SCREENS_DRM` and
 `MFRUITOS_SCREENS_CMDLINE`, another place to write down that it let go with
 `MFRUITOS_SCREENS_LET_GO`, and shorter waits with `--pace=PART`.
 
+## The light of the Whisplay HAT
+
+`mfruitos-light` is the fourth program. It runs only where the Whisplay HAT
+Plus has its light: `mfruitos-whisplay-drivers` describes the light to the
+kernel, and udev starts the service when it is there. The most important of
+these shows:
+
+| Light | When |
+|---|---|
+| Blinking red | a warning that nobody has put away yet |
+| Green | a program takes pictures from a camera |
+| Orange | a program records from a microphone |
+| Steady blue | files are copied to or from a USB drive or a memory card, or over SSH (`scp`, `sftp`, `rsync`) |
+| Off | none of these |
+
+It looks once a second. Copying shows for about three seconds longer than it
+takes, as it comes in bursts. What a browser downloads does not count, nor the
+card the system runs from.
+
+**Warnings.** It reads what sshd, sudo, su, polkit, `mfruitos-system` and the
+login and lock screens wrote to the log; journald says which program wrote each line, so
+another program cannot imitate them. It warns of
+
+- five wrong passwords or passcodes within ten minutes, at the screen or over
+  SSH;
+- a login over SSH from a device that had not logged in here before. It knows a
+  device by its key, by its network card on the same network, or else by its
+  address, and keeps them in `/var/lib/mfruitos-light/known`. Devices that
+  logged in before it first ran are only remembered.
+
+Such a warning is a sign, not proof: somebody who mistypes sets it off, and
+there are ways into a computer that leave no line in the log. No light does not
+mean that nobody is there.
+
+The desktop reads the warnings from `org.mfruitos.Light1`
+([`org.mfruitos.Light1.Warnings`](../dbus/org.mfruitos.Light1.Warnings.xml)),
+shows each as a notification, and puts it away when the notification is closed.
+Whoever is at the screen may do that; anyone else is asked for an
+administrator's password (`org.mfruitos.light1.warnings`). From a terminal:
+
+```sh
+busctl call org.mfruitos.Light1 /org/mfruitos/Light1 org.mfruitos.Light1.Warnings GetWarnings
+busctl call org.mfruitos.Light1 /org/mfruitos/Light1 org.mfruitos.Light1.Warnings Dismiss t 1
+```
+
+- It runs as root, so that no app can turn the light off, in systemd's
+  sandbox, without the network. Of root's rights it keeps the two that let it
+  see which files other programs have open and how much they copied.
+- A restart of the service forgets the warnings that were not put away; the log
+  (`journalctl -u mfruitos-light`) still has them.
+- `sudo systemctl mask --now mfruitos-light` turns it off.
+
+The tests give it a folder that stands for `/` with `MFRUITOS_LIGHT_ROOT`, and
+another `journalctl` with `MFRUITOS_LIGHT_JOURNALCTL`.
+
 ## Code
 
 A C program on GLib and GIO, as mFruit OS's services are (the owner's
@@ -302,6 +357,9 @@ run time, and polkit, raspi-config, timedated and logind on the system bus.
 | `src/wifi.c` | Which routers are on Wi-Fi, and the ping |
 | `src/screens_main.c` | The third program (`/usr/libexec/mfruitos-screens`), plain C: a screen that came back without a word, set up again |
 | `src/screens.c` | When it asks and what it tells the kernel, and the kernel's files |
+| `src/light_main.c` | The fourth program (`/usr/libexec/mfruitos-light`): looking once a second, reading the log, and `org.mfruitos.Light1` |
+| `src/light.c` | Which colour shows, the LEDs, and what is in use: microphones, cameras, drives, copying over SSH |
+| `src/guard.c` | Which lines of the log are a warning, and the devices that have logged in |
 | `src/system.gresource.xml` | The interface files the build compiles in |
 | `tests/test-*.c` | Unit tests (GLib's test framework), run by `ctest` |
 | `tests/raspi-config.sh` | The stand-in for raspi-config that the tests use |
@@ -310,6 +368,8 @@ run time, and polkit, raspi-config, timedated and logind on the system bus.
 | `mfruitos-system.service` | The systemd unit: `Type=dbus`, `RuntimeDirectory=mfruitos-system` |
 | `mfruitos-wifi-keepalive.service` | The keep-alive's systemd unit, without any rights |
 | `mfruitos-screens.service`, `60-mfruitos-screens.rules` | The third program's systemd unit, and udev's rule that starts it |
+| `mfruitos-light.service`, `70-mfruitos-whisplay.rules` | The light's systemd unit, and udev's rules that start it and let the desktop read the HAT's button |
+| `org.mfruitos.Light1.conf`, `org.mfruitos.light1.policy` | The light's bus policy and polkit action |
 | `org.mfruitos.system1.policy`, `org.mfruitos.system1.rules` | polkit's actions and rule |
 | `org.mfruitos.packages.rules` | polkit's rule for PackageKit: an administrator at the screen installs, updates and removes signed packages, in mFruit Store and in Settings' Software Update, without a password; anyone else's administrator password for a removal is kept a few minutes |
 | `mfruitos-packagekit.conf` | The system bus's rule that only root may give PackageKit hints (`/etc/dbus-1/system.d/`) |
@@ -343,6 +403,8 @@ files, and `MFRUITOS_SYSTEM_TIMEOUT` the seconds raspi-config may take;
   timedated and logind ([`tests/fakepolkit.py`](../../tests/fakepolkit.py)).
   `MFRUITOS_SYSTEM_BUILD=<folder>` tests a build made elsewhere, such as one
   with `-fsanitize=address,undefined`.
+- [`tests/test_light.py`](../../tests/test_light.py): the light's program on a
+  private bus, with files for the LEDs and a log that the test writes.
 - [`tests/test_system_dpkg.py`](../../tests/test_system_dpkg.py), in the
   session test (CI): the package installed on Raspberry Pi OS Lite, on a
   real system bus with the real polkit and raspi-config: a user who is not

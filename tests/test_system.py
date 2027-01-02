@@ -107,7 +107,7 @@ def test_unit_tests_pass(build):
     assert result.returncode == 0, result.stdout + result.stderr
     assert "100% tests passed" in result.stdout
     for name in ("raspi", "settings", "timezone", "clock", "boot", "firmware", "packages", "passcode", "restart", "service",
-                 "wifi"):
+                 "wifi", "light", "guard"):
         assert f" {name} " in result.stdout, name
 
 
@@ -375,8 +375,8 @@ class SystemBus:
         self.env.update({k: v for k, v in os.environ.items() if k in ("ASAN_OPTIONS", "UBSAN_OPTIONS")})
         self.log = root / "bus.log"
         self.spawn(["dbus-daemon", f"--config-file={root / 'bus.conf'}", "--nofork", "--nopidfile"])
-        self.wait(self.socket.exists)
-        self.connection = self.connect()
+        self.connection = None
+        self.wait(self.listens)
         self.signals = []
         self.connection.signal_subscribe(None, None, None, PATH, None, Gio.DBusSignalFlags.NONE, self.heard)
         self.spawn([sys.executable, str(Path(__file__).parent / "fakepolkit.py"), str(root)])
@@ -387,6 +387,14 @@ class SystemBus:
         return Gio.DBusConnection.new_for_address_sync(
             self.address, Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT
             | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, None, None)
+
+    def listens(self):
+        """Its socket is there a moment before anybody may connect."""
+        try:
+            self.connection = self.connect()
+        except GLib.Error:
+            return False
+        return True
 
     def spawn(self, argv):
         log = open(self.log, "a")

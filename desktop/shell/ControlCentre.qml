@@ -58,17 +58,7 @@ ShellWindow {
     }
     // Log Out, Restart or Shut Down, once the person says so.
     function ask(action: string) {
-        confirm.action = action;
-        confirm.title = action === "logOut" ? qsTr("Log out now?")
-                        : action === "restart" ? qsTr("Restart now?") : qsTr("Shut down now?");
-        confirm.message = action === "logOut" ? qsTr("Apps that are open will close.")
-                          : qsTr("Apps that are open will close, and the Raspberry Pi will %1.")
-                            .arg(action === "restart" ? qsTr("start again") : qsTr("turn off"));
-        confirm.buttons = [{ text: qsTr("Cancel"), role: "cancel" },
-                           { text: action === "logOut" ? qsTr("Log Out")
-                                   : action === "restart" ? qsTr("Restart") : qsTr("Shut Down"),
-                             role: "destructive" }];
-        confirm.open();
+        confirm.ask(action);
     }
 
     scope: "mfruit-shell-control-centre"
@@ -193,21 +183,12 @@ ShellWindow {
         }
     }
 
-    Alert {
+    PowerQuestion {
         id: confirm
 
-        property string action: ""
-
-        onClicked: index => {
-            if (index !== 1)
-                return;
+        onAgreed: action => {
             root.close();
-            if (action === "logOut")
-                SessionControl.logOut();
-            else if (action === "restart")
-                SessionControl.reboot();
-            else
-                SessionControl.powerOff();
+            SessionControl.act(action);
         }
         onOpenedChanged: {
             if (!opened && root.visible)

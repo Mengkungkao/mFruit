@@ -50,6 +50,11 @@ Description: mFruit OS system service: settings that need an administrator
  without saying what it is, as a slow monitor does: it asks until the screen
  answers, and ends.
  .
+ Its fourth, mfruitos-light, runs where there is a Whisplay HAT Plus: its
+ light is green while a camera is in use, orange while a microphone is, blue
+ while files are copied to or from a drive or over SSH, and blinks red after
+ many wrong passwords or a login from a device that is new to the computer.
+ .
  Changes are up to polkit: an administrator at the screen may make them;
  anyone else, and anyone who clears the packages, is asked for an
  administrator's password, and whoever sets a passcode for their own. D-Bus

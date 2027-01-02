@@ -204,7 +204,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
     Command, with a field to try them. Kept in GNOME's settings
     (`InputChoices`, [desktop/common](../common)); the shell has labwc follow
     at once. A slider's value is kept once it is let go.
-  - **Layout** is the login screen's too, through `mfruitos-system` (0.16,
+  - **Layout** is the login screen's too, through `mfruitos-system` (0.17,
     `keyboardLayout`), which asks who is no administrator for a password.
     When that is refused the page says which one the login screen has.
   - A layout without the letters a to z has English (US) beside it on the

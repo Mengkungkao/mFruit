@@ -103,3 +103,13 @@ void SessionControl::powerOff()
     qCDebug(lcControl) << "control centre: shut down";
     call(u"PowerOff"_s);
 }
+
+void SessionControl::act(const QString &action)
+{
+    if (action == u"logOut")
+        logOut();
+    else if (action == u"restart")
+        reboot();
+    else if (action == u"shutDown")
+        powerOff();
+}

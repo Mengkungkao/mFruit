@@ -226,7 +226,7 @@ def test_package_builds_settings_with_cmake():
     # Its 0.11 leaves Settings a window.
     assert session in versions and versions.index(session) <= versions.index("0.11"), session
     # The shell asks for the password, turns the screen off, applies the look, writes the time as chosen, brings the
-    # window forward, follows the main screen and, from 0.47, has labwc follow
+    # window forward, follows the main screen and, from 0.51, has labwc follow
     # the mouse and the keyboard,
     # mfruitos-desktop-theme 0.6 has the wallpapers and the themes for every
     # accent, and mfruitos-system 0.10 the clock, how the Pi starts, the
@@ -234,8 +234,8 @@ def test_package_builds_settings_with_cmake():
     # mfruitos-core opens mFruit Store and the file manager for the Storage
     # page, and UDisks has the USB drives.
     assert {"mfruitos-core", "udisks2"} <= {d.strip() for d in recommends.split(",")}
-    for package, version in (("mfruitos-shell", "0.47"), ("mfruitos-desktop-theme", "0.8"),
-                             ("mfruitos-system", "0.16")):
+    for package, version in (("mfruitos-shell", "0.51"), ("mfruitos-desktop-theme", "0.8"),
+                             ("mfruitos-system", "0.17")):
         assert f"{package} (>= {version})" in recommends, package
         changelog = (REPO / "packages" / package / "debian" / "changelog").read_text()
         assert f"{package} ({version})" in changelog, package
@@ -453,7 +453,7 @@ def test_about_reads_files_and_asks_the_system_service():
         assert path in sources, path
     assert "/dev/" not in sources
     recommends = (REPO / "packages" / "mfruitos-settings" / "debian" / "control").read_text().split("Recommends:")[1]
-    assert "mfruitos-system (>= 0.16)," in recommends
+    assert "mfruitos-system (>= 0.17)," in recommends
 
 
 def test_storage_leaves_what_needs_root_to_the_system_service():

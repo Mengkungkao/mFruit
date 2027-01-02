@@ -73,6 +73,12 @@ def test_files_and_dependencies():
                  "/usr/libexec/mfruitos-screens",
                  "/usr/lib/systemd/system/mfruitos-screens.service",
                  "/usr/lib/udev/rules.d/60-mfruitos-screens.rules",
+                 "/usr/libexec/mfruitos-light",
+                 "/usr/lib/systemd/system/mfruitos-light.service",
+                 "/usr/lib/udev/rules.d/70-mfruitos-whisplay.rules",
+                 "/usr/share/dbus-1/interfaces/org.mfruitos.Light1.Warnings.xml",
+                 "/usr/share/dbus-1/system.d/org.mfruitos.Light1.conf",
+                 "/usr/share/polkit-1/actions/org.mfruitos.light1.policy",
                  "/usr/share/polkit-1/actions/org.mfruitos.system1.policy",
                  "/usr/share/polkit-1/rules.d/org.mfruitos.system1.rules",
                  "/usr/share/polkit-1/rules.d/org.mfruitos.packages.rules"):
@@ -130,6 +136,17 @@ def test_a_screen_that_comes_back_is_looked_after(tmp_path):
     # Without a screen there is nothing to do.
     result = run("env", f"MFRUITOS_SCREENS_DRM={tmp_path}", "timeout", "2", "/usr/libexec/mfruitos-screens")
     assert result.stdout + result.stderr == ""
+
+
+def test_the_light_waits_for_the_hat():
+    """Nothing runs without it: udev starts the service where it is."""
+    unit = "mfruitos-light.service"
+    assert not list(Path("/etc/systemd/system").glob(f"*.wants/{unit}"))
+    verified = run("systemd-analyze", "verify", "--man=no", f"/usr/lib/systemd/system/{unit}", check=False)
+    assert verified.returncode == 0 and unit not in verified.stderr, verified.stdout + verified.stderr
+    if shutil.which("udevadm"):
+        verified = run("udevadm", "verify", "/usr/lib/udev/rules.d/70-mfruitos-whisplay.rules", check=False)
+        assert verified.returncode == 0, verified.stdout + verified.stderr
 
 
 @pytest.fixture(scope="module")

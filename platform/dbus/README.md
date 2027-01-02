@@ -14,6 +14,7 @@ and its tests check that the service on the bus matches the file.
 | [`org.mfruitos.System1.Power.xml`](org.mfruitos.System1.Power.xml) | [`mfruitos-system`](../system/README.md) | system | `/org/mfruitos/System1` |
 | [`org.mfruitos.System1.Storage.xml`](org.mfruitos.System1.Storage.xml) | [`mfruitos-system`](../system/README.md) | system | `/org/mfruitos/System1` |
 | [`org.mfruitos.System1.Passcode.xml`](org.mfruitos.System1.Passcode.xml) | [`mfruitos-system`](../system/README.md) | system | `/org/mfruitos/System1` |
+| [`org.mfruitos.System1.People.xml`](org.mfruitos.System1.People.xml) | [`mfruitos-system`](../system/README.md) | system | `/org/mfruitos/System1` |
 | [`org.mfruitos.Light1.Warnings.xml`](org.mfruitos.Light1.Warnings.xml) | [`mfruitos-light`](../system/README.md#the-light-of-the-whisplay-hat) | system | `/org/mfruitos/Light1` |
 | [`org.mfruitos.Hardware1.Board.xml`](org.mfruitos.Hardware1.Board.xml) | [`mfruitos-hardware`](../hardware/README.md) | session | `/org/mfruitos/Hardware1` |
 | [`org.mfruitos.Hardware1.Serial.xml`](org.mfruitos.Hardware1.Serial.xml) | [`mfruitos-hardware`](../hardware/README.md) | session | `/org/mfruitos/Hardware1` |

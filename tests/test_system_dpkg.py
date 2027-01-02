@@ -63,6 +63,7 @@ def test_files_and_dependencies():
                  "/usr/share/dbus-1/interfaces/org.mfruitos.System1.Power.xml",
                  "/usr/share/dbus-1/interfaces/org.mfruitos.System1.Storage.xml",
                  "/usr/share/dbus-1/interfaces/org.mfruitos.System1.Passcode.xml",
+                 "/usr/share/dbus-1/interfaces/org.mfruitos.System1.People.xml",
                  "/usr/libexec/mfruitos-passcode",
                  "/usr/share/dbus-1/system-services/org.mfruitos.System1.service",
                  "/usr/share/dbus-1/system.d/org.mfruitos.System1.conf",

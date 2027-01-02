@@ -14,7 +14,7 @@ change what.
 | Bus | the system bus |
 | Name | `org.mfruitos.System1` (only root may own it: `org.mfruitos.System1.conf`) |
 | Object | `/org/mfruitos/System1` |
-| Interfaces | [`org.mfruitos.System1.Settings`](../dbus/org.mfruitos.System1.Settings.xml), [`org.mfruitos.System1.Power`](../dbus/org.mfruitos.System1.Power.xml), [`org.mfruitos.System1.Storage`](../dbus/org.mfruitos.System1.Storage.xml), [`org.mfruitos.System1.Passcode`](../dbus/org.mfruitos.System1.Passcode.xml) |
+| Interfaces | [`org.mfruitos.System1.Settings`](../dbus/org.mfruitos.System1.Settings.xml), [`org.mfruitos.System1.Power`](../dbus/org.mfruitos.System1.Power.xml), [`org.mfruitos.System1.Storage`](../dbus/org.mfruitos.System1.Storage.xml), [`org.mfruitos.System1.Passcode`](../dbus/org.mfruitos.System1.Passcode.xml), [`org.mfruitos.System1.People`](../dbus/org.mfruitos.System1.People.xml) |
 | Started by | D-Bus, as root, on the first call (`org.mfruitos.System1.service`), through systemd (`mfruitos-system.service`); it ends after 30 seconds without a call |
 
 The interface files in [`platform/dbus/`](../dbus/README.md) are the
@@ -36,6 +36,23 @@ taken until the password was right once.
 
 To take somebody's passcode away: `sudo rm /var/lib/mfruitos-passcode/1000`,
 with their number (`id -u`).
+
+## The people
+
+`org.mfruitos.System1.People` adds, changes and deletes who can log in
+([design](../../docs/superpowers/specs/2027-01-02-users-page-design.md)). Debian's
+AccountsService does the work; `src/people.c` adds what it leaves out:
+
+- nobody deletes themselves, somebody who is logged in, or the only
+  administrator;
+- a new person gets the groups for what is connected to the computer (sound,
+  camera, GPIO, I2C, SPI, serial), but not `input`, whose members can read what
+  others type;
+- a deleted person's passcode, timed jobs and automatic login go too, and kept
+  files are for administrators only, because Linux gives a deleted person's
+  number to the next one.
+
+Every change asks for an administrator's password, every time.
 
 ## From a terminal
 

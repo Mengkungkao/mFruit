@@ -84,6 +84,17 @@
     </defaults>
   </action>
 
+  <!-- Without _keep: the password is for one change, not for the next. -->
+  <action id="org.mfruitos.system1.users">
+    <description>Add, change and delete users</description>
+    <message>A password is needed to add, change or delete people on this computer.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
+
   <action id="org.mfruitos.system1.power">
     <description>Restart or shut down the computer</description>
     <message>A password is needed to restart or shut down the computer.</message>

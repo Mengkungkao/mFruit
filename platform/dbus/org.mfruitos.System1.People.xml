@@ -1,0 +1,98 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!--
+  org.mfruitos.System1.People: the people who can log in to this computer.
+
+  Service: org.mfruitos.System1 on the system bus (mfruitos-system), at the
+  object /org/mfruitos/System1. This file is the interface: mfruitos-system
+  loads it and serves exactly what it says, and D-Bus checks every call
+  against it.
+
+  AccountsService (org.freedesktop.Accounts) does the work. This interface
+  adds what it leaves out: who may not be deleted, the groups that let a
+  person use what is connected to the computer, and what a deleted person
+  would leave to the next one with the same number or name.
+
+  A person's own picture and name are AccountsService's to change, and their
+  own password is passwd's, which asks for the old one.
+
+  Every change asks for an administrator's password, every time (polkit's
+  action org.mfruitos.system1.users), and it is checked first whether the
+  change can be made.
+
+  Errors:
+    org.freedesktop.DBus.Error.InvalidArgs   it cannot be done, and the
+                                             message says why
+    org.freedesktop.DBus.Error.AccessDenied  polkit said no, or the
+                                             password was wrong
+    org.mfruitos.System1.Error.Cancelled     the person put the password
+                                             prompt away: nothing changed,
+                                             and there is nothing to tell
+                                             them
+    org.freedesktop.DBus.Error.InteractiveAuthorizationRequired
+                                             a password is needed, and the
+                                             call did not allow asking for
+                                             one, or no one could be asked
+    org.freedesktop.DBus.Error.Failed        it did not work
+-->
+<node>
+  <interface name="org.mfruitos.System1.People">
+    <!--
+      Everybody, by number: the number, the login name, the name that is
+      seen ("" if there is none), whether they are an administrator, and
+      whether they are logged in.
+    -->
+    <method name="List">
+      <arg name="people" type="a(ussbb)" direction="out"/>
+      <annotation name="org.mfruitos.Polkit.Action" value="none"/>
+    </method>
+
+    <!--
+      Adds a person, and gives their number. The login name is up to 32 small
+      letters, digits, "-" and "_", a letter first; nobody may have it, nor
+      may there be a folder of that name in /home. The password has six
+      characters or more. When a step fails, nobody is added.
+    -->
+    <method name="Add">
+      <arg name="login" type="s" direction="in"/>
+      <arg name="name" type="s" direction="in"/>
+      <arg name="password" type="s" direction="in"/>
+      <arg name="administrator" type="b" direction="in"/>
+      <arg name="uid" type="u" direction="out"/>
+      <annotation name="org.mfruitos.Polkit.Action" value="org.mfruitos.system1.users"/>
+    </method>
+
+    <!-- Changes the name that is seen. -->
+    <method name="SetName">
+      <arg name="uid" type="u" direction="in"/>
+      <arg name="name" type="s" direction="in"/>
+      <annotation name="org.mfruitos.Polkit.Action" value="org.mfruitos.system1.users"/>
+    </method>
+
+    <!-- Makes a person an administrator or not. One has to be left. -->
+    <method name="SetAdministrator">
+      <arg name="uid" type="u" direction="in"/>
+      <arg name="administrator" type="b" direction="in"/>
+      <annotation name="org.mfruitos.Polkit.Action" value="org.mfruitos.system1.users"/>
+    </method>
+
+    <!-- Gives somebody else a new password, and takes their passcode away. -->
+    <method name="SetPassword">
+      <arg name="uid" type="u" direction="in"/>
+      <arg name="password" type="s" direction="in"/>
+      <annotation name="org.mfruitos.Polkit.Action" value="org.mfruitos.system1.users"/>
+    </method>
+
+    <!--
+      Deletes a person: not the caller, nobody who is logged in, and not the
+      only administrator. With keepFiles, their folder stays where it is, for
+      administrators only, and kept says where; otherwise kept is "".
+    -->
+    <method name="Delete">
+      <arg name="uid" type="u" direction="in"/>
+      <arg name="keepFiles" type="b" direction="in"/>
+      <arg name="kept" type="s" direction="out"/>
+      <annotation name="org.mfruitos.Polkit.Action" value="org.mfruitos.system1.users"/>
+    </method>
+  </interface>
+</node>

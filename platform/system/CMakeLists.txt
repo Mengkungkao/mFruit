@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 # The version is the package's (debian/changelog); tests/test_system.py
 # checks that they agree.
-project(mfruitos-system VERSION 0.17 LANGUAGES C)
+project(mfruitos-system VERSION 0.18 LANGUAGES C)
 
 include(GNUInstallDirs)
 find_package(PkgConfig REQUIRED)
@@ -21,6 +21,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(DBUS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../dbus" CACHE PATH "The folder of the D-Bus interface files")
 set(INTERFACES "${DBUS_DIR}/org.mfruitos.System1.Settings.xml" "${DBUS_DIR}/org.mfruitos.System1.Power.xml"
     "${DBUS_DIR}/org.mfruitos.System1.Storage.xml" "${DBUS_DIR}/org.mfruitos.System1.Passcode.xml"
+    "${DBUS_DIR}/org.mfruitos.System1.People.xml"
     "${DBUS_DIR}/org.mfruitos.Light1.Warnings.xml")
 add_custom_command(
     OUTPUT resources.c resources.h
@@ -42,6 +43,7 @@ add_library(system STATIC
     src/firmware.c src/firmware.h
     src/packages.c src/packages.h
     src/passcode.c src/passcode.h
+    src/people.c src/people.h
     src/settings.c src/settings.h
     src/restart.c src/restart.h
     src/authority.c src/authority.h
@@ -104,7 +106,7 @@ install(FILES org.mfruitos.system1.rules org.mfruitos.packages.rules
 option(BUILD_TESTING "Build the unit tests" ON)
 if(BUILD_TESTING)
     enable_testing()
-    foreach(name raspi settings timezone clock boot panel keyboard firmware packages passcode restart service wifi screens light guard)
+    foreach(name raspi settings timezone clock boot panel keyboard firmware packages passcode people restart service wifi screens light guard)
         add_executable(test-${name} tests/test-${name}.c)
         target_link_libraries(test-${name} PRIVATE system wifi screens)
         add_test(NAME ${name} COMMAND test-${name})

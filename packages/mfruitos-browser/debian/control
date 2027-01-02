@@ -1,0 +1,43 @@
+Source: mfruitos-browser
+Section: web
+Priority: optional
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake,
+               dbus-daemon <!nocheck>,
+               fonts-noto-core <!nocheck>,
+               libadwaita-1-dev (>= 1.5),
+               libepoxy-dev,
+               libglib2.0-dev,
+               libglib2.0-dev-bin,
+               libgtk-4-dev (>= 4.14),
+               libpsl-dev,
+               libwebkitgtk-6.0-dev (>= 2.44),
+               pkgconf,
+               weston <!nocheck>
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Mengkungkao/mFruit
+
+Package: mfruitos-browser
+Architecture: any
+Depends: gstreamer1.0-libav,
+         gstreamer1.0-plugins-good,
+         ${misc:Depends},
+         ${shlibs:Depends}
+Recommends: gsettings-desktop-schemas
+Suggests: chromium
+Description: mFruit OS web browser for small and large screens
+ Browser is the web browser of the mFruit OS desktop, on WebKitGTK, whose
+ security updates come from Debian.
+ .
+ Its window has three forms, after its size. On an upright small screen, such
+ as the Whisplay HAT Plus's, the address and the buttons are at the bottom,
+ near the thumb, and make place while the page is scrolled down. On a small
+ screen on its side there is one slim bar. On a monitor there are a row of
+ tabs and a sidebar with the open tabs, the bookmarks, the history and the
+ downloads.
+ .
+ It follows the accent colour and the Dark Mode of Settings. A website gets
+ the camera, the microphone or the location only when the person allows it,
+ each time. Passwords for websites are not kept.

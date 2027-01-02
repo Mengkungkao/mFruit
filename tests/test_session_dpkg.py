@@ -30,9 +30,12 @@ import signal
 import struct
 import subprocess
 import tempfile
+import threading
 import time
 import zlib
 from datetime import datetime, timedelta
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -52,7 +55,7 @@ ICON_PROBE = REPO / "tests" / "qml" / "icon-probe.qml"
 TEXT_FIELD = REPO / "tests" / "gtk" / "text-field.py"
 PACKAGES = ["mfruitos-greeter", "mfruitos-session", "mfruitos-shell", "mfruitos-desktop-theme", "mfruitos-theme",
             "mfruitos-core", "mfruitos-settings", "mfruitos-store", "mfruitos-processing", "mfruitos-hardware",
-            "mfruitos-gpio", "mfruitos-lock", "mfruitos-mdeveloper"]
+            "mfruitos-gpio", "mfruitos-lock", "mfruitos-mdeveloper", "mfruitos-browser"]
 PERSON = "mfruit-test"
 # The colours of the MFruit tokens (light) that the pictures should show.
 # The window buttons: danger, warning and success of the dark look.
@@ -4611,6 +4614,53 @@ def test_apps_that_open_at_their_size(session, status, program, ready, size):
             assert process.poll() is None, text()[-4000:]
         finally:
             stop(process)
+
+
+# Browser ----------------------------------------------------------------------------
+
+def test_browser_files():
+    files = files_of("mfruitos-browser")
+    for path in ("/usr/bin/mfruit-browser", "/usr/share/applications/org.mfruitos.Browser.desktop",
+                 "/usr/share/icons/hicolor/scalable/apps/org.mfruitos.Browser.svg",
+                 "/usr/share/man/man1/mfruit-browser.1.gz"):
+        assert path in files, path
+    version = run("dpkg-query", "-W", "-f", "${Version}", "mfruitos-browser").stdout.strip()
+    assert run("mfruit-browser", "--version").stdout.strip() == f"mfruit-browser {version}"
+
+
+def test_browser_opens_a_page(session, shell):
+    """A page that the test serves, as Raspberry Pi OS's own GTK and WebKit
+    draw it in labwc; the dock has the browser as an app that runs. A container
+    has no rights for WebKit's sandbox, which is off here only."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    pages = partial(SimpleHTTPRequestHandler, directory=REPO / "applications" / "mfruit-browser" / "tests" / "pages")
+    server = ThreadingHTTPServer(("127.0.0.1", 0), pages)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    log_path = OUT / "browser.log"
+    mark = len(shell_log.read_text(errors="replace"))
+    with open(log_path, "w") as log:
+        process = as_user(entry, runtime, ["mfruit-browser", f"http://127.0.0.1:{server.server_port}/hills.html"],
+                          {"WAYLAND_DISPLAY": display, "GDK_BACKEND": "wayland", "LIBGL_ALWAYS_SOFTWARE": "1",
+                           "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS": "1", **session_bus_environment(runtime)}, log)
+        try:
+            running = r"dock: .*org\.mfruitos\.Browser\.desktop \[running 1 window\(s\)"
+            assert wait_for(lambda: re.search(running, since(shell_log, mark)), 60), log_path.read_text()[-4000:]
+
+            def drawn():
+                """The three coloured fields of the page."""
+                _, _, rows = grim(runtime, display, OUT / "browser.png")
+                points = [px for row in rows[::6] for px in row[::6]]
+                return all(sum(close_to(px, colour, 8) for px in points) > 50
+                           for colour in ((0x38, 0xa5, 0xb8), (0xf1, 0x9c, 0x45), (0x72, 0x69, 0xe3)))
+
+            assert wait_for(drawn, 60), log_path.read_text()[-4000:]
+            assert process.poll() is None
+        finally:
+            stop(process)
+            server.shutdown()
+    said = log_path.read_text(errors="replace")
+    assert "CRITICAL" not in said and "Theme parser" not in said, said[-4000:]
 
 
 # Processing -------------------------------------------------------------------------

@@ -256,6 +256,10 @@ Press an app in the dock and move it:
 - **an app that is not kept in the dock** is there while it runs, past the
   divider. Dropped before the divider it is kept there.
 
+Held at the left or right side of the screen with an app from the dock, the
+home screen turns to the page beside; past the last there is a new one. An app
+is dragged into the dock from an open folder too, which then closes.
+
 An app dragged in from the home screen lands between the apps it is let go
 at. With a finger it is the same; held still, an app shows its menu instead.
 

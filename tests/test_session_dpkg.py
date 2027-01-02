@@ -1995,6 +1995,33 @@ def test_dragging_in_and_out_of_the_dock(session, shell, app):
             # Dropping an app from the home screen left it arranging.
             mouse.click(8, height // 2)
             time.sleep(0.5)
+
+            # From an open folder, which is over the dock, into the dock; then
+            # out of it.
+            start = size()
+            x, y, name = folder_icon(log_path)
+            mouse.click(x, y)
+            wait_in_log(log_path, start, f"folder: open {name}")
+            wait_in_log(log_path, start, "folder: shown in")
+            time.sleep(1)
+            one, x, y = re.findall(r"folder: first app (\S+) at (\d+),(\d+)", since(log_path, start))[-1]
+            start = size()
+            mouse.press(int(x), zones(log_path)["mfruit-shell-status-bar"] + int(y), hold=0.7)
+            mouse.drag(in_dock[0] - int(icon) // 2, in_dock[1])
+            time.sleep(0.7)
+            grim(runtime, display, OUT / "dock-drag-folder.png")
+            mouse.release()
+            wait_in_log(log_path, start, f"dock: {one} [pinned")
+            wait_in_log(log_path, start, "folder: gone")
+            time.sleep(0.5)
+            start = size()
+            mouse.press(in_dock[0] - apart, in_dock[1])
+            mouse.drag(*slot(0))
+            time.sleep(0.5)
+            mouse.release()
+            wait_in_log(log_path, start, f"home: {one} from the dock")
+            mouse.click(8, height // 2)
+            time.sleep(0.5)
         assert "mfruit-session-probe" in settings.read_text() and "mfruit-marker" not in settings.read_text()
         assert "home: done arranging" in since(log_path, mark)
         assert QML_ERROR.findall(log_path.read_text(errors="replace")) == []

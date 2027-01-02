@@ -15,6 +15,11 @@ const TAB_OF = {home: "home", projects: "projects", editor: "projects", build: "
 const ICON = {
   back: '<path d="M15 5l-7 7 7 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', more: '<path d="M5 12h.01M12 12h.01M19 12h.01"/>',
   play: '<path d="M8 5l11 7-11 7z"/>', spark: '<path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/>',
+  folder: '<path d="M3 7h18v13H3zM3 7V4h7l3 3"/>', board: '<path d="M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/>',
+  serial: '<path d="M2 12h4l3-8 5 16 3-8h5"/>', upload: '<path d="M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5"/>', mode: '<path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 4v16"/>',
+  model: '<path d="M12 3l8 9-8 9-8-9z"/>', usage: '<path d="M5 20v-6M12 20V4M19 20v-10"/>', git: '<path d="M7 8v8M7 8a3 3 0 1 1 0-6 3 3 0 0 1 0 6M7 16a3 3 0 1 1 0 6 3 3 0 0 1 0-6M17 10a3 3 0 1 1 0-6 3 3 0 0 1 0 6q0 5-5 5H9"/>',
+  zip: '<path d="M4 4h16v4H4zM6 8v12h12V8m-8 4h4"/>', gear: '<path d="M4 7h9m4 0h3M4 17h3m4 0h9M15 4.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5M9 14.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>', terminal: '<path d="M5 7l5 5-5 5M12 18h7"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>', stop: '<path d="M7 7h10v10H7z"/>',
 };
 function svgIcon(name) {
@@ -67,6 +72,8 @@ function trackViewport() {
 // ------------------------------------------------------------------ views
 function mShow(view, opts = {}) {
   if (!isPhone()) { M.view = view; return; }
+  // A message about the last page must not lie over this one's buttons.
+  if (view !== M.view) $$("#toasts .toast:not(.err)").forEach((t) => t.remove());
   M.view = view;
   if (["home", "projects", "ai", "devices", "settings"].includes(view)) store.set("mview", view);
   document.body.dataset.mview = view;
@@ -200,7 +207,7 @@ function renderMobileHome() {
         last && last.time ? h("span", {class: "muted", style: "margin-left:auto;font-size:13px"}, fmtTime(last.time)) : null),
       !ok && last && last.headline ? h("div", {class: "sub", style: "margin-top:6px"}, last.headline) : null,
       h("div", {class: "btns"}, h("button", {class: "m-btn filled", onclick: () => mBuild("build")}, "Build"),
-        h("button", {class: "m-btn", onclick: () => flashDialog("upload")}, "Flash"),
+        h("button", {class: "m-btn", onclick: () => flashDialog("upload")}, "Upload"),
         !ok && last ? h("button", {class: "m-btn", onclick: () => { mShow("ai"); aiKind("fix-build"); }}, "Fix with AI") : h("button", {class: "m-btn", onclick: () => mShow("editor")}, "Code"))));
   } else {
     page.appendChild(h("div", {class: "m-card m-empty"}, h("h3", {}, "Create your first project"),
@@ -208,16 +215,16 @@ function renderMobileHome() {
       h("button", {class: "m-btn filled", onclick: () => newProjectWizard()}, "New Project")));
   }
   const actions = [
-    ["＋", "New Project", () => newProjectWizard()], ["▤", "Open Project", () => mShow("projects")], ["✦", "Ask AI", () => mShow("ai")],
-    ["▶", "Build Firmware", () => mBuild("build")], ["⌁", "Connect Board", () => mShow("devices")], ["≋", "Serial Monitor", () => mShow("serial")],
+    ["plus", "New Project", () => newProjectWizard()], ["folder", "Open Project", () => mShow("projects")], ["spark", "Ask AI", () => mShow("ai")],
+    ["play", "Build Firmware", () => mBuild("build")], ["board", "Connect Board", () => mShow("devices")], ["serial", "Serial Monitor", () => mShow("serial")],
   ];
   page.appendChild(h("div", {class: "m-section"}, "Quick actions"));
-  page.appendChild(h("div", {class: "m-actions-grid"}, actions.map(([ico, label, run]) => h("button", {class: "m-action", onclick: run}, h("span", {class: "ico"}, ico), label))));
+  page.appendChild(h("div", {class: "m-actions-grid"}, actions.map(([ico, label, run]) => h("button", {class: "m-action", onclick: run}, h("span", {class: "ico"}, svgIcon(ico)), label))));
   // board and AI at a glance
   page.appendChild(h("div", {class: "m-section"}, "Status"));
   const group = h("div", {class: "m-group"});
   const board = S.devices.find((d) => d.port === S.selectedPort);
-  group.appendChild(mRow({title: board ? deviceLabel(board) : S.devices.length ? `${S.devices.length} board(s) connected` : "No board connected",
+  group.appendChild(mRow({title: board ? deviceLabel(board) : S.devices.length ? `${plural(S.devices.length, "board")} connected` : "No board connected",
     sub: board ? `${board.short_port}${board.readable ? "" : " · no permission"}` : S.devices.length ? "Tap to choose one" : "Plug one in by USB",
     dot: board ? (board.readable ? "ok" : "err") : S.devices.length ? "warn" : "", run: () => mShow("devices")}));
   const ai = S.ai || {};
@@ -232,13 +239,13 @@ function renderMobileHome() {
   page.appendChild(h("div", {class: "m-section"}, "Recent activity"));
   const recent = h("div", {class: "m-group"});
   activity.forEach((a) => recent.appendChild(mRow({title: a.text, sub: fmtTime(a.t), dot: a.ok ? "ok" : "err", value: a.state})));
-  if (!activity.length) recent.appendChild(mRow({title: "Nothing built or flashed yet", sub: "Builds and uploads appear here."}));
+  if (!activity.length) recent.appendChild(mRow({title: "Nothing built or uploaded yet", sub: "Builds and uploads appear here."}));
   page.appendChild(recent);
 }
 function platformShort(p) { return {esp32: "ESP", arduino: "AVR", pico: "PICO", stm32: "STM", generic: "C"}[p] || (p || "?").slice(0, 3).toUpperCase(); }
 function mRow({title, sub, value, dot, run, icon, danger, chevron}) {
   const row = h("div", {class: "m-row" + (run ? " tap" : "") + (danger ? " danger" : "")},
-    icon ? h("span", {class: "icon", style: icon.color ? `background:${icon.color}` : null}, icon.text) : null,
+    icon ? h("span", {class: "icon", style: icon.color ? `background:${icon.color}` : null}, svgIcon(icon.name)) : null,
     dot != null && dot !== undefined ? h("span", {class: "dot " + dot}) : null,
     h("div", {class: "m-main"}, h("div", {class: "title"}, title), sub ? h("div", {class: "sub"}, sub) : null),
     value != null ? h("span", {class: "value"}, value) : null,
@@ -287,10 +294,10 @@ async function renderMobileProjects() {
   page.appendChild(list);
   page.appendChild(h("div", {class: "m-section"}, "Add"));
   const add = h("div", {class: "m-group"});
-  add.appendChild(mRow({title: "New project", icon: {text: "＋"}, run: () => newProjectWizard()}));
-  add.appendChild(mRow({title: "Import a zip file", icon: {text: "⇪", color: "#5e5ce6"}, run: zipImport}));
-  add.appendChild(mRow({title: "Clone from Git", icon: {text: "⑂", color: "#ff9f0a"}, run: cloneDialog}));
-  if (isAdmin()) add.appendChild(mRow({title: "Open a folder on the device", icon: {text: "▣", color: "#8e8e93"}, run: () => openFolderDialog()}));
+  add.appendChild(mRow({title: "New project", icon: {name: "plus"}, run: () => newProjectWizard()}));
+  add.appendChild(mRow({title: "Import a zip file", icon: {name: "zip", color: "#5e5ce6"}, run: zipImport}));
+  add.appendChild(mRow({title: "Clone from Git", icon: {name: "git", color: "#ff9f0a"}, run: cloneDialog}));
+  if (isAdmin()) add.appendChild(mRow({title: "Open a folder on the device", icon: {name: "folder", color: "#8e8e93"}, run: () => openFolderDialog()}));
   page.appendChild(add);
   page.appendChild(h("p", {class: "m-foot"}, `Projects are kept in ${data.root}. Deleting moves a project to its trash.`));
 }
@@ -315,8 +322,8 @@ function renderMobileDevices() {
   const page = $("#m-devices");
   page.innerHTML = "";
   const group = h("div", {class: "m-group"});
-  group.appendChild(mRow({title: "Serial monitor", sub: S.monitor.connected ? `Connected · ${(S.monitor.port || "").split("/").pop()} · ${S.monitor.baud} baud` : "Not connected", icon: {text: "≋", color: "#30b0c7"}, run: () => mShow("serial")}));
-  if (S.project) group.appendChild(mRow({title: "Flash firmware", sub: `${S.project.name} → ${S.project.board_name}`, icon: {text: "↯", color: "#ff9f0a"}, run: () => flashDialog("upload")}));
+  group.appendChild(mRow({title: "Serial monitor", sub: S.monitor.connected ? `Connected · ${(S.monitor.port || "").split("/").pop()} · ${S.monitor.baud} baud` : "Not connected", icon: {name: "serial", color: "#30b0c7"}, run: () => mShow("serial")}));
+  if (S.project) group.appendChild(mRow({title: "Upload firmware", sub: `${S.project.name} → ${S.project.board_name}`, icon: {name: "upload", color: "#ff9f0a"}, run: () => flashDialog("upload")}));
   page.appendChild(group);
   page.appendChild(h("div", {class: "m-section"}, "Boards"));
   const body = h("div", {class: "m-devices"});
@@ -330,10 +337,10 @@ function renderMobileSettings() {
   page.innerHTML = "";
   const ai = S.ai || {};
   const g1 = h("div", {class: "m-group"});
-  g1.appendChild(mRow({title: "Claude Code", value: (ai.auth && ai.auth.label) || ai.state || "", icon: {text: "✦"}, run: claudeDialog}));
-  g1.appendChild(mRow({title: "AI mode", value: modeShort(), icon: {text: "◐", color: "#5e5ce6"}, run: modeSheet}));
-  g1.appendChild(mRow({title: "Claude model", value: modelChip(), icon: {text: "◆", color: "#ff9f0a"}, run: () => modelPicker(null)}));
-  g1.appendChild(mRow({title: "Usage", value: usageShort(), icon: {text: "◔", color: "#30b0c7"}, run: () => usagePanel(null)}));
+  g1.appendChild(mRow({title: "Claude Code", value: (ai.auth && ai.auth.label) || ai.state || "", icon: {name: "spark"}, run: claudeDialog}));
+  g1.appendChild(mRow({title: "AI mode", value: modeShort(), icon: {name: "mode", color: "#5e5ce6"}, run: modeSheet}));
+  g1.appendChild(mRow({title: "Claude model", value: modelChip(), icon: {name: "model", color: "#ff9f0a"}, run: () => modelPicker(null)}));
+  g1.appendChild(mRow({title: "Usage", value: usageShort(), icon: {name: "usage", color: "#30b0c7"}, run: () => usagePanel(null)}));
   page.appendChild(g1);
   page.appendChild(h("div", {class: "m-section"}, "Appearance"));
   const g2 = h("div", {class: "m-group"});
@@ -355,19 +362,12 @@ function renderMobileSettings() {
   if (!isAdmin()) page.appendChild(h("p", {class: "m-foot"}, "Installing tools needs a browser with full access."));
   page.appendChild(h("div", {class: "m-section"}, "This device"));
   const g4 = h("div", {class: "m-group"});
-  g4.appendChild(mRow({title: "All settings", icon: {text: "⚙", color: "#8e8e93"}, run: settingsDialog}));
-  g4.appendChild(mRow({title: "Desktop security", icon: {text: "⛨", color: "#34c759"}, run: securityDialog}));
-  if (isAdmin()) g4.appendChild(mRow({title: "Terminal", sub: "A shell as the device user", icon: {text: "›_", color: "#1c1c1e"}, run: () => mShow("terminal")}));
+  g4.appendChild(mRow({title: "All settings", icon: {name: "gear", color: "#8e8e93"}, run: settingsDialog}));
+  g4.appendChild(mRow({title: "Desktop security", icon: {name: "shield", color: "#34c759"}, run: securityDialog}));
+  if (isAdmin()) g4.appendChild(mRow({title: "Terminal", sub: "A shell as the device user", icon: {name: "terminal", color: "#1c1c1e"}, run: () => mShow("terminal")}));
   const m = (S.state && S.state.machine) || {};
-  g4.appendChild(mRow({title: "Board", value: m.model || m.arch || "", sub: m.memory_mb ? `${m.memory_mb} MB memory · ${m.cpus} CPUs` : ""}));
+  g4.appendChild(mRow({title: "Computer", value: m.model || m.arch || "", sub: m.memory_mb ? `${m.memory_mb} MB memory · ${m.cpus} CPUs` : ""}));
   page.appendChild(g4);
-  page.appendChild(h("div", {class: "m-section"}, "This browser"));
-  const g5 = h("div", {class: "m-group"});
-  const me = S.state && S.state.session;
-  if (me) g5.appendChild(mRow({title: me.label, sub: me.role_label}));
-  g5.appendChild(mRow({title: "Sign out this browser", danger: true, run: () => confirmDialog("Sign out this browser?", "Reopen mDeveloper to sign in again.", "Sign out", async () => {
-    try { await POST("session/logout"); } catch (e) { /* signed out anyway */ } location.href = "/"; })}));
-  page.appendChild(g5);
   page.appendChild(h("p", {class: "m-foot"}, `mDeveloper ${S.state ? S.state.version : ""}`));
 }
 

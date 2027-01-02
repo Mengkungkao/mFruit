@@ -1,3 +1,16 @@
+mfruitos-mdeveloper (0.4.3) trixie; urgency=medium
+
+  * On a small screen, Monitor beside a board and a running upload turn to
+    their page; before, nothing seemed to happen.
+  * Build and Upload does both, and still asks before it writes to the board.
+    Turning on USB serial builds the project again by itself.
+  * The only connected board is chosen by itself.
+  * No password question at the start: the window keeps no passwords.
+  * The short New Project window on small screens too, drawn icons, messages
+    at the top right that close with a click, and menus for the keyboard.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 23:18:43 +1100
+
 mfruitos-mdeveloper (0.4.2) trixie; urgency=medium
 
   * Serial output goes over USB for an ESP32 that is plugged in while the New

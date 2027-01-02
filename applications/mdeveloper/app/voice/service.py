@@ -34,7 +34,7 @@ PHRASES = {
     "building": "Building.",
     "build_ok": "Build successful.",
     "build_failed": "The build failed.",
-    "flashing": "Flashing the board.",
+    "flashing": "Uploading to the board.",
     "flash_ok": "Firmware uploaded. Your board is ready.",
     "confirm": "Please confirm on the screen.",
     "review": "Claude has changes for you to review.",

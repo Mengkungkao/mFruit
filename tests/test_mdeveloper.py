@@ -88,6 +88,8 @@ while not (home / "close").exists():
             assert args.exists(), child.poll()
             flags = json.loads(args.read_text())
             assert not any("?t=" in flag or "--no-sandbox" in flag for flag in flags)
+            # A profile thrown away at closing has no reason to open the keyring.
+            assert "--password-store=basic" in flags
             start = urllib.parse.urlsplit(next(f[6:] for f in flags if f.startswith("--app=")))
             assert start.scheme == "file" and start.path.endswith("/app/web/static/open.html")
             login = Path(urllib.parse.unquote(urllib.parse.urlsplit(start.fragment).path))

@@ -5,7 +5,9 @@
 #   make image                 build the container image
 #   make shell                 open a shell in the container
 #   make package PKG=<name>    build packages/<name> with sbuild into build/out/<name>/
-#   make packages              build every package under packages/
+#   make packages              build every package under packages/; with
+#                              PART=2/5 only the second part of five
+#                              (build/packages-part.py), as CI does
 #   make lint                  shellcheck and the hardware guard
 #   make test                  the Python tests
 #   make pkgtest               install the built packages with dpkg, as root
@@ -68,8 +70,7 @@ pkg-given:
 	@test -n "$(PKG)" || { echo "usage: make package PKG=<name>" >&2; exit 2; }
 
 packages: image
-	@set -e; for control in packages/*/debian/control; do \
-		pkg=$${control#packages/}; pkg=$${pkg%%/*}; \
+	@set -e; names=$$(build/packages-part.py $(PART)); for pkg in $$names; do \
 		echo "== $$pkg"; \
 		$(SBUILD) $(IMAGE) build/package.sh "$$pkg"; \
 	done

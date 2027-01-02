@@ -3741,17 +3741,25 @@ CHROMIUM_PAGE = """<!doctype html><meta name=viewport content="width=device-widt
 @pytest.mark.parametrize("name,mode,touch", [("monitor", "1280x720", False), ("landscape", "640x480", True),
                                              ("portrait", "480x640", True)])
 def test_chromium_looks_like_mfruit(session, shell, tmp_path, name, mode, touch):
-    """Chromium as a new person's first start: its tabs are in the title bar
-    (it asks labwc for none), on a monitor and with bigger controls on a small
-    touch screen, upright and on its side. This container gives it no sandbox,
+    """Chromium as a new person's first start on a monitor: its tabs are in the
+    title bar (it asks labwc for none). On a small touch screen, upright and on
+    its side, for somebody who used it before: bigger controls, and no buttons
+    of its own, as the status bar has them. This container gives it no sandbox,
     so it starts without; on a Raspberry Pi it has it."""
     entry, runtime, display = session
     _, shell_log = shell
     profile = Path(entry.pw_dir) / ".config" / "chromium"
     shutil.rmtree(profile, ignore_errors=True)
+    look = Path(entry.pw_dir) / ".config" / "mfruitos" / "chromium-look"
+    look.unlink(missing_ok=True)
     tmp_path.chmod(0o755)
     for parent in list(tmp_path.parents)[:2]:
         parent.chmod(0o755)
+    if touch:
+        write_as(entry, ".config/chromium/Default/Preferences", json.dumps({
+            "browser": {"custom_chrome_frame": False}, "bookmark_bar": {"show_on_all_tabs": True},
+            "extensions": {"theme": {"id": "", "system_theme": 1, "use_system": True}}}))
+        write_as(entry, ".config/chromium/First Run", "")
     page = tmp_path / "page.html"
     page.write_text(CHROMIUM_PAGE)
     # The screen and the touch screen, as the kernel would tell of them.
@@ -3778,7 +3786,8 @@ def test_chromium_looks_like_mfruit(session, shell, tmp_path, name, mode, touch)
             stack.enter_context(on_a_monitor(entry))
         mark = len(shell_log.read_text(errors="replace"))
         process = as_user(entry, runtime,
-                          ["chromium", "--no-sandbox", "--disable-gpu", "--password-store=basic", f"file://{page}"],
+                          ["chromium", "--no-sandbox", "--disable-gpu", "--password-store=basic", "--test-type",
+                           f"file://{page}"],
                           {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "1", "XDG_CURRENT_DESKTOP": "mFruit:wlroots",
                            "XDG_SESSION_TYPE": "wayland", "MFRUITOS_CHROMIUM_ROOT": str(root),
                            **session_bus_environment(runtime)}, log)
@@ -3795,12 +3804,19 @@ def test_chromium_looks_like_mfruit(session, shell, tmp_path, name, mode, touch)
             randr("x".join(reversed(mode.split("x"))))
             time.sleep(3)
             grim(runtime, display, OUT / f"chromium-{name}-turned.png")
+            # It is not wider than the screen is upright.
+            widths = [int(w) for w in re.findall(r"set_min_size\((\d+), ", log_path.read_text(errors="replace"))]
+            assert widths and widths[-1] <= 480, widths
+        press(session, "-M", "ctrl", "-k", "t", "-m", "ctrl")
+        time.sleep(3)
+        grim(runtime, display, OUT / f"chromium-{name}-new-tab.png")
         assert process.poll() is None, log_path.read_text(errors="replace")[-4000:]
     settings = json.loads((profile / "Default" / "Preferences").read_text())
-    assert settings["browser"]["custom_chrome_frame"] is True
+    assert settings.get("browser", {}).get("custom_chrome_frame") is not touch, settings.get("browser")
+    assert settings["extensions"]["theme"]["system_theme"] == 1
     assert settings["bookmark_bar"]["show_on_all_tabs"] is False
-    # labwc's title bar was not asked for.
-    assert "set_mode(2)" not in log_path.read_text(errors="replace")
+    # Whose title bar was asked for: 1 is its own, 2 is labwc's.
+    assert f"set_mode({2 if touch else 1})" in log_path.read_text(errors="replace")
 
 
 def test_settings_default_apps_page(session, shell):

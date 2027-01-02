@@ -14,6 +14,7 @@ LOOK = PKG / "chromium" / "mfruitos-look"
 CHANGE = PKG / "chromium" / "chromium-look"
 
 TOUCH = "--top-chrome-touch-ui=enabled"
+NARROW = "--force-device-scale-factor=0.9"
 
 
 def screen(root, name, mode, status="connected", enabled="enabled"):
@@ -46,11 +47,13 @@ def start(root, home, flags="--before"):
 @pytest.mark.parametrize("name,mode", [("DSI-1", "480x640"), ("DSI-1", "640x480"), ("DSI-2", "800x480"),
                                        ("HDMI-A-1", "1024x600"), ("DSI-1", "720x1280")])
 def test_bigger_controls_on_a_small_touch_screen(tmp_path, name, mode):
-    """Upright or on its side, built in or on a cable."""
+    """Upright or on its side, built in or on a cable. Chromium's window is at
+    least 500 of its pixels wide, which a narrower screen has with this."""
     inputs(tmp_path, touch=True)
     screen(tmp_path, name, mode)
     screen(tmp_path, "HDMI-A-2", "", "disconnected", "disabled")
-    assert start(tmp_path, tmp_path) == ["--before", TOUCH]
+    narrow = [NARROW] if min(map(int, mode.split("x"))) < 500 else []
+    assert start(tmp_path, tmp_path) == ["--before", TOUCH, *narrow]
 
 
 def test_usual_controls_on_a_monitor(tmp_path):
@@ -70,13 +73,13 @@ def test_a_monitor_that_is_off_does_not_count(tmp_path):
     inputs(tmp_path, touch=True)
     screen(tmp_path, "DSI-1", "480x640")
     screen(tmp_path, "HDMI-A-1", "1920x1080", enabled="disabled")
-    assert start(tmp_path, tmp_path) == ["--before", TOUCH]
+    assert start(tmp_path, tmp_path) == ["--before", TOUCH, NARROW]
 
 
 def test_usual_controls_without_touch(tmp_path):
     inputs(tmp_path, touch=False)
     screen(tmp_path, "DSI-1", "480x640")
-    assert start(tmp_path, tmp_path) == ["--before"]
+    assert start(tmp_path, tmp_path) == ["--before", NARROW]
 
 
 def test_usual_controls_where_nothing_is_known(tmp_path):
@@ -142,17 +145,47 @@ def test_settings_that_cannot_be_read_stay(tmp_path, profile, text):
     assert prefs(profile, "Profile 1")["browser"]["custom_chrome_frame"] is True
 
 
+def test_the_title_bar_follows_the_screen(tmp_path, profile):
+    """On a small screen the status bar has the window's buttons."""
+    small, monitor = tmp_path / "small", tmp_path / "monitor"
+    for root, name, mode in ((small, "DSI-1", "480x640"), (monitor, "HDMI-A-1", "1920x1080")):
+        inputs(root, touch=True)
+        screen(root, name, mode)
+    start(small, tmp_path)
+    assert prefs(profile)["browser"]["custom_chrome_frame"] is False
+    assert prefs(profile)["bookmark_bar"]["show_on_all_tabs"] is False
+    changed = prefs(profile)
+    changed["bookmark_bar"]["show_on_all_tabs"] = True
+    (profile / "Default" / "Preferences").write_text(json.dumps(changed))
+    start(monitor, tmp_path)
+    assert prefs(profile)["browser"]["custom_chrome_frame"] is True
+    assert prefs(profile)["bookmark_bar"]["show_on_all_tabs"] is True  # the person's own
+    # "Use system title bar", chosen by the person, stays on any screen.
+    changed["browser"]["custom_chrome_frame"] = False
+    (profile / "Default" / "Preferences").write_text(json.dumps(changed))
+    for root in (small, monitor, small, monitor):
+        start(root, tmp_path)
+        assert prefs(profile)["browser"]["custom_chrome_frame"] is False
+
+
 def test_a_new_person_has_nothing_to_change(tmp_path):
-    """Chromium's first start takes initial_preferences; a folder of ours
-    there must not make it look like a second one."""
+    """Chromium's first start takes master_preferences; a folder of ours
+    there must not make it look like a second one. What they change then
+    stays."""
     start(tmp_path, tmp_path)
-    assert not (tmp_path / ".config").exists()
+    folder = tmp_path / ".config" / "chromium"
+    assert not folder.exists()
+    (folder / "Default").mkdir(parents=True)
+    own = {"browser": {"custom_chrome_frame": True}, "bookmark_bar": {"show_on_all_tabs": True}}
+    (folder / "Default" / "Preferences").write_text(json.dumps(own))
+    start(tmp_path, tmp_path)
+    assert prefs(folder) == own
 
 
 def test_what_a_new_person_starts_with():
     """Raspberry Pi's file (rpi-chromium-mods) with the mFruit look: its
     search engine and its extensions stay."""
-    ours = json.loads((PKG / "chromium" / "initial_preferences").read_text())
+    ours = json.loads((PKG / "chromium" / "master_preferences").read_text())
     assert ours["browser"]["custom_chrome_frame"] is True
     assert ours["bookmark_bar"]["show_on_all_tabs"] is False
     assert ours["extensions"]["theme"] == {"id": "", "system_theme": 1, "use_system": True}
@@ -166,6 +199,6 @@ def test_raspberry_pis_file_is_moved_aside_and_comes_back():
     preinst, postrm = ((PKG / "debian" / name).read_text() for name in ("preinst", "postrm"))
     for script, action in ((preinst, "--add"), (postrm, "--remove")):
         assert action in script and "--package mfruitos-desktop" in script and "--rename" in script
-        assert "--divert /etc/chromium/initial_preferences.raspberrypi" in script
+        assert "--divert /etc/chromium/master_preferences.raspberrypi" in script
         assert "#DEBHELPER#" in script and "set -e" in script
         assert subprocess.run(["sh", "-n"], input=script, text=True).returncode == 0

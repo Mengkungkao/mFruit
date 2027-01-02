@@ -1,18 +1,23 @@
 #!/usr/bin/python3 -I
-"""Gives the Chromium of somebody who used it before the look that a new
-person's has (/etc/chromium/initial_preferences): the tabs in the title bar,
-and no bookmarks bar. Once: what they change after that stays. Nothing else in
-their settings is touched, and nothing is when Chromium runs, as it would
-write its own over them; then it is for the next start.
+"""chromium-look true|false: whether the tabs are in the title bar, with
+Chromium's own window buttons. They are not on a small screen, where the
+status bar has those.
 
-/etc/chromium.d/mfruitos-look starts this, as the person."""
+Somebody who used Chromium before gets what a new person has
+(/etc/chromium/master_preferences), no bookmarks bar included, once. After
+that only the title bar follows the screen, and not that either once they have
+chosen it themselves. Nothing else in their settings is touched, and nothing
+is when Chromium runs, as it would write its own over them; then it is for the
+next start.
+
+/etc/chromium.d/mfruitos-look starts this, as the person. What it set last is
+in ~/.config/mfruitos/chromium-look, or "own" when the title bar is the
+person's choice."""
 import json
 import os
 import sys
 import tempfile
 from pathlib import Path
-
-LOOK = (("browser", "custom_chrome_frame", True), ("bookmark_bar", "show_on_all_tabs", False))
 
 
 def running(folder):
@@ -26,18 +31,24 @@ def running(folder):
     return Path("/proc", process).exists()
 
 
-def change(file):
+def change(file, tabs, last):
+    """last is what it set the time before, or None. False when the title bar
+    is the person's own choice by now."""
     try:
         text = file.read_text(encoding="utf-8")
         settings = json.loads(text)
     except (OSError, ValueError):
-        return
+        return True
     if not isinstance(settings, dict):
-        return
-    for group, name, value in LOOK:
-        if not isinstance(settings.setdefault(group, {}), dict):
-            return
-        settings[group][name] = value
+        return True
+    browser, bar = (settings.setdefault(group, {}) for group in ("browser", "bookmark_bar"))
+    if not isinstance(browser, dict) or not isinstance(bar, dict):
+        return True
+    if last is None:
+        bar["show_on_all_tabs"] = False
+    elif browser.get("custom_chrome_frame", True) is not last:
+        return False
+    browser["custom_chrome_frame"] = tabs
     # Whole or not at all, should the power go.
     handle, new = tempfile.mkstemp(dir=file.parent, prefix=".mfruitos-")
     try:
@@ -49,15 +60,28 @@ def change(file):
     except OSError:
         os.unlink(new)
         raise
+    return True
 
 
 def main():
-    folder = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "chromium"
+    tabs = {"true": True, "false": False}[sys.argv[1]]
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    folder, done = config / "chromium", config / "mfruitos" / "chromium-look"
     if running(folder):
         return
+    try:
+        last = {"true": True, "false": False}.get(done.read_text().strip())
+    except OSError:
+        last = None
+    if not (folder / "Default" / "Preferences").exists():
+        # The first start: Chromium takes master_preferences now, and this is
+        # what it says.
+        tabs = True
+    own = False
     for file in (folder / "Default" / "Preferences", *sorted(folder.glob("Profile */Preferences"))):
-        change(file)
-    (folder / "mfruitos-look").touch()
+        own = not change(file, tabs, last) or own
+    done.parent.mkdir(parents=True, exist_ok=True)
+    done.write_text("own\n" if own else f"{str(tabs).lower()}\n")
 
 
 if __name__ == "__main__":

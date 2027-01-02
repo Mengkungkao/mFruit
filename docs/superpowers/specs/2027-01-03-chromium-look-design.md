@@ -24,6 +24,12 @@ far as Chromium's own settings go.
 | A monitor, alone or beside a small one | The usual size |
 | Any, without touch | The usual size |
 
+On small screens a window fills the screen and the status bar has its red,
+yellow and green buttons, so Chromium draws none of its own there and the tabs
+have the whole width. Chromium's window is never narrower than 500 of its own
+pixels: on a screen with a shorter side under 500, everything is drawn a tenth
+smaller, or the menu would be off the screen when it is upright.
+
 Small is a shorter side of at most 800 pixels, so it does not matter which way
 up the screen is. Chromium takes this once, when it starts. Turning the screen
 while it runs makes the window fit, as with any other app.
@@ -31,8 +37,10 @@ while it runs makes the window fit, as with any other app.
 ## People who used it before
 
 Their bookmarks, passwords, history and extensions stay. Two settings are
-changed, once, the next time that Chromium starts; what they change after that
-stays as they want it.
+changed the next time that Chromium starts; what they change after that stays
+as they want it. Only the title bar follows the screen later, until they
+choose it themselves. A new person's very first start on a small screen still
+has Chromium's own buttons: its first settings are one file for all screens.
 
 ## Left out
 

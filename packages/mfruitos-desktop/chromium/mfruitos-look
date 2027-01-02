@@ -1,16 +1,12 @@
 # How Chromium looks on mFruit OS. Its launcher, /usr/bin/chromium, reads this
 # file, in sh, each time Chromium starts.
-#
-# Bigger tabs and buttons where a finger uses them: with a touch screen, when
-# every screen that is on is a small one. The shorter side counts, so it is the
-# same upright and on its side. A monitor beside it is for a mouse: the usual
-# size then. It is for the whole of Chromium, until it is started again.
-mfruitos_touch() (
-	root=${MFRUITOS_CHROMIUM_ROOT:-}
-	# PROP=2: what is touched is what is shown, unlike on a touchpad.
-	grep -qs '^B: PROP=2$' "$root/proc/bus/input/devices" || return 1
-	small=1
-	for screen in "$root"/sys/class/drm/card*-*; do
+
+# The shorter side of the smallest screen that is on, when all that are on are
+# small; the shorter one, so it is the same upright and on its side. Nothing
+# with a monitor, alone or beside a small screen.
+mfruitos_small() (
+	smallest=
+	for screen in "${MFRUITOS_CHROMIUM_ROOT:-}"/sys/class/drm/card*-*; do
 		[ "$(cat "$screen/status" 2>/dev/null)" = connected ] || continue
 		[ "$(cat "$screen/enabled" 2>/dev/null)" = enabled ] || continue
 		mode=
@@ -18,19 +14,36 @@ mfruitos_touch() (
 		width=${mode%%x*} height=${mode#*x}
 		height=${height%%[!0-9]*}
 		case "$width:$height" in :*|*:|*[!0-9:]*) continue ;; esac
-		[ "$width" -le 800 ] || [ "$height" -le 800 ] || return 1
-		small=0
+		side=$((width < height ? width : height))
+		[ "$side" -le 800 ] || return 0
+		smallest=$((side < ${smallest:-801} ? side : smallest))
 	done
-	return $small
+	echo "$smallest"
 )
-if mfruitos_touch; then
-	export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --top-chrome-touch-ui=enabled"
+mfruitos_side=$(mfruitos_small)
+mfruitos_tabs=true
+if [ -n "$mfruitos_side" ]; then
+	# A window fills a small screen, and the status bar has its red, yellow and
+	# green buttons: Chromium draws none of its own beside the tabs.
+	mfruitos_tabs=false
+	# Bigger tabs and buttons for a finger. PROP=2: what is touched is what is
+	# shown, unlike on a touchpad.
+	if grep -qs '^B: PROP=2$' "${MFRUITOS_CHROMIUM_ROOT:-}/proc/bus/input/devices"; then
+		export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --top-chrome-touch-ui=enabled"
+	fi
+	# Chromium's window is never narrower than 500 pixels of its own: upright,
+	# the menu would be off the screen.
+	if [ "$mfruitos_side" -lt 500 ]; then
+		export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --force-device-scale-factor=0.9"
+	fi
 fi
-unset -f mfruitos_touch
 
-# Somebody who used Chromium before has its old look in their settings: that is
-# changed once. Chromium starts without it, too.
-if [ -d "${XDG_CONFIG_HOME:-$HOME/.config}/chromium" ] \
-	&& [ ! -e "${XDG_CONFIG_HOME:-$HOME/.config}/chromium/mfruitos-look" ]; then
-	"${MFRUITOS_CHROMIUM_LOOK:-/usr/lib/mfruitos/chromium-look}" || true
-fi
+# The settings that no flag changes: for somebody who used Chromium before, and
+# when the screen is another kind than the last time; not once the person has
+# chosen the title bar themselves. Chromium starts without it, too.
+case "$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/mfruitos/chromium-look" 2>/dev/null)" in
+	"$mfruitos_tabs" | own) ;;
+	*) "${MFRUITOS_CHROMIUM_LOOK:-/usr/lib/mfruitos/chromium-look}" "$mfruitos_tabs" || true ;;
+esac
+unset -f mfruitos_small
+unset mfruitos_side mfruitos_tabs

@@ -8,6 +8,6 @@ thonny/mfruit_menus.py usr/lib/python3/dist-packages/thonnycontrib/
 environment/60-mfruitos-desktop.conf usr/lib/environment.d/
 xdg/mimeapps.list usr/share/mfruitos/xdg/
 xdg/pcmanfm/default/pcmanfm.conf usr/share/mfruitos/xdg/pcmanfm/default/
-chromium/initial_preferences usr/share/mfruitos/chromium/
+chromium/master_preferences usr/share/mfruitos/chromium/
 chromium/mfruitos-look usr/share/mfruitos/chromium/
 chromium/chromium-look usr/lib/mfruitos/

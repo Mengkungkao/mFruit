@@ -7,8 +7,8 @@ set -e
 case "$1" in
 	install | upgrade)
 		dpkg-divert --package mfruitos-desktop --add --rename \
-			--divert /etc/chromium/initial_preferences.raspberrypi \
-			/etc/chromium/initial_preferences
+			--divert /etc/chromium/master_preferences.raspberrypi \
+			/etc/chromium/master_preferences
 		;;
 esac
 

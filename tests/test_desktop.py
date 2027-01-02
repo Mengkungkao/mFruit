@@ -140,12 +140,12 @@ def test_it_installs_its_files():
         "environment/60-mfruitos-desktop.conf usr/lib/environment.d/\n"
         "xdg/mimeapps.list usr/share/mfruitos/xdg/\n"
         "xdg/pcmanfm/default/pcmanfm.conf usr/share/mfruitos/xdg/pcmanfm/default/\n"
-        "chromium/initial_preferences usr/share/mfruitos/chromium/\n"
+        "chromium/master_preferences usr/share/mfruitos/chromium/\n"
         "chromium/mfruitos-look usr/share/mfruitos/chromium/\n"
         "chromium/chromium-look usr/lib/mfruitos/\n")
     # Links, and not files in /etc: dpkg would keep those when the package goes.
     assert (PKG / "debian" / "links").read_text() == (
-        "usr/share/mfruitos/chromium/initial_preferences etc/chromium/initial_preferences\n"
+        "usr/share/mfruitos/chromium/master_preferences etc/chromium/master_preferences\n"
         "usr/share/mfruitos/chromium/mfruitos-look etc/chromium.d/mfruitos-look\n")
 
 

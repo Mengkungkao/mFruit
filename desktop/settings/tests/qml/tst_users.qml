@@ -78,6 +78,13 @@ Item {
             start();
             compare(find("ownName").text, "Ann Lee");
             compare(find("ownAvatar").initials, "AL");
+            // White letters on a circle in the accent's colours.
+            const avatar = find("ownAvatar");
+            tryVerify(() => {
+                const at = avatar.mapToItem(root, avatar.width * 0.1, avatar.height / 2);
+                const side = grabImage(root).pixel(Math.round(at.x), Math.round(at.y));
+                return side.r > side.b + 0.3;
+            });
             verify(!find("pictureOff").visible);
             const bob = find("user-bob");
             compare([bob.text, bob.value, bob.subtitle], ["Bob", "Standard", ""]);

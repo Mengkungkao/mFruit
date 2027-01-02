@@ -15,7 +15,8 @@ Rectangle {
 
     height: width
     radius: width / 2
-    color: "transparent"
+    // Qt draws no gradient either on a rectangle whose colour is clear.
+    color: pictured ? "transparent" : Theme.color.accent
     gradient: pictured ? null : colours
 
     Gradient {

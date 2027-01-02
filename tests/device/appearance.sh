@@ -258,7 +258,7 @@ ask "Does the desktop feel as quick as before: Control Centre, search, moving a 
 say "== The next login"
 before=$(look)
 ssh "$host" sync
-wait_for_owner "On the Pi: log out (Control Centre, Log Out) and log in again."
+wait_for_owner "On the Pi: log out (Control Centre, Power, Log Out) and log in again."
 again=$(desktop)
 if [ -n "$again" ] && [ "$again" != "$labwc" ]; then say "PASS: logged in again"; else say "FAIL: not logged in again"; fi
 check "$(look)" "$before" "the look is the one chosen"

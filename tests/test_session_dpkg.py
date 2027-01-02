@@ -1519,7 +1519,7 @@ def test_control_centre_turns_wifi_and_bluetooth_off_and_on(session, status, she
     assert layer_requests(log, "set_keyboard_interactivity") == {"mfruit-shell-control-centre": 1}
     assert layer_requests(log, "set_anchor") == {"mfruit-shell-control-centre": 15}
     width, height, rows = grim(runtime, display, OUT / "control-centre.png")
-    # The tiles at the top right, Wi-Fi's and Bluetooth's glyphs on the
+    # The card at the top right, Wi-Fi's and Bluetooth's glyphs on the
     # accent as they are on, over the dimmed app.
     bar = zones(log_path)["mfruit-shell-status-bar"]
     assert count(rows, ACCENT, 24, width - 360, width, bar, bar + 200) > 600
@@ -1540,9 +1540,9 @@ def test_control_centre_turns_wifi_and_bluetooth_off_and_on(session, status, she
 
 
 def test_control_centre_chooses_output_and_microphone(session, status, shell, app):
-    """The outputs and the microphones of the session's PulseAudio open under
-    Control Centre's tiles, with the keyboard, and the one chosen is used.
-    Escape closes the list first."""
+    """The arrow beside Control Centre's volume opens the outputs and the
+    microphones of the session's PulseAudio, with the keyboard at the output
+    in use, and the one chosen is used. Escape goes back first."""
     entry, runtime, display = session
     _, log_path = shell
     volume = re.search(r"\d+%", pactl(entry, runtime, "get-sink-volume", "null").stdout).group()
@@ -1558,25 +1558,23 @@ def test_control_centre_chooses_output_and_microphone(session, status, shell, ap
     pactl(entry, runtime, "set-default-source", "desk")
     try:
         start, _ = open_control_centre(session, log_path)
-        # Wi-Fi, Bluetooth, Dark Mode, Do Not Disturb, the volume, the output.
+        # Wi-Fi, Bluetooth, Do Not Disturb, Dark Mode, the volume, its arrow.
         press(session, *["-k", "Tab"] * 5, "-k", "space")
         time.sleep(1)
         width, _, rows = grim(runtime, display, OUT / "control-centre-output.png")
-        # The microphone, then the first output of the list.
-        press(session, "-k", "Tab", "-k", "Tab", "-k", "space")
+        # The one in use has the keyboard; the speaker is before it.
+        press(session, "-M", "shift", "-k", "Tab", "-m", "shift")
+        press(session, "-k", "space")
         wait_in_log(log_path, start, "sound: choosing output jbl")
         assert wait_for(lambda: pactl(entry, runtime, "get-default-sink").stdout.strip() == "jbl", 5)
         wait_in_log(log_path, start, "sound: output JBL Flip 5")
-        # Back to the microphone: its list, and the second one there.
-        press(session, "-M", "shift", "-k", "Tab", "-m", "shift")
-        press(session, "-k", "space")
-        time.sleep(1)
-        press(session, "-k", "Tab", "-k", "Tab", "-k", "space")
+        # Past the other output, to the second microphone.
+        press(session, *["-k", "Tab"] * 3, "-k", "space")
         wait_in_log(log_path, start, "sound: choosing input usb")
         assert wait_for(lambda: pactl(entry, runtime, "get-default-source").stdout.strip() == "usb", 5)
         time.sleep(0.5)
         grim(runtime, display, OUT / "control-centre-microphone.png")
-        # The list goes, and Control Centre stays.
+        # The page goes, and Control Centre stays.
         press(session, "-k", "Escape")
         time.sleep(0.5)
         assert "control centre: closed" not in since(log_path, start)
@@ -1672,8 +1670,8 @@ def test_dark_mode_reaches_gtk_labwc_and_the_shell(session, shell, app):
     labwc_rc = Path(entry.pw_dir) / ".config" / "labwc" / "rc.xml"
     assert gsetting(session, "color-scheme") == "'default'" and gsetting(session, "gtk-theme") == "'mFruit'"
     start, _ = open_control_centre(session, log_path)
-    # Wi-Fi, Bluetooth, then Dark Mode.
-    press(session, "-k", "Tab", "-k", "Tab", "-k", "space")
+    # Wi-Fi, Bluetooth, Do Not Disturb, then Dark Mode.
+    press(session, *["-k", "Tab"] * 3, "-k", "space")
     log = wait_in_log(log_path, start, "control centre: signal Hangup to labwc")
     assert "control centre: dark mode on" in log and "appearance: dark" in log, log
     assert f'appearance: labwc theme "mFruit-Dark" in "{labwc_rc}"' in log, log
@@ -1693,7 +1691,7 @@ def test_dark_mode_reaches_gtk_labwc_and_the_shell(session, shell, app):
     assert not re.search(r"rc\.xml.*(error|invalid|unknown)", labwc, re.I), labwc[-3000:]
     # Back to light, the same way.
     start, _ = open_control_centre(session, log_path)
-    press(session, "-k", "Tab", "-k", "Tab", "-k", "space")
+    press(session, *["-k", "Tab"] * 3, "-k", "space")
     log = wait_in_log(log_path, start, "control centre: signal Hangup to labwc")
     assert "appearance: light" in log and f'appearance: labwc theme "mFruit" in "{labwc_rc}"' in log, log
     assert wait_for(lambda: gsetting(session, "color-scheme") == "'default'", 5)
@@ -1713,7 +1711,7 @@ def test_do_not_disturb_holds_banners_back(session, shell, app):
     entry, runtime, display = session
     _, log_path = shell
     start, _ = open_control_centre(session, log_path)
-    press(session, "-k", "Tab", "-k", "Tab", "-k", "Tab", "-k", "space")
+    press(session, "-k", "Tab", "-k", "Tab", "-k", "space")
     wait_in_log(log_path, start, "notifications: do not disturb on")
     close_control_centre(session, log_path, start)
     mark = len(log_path.read_text(errors="replace"))
@@ -1739,7 +1737,7 @@ def test_do_not_disturb_holds_banners_back(session, shell, app):
     assert f"notifications: #{urgent} closed (reason 3)" in log, log
     # Off again.
     start, _ = open_control_centre(session, log_path)
-    press(session, "-k", "Tab", "-k", "Tab", "-k", "Tab", "-k", "space")
+    press(session, "-k", "Tab", "-k", "Tab", "-k", "space")
     wait_in_log(log_path, start, "notifications: do not disturb off")
     close_control_centre(session, log_path, start)
 

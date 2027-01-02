@@ -446,6 +446,7 @@ Item {
 
         function test_a_from_a_folder_onto_the_dock_data() {
             return [{ tag: "mouse", touch: false, width: 340, height: 400 },
+                    { tag: "the folder's only app", touch: false, width: 340, height: 400, only: true },
                     { tag: "finger", touch: true, width: 340, height: 400 },
                     { tag: "finger, Whisplay upright", touch: true, width: 480, height: 640 },
                     { tag: "finger, Whisplay on its side", touch: true, width: 640, height: 480 }];
@@ -459,6 +460,8 @@ Item {
             home.goTo(0, false);
             const folder = HomeLayout.makeFolder("app:alder.desktop", "app:birch.desktop");
             HomeLayout.commit();
+            if (data.only)
+                DockApps.pin("alder.desktop");
             home.editing = false;
             wait(0);
             // Both still, before the mouse goes there: the icon slides to its
@@ -499,6 +502,7 @@ Item {
             verify(HomeLayout.describe().indexOf("Birch") < 0, HomeLayout.describe());
             // Out of the dock, it is in the folder again.
             DockApps.unpin("birch.desktop");
+            DockApps.unpin("alder.desktop");
             verify(/\{[^}]*Birch/.test(HomeLayout.describe()), HomeLayout.describe());
             tryCompare(home, "folderShown", false);
             home.editing = false;

@@ -48,7 +48,7 @@ const QString service = u"org.mfruitos.test.People"_s;
 const QString accounts = u"org.freedesktop.Accounts"_s;
 
 // As passwd and PAM ask, with the password in a file beside it.
-const char *passwdScript = R"(#!/bin/sh
+const char *passwdScript = R"sh(#!/bin/sh
 here=$(dirname "$0")
 echo "Changing password for ann."
 printf 'Current password: ' >&2; read -r old
@@ -67,7 +67,7 @@ for try in 1 2 3; do
     exit 0
 done
 exit 10
-)";
+)sh";
 } // namespace
 
 MockPeople::MockPeople(QObject *parent)

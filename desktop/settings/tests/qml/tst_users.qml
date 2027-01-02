@@ -46,8 +46,12 @@ Item {
         }
 
         function show(row) {
+            // The page scrolls to what has the keyboard, once it has it.
+            tryVerify(() => view.topPage.lastSetting !== null);
+            wait(0);
             view.topPage.reveal(row);
             waitForPolish(root.Window.window);
+            tryVerify(() => row.mapToItem(view, 0, row.height).y <= view.height, 2000, "scrolled to " + view.topPage.flickable.contentY);
             mouseClick(row);
         }
 
@@ -185,13 +189,15 @@ Item {
         function test_change_somebody() {
             start();
             choose("bob", 1);
-            tryCompare(find("user-bob"), "value", "Administrator");
+            tryVerify(() => findChild(view, "user-bob")?.value === "Administrator");
+            // The row is another one now, and has the keyboard.
+            tryVerify(() => find("user-bob").activeFocus);
             choose("bob", 0);
             const sheet = find("nameSheet");
             tryCompare(sheet, "opened", true);
             type("Bobby");
             keyClick(Qt.Key_Return);
-            tryCompare(find("user-bob"), "text", "Bobby");
+            tryVerify(() => findChild(view, "user-bob")?.text === "Bobby");
             choose("bob", 2);
             tryCompare(find("passwordSheet"), "opened", true);
             verify(!findChild(find("passwordSheet"), "oldPassword").visible);
@@ -227,6 +233,8 @@ Item {
             verify(data.call.test(mockPeople.calls()[0]), mockPeople.calls());
             tryCompare(find("messageAlert"), "opened", true);
             compare(find("messageAlert").message, "Bob\u2019s files are in /home/bob. Only administrators can open them.");
+            keyClick(Qt.Key_Return);
+            tryCompare(find("item-add-user"), "activeFocus", true);
         }
 
         function test_what_cannot_be_done() {
@@ -236,7 +244,7 @@ Item {
             tryCompare(find("messageAlert"), "opened", true);
             compare(find("messageAlert").message, "The computer needs an administrator, and this is the only one.");
             keyClick(Qt.Key_Return);
-            tryCompare(find("messageAlert"), "opened", false);
+            tryCompare(find("messageAlert"), "visible", false);
             // Who puts the password prompt away is told nothing.
             mockPeople.fail("SetAdministrator", "Cancelled");
             choose("cleo", 1);

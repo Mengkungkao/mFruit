@@ -76,7 +76,7 @@ StackPage {
         const next = from.nextItemInFocusChain(forward);
         // The chain goes on into the page beside the list, or wraps round:
         // from the last row Down stays.
-        if (next === null || (forward && next === field) || !isMine(next))
+        if (next === null || (forward && next === account) || !isMine(next))
             return;
         next.forceActiveFocus();
     }
@@ -163,6 +163,7 @@ StackPage {
                 placeholderText: "Search"
 
                 Keys.onDownPressed: page.move(field, true)
+                Keys.onUpPressed: page.move(field, false)
                 onAccepted: {
                     if (page.search.count > 0) {
                         const first = page.search.get(0);

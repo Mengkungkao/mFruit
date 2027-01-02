@@ -82,9 +82,24 @@ DetailPage {
             users.setAdministrator(person.uid, what === "administrator");
     }
 
+    // The rows of the others are made anew when something about them changed:
+    // the keyboard goes to the same person's, or to Add User… when they are
+    // gone.
+    function keepKeyboard() {
+        if (person.login === undefined || (lastSetting !== null && !lastSetting.objectName.startsWith("user-")))
+            return;
+        const row = findItem(othersList, "user-" + person.login) ?? addRow;
+        if (row === lastSetting)
+            return;
+        lastSetting = row;
+        if (![addSheet, personSheet, nameSheet, passwordSheet, deleteAlert, messageAlert].some(over => over.opened))
+            row.forceActiveFocus();
+    }
+
     Users {
         id: users
 
+        onChanged: Qt.callLater(page.keepKeyboard)
         onDone: (what, detail) => {
             Person.refresh();
             if (what === "own-password")
@@ -211,6 +226,7 @@ DetailPage {
     }
 
     GroupedList {
+        id: othersList
         objectName: "item-others"
 
         width: parent.width

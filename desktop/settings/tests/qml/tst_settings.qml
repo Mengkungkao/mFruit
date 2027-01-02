@@ -97,6 +97,8 @@ Item {
             verify(account.activeFocus);
             keyClick(Qt.Key_Down);
             verify(view.rootPage.searchField.activeFocus);
+            keyClick(Qt.Key_Up);
+            verify(account.activeFocus);
         }
 
         // A name of any length keeps to its place.

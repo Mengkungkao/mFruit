@@ -16,7 +16,7 @@ T.AbstractButton {
     property string initials: Person.initials
     property url picture: Person.picture
     readonly property int pictureSize: compact ? 36 : 52
-    readonly property int padding: compact ? Theme.space.xs : Theme.space.md
+    readonly property int sidePadding: compact ? Theme.space.xs : Theme.space.md
 
     implicitHeight: Math.max(pictureSize, words.height) + 2 * (compact ? Theme.space.xxs : Theme.space.sm)
     focusPolicy: Qt.TabFocus
@@ -46,7 +46,7 @@ T.AbstractButton {
             id: avatar
 
             anchors.verticalCenter: parent.verticalCenter
-            x: header.padding
+            x: header.sidePadding
             width: header.pictureSize
             initials: header.initials
             picture: header.picture
@@ -57,7 +57,7 @@ T.AbstractButton {
 
             anchors.verticalCenter: parent.verticalCenter
             x: avatar.x + avatar.width + Theme.space.sm
-            width: parent.width - x - header.padding - (chevron.visible ? chevron.width + Theme.space.xs : 0)
+            width: parent.width - x - header.sidePadding - (chevron.visible ? chevron.width + Theme.space.xs : 0)
 
             Label {
                 objectName: "accountName"
@@ -82,7 +82,7 @@ T.AbstractButton {
             id: chevron
 
             anchors.verticalCenter: parent.verticalCenter
-            x: parent.width - width - header.padding
+            x: parent.width - width - header.sidePadding
             visible: !header.compact
             name: "chevronRight"
             size: 16

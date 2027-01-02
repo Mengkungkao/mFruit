@@ -51,7 +51,7 @@ and the main screen gets, over everything:
 | File | What |
 |---|---|
 | `Main.qml` | For every screen (`Application.screens`), the background, the status bar and its menus, and the dock, kept by the screen's name, made when a screen comes and taken down at once when it goes (below); on the main one search, the switcher, Control Centre, Notification Centre and the banners; one menu, folder or panel open at a time; the clock (`WallClock` in `desktop/common`, shared with Settings), which wakes once a minute and when the time or the time zone is changed; Dark Mode and the accent colour for the shell's own theme |
-| `ScreensTile.qml`, `ScreensPicture.qml`, `ScreensQuestion.qml` | How several screens work together: Control Centre's pictures to choose from; one such picture (a link to `desktop/common/qml`, shared with Settings); and the question afterwards, in a window of its own |
+| `ScreensChoices.qml`, `ScreensPicture.qml`, `ScreensQuestion.qml` | How several screens work together: Control Centre's pictures to choose from; one such picture (a link to `desktop/common/qml`, shared with Settings); and the question afterwards, in a window of its own |
 | `MirrorRoom.qml` | On a screen that shows the same as the main one, the status bar's room, with nothing in it |
 | `ShellWindow.qml` | A window that is a layer-shell surface: the `org.kde.layershell` attached properties (LayerShellQt) in one place |
 | `Background.qml`, `Wallpaper.qml` | The background window, and the wallpaper it draws: the picture chosen in Settings, or a gradient from the theme's background into its accent |
@@ -65,8 +65,9 @@ and the main screen gets, over everything:
 | `sizes.js` | Sizes the surfaces share: an app's icon, the same on the home screen and in the dock; the status bar's height, text and icons |
 | `Search.qml`, `SearchPanel.qml` | The search window, and the field and results it shows |
 | `Switcher.qml`, `SwitcherPanel.qml` | The app switcher's window, and its cards |
-| `ControlCentre.qml`, `ControlCentrePanel.qml`, `ControlTile.qml` | Control Centre's window, its tiles and controls, and a tile for a value kept elsewhere (NetworkManager, BlueZ, GSettings) |
-| `SoundTile.qml`, `SoundList.qml`, `MicrophoneGlyph.qml` | Control Centre's tile for the output or the microphone, the list to choose from, also in the status bar's Sound menu, and a microphone |
+| `ControlCentre.qml`, `ControlCentrePanel.qml` | Control Centre's window, and its card with the pages |
+| `CentreButton.qml`, `CentreLevel.qml`, `CentreSurface.qml`, `CentreIcon.qml` | What the card is made of: a button, also for a value kept elsewhere (NetworkManager, BlueZ, GSettings); a level; the surface under them; and an icon, the theme's or one drawn here |
+| `SoundList.qml` | The outputs or the microphones to choose from, in Control Centre and in the status bar's Sound menu |
 | `Banners.qml`, `BannerStack.qml`, `BannerCard.qml` | The banners' window; the banners in it, which slide in and out and wait for the pointer; and a notification as a card (in Notification Centre too) |
 | `NotificationCentre.qml`, `NotificationList.qml` | Notification Centre's window, which slides in from the right edge, and its list, grouped by app |
 | `PasswordPrompt.qml`, `PasswordPanel.qml` | The password prompt's window, and the box on it |
@@ -438,21 +439,32 @@ extra "keyboard" of a mouse's USB receiver does not have. So:
 ## Control Centre
 
 The status bar's Control Centre button, or Super+S (`ToggleControlCentre`),
-opens Control Centre at the top right, over everything. It is laid out as
-on the Gallery's Control Centre page: Wi-Fi and Bluetooth as wide tiles on
-the left, Dark Mode (a moon) and Do Not Disturb (a bell, crossed out while
-it is on) beside them, then the brightness (a sun) and the volume (a
-speaker) as tall sliders. Under them, with several screens connected, is a
-picture for each way they can work together, then the output and the
-microphone in use, Rest where a monitor can turn off, and Log Out, Restart
-and Shut Down. Tab goes through them in that order.
+opens Control Centre at the top right, over everything: one card with Wi-Fi
+and Bluetooth in a block, Do Not Disturb (a bell, crossed out while it is
+on), Dark Mode (a moon) and, with several screens connected, Screens beside
+it, then the brightness (a sun) and the volume (a speaker) as wide levels,
+and Lock, Rest and Power. Tab goes through them in that order.
 
-A tap on Output or Microphone opens the list to choose from right below, with
-a tick on the one in use, and the power buttons make room. A tap on another
-one asks the sound server for it; the list stays open, and the tick moves
-once the server says so. A list too long for the screen scrolls. Escape
-closes the list, and once more Control Centre. The names are those of
-Settings' Sound page: both use `desktop/common/soundserver.*`.
+Three buttons turn the card to a page of its own, with an arrow back:
+
+- **Power**: Log Out, Restart and Shut Down. Each asks first.
+- **Screens**: a picture for each way the screens can work together.
+- **The arrow beside the volume**: the outputs and the microphones, with a
+  tick on the ones in use. A tap on another one asks the sound server for it;
+  the page stays, and the tick moves once the server says so. The names are
+  those of Settings' Sound page: both use `desktop/common/soundserver.*`.
+
+Escape goes back from a page, and once more closes Control Centre. A page too
+long for the screen scrolls, so the card never runs off it.
+
+The card is laid out for the room there is (`form` in
+`ControlCentrePanel.qml`), never for a certain screen:
+
+| Form | When | The card |
+|---|---|---|
+| `card` | 700 pixels or more across | 348 pixels wide, at the top right |
+| `tall` | less, and upright | as wide as the screen, in one column, its rows up to 96 pixels tall for a finger |
+| `wide` | less, and lying | as wide as the screen, in two halves, its rows up to 116 pixels tall |
 
 | Control | What it changes |
 |---|---|
@@ -460,9 +472,9 @@ Settings' Sound page: both use `desktop/common/soundserver.*`.
 | Bluetooth | `Powered` of each BlueZ adapter. An adapter that rfkill blocks (BlueZ says `off-blocked`, as a Pi's first boot leaves it) is unblocked first, through `/dev/rfkill`, which the person at the screen may write (logind gives them access, not root), then turned on when BlueZ says it is unblocked |
 | Dark Mode | GNOME's `color-scheme` (`prefer-dark` or `default`) and `gtk-theme` (`mFruit` or `mFruit-Dark`) in GSettings, for GTK apps and Qt apps through them; the labwc theme in `~/.config/labwc/rc.xml`, for title bars, then labwc reads its settings again (`SIGHUP` to `$LABWC_PID`); and the shell itself |
 | Do Not Disturb | The notification server: banners only for critical notifications; kept in `~/.local/state/mfruitos/shell.ini` |
-| Brightness | The screen's backlight, through systemd-logind (`SetBrightness` on the person's session, which needs no root), from 5% up so the screen never goes dark. Only when `/sys/class/backlight` has one (firmware, then platform, then raw): an HDMI screen has none, and Control Centre shows no slider for it. The slider follows `actual_brightness` when something else changes it |
+| Brightness | The screen's backlight, through systemd-logind (`SetBrightness` on the person's session, which needs no root), from 5% up so the screen never goes dark. Only when `/sys/class/backlight` has one (firmware, then platform, then raw): an HDMI screen has none, so a computer with only such a screen gets no slider. The slider follows `actual_brightness` when something else changes it |
 | The volume, mute | The sound server's default output. A tap on the slider's speaker, or Space, mutes and unmutes; moving the slider while muted brings the sound back |
-| The screens | How they work together, through the compositor (`Displays`, above). Control Centre closes, and a question asks whether to keep it. The arrow keys go from one picture to the next. Super+P (`ToggleScreens`) opens Control Centre with the keyboard there |
+| The screens | How they work together, through the compositor (`Displays`, above). Control Centre closes, and a question asks whether to keep it. The arrow keys go from one picture to the next. Super+P (`ToggleScreens`) opens Control Centre at that page |
 | Output, Microphone | The sound server's default output and input, which it keeps; what is playing moves there |
 | Rest | The monitors turn off (`Rest`, below) |
 | Log Out, Restart, Shut Down | After asking: labwc ends (`SIGTERM`), or systemd-logind reboots or powers off (polkit decides) |

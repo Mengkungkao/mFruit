@@ -1,18 +1,18 @@
 // Control Centre on its own surface, on the overlay layer over everything,
-// taking the keyboard while it shows: the tiles (ControlCentrePanel) at the
-// top right, under the status bar, over the dimmed screen; the bar stays
-// as it is, within reach. The status bar's Control Centre button opens and
-// closes it, and so does Super+S (labwc asks the shell over D-Bus:
-// ShellService); Super+P opens it at the screens. Escape or a tap beside the tiles closes it; Escape closes
-// the list of outputs or microphones first, when one is open.
+// taking the keyboard while it shows: the card (ControlCentrePanel) at the
+// top right, under the status bar, over the dimmed screen, and as wide as the
+// screen on a small one. The bar stays as it is, within reach: its Control
+// Centre button opens and closes this, and so does Super+S (labwc asks the
+// shell over D-Bus: ShellService); Super+P opens it at the screens. Escape or
+// a tap beside the card closes it; Escape goes back from a page first (Power,
+// Screens or Sound), when one is open.
 //
-// The tiles follow the shell's sources and ask them for changes: Wi-Fi
+// The card follows the shell's sources and asks them for changes: Wi-Fi
 // (NetworkManager), Bluetooth (BlueZ), Dark Mode (Appearance), Do Not
 // Disturb (Notifications), the screen's brightness when it has a backlight
 // (Brightness), the volume and mute, the output and the microphone
-// (Volume), how several screens work together (Displays), Lock (Locker), Rest,
-// and Log Out,
-// Restart and Shut Down (SessionControl), which ask first.
+// (Volume), how several screens work together (Displays), Lock (Locker),
+// Rest, and Log Out, Restart and Shut Down (SessionControl), which ask first.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -21,12 +21,14 @@ import MFruit.Shell
 ShellWindow {
     id: root
 
-    // How tall the status bar is: the tiles sit under it.
+    // How tall the status bar is: the card sits under it.
     property int barHeight: 0
     // When it was asked to open, to log how long it took to show.
     property double askedAt: 0
     // It has opened once: the blur is made then, and kept.
     property bool opened: false
+    // Around the card.
+    readonly property int margin: Theme.space.sm
 
     function open() {
         if (visible)
@@ -105,8 +107,8 @@ ShellWindow {
         rect: Qt.rect(0, root.barHeight, root.width, Math.max(0, root.height - root.barHeight))
     }
 
-    // Beside the tiles, under the bar: dimmed, and a tap closes. A
-    // MouseArea, not a TapHandler: a handler would see the taps on the tiles
+    // Beside the card, under the bar: dimmed, and a tap closes. A
+    // MouseArea, not a TapHandler: a handler would see the taps on the card
     // too.
     Rectangle {
         y: root.barHeight
@@ -121,23 +123,16 @@ ShellWindow {
         }
     }
 
-    // Taps between the tiles stay with the tiles.
-    MouseArea {
-        x: panel.x
-        y: panel.y
-        width: panel.width
-        height: panel.height
-    }
-
     ControlCentrePanel {
         id: panel
 
-        x: root.width - width - Theme.space.xs
+        x: root.width - width - root.margin
         y: root.barHeight + Theme.space.xs
         width: implicitWidth
         height: implicitHeight
         backdrop: blurred.texture
         origin: Qt.point(x, y)
+        maxWidth: root.width - 2 * root.margin
         maxHeight: root.height - y - Theme.space.xs
 
         wifiAvailable: Network.available
@@ -152,11 +147,8 @@ ShellWindow {
         volumeAvailable: Volume.hasOutput
         volume: Volume.volume
         muted: Volume.muted
-        soundAvailable: Volume.available
         outputs: Volume.outputs
         inputs: Volume.inputs
-        outputName: Volume.outputName
-        inputName: Volume.inputName
         arrangements: Displays.arrangements
         brightnessAvailable: Brightness.available
         brightness: Brightness.brightness
@@ -196,7 +188,7 @@ ShellWindow {
         onShutDownRequested: root.ask("shutDown")
 
         Keys.onEscapePressed: {
-            if (!panel.closeList())
+            if (!panel.back())
                 root.close();
         }
     }

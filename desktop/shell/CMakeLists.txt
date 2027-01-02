@@ -5,7 +5,7 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.40 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.41 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -146,9 +146,9 @@ set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml HomeLabel.qm
     StatusButton.qml WindowButtons.qml StatusMenu.qml StatusMenuPanel.qml Dock.qml DockFront.qml DockMenu.qml DockMenuPanel.qml DockShelf.qml
     DockSlot.qml Entrance.qml HomeScreen.qml
     HomeCell.qml FolderIcon.qml FolderView.qml HomeFolder.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
-    SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml SoundTile.qml SoundList.qml
-    MicrophoneGlyph.qml Banners.qml BannerCard.qml BannerStack.qml
-    NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml ScreensTile.qml
+    SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml CentreButton.qml CentreIcon.qml CentreLevel.qml CentreSurface.qml SoundList.qml
+ Banners.qml BannerCard.qml BannerStack.qml
+    NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml ScreensChoices.qml
     ScreensQuestion.qml MirrorRoom.qml RestCover.qml RestBlack.qml KeyboardHide.qml
     KeyboardHideButton.qml sizes.js
     # Shared with Settings; here a link to it, for the tests.
@@ -217,10 +217,10 @@ if(MFRUITOS_QML_IMPORT_PATH)
                  StatusMenuPanel.qml Dock.qml DockFront.qml DockMenu.qml DockMenuPanel.qml DockShelf.qml DockSlot.qml Entrance.qml
                  HomeScreen.qml HomeCell.qml
                  FolderIcon.qml FolderView.qml HomeFolder.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
-                 SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml ControlTile.qml SoundTile.qml
-                 SoundList.qml MicrophoneGlyph.qml Banners.qml
+                 SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml CentreButton.qml CentreIcon.qml CentreLevel.qml CentreSurface.qml
+                 SoundList.qml Banners.qml
                  BannerCard.qml BannerStack.qml NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml
-                 ScreensTile.qml ScreensQuestion.qml MirrorRoom.qml RestCover.qml RestBlack.qml
+                 ScreensChoices.qml ScreensQuestion.qml MirrorRoom.qml RestCover.qml RestBlack.qml
                  KeyboardHide.qml KeyboardHideButton.qml ScreensPicture.qml)
         add_test(NAME "qmllint-${file}"
             COMMAND Qt6::qmllint --max-warnings 0 -I "${QT_QML_OUTPUT_DIRECTORY}" -I "${MFRUITOS_QML_IMPORT_PATH}"

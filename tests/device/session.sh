@@ -107,7 +107,7 @@ session_of() {
 greeter=$(session_of _greetd)
 # Still logged in from before: the login screen comes back once you log out.
 if [ -z "$greeter" ] && [ -n "$(session_of "$user")" ]; then
-	say "$user is logged in on the Pi's screen. Log out (Control Centre, Log Out) to get the login screen;"
+	say "$user is logged in on the Pi's screen. Log out (Control Centre, Power, Log Out) to get the login screen;"
 	say "do not log in again yet. Waiting up to 10 minutes."
 	i=0
 	while [ -z "$greeter" ] && [ $i -lt 300 ]; do
@@ -617,14 +617,14 @@ if ask "Press Super+Tab and let go. Do the cards stay? Tap the Gallery's card. D
 else
 	fail "Super+Tab does not show the app switcher as it should"
 fi
-if ask "Click the two switches near the right of the status bar (or press Super+S). Does Control Centre show Wi-Fi and Bluetooth as wide tiles on the left, a moon (Dark Mode) and a bell (Do Not Disturb) beside them, a tall volume slider with a speaker, and Log Out, Restart and Shut Down under the tiles?"; then
-	pass "Control Centre opens, laid out as on the Gallery's page"
+if ask "Click the two switches near the right of the status bar (or press Super+S). Does one card show Wi-Fi and Bluetooth together at the top left, a bell (Do Not Disturb) and a moon (Dark Mode) beside them, a wide Sound slider with a speaker, and Power at the bottom, with nothing cut off?"; then
+	pass "Control Centre opens, with all its buttons in one card"
 else
 	fail "Control Centre does not open as it should"
 fi
 # A brightness slider only for a screen with a backlight (not HDMI).
 if on_pi 'ls /sys/class/backlight 2>/dev/null | grep -q .'; then
-	if ask "Is there a tall brightness slider with a sun before the volume? Drag it down and up: does the screen dim and brighten, never going dark?"; then
+	if ask "Is there a wide Brightness slider with a sun above Sound? Drag it left and right: does the screen dim and brighten, never going dark?"; then
 		pass "Control Centre sets the screen's brightness"
 	else
 		fail "Control Centre does not set the screen's brightness"
@@ -645,7 +645,17 @@ if ask "Drag the volume slider. Does the volume icon in the status bar follow?";
 else
 	fail "Control Centre does not set the volume"
 fi
-if ask "Tap the speaker at the bottom of the volume slider. Does the slider go empty, with the speaker crossed out, there and in the status bar? Tap it again: is the sound level back?"; then
+if ask "Tap the arrow at the right of Sound. Does the card show the speakers and the microphones, with a tick at the ones in use? Tap the arrow at the top left: are the buttons back?"; then
+	pass "the output and the microphone are on a page of their own"
+else
+	fail "the page for the output and the microphone does not open or close"
+fi
+if ask "Tap Power. Does the card show Log Out, Restart and Shut Down, and has nothing happened yet? Go back with the arrow at the top left."; then
+	pass "Power shows its three choices, and does nothing by itself"
+else
+	fail "Power does not show its three choices as it should"
+fi
+if ask "Tap the speaker at the left of the volume slider. Does the slider go empty, with the speaker crossed out, there and in the status bar? Tap it again: is the sound level back?"; then
 	pass "a tap on the volume's speaker mutes and unmutes"
 else
 	fail "a tap on the volume's speaker does not mute and unmute"
@@ -840,7 +850,7 @@ on_pi journalctl -b --user-unit=mfruit-shell.service --no-pager >"$out/shell-jou
 name=$(on_pi hostname)
 say "== Shutting down"
 # Last, as it ends the SSH connection too: everything is saved by now.
-if ask "Last, this turns the Pi off. Open Control Centre, tap Shut Down and confirm, and watch the screen until it goes black. Was there NO text and no blinking cursor on the way (the mFruit OS logo may show)?"; then
+if ask "Last, this turns the Pi off. Open Control Centre, tap Power, then Shut Down, and confirm, and watch the screen until it goes black. Was there NO text and no blinking cursor on the way (the mFruit OS logo may show)?"; then
 	pass "nothing but the desktop, the logo and black while shutting down"
 else
 	fail "text showed while shutting down (or it was not tried)"

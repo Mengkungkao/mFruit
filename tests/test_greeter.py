@@ -570,7 +570,9 @@ def test_logins_with_a_passcode(system_pam):
             if count in (4, 9):
                 # Not even the right one, but the password would do.
                 assert wait.exists() and log_in("123456")["authenticate"] != "Success"
-                password_tries.unlink()
+                # That was a wrong password: the same one again is not counted.
+                assert password_tries.exists() == (count == 4)
+                password_tries.unlink(missing_ok=True)
             wait.unlink(missing_ok=True)
         # Wrong too often: the password only, after which it counts again.
         assert needed.exists()

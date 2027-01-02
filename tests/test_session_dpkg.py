@@ -3804,9 +3804,11 @@ def test_chromium_looks_like_mfruit(session, shell, tmp_path, name, mode, touch)
             randr("x".join(reversed(mode.split("x"))))
             time.sleep(3)
             grim(runtime, display, OUT / f"chromium-{name}-turned.png")
-            # It is not wider than the screen is upright.
-            widths = [int(w) for w in re.findall(r"set_min_size\((\d+), ", log_path.read_text(errors="replace"))]
-            assert widths and widths[-1] <= 480, widths
+            # The window was as wide as the screen each way up, and not its
+            # usual 500 at least (a pixel more is its rounding).
+            widths = {int(w) for w in re.findall(r"set_window_geometry\(0, 0, (\d+), ",
+                                                 log_path.read_text(errors="replace"))}
+            assert widths & {480, 481} and widths & {640, 641}, widths
         press(session, "-M", "ctrl", "-k", "t", "-m", "ctrl")
         time.sleep(3)
         grim(runtime, display, OUT / f"chromium-{name}-new-tab.png")

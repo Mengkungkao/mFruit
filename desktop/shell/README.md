@@ -479,8 +479,10 @@ and Lock, Rest and Power. Tab goes through them in that order.
 
 Three buttons turn the card to a page of its own, with an arrow back:
 
-- **Power**: Log Out, Restart and Shut Down. Each asks first.
-- **Screens**: a picture for each way the screens can work together.
+- **Power**: Log Out, Restart and Shut Down, three round buttons; the card
+  gets as small as they need. Each asks first.
+- **Screens**: a picture for each way the screens can work together, with
+  their own shapes and places, as in Settings' Display page.
 - **The arrow beside the volume**: the outputs and the microphones, with a
   tick on the ones in use. A tap on another one asks the sound server for it;
   the page stays, and the tick moves once the server says so. The names are

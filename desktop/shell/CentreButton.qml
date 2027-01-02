@@ -26,6 +26,8 @@ Item {
     // On a surface of its own; false for one that shares its block.
     property bool raised: true
     property int circleSize: 36
+    // For what ends things: Shut Down.
+    property bool red: false
 
     property bool checkable: false
     // The value as its source says.
@@ -98,7 +100,7 @@ Item {
         width: button.circleSize
         height: width
         radius: Theme.radius.pill
-        color: button.checked ? Theme.color.accent : Theme.color.fill
+        color: button.red ? Theme.color.red : button.checked ? Theme.color.accent : Theme.color.fill
 
         Behavior on color {
             ColorAnimation {
@@ -111,7 +113,7 @@ Item {
             glyph: button.glyph
             drawing: button.drawing
             size: Math.round(button.circleSize * 0.52)
-            color: button.checked ? Theme.color.accentLabel : Theme.color.label
+            color: button.red ? "#ffffff" : button.checked ? Theme.color.accentLabel : Theme.color.label
         }
     }
 

@@ -47,6 +47,8 @@ Item {
     // How several screens work together (Displays.arrangements); empty with
     // one.
     property var arrangements: []
+    // The screens' shapes and places, for its pictures (Displays.shapes).
+    property var screenShapes: []
     // The screens can turn off.
     property bool canLock: false
     property bool canRest: false
@@ -154,8 +156,14 @@ Item {
         back()
 
     implicitWidth: form === "card" ? 348 : maxWidth
-    implicitHeight: Math.min(maxHeight, 2 * padding + Math.max(down(rows), page === "" || pages.item === null ? 0
-                                                               : (pages.item as CentrePage).implicitHeight))
+    // A page is as tall as the card, or taller; one with little on it makes
+    // the card smaller.
+    implicitHeight: {
+        const sheet = page === "" ? null : pages.item as CentrePage;
+        const wanted = sheet === null ? down(rows) : sheet.small ? sheet.implicitHeight
+                                                                 : Math.max(down(rows), sheet.implicitHeight);
+        return Math.min(maxHeight, 2 * padding + wanted);
+    }
 
     Behavior on implicitHeight {
         id: heightMoves
@@ -189,7 +197,9 @@ Item {
         x: panel.padding
         y: panel.padding
         width: panel.width - 2 * panel.padding
-        height: panel.down(panel.rows)
+        height: panel.height - 2 * panel.padding
+        // Nothing of it is seen beside the card while that gets smaller.
+        clip: heightMoves.running
         enabled: panel.page === ""
         visible: opacity > 0
         opacity: panel.page === "" ? 1 : 0
@@ -471,6 +481,8 @@ Item {
         id: sheet
 
         property string title: ""
+        // The card gets as small as the page is.
+        property bool small: false
         default property alias content: room.data
         readonly property alias room: room
 
@@ -512,59 +524,68 @@ Item {
         CentrePage {
             id: powerSheet
 
-            readonly property bool beside: panel.form === "wide"
-            readonly property real shareX: beside ? (room.width - 2 * panel.gap) / 3 : room.width
-            readonly property real shareY: beside ? room.height : (room.height - 2 * panel.gap) / 3
+            // Three round buttons in the middle, as on the screen that the
+            // HAT's button opens.
+            readonly property int circle: panel.form === "card" ? 44 : 52
+            readonly property real share: Math.min(104, (room.width - 2 * panel.gap) / 3)
 
             function focusFirst() {
                 (panel.canLogOut ? logOut : panel.canReboot ? restart : shutDown).forceActiveFocus();
             }
 
             title: qsTr("Power")
-            implicitHeight: room.y + (beside ? 96 : 3 * 52 + 2 * panel.gap)
+            small: true
+            implicitHeight: room.y + choices.height
 
-            CentreButton {
-                id: logOut
-                objectName: "logOutButton"
+            Row {
+                id: choices
 
-                width: powerSheet.shareX
-                height: powerSheet.shareY
-                stacked: powerSheet.beside
-                circleSize: panel.circle
-                drawing: "logOut"
-                title: qsTr("Log Out…")
-                enabled: panel.canLogOut
-                onClicked: panel.logOutRequested()
-            }
-            CentreButton {
-                id: restart
-                objectName: "restartButton"
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: panel.gap
 
-                x: powerSheet.beside ? width + panel.gap : 0
-                y: powerSheet.beside ? 0 : height + panel.gap
-                width: powerSheet.shareX
-                height: powerSheet.shareY
-                stacked: powerSheet.beside
-                circleSize: panel.circle
-                drawing: "restart"
-                title: qsTr("Restart…")
-                enabled: panel.canReboot
-                onClicked: panel.restartRequested()
-            }
-            CentreButton {
-                id: shutDown
-                objectName: "shutDownButton"
+                CentreButton {
+                    id: logOut
+                    objectName: "logOutButton"
 
-                x: powerSheet.beside ? 2 * (width + panel.gap) : 0
-                y: powerSheet.beside ? 0 : 2 * (height + panel.gap)
-                width: powerSheet.shareX
-                height: powerSheet.shareY
-                stacked: powerSheet.beside
-                circleSize: panel.circle
-                drawing: "power"
-                title: qsTr("Shut Down…")
-                enabled: panel.canPowerOff
-                onClicked: panel.shutDownRequested()
+                    width: powerSheet.share
+                    height: powerSheet.circle + 36
+                    stacked: true
+                    raised: false
+                    circleSize: powerSheet.circle
+                    drawing: "logOut"
+                    title: qsTr("Log Out…")
+                    enabled: panel.canLogOut
+                    onClicked: panel.logOutRequested()
+                }
+                CentreButton {
+                    id: restart
+                    objectName: "restartButton"
+
+                    width: powerSheet.share
+                    height: logOut.height
+                    stacked: true
+                    raised: false
+                    circleSize: powerSheet.circle
+                    drawing: "restart"
+                    title: qsTr("Restart…")
+                    enabled: panel.canReboot
+                    onClicked: panel.restartRequested()
+                }
+                CentreButton {
+                    id: shutDown
+                    objectName: "shutDownButton"
+
+                    width: powerSheet.share
+                    height: logOut.height
+                    stacked: true
+                    raised: false
+                    red: true
+                    circleSize: powerSheet.circle
+                    drawing: "power"
+                    title: qsTr("Shut Down…")
+                    enabled: panel.canPowerOff
+                    onClicked: panel.shutDownRequested()
+                }
             }
         }
     }
@@ -587,6 +608,7 @@ Item {
                 anchors.fill: parent
                 gap: panel.gap
                 arrangements: panel.arrangements
+                screens: panel.screenShapes
                 onChosen: value => panel.arrangementChosen(value)
             }
         }

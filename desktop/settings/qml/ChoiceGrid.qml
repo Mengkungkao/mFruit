@@ -22,12 +22,15 @@ FocusScope {
     // window they are made smaller for that.
     property real tileWidth: 100
     property int leastColumns: 1
+    // All of them in one row, or else leastColumns in each: never one that is
+    // left over in a row of its own.
+    property bool evenRows: false
     property alias spacing: grid.columnSpacing
     property alias rowSpacing: grid.rowSpacing
     readonly property real available: width - 2 * Theme.space.lg
+    readonly property int fitting: Math.floor((available + spacing) / (tileWidth + spacing))
     readonly property int columns: Math.max(1, leastColumns,
-                                            Math.min(repeater.count, Math.floor((available + spacing)
-                                                                                / (tileWidth + spacing))))
+                                            evenRows && fitting < repeater.count ? 1 : Math.min(repeater.count, fitting))
     readonly property real cellWidth: Math.max(1, Math.min(tileWidth,
                                                            (available - (columns - 1) * spacing) / columns))
     // Where it is in its column, for the line under it.

@@ -1,3 +1,19 @@
+mfruitos-shell (0.55) trixie; urgency=medium
+
+  * 0.53 and 0.54 in one: the dock's dragging, and the small Power page with
+    the pictures of the screens as they are.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 17:30:00 +1100
+
+mfruitos-shell (0.54) trixie; urgency=medium
+
+  * Control Centre's Power page is small: three round buttons beside each
+    other, and the card gets as small as they need.
+  * Its pictures of how several screens work together show each screen as it
+    is, upright or lying, on the side where it stands.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 17:00:00 +1100
+
 mfruitos-shell (0.53) trixie; urgency=medium
 
   * An app from the home screen that is dropped at an end of the dock: the

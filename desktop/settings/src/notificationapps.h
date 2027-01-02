@@ -40,6 +40,8 @@ public:
     // then mFruit OS's, then the system's; empty when there is none. Public
     // for the tests.
     static QString desktopFile(const QString &id);
+    // The folders they are in, in that order.
+    static QStringList folders();
 
 Q_SIGNALS:
     void choicesChanged();

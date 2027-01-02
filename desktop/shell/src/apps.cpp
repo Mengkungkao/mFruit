@@ -213,6 +213,12 @@ DesktopEntry Apps::parse(const QString &path, const QString &id, const QByteArra
             entry.noDisplay = value == u"true"_s;
         else if (key == u"Hidden"_s)
             entry.hidden = value == u"true"_s;
+        else if (key == u"X-GNOME-Autostart-enabled"_s)
+            entry.opensAtLogin = value != u"false"_s;
+        else if (key == u"X-mFruit-Added"_s)
+            entry.added = value == u"true"_s;
+        else if (key == u"X-mFruit-Choice"_s)
+            entry.choice = unescape(value);
     }
     return entry;
 }
@@ -334,6 +340,8 @@ QStringList Apps::scopeCommand(const QString &id, const QString &random)
 QProcessEnvironment Apps::appEnvironment(const QProcessEnvironment &shell)
 {
     QProcessEnvironment env = shell;
+    // The shell's service's own folder (StartupApps).
+    env.remove(u"RUNTIME_DIRECTORY"_s);
     for (const QString &name : {u"QT_QPA_PLATFORM"_s, u"QT_QPA_PLATFORMTHEME"_s}) {
         const QString saved = u"MFRUIT_SESSION_"_s + name;
         if (!env.contains(saved))
@@ -589,7 +597,21 @@ bool Apps::launch(const QString &id)
         qCWarning(lcApps) << "cannot start" << id << "- no such app";
         return false;
     }
-    const QStringList argv = launchArguments(*e);
+    return start(*e);
+}
+
+bool Apps::canStart(const DesktopEntry &entry) const
+{
+    if (!entry.application || entry.hidden || !installed(entry) || !showsIn(entry, m_desktops))
+        return false;
+    const QString program = execArguments(entry).value(0);
+    return !program.isEmpty() && !QStandardPaths::findExecutable(program).isEmpty();
+}
+
+bool Apps::start(const DesktopEntry &entry)
+{
+    const QString id = entry.id;
+    const QStringList argv = launchArguments(entry);
     if (argv.isEmpty()) {
         qCWarning(lcApps) << "cannot start" << id << "- its Exec is empty";
         return false;
@@ -601,8 +623,8 @@ bool Apps::launch(const QString &id)
     process.setProgram(command.first());
     process.setArguments(command.mid(1));
     process.setStandardInputFile(QProcess::nullDevice());
-    process.setProcessEnvironment(launchEnvironment(QProcessEnvironment::systemEnvironment(), *e, m_dark, m_accent));
-    const QString dir = e->workingDirectory.isEmpty() ? QDir::homePath() : e->workingDirectory;
+    process.setProcessEnvironment(launchEnvironment(QProcessEnvironment::systemEnvironment(), entry, m_dark, m_accent));
+    const QString dir = entry.workingDirectory.isEmpty() ? QDir::homePath() : entry.workingDirectory;
     process.setWorkingDirectory(QFileInfo(dir).isDir() ? dir : QDir::homePath());
     qint64 pid = 0;
     QElapsedTimer clock;

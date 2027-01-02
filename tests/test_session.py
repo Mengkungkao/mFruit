@@ -291,6 +291,9 @@ def test_shell_service_restarts_and_stops_with_the_session():
     # told otherwise; the shell must come back from that too, in < 3 s.
     assert s["RestartForceExitStatus"] == ["SIGTERM"]
     assert s["RestartSec"] == ["500ms"]
+    # Startup apps open once a login, however often the shell restarts: the
+    # mark in this folder goes when the service stops, not before.
+    assert (s["RuntimeDirectory"], s["RuntimeDirectoryPreserve"]) == (["mfruit-shell"], ["restart"])
     # No [Install]: only the session target starts it.
     assert "Install" not in service
 

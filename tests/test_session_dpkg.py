@@ -577,7 +577,7 @@ def hat_button(log_path, down):
              struct.pack("@llHHi", *when, 1, 0x100, int(down)) + struct.pack("@llHHi", *when, 0, 0, 0))
 
 
-def start_shell(entry, runtime, display, status, log_path):
+def start_shell(entry, runtime, display, status, log_path, extra=None):
     """mfruit-shell, as its service would run it, with the stand-ins, its
     debug messages, and its Wayland requests in the log. labwc hands its
     process ID to the service (LABWC_PID), for Dark Mode and Log Out, and its
@@ -602,7 +602,7 @@ def start_shell(entry, runtime, display, status, log_path):
                        "MFRUIT_SHELL_SESSION": "c1", "MFRUIT_SHELL_DRM": str(ports),
                        "MFRUIT_SHELL_BUTTON": str(pipe),
                        "QT_LOGGING_RULES": "mfruit.shell.*.debug=true", **status.environment(),
-                       **session_bus_environment(runtime)}, log)
+                       **session_bus_environment(runtime), **(extra or {})}, log)
     text = lambda: log_path.read_text(errors="replace")  # noqa: E731
     # In place: the bar, the dock and the home screen have come in.
     assert wait_for(lambda: all(f"{part} on" in text() for part in ("background", "status bar", "dock",
@@ -3682,6 +3682,60 @@ def test_settings_notifications_page(session, shell):
                 as_person(entry, runtime, display, "gsettings", "reset", schema, name)
 
 
+def test_settings_startup_apps_page(session, shell):
+    """The Startup Apps page with the keyboard: an app is added, turned off
+    and taken out again, and the files say so."""
+    entry, runtime, display = session
+    log_path = OUT / "settings-startup-apps.log"
+    log = open(log_path, "w")
+    folder = Path(entry.pw_dir) / ".config" / "autostart"
+    file = folder / "mfruit-marker.desktop"
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    process = as_user(entry, runtime, ["mfruit-settings", "startup-apps"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime)}, log)
+    try:
+        assert wait_for(lambda: "mfruit.settings: showing startup-apps" in text(), 15), text()[-4000:]
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-startup-apps-empty.png")
+        # The keyboard starts on Add App.
+        press(session, "-k", "Return")
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-startup-apps-add.png")
+        press(session, "marker")
+        time.sleep(0.5)
+        press(session, "-k", "Return")
+        assert wait_for(file.exists, 5), text()[-4000:]
+        said = file.read_text()
+        assert "X-mFruit-Added=true" in said and "Name=Marker Pen" in said
+        assert file.stat().st_uid == entry.pw_uid
+        write_as(entry, ".config/autostart/chat.desktop",
+                 "[Desktop Entry]\nType=Application\nName=Chat\nExec=/bin/true\n")
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-startup-apps.png")
+        # Its row kept the keyboard, and its switch is the next.
+        press(session, "-k", "Tab", "-k", "space")
+        assert wait_for(lambda: "Hidden=true" in file.read_text(), 5), file.read_text()
+        time.sleep(0.8)
+        grim(runtime, display, OUT / "settings-startup-apps-off.png")
+        press(session, "-M", "shift", "-k", "Tab", "-m", "shift")
+        press(session, "-k", "Return")
+        time.sleep(0.8)
+        grim(runtime, display, OUT / "settings-startup-apps-remove.png")
+        press(session, "-k", "Tab", "-k", "Tab", "-k", "Return")
+        assert wait_for(lambda: not file.exists(), 5), text()[-4000:]
+        assert (folder / "chat.desktop").exists()
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+    finally:
+        stop(process)
+        log.close()
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def test_rest(session, shell):
     """The screen turns off once nobody has touched anything for the time that
     Settings' Lock Screen page says, and at once with Rest in Control Centre;
@@ -5403,6 +5457,57 @@ def test_shell_comes_back_and_apps_survive(session, status, shell, app):
     finally:
         stop(process)
         log.close()
+
+
+def test_startup_apps_open_once_a_login(session, status):
+    """What ~/.config/autostart has, once the desktop is there, and not again
+    when the shell comes back. systemd would give the shell its folder."""
+    entry, runtime, display = session
+    folder = runtime / "mfruit-shell"
+    folder.mkdir(mode=0o700)
+    os.chown(folder, entry.pw_uid, entry.pw_gid)
+    # As Settings adds one, with a program that the app has no more; and one
+    # that added itself, which is turned off.
+    added = MARKER_DESKTOP.replace("/usr/bin/touch", "/nonexistent/touch")
+    files = [write_as(entry, ".config/autostart/mfruit-marker.desktop",
+                      added + "X-mFruit-Added=true\nX-mFruit-Choice=on\n"),
+             write_as(entry, ".config/autostart/off.desktop",
+                      "[Desktop Entry]\nType=Application\nName=Off\nExec=/bin/true\nHidden=true\n")]
+    marker = Path(MARKER)
+    marker.unlink(missing_ok=True)
+    extra = {"RUNTIME_DIRECTORY": str(folder)}
+    try:
+        for name, line in (("startup", "startup: 1 apps to open"),
+                           ("startup-again", "startup: the apps were opened before in this session")):
+            log_path = OUT / f"shell-{name}.log"
+            process, log = start_shell(entry, runtime, display, status, log_path, extra)
+            try:
+                text = lambda: log_path.read_text(errors="replace")  # noqa: E731
+                assert wait_for(lambda: line in text(), 10), text()[-4000:]
+                if name == "startup":
+                    assert wait_for(marker.exists, 10), text()[-4000:]
+                    # The desktop was there first.
+                    assert text().index("in place") < text().index('started "mfruit-marker.desktop"')
+                    marker.unlink()
+                    # An app that adds itself is told of.
+                    files.append(write_as(entry, ".config/autostart/chat.desktop",
+                                          "[Desktop Entry]\nType=Application\nName=Chat\nExec=/bin/true\n"))
+                    assert wait_for(lambda: '"Chat Opens at Login"' in text(), 10), text()[-4000:]
+                    time.sleep(1)
+                    grim(runtime, display, OUT / "startup-apps-news.png")
+                else:
+                    time.sleep(3)
+                    assert not marker.exists()
+                    assert "Opens at Login" not in text()
+                assert "off.desktop" not in text()
+                assert not QML_ERROR.search(text()), QML_ERROR.search(text())
+            finally:
+                stop(process)
+                log.close()
+    finally:
+        for path in files:
+            path.unlink(missing_ok=True)
+        shutil.rmtree(folder)
 
 
 def test_gtk_apps_get_the_mfruit_theme_by_default(session):

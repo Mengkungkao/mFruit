@@ -16,3 +16,8 @@ Restart=on-failure
 RestartForceExitStatus=SIGTERM
 RestartSec=500ms
 Slice=session.slice
+# What holds for one login, kept while the shell restarts: that the startup
+# apps have been opened.
+RuntimeDirectory=mfruit-shell
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=restart

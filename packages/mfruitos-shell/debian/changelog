@@ -1,3 +1,11 @@
+mfruitos-shell (0.60) trixie; urgency=medium
+
+  * The apps in ~/.config/autostart open at login, one after another, once
+    the desktop is there, and not again when the shell restarts.
+  * A notification tells of an app that added itself there.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 21:50:00 +1100
+
 mfruitos-shell (0.59) trixie; urgency=medium
 
   * 0.56 and 0.58 in one: what was chosen on Settings' Desktop & Dock page,

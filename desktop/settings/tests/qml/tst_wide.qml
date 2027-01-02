@@ -120,7 +120,7 @@ Item {
             settle();
             compare(view.title, "General");
             verify(!findChild(view.topPage, "backButton").visible);
-            const ids = ["about", "software-update", "storage", "datetime"];
+            const ids = ["about", "software-update", "storage", "startup-apps", "datetime"];
             for (let i = 0; i < ids.length; ++i) {
                 verify(place(find("page-" + ids[i])).x > 281, ids[i]);
                 if (i > 0)

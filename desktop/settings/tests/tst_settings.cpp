@@ -30,7 +30,7 @@ private Q_SLOTS:
         QVERIFY2(catalog.error().isEmpty(), qPrintable(catalog.error()));
         // Those inside a page come after it.
         QCOMPARE(catalog.pageIds(), (QStringList{u"wifi"_s, u"bluetooth"_s, u"general"_s, u"about"_s,
-                                                 u"software-update"_s, u"storage"_s, u"datetime"_s, u"accessibility"_s, u"appearance"_s,
+                                                 u"software-update"_s, u"storage"_s, u"startup-apps"_s, u"datetime"_s, u"accessibility"_s, u"appearance"_s,
                                                  u"desktop-dock"_s, u"display"_s, u"keyboard"_s, u"lock-screen"_s, u"notifications"_s, u"sound"_s, u"users"_s, u"raspberry-pi"_s}));
         // The list has only the others, in three groups, and not the one that
         // the account at the top opens.
@@ -47,7 +47,7 @@ private Q_SLOTS:
         QStringList inside;
         for (const QVariant &page : catalog.pagesIn(u"general"_s))
             inside.append(page.toMap().value(u"id"_s).toString());
-        QCOMPARE(inside, (QStringList{u"about"_s, u"software-update"_s, u"storage"_s, u"datetime"_s}));
+        QCOMPARE(inside, (QStringList{u"about"_s, u"software-update"_s, u"storage"_s, u"startup-apps"_s, u"datetime"_s}));
         QVERIFY(catalog.pagesIn(u"wifi"_s).isEmpty());
         const QVariantMap pi = catalog.page(u"raspberry-pi"_s);
         QCOMPARE(pi.value(u"title"_s).toString(), u"Raspberry Pi"_s);

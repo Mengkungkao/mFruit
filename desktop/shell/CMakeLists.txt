@@ -5,7 +5,7 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.59 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.60 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -92,6 +92,7 @@ set(shell_sources
     src/locker.h src/locker.cpp
     src/hatbutton.h src/hatbutton.cpp
     src/securitywarnings.h src/securitywarnings.cpp
+    src/startupapps.h src/startupapps.cpp
 )
 
 # The sound, for the status bar and Control Centre.
@@ -199,7 +200,7 @@ if(BUILD_TESTING)
                 "${common_dir}/schemas/org.mfruitos.desktop.dock.gschema.xml"
         VERBATIM)
     add_custom_target(test-schemas DEPENDS "${test_schemas}/gschemas.compiled")
-    foreach(name apps home notifications quiethours controls inputsettings windowsettings icons password screensound speakersound rest locker windows)
+    foreach(name apps home notifications quiethours controls inputsettings windowsettings icons password screensound speakersound rest locker windows startupapps)
         qt_add_executable(tst_${name} tests/tst_${name}.cpp ${shell_sources})
         target_include_directories(tst_${name} PRIVATE src "${common_dir}")
         target_compile_definitions(tst_${name} PRIVATE MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}"

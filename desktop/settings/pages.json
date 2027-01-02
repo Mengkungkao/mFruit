@@ -39,7 +39,7 @@
                     "title": "General",
                     "glyph": "gear",
                     "tint": "gray",
-                    "summary": "About this computer, its updates and storage, and the date and time.",
+                    "summary": "About this computer, its updates and storage, the apps that open at login, and the date and time.",
                     "keywords": ["system"],
                     "pages": [
                         {
@@ -84,6 +84,18 @@
                                 { "id": "packages", "title": "Downloaded Packages", "keywords": ["apt", "cache", "clear", "clean"] },
                                 { "id": "bin", "title": "Bin", "keywords": ["trash", "empty", "deleted files", "recycle"] },
                                 { "id": "drives", "title": "USB Drives", "keywords": ["eject", "unmount", "safely remove", "stick", "usb disk"] }
+                            ]
+                        },
+                        {
+                            "id": "startup-apps",
+                            "title": "Startup Apps",
+                            "glyph": "bolt",
+                            "tint": "green",
+                            "summary": "The apps that open by themselves when you log in.",
+                            "keywords": ["login items", "open at login", "autostart", "boot", "launch"],
+                            "items": [
+                                { "id": "apps", "title": "Open at Login", "keywords": ["turn off", "remove"] },
+                                { "id": "add-app", "title": "Add App", "keywords": ["new"] }
                             ]
                         },
                         {

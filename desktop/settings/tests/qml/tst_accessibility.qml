@@ -171,7 +171,7 @@ Item {
         }
 
         function test_largest_text_data() {
-            const pages = ["wifi", "bluetooth", "general", "about", "software-update", "storage", "datetime",
+            const pages = ["wifi", "bluetooth", "general", "about", "software-update", "storage", "startup-apps", "datetime",
                            "accessibility", "appearance", "desktop-dock", "display", "keyboard", "lock-screen", "notifications", "sound", "raspberry-pi"];
             const rows = [];
             for (const page of pages) {

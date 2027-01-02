@@ -48,6 +48,9 @@ public:
     Q_INVOKABLE QStringList copies() const;
     // A desktop file with this name, and an app that has sent a notification.
     Q_INVOKABLE void installApp(const QString &id, const QString &name);
+    // An app that opens at login by its own doing, and what its file says.
+    Q_INVOKABLE void addStartupApp(const QString &id, const QString &name);
+    Q_INVOKABLE QString startupFile(const QString &id) const;
     Q_INVOKABLE void addNotifyingApp(const QString &id) { m_notifications.add(id); }
 
 private:

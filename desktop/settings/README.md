@@ -52,8 +52,8 @@ mfruit-settings --list             # what can be opened (no screen needed)
   through `mfruitos-system` (0.18), which asks for an administrator's password
   each time; the picture and the person's own password need none but their own
   ([design](../../docs/superpowers/specs/2027-01-02-users-page-design.md)).
-- **General** is a short list of its own: About, Software Update, Storage and
-  Date & Time. They open over it, with "General" to go back, beside the list
+- **General** is a short list of its own: About, Software Update, Storage,
+  Startup Apps and Date & Time. They open over it, with "General" to go back, beside the list
   too. From search or the command line a page in it opens at once, and back is
   to where the person was.
 - **Pages** slide in from the right over the list, which moves a third of
@@ -402,6 +402,8 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `src/notificationapps.*` | The apps that have sent a notification, with their names and icons, and one to try |
 | `qml/StepRow.qml` | A row with a slider that goes through a few values, with words at its ends |
 | `qml/LockScreenPage.qml` | Lock Screen |
+| `qml/StartupAppsPage.qml` | Startup Apps, with the sheet to add one |
+| `src/startupapps.*` | `StartupApps`: the files of `~/.config/autostart`, and the apps that can be added |
 | `qml/AccountHeader.qml` | Who is logged in, at the top of the list |
 | `qml/UsersPage.qml`, `qml/AddUserSheet.qml` | Users, with its sheets |
 | `qml/PasscodeSheet.qml` | Choosing a passcode, typed twice |
@@ -442,6 +444,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `tests/tst_deskchoices.cpp` | `DeskChoices` against the settings in memory |
 | `tests/tst_deskshell.cpp` | `DeskShell` with a stand-in for the shell on a private session bus |
 | `tests/tst_users.cpp` | `Users` against `tests/mockpeople.*`, a stand-in for `mfruitos-system` and AccountsService, and `PasswordChange` with a stand-in for `passwd` |
+| `tests/tst_startupapps.cpp` | `StartupApps` with desktop files of the test's own |
 | `tests/tst_notificationapps.cpp` | `NotificationApps` with desktop files of the test's own, and a stand-in for the shell on a private session bus |
 | `tests/tst_appearance.cpp` | `AppearanceSettings` and the copy of a picture against `tests/mocklook.*`: GNOME's settings in memory, and folders of the tests' own |
 | `tests/tst_clock.cpp` | `WallClock`: 12 and 24 hours in many regions, waking when the clock is set, and a time zone that is replaced |

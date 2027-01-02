@@ -163,11 +163,13 @@ private Q_SLOTS:
         shell.insert(u"MFRUIT_SESSION_QT_QPA_PLATFORM"_s, QString());
         shell.insert(u"MFRUIT_SESSION_QT_QPA_PLATFORMTHEME"_s, u"gtk3"_s);
         shell.insert(u"HOME"_s, u"/home/a"_s);
+        shell.insert(u"RUNTIME_DIRECTORY"_s, u"/run/user/1000/mfruit-shell"_s);
         const QProcessEnvironment app = Apps::appEnvironment(shell);
         QVERIFY(!app.contains(u"QT_QPA_PLATFORM"_s)); // was not set for the session
         QCOMPARE(app.value(u"QT_QPA_PLATFORMTHEME"_s), u"gtk3"_s);
         QCOMPARE(app.value(u"HOME"_s), u"/home/a"_s);
         QVERIFY(!app.contains(u"MFRUIT_SESSION_QT_QPA_PLATFORMTHEME"_s));
+        QVERIFY(!app.contains(u"RUNTIME_DIRECTORY"_s)); // the shell's service's own
     }
 
     void terminalApps()
@@ -310,6 +312,36 @@ private Q_SLOTS:
         QCOMPARE(apps->appIdInTerminal(u"lxterminal"_s, u"Thonny"_s), QString());
         QCOMPARE(apps->appIdInTerminal(u"Thonny"_s, u"Htop"_s), QString());
         QCOMPARE(apps->appIdInTerminal(u"unknown"_s, u"Htop"_s), QString());
+    }
+
+    // What a file in ~/.config/autostart may say besides.
+    void autostartKeys()
+    {
+        const DesktopEntry plain = Apps::parse(u"/x/a.desktop"_s, u"a.desktop"_s,
+                                               "[Desktop Entry]\nType=Application\nName=A\nExec=a\n", {});
+        QVERIFY(plain.opensAtLogin && !plain.added && plain.choice.isEmpty());
+        const DesktopEntry off = Apps::parse(u"/x/a.desktop"_s, u"a.desktop"_s,
+                                             "[Desktop Entry]\nType=Application\nName=A\nExec=a\n"
+                                             "X-GNOME-Autostart-enabled=false\nX-mFruit-Added=true\n"
+                                             "X-mFruit-Choice=off\n", {});
+        QVERIFY(!off.opensAtLogin && off.added);
+        QCOMPARE(off.choice, u"off"_s);
+    }
+
+    void canStart()
+    {
+        const Apps *apps = Apps::instance();
+        const auto entry = [](const QByteArray &rest) {
+            return Apps::parse(u"/x/a.desktop"_s, u"a.desktop"_s, "[Desktop Entry]\nType=Application\nName=A\n" + rest, {});
+        };
+        QVERIFY(apps->canStart(entry("Exec=sh -c true\n")));
+        QVERIFY(apps->canStart(entry("Exec=/bin/sh\n")));
+        QVERIFY(!apps->canStart(entry("Exec=/nonexistent/app --hidden\n")));
+        QVERIFY(!apps->canStart(entry("Exec=no-such-program-at-all\n")));
+        QVERIFY(!apps->canStart(entry("Exec=sh\nTryExec=/nonexistent/app\n")));
+        QVERIFY(!apps->canStart(entry("Exec=sh\nOnlyShowIn=KDE;\n")));
+        QVERIFY(!apps->canStart(entry("Exec=sh\nHidden=true\n")));
+        QVERIFY(!apps->canStart(entry("Name=No Exec\n")));
     }
 
     void readsNewFiles()

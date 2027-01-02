@@ -34,6 +34,12 @@ QString pictures()
     return dataFolders().path() + u"/Pictures"_s;
 }
 
+// In the tests' XDG_CONFIG_HOME (isolate).
+QString startup()
+{
+    return qEnvironmentVariable("XDG_CONFIG_HOME") + u"/autostart/"_s;
+}
+
 void write(const QString &file, const QByteArray &text)
 {
     QFile out(file);
@@ -116,6 +122,7 @@ void MockLook::reset()
     m_look.setAccent(u"orange"_s);
     m_look.setWallpaper({}, {});
     QDir(own()).removeRecursively();
+    QDir(startup()).removeRecursively();
 }
 
 void MockLook::installApp(const QString &id, const QString &name)
@@ -123,6 +130,18 @@ void MockLook::installApp(const QString &id, const QString &name)
     const QString folder = dataFolders().path() + u"/home/applications/"_s;
     QDir().mkpath(folder);
     write(folder + id, "[Desktop Entry]\nType=Application\nName=" + name.toUtf8() + "\nExec=true\n");
+}
+
+void MockLook::addStartupApp(const QString &id, const QString &name)
+{
+    QDir().mkpath(startup());
+    write(startup() + id, "[Desktop Entry]\nType=Application\nName=" + name.toUtf8() + "\nExec=true --hidden\n");
+}
+
+QString MockLook::startupFile(const QString &id) const
+{
+    QFile file(startup() + id);
+    return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
 }
 
 QUrl MockLook::drawing(const QString &file) const

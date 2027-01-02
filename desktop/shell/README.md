@@ -89,6 +89,7 @@ and the main screen gets, over everything:
 | `tests/tst_screensound.cpp` | The C++ test of when a screen's sound on HDMI is brought back, and when it is left alone, with stand-ins for the ports and for systemd |
 | `tests/tst_volume.cpp` | The C++ test of choosing the output and the microphone, against a PulseAudio of its own; what `Volume` shares with Settings has its tests there |
 | `tests/tst_hatbutton.cpp` | The C++ test of what is a click and what is holding the HAT's button, with a pipe in its place |
+| `tests/tst_startupapps.cpp` | The C++ test of the apps that open at login, with files and scripts of its own |
 | `tests/tst_securitywarnings.cpp` | The C++ test of the security warnings as notifications, with a stand-in for `mfruitos-light` |
 | `tests/tst_speakersound.cpp` | The C++ test of when a Bluetooth speaker's sound is connected, and when it is left alone, with a stand-in for BlueZ |
 | `tests/tst_password.cpp` | The C++ test of the password prompt: whose password, wrong and right ones, several requests at once, and polkit's agent called as polkit's library calls it, with a stand-in for its helper |
@@ -711,6 +712,7 @@ shell's log says `a Bluetooth speaker is linked without its sound`.
 | `Displays` | `arrangements` (each with its name, and whether it is in use and possible), `arrangement`, `mainScreen`, and the question: `asking`, `secondsLeft`; `arrange(value)`, `keep`, `goBack`; `settled()` when the screens have changed | The compositor, through `wlr-output-management` on a connection of its own; `~/.config/mfruitos/main-screen`, watched; `DisplayServer` in `desktop/common`, shared with Settings |
 | `HatButton` | `pressed()`, then `clicked()` or `held()`; `swallow` | The kernel's input device that udev has marked with `MFRUITOS_BUTTON` (or the file `MFRUIT_SHELL_BUTTON`) |
 | `SecurityWarnings` | Nothing: it shows the warnings as notifications | `org.mfruitos.Light1` on the system bus |
+| `StartupApps` | `begin()`, once the desktop is there: opens the apps of `~/.config/autostart` one after another, once a login, and tells of one that added itself | The files there, and a mark in the service's runtime folder ([design](../../docs/superpowers/specs/2027-01-02-startup-apps-page-design.md)) |
 | `Locker` | `available`, `screenOff`; `now`; `look`, which `looked(locked)` answers | The person's systemd, which starts `mfruitos-lock.service`; GSettings, for how long the screen has to be off |
 | `Rest` | `available`, `dark`, `resting`, `fadeTime`; `now`, `end` | The compositor, through `ext-idle-notify` and `wlr-output-power-management`; GSettings |
 | `Brightness` | `available`, `brightness` (0 to 1); `setBrightness`, `rescan` | The backlight in `/sys/class/backlight` (or `MFRUIT_SHELL_BACKLIGHT`), its `actual_brightness` watched for changes; set through systemd-logind's `Session.SetBrightness` on the system bus |

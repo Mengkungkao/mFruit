@@ -64,18 +64,23 @@ void NotificationApps::setChoices(NotificationChoices *choices)
     read();
 }
 
-QString NotificationApps::desktopFile(const QString &id)
+QStringList NotificationApps::folders()
 {
-    // Any program may have named it: not a path.
-    if (id.contains(u'/') || !id.endsWith(u".desktop"_s))
-        return {};
     QStringList folders;
     for (const QString &data : QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation))
         folders << data + u"/applications"_s;
     // As the shell reads them (Apps): after the person's own.
     const QString os = qEnvironmentVariable("MFRUIT_OS_APPLICATIONS");
     folders.insert(qMin(1, folders.size()), os.isEmpty() ? u"/usr/share/mfruitos/applications"_s : os);
-    for (const QString &folder : std::as_const(folders)) {
+    return folders;
+}
+
+QString NotificationApps::desktopFile(const QString &id)
+{
+    // Any program may have named it: not a path.
+    if (id.contains(u'/') || !id.endsWith(u".desktop"_s))
+        return {};
+    for (const QString &folder : folders()) {
         // kde-mail.desktop may be kde/mail.desktop.
         QString name = id;
         for (qsizetype dash = 0; dash >= 0; dash = name.indexOf(u'-')) {

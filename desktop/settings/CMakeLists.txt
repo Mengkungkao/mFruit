@@ -3,14 +3,14 @@
 # links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
 # Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-settings VERSION 0.40 LANGUAGES C CXX)
+project(mfruitos-settings VERSION 0.41 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick WaylandClient)
 # The sound server's client library, for the Sound page.
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse)
 # GSettings, for the Appearance page.
-pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
+pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0 gio-unix-2.0)
 # The keyboards and touch screens connected, for choosing a passcode.
 pkg_check_modules(UDEV REQUIRED IMPORTED_TARGET libudev)
 # Which keyboard layouts can type Latin letters.
@@ -79,6 +79,7 @@ set(settings_sources
     src/person.h
     "${common_dir}/keyboardlayouts.h" "${common_dir}/keyboardlayouts.cpp"
     src/notificationapps.h src/notificationapps.cpp
+    src/startupapps.h src/startupapps.cpp
     "${common_dir}/iconprovider.h" "${common_dir}/iconprovider.cpp"
     "${common_dir}/icontile.h" "${common_dir}/icontile.cpp"
     "${common_dir}/restchoices.h" "${common_dir}/restchoices.cpp"
@@ -133,6 +134,7 @@ set(settings_qml
     qml/LockScreenPage.qml
     qml/PasscodeSheet.qml
     qml/UsersPage.qml
+    qml/StartupAppsPage.qml
     qml/AddUserSheet.qml
     "${common_dir}/qml/login/Avatar.qml"
     "${common_dir}/qml/login/PasscodePane.qml"
@@ -326,6 +328,10 @@ if(BUILD_TESTING)
     target_link_libraries(tst_notificationapps PRIVATE mfruitsettings PkgConfig::GIO Qt6::DBus Qt6::Test)
     add_dependencies(tst_notificationapps test-schemas)
     add_test(NAME notificationapps COMMAND tst_notificationapps)
+    # The apps that open at login, with files of the test's own.
+    qt_add_executable(tst_startupapps tests/tst_startupapps.cpp)
+    target_link_libraries(tst_startupapps PRIVATE mfruitsettings Qt6::Test)
+    add_test(NAME startupapps COMMAND tst_startupapps)
     # What the person chose for the dock, the home screen and the windows.
     qt_add_executable(tst_deskchoices tests/tst_deskchoices.cpp)
     target_compile_definitions(tst_deskchoices PRIVATE TEST_SCHEMAS="${test_schemas}")

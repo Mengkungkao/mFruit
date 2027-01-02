@@ -1,3 +1,10 @@
+mfruitos-settings (0.41) trixie; urgency=medium
+
+  * Startup Apps, in General: the apps that open when a person logs in. One
+    can be added, turned off and taken out.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 21:50:00 +1100
+
 mfruitos-settings (0.40) trixie; urgency=medium
 
   * Users, which the account at the top of the list opens: a person's own

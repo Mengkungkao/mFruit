@@ -42,6 +42,12 @@ struct DesktopEntry
     bool noDisplay = false;
     bool hidden = false;
     bool application = false;
+    // In ~/.config/autostart (StartupApps). Off in the way GNOME writes it:
+    bool opensAtLogin = true;
+    // Settings put it there, for an installed app with the same ID.
+    bool added = false;
+    // What the person last chose for it in Settings: "on", "off" or nothing.
+    QString choice;
 };
 
 class Apps : public QObject
@@ -78,6 +84,11 @@ public:
     Q_INVOKABLE QVariantMap entry(const QString &id) const;
     // Starts the app. Returns false if it is not installed or cannot start.
     Q_INVOKABLE bool launch(const QString &id);
+    // Starts what this entry says, which need not be an installed app's own:
+    // one of ~/.config/autostart may have other arguments.
+    bool start(const DesktopEntry &entry);
+    // Whether it is an app for this desktop whose program is there.
+    bool canStart(const DesktopEntry &entry) const;
     // The apps a person sees: installed, meant for this desktop and not
     // NoDisplay, by name.
     QList<const DesktopEntry *> shown() const;

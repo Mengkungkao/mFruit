@@ -212,6 +212,8 @@ QtObject {
         othersComeAnyway.stop();
         // Not in the middle of what said so.
         Qt.callLater(syncScreens);
+        // The desktop is there: now the apps that open at login.
+        StartupApps.begin();
     }
 
     // The main screen, for what shows over everything (Qt's stand-in while

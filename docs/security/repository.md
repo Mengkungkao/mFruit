@@ -103,6 +103,9 @@ What changes for you:
   until CI passes.
 - Release tags (`mfruitos-*/*` and `v*`) are not affected: tag a commit that is
   already on `main`, as before.
+- That check is CI's last job, which passes only when every job before it has.
+  A new job goes into its `needs:` and its comparison; `tests/test_packages_part.py`
+  checks both.
 - If the CI job is renamed (its `name:` in `.github/workflows/ci.yml`), change
   the required check in the live ruleset in the same pull request. Otherwise no
   pull request can be merged. `tests/test_github.py` checks the file in the

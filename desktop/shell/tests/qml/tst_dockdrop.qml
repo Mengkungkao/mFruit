@@ -103,6 +103,48 @@ Item {
             tryVerify(() => Math.abs(shelf.shelfRect.width - (shelf.restWidth + 2 * shelf.padding)) < 0.01);
         }
 
+        // Slowly along the dock and over each of its edges, from one app in
+        // it to three: whether the app is over the dock changes only as the
+        // pointer crosses the area, never by the room made for it.
+        function test_alongTheEdges_data() {
+            const rows = [];
+            for (const reduced of [false, true])
+                for (const pinned of [1, 2, 3])
+                    rows.push({ tag: pinned + " in the dock" + (reduced ? ", Reduce Motion" : ""), pinned: pinned, reduced: reduced });
+            return rows;
+        }
+        function test_alongTheEdges(data) {
+            Theme.reduceMotion = data.reduced;
+            pinOnly(["alder.desktop", "birch.desktop", "cedar.desktop"].slice(0, data.pinned));
+            tryVerify(() => !shelf.settling);
+            wait(300);
+            const cell = findChild(home, "cell app:elm.desktop");
+            const from = cell.mapToItem(home, cell.width / 2, Theme.space.xxs + home.iconSize / 2);
+            const area = home.dockArea;
+            const middle = area.y + area.height / 2;
+            mousePress(home, from.x, from.y);
+            wait(600); // press and hold
+            mouseMove(home, from.x + 20, from.y + 20, -1, Qt.LeftButton);
+            // Whole pixels: that is what a test's mouse has.
+            const to = (fx, fy) => {
+                const x = Math.round(fx), y = Math.round(fy);
+                mouseMove(home, x, y, -1, Qt.LeftButton);
+                compare(home.overDock, x >= area.x && x < area.x + area.width && y >= area.y && y < area.y + area.height, x + "," + y + " in " + area);
+                compare(home.dockArea, area);
+            };
+            // Across, over both ends, then down through the top edge near each.
+            for (let x = Math.round(area.x) - 24; x < area.x + area.width + 24; x++)
+                to(x, middle);
+            for (const x of [area.x + 4, area.x + area.width / 2, area.x + area.width - 4]) {
+                for (let y = Math.round(area.y) - 12; y < area.y + 12; y++)
+                    to(x, y);
+            }
+            mouseMove(home, from.x, from.y, -1, Qt.LeftButton);
+            mouseRelease(home, from.x, from.y);
+            mouseMove(home, 5, 5);
+            tryVerify(() => !home.overDock);
+        }
+
         function cleanupTestCase() {
             Theme.reduceMotion = false;
             pinOnly(pinnedBefore);

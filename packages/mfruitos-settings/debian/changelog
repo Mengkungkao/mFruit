@@ -1,3 +1,15 @@
+mfruitos-settings (0.47) trixie; urgency=medium
+
+  * Choosing a picture, for the wallpaper or for oneself, shows the pictures
+    themselves, in Pictures, Downloads, Desktop, the home folder and on USB
+    sticks. A tap shows one large, and Choose takes it: nothing moves or grows
+    for it. The window for it that Settings had from GTK did not fit the
+    Whisplay HAT Plus and grew with the picture, and its Choose button was off
+    the edge.
+  * Does not need qml6-module-qtquick-dialogs any more.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 04:24:34 +1100
+
 mfruitos-settings (0.46) trixie; urgency=medium
 
   * Turning the passcode on, changing it and turning it off take the password

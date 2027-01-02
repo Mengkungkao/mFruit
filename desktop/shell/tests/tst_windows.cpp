@@ -1,5 +1,7 @@
 // The windows as far as they need no compositor: which is in front on a
-// screen (frontOf), what shows there (showingOn), and the apps left in full screen (LeftFull).
+// screen (frontOf), what shows there (showingOn), the apps left in full screen
+// (LeftFull), and the windows that come to a built-in screen (FillScreen).
+#include "fillscreen.h"
 #include "frontwindow.h"
 #include "leftfull.h"
 
@@ -40,6 +42,36 @@ private Q_SLOTS:
         QCOMPARE(frontOf({{{1, 4}, false, {one}}, {{5, 6}, false, {one, two}}}, one), 5);
         // None seen active since the shell started: the newest.
         QCOMPARE(frontOf({{{1, 0}, false, {one}}, {{2, 0}, false, {one}}}, one), 2);
+    }
+
+    void comingToABuiltInScreen()
+    {
+        const QString monitor = u"HDMI-A-1"_s, small = u"DSI-1"_s;
+        const auto builtIn = [&](const QString &screen) { return screen == small; };
+        // Opened there: the compositor has seen to it, and a person who made
+        // it smaller keeps it so.
+        FillScreen here;
+        QVERIFY(!here.cameTo({}, false, builtIn));
+        QVERIFY(!here.cameTo({small}, false, builtIn));
+        QVERIFY(!here.cameTo({small}, false, builtIn));
+
+        // From the monitor, by way of nowhere, or over the edge.
+        FillScreen moves;
+        QVERIFY(!moves.cameTo({monitor}, false, builtIn));
+        QVERIFY(!moves.cameTo({monitor, small}, false, builtIn));
+        QVERIFY(!moves.cameTo({}, false, builtIn));
+        QVERIFY(moves.cameTo({small}, false, builtIn));
+        QVERIFY(!moves.cameTo({small}, false, builtIn));
+        // And the next time again.
+        QVERIFY(!moves.cameTo({monitor}, false, builtIn));
+        QVERIFY(moves.cameTo({small}, false, builtIn));
+
+        // Put away: once it is back.
+        FillScreen away;
+        QVERIFY(!away.cameTo({monitor}, true, builtIn));
+        QVERIFY(!away.cameTo({small}, true, builtIn));
+        QVERIFY(away.elsewhere);
+        QVERIFY(away.cameTo({small}, false, builtIn));
     }
 
     // The dock on one screen does not go by what is on the other.

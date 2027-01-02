@@ -17,7 +17,8 @@ Window {
     width: 1100
     height: 760
     minimumWidth: 360
-    minimumHeight: 420
+    // What is left over the on-screen keyboard on a small screen.
+    minimumHeight: 200
     title: view.title
     color: Theme.color.groupedBackground
 

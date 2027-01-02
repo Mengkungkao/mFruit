@@ -34,6 +34,7 @@ from test_session_dpkg import (  # noqa: F401
     WINDOW_PROBE,
     WINDOW_PROBE_COLOUR,
     add_probe_apps,
+    as_person,
     as_user,
     built_in_screens,
     call_shell,
@@ -53,7 +54,6 @@ from test_session_dpkg import (  # noqa: F401
     wait_in_log,
     wlr_randr,
     write_as,
-    zones,
 )
 from onescreen import one_screen, write_png
 from qmltools import close_to
@@ -66,6 +66,16 @@ pytestmark = [
 ]
 
 ONE, TWO = "HEADLESS-1", "HEADLESS-2"
+# Super+F10: the window in front, as one that is larger than the first screen,
+# on the second.
+LARGE = (1600, 900)
+TO_THE_SECOND = f"""    <keybind key="W-F10">
+      <action name="UnMaximize"/>
+      <action name="MoveToOutput" output="{TWO}"/>
+      <action name="ResizeTo" width="{LARGE[0]}" height="{LARGE[1]}"/>
+      <action name="AutoPlace"/>
+    </keybind>
+"""
 
 
 @pytest.fixture(scope="module")
@@ -73,7 +83,8 @@ def desk(person, session_bus):  # noqa: F811
     """mfruitos-session with two screens of 1280 by 720, side by side."""
     entry, runtime = person
     OUT.mkdir(parents=True, exist_ok=True)
-    write_as(entry, ".config/labwc/rc.xml", CABLE.format(screen=TWO))
+    write_as(entry, ".config/labwc/rc.xml",
+             CABLE.format(screen=TWO).replace("  </keyboard>", TO_THE_SECOND + "  </keyboard>"))
     log_path = OUT / "two-labwc.log"
     # To labwc's rules both are built-in ones: apps open in full screen.
     with built_in_screens(), open(log_path, "w") as log:
@@ -200,7 +211,7 @@ def test_from_two_side_by_side_to_one(desk):
 @pytest.fixture(scope="module")
 def two_shell(desk, status):  # noqa: F811
     """mfruit-shell on both screens, side by side, where labwc puts them by
-    itself, as after a login."""
+    itself, as after a login. To the shell the first is a built-in one."""
     entry, runtime, display = desk
     add_probe_apps(entry)
     kept = [Path(entry.pw_dir) / ".config" / "mfruitos" / name for name in ("displays.conf", "main-screen")]
@@ -210,7 +221,7 @@ def two_shell(desk, status):  # noqa: F811
     wlr_randr(desk, "--output", ONE, "--on", "--pos", "0,0")
     wlr_randr(desk, "--output", TWO, "--on", "--pos", "1280,0")
     log_path = OUT / "two-shell.log"
-    process, log = start_shell(entry, runtime, display, status, log_path)
+    process, log = start_shell(entry, runtime, display, status, log_path, {"MFRUIT_SHELL_BUILT_IN": ONE})
     try:
         for screen in (ONE, TWO):
             wait_in_log(log_path, 0, f"mfruit-shell: in place on {screen}")
@@ -233,11 +244,23 @@ def screens_on(desk):
     return sorted(part.split()[0] for part in said if "Enabled: yes" in part)
 
 
+def bar_height(log_path, screen):
+    """What the status bar on this screen keeps free: more on a built-in
+    screen, for fingers, than on a monitor. The shell names the screen once
+    the bar's surface is made."""
+    text = log_path.read_text(errors="replace")
+    until = text.rindex(f"mfruit-shell: status bar on {screen}\n")
+    made = list(re.finditer(r'get_layer_surface\(new id zwlr_layer_surface_v1[@#](\d+), [^"]*"mfruit-shell-status-bar"\)',
+                            text[:until]))[-1]
+    heights = re.findall(rf"zwlr_layer_surface_v1[@#]{made.group(1)}\.set_exclusive_zone\((-?\d+)\)", text[made.end():])
+    return int(heights[-1])
+
+
 def icons(desk, log_path, screen, name):
     """How much of Marker Pen's icon a screen shows: it is on the home
     screen."""
     width, height, rows = picture(desk, screen, name)
-    return count(rows, MARKER_ICON, 24, 0, width, zones(log_path)["mfruit-shell-status-bar"], height)
+    return count(rows, MARKER_ICON, 24, 0, width, bar_height(log_path, screen), height)
 
 
 def both(desk, name):
@@ -302,7 +325,7 @@ def test_each_screens_dock_goes_by_its_own_windows(desk, two_shell):
     On the other, which shows the home screen, the dock stays as it is, and
     none waits at the edge there to come up over it."""
     _, log_path = two_shell
-    bar = zones(log_path)["mfruit-shell-status-bar"]
+    bar = max(bar_height(log_path, screen) for screen in (ONE, TWO))
     before = {screen: picture(desk, screen, "docks-before") for screen in (ONE, TWO)}
     start = end(log_path)
     with probe(desk, "docks-app"):
@@ -325,6 +348,8 @@ def test_super_p_shows_the_same_on_both(desk, two_shell):
     the question are the same on both, and drawn once. The other screen has
     the status bar's room, so that an app stays under the bar."""
     _, log_path = two_shell
+    bar = bar_height(log_path, ONE)
+    assert bar > bar_height(log_path, TWO)
     start = end(log_path)
     press(desk, "-M", "logo", "-k", "p", "-m", "logo")
     wait_in_log(log_path, start, "control centre: shown in")
@@ -348,7 +373,8 @@ def test_super_p_shows_the_same_on_both(desk, two_shell):
 
     log = since(log_path, start)
     assert ("1", "mfruit-shell-mirror") in LAYER_SURFACE.findall(log)
-    bar = zones(log_path)["mfruit-shell-status-bar"]
+    # And the bar is still the built-in screen's, though it is on both.
+    assert bar_height(log_path, ONE) == bar
     assert layer_requests(log, "set_exclusive_zone")["mfruit-shell-mirror"] == bar
     width, height, rows = both(desk, "same")
     assert count(rows, MARKER_ICON, 24, 0, width, bar, height) > 400
@@ -370,7 +396,7 @@ def test_with_no_answer_they_go_back(desk, two_shell):
     wait_in_log(log_path, start, "displays: question closed")
     time.sleep(1.5)
     width, height, rows = both(desk, "back")
-    assert count(rows, MARKER_ICON, 24, 0, width, zones(log_path)["mfruit-shell-status-bar"], height) > 400
+    assert count(rows, MARKER_ICON, 24, 0, width, bar_height(log_path, ONE), height) > 400
     assert saved(desk) == before
 
 
@@ -412,11 +438,90 @@ def test_the_other_turns_on_when_the_only_one_is_pulled_out(desk, two_shell):
     assert QML_ERROR.findall(log_path.read_text(errors="replace")) == []
 
 
+def pull_out(desk, log_path):
+    """The second screen's cable."""
+    start = end(log_path)
+    press(desk, "-M", "logo", "-k", "F11", "-m", "logo")
+    assert wait_for(lambda: screens_on(desk) == [ONE], 10), screens_on(desk)
+    return start
+
+
+def push_in(desk, log_path):
+    start = end(log_path)
+    press(desk, "-M", "logo", "-k", "F12", "-m", "logo")
+    wait_in_log(log_path, start, f"mfruit-shell: in place on {TWO}", 10)
+    time.sleep(1)
+    assert screens_on(desk) == [ONE, TWO]
+
+
+def test_a_window_fills_the_built_in_screen_it_comes_to(desk, two_shell):
+    """An app in a window on the monitor, when the monitor is pulled out: the
+    compositor puts it on the built-in screen at the size it had, where its
+    right and its bottom were cut off. The shell has it fill that screen."""
+    _, log_path = two_shell
+    bar = bar_height(log_path, ONE)
+    with probe(desk, "comes-back"):
+        press(desk, "-M", "logo", "-k", "F10", "-m", "logo")
+        time.sleep(1.5)
+        # Larger than the other screen, with the desktop around it.
+        on_monitor = share(picture(desk, TWO, "on-the-monitor"), WINDOW_PROBE_COLOUR)
+        assert 0.5 < on_monitor < 0.8, on_monitor
+        app_log = OUT / "two-comes-back.log"
+        mark = end(app_log)
+        start = pull_out(desk, log_path)
+        wait_in_log(log_path, start, f"came to {ONE} and fills it", 10)
+        assert wait_for(lambda: f".configure(1280, {720 - bar}," in since(app_log, mark), 5), since(app_log, mark)[-3000:]
+        time.sleep(1)
+        width, height, rows = picture(desk, ONE, "comes-back")
+        # To every edge, under the status bar.
+        for x, y in ((3, bar + 3), (width - 4, bar + 3), (3, height - 4), (width - 4, height - 4)):
+            assert close_to(rows[y][x], WINDOW_PROBE_COLOUR), (x, y, rows[y][x])
+    push_in(desk, log_path)
+    assert QML_ERROR.findall(since(log_path, start)) == []
+
+
+def test_the_file_manager_leaves_the_desktop_alone(desk, two_shell):
+    """Raspberry Pi's PCManFM draws a desktop of its own on every screen when
+    one comes or goes while it is open. The home screen stays over it."""
+    entry, runtime, display = desk
+    _, log_path = two_shell
+    done = as_person(entry, runtime, display, "xdg-user-dirs-update")
+    assert done.returncode == 0, done.stderr
+    app_log = OUT / "two-file-manager.log"
+    start = end(log_path)
+    with open(app_log, "w") as log:
+        process = as_user(entry, runtime, ["pcmanfm"],
+                          {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "client",
+                           **session_bus_environment(runtime)}, log)
+        try:
+            wait_in_log(log_path, start, "windows: pcmanfm (", 20)
+            time.sleep(1)
+            pull_out(desk, log_path)
+            time.sleep(1.5)
+            push_in(desk, log_path)
+            time.sleep(2)
+            print("its own desktop:", LAYER_SURFACE.findall(app_log.read_text(errors="replace")))
+            assert process.poll() is None
+            for screen in (ONE, TWO):
+                picture(desk, screen, "file-manager")
+            # Every window out of the way.
+            press(desk, "-M", "logo", "-k", "d", "-m", "logo")
+            time.sleep(1.5)
+            for screen in (ONE, TWO):
+                assert icons(desk, log_path, screen, "under-the-file-manager") > 400, screen
+            press(desk, "-M", "logo", "-k", "d", "-m", "logo")
+            time.sleep(0.5)
+        finally:
+            stop(process)
+            run("pkill", "-u", entry.pw_name, "-x", "pcmanfm", check=False)
+    time.sleep(1)
+
+
 def test_the_main_screen_has_control_centre(desk, two_shell):
     """The main screen is the second one, by the file that Settings writes:
     Control Centre dims that one, and leaves the other."""
     _, log_path = two_shell
-    bar = zones(log_path)["mfruit-shell-status-bar"]
+    bar = max(bar_height(log_path, screen) for screen in (ONE, TWO))
 
     def changed(screen, before):
         """How much of it under the bar, where the clock is."""

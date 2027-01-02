@@ -11,12 +11,14 @@ to it.
 | `/etc/xdg/labwc/rc.xml`, `menu.xml`, `environment`, `autostart`, `shutdown` | labwc's configuration for mFruit OS (conffiles) |
 | `/usr/lib/systemd/user/mfruitos-session.target` | Binds `graphical-session.target` and wants `mfruit-shell.service` |
 | `/usr/lib/systemd/user/mfruitos-displays.service` | Puts the screens back as Settings set them, with `kanshi` |
+| `/usr/lib/systemd/user/mfruitos-user-folders.service` | Makes Desktop, Downloads, Pictures and the others in the home folder at the first login, with `xdg-user-dirs-update` |
 | `/usr/lib/systemd/user/xdg-desktop-portal-rewrite-launchers.service.d/mfruitos.conf` | The desktop does not wait for the portal's launchers |
 | `/usr/share/wayland-sessions/mfruitos.desktop` | The session, for display managers that list sessions |
 
 It depends on labwc, Xwayland (for X11 apps), `dbus-user-session` (the
 session bus that labwc hands its variables to), `kanshi` (which puts the
-screens back as Settings set them), the shell (`mfruitos-shell`),
+screens back as Settings set them), `xdg-user-dirs` (which makes the person's
+folders), the shell (`mfruitos-shell`),
 the themes (`mfruitos-desktop-theme`) and Qt's GTK platform themes, for Qt 5
 and Qt 6 apps.
 

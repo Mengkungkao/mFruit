@@ -220,13 +220,13 @@ def test_package_builds_settings_with_cmake():
     assert (PACKAGE / "common").resolve() == REPO / "desktop" / "common"
     # The Storage page needs what mfruitos-theme 0.14 added (its glyphs): it
     # depends on that version, or a later one the theme's changelog has;
-    # and on Wayland, the tz database's countries, the file chooser's module
-    # and what reads the wallpapers.
+    # and on Wayland, the tz database's countries and what reads the
+    # wallpapers.
     changelog = (REPO / "packages" / "mfruitos-theme" / "debian" / "changelog").read_text()
     versions = re.findall(r"^mfruitos-theme \(([^)]+)\)", changelog, re.M)
     needed = re.search(r"mfruitos-theme \(>= ([^)]+)\)", binary).group(1)
     assert needed in versions and versions.index(needed) <= versions.index("0.14"), needed
-    for need in ("qt6-wayland", "tzdata", "qml6-module-qtquick-dialogs", "qt6-svg-plugins"):
+    for need in ("qt6-wayland", "tzdata", "qt6-svg-plugins"):
         assert re.search(rf"^\s+{need},?$", binary, re.M), need
     # Wi-Fi needs NetworkManager and the country mfruitos-system, Bluetooth
     # BlueZ, the sound PipeWire's server for libpulse; without them the
@@ -259,7 +259,7 @@ def test_package_builds_settings_with_cmake():
     # and what is kept of the screens against the real kanshi.
     for build in ("dbus-daemon <!nocheck>", "python3-dbusmock <!nocheck>", "tzdata <!nocheck>", "libpulse-dev",
                   "pkgconf", "pulseaudio <!nocheck>", "pulseaudio-utils <!nocheck>", "libwayland-dev",
-                  "kanshi <!nocheck>", "libglib2.0-dev", "qml6-module-qtquick-dialogs", "qt6-svg-plugins <!nocheck>",
+                  "kanshi <!nocheck>", "libglib2.0-dev", "qt6-svg-plugins <!nocheck>",
                   "qt6-base-private-dev", "qt6-wayland-dev", "qt6-wayland-private-dev"):
         assert re.search(rf"^\s+{re.escape(build)},?$", source, re.M), build
 
@@ -380,9 +380,9 @@ def test_appearance_goes_through_gnomes_settings():
     assert 'u"backgrounds/mfruitos"_s' in code
     makefile = (REPO / "packages" / "mfruitos-desktop-theme" / "Makefile").read_text()
     assert "/backgrounds/mfruitos" in makefile
-    # The file chooser's module is loaded only when it is opened.
-    users = [path.name for path in (SETTINGS / "qml").glob("*.qml") if "import QtQuick.Dialogs" in path.read_text()]
-    assert users == ["PictureChooser.qml"]
+    # No window of the desktop's own to choose a file in: it does not fit a
+    # small screen. The sheet for it is loaded only when it is opened.
+    assert not [path.name for path in (SETTINGS / "qml").glob("*.qml") if "import QtQuick.Dialogs" in path.read_text()]
     page_text = (SETTINGS / "qml" / "AppearancePage.qml").read_text()
     assert 'Qt.createComponent("MFruit.Settings", "PictureChooser")' in page_text
     # The tests must not reach the settings of whoever runs them.

@@ -1,3 +1,11 @@
+mfruitos-processing (0.10) trixie; urgency=medium
+
+  * Over the on-screen keyboard of a small screen, the search field and the
+    list have the window, without the title and the figures: the field was
+    below the edge.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 04:24:34 +1100
+
 mfruitos-processing (0.8) trixie; urgency=medium
 
   * Has both the window of 0.6 and the on-screen keyboard of 0.7.

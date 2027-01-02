@@ -3,6 +3,7 @@
 #include "appearancesettings.h"
 #include "mocklook.h"
 #include "ownpicture.h"
+#include "picturefolder.h"
 
 #include <QAbstractItemModelTester>
 #include <QColorSpace>
@@ -12,6 +13,7 @@
 #include <QImageReader>
 #include <QImageWriter>
 #include <QSignalSpy>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -65,6 +67,7 @@ private Q_SLOTS:
     void drawsAnSvgLarge();
     void coloursAsOnTheScreen();
     void cannotSave();
+    void placesForPictures();
 
 private:
     // A picture of the test's, in its own colour.
@@ -385,6 +388,80 @@ void TestAppearance::cannotSave()
     const OwnPicture::Kept kept = OwnPicture::keep(inTheWay, inTheWay + u"/wallpapers"_s, 1920);
     QVERIFY(kept.file.isEmpty());
     QCOMPARE(kept.problem, u"Settings cannot save a copy of “way.png”. The disk may be full."_s);
+}
+
+// The picture chooser: where pictures are, and what a folder has.
+void TestAppearance::placesForPictures()
+{
+    QTemporaryDir media;
+    QVERIFY(QDir(media.path()).mkpath(u"CAMERA"_s));
+    PictureFolder::driveFolders = {media.path(), u"/nowhere"_s};
+    const QDir home(QDir::homePath());
+    QVERIFY(home.path().startsWith(QDir::tempPath()));
+    const auto names = [](const QVariantList &list) {
+        QStringList out;
+        for (const QVariant &one : list)
+            out << one.toMap().value(u"name"_s).toString();
+        return out;
+    };
+    const auto touch = [](const QString &path, int age) {
+        QFile file(path);
+        return file.open(QIODevice::WriteOnly)
+            && file.setFileTime(QDateTime::currentDateTime().addSecs(-age), QFileDevice::FileModificationTime);
+    };
+    const QDir pictures(QStandardPaths::writableLocation(QStandardPaths::PicturesLocation));
+    for (const QString &name : pictures.entryList(QDir::Files))
+        QVERIFY(QFile::rename(pictures.filePath(name), pictures.filePath(name + u".away"_s)));
+
+    PictureFolder folder;
+    folder.setNameFilters({u"Pictures (*.jpg *.JPG *.png)"_s});
+    folder.refresh();
+    // Downloads and Desktop only where there are such folders.
+    QCOMPARE(names(folder.places()), (QStringList{u"Pictures"_s, u"Home"_s, u"CAMERA"_s}));
+    QVERIFY(home.mkpath(u"Downloads/Trip 10"_s) && home.mkpath(u"Downloads/trip 9/Day 1"_s)
+            && home.mkpath(u"Downloads/.hidden"_s) && home.mkpath(u"Desktop"_s));
+    QVERIFY(touch(home.filePath(u"Downloads/old.jpg"_s), 300));
+    QVERIFY(touch(home.filePath(u"Downloads/NEW.JPG"_s), 10));
+    QVERIFY(touch(home.filePath(u"Downloads/letter.txt"_s), 5));
+    QVERIFY(touch(home.filePath(u"Downloads/.secret.png"_s), 1));
+
+    // The folder asked for has none: the first that has.
+    QSignalSpy changed(&folder, &PictureFolder::changed);
+    folder.start(QUrl::fromLocalFile(pictures.path()));
+    QCOMPARE(changed.size(), 1);
+    QCOMPARE(names(folder.places()),
+             (QStringList{u"Pictures"_s, u"Downloads"_s, u"Desktop"_s, u"Home"_s, u"CAMERA"_s}));
+    QCOMPARE(folder.name(), u"Downloads"_s);
+    QCOMPARE(folder.place(), 1);
+    QVERIFY(folder.up().isEmpty() && folder.upName().isEmpty());
+    // Folders by name, as a person counts, then the newest picture.
+    QCOMPARE(names(folder.entries()), (QStringList{u"trip 9"_s, u"Trip 10"_s, u"NEW.JPG"_s, u"old.jpg"_s}));
+    QCOMPARE(folder.firstPicture(), 2);
+
+    // Into a folder and back.
+    folder.setFolder(QUrl::fromLocalFile(home.filePath(u"Downloads/trip 9/Day 1"_s)));
+    QCOMPARE(folder.place(), 1);
+    QCOMPARE(folder.upName(), u"trip 9"_s);
+    QVERIFY(folder.entries().isEmpty());
+    folder.setFolder(folder.up());
+    QCOMPARE(folder.upName(), u"Downloads"_s);
+    folder.setFolder(folder.up());
+    QCOMPARE(folder.name(), u"Downloads"_s);
+
+    // The stick is pulled out while its folder shows.
+    folder.setFolder(QUrl::fromLocalFile(media.filePath(u"CAMERA"_s)));
+    QCOMPARE(folder.name(), u"CAMERA"_s);
+    QVERIFY(QDir(media.path()).rmdir(u"CAMERA"_s));
+    folder.refresh();
+    QCOMPARE(folder.name(), u"Pictures"_s);
+    // Nowhere to go: it stays.
+    folder.setFolder(QUrl::fromLocalFile(u"/nowhere"_s));
+    QCOMPARE(folder.name(), u"Pictures"_s);
+
+    QVERIFY(QDir(home.filePath(u"Downloads"_s)).removeRecursively() && home.rmdir(u"Desktop"_s));
+    for (const QString &name : pictures.entryList({u"*.away"_s}, QDir::Files))
+        QVERIFY(QFile::rename(pictures.filePath(name), pictures.filePath(name.chopped(5))));
+    PictureFolder::driveFolders.clear();
 }
 
 int main(int argc, char *argv[])

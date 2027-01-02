@@ -1,3 +1,10 @@
+mfruitos-desktop (0.20) trixie; urgency=medium
+
+  * The file manager, PCManFM, is called File on the home screen, in search
+    and in the dock.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 04:24:34 +1100
+
 mfruitos-desktop (0.18) trixie; urgency=medium
 
   * Does not bring GPIO & Sensors (mfruitos-gpio) for now: a HAT uses pins

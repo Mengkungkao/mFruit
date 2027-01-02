@@ -1,8 +1,9 @@
 // A window of the shell on one screen, as a layer-shell surface: the
 // compositor keeps it in its layer, out of the window stack and out of
 // Alt+Tab, where a normal window would end up. The background (and the home
-// screen on it) sits on the background layer under every app; the status bar
-// and the dock sit on the top layer, over every app but full-screen ones;
+// screen on it) and the dock sit on the bottom layer under every app, the
+// dock over the background; the status bar and the dock in front sit on the
+// top layer, over every app but full-screen ones;
 // search sits on the overlay layer, over everything. Search and the other
 // panels take the keyboard while they show, and an open folder does; the
 // background, the bar and the dock never do.

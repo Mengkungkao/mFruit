@@ -241,7 +241,7 @@ data = b"".join(z.compress(b"\0" + bytes(c for x in range(0, w, 8) for c in (x *
     + chunk(b"IEND", b""))
 EOP
 fi
-wait_for_owner "Tap Choose a Picture, and choose it in the file chooser."
+wait_for_owner "Tap Choose a Picture, find it (Pictures, Downloads, Home or the USB stick, along the top) and tap it."
 sleep 3
 case $(light_picture) in
 */.local/share/mfruitos/wallpapers/picture-*) say "PASS: the wallpaper is Settings' own copy" ;;

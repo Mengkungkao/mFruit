@@ -266,7 +266,8 @@ def test_session_target_binds_the_graphical_session_and_wants_the_shell():
     assert target["BindsTo"] == ["graphical-session.target"]
     assert "graphical-session-pre.target" in target["Wants"] and "graphical-session-pre.target" in target["After"]
     assert target["Wants"] == ["graphical-session-pre.target", "mfruit-shell.service",
-                               "app-squeekboard@autostart.service", "mfruitos-displays.service"]
+                               "app-squeekboard@autostart.service", "mfruitos-displays.service",
+                               "mfruitos-user-folders.service"]
 
 
 def test_session_target_starts_the_on_screen_keyboard_as_raspi_config_says():
@@ -330,6 +331,21 @@ def test_displays_service_puts_back_what_settings_saved():
     assert "session/systemd/mfruitos-displays.service" in (package / "Makefile").read_text()
     control = (package / "debian" / "control").read_text()
     assert re.search(r"^\s+kanshi,$", control, re.M)
+
+
+def test_the_persons_folders_are_made_at_login():
+    """labwc runs no XDG autostart files, from which other desktops make
+    Desktop, Downloads, Pictures and the others."""
+    service = unit(SESSION / "systemd" / "mfruitos-user-folders.service")
+    assert service["Service"]["Type"] == ["oneshot"]
+    assert service["Service"]["ExecStart"] == ["/usr/bin/xdg-user-dirs-update"]
+    assert service["Unit"]["ConditionPathExists"] == ["/usr/bin/xdg-user-dirs-update"]
+    assert service["Unit"]["PartOf"] == ["graphical-session.target"]
+    # Nothing waits for it, and nothing ties it to the session's start.
+    assert "Before" not in service["Unit"] and "Install" not in service
+    package = REPO / "packages" / "mfruitos-session"
+    assert "session/systemd/mfruitos-user-folders.service" in (package / "Makefile").read_text()
+    assert re.search(r"^\s+xdg-user-dirs,$", (package / "debian" / "control").read_text(), re.M)
 
 
 def test_preload_service_stays_out_of_the_way():

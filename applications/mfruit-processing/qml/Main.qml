@@ -11,7 +11,8 @@ Window {
     width: 1000
     height: 720
     minimumWidth: 360
-    minimumHeight: 420
+    // What is left over the on-screen keyboard on a small screen.
+    minimumHeight: 200
     title: "Processing"
     color: Theme.color.groupedBackground
 

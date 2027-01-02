@@ -146,7 +146,7 @@ QStringList AppearanceSettings::nameFilters() const
         if (format == "pdf")
             continue;
         const QString pattern = u"*."_s + QString::fromLatin1(format);
-        // Cameras like capitals, and the file chooser tells them apart.
+        // Cameras like capitals, and the picture chooser tells them apart.
         patterns << pattern << pattern.toUpper();
     }
     return {u"Pictures (%1)"_s.arg(patterns.join(u' '))};

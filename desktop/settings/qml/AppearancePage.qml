@@ -11,7 +11,7 @@ DetailPage {
     id: page
 
     required property AppearanceSettings appearance
-    // The file chooser, a PictureChooser, once it was opened.
+    // The PictureChooser, once it was opened.
     property var chooser: null
     // For tests.
     readonly property alias messageAlert: messageAlert
@@ -28,12 +28,13 @@ DetailPage {
                                                      currentFolder: appearance.startFolder });
             if (chooser === null) {
                 console.warn(component.errorString());
-                tell("The file chooser is not installed.");
+                tell("The pictures cannot be shown.");
                 return;
             }
             chooser.accepted.connect(() => appearance.choosePicture(chooser.selectedFile));
             chooser.visibleChanged.connect(() => {
-                if (!chooser.visible)
+                // Unless a message about the picture has the keyboard.
+                if (!chooser.visible && !messageAlert.opened)
                     chooseRow.forceActiveFocus();
             });
         }

@@ -185,6 +185,7 @@ def test_session_files():
     files = files_of("mfruitos-session")
     for path in ("/usr/bin/mfruitos-session", "/usr/share/wayland-sessions/mfruitos.desktop",
                  "/usr/lib/systemd/user/mfruitos-session.target", "/usr/lib/systemd/user/mfruitos-displays.service",
+                 "/usr/lib/systemd/user/mfruitos-user-folders.service",
                  "/usr/lib/systemd/user/xdg-desktop-portal-rewrite-launchers.service.d/mfruitos.conf",
                  "/usr/lib/systemd/system/mfruitos-preload.service",
                  "/usr/libexec/mfruitos-session/preload",
@@ -300,8 +301,31 @@ def test_user_units_load(person):
     user = run("runuser", "-u", entry.pw_name, "--", "env", f"XDG_RUNTIME_DIR={runtime}", f"HOME={entry.pw_dir}",
                "systemd-analyze", "--user", "verify", "--man=no", "/usr/lib/systemd/user/mfruitos-session.target",
                "/usr/lib/systemd/user/mfruit-shell.service", "/usr/lib/systemd/user/mfruitos-displays.service",
-               check=False)
+               "/usr/lib/systemd/user/mfruitos-user-folders.service", check=False)
     assert user.returncode == 0, user.stdout + user.stderr
+
+
+def test_the_persons_folders(person):
+    """What mfruitos-user-folders.service runs at login, in a home folder that
+    has none of them, as after the first start: and once more, when one was
+    removed."""
+    entry, runtime = person
+    unit = Path("/usr/lib/systemd/user/mfruitos-user-folders.service").read_text()
+    command = re.search(r"^ExecStart=(.+)$", unit, re.M).group(1).split()
+    home = Path(entry.pw_dir) / "first-login"
+    home.mkdir()
+    os.chown(home, entry.pw_uid, entry.pw_gid)
+    environment = ["env", "-u", "XDG_CONFIG_HOME", f"HOME={home}", f"XDG_RUNTIME_DIR={runtime}"]
+    try:
+        for again in (False, True):
+            run("runuser", "-u", entry.pw_name, "--", *environment, *command)
+            folders = {path.name for path in home.iterdir() if path.is_dir() and not path.name.startswith(".")}
+            assert {"Desktop", "Downloads", "Documents"} <= folders, folders
+            assert ("Pictures" in folders) != again, folders
+            if not again:
+                (home / "Pictures").rmdir()
+    finally:
+        shutil.rmtree(home)
 
 
 def test_gtk_defaults_come_from_gsettings():
@@ -577,14 +601,15 @@ def hat_button(log_path, down):
              struct.pack("@llHHi", *when, 1, 0x100, int(down)) + struct.pack("@llHHi", *when, 0, 0, 0))
 
 
-def start_shell(entry, runtime, display, status, log_path):
+def start_shell(entry, runtime, display, status, log_path, extra=None):
     """mfruit-shell, as its service would run it, with the stand-ins, its
     debug messages, and its Wayland requests in the log. labwc hands its
     process ID to the service (LABWC_PID), for Dark Mode and Log Out, and its
     X display (DISPLAY), for X11 apps. There is no logind to say which login
     session it asks for passwords in (MFRUIT_SHELL_SESSION). The headless
     screen has a port (MFRUIT_SHELL_DRM), as a monitor has: it can turn off.
-    A pipe stands for the button of a HAT (hat_button)."""
+    A pipe stands for the button of a HAT (hat_button). extra: more of its
+    environment."""
     log = open(log_path, "w")
     ports = log_path.with_name("ports")
     (ports / "card0-HEADLESS-1").mkdir(parents=True, exist_ok=True)
@@ -602,7 +627,7 @@ def start_shell(entry, runtime, display, status, log_path):
                        "MFRUIT_SHELL_SESSION": "c1", "MFRUIT_SHELL_DRM": str(ports),
                        "MFRUIT_SHELL_BUTTON": str(pipe),
                        "QT_LOGGING_RULES": "mfruit.shell.*.debug=true", **status.environment(),
-                       **session_bus_environment(runtime)}, log)
+                       **session_bus_environment(runtime), **(extra or {})}, log)
     text = lambda: log_path.read_text(errors="replace")  # noqa: E731
     # In place: the bar, the dock and the home screen have come in.
     assert wait_for(lambda: all(f"{part} on" in text() for part in ("background", "status bar", "dock",
@@ -684,12 +709,15 @@ def dock_height(log_path):
 
 
 def check_surfaces(log):
-    # The background on layer 0 (background), the dock on layer 1 (bottom),
-    # under apps, and the status bar and the dock in front on layer 2 (top),
-    # over them; on the one headless screen.
-    assert sorted(LAYER_SURFACE.findall(log)) == [("0", "mfruit-shell-background"), ("1", "mfruit-shell-dock"),
-                                                  ("2", "mfruit-shell-dock-front"),
-                                                  ("2", "mfruit-shell-status-bar")], log[-4000:]
+    # The background and the dock on layer 1 (bottom), under apps, and the
+    # status bar and the dock in front on layer 2 (top), over them; on the one
+    # headless screen.
+    surfaces = LAYER_SURFACE.findall(log)
+    assert sorted(surfaces) == [("1", "mfruit-shell-background"), ("1", "mfruit-shell-dock"),
+                                ("2", "mfruit-shell-dock-front"), ("2", "mfruit-shell-status-bar")], log[-4000:]
+    # In one layer, the one that is made later is over the other.
+    names = [name for _, name in surfaces]
+    assert names.index("mfruit-shell-background") < names.index("mfruit-shell-dock"), names
     # Never an app window: it would sit among apps and in Alt+Tab.
     assert "get_toplevel" not in log
     # Nothing in the shell's QML went wrong while it started.
@@ -1295,14 +1323,6 @@ def cable(session, screen):
         else:
             write_as(entry, ".config/labwc/rc.xml", own)
         read_again()
-
-
-def press_return_in_gtk(session):
-    """Return, for a GTK window. On Wayland GTK 3 finds no binding for the
-    last key of a keyboard (gdkkeys-wayland.c: keycode < max_keycode), and
-    wtype brings one with only the keys it presses. So Shift comes after it,
-    which does nothing. Real keyboards end far beyond Return."""
-    press(session, "-k", "Return", "-k", "Shift_L")
 
 
 def call_shell(session, method):
@@ -2311,7 +2331,8 @@ def test_everyday_apps_are_there_and_start(session, shell, app):
     entry, runtime, display = session
     _, log_path = shell
     layout = home_layouts(log_path.read_text(errors="replace"))[-1]
-    assert "Chromium Web Browser" in layout and "PCMan File Manager" in layout, layout
+    assert "Chromium Web Browser" in layout and "PCMan File Manager" not in layout, layout
+    assert len(re.findall(r"[\[{ ]File[,\]}]", layout)) == 1, layout
     assert layout.count("mDeveloper") == 1 and "Development Studio" not in layout, layout
     assert "Desktop Preferences" not in layout, layout
     # Processing is an app of mFruit OS's own, and htop, which Raspberry Pi OS
@@ -2490,7 +2511,7 @@ def test_core_lists_and_starts_apps_with_busctl(session, shell):
     names = {app_id: app["name"]["data"] for app_id, app in apps.items()}
     # The same apps the home screen shows: the test's, the everyday ones,
     # and not what mFruit OS hides.
-    for app_id, name in (("mfruit-marker.desktop", "Marker Pen"), ("pcmanfm.desktop", "PCMan File Manager"),
+    for app_id, name in (("mfruit-marker.desktop", "Marker Pen"), ("pcmanfm.desktop", "File"),
                          ("chromium.desktop", "Chromium Web Browser"),
                          ("mfruit-session-probe.desktop", "Session Probe")):
         assert names.get(app_id) == name, (app_id, names)
@@ -3072,8 +3093,7 @@ def test_settings_appearance_page(session, shell):
     """The Appearance page with the keyboard, and what it changes: GNOME's
     settings, and through the shell the GTK theme, labwc's theme and the
     wallpaper on the screen. Dark, a blue accent, light again, a drawing, and
-    a picture of the person's own through the desktop's file chooser (GTK's),
-    of which Settings keeps a copy."""
+    a picture of the person's own, of which Settings keeps a copy."""
     entry, runtime, display = session
     _, shell_log = shell
     labwc_rc = Path(entry.pw_dir) / ".config" / "labwc" / "rc.xml"
@@ -3160,17 +3180,20 @@ def test_settings_appearance_page(session, shell):
         assert citrus[0] > 235 and citrus[0] - citrus[2] > 35, (before, citrus)
         assert before[2] >= before[0], (before, citrus)
 
-        # One's own picture, through GTK's file chooser: "/" opens its field
-        # for a name.
+        # One's own picture: the sheet opens where there are some, here the
+        # home folder, with the keyboard on the newest. Return shows that one
+        # large, and once more chooses it.
         key("Tab", "Return")
         time.sleep(3)
-        grim(runtime, display, OUT / "settings-appearance-chooser.png")
-        press(session, "/")
+        width, height, rows = grim(runtime, display, OUT / "settings-appearance-chooser.png")
+        small = count(rows, green, 8, 0, width, 0, height)
+        assert small > 2000, "the picture itself shows"
+        key("Return")
         time.sleep(1)
-        press(session, str(picture)[1:])
-        time.sleep(1)
-        grim(runtime, display, OUT / "settings-appearance-chooser-named.png")
-        press_return_in_gtk(session)
+        width, height, rows = grim(runtime, display, OUT / "settings-appearance-chosen.png")
+        assert count(rows, green, 8, 0, width, 0, height) > 2 * small, "the picture shows large"
+        assert "appearance: choosing picture" not in text()
+        key("Return")
         wait_for_line(f"mfruit.settings: appearance: choosing picture {copies}/picture-", 20)
         [copy] = list(copies.iterdir())
         assert copy.suffix == ".jpg" and copy.stat().st_uid == entry.pw_uid, copy
@@ -5350,11 +5373,11 @@ def test_processing_lists_an_app_and_quits_it(session, shell):
                                **session_bus_environment(runtime)}, log)
             wait_for_line("windows: listed by the compositor")
             # The shell is no app: it is in Everything.
-            wait_for_line("list: PCMan File Manager")
+            wait_for_line("list: File")
             time.sleep(3)
             grim(runtime, display, OUT / "processing-list.png")
             press(session, "-k", "Down", "-k", "Return")
-            wait_for_line("details: PCMan File Manager with 1 windows")
+            wait_for_line("details: File with 1 windows")
             time.sleep(1)
             width, height, rows = grim(runtime, display, OUT / "processing-details.png")
             # Its icon, and not the plain grey tile that is there without one.
@@ -5362,7 +5385,7 @@ def test_processing_lists_an_app_and_quits_it(session, shell):
             # The keyboard is on Quit.
             press(session, "-k", "Return")
             wait_for_line("quit pcmanfm.desktop with 1 windows")
-            wait_for_line("ended: PCMan File Manager")
+            wait_for_line("ended: File")
             wait_for_line("list: nothing")
             assert not Path(f"/proc/{pid}").exists()
             assert wait_for(lambda: not re.search(r"pcmanfm\.desktop \[running",
@@ -5417,7 +5440,7 @@ def test_shell_comes_back_with_the_screen(session, shell, app, cable_of_the_scre
     assert shell[0].poll() is None, after[-4000:]
     for part in ("background", "status bar", "dock", "home screen"):
         assert after.count(f"mfruit-shell: {part} on HEADLESS-1") == 1, part
-    assert sorted(LAYER_SURFACE.findall(after)) == [("0", "mfruit-shell-background"), ("1", "mfruit-shell-dock"),
+    assert sorted(LAYER_SURFACE.findall(after)) == [("1", "mfruit-shell-background"), ("1", "mfruit-shell-dock"),
                                                     ("2", "mfruit-shell-dock-front"),
                                                     ("2", "mfruit-shell-status-bar")], after[-4000:]
     assert wait_for(lambda: clear_of_the_shell(app_log.read_text(errors="replace"), zones(log_path)), 10), \

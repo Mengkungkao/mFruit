@@ -56,28 +56,11 @@ FocusScope {
     property bool keyboardShown: false
     // How far it is up, 0 to 1; under Reduce Motion it fades in its place.
     property real keyboardUp: keyboardShown ? 1 : 0
-    readonly property real roomAboveKeyboard: height - keyboard.height
-
-    // Where the middle of the dots is, and of the field: one place as they
-    // turn into each other.
-    readonly property real titleRoom: padShown && height >= 400 ? title.height + Theme.space.md : 0
-    readonly property real passcodeLine: padShown
-        ? (height - titleRoom - pane.height) / 2 + titleRoom + pane.dotsHeight / 2
-        : lowLine
-    // The way back to the passcode stays above the keyboard when it fits.
-    readonly property bool roomForLink: roomAboveKeyboard >= 220
-    readonly property real passwordLine: {
-        const resting = padShown ? height * 0.4 : lowLine;
-        const raised = Math.max(field.height / 2 + Theme.space.xs,
-                                Math.min(resting, roomAboveKeyboard - field.height / 2 - message.height - Theme.space.xl
-                                         - (check.passcode && roomForLink ? Theme.space.touchTarget : 0)));
-        return resting + (raised - resting) * keyboardUp;
-    }
-    // Near the bottom, with the message and the line to press under it.
-    readonly property real lowLine: height - Math.max(Theme.space.xs, height * 0.05) - Theme.space.touchTarget
-                                    - Theme.space.lg - Theme.space.md - field.height / 2
+    // For the tests: where what is typed is.
+    readonly property alias entryPlaces: places
+    readonly property real roomAboveKeyboard: places.roomAboveKeyboard
     readonly property real place: still ? (passcode ? 0 : 1) : mix
-    readonly property real line: passcodeLine + (passwordLine - passcodeLine) * place
+
     // What comes up from below, and leaves at the top.
     readonly property real drift: still ? 0 : (1 - reveal) * height * 0.12 - leave * height * 0.15
 
@@ -201,6 +184,22 @@ FocusScope {
         }
     }
 
+    EntryPlaces {
+        id: places
+
+        height: screen.height
+        paneHeight: pane.height
+        dotsHeight: pane.dotsHeight
+        fieldHeight: field.height
+        titleHeight: title.height
+        messageHeight: message.height
+        keyboardHeight: keyboard.height
+        padShown: screen.padShown
+        hasPasscode: screen.check.passcode
+        place: screen.place
+        keyboardUp: screen.keyboardUp
+    }
+
     AccessChoices {
         id: access
     }
@@ -309,7 +308,7 @@ FocusScope {
 
         objectName: "card"
         x: Math.round((parent.width - width) / 2)
-        y: Math.round(screen.line - field.height / 2 - Theme.space.md - height - (screen.still ? 0 : screen.leave * parent.height * 0.15))
+        y: Math.round(places.line - field.height / 2 - Theme.space.md - height - (screen.still ? 0 : screen.leave * parent.height * 0.15))
         width: Math.min(300, parent.width - 2 * Theme.space.md)
         spacing: Theme.space.xs
         visible: !screen.padShown
@@ -355,7 +354,7 @@ FocusScope {
     Label {
         objectName: "restHint"
         x: Math.round((parent.width - width) / 2)
-        y: Math.round(screen.padShown ? parent.height - height - Theme.space.xl : screen.lowLine - height / 2)
+        y: Math.round(screen.padShown ? parent.height - height - Theme.space.xl : places.lowLine - height / 2)
         textStyle: Theme.type.callout
         opacity: Math.max(0, 1 - 2 * screen.reveal) * (1 - screen.leave)
         visible: opacity > 0
@@ -378,8 +377,7 @@ FocusScope {
 
             objectName: "title"
             x: Math.round((parent.width - width) / 2)
-            y: Math.round(screen.line - Theme.space.md - height
-                          - (pane.dotsHeight + (field.height - pane.dotsHeight) * screen.place) / 2)
+            y: places.titleY
             visible: screen.padShown && y >= 0 && screen.height >= 400
             textStyle: Theme.type.title3
             text: screen.passcode ? qsTr("Enter Passcode") : qsTr("Enter Password")
@@ -390,12 +388,12 @@ FocusScope {
 
             objectName: "passcodePane"
             x: Math.round((parent.width - width) / 2)
-            y: Math.round(screen.line - dotsHeight / 2)
+            y: Math.round(places.line - dotsHeight / 2)
             visible: screen.passcode || screen.mix < 1
             active: screen.entering && screen.passcode
             gone: screen.mix
             padShown: screen.padShown
-            room: screen.height - screen.titleRoom - 2 * Theme.space.xs
+            room: screen.height - places.titleRoom - 2 * Theme.space.xs
             busy: screen.busy && screen.passcodeEntered
             onSubmitted: screen.submitPasscode()
             onUsePassword: screen.usePassword(true)
@@ -408,7 +406,7 @@ FocusScope {
 
             objectName: "passwordField"
             x: Math.round((parent.width - width) / 2 + shakeOffset)
-            y: Math.round(screen.line - height / 2)
+            y: Math.round(places.line - height / 2)
             width: Math.min(implicitWidth, screen.width - 2 * Theme.space.md)
             visible: !screen.passcode || screen.mix > 0
             active: screen.entering && !screen.passcode
@@ -442,9 +440,9 @@ FocusScope {
             objectName: "usePasscode"
             x: Math.round((parent.width - width) / 2)
             y: field.y + field.height + Theme.space.xs + Theme.space.lg
-            opacity: field.filled * (screen.roomForLink ? 1 : 1 - screen.keyboardUp)
+            opacity: field.filled * (places.roomForLink ? 1 : 1 - screen.keyboardUp)
             visible: screen.check.passcode && opacity > 0
-            enabled: screen.usingPassword && (screen.roomForLink || !screen.keyboardShown) && !screen.busy
+            enabled: screen.usingPassword && (places.roomForLink || !screen.keyboardShown) && !screen.busy
             text: qsTr("Use Passcode")
             onClicked: screen.usePassword(false)
         }

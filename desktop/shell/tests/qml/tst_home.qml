@@ -310,6 +310,10 @@ Item {
             home.goTo(0, false);
             wait(0);
             compare(HomeLayout.describe().indexOf("Maple"), -1);
+            // The icons may still be sliding to where the layout has them.
+            for (const [slot, id] of [[0, "alder"], [1, "birch"], [2, "cedar"]]) {
+                tryVerify(() => cell(id).x === home.cellX(0, slot) && cell(id).y === home.cellY(slot), 5000, id);
+            }
             const birch = Qt.point(cell("birch").x, cell("birch").y), cedar = Qt.point(cell("cedar").x, cell("cedar").y);
             home.incomingPoint = middle(cell("birch"));
             home.incoming = true;

@@ -7,7 +7,7 @@ field, and Restart and Shut Down, in the MFruit design (dark). It is a
 | File | What |
 |---|---|
 | `src/` | The QML module `MFruit.Greeter`, in C++: `GreetdClient` (greetd's JSON protocol on its socket), `UserModel` (the people who can log in, from the password database and `/etc/login.defs`) `Power` (Restart and Shut Down through systemd-logind) and `Keyboards` (whether a keyboard is connected, from [`desktop/common`](../common/keyboards.h), as the shell has it) |
-| `qml/LoginScreen.qml` | The login screen, also in `MFruit.Greeter`, with `ClockFace.qml`, `PasswordField.qml` and `ScreenKeyboard.qml` from [`desktop/common/qml/login`](../common/qml/login), which the lock screen has too |
+| `qml/LoginScreen.qml` | The login screen, also in `MFruit.Greeter`, with `ClockFace.qml`, `EntryPlaces.qml`, `PasswordField.qml` and `ScreenKeyboard.qml` from [`desktop/common/qml/login`](../common/qml/login), which the lock screen has too |
 | `Main.qml` | The window, run by Qt's `qml` tool; `mfruitos-greeter` starts it |
 | `greeter-session` | What greetd runs as `_greetd`: the keyboard layout from `/etc/default/keyboard`, the VT cleared and its cursor hidden, then `cage -s -d -- mfruitos-greeter`, printing to the journal (`journalctl -t mfruitos-greeter`) |
 | `greetd/`, `start-greetd` | `/etc/greetd/mfruitos.toml` (VT 1) and the drop-in that makes `greetd.service` run `start-greetd`, which starts greetd with it, and stop the text login on tty1 |
@@ -121,6 +121,17 @@ one, or a turned one. `PanelTouch` puts each touch where the finger is, and
 passes it on as the mouse; a second finger takes over from the first. A
 touchscreen that is not built in is left as cage has it.
 
+## Where things are
+
+What is typed is at the same place as on the lock screen: both take it from
+`EntryPlaces.qml`. With the number buttons the person's name is over the dots,
+where the lock screen says what to enter, and the time is small, at the top
+right. At a monitor with a keyboard the picture, the name and the field are
+near the bottom, under a large clock.
+
+**Change User**, at the top left, lists everyone who can log in, and last
+**Other User**, for somebody who is not in the list: their name is typed.
+
 ## The on-screen keyboard
 
 `ScreenKeyboard.qml` comes up from the bottom edge when a field is pressed
@@ -132,7 +143,7 @@ panels and input methods, and cage shows one app and nothing else.
 It types straight into the field, so it does not follow the keyboard layout:
 it has the 95 characters of a US keyboard, on three pages. A password with
 another character needs a real keyboard. What does not fit above it makes
-room: the clock, and on a small screen the person's picture.
+room: at a monitor the clock, and on a small one the person's picture.
 
 On a small screen the round button is about 3 mm across, so it is pressed by
 a finger beside it too, and one that slips off it; no press falls between two

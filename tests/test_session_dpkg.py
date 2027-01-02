@@ -4929,7 +4929,7 @@ def test_login_screen_is_in_the_middle_of_the_first_of_two_screens(person):
     """cage stretches the login screen's window over both, so the middle of the
     window is where they meet."""
     def orange(name):
-        """The columns with the submit button's or the picture's orange."""
+        """The columns with the submit button's orange."""
         picture = OUT / f"login-two-{name}.png"
         run("env", f"XDG_RUNTIME_DIR={runtime}", f"WAYLAND_DISPLAY={display}", "grim", "-o", name, str(picture))
         width, _, rows = read_png(picture)
@@ -4941,8 +4941,8 @@ def test_login_screen_is_in_the_middle_of_the_first_of_two_screens(person):
     def in_the_middle(name):
         width, columns, _ = orange(name)
         # The password field is 300 wide and in the middle, with its button at the
-        # right end and the person's picture above it.
-        return bool(columns) and width / 2 - 160 < min(columns) < width / 2 < max(columns) < width / 2 + 160
+        # right end.
+        return bool(columns) and width / 2 + 90 < min(columns) and max(columns) < width / 2 + 160
 
     with login_screen_on(2, "greeter-two.log") as (runtime, display, process, fake, log_path):
         places = dict(re.findall(r"^(HEADLESS-\d).*?Position: (\d+),0$", randr(), re.M | re.S))
@@ -5021,7 +5021,7 @@ def test_login_screen_keyboard_logs_in(login_screen):
 
     assert not shown()
     # The field is 300 wide, in the middle, with the orange Log in button at
-    # its right end; the person's picture is orange too, but not so wide.
+    # its right end.
     _, _, rows = grim(runtime, display, OUT / "login.png")
     button = [y for y, pixels in enumerate(rows) for px in pixels[width // 2 + 100:width // 2 + 160]
               if close_to(px, DARK_ACCENT, 12)]

@@ -18,6 +18,8 @@ Column {
     // On a picture the date needs as much contrast as the time.
     property color dateColor: Theme.color.secondaryLabel
     property date now: new Date()
+    readonly property string dateText: now.toLocaleDateString(Qt.locale(), "dddd d MMMM")
+    readonly property string timeText: Qt.formatTime(now, Qt.locale().timeFormat(Locale.ShortFormat).replace(/[:.]ss?/, ""))
 
     spacing: Theme.space.xxs
 
@@ -33,7 +35,7 @@ Column {
         anchors.horizontalCenter: parent.horizontalCenter
         textStyle: Theme.type.title3
         color: face.dateColor
-        text: face.now.toLocaleDateString(Qt.locale(), "dddd d MMMM")
+        text: face.dateText
     }
     Text {
         objectName: "time"
@@ -42,6 +44,6 @@ Column {
         font.pixelSize: Math.round(face.shortSide * face.share)
         font.weight: Font.Bold
         color: Theme.color.label
-        text: Qt.formatTime(face.now, Qt.locale().timeFormat(Locale.ShortFormat).replace(/[:.]ss?/, ""))
+        text: face.timeText
     }
 }

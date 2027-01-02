@@ -1,3 +1,13 @@
+mfruitos-greeter (0.17) trixie; urgency=medium
+
+  * The passcode and the password are at the same place as on the lock screen,
+    with the person's name over them. The time is small, at the top right, and
+    large at a monitor with a keyboard.
+  * Change User, at the top left, lists everyone who can log in, and Other
+    User, whose name is typed.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 12:25:59 +1100
+
 mfruitos-greeter (0.16) trixie; urgency=medium
 
   * The dots of the passcode turn into the password field, and back, and the

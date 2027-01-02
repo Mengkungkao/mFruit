@@ -5,7 +5,7 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.52 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.56 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -69,6 +69,8 @@ set(shell_sources
     "${common_dir}/accesschoices.h" "${common_dir}/accesschoices.cpp"
     "${common_dir}/inputchoices.h" "${common_dir}/inputchoices.cpp"
     "${common_dir}/notificationchoices.h" "${common_dir}/notificationchoices.cpp"
+    "${common_dir}/deskchoices.h" "${common_dir}/deskchoices.cpp"
+    src/windowsettings.h src/windowsettings.cpp
     "${common_dir}/keyboardlayouts.h" "${common_dir}/keyboardlayouts.cpp"
     "${common_dir}/searchtext.h" "${common_dir}/searchtext.cpp"
     "${common_dir}/restchoices.h" "${common_dir}/restchoices.cpp"
@@ -172,6 +174,7 @@ install(FILES systemd/mfruit-shell.service DESTINATION "${CMAKE_INSTALL_PREFIX}/
 install(FILES "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
     "${common_dir}/schemas/org.mfruitos.desktop.input.gschema.xml"
     "${common_dir}/schemas/org.mfruitos.desktop.notifications.gschema.xml"
+    "${common_dir}/schemas/org.mfruitos.desktop.dock.gschema.xml"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/glib-2.0/schemas")
 install(FILES shell.conf DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/mfruitos")
 
@@ -187,14 +190,16 @@ if(BUILD_TESTING)
         COMMAND "${CMAKE_COMMAND}" -E copy "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml"
                 "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
                 "${common_dir}/schemas/org.mfruitos.desktop.input.gschema.xml"
-                "${common_dir}/schemas/org.mfruitos.desktop.notifications.gschema.xml" "${test_schemas}"
+                "${common_dir}/schemas/org.mfruitos.desktop.notifications.gschema.xml"
+                "${common_dir}/schemas/org.mfruitos.desktop.dock.gschema.xml" "${test_schemas}"
         COMMAND "${COMPILE_SCHEMAS}" --strict "${test_schemas}"
         DEPENDS "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml" "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
                 "${common_dir}/schemas/org.mfruitos.desktop.input.gschema.xml"
                 "${common_dir}/schemas/org.mfruitos.desktop.notifications.gschema.xml"
+                "${common_dir}/schemas/org.mfruitos.desktop.dock.gschema.xml"
         VERBATIM)
     add_custom_target(test-schemas DEPENDS "${test_schemas}/gschemas.compiled")
-    foreach(name apps home notifications quiethours controls inputsettings icons password screensound speakersound rest locker windows)
+    foreach(name apps home notifications quiethours controls inputsettings windowsettings icons password screensound speakersound rest locker windows)
         qt_add_executable(tst_${name} tests/tst_${name}.cpp ${shell_sources})
         target_include_directories(tst_${name} PRIVATE src "${common_dir}")
         target_compile_definitions(tst_${name} PRIVATE MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}"

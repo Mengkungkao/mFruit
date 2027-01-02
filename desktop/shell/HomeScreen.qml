@@ -100,11 +100,16 @@ Item {
     // An app's menu, at its icon in the window's coordinates.
     signal menuRequested(string desktopId, rect icon)
 
-    // The grid. Icons are as big as in the dock (sizes.js): 56 pixels on a
+    // Times the size for the screen, as chosen on Settings' Desktop & Dock
+    // page.
+    property real iconScale: 1
+
+    // The grid. At first icons are as big as in the dock (sizes.js): 56 pixels on a
     // 1080-line screen, from 40 to 72; the cells spread over the space
     // between the status bar and the Search pill, up to 8 columns and 7 rows.
-    readonly property int iconSize: Sizes.appIcon(width, height)
-    readonly property int cellWidth: Math.round(iconSize * 1.9)
+    readonly property int iconSize: Math.round(Sizes.appIcon(width, height) * iconScale)
+    // Under small icons the names keep their room.
+    readonly property int cellWidth: Math.round(Math.max(40, iconSize) * 1.9)
     readonly property int cellHeight: iconSize + Theme.space.xxs + Theme.type.footnote.lineHeight + Theme.space.lg
     readonly property int pillHeight: 36
     readonly property int gridTop: topInset + Theme.space.xl

@@ -39,8 +39,9 @@ mfruit-settings --list             # what can be opened (no screen needed)
   it; one that nobody chose makes way for the list.
 - **The list**: a large title, the search field, and the pages in three
   groups, each with its icon, a glyph on a squircle of its colour: Wi-Fi and
-  Bluetooth; General, Accessibility, Appearance, Display, Keyboard & Mouse,
-  Lock Screen, Notifications and Sound; Raspberry Pi. Scrolled, the title moves into the bar.
+  Bluetooth; General, Accessibility, Appearance, Desktop & Dock, Display,
+  Keyboard & Mouse, Lock Screen, Notifications and Sound; Raspberry Pi.
+  Scrolled, the title moves into the bar.
 - **General** is a short list of its own: About, Software Update, Storage and
   Date & Time. They open over it, with "General" to go back, beside the list
   too. From search or the command line a page in it opens at once, and back is
@@ -211,6 +212,13 @@ mfruit-settings --list             # what can be opened (no screen needed)
     desktop, with Super and Space to switch, and the login screen keeps the one
     it had: a password could not be typed otherwise.
   - Restore Defaults leaves the layout.
+- **Desktop & Dock**: the dock's Size, Grow Under the Pointer, and With
+    Windows Open Behind Windows, Always Visible or Hidden; Show Running Apps;
+    the home screen's Icon Size; what a Double-Click on the Title Bar does;
+    and Drag to an Edge to Split. Kept in GSettings (`DeskChoices`,
+    [desktop/common](../common)); the shell follows at once, and the dock
+    comes in front while its sliders move. Put the Dock Back and Put the Apps
+    Back ask first, then ask the shell (`DeskShell`), whose own those are.
 - **Notifications**: Do Not Disturb, the same as Control Centre's; Turn On by
     Itself, from one time of the day to another; Show Banners For 5 or 10
     seconds or until closed, with one to try; and for each app that has sent a
@@ -373,6 +381,8 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `qml/AccessibilityPage.qml` | Accessibility |
 | `qml/KeyboardPage.qml` | Keyboard & Mouse, with its sheet of layouts |
 | `qml/NotificationsPage.qml` | Notifications |
+| `qml/DesktopDockPage.qml` | Desktop & Dock |
+| `src/deskshell.*` | Asks the shell to put the dock and the home screen back |
 | `src/notificationapps.*` | The apps that have sent a notification, with their names and icons, and one to try |
 | `qml/StepRow.qml` | A row with a slider that goes through a few values, with words at its ends |
 | `qml/LockScreenPage.qml` | Lock Screen |
@@ -411,6 +421,8 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `tests/tst_accessibility.cpp` | `AccessChoices` and `ScreenKeyboard` against GNOME's settings in memory |
 | `tests/tst_inputs.cpp` | `InputChoices` against GNOME's settings in memory, and `KeyboardLayouts` with a list of its own and the one installed |
 | `tests/tst_notificationchoices.cpp` | `NotificationChoices` against GNOME's settings in memory |
+| `tests/tst_deskchoices.cpp` | `DeskChoices` against the settings in memory |
+| `tests/tst_deskshell.cpp` | `DeskShell` with a stand-in for the shell on a private session bus |
 | `tests/tst_notificationapps.cpp` | `NotificationApps` with desktop files of the test's own, and a stand-in for the shell on a private session bus |
 | `tests/tst_appearance.cpp` | `AppearanceSettings` and the copy of a picture against `tests/mocklook.*`: GNOME's settings in memory, and folders of the tests' own |
 | `tests/tst_clock.cpp` | `WallClock`: 12 and 24 hours in many regions, waking when the clock is set, and a time zone that is replaced |

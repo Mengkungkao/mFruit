@@ -3427,6 +3427,149 @@ def test_settings_keyboard_page(session, shell):
         time.sleep(1)
 
 
+def test_settings_desktop_dock_page(session, shell, app):
+    """The Desktop & Dock page, and what follows it. The dock: larger while
+    the page's slider moves, in front with windows stopping above it, and
+    away. The home screen's icons. And through the shell labwc's file: a
+    double-click on the title bar puts a window away, and one that is dragged
+    to the edge stays as tall as it is."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    own, windows = "org.mfruitos.desktop.dock", "org.gnome.desktop.wm.preferences"
+    probe = "app_id:org.qt-project.qml"
+    rc = Path(entry.pw_dir) / ".config" / "labwc" / "rc.xml"
+    log_path = OUT / "settings-desktop-dock.log"
+    log = open(log_path, "w")
+    first = len(shell_log.read_text(errors="replace"))
+    environment = {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software"}
+    size = lambda: len(shell_log.read_text(errors="replace"))  # noqa: E731
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def choose(schema, name, value):
+        done = as_person(entry, runtime, display, "gsettings", "set", schema, name, value)
+        assert done.returncode == 0, done.stderr
+
+    def shot(name):
+        time.sleep(1.2)
+        return grim(runtime, display, OUT / f"settings-desktop-dock-{name}.png")
+
+    # The app of the other tests is out of the way, and back at the end.
+    assert toplevels(session, "minimize", probe).returncode == 0
+    settings = window = None
+    with on_a_monitor(entry), open(OUT / "settings-desktop-dock-app.log", "w") as window_log:
+        before = rc.read_bytes() if rc.exists() else None
+        try:
+            settings = as_user(entry, runtime, ["mfruit-settings", "desktop-dock"],
+                               {**environment, "QT_LOGGING_RULES": "mfruit.settings.debug=true",
+                                **session_bus_environment(runtime)}, log)
+            assert wait_for(lambda: "mfruit.settings: showing desktop-dock" in text(), 15), text()[-4000:]
+            shot("page")
+            # The keyboard starts on Size: a step up, and the dock comes in
+            # front of the window, larger.
+            small = dock_height(shell_log)
+            mark = size()
+            press(session, "-k", "Right")
+            wait_in_log(shell_log, mark, "pixels tall")
+            wait_in_log(shell_log, mark, "dock brought forward")
+            assert wait_for(lambda: dock_height(shell_log) > small, 5), (small, dock_height(shell_log))
+            shot("larger")
+            stop(settings)
+            settings = None
+
+            window = as_user(entry, runtime, ["/usr/lib/qt6/bin/qml", str(WINDOW_PROBE)], environment, window_log)
+            time.sleep(1.5)
+            width, height, rows = shot("window")
+            left, top, right, bottom = probe_at(rows)
+            assert (right - left, bottom - top) == (479, 319), (left, top, right, bottom)
+            title = (left + right) // 2 + 120, top - 12
+
+            # Always Visible: windows stop above it.
+            bar, dock = zones(shell_log)["mfruit-shell-status-bar"], dock_height(shell_log)
+            mark = size()
+            choose(own, "with-windows", "visible")
+            wait_in_log(shell_log, mark, "dock brought forward")
+            press(session, "-M", "logo", "-k", "Up", "-m", "logo")
+            _, _, rows = shot("visible")
+            assert zones(shell_log)["mfruit-shell-dock"] == dock, zones(shell_log)
+            left, top, right, bottom = probe_at(rows)
+            assert (left, top, right) == (0, bar, width - 1) and abs(bottom - (height - 1 - dock)) <= 1, \
+                (left, top, right, bottom, dock)
+            # Hidden: they do not, and it is away with no window there too.
+            mark = size()
+            choose(own, "with-windows", "hidden")
+            wait_in_log(shell_log, mark, "dock hidden on")
+            _, _, rows = shot("hidden")
+            assert probe_at(rows) == (0, bar, width - 1, height - 1), probe_at(rows)
+            press(session, "-M", "logo", "-k", "Down", "-m", "logo")
+            choose(own, "with-windows", "behind")
+
+            # The apps that only run.
+            mark = size()
+            choose(own, "running-apps", "false")
+            shown = wait_in_log(shell_log, mark, "dock: ")
+            assert "org.qt-project.qml" not in re.findall(r"^.*\bdock: .*$", shown, re.M)[-1], shown[-2000:]
+            choose(own, "running-apps", "true")
+
+            # The home screen's icons.
+            mark = size()
+            choose(own, "home-icon-size", "large")
+            grid = re.search(r"home: grid .*, icons (\d+)", wait_in_log(shell_log, mark, "home: grid "))
+            assert int(grid.group(1)) == 50, grid.group(0)
+
+            with VirtualMouse(runtime / display, width, height) as mouse:
+                # Dragged to the edge it is not split.
+                choose(own, "edge-split", "false")
+                assert wait_for(lambda: '<range inner="0" outer="0"/>' in rc.read_text(), 5), rc.read_text()
+                time.sleep(0.5)
+                mouse.press(*title)
+                mouse.drag(1, height // 2)
+                time.sleep(0.8)
+                mouse.release()
+                _, _, rows = shot("not-split")
+                left, top, right, bottom = probe_at(rows)
+                assert bottom - top == 319, (left, top, right, bottom)
+                # Back into the middle, by what shows of its title bar.
+                mouse.press(1, top - 12)
+                mouse.drag(width // 2, height // 2)
+                mouse.release()
+                # A double-click puts it away.
+                choose(windows, "action-double-click-titlebar", "minimize")
+                assert wait_for(lambda: '<action name="Iconify"/>' in rc.read_text(), 5), rc.read_text()
+                time.sleep(0.5)
+                _, _, rows = shot("before-double-click")
+                left, top, right, _ = probe_at(rows)
+                mark = size()
+                mouse.click((left + right) // 2 + 120, top - 12)
+                mouse.click((left + right) // 2 + 120, top - 12)
+                wait_in_log(shell_log, mark, "windows: none shows")
+
+            # What the page asks to put back is there to be asked for. Not
+            # asked here: the tests after this one need the dock they have.
+            offered = as_person(entry, runtime, display, "busctl", "--user", "introspect", "org.mfruitos.Shell",
+                                "/org/mfruitos/Shell", "org.mfruitos.Shell").stdout
+            assert ".ResetDock" in offered and ".ResetHome" in offered, offered
+            assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+            assert not re.search(r"\.qml:\d+", since(shell_log, first)), since(shell_log, first)[-4000:]
+        finally:
+            # Every other test's desktop is as it was.
+            for process in (settings, window):
+                if process:
+                    stop(process)
+            log.close()
+            for name in ("size", "with-windows", "running-apps", "home-icon-size", "edge-split"):
+                as_person(entry, runtime, display, "gsettings", "reset", own, name)
+            as_person(entry, runtime, display, "gsettings", "reset", windows, "action-double-click-titlebar")
+            time.sleep(0.5)
+            if before is None:
+                rc.unlink(missing_ok=True)
+            else:
+                rc.write_bytes(before)
+    toplevels(session, "focus", probe)
+    assert wait_for(lambda: toplevels(session, "find", probe, "state:active").returncode == 0, 10)
+
+
 def test_settings_notifications_page(session, shell):
     """The Notifications page, and the shell that follows it: Do Not Disturb,
     the hours that turn it on, how long a banner shows, and what an app may

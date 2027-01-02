@@ -358,6 +358,15 @@ private Q_SLOTS:
         pinned->remove(u"pinned.desktop"_s);
         pinned->reload();
         QCOMPARE(pinned->apps(), QStringList());
+        // Settings' Put the Dock Back: what the shell came with, and nothing
+        // of the person's left.
+        pinned->reset();
+        QCOMPARE(pinned->apps(), Pinned::defaults());
+        QVERIFY(!QSettings(u"mfruitos"_s, u"shell"_s).contains(u"Dock/pinned"_s));
+        const QStringList first = pinned->apps();
+        for (const QString &id : first)
+            pinned->remove(id);
+        QCOMPARE(pinned->apps(), QStringList());
 
         // In a layout of the person's own it goes back to its place.
         m_layout->move(u"app:alpha.desktop"_s, 0, 0);

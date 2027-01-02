@@ -8,6 +8,12 @@
   the installed ones.
 -->
 <schemalist>
+  <enum id="org.gnome.desktop.GDesktopTitlebarAction">
+    <value nick="toggle-maximize" value="1"/>
+    <value nick="minimize" value="4"/>
+    <value nick="none" value="5"/>
+    <value nick="lower" value="6"/>
+  </enum>
   <enum id="org.gnome.desktop.GDesktopColorScheme">
     <value nick="default" value="0"/>
     <value nick="prefer-dark" value="1"/>
@@ -135,6 +141,11 @@
     </key>
     <key name="picture-uri-dark" type="s">
       <default>''</default>
+    </key>
+  </schema>
+  <schema id="org.gnome.desktop.wm.preferences" path="/org/gnome/desktop/wm/preferences/">
+    <key name="action-double-click-titlebar" enum="org.gnome.desktop.GDesktopTitlebarAction">
+      <default>'toggle-maximize'</default>
     </key>
   </schema>
   <schema id="org.gnome.desktop.notifications" path="/org/gnome/desktop/notifications/">

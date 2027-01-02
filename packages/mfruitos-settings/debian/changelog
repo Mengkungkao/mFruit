@@ -1,3 +1,13 @@
+mfruitos-settings (0.37) trixie; urgency=medium
+
+  * A Desktop & Dock page: how large the dock is and how much it grows under
+    the pointer, where it is while windows are open, whether it has the apps
+    that only run, the size of the icons on the home screen, and what a
+    double-click on a title bar and a drag to the edge do. The dock and the
+    home screen can be put back as they were at first.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 17:37:43 +1100
+
 mfruitos-settings (0.35) trixie; urgency=medium
 
   * A Notifications page: Do Not Disturb, by hand or at the same hours every

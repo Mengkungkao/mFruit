@@ -62,6 +62,20 @@ QString newFileStart()
            "<labwc_config>\n"_s;
 }
 
+// Puts something at a line's start, in front of an end tag that has a line to
+// itself; closing is the indent of one that has not.
+void insertBefore(QString &out, qint64 at, const QString &what, const QString &indent, const QString &closing)
+{
+    qint64 line = at;
+    while (line > 0 && (out.at(line - 1) == u' ' || out.at(line - 1) == u'\t'))
+        --line;
+    const bool ownLine = line > 0 && out.at(line - 1) == u'\n';
+    if (ownLine)
+        out.insert(line, indent + what + u'\n');
+    else
+        out.insert(at, u'\n' + indent + what + u'\n' + closing);
+}
+
 } // namespace
 
 QString LabwcFile::path(const QString &name)
@@ -296,17 +310,6 @@ std::optional<QByteArray> LabwcFile::withDevice(const QByteArray &rcxml, const Q
         return std::nullopt;
 
     QString out = text;
-    // At a line's start, in front of an end tag that has a line to itself.
-    const auto insertBefore = [&out](qint64 at, const QString &what, const QString &indent, const QString &closing) {
-        qint64 line = at;
-        while (line > 0 && (out.at(line - 1) == u' ' || out.at(line - 1) == u'\t'))
-            --line;
-        const bool ownLine = line > 0 && out.at(line - 1) == u'\n';
-        if (ownLine)
-            out.insert(line, indent + what + u'\n');
-        else
-            out.insert(at, u'\n' + indent + what + u'\n' + closing);
-    };
     if (found && found->selfClosing) {
         out.replace(found->start, found->end - found->start, device);
     } else if (found) {
@@ -330,10 +333,84 @@ std::optional<QByteArray> LabwcFile::withDevice(const QByteArray &rcxml, const Q
     } else if (libinputStart >= 0 && libinputSelfClosing) {
         out.replace(libinputStart, libinputEnd - libinputStart, libinput);
     } else if (libinputStart >= 0) {
-        insertBefore(libinputContentEnd, device, u"    "_s, u"  "_s);
+        insertBefore(out, libinputContentEnd, device, u"    "_s, u"  "_s);
     } else {
-        insertBefore(rootContentEnd, libinput, u"  "_s, QString());
+        insertBefore(out, rootContentEnd, libinput, u"  "_s, QString());
     }
+    return out.toUtf8();
+}
+
+std::optional<QByteArray> LabwcFile::withChild(const QByteArray &rcxml, const QString &section,
+                                               const std::function<bool(const QString &, const QString &)> &ours,
+                                               const QString &element)
+{
+    const QString whole = u"<%1>\n    %2\n  </%1>"_s.arg(section, element);
+    if (rcxml.isNull())
+        return (newFileStart() + u"  "_s + whole + u"\n</labwc_config>\n"_s).toUtf8();
+
+    // Where things are in the text, so that only what changes is touched.
+    const QString text = QString::fromUtf8(rcxml);
+    bool inSection = false;
+    QString childName;
+    qint64 childStart = -1;
+    qint64 foundStart = -1;
+    qint64 foundEnd = -1;
+    // The last of that section, and the end of the root's content.
+    qint64 sectionStart = -1;
+    qint64 sectionContentEnd = -1;
+    qint64 sectionEnd = -1;
+    bool sectionSelfClosing = false;
+    qint64 rootContentEnd = -1;
+
+    QXmlStreamReader reader(text);
+    int depth = 0;
+    while (!reader.atEnd()) {
+        reader.readNext();
+        if (!reader.isStartElement() && !reader.isEndElement())
+            continue;
+        // As in withDevice.
+        const qint64 end = reader.characterOffset();
+        const qint64 start = text.lastIndexOf(u'<', end - 1);
+        const bool selfClosing = end >= 2 && text.at(end - 2) == u'/';
+        if (reader.isStartElement()) {
+            ++depth;
+            if (depth == 2 && reader.name() == section) {
+                inSection = true;
+                sectionStart = start;
+                sectionSelfClosing = selfClosing;
+            } else if (depth == 3 && inSection) {
+                childName = reader.name().toString();
+                childStart = start;
+            }
+        } else {
+            if (depth == 3 && inSection && ours(childName, text.sliced(childStart, end - childStart))) {
+                foundStart = childStart;
+                foundEnd = end;
+            } else if (depth == 2 && inSection) {
+                sectionContentEnd = start;
+                sectionEnd = end;
+                inSection = false;
+            } else if (depth == 1) {
+                // "<labwc_config/>" has nothing in it.
+                if (selfClosing)
+                    return withChild(QByteArray(), section, ours, element);
+                rootContentEnd = start;
+            }
+            --depth;
+        }
+    }
+    if (reader.hasError() || rootContentEnd < 0)
+        return std::nullopt;
+
+    QString out = text;
+    if (foundStart >= 0)
+        out.replace(foundStart, foundEnd - foundStart, element);
+    else if (sectionStart >= 0 && sectionSelfClosing)
+        out.replace(sectionStart, sectionEnd - sectionStart, whole);
+    else if (sectionStart >= 0)
+        insertBefore(out, sectionContentEnd, element, u"    "_s, u"  "_s);
+    else
+        insertBefore(out, rootContentEnd, whole, u"  "_s, QString());
     return out.toUtf8();
 }
 

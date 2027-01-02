@@ -75,6 +75,18 @@ void Pinned::put(const QString &id, const QString &before)
         set(apps);
 }
 
+void Pinned::reset()
+{
+    QSettings settings(u"mfruitos"_s, u"shell"_s);
+    // Only from the person's own file.
+    settings.remove(u"Dock/pinned"_s);
+    settings.sync();
+    if (settings.status() != QSettings::NoError)
+        qCWarning(lcDock).noquote() << "dock: cannot write" << settings.fileName();
+    qCDebug(lcDock) << "dock: back to its first apps";
+    reload();
+}
+
 void Pinned::set(const QStringList &apps)
 {
     m_apps = apps;

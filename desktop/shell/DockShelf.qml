@@ -67,6 +67,11 @@ Item {
     // The pointer is on the dock under the windows: the shelf in front
     // comes forward over it and stays while it is there.
     property bool held: false
+    // In front for as long as windows show (Always Visible).
+    property bool always: false
+    // The one on the desktop is away (Hidden), but for an app that is dragged
+    // to it: the one in front comes up when it is wanted.
+    property bool away: false
     // How tall the strip along the edge is that brings the shelf forward.
     property int revealHeight: 2
     // An app from the home screen is over it, to be added: which, and how
@@ -79,7 +84,7 @@ Item {
     property int hideDelay: 600
     property int touchHold: 3000
     // Whether the shelf shows or is on its way.
-    readonly property bool shown: !front || revealed
+    readonly property bool shown: front ? revealed || (always && mode !== DockShelf.Rest) : !away || dropTarget
     // Whether it is all the way out of sight.
     readonly property bool hidden: !body.visible
     // Brought forward by the pointer or a touch.
@@ -446,7 +451,7 @@ Item {
 
         width: shelf.width
         height: shelf.height
-        y: shelf.front && shelf.mode === DockShelf.Hide && !shelf.shown && !Theme.reduceMotion ? shelf.hiddenOffset : 0
+        y: (shelf.front ? shelf.mode === DockShelf.Hide : shelf.away) && !shelf.shown && !Theme.reduceMotion ? shelf.hiddenOffset : 0
         opacity: shelf.shown ? 1 : 0
         visible: shelf.shown || opacity > 0
 

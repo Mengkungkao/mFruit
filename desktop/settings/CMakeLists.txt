@@ -3,7 +3,7 @@
 # links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
 # Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-settings VERSION 0.35 LANGUAGES C CXX)
+project(mfruitos-settings VERSION 0.37 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick WaylandClient)
 # The sound server's client library, for the Sound page.
@@ -72,6 +72,8 @@ set(settings_sources
     "${common_dir}/accesschoices.h" "${common_dir}/accesschoices.cpp"
     "${common_dir}/inputchoices.h" "${common_dir}/inputchoices.cpp"
     "${common_dir}/notificationchoices.h" "${common_dir}/notificationchoices.cpp"
+    "${common_dir}/deskchoices.h" "${common_dir}/deskchoices.cpp"
+    src/deskshell.h src/deskshell.cpp
     "${common_dir}/keyboardlayouts.h" "${common_dir}/keyboardlayouts.cpp"
     src/notificationapps.h src/notificationapps.cpp
     "${common_dir}/iconprovider.h" "${common_dir}/iconprovider.cpp"
@@ -118,6 +120,7 @@ set(settings_qml
     qml/StepRow.qml
     qml/KeyboardPage.qml
     qml/NotificationsPage.qml
+    qml/DesktopDockPage.qml
     qml/DisplayPage.qml
     qml/ScreenLayout.qml
     qml/ChoiceSheet.qml
@@ -271,11 +274,13 @@ if(BUILD_TESTING)
         COMMAND "${CMAKE_COMMAND}" -E copy "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml"
                 "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
                 "${common_dir}/schemas/org.mfruitos.desktop.input.gschema.xml"
-                "${common_dir}/schemas/org.mfruitos.desktop.notifications.gschema.xml" "${test_schemas}"
+                "${common_dir}/schemas/org.mfruitos.desktop.notifications.gschema.xml"
+                "${common_dir}/schemas/org.mfruitos.desktop.dock.gschema.xml" "${test_schemas}"
         COMMAND "${COMPILE_SCHEMAS}" --strict "${test_schemas}"
         DEPENDS "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml" "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
                 "${common_dir}/schemas/org.mfruitos.desktop.input.gschema.xml"
                 "${common_dir}/schemas/org.mfruitos.desktop.notifications.gschema.xml"
+                "${common_dir}/schemas/org.mfruitos.desktop.dock.gschema.xml"
         VERBATIM)
     add_custom_target(test-schemas DEPENDS "${test_schemas}/gschemas.compiled")
     # How the desktop looks, in those settings, and the copy of a picture.
@@ -313,6 +318,18 @@ if(BUILD_TESTING)
     target_link_libraries(tst_notificationapps PRIVATE mfruitsettings PkgConfig::GIO Qt6::DBus Qt6::Test)
     add_dependencies(tst_notificationapps test-schemas)
     add_test(NAME notificationapps COMMAND tst_notificationapps)
+    # What the person chose for the dock, the home screen and the windows.
+    qt_add_executable(tst_deskchoices tests/tst_deskchoices.cpp)
+    target_compile_definitions(tst_deskchoices PRIVATE TEST_SCHEMAS="${test_schemas}")
+    target_link_libraries(tst_deskchoices PRIVATE mfruitsettings PkgConfig::GIO Qt6::Test)
+    add_dependencies(tst_deskchoices test-schemas)
+    add_test(NAME deskchoices COMMAND tst_deskchoices)
+    # Asking the shell, on a bus of the test's own.
+    qt_add_executable(tst_deskshell tests/tst_deskshell.cpp
+        "${common_dir}/tests/testbus.h" "${common_dir}/tests/testbus.cpp")
+    target_include_directories(tst_deskshell PRIVATE "${common_dir}/tests")
+    target_link_libraries(tst_deskshell PRIVATE mfruitsettings Qt6::DBus Qt6::Test)
+    add_test(NAME deskshell COMMAND tst_deskshell)
     # Whether a window can be seen.
     qt_add_executable(tst_windowseen tests/tst_windowseen.cpp)
     target_link_libraries(tst_windowseen PRIVATE mfruitsettings Qt6::Quick Qt6::Test)

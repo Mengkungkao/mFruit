@@ -6,7 +6,8 @@
 //
 // The steps may go up or down. A value between two of them shows at the
 // nearer one. chosen says what the person put it at once they let go, as the
-// compositor reads its files again for each.
+// compositor reads its files again for each; or, with live, at each step on
+// the way, for what can be seen to follow.
 import QtQuick
 import MFruit
 
@@ -18,6 +19,7 @@ FocusScope {
     property real value: 0
     property string startText: ""
     property string endText: ""
+    property bool live: false
     readonly property int step: nearest(value)
     readonly property alias slider: slider
     // Where it is in its column, for the line under it and the highlight.
@@ -70,7 +72,7 @@ FocusScope {
                 objectName: "stepSlider"
 
                 function keep() {
-                    if (!pressed && Math.round(value) !== row.step)
+                    if ((row.live || !pressed) && Math.round(value) !== row.step)
                         row.chosen(row.steps[Math.round(value)]);
                 }
 

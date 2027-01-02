@@ -70,6 +70,7 @@ FocusScope {
         keyboard: keyboardComponent,
         "lock-screen": lockScreenComponent,
         notifications: notificationsComponent,
+        "desktop-dock": desktopDockComponent,
         sound: soundComponent,
         "raspberry-pi": raspberryPiComponent
     })
@@ -519,6 +520,15 @@ FocusScope {
         id: notificationsComponent
 
         NotificationsPage {
+            catalog: catalog
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
+        id: desktopDockComponent
+
+        DesktopDockPage {
             catalog: catalog
             onBack: navigator.back()
         }

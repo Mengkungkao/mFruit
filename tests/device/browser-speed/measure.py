@@ -109,9 +109,10 @@ def session():
     sockets = [path for path in sorted(glob.glob(f"{run}/wayland-*")) if not path.endswith(".lock")]
     if not sockets and "WAYLAND_DISPLAY" not in os.environ:
         sys.exit("the desktop has no Wayland socket: log in on the Pi first")
-    env = {"WAYLAND_DISPLAY": os.path.basename(sockets[0]) if sockets else "", "XDG_SESSION_TYPE": "wayland",
-           "XDG_CURRENT_DESKTOP": "mFruit:wlroots", "DBUS_SESSION_BUS_ADDRESS": f"unix:path={run}/bus"}
-    return {**env, **os.environ, "XDG_RUNTIME_DIR": run}
+    env = {"WAYLAND_DISPLAY": os.path.basename(sockets[0]) if sockets else "",
+           "DBUS_SESSION_BUS_ADDRESS": f"unix:path={run}/bus", **os.environ}
+    # SSH says that it is a terminal, and then Chromium looks for X11.
+    return {**env, "XDG_RUNTIME_DIR": run, "XDG_SESSION_TYPE": "wayland", "XDG_CURRENT_DESKTOP": "mFruit:wlroots"}
 
 
 def command(browser, address, folder):

@@ -67,6 +67,25 @@ class VirtualMouse:
             self._pointer(2, struct.pack("=II", LEFT, state))
             time.sleep(0.05)
 
+    def press(self, x, y, hold=0.1):
+        self.move(x, y)
+        time.sleep(0.05)
+        self._pointer(2, struct.pack("=II", LEFT, 1))
+        self.at = (x, y)
+        time.sleep(hold)
+
+    def drag(self, x, y, steps=12):
+        """With the button down, to (x, y) in steps, as a hand does."""
+        fx, fy = self.at
+        for i in range(1, steps + 1):
+            self.move(fx + (x - fx) * i / steps, fy + (y - fy) * i / steps)
+            time.sleep(0.02)
+        self.at = (x, y)
+
+    def release(self):
+        self._pointer(2, struct.pack("=II", LEFT, 0))
+        time.sleep(0.05)
+
     def _pointer(self, opcode, arguments):
         self._send(5, opcode, struct.pack("=I", int(time.monotonic() * 1000) & 0xffffffff) + arguments)
         self._send(5, 4)

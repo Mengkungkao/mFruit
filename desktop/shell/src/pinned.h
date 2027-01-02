@@ -23,6 +23,9 @@ public:
     // there already, or is not.
     void add(const QString &id);
     void remove(const QString &id);
+    // Before another that is there, or after the others when `before` is
+    // not; one that is there already moves.
+    void put(const QString &id, const QString &before);
     // Reads the settings again.
     void reload();
 

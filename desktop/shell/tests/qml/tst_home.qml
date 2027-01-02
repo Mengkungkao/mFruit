@@ -26,6 +26,7 @@ Item {
         anchors.fill: parent
         topInset: 32
         bottomInset: 80
+        onDroppedOnDock: desktopId => DockApps.pin(desktopId)
         Component.onCompleted: root.loadedAtFirst = loaded
     }
 
@@ -298,6 +299,64 @@ Item {
             wait(600);
             verify(!home.editing);
             mouseRelease(home, at.x, at.y, Qt.RightButton);
+        }
+
+        // From the dock: the icons make room where it is, and it takes that
+        // place; out of a folder too, if it was in one.
+        function test_a_an_app_from_the_dock() {
+            HomeLayout.reset();
+            DockApps.pin("maple.desktop");
+            home.editing = false;
+            home.goTo(0, false);
+            wait(0);
+            compare(HomeLayout.describe().indexOf("Maple"), -1);
+            const birch = Qt.point(cell("birch").x, cell("birch").y), cedar = Qt.point(cell("cedar").x, cell("cedar").y);
+            home.incomingPoint = middle(cell("birch"));
+            home.incoming = true;
+            compare(home.incomingSlot, 1);
+            compare(cell("alder").x, home.cellX(0, 0));
+            tryCompare(cell("birch"), "x", cedar.x);
+            tryCompare(cell("birch"), "y", cedar.y);
+            // The page's last one goes to the next page.
+            tryCompare(cell(HomeLayout.keyAt(0, 5).slice(4, -8)), "x", home.cellX(1, 0));
+            const at = home.receive("maple.desktop");
+            verify(!home.incoming);
+            compare(HomeLayout.keyAt(0, 1), "app:maple.desktop");
+            compare(HomeLayout.keyAt(0, 2), "app:birch.desktop");
+            compare(DockApps.pinned.indexOf("maple.desktop"), -1);
+            compare(cell("maple").x, birch.x);
+            const there = middle(cell("maple"));
+            verify(Math.abs(there.x - at.x) <= 1 && Math.abs(there.y - at.y) <= 1, there + " " + at);
+
+            const folder = HomeLayout.makeFolder("app:maple.desktop", "app:birch.desktop");
+            HomeLayout.commit();
+            DockApps.pin("maple.desktop");
+            compare(HomeLayout.takeFromDock("maple.desktop", 0, 0), "app:maple.desktop");
+            HomeLayout.commit();
+            compare(HomeLayout.keyAt(0, 0), "app:maple.desktop");
+            verify(HomeLayout.isFolder(folder));
+            compare(HomeLayout.takeFromDock("none.desktop", 0, 0), "");
+            HomeLayout.reset();
+        }
+
+        // The dock's own list: a place among the pinned apps that show.
+        function test_a_places_in_the_dock() {
+            for (const id of DockApps.pinned.slice())
+                DockApps.unpin(id);
+            for (const id of ["alder", "birch", "cedar"])
+                DockApps.pin(id + ".desktop");
+            verify(DockApps.place("cedar.desktop", 0));
+            compare(DockApps.pinned.join(" "), "cedar.desktop alder.desktop birch.desktop");
+            verify(DockApps.place("cedar.desktop", 2));
+            compare(DockApps.pinned.join(" "), "alder.desktop birch.desktop cedar.desktop");
+            verify(DockApps.place("elm.desktop", 1));
+            compare(DockApps.pinned.join(" "), "alder.desktop elm.desktop birch.desktop cedar.desktop");
+            compare(DockApps.count, 4);
+            verify(!DockApps.place("appid:none", 0));
+            verify(!DockApps.place("alder.desktop", -1));
+            for (const id of DockApps.pinned.slice())
+                DockApps.unpin(id);
+            compare(DockApps.count, 0);
         }
 
         // Onto the dock: it is there, and no longer here. Beside the dock it

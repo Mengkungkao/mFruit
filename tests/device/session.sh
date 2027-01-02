@@ -513,6 +513,11 @@ if ask "On the home screen (Super+D), hold an app and drag it onto the dock: is 
 else
 	fail "an app dragged onto the dock was not added, or did not come back"
 fi
+if ask "On the home screen, drag the file manager in the dock to the right, past the app beside it. Do the others slide aside, and do the two swap places? Now drag it up onto the home screen: do the icons there make room, and is it where you let it go, and no longer in the dock (unless it is open)? Hold it and drag it back into the middle of the dock: is it there, between two apps? (Tap Done after that.)"; then
+	pass "apps are dragged along, out of and into the dock"
+else
+	fail "dragging apps along, out of or into the dock did not work"
+fi
 if ask "Start Calculator or another small app from the home screen. In its dock menu choose Terminate: does it ask once more? Press it again: did the app end at once?"; then
 	pass "Terminate asks twice and ends the app"
 else

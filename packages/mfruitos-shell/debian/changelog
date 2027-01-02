@@ -1,3 +1,13 @@
+mfruitos-shell (0.41) trixie; urgency=medium
+
+  * Apps in the dock are dragged left and right to swap places, and out of
+    it onto the home screen, where the icons make room for them. An app from
+    the home screen lands in the dock where it is let go, and one that only
+    runs is kept in the dock when it is dropped before the divider.
+  * The dock keeps its icons when an app comes or goes: only that one fades.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 11:56:15 +1100
+
 mfruitos-shell (0.40) trixie; urgency=medium
 
   * Built together with the passcode of the login screen and the lock screen.

@@ -50,12 +50,21 @@ ShellWindow {
     property bool menuOpen: false
     // An app from the home screen is over it; where that is, on the screen.
     property alias dropTarget: shelf.dropTarget
+    property alias dropKey: shelf.dropKey
+    property point dropPoint: Qt.point(0, 0)
+    // Carries an app that is dragged from here.
+    property DockDrag drag: null
     readonly property rect area: Qt.rect(shelf.screenPosition.x + shelf.shelfRect.x, shelf.screenPosition.y + shelf.shelfRect.y,
                                          shelf.shelfRect.width, shelf.shelfRect.height)
 
     signal touched
     // An app's menu, over its icon on the screen.
     signal menuRequested(string key, rect anchor, bool touch)
+
+    // The app from the home screen over it is let go: into the room for it.
+    function accept(desktopId: string) {
+        shelf.accept(desktopId);
+    }
 
     scope: "mfruit-shell-dock"
     title: "mfruit-shell dock"
@@ -95,10 +104,16 @@ ShellWindow {
         iconSize: root.iconSize
         bottomGap: root.gap
         backdrop: blurred.texture
+        dropX: root.dropPoint.x - screenPosition.x - width / 2
         // Where it is on the screen: in the middle, at the bottom.
         screenPosition: Qt.point((root.screenWidth - root.width) / 2, root.screenHeight - root.height + y)
 
         onActivated: index => DockApps.activate(index)
+        onDragStarted: root.drag?.begin(shelf)
+        onDragMoved: root.drag?.follow()
+        onPlaced: (key, position) => DockApps.place(key, position)
+        onTakenOut: key => root.drag?.takeOut(key)
+        onLetDown: key => root.drag?.land(key)
         onTouched: root.touched()
         onMenuRequested: (key, anchor, touch) => root.menuRequested(key, Qt.rect(screenPosition.x + anchor.x,
                                                                                screenPosition.y + anchor.y,

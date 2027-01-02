@@ -445,10 +445,10 @@ TestCase {
     function test_reduce_motion_only_fades() {
         Theme.reduceMotion = true;
         showWith(checks.makeWithPasscode(5));
-        const line = screen.passwordLine;
+        const line = screen.entryPlaces.passwordLine;
         screen.keyboardShown = false;
         screen.usingPassword = true;
-        fuzzyCompare(screen.line, line, 1);
+        fuzzyCompare(screen.entryPlaces.line, line, 1);
         compare(screen.place, 1);
         verify(screen.mix < 1);
         tryCompare(screen, "mix", 1);

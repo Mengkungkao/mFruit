@@ -20,6 +20,8 @@ private:
     bool m_password = true;
     bool m_automatic = false;
     int m_started = 0;
+    bool m_running = false;
+    const Locker::Ask m_ask = [this](const std::function<void(bool)> &answer) { answer(m_running); };
     std::unique_ptr<Locker> m_locker;
 
 private Q_SLOTS:
@@ -38,7 +40,8 @@ private Q_SLOTS:
         m_password = true;
         m_automatic = false;
         m_started = 0;
-        m_locker = std::make_unique<Locker>(true, [this] { ++m_started; });
+        m_running = false;
+        m_locker = std::make_unique<Locker>(true, [this] { ++m_started; }, m_ask);
     }
     void cleanup() { m_locker.reset(); }
 
@@ -160,7 +163,7 @@ private Q_SLOTS:
     {
         m_password = false;
         g_settings_set_uint(m_settings, "lock-delay", 0);
-        m_locker = std::make_unique<Locker>(true, [this] { ++m_started; });
+        m_locker = std::make_unique<Locker>(true, [this] { ++m_started; }, m_ask);
         m_password = true;
         m_locker->setScreenOff(true);
         QTRY_COMPARE(m_started, 1);
@@ -174,10 +177,23 @@ private Q_SLOTS:
         QCOMPARE(m_started, 1);
     }
 
+    void whetherItIsLocked()
+    {
+        QSignalSpy answers(m_locker.get(), &Locker::looked);
+        m_locker->look();
+        m_running = true;
+        m_locker->look();
+        m_locker = std::make_unique<Locker>(false, [this] { ++m_started; }, m_ask);
+        QCOMPARE(answers, QList<QVariantList>({{false}, {true}}));
+        QSignalSpy without(m_locker.get(), &Locker::looked);
+        m_locker->look();
+        QCOMPARE(without, QList<QVariantList>({{false}}));
+    }
+
     void notInstalled()
     {
         g_settings_set_uint(m_settings, "lock-delay", 0);
-        m_locker = std::make_unique<Locker>(false, [this] { ++m_started; });
+        m_locker = std::make_unique<Locker>(false, [this] { ++m_started; }, m_ask);
         m_locker->setScreenOff(true);
         m_locker->now();
         QTest::qWait(100);

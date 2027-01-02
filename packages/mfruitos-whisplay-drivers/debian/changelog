@@ -1,3 +1,12 @@
+mfruitos-whisplay-drivers (0.2) trixie; urgency=medium
+
+  * The HAT's button and light have drivers: the overlay describes them to the
+    kernel (controls.dtsi), which reads the button and lights the three LEDs.
+    The desktop uses the button, and mfruitos-system the light. PiSugar's demo
+    cannot use them any more, as the kernel has their pins.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 13:30:00 +1100
+
 mfruitos-whisplay-drivers (0.1) trixie; urgency=medium
 
   * Initial release: PiSugar's driver for the Whisplay HAT Plus, 1.1.3, built

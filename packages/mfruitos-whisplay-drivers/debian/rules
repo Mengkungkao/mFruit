@@ -12,11 +12,15 @@ DEMO := debian/mfruitos-whisplay-demo
 override_dh_auto_clean:
 	rm -rf build
 
-# The preprocessor puts the overlay together, as PiSugar's install.sh does.
+# The preprocessor puts the overlay together, as PiSugar's install.sh does,
+# here with mFruit OS's part for the button and the light (controls.dtsi)
+# before its __overrides__.
 # dtc's warnings are about the nodes the overlay adds to, which it cannot see.
 override_dh_auto_build:
 	mkdir -p build
-	cd upstream/overlay && cpp -nostdinc -undef -x assembler-with-cpp whisplay-plus.dts >../../build/whisplay-plus.pre
+	sed 's,^\t__overrides__ {,#include "../../controls.dtsi"\n&,' upstream/overlay/whisplay-plus.dts >build/whisplay-plus.dts
+	grep -q controls.dtsi build/whisplay-plus.dts
+	cd upstream/overlay && cpp -nostdinc -undef -x assembler-with-cpp -iquote . ../../build/whisplay-plus.dts >../../build/whisplay-plus.pre
 	dtc -q -@ -I dts -O dtb -o build/whisplay-plus.dtbo build/whisplay-plus.pre
 
 override_dh_auto_install:

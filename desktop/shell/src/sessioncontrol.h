@@ -30,6 +30,8 @@ public:
     Q_INVOKABLE void logOut();
     Q_INVOKABLE void reboot();
     Q_INVOKABLE void powerOff();
+    // By the name PowerQuestion.qml has for it: "logOut", "restart", "shutDown".
+    Q_INVOKABLE void act(const QString &action);
 
     // Sends labwc a signal: SIGTERM ends it (labwc --exit), SIGHUP makes it
     // read its settings again (labwc --reconfigure). False if $LABWC_PID is

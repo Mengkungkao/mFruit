@@ -20,7 +20,8 @@ Description: screen, touch and sound of the Whisplay HAT Plus for mFruit OS
  modules for its screen and its sound card, built on the device with DKMS
  for each kernel that is installed, and the device tree overlay that the
  HAT's own EEPROM asks the firmware for. The touch controller's driver comes
- with the kernel.
+ with the kernel. The overlay also describes the HAT's button and its light,
+ for the kernel's own drivers.
  .
  It also adds the firmware settings the HAT needs, as a marked block at the
  top of /boot/firmware/config.txt. Removing the package takes them out.
@@ -39,5 +40,6 @@ Depends: fonts-dejavu-core,
          ${misc:Depends}
 Description: PiSugar's hardware demo for the Whisplay HAT Plus
  PiSugar's own demo, unchanged: one screen that shows the touch points, plays
- a tone, records with the microphone, lights the RGB LED, reads the button,
- and shows the motion sensor and the compass live.
+ a tone, records with the microphone, and shows the motion sensor and the
+ compass live. Its buttons for the RGB LED and its picture of the HAT's button
+ do nothing here: the kernel's drivers have those pins.

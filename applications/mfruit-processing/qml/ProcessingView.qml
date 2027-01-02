@@ -16,6 +16,9 @@ FocusScope {
     // One column of figures less, and Who under the name.
     readonly property bool narrow: width < 640
     readonly property bool low: height < 560
+    // Over the on-screen keyboard of a small screen: only the search field
+    // and what it finds have room, and not the title and the figures.
+    readonly property bool squeezed: height < 420
     readonly property real margin: narrow ? Theme.space.margin : Theme.space.xl
     readonly property real pageWidth: Math.min(width - 2 * margin, 1100)
     // How long the rows wait after the pointer moved over them.
@@ -107,6 +110,7 @@ FocusScope {
             id: title
 
             height: Math.max(40, implicitHeight)
+            visible: !view.squeezed
             textStyle: Theme.type.title1
             emphasized: true
             text: "Processing"
@@ -120,6 +124,7 @@ FocusScope {
 
             y: title.height + Theme.space.xs
             width: parent.width
+            visible: !view.squeezed
             columns: view.narrow ? 2 : shown
             spacing: Theme.space.sm
 
@@ -157,7 +162,7 @@ FocusScope {
         Item {
             id: tools
 
-            y: tiles.y + tiles.height + Theme.space.md
+            y: view.squeezed ? 0 : tiles.y + tiles.height + Theme.space.md
             width: parent.width
             height: view.narrow ? segments.height + Theme.space.xs + field.height : field.height
 

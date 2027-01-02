@@ -10,7 +10,8 @@
 # runs no XDG autostart files, so the unit is asked for here by name: with
 # no file there is no unit, and nothing starts.
 #
-# The screens as Settings set them: mfruitos-displays.service.
+# The screens as Settings set them: mfruitos-displays.service. Desktop,
+# Downloads, Pictures and the others: mfruitos-user-folders.service.
 [Unit]
 Description=mFruit OS desktop session
 Documentation=man:mfruitos-session(1)
@@ -20,3 +21,4 @@ After=graphical-session-pre.target
 Wants=mfruit-shell.service
 Wants=app-squeekboard@autostart.service
 Wants=mfruitos-displays.service
+Wants=mfruitos-user-folders.service

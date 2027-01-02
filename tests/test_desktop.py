@@ -133,6 +133,7 @@ def test_it_installs_its_files():
         "NetworkManager/mfruitos-wifi-powersave.conf usr/lib/NetworkManager/conf.d/\n"
         "applications/pcmanfm-desktop-pref.desktop usr/share/mfruitos/applications/\n"
         "applications/htop.desktop usr/share/mfruitos/applications/\n"
+        "applications/pcmanfm.desktop usr/share/mfruitos/applications/\n"
         "applications/zutty.desktop usr/share/mfruitos/applications/\n"
         "htop/htoprc etc/\n"
         "thonny/mfruit_dark_mode.py usr/lib/python3/dist-packages/thonnycontrib/\n"
@@ -237,22 +238,23 @@ def test_entries_that_mfruit_os_hides(name, shown):
     assert 'u"/usr/share/mfruitos/applications"_s' in apps
 
 
-@pytest.mark.parametrize("name,shown,icon", [("zutty", "Command", "zutty")])
-def test_apps_shown_under_mfruit_names(name, shown, icon):
-    """Zutty under mFruit OS's name, with the icon theme's drawing: a copy of
-    its entry, which the shell reads first, that keeps how it starts and
-    shows only when the app is installed."""
+@pytest.mark.parametrize("name,shown,command,icon", [("zutty", "Command", "zutty", "zutty"),
+                                                     ("pcmanfm", "File", "pcmanfm %U", "system-file-manager")])
+def test_apps_shown_under_mfruit_names(name, shown, command, icon):
+    """Zutty and PCManFM under mFruit OS's names, with the icon theme's
+    drawings: a copy of their entries, which the shell reads first, that keeps
+    how they start and shows only when the app is installed."""
     parser = configparser.ConfigParser(interpolation=None)
     parser.optionxform = str
     parser.read_string((PKG / "applications" / f"{name}.desktop").read_text())
     entry = parser["Desktop Entry"]
     assert entry["Type"] == "Application" and entry["Name"] == shown
-    assert entry["Exec"] == name and entry["TryExec"] == name
+    assert entry["Exec"] == command and entry["TryExec"] == name
     assert entry["Icon"] == icon
     assert name in entry["Keywords"].split(";"), "its own name still finds it in search"
     assert "Hidden" not in entry and "NoDisplay" not in entry
     drawn = (REPO / "desktop" / "themes" / "system" / "generate.py").read_text()
-    assert f'"{icon}": GRAPHITE' in drawn
+    assert f'    "{icon}": ' in drawn
 
 
 class FakeWorkbench:

@@ -42,6 +42,8 @@ public:
     // A picture of the person's: "photo.png", 400 by 300 and red. text.png
     // is none.
     Q_INVOKABLE QUrl picture(const QString &file) const;
+    // More pictures there, of all colours, and the folder Holiday with two.
+    Q_INVOKABLE void makeAlbum() const;
     // Where those are: the person's Pictures folder.
     QString folder() const;
     // The copies Settings keeps.

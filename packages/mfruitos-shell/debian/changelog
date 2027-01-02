@@ -1,3 +1,13 @@
+mfruitos-shell (0.68) trixie; urgency=medium
+
+  * An app in a window that comes to a built-in screen, because its monitor
+    was pulled out or turned off, fills that screen. It kept the size it had
+    on the monitor, and was cut off.
+  * The home screen stays in front of the desktop that the file manager draws
+    when a screen comes or goes while it is open.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 23:20:00 +1100
+
 mfruitos-shell (0.63) trixie; urgency=medium
 
   * With what main has: when an app wants the saved passwords and they are

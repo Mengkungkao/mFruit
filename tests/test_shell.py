@@ -119,7 +119,9 @@ def test_status_sources_poll_nothing():
 
 
 def test_shell_surfaces_are_layer_surfaces():
-    for qml, scope, layer in (("Background.qml", "mfruit-shell-background", "BackgroundLayer"),
+    # The background is over what PCManFM draws by itself on the background
+    # layer when a screen comes or goes.
+    for qml, scope, layer in (("Background.qml", "mfruit-shell-background", "BottomLayer"),
                               ("StatusBar.qml", "mfruit-shell-status-bar", "TopLayer"),
                               ("Dock.qml", "mfruit-shell-dock", "BottomLayer"),
                               ("DockFront.qml", "mfruit-shell-dock-front", "TopLayer"),

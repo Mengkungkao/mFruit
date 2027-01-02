@@ -128,7 +128,7 @@ if [ -z "$run_id" ]; then
 	exit 1
 fi
 wait_for_log 'windows: listed by the compositor' 15 "it knows which windows are open" || exit 1
-wait_for_log 'list: .*PCMan File Manager' 15 "the file manager is among the apps" || exit 1
+wait_for_log 'list: .*File' 15 "the file manager is among the apps" || exit 1
 app_log | grep -oE 'list: .*' | tail -n 1 | tee -a "$log"
 ask "Is Processing on the screen, with four figures at the top and a line for each app that is open, with its icon?" "the apps are listed"
 say "The Pi says: $(on_pi "free -m | awk '/^Mem/ {print \$3 \" MB in use of \" \$2}'"), $(on_pi 'cat /sys/class/thermal/thermal_zone0/temp') thousandths of a degree"

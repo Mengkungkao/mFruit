@@ -111,6 +111,35 @@ Item {
             tryCompare(find("item-name"), "activeFocus", true);
         }
 
+        // On the Whisplay HAT Plus, where the desktop's chooser had its button
+        // off the edge: all of it is there, and a tap is enough.
+        function test_my_picture_on_a_small_screen_data() {
+            return [{ tag: "upright", width: 480, height: 608 }, { tag: "lying", width: 640, height: 448 }];
+        }
+
+        function test_my_picture_on_a_small_screen(data) {
+            const width = root.width, height = root.height;
+            root.width = data.width;
+            root.height = data.height;
+            mockLook.reset();
+            mockLook.makeAlbum();
+            const page = start();
+            verify(!find("ownAvatar").pictured);
+            page.openChooser();
+            const panel = page.chooser.panel;
+            tryCompare(panel, "y", page.chooser.height - panel.height);
+            tryVerify(() => findChild(page.chooser, "entry-garden 14.png") !== null);
+            wait(50);
+            const picture = findChild(page.chooser, "entry-garden 14.png");
+            const at = picture.mapToItem(root, 0, 0);
+            verify(at.x >= 0 && at.y >= 0 && at.x + picture.width <= root.width && at.y + picture.height <= root.height);
+            mouseClick(picture);
+            tryVerify(() => !page.chooser.visible);
+            tryCompare(find("ownAvatar"), "pictured", true);
+            root.width = width;
+            root.height = height;
+        }
+
         function test_my_picture() {
             const page = start();
             page.openChooser();

@@ -1,6 +1,9 @@
 // The desktop's background on one screen: the wallpaper, under every app and
 // under the status bar and the dock, and the home screen on it. They come
-// out of black with the bar and the dock (Entrance). A
+// out of black with the bar and the dock (Entrance). It is on the bottom
+// layer, where the dock is too, made after it and so over it, and not on the
+// background layer: there, the desktop that PCManFM draws by itself when a
+// screen comes or goes would cover it. A
 // folder that is open has a window of its own (HomeFolder), so this one never
 // takes the keyboard.
 pragma ComponentBehavior: Bound
@@ -25,7 +28,7 @@ ShellWindow {
 
     scope: "mfruit-shell-background"
     title: "mfruit-shell"
-    layer: ShellWindow.BackgroundLayer
+    layer: ShellWindow.BottomLayer
     edges: ShellWindow.TopEdge | ShellWindow.BottomEdge | ShellWindow.LeftEdge | ShellWindow.RightEdge
     exclusiveZone: -1
     color: Theme.color.background

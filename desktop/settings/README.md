@@ -254,8 +254,13 @@ mfruit-settings --list             # what can be opened (no screen needed)
   - **Wallpaper**: Accent, a gradient that follows the accent colour; the
     drawings in `backgrounds/mfruitos/` of the data folders, `NAME-light.*`
     with `NAME-dark.*`; and Your Picture, once there is one. **Choose a
-    Picture…** opens the desktop's file chooser (GTK's, through Qt's platform
-    theme), in the Pictures folder when there is one.
+    Picture…** opens a sheet with the pictures themselves (`PictureChooser`):
+    those in Pictures, Downloads, Desktop, the home folder and what is plugged
+    in, the newest first, and the folders there; a tap on one chooses it. It
+    opens in Pictures, or in the first of them that has any. It fits every
+    window Settings has; the desktop's own file chooser (GTK's) is 554 pixels
+    wide at least, with its button at the far end, and a Whisplay HAT Plus
+    upright has 480.
   - Settings keeps **its own copy** of a picture, in
     `~/.local/share/mfruitos/wallpapers/`: turned upright, in sRGB, no larger
     than the screens need, as a JPEG (a PNG when some of it is transparent).
@@ -412,7 +417,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `qml/AppearancePage.qml` | Appearance: light and dark, the accent colours, the wallpapers |
 | `qml/ChoiceGrid.qml`, `qml/ChoiceTile.qml` | Choices beside each other, of which one is in use, and one of them |
 | `qml/DesktopPreview.qml` | A small picture of the desktop, or of a wallpaper |
-| `qml/PictureChooser.qml` | The file chooser, loaded when it is first opened |
+| `qml/PictureChooser.qml`, `src/picturefolder.*` | The sheet to choose a picture in, loaded when it is first opened, and the places and folders it shows |
 | `qml/DateTimePage.qml` | Date & Time, with its time zone, date and time sheets |
 | `qml/RaspberryPiPage.qml` | Raspberry Pi: the interfaces, remote access and how it starts |
 | `qml/RestartBar.qml` | The bar with Restart Now, while a change waits for a restart |

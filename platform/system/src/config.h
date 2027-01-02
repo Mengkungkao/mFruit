@@ -27,12 +27,12 @@ typedef struct {
   char *localtime;      /* /etc/localtime */
   char *timezone;       /* /etc/timezone */
   char *zoneinfo;       /* /usr/share/zoneinfo */
-  char *root;           /* what stands for /, or NULL */
   char *passwd;         /* /etc/passwd */
   char *group;          /* /etc/group */
   char *shadow;         /* /etc/shadow */
   char *passcodes;      /* /var/lib/mfruitos-passcode */
   char *passcode_memory; /* /run/mfruitos-passcode */
+  char *root;           /* "", or what is in the place of / in the tests */
   char *autologin;      /* the drop-in of getty@tty1.service that logs someone in */
   char *cmdline;        /* /boot/firmware/cmdline.txt */
   char *keyboard;       /* /etc/default/keyboard */

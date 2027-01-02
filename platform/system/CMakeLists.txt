@@ -1,13 +1,15 @@
 cmake_minimum_required(VERSION 3.25)
 # The version is the package's (debian/changelog); tests/test_system.py
 # checks that they agree.
-project(mfruitos-system VERSION 0.21 LANGUAGES C)
+project(mfruitos-system VERSION 0.22 LANGUAGES C)
 
 include(GNUInstallDirs)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0>=2.80 gio-unix-2.0)
 # Hashes: libcrypt-dev, which every C compiler brings on Debian.
 pkg_check_modules(CRYPT REQUIRED IMPORTED_TARGET libcrypt)
+# The key of the saved passwords (src/keys.h).
+pkg_check_modules(GCRYPT REQUIRED IMPORTED_TARGET libgcrypt)
 pkg_get_variable(GLIB_COMPILE_RESOURCES gio-2.0 glib_compile_resources)
 if(NOT GLIB_COMPILE_RESOURCES)
     find_program(GLIB_COMPILE_RESOURCES glib-compile-resources REQUIRED)
@@ -45,6 +47,8 @@ add_library(system STATIC
     src/passcode.c src/passcode.h
     src/people.c src/people.h
     src/tries.c src/tries.h
+    src/keys.c src/keys.h
+    src/keyring.c src/keyring.h
     src/settings.c src/settings.h
     src/restart.c src/restart.h
     src/authority.c src/authority.h
@@ -53,7 +57,7 @@ add_library(system STATIC
     src/guard.c src/guard.h
     ${CMAKE_CURRENT_BINARY_DIR}/resources.c ${CMAKE_CURRENT_BINARY_DIR}/resources.h)
 target_include_directories(system PUBLIC src ${CMAKE_CURRENT_BINARY_DIR})
-target_link_libraries(system PUBLIC PkgConfig::GIO PkgConfig::CRYPT)
+target_link_libraries(system PUBLIC PkgConfig::GIO PkgConfig::CRYPT PkgConfig::GCRYPT)
 target_compile_definitions(system PUBLIC G_LOG_DOMAIN="mfruitos-system"
     GLIB_VERSION_MIN_REQUIRED=GLIB_VERSION_2_80 GLIB_VERSION_MAX_ALLOWED=GLIB_VERSION_2_80)
 target_compile_options(system PUBLIC -Wall -Wextra -Wno-unused-parameter -Wshadow -Wstrict-prototypes)
@@ -107,7 +111,7 @@ install(FILES org.mfruitos.system1.rules org.mfruitos.packages.rules
 option(BUILD_TESTING "Build the unit tests" ON)
 if(BUILD_TESTING)
     enable_testing()
-    foreach(name raspi settings timezone clock boot panel keyboard firmware packages passcode tries people restart service wifi screens light guard)
+    foreach(name raspi settings timezone clock boot panel keyboard firmware packages passcode tries keys keyring people restart service wifi screens light guard)
         add_executable(test-${name} tests/test-${name}.c)
         target_link_libraries(test-${name} PRIVATE system wifi screens)
         add_test(NAME ${name} COMMAND test-${name})

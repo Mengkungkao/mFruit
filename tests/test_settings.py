@@ -38,7 +38,8 @@ def test_every_qml_file_is_in_the_module():
     files += [f'"${{common_dir}}/qml/{p.name}"' for p in (COMMON / "qml").glob("*.qml")]
     # And what it takes from the login screen, for choosing a passcode and
     # the person's picture.
-    files += [f'"${{common_dir}}/qml/login/{name}.qml"' for name in ("PasscodePane", "WaitPane", "LinkButton", "Avatar")]
+    files += [f'"${{common_dir}}/qml/login/{name}.qml"' for name in ("PasscodePane", "PasswordField", "WaitPane",
+                                                                      "LinkButton", "Avatar")]
     assert sorted(cmake_list(r"set\(settings_qml\s([^)]*)\)")) == sorted(files)
     # qmllint reads the module's own list of files, so it lints them all,
     # and fails on any warning.
@@ -245,12 +246,12 @@ def test_package_builds_settings_with_cmake():
     # mfruitos-desktop-theme 0.6 has the wallpapers and the themes for every
     # accent, and mfruitos-system 0.10 the clock, how the Pi starts, the
     # firmware, who may install updates, and clearing the downloaded packages;
-    # its 0.19 opens the Lock Screen page for the password.
+    # its 0.22 sets the passcode with the password.
     # mfruitos-core opens mFruit Store and the file manager for the Storage
     # page, and UDisks has the USB drives.
     assert {"mfruitos-core", "udisks2"} <= {d.strip() for d in recommends.split(",")}
     for package, version in (("mfruitos-shell", "0.56"), ("mfruitos-desktop-theme", "0.8"),
-                             ("mfruitos-system", "0.21")):
+                             ("mfruitos-system", "0.22")):
         assert f"{package} (>= {version})" in recommends, package
         changelog = (REPO / "packages" / package / "debian" / "changelog").read_text()
         assert f"{package} ({version})" in changelog, package
@@ -468,7 +469,7 @@ def test_about_reads_files_and_asks_the_system_service():
         assert path in sources, path
     assert "/dev/" not in sources
     recommends = (REPO / "packages" / "mfruitos-settings" / "debian" / "control").read_text().split("Recommends:")[1]
-    assert "mfruitos-system (>= 0.21)," in recommends
+    assert "mfruitos-system (>= 0.22)," in recommends
 
 
 def test_storage_leaves_what_needs_root_to_the_system_service():

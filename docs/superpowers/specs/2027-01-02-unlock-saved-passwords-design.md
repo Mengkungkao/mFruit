@@ -60,16 +60,17 @@ is small, looks different and is not made for a finger.
 
 ## The passcode here
 
-Not built: it needs a decision of the owner's. To open the saved passwords
+The owner chose A on 2027-01-02, and it is built
+([design](2027-01-02-wrong-tries-design.md)). To open the saved passwords
 with the passcode, the computer has to keep their key encrypted with six
 digits. Someone with the SD card can try all million of them, and then read
 every saved password.
 
 - **A**: both open them, with that risk.
-- **B**: only the password does, as now.
+- **B**: only the password does, as before.
 
-The screen has room for the passcode's dots and number buttons
-(`PasscodePane`), which the login and lock screens share.
+The screen has the passcode's dots and number buttons (`PasscodePane`), which
+the login and lock screens share, and a line that changes to the password.
 
 ## Tests
 

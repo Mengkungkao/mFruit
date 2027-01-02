@@ -5,15 +5,13 @@
 // first user's sudo needs none. Anyone else, and an administrator logged in
 // from elsewhere (over SSH), is asked for an administrator's password, as
 // org.mfruitos.system1.policy says. So is everyone who clears the downloaded
-// packages: that is not a setting that can be put back. And so is everyone
-// who changes their passcode, or opens the Lock Screen settings, for their own
-// password: otherwise whoever finds the desktop open could choose one. Adding,
-// changing and deleting people asks for an administrator's, every time, for the
-// same reason.
+// packages: that is not a setting that can be put back. And everyone who opens
+// the Lock Screen settings is asked for their own password: otherwise whoever
+// finds the desktop open could change them. Adding, changing and deleting
+// people asks for an administrator's, every time, for the same reason.
 polkit.addRule(function(action, subject) {
     if (action.id.indexOf("org.mfruitos.system1.") == 0 &&
         action.id != "org.mfruitos.system1.clear-packages" &&
-        action.id != "org.mfruitos.system1.passcode" &&
         action.id != "org.mfruitos.system1.users" &&
         action.id != "org.mfruitos.system1.confirm" &&
         subject.local && subject.active && subject.isInGroup("sudo")) {

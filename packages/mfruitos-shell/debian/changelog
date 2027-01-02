@@ -1,3 +1,11 @@
+mfruitos-shell (0.67) trixie; urgency=medium
+
+  * Unlock Saved Passwords takes the passcode: six dots and number buttons, as
+    on the lock screen, with a line that changes to the password and back.
+    After too many wrong ones it says how long the next one waits.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 02:35:17 +1100
+
 mfruitos-shell (0.63) trixie; urgency=medium
 
   * With what main has: when an app wants the saved passwords and they are

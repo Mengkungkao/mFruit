@@ -536,7 +536,12 @@ void MockBus::configureSystem(const QVariantMap &values, bool denySet)
                 "ret = args[0] in self.waiting()"_s});
     const QString passcodes = u"org.mfruitos.System1.Passcode"_s;
     const QString file = u"import os\npath = os.path.join(os.environ['MFRUIT_TEST_PASSCODES'], str(os.getuid()))\n"_s;
-    mock(system1Path, u"AddMethod"_s, {passcodes, u"Authorize"_s, QString(), QString(), deny + u"pass"_s});
+    // The password is "apple".
+    const QString proof = u"def prove(password):\n"
+                           "    if password != 'apple':\n"
+                           "        raise dbus.exceptions.DBusException('that is not the password', "
+                           "name='org.freedesktop.DBus.Error.AccessDenied')\n"
+                           "prove("_s;
     mock(system1Path, u"AddMethod"_s, {passcodes, u"Confirm"_s, QString(), QString(), deny + u"pass"_s});
     // As mfruitos-system: a file beside it says that only the password does.
     mock(system1Path, u"AddMethod"_s,
@@ -544,10 +549,12 @@ void MockBus::configureSystem(const QVariantMap &values, bool denySet)
           file + u"ret = ('password' if os.path.exists(path + '.password') or not os.path.exists(path) else\n"
                   "       'right' if open(path).read() == args[0] else 'wrong')"_s});
     mock(system1Path, u"AddMethod"_s,
-         {passcodes, u"Set"_s, u"s"_s, QString(), deny + file + u"open(path, 'w').write(args[0])"_s});
+         {passcodes, u"Set"_s, u"ss"_s, QString(),
+          deny + proof + u"args[1])\n"_s + file + u"open(path, 'w').write(args[0])\nopen(path + '.keyring', 'w')"_s});
     mock(system1Path, u"AddMethod"_s,
-         {passcodes, u"Remove"_s, QString(), QString(),
-          deny + file + u"if os.path.exists(path):\n    os.unlink(path)"_s});
+         {passcodes, u"Remove"_s, u"s"_s, QString(),
+          deny + proof + u"args[0])\n"_s + file
+              + u"for name in (path, path + '.keyring'):\n    if os.path.exists(name):\n        os.unlink(name)"_s});
     mock(system1Path, u"AddMethod"_s, {settings, u"SetTime"_s, u"x"_s, QString(), deny + u"pass"_s});
     QDBusMessage configure = QDBusMessage::createMethodCall(system1, system1Path, testInterface, u"Configure"_s);
     configure << values << denySet;
@@ -563,6 +570,17 @@ void MockBus::setPasscode(const QString &passcode)
         file.remove();
     else if (file.open(QIODevice::WriteOnly))
         file.write(passcode.toUtf8());
+    // Not left from the test before.
+    setPasscodeOpensSaved(false);
+}
+
+void MockBus::setPasscodeOpensSaved(bool opens)
+{
+    QFile file(PasscodeSettings::folder + u'/' + QString::number(getuid()) + u".keyring"_s);
+    if (!opens)
+        file.remove();
+    else if (!file.open(QIODevice::WriteOnly))
+        qWarning("no file for the saved passwords");
 }
 
 void MockBus::setPasscodeSpent(bool spent)

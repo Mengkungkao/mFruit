@@ -1,5 +1,6 @@
 // The saved passwords are locked and a program wants them: the screen under
-// the status bar blurs, with a field for the password (KeyringPanel). It is on
+// the status bar blurs, with the dots for the passcode or a field for the
+// password (KeyringPanel). It is on
 // the overlay layer over every app and takes the keyboard while it shows. Once
 // the password is right it fades, and the app is there under it; it also goes
 // with Cancel or Escape, or when the program that asked has gone.
@@ -31,9 +32,17 @@ ShellWindow {
     onOpenChanged: {
         console.debug(log, "keyring: screen " + (open ? "open" : "closed"));
         if (open) {
+            waits.look();
             take();
+            panel.prefersPassword = false;
             panel.reset();
         }
+    }
+
+    // Nothing that was typed stays.
+    onVisibleChanged: {
+        if (!visible)
+            panel.reset();
     }
 
     // What is asked now. Not bound: once it is answered the agent has nothing
@@ -47,6 +56,7 @@ ShellWindow {
         panel.ticked = KeyringAgent.choiceChosen;
         panel.continueText = KeyringAgent.continueText;
         panel.cancelText = KeyringAgent.cancelText;
+        panel.takesPasscode = KeyringAgent.takesPasscode;
         panel.checking = KeyringAgent.checking;
         panel.problem = KeyringAgent.problem;
     }
@@ -74,8 +84,14 @@ ShellWindow {
         }
         function onWrong() {
             console.debug(log, "keyring: wrong, asking again");
+            waits.look();
             panel.shake();
         }
+    }
+
+    // After too many wrong passcodes.
+    TryWait {
+        id: waits
     }
 
     // The wallpaper, blurred, under the material.
@@ -122,7 +138,10 @@ ShellWindow {
             enabled: root.open
             focus: true
             scale: root.open || Theme.reduceMotion ? 1 : 1.04
-            onAnswered: (text, ticked) => KeyringAgent.answer(text, ticked)
+            padShown: Keyboard.passcodeButtons
+            waits: waits.passcode
+            waitTakes: waits.passcodeTakes
+            onAnswered: (text, ticked, passcode) => KeyringAgent.answer(text, ticked, passcode)
             onCancelled: KeyringAgent.cancel()
 
             Behavior on scale {

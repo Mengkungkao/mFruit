@@ -1,6 +1,7 @@
 // Asking for what opens the saved passwords: KeyringAgent on its own, then as
 // a program asks it over D-Bus with GNOME's library, and as gnome-keyring
-// does when its login keyring is locked. All on a bus and in a home of the
+// does when its login keyring is locked; with a stand-in for mfruitos-system,
+// which has the key for who has a passcode. All on buses and in a home of the
 // test's own.
 #define GCR_API_SUBJECT_TO_CHANGE
 #include <gcr/gcr.h>
@@ -9,17 +10,21 @@
 #include "keyringprompter.h"
 #include "testbus.h"
 
+#include <QDBusContext>
 #include <QDBusInterface>
 #include <QDBusObjectPath>
 #include <QDBusPendingReply>
 #include <QDBusReply>
 #include <QDir>
+#include <QFile>
 #include <QProcess>
 #include <QQmlEngine>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
+
+#include <unistd.h>
 
 using namespace Qt::StringLiterals;
 
@@ -88,7 +93,35 @@ public:
 private:
     GCancellable *m_cancellable = nullptr;
 };
+
+const QString keyOfTests = u"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"_s;
 } // namespace
+
+// mfruitos-system: the passcode is 123456, and the password "right one".
+class FakeSystem : public QObject, protected QDBusContext
+{
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.mfruitos.System1.Passcode")
+
+public:
+    QStringList asked;
+    // What it says to anything, if it is not empty.
+    QString says;
+    bool fails = false;
+
+public Q_SLOTS:
+    QString Open(const QString &secret, QString &key)
+    {
+        asked << secret;
+        if (fails) {
+            sendErrorReply(u"org.freedesktop.DBus.Error.Failed"_s, u"no card"_s);
+            return {};
+        }
+        const bool right = secret == u"123456"_s || secret == u"right one"_s;
+        key = says.isEmpty() && right ? keyOfTests : QString();
+        return !says.isEmpty() ? says : right ? u"right"_s : u"wrong"_s;
+    }
+};
 
 class TestKeyring : public QObject
 {
@@ -97,12 +130,140 @@ class TestKeyring : public QObject
 private:
     TestBus m_bus{TestBus::Session};
     bool m_busRuns = false;
+    TestBus m_systemBus{TestBus::System};
+    bool m_systemRuns = false;
+    FakeSystem m_system;
+    QTemporaryDir m_files;
+
+    // What mfruitos-system has for this person: the passcode, the key, and
+    // that the passcode was wrong too often.
+    void keep(bool passcode, bool key, bool spent = false)
+    {
+        const QString file = m_files.filePath(QString::number(getuid()));
+        const std::pair<QString, bool> all[] = {{file, passcode}, {file + u".keyring"_s, key}, {file + u".password"_s, spent}};
+        for (const auto &[name, there] : all) {
+            QFile::remove(name);
+            QFile made(name);
+            if (there)
+                QVERIFY(made.open(QIODevice::WriteOnly));
+        }
+    }
 
 private Q_SLOTS:
     void initTestCase()
     {
         TestBus::isolate();
         m_busRuns = m_bus.start();
+        m_systemRuns = m_systemBus.start();
+        KeyringKey::folder = m_files.path();
+        if (!m_systemRuns)
+            return;
+        QDBusConnection bus = QDBusConnection::connectToBus(m_systemBus.address(), u"mfruitos-system"_s);
+        QVERIFY(bus.registerObject(u"/org/mfruitos/System1"_s, &m_system, QDBusConnection::ExportAllSlots));
+        QVERIFY(bus.registerService(u"org.mfruitos.System1"_s));
+    }
+
+    void init()
+    {
+        keep(false, false);
+        m_system.asked.clear();
+        m_system.says.clear();
+        m_system.fails = false;
+    }
+
+    // Who has a passcode: the program gets the key, for either of them, and
+    // hears nothing of a wrong one.
+    void withAPasscode()
+    {
+        if (!m_systemRuns)
+            QSKIP(qPrintable(m_systemBus.why()));
+        keep(true, true);
+        KeyringAgent agent(nullptr);
+        QSignalSpy wrong(&agent, &KeyringAgent::wrong);
+        QList<QByteArray> got;
+        const auto reply = [&](const KeyringAgent::Answer &answer) {
+            got << (answer.given ? QByteArray(answer.secret.constData(), answer.secret.size()) : QByteArray("-"));
+        };
+        agent.ask({.login = true}, reply, {});
+        QVERIFY(agent.takesPasscode());
+        agent.answer(u"111111"_s, false, true);
+        QVERIFY(agent.checking());
+        QTRY_COMPARE(wrong.size(), 1);
+        QCOMPARE(agent.problem(), u"Wrong passcode. Try again."_s);
+        QVERIFY(!agent.checking() && agent.asking() && got.isEmpty());
+        agent.answer(u"wrong one"_s, false);
+        QTRY_COMPARE(wrong.size(), 2);
+        QCOMPARE(agent.problem(), u"Wrong password. Try again."_s);
+        for (const QString &secret : {u"123456"_s, u"right one"_s}) {
+            agent.answer(secret, true, secret == u"123456"_s);
+            QTRY_COMPARE(got.size(), 1);
+            QCOMPARE(got.takeFirst(), keyOfTests.toLatin1());
+            QVERIFY(agent.checking());
+            agent.finish();
+            agent.ask({.login = true}, reply, {});
+        }
+        QCOMPARE(m_system.asked, QStringList({u"111111"_s, u"wrong one"_s, u"123456"_s, u"right one"_s}));
+
+        // It has to wait, which the screen sees for itself; then it was wrong
+        // too often.
+        m_system.says = u"wait"_s;
+        agent.answer(u"123456"_s, false, true);
+        QTRY_COMPARE(wrong.size(), 3);
+        QCOMPARE(agent.problem(), QString());
+        QVERIFY(agent.takesPasscode());
+        keep(true, true, true);
+        m_system.says = u"password"_s;
+        agent.answer(u"123456"_s, false, true);
+        QTRY_COMPARE(wrong.size(), 4);
+        QCOMPARE(agent.problem(), u"Wrong too often. Enter your password."_s);
+        QVERIFY(!agent.takesPasscode());
+
+        // Put away while mfruitos-system looks: its answer comes too late.
+        m_system.says.clear();
+        agent.answer(u"right one"_s, false);
+        agent.cancel();
+        QVERIFY(!agent.asking());
+        QCOMPARE(got, QList<QByteArray>{"-"});
+        QTRY_COMPARE(m_system.asked.size(), 7);
+        QTest::qWait(50);
+        QCOMPARE(got.size(), 1);
+    }
+
+    // What was typed goes to the program as it is.
+    void withoutAKey()
+    {
+        if (!m_systemRuns)
+            QSKIP(qPrintable(m_systemBus.why()));
+        KeyringAgent agent(nullptr);
+        QList<QByteArray> got;
+        const auto reply = [&](const KeyringAgent::Answer &answer) {
+            got << QByteArray(answer.secret.constData(), answer.secret.size());
+        };
+        // A passcode from before it opened them; and other secrets than the
+        // login's.
+        keep(true, false);
+        agent.ask({.login = true}, reply, {});
+        QVERIFY(!agent.takesPasscode());
+        agent.answer(u"abc"_s, false);
+        agent.finish();
+        keep(true, true);
+        agent.ask({}, reply, {});
+        QVERIFY(!agent.takesPasscode());
+        agent.answer(u"def"_s, false);
+        agent.finish();
+        QCOMPARE(got, QList<QByteArray>({"abc", "def"}));
+        QVERIFY(m_system.asked.isEmpty());
+        // The keyring does not have the key, or nobody knows.
+        m_system.says = u"none"_s;
+        agent.ask({.login = true}, reply, {});
+        agent.answer(u"ghi"_s, false);
+        QTRY_COMPARE(got.size(), 3);
+        agent.finish();
+        m_system.fails = true;
+        agent.ask({.login = true}, reply, {});
+        agent.answer(u"jkl"_s, false);
+        QTRY_COMPARE(got.size(), 4);
+        QCOMPARE(got.mid(2), QList<QByteArray>({"ghi", "jkl"}));
     }
 
     // The agent alone.
@@ -287,9 +448,19 @@ private Q_SLOTS:
     }
 
     // gnome-keyring itself, whose login keyring was locked: a wrong password,
-    // then the right one.
+    // then the right one; and with a key, the passcode.
+    void gnomeKeyring_data()
+    {
+        QTest::addColumn<bool>("passcode");
+        QTest::newRow("password") << false;
+        QTest::newRow("passcode") << true;
+    }
     void gnomeKeyring()
     {
+        QFETCH(const bool, passcode);
+        if (passcode && !m_systemRuns)
+            QSKIP(qPrintable(m_systemBus.why()));
+        keep(passcode, passcode);
         if (!m_busRuns)
             QSKIP(qPrintable(m_bus.why()));
         const QString program = QStandardPaths::findExecutable(u"gnome-keyring-daemon"_s);
@@ -320,7 +491,7 @@ private Q_SLOTS:
         daemon.start(program, {u"--foreground"_s, u"--unlock"_s, u"--components=secrets"_s,
                                u"--control-directory="_s + home.filePath(u"run"_s)});
         QVERIFY(daemon.waitForStarted());
-        daemon.write("right one");
+        daemon.write(passcode ? keyOfTests.toLatin1() : QByteArray("right one"));
         daemon.closeWriteChannel();
 
         QDBusConnection bus = QDBusConnection::connectToBus(m_bus.address(), u"keyring test"_s);
@@ -346,11 +517,12 @@ private Q_SLOTS:
         QCOMPARE(agent.kind(), KeyringAgent::Password);
         QCOMPARE(agent.title(), u"Unlock Saved Passwords"_s);
         QCOMPARE(agent.message(), u"An app wants to use the passwords saved on this computer."_s);
-        agent.answer(u"wrong one"_s, false);
+        QCOMPARE(agent.takesPasscode(), passcode);
+        agent.answer(passcode ? u"654321"_s : u"wrong one"_s, false, passcode);
         QTRY_COMPARE(wrong.size(), 1);
         QVERIFY(!agent.problem().isEmpty());
         QVERIFY(locked().toBool());
-        agent.answer(u"right one"_s, false);
+        agent.answer(passcode ? u"123456"_s : u"right one"_s, false, passcode);
         QTRY_VERIFY(!agent.asking());
         QTRY_VERIFY(!locked().toBool());
 

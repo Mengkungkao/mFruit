@@ -135,24 +135,34 @@ private Q_SLOTS:
         m_mock->setPasscode(QString());
         PasscodeSettings passcode;
         QVERIFY(!passcode.on());
-        QSignalSpy authorized(&passcode, &PasscodeSettings::authorized);
+        QSignalSpy done(&passcode, &PasscodeSettings::done);
+        QSignalSpy denied(&passcode, &PasscodeSettings::denied);
         QSignalSpy failed(&passcode, &PasscodeSettings::failed);
-        passcode.authorize();
+        passcode.set(u"123456"_s, u"pear"_s);
         QVERIFY(passcode.busy());
         // One at a time.
-        passcode.authorize();
-        QTRY_COMPARE(authorized.count(), 1);
+        passcode.set(u"123456"_s, u"apple"_s);
+        QTRY_COMPARE(denied.count(), 1);
         QVERIFY(!passcode.busy() && !passcode.on());
-        QCOMPARE(m_mock->systemCalls(u"Authorize"_s).size(), 1);
+        QCOMPARE(m_mock->systemCalls(u"Set"_s).size(), 1);
 
-        passcode.set(u"123456"_s);
-        QTRY_VERIFY(passcode.on());
+        passcode.set(u"123456"_s, u"apple"_s);
+        QTRY_COMPARE(done.count(), 1);
+        QVERIFY(passcode.on() && passcode.opensSaved());
         QCOMPARE(m_mock->passcode(), u"123456"_s);
         // Another look at it, as when the page opens.
         QVERIFY(PasscodeSettings().on());
-        QTRY_VERIFY(!passcode.busy());
-        passcode.remove();
-        QTRY_VERIFY(!passcode.on());
+        // One from before it opened the saved passwords.
+        m_mock->setPasscodeOpensSaved(false);
+        passcode.refresh();
+        QVERIFY(passcode.on() && !passcode.opensSaved());
+
+        passcode.remove(u"pear"_s);
+        QTRY_COMPARE(denied.count(), 2);
+        QVERIFY(passcode.on());
+        passcode.remove(u"apple"_s);
+        QTRY_COMPARE(done.count(), 2);
+        QVERIFY(!passcode.on());
         QCOMPARE(m_mock->passcode(), QString());
         QCOMPARE(failed.count(), 0);
     }
@@ -199,26 +209,19 @@ private Q_SLOTS:
         m_mock->setPasscode(QString());
     }
 
-    void passcodeRefused()
+    // Not a word about the password where there is nobody to check it.
+    void passcodeWithoutTheService()
     {
         m_mock->setPasscode(QString());
         PasscodeSettings passcode;
-        QSignalSpy authorized(&passcode, &PasscodeSettings::authorized);
+        QSignalSpy done(&passcode, &PasscodeSettings::done);
+        QSignalSpy denied(&passcode, &PasscodeSettings::denied);
         QSignalSpy failed(&passcode, &PasscodeSettings::failed);
-        // Put away: the person knows.
-        m_mock->cancelPrompts();
-        passcode.authorize();
-        QTRY_VERIFY(!passcode.busy());
-        QCOMPARE(failed.count(), 0);
-        m_mock->configureSystem({}, true);
-        passcode.authorize();
-        QTRY_COMPARE(failed.count(), 1);
-        QCOMPARE(failed[0][0].toString(), u"That was not your password."_s);
         m_mock->removeSystem();
-        passcode.authorize();
-        QTRY_COMPARE(failed.count(), 2);
-        QVERIFY2(failed[1][0].toString().contains(u"is not installed"_s), qPrintable(failed[1][0].toString()));
-        QCOMPARE(authorized.count(), 0);
+        passcode.set(u"123456"_s, u"apple"_s);
+        QTRY_COMPARE(failed.count(), 1);
+        QVERIFY2(failed[0][0].toString().contains(u"is not installed"_s), qPrintable(failed[0][0].toString()));
+        QCOMPARE(done.count() + denied.count(), 0);
     }
 
     void clearingRefused_data()

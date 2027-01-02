@@ -5,7 +5,10 @@
  *   check   whether what PAM hands over on the standard input is it
  *   refuse  whether that may not be checked as their password now, because it
  *           was wrong too often; if it may, it is counted
- *   renew   their password was right: the wrong tries are forgotten
+ *   renew   what PAM hands over was right as their password: the wrong tries
+ *           are forgotten
+ *   keyring at the start of the session: opens their saved passwords, with the
+ *           key that check or renew found (keys.h); at its end: forgets the key
  *
  * It ends with 0 for yes, and says nothing otherwise. Without it, or when it
  * fails, nobody is refused: PAM goes on to the password.
@@ -14,6 +17,7 @@
  *
  *   waits   takes the waits away that are over, and ends after the last one */
 
+#include "keyring.h"
 #include "passcode.h"
 
 #include <pwd.h>
@@ -24,6 +28,8 @@
 /* The tests have folders of their own; PAM gives no such variables. */
 #define FOLDER_VARIABLE "MFRUITOS_PASSCODE_FOLDER"
 #define MEMORY_VARIABLE "MFRUITOS_PASSCODE_MEMORY"
+/* In the place of /, for what belongs to gnome-keyring. */
+#define ROOT_VARIABLE "MFRUITOS_PASSCODE_ROOT"
 /* How often it looks for another wait meanwhile, in seconds. */
 #define LOOK_AGAIN 30
 
@@ -44,6 +50,29 @@ serve_waits (SystemTries *tries)
   return 0;
 }
 
+/* Their key is known only when they have one and typed what opens it. */
+static int
+serve_keyring (const SystemTries *tries, const char *user, guint uid)
+{
+  if (g_strcmp0 (g_getenv ("PAM_TYPE"), "close_session") == 0)
+    {
+      system_keys_forget (tries, uid);
+      return 0;
+    }
+  system_autokey char *key = system_keys_known (tries, uid);
+  g_autoptr (SystemKeyring) keyring = system_keyring_new (user, variable_or (ROOT_VARIABLE, ""));
+  if (key == NULL || keyring == NULL)
+    return 1;
+  SystemKeyringAnswer answer;
+  /* The person's systemd has just started, and its socket may not be there. */
+  for (int tries_left = 20;
+       (answer = system_keyring_open (keyring, key)) == SYSTEM_KEYRING_NO_DAEMON && tries_left > 0; tries_left--)
+    g_usleep (G_USEC_PER_SEC / 10);
+  if (answer == SYSTEM_KEYRING_DONE)
+    system_keyring_forget_copy (keyring);
+  return answer == SYSTEM_KEYRING_DONE ? 0 : 1;
+}
+
 int
 main (int argc, char **argv)
 {
@@ -61,7 +90,7 @@ main (int argc, char **argv)
   const char *user = g_getenv ("PAM_USER");
   if (argc != 2 || user == NULL)
     {
-      g_printerr ("mfruitos-passcode: PAM runs it, with has, check, refuse or renew\n");
+      g_printerr ("mfruitos-passcode: PAM runs it, with has, check, refuse, renew or keyring\n");
       return 2;
     }
   const struct passwd *person = getpwnam (user);
@@ -72,10 +101,11 @@ main (int argc, char **argv)
   if (g_str_equal (argv[1], "has"))
     return system_passcode_usable (tries.folder, user, uid)
            && system_tries_left (&tries, uid, SYSTEM_TRIES_PASSCODE) == 0 ? 0 : 1;
-  if (g_str_equal (argv[1], "renew"))
-    return system_password_was_right (&tries, uid, NULL) ? 0 : 1;
+  if (g_str_equal (argv[1], "keyring"))
+    return serve_keyring (&tries, user, uid);
   gboolean refuse = g_str_equal (argv[1], "refuse");
-  if (!refuse && !g_str_equal (argv[1], "check"))
+  gboolean renew = g_str_equal (argv[1], "renew");
+  if (!refuse && !renew && !g_str_equal (argv[1], "check"))
     return 2;
 
   /* It ends with a zero byte. PAM hands over 512 at most. */
@@ -92,11 +122,19 @@ main (int argc, char **argv)
       system_password_try (&tries, uid, typed, &may, &error);
       yes = !may;
     }
+  else if (renew)
+    {
+      yes = system_password_was_right (&tries, uid, &error);
+      if (*typed != '\0')
+        system_keys_seen (&tries, user, uid, SYSTEM_TRIES_PASSWORD, typed);
+    }
   else
     {
       SystemPasscodeAnswer answer = SYSTEM_PASSCODE_WRONG;
       yes = system_passcode_valid (typed) && system_passcode_check (&tries, user, uid, typed, &answer, &error)
             && answer == SYSTEM_PASSCODE_RIGHT;
+      if (yes)
+        system_keys_seen (&tries, user, uid, SYSTEM_TRIES_PASSCODE, typed);
     }
   explicit_bzero (typed, sizeof typed);
   if (error != NULL)

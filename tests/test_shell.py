@@ -30,8 +30,9 @@ def test_every_qml_file_is_installed_and_linted():
     scripts = sorted(p.name for p in SHELL.glob("*.js"))
     # Settings has ScreensPicture.qml too, and the login and lock screens the
     # others: here they are links.
-    shared = {"LinkButton.qml": "login/LinkButton.qml", "PasswordField.qml": "login/PasswordField.qml",
-              "ScreensPicture.qml": "ScreensPicture.qml"}
+    shared = {name: f"login/{name}" for name in ("LinkButton.qml", "PasscodePane.qml", "PasswordField.qml",
+                                                 "WaitPane.qml")}
+    shared["ScreensPicture.qml"] = "ScreensPicture.qml"
     assert sorted(shared) == [f for f in files if (SHELL / f).is_symlink()]
     for name, path in shared.items():
         assert (SHELL / name).resolve() == REPO / "desktop" / "common" / "qml" / path

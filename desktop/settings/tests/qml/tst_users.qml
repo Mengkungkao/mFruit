@@ -118,6 +118,9 @@ Item {
             compare(page.chooser.currentFolder, page.users.startFolder);
             page.chooser.reject();
             tryVerify(() => !page.chooser.visible);
+            // Off screen no compositor gives the window the keyboard back.
+            root.Window.window.requestActivate();
+            tryVerify(() => root.Window.window.activeFocusItem !== null);
             page.users.setOwnPicture(mockPeople.picture());
             tryCompare(find("ownAvatar"), "pictured", true);
             tryCompare(findChild(view.rootPage, "account"), "picture", Person.picture);

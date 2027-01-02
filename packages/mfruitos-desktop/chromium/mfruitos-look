@@ -1,0 +1,36 @@
+# How Chromium looks on mFruit OS. Its launcher, /usr/bin/chromium, reads this
+# file, in sh, each time Chromium starts.
+#
+# Bigger tabs and buttons where a finger uses them: with a touch screen, when
+# every screen that is on is a small one. The shorter side counts, so it is the
+# same upright and on its side. A monitor beside it is for a mouse: the usual
+# size then. It is for the whole of Chromium, until it is started again.
+mfruitos_touch() (
+	root=${MFRUITOS_CHROMIUM_ROOT:-}
+	# PROP=2: what is touched is what is shown, unlike on a touchpad.
+	grep -qs '^B: PROP=2$' "$root/proc/bus/input/devices" || return 1
+	small=1
+	for screen in "$root"/sys/class/drm/card*-*; do
+		[ "$(cat "$screen/status" 2>/dev/null)" = connected ] || continue
+		[ "$(cat "$screen/enabled" 2>/dev/null)" = enabled ] || continue
+		mode=
+		read -r mode < "$screen/modes" || continue
+		width=${mode%%x*} height=${mode#*x}
+		height=${height%%[!0-9]*}
+		case "$width:$height" in :*|*:|*[!0-9:]*) continue ;; esac
+		[ "$width" -le 800 ] || [ "$height" -le 800 ] || return 1
+		small=0
+	done
+	return $small
+)
+if mfruitos_touch; then
+	export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --top-chrome-touch-ui=enabled"
+fi
+unset -f mfruitos_touch
+
+# Somebody who used Chromium before has its old look in their settings: that is
+# changed once. Chromium starts without it, too.
+if [ -d "${XDG_CONFIG_HOME:-$HOME/.config}/chromium" ] \
+	&& [ ! -e "${XDG_CONFIG_HOME:-$HOME/.config}/chromium/mfruitos-look" ]; then
+	"${MFRUITOS_CHROMIUM_LOOK:-/usr/lib/mfruitos/chromium-look}" || true
+fi

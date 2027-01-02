@@ -1,0 +1,16 @@
+#!/bin/sh
+# Put Raspberry Pi's file back. dpkg has already removed this package's link
+# at that path.
+set -e
+
+case "$1" in
+	remove | abort-install | disappear)
+		dpkg-divert --package mfruitos-desktop --remove --rename \
+			--divert /etc/chromium/initial_preferences.raspberrypi \
+			/etc/chromium/initial_preferences
+		;;
+esac
+
+#DEBHELPER#
+
+exit 0

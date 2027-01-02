@@ -1,0 +1,67 @@
+#!/usr/bin/python3 -I
+"""Gives the Chromium of somebody who used it before the look that a new
+person's has (/etc/chromium/initial_preferences): the tabs in the title bar,
+and no bookmarks bar. Once: what they change after that stays. Nothing else in
+their settings is touched, and nothing is when Chromium runs, as it would
+write its own over them; then it is for the next start.
+
+/etc/chromium.d/mfruitos-look starts this, as the person."""
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+LOOK = (("browser", "custom_chrome_frame", True), ("bookmark_bar", "show_on_all_tabs", False))
+
+
+def running(folder):
+    """Chromium's lock is a link to "computer-process"."""
+    try:
+        computer, _, process = os.readlink(folder / "SingletonLock").rpartition("-")
+    except OSError:
+        return False
+    if computer != os.uname().nodename or not process.isdigit():
+        return True
+    return Path("/proc", process).exists()
+
+
+def change(file):
+    try:
+        text = file.read_text(encoding="utf-8")
+        settings = json.loads(text)
+    except (OSError, ValueError):
+        return
+    if not isinstance(settings, dict):
+        return
+    for group, name, value in LOOK:
+        if not isinstance(settings.setdefault(group, {}), dict):
+            return
+        settings[group][name] = value
+    # Whole or not at all, should the power go.
+    handle, new = tempfile.mkstemp(dir=file.parent, prefix=".mfruitos-")
+    try:
+        with open(handle, "w", encoding="utf-8") as out:
+            json.dump(settings, out, ensure_ascii=False, separators=(",", ":"))
+            out.flush()
+            os.fsync(out.fileno())
+        os.replace(new, file)  # mkstemp's are the person's alone, as Chromium's
+    except OSError:
+        os.unlink(new)
+        raise
+
+
+def main():
+    folder = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "chromium"
+    if running(folder):
+        return
+    for file in (folder / "Default" / "Preferences", *sorted(folder.glob("Profile */Preferences"))):
+        change(file)
+    (folder / "mfruitos-look").touch()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except OSError as error:
+        sys.exit(f"chromium-look: {error}")

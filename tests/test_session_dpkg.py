@@ -2305,9 +2305,7 @@ def test_everyday_apps_are_there_and_start(session, shell, app):
     """mfruitos-desktop brings Chromium and PCManFM. Both are on the home
     screen, and PCManFM's Desktop Preferences, for a desktop mFruit OS does
     not use, is not. The shell's module finds both apps' icons. Search starts
-    the file manager, and its window shows in the dock. Chromium does not
-    start here, in a container that gives it no sandbox; the device check
-    starts it on a Pi."""
+    the file manager, and its window shows in the dock."""
     entry, runtime, display = session
     _, log_path = shell
     layout = home_layouts(log_path.read_text(errors="replace"))[-1]
@@ -3734,6 +3732,75 @@ def test_settings_startup_apps_page(session, shell):
         stop(process)
         log.close()
         shutil.rmtree(folder, ignore_errors=True)
+
+
+CHROMIUM_PAGE = """<!doctype html><meta name=viewport content="width=device-width"><title>mFruit OS</title>
+<body style="font: 18px sans-serif; margin: 2em"><h1>A page</h1><p>Some words on it, to see how much room there is.</p>"""
+
+
+@pytest.mark.parametrize("name,mode,touch", [("monitor", "1280x720", False), ("landscape", "640x480", True),
+                                             ("portrait", "480x640", True)])
+def test_chromium_looks_like_mfruit(session, shell, tmp_path, name, mode, touch):
+    """Chromium as a new person's first start: its tabs are in the title bar
+    (it asks labwc for none), on a monitor and with bigger controls on a small
+    touch screen, upright and on its side. This container gives it no sandbox,
+    so it starts without; on a Raspberry Pi it has it."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    profile = Path(entry.pw_dir) / ".config" / "chromium"
+    shutil.rmtree(profile, ignore_errors=True)
+    tmp_path.chmod(0o755)
+    for parent in list(tmp_path.parents)[:2]:
+        parent.chmod(0o755)
+    page = tmp_path / "page.html"
+    page.write_text(CHROMIUM_PAGE)
+    # The screen and the touch screen, as the kernel would tell of them.
+    root = tmp_path / "root"
+    connector = root / "sys/class/drm" / ("card1-DSI-1" if touch else "card1-HDMI-A-1")
+    connector.mkdir(parents=True)
+    for file, text in (("status", "connected"), ("enabled", "enabled"), ("modes", mode if touch else "1920x1080")):
+        (connector / file).write_text(text + "\n")
+    (root / "proc/bus/input").mkdir(parents=True)
+    (root / "proc/bus/input/devices").write_text("B: PROP=2\n" if touch else "B: PROP=0\n")
+    log_path = OUT / f"chromium-{name}.log"
+    process = None
+
+    def randr(size):
+        done = as_person(entry, runtime, display, "wlr-randr", "--output", "HEADLESS-1", "--custom-mode", size + "@60Hz")
+        assert done.returncode == 0, done.stderr
+
+    with contextlib.ExitStack() as stack, open(log_path, "w") as log:
+        if touch:
+            stack.callback(randr, "1280x720")
+            randr(mode)
+            time.sleep(1)
+        else:
+            stack.enter_context(on_a_monitor(entry))
+        mark = len(shell_log.read_text(errors="replace"))
+        process = as_user(entry, runtime,
+                          ["chromium", "--no-sandbox", "--disable-gpu", "--password-store=basic", f"file://{page}"],
+                          {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "1", "XDG_CURRENT_DESKTOP": "mFruit:wlroots",
+                           "XDG_SESSION_TYPE": "wayland", "MFRUITOS_CHROMIUM_ROOT": str(root),
+                           **session_bus_environment(runtime)}, log)
+        stack.callback(stop, process)
+        assert wait_for(lambda: re.search(r"dock: .*chromium\.desktop \[[^]]*running 1 window",
+                                          since(shell_log, mark)), 60), log_path.read_text(errors="replace")[-4000:]
+        time.sleep(6)
+        grim(runtime, display, OUT / f"chromium-{name}.png")
+        arguments = subprocess.run(["pgrep", "-a", "-u", entry.pw_name, "-o", "-f", "/usr/lib/chromium/chromium "],
+                                   capture_output=True, text=True).stdout
+        assert ("--top-chrome-touch-ui=enabled" in arguments) == touch, arguments
+        if touch:
+            # Turned while it runs: the window fits the screen again.
+            randr("x".join(reversed(mode.split("x"))))
+            time.sleep(3)
+            grim(runtime, display, OUT / f"chromium-{name}-turned.png")
+        assert process.poll() is None, log_path.read_text(errors="replace")[-4000:]
+    settings = json.loads((profile / "Default" / "Preferences").read_text())
+    assert settings["browser"]["custom_chrome_frame"] is True
+    assert settings["bookmark_bar"]["show_on_all_tabs"] is False
+    # labwc's title bar was not asked for.
+    assert "set_mode(2)" not in log_path.read_text(errors="replace")
 
 
 def test_settings_default_apps_page(session, shell):

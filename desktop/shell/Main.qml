@@ -55,6 +55,7 @@ QtObject {
             }
             property StatusBar statusBar: StatusBar {
                 screen: perScreen.screen
+                screenName: perScreen.name
                 entrance: perScreen.entrance
                 now: shell.clock.now
                 timeFormat: shell.clock.timeFormat
@@ -110,6 +111,7 @@ QtObject {
             // The menu of an app in the dock or on the home screen.
             property DockMenu dockMenu: DockMenu {
                 screen: perScreen.screen
+                screenName: perScreen.name
                 barHeight: perScreen.statusBar.height
             }
             property Binding dockArea: Binding {

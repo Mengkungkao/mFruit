@@ -5,6 +5,8 @@ mfruitos-shell (0.68) trixie; urgency=medium
     on the monitor, and was cut off.
   * The home screen stays in front of the desktop that the file manager draws
     when a screen comes or goes while it is open.
+  * With Duplicate, the status bar of a built-in screen keeps its height for
+    fingers. It could get the monitor's.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 04:24:34 +1100
 

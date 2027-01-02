@@ -54,7 +54,6 @@ from test_session_dpkg import (  # noqa: F401
     wait_in_log,
     wlr_randr,
     write_as,
-    zones,
 )
 from onescreen import one_screen, write_png
 from qmltools import close_to
@@ -245,11 +244,23 @@ def screens_on(desk):
     return sorted(part.split()[0] for part in said if "Enabled: yes" in part)
 
 
+def bar_height(log_path, screen):
+    """What the status bar on this screen keeps free: more on a built-in
+    screen, for fingers, than on a monitor. The shell names the screen once
+    the bar's surface is made."""
+    text = log_path.read_text(errors="replace")
+    until = text.rindex(f"mfruit-shell: status bar on {screen}\n")
+    made = list(re.finditer(r'get_layer_surface\(new id zwlr_layer_surface_v1[@#](\d+), [^"]*"mfruit-shell-status-bar"\)',
+                            text[:until]))[-1]
+    heights = re.findall(rf"zwlr_layer_surface_v1[@#]{made.group(1)}\.set_exclusive_zone\((-?\d+)\)", text[made.end():])
+    return int(heights[-1])
+
+
 def icons(desk, log_path, screen, name):
     """How much of Marker Pen's icon a screen shows: it is on the home
     screen."""
     width, height, rows = picture(desk, screen, name)
-    return count(rows, MARKER_ICON, 24, 0, width, zones(log_path)["mfruit-shell-status-bar"], height)
+    return count(rows, MARKER_ICON, 24, 0, width, bar_height(log_path, screen), height)
 
 
 def both(desk, name):
@@ -314,7 +325,7 @@ def test_each_screens_dock_goes_by_its_own_windows(desk, two_shell):
     On the other, which shows the home screen, the dock stays as it is, and
     none waits at the edge there to come up over it."""
     _, log_path = two_shell
-    bar = zones(log_path)["mfruit-shell-status-bar"]
+    bar = max(bar_height(log_path, screen) for screen in (ONE, TWO))
     before = {screen: picture(desk, screen, "docks-before") for screen in (ONE, TWO)}
     start = end(log_path)
     with probe(desk, "docks-app"):
@@ -337,6 +348,8 @@ def test_super_p_shows_the_same_on_both(desk, two_shell):
     the question are the same on both, and drawn once. The other screen has
     the status bar's room, so that an app stays under the bar."""
     _, log_path = two_shell
+    bar = bar_height(log_path, ONE)
+    assert bar > bar_height(log_path, TWO)
     start = end(log_path)
     press(desk, "-M", "logo", "-k", "p", "-m", "logo")
     wait_in_log(log_path, start, "control centre: shown in")
@@ -360,7 +373,8 @@ def test_super_p_shows_the_same_on_both(desk, two_shell):
 
     log = since(log_path, start)
     assert ("1", "mfruit-shell-mirror") in LAYER_SURFACE.findall(log)
-    bar = zones(log_path)["mfruit-shell-status-bar"]
+    # And the bar is still the built-in screen's, though it is on both.
+    assert bar_height(log_path, ONE) == bar
     assert layer_requests(log, "set_exclusive_zone")["mfruit-shell-mirror"] == bar
     width, height, rows = both(desk, "same")
     assert count(rows, MARKER_ICON, 24, 0, width, bar, height) > 400
@@ -382,7 +396,7 @@ def test_with_no_answer_they_go_back(desk, two_shell):
     wait_in_log(log_path, start, "displays: question closed")
     time.sleep(1.5)
     width, height, rows = both(desk, "back")
-    assert count(rows, MARKER_ICON, 24, 0, width, zones(log_path)["mfruit-shell-status-bar"], height) > 400
+    assert count(rows, MARKER_ICON, 24, 0, width, bar_height(log_path, ONE), height) > 400
     assert saved(desk) == before
 
 
@@ -445,7 +459,7 @@ def test_a_window_fills_the_built_in_screen_it_comes_to(desk, two_shell):
     compositor puts it on the built-in screen at the size it had, where its
     right and its bottom were cut off. The shell has it fill that screen."""
     _, log_path = two_shell
-    bar = zones(log_path)["mfruit-shell-status-bar"]
+    bar = bar_height(log_path, ONE)
     with probe(desk, "comes-back"):
         press(desk, "-M", "logo", "-k", "F10", "-m", "logo")
         time.sleep(1.5)
@@ -506,7 +520,7 @@ def test_the_main_screen_has_control_centre(desk, two_shell):
     """The main screen is the second one, by the file that Settings writes:
     Control Centre dims that one, and leaves the other."""
     _, log_path = two_shell
-    bar = zones(log_path)["mfruit-shell-status-bar"]
+    bar = max(bar_height(log_path, screen) for screen in (ONE, TWO))
 
     def changed(screen, before):
         """How much of it under the bar, where the clock is."""

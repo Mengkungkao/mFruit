@@ -315,7 +315,7 @@ def test_the_persons_folders(person):
     home = Path(entry.pw_dir) / "first-login"
     home.mkdir()
     os.chown(home, entry.pw_uid, entry.pw_gid)
-    environment = ["env", f"HOME={home}", f"XDG_RUNTIME_DIR={runtime}", "-u", "XDG_CONFIG_HOME"]
+    environment = ["env", "-u", "XDG_CONFIG_HOME", f"HOME={home}", f"XDG_RUNTIME_DIR={runtime}"]
     try:
         for again in (False, True):
             run("runuser", "-u", entry.pw_name, "--", *environment, *command)
@@ -3181,11 +3181,18 @@ def test_settings_appearance_page(session, shell):
         assert before[2] >= before[0], (before, citrus)
 
         # One's own picture: the sheet opens where there are some, here the
-        # home folder, with the keyboard on the newest.
+        # home folder, with the keyboard on the newest. Return shows that one
+        # large, and once more chooses it.
         key("Tab", "Return")
         time.sleep(3)
         width, height, rows = grim(runtime, display, OUT / "settings-appearance-chooser.png")
-        assert count(rows, green, 8, 0, width, 0, height) > 2000, "the picture itself shows"
+        small = count(rows, green, 8, 0, width, 0, height)
+        assert small > 2000, "the picture itself shows"
+        key("Return")
+        time.sleep(1)
+        width, height, rows = grim(runtime, display, OUT / "settings-appearance-chosen.png")
+        assert count(rows, green, 8, 0, width, 0, height) > 2 * small, "the picture shows large"
+        assert "appearance: choosing picture" not in text()
         key("Return")
         wait_for_line(f"mfruit.settings: appearance: choosing picture {copies}/picture-", 20)
         [copy] = list(copies.iterdir())
@@ -5433,7 +5440,7 @@ def test_shell_comes_back_with_the_screen(session, shell, app, cable_of_the_scre
     assert shell[0].poll() is None, after[-4000:]
     for part in ("background", "status bar", "dock", "home screen"):
         assert after.count(f"mfruit-shell: {part} on HEADLESS-1") == 1, part
-    assert sorted(LAYER_SURFACE.findall(after)) == [("0", "mfruit-shell-background"), ("1", "mfruit-shell-dock"),
+    assert sorted(LAYER_SURFACE.findall(after)) == [("1", "mfruit-shell-background"), ("1", "mfruit-shell-dock"),
                                                     ("2", "mfruit-shell-dock-front"),
                                                     ("2", "mfruit-shell-status-bar")], after[-4000:]
     assert wait_for(lambda: clear_of_the_shell(app_log.read_text(errors="replace"), zones(log_path)), 10), \

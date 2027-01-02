@@ -12,6 +12,8 @@ ShellWindow {
     id: root
 
     property int barHeight: 0
+    // The screen it was made for (StatusBar.screenName).
+    required property string screenName
     // The app's key in DockApps, or its desktop file ID on the home screen.
     property string key: ""
     // Opened from the dock, which then stays while the menu is open.
@@ -27,7 +29,7 @@ ShellWindow {
         root.key = key;
         root.fromDock = fromDock;
         panel.anchor = anchor;
-        panel.touch = touch || Windows.isBuiltIn(Screen.name);
+        panel.touch = touch || Windows.isBuiltIn(screenName);
         panel.canTerminate = false;
         opened = true;
         asking.restart();

@@ -10,7 +10,7 @@ Item {
     id: root
 
     width: 700
-    height: 640
+    height: 700
 
     SettingsView {
         id: view

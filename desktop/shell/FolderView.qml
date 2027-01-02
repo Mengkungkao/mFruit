@@ -81,6 +81,8 @@ Item {
         title.text = folder.name;
         list.contentY = 0;
         forceActiveFocus();
+        // Also where it was the last time: a test that opens it asks.
+        Qt.callLater(card.sayPlace);
     }
 
     function close() {

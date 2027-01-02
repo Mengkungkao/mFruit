@@ -5,7 +5,7 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.46 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.47 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -145,7 +145,7 @@ install(FILES
 set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml HomeLabel.qml StatusBar.qml StatusBarContent.qml
     StatusButton.qml WindowButtons.qml StatusMenu.qml StatusMenuPanel.qml Dock.qml DockFront.qml DockDrag.qml DockMenu.qml DockMenuPanel.qml DockShelf.qml
     DockSlot.qml Entrance.qml HomeScreen.qml
-    HomeCell.qml FolderIcon.qml FolderView.qml HomeFolder.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
+    HomeCell.qml FolderIcon.qml FolderView.qml HomeFolder.qml HomeDrag.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
     SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml CentreButton.qml CentreIcon.qml CentreLevel.qml CentreSurface.qml SoundList.qml
     Banners.qml BannerCard.qml BannerStack.qml
     NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml ScreensChoices.qml
@@ -216,7 +216,7 @@ if(MFRUITOS_QML_IMPORT_PATH)
                  StatusMenu.qml
                  StatusMenuPanel.qml Dock.qml DockFront.qml DockDrag.qml DockMenu.qml DockMenuPanel.qml DockShelf.qml DockSlot.qml Entrance.qml
                  HomeScreen.qml HomeCell.qml
-                 FolderIcon.qml FolderView.qml HomeFolder.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
+                 FolderIcon.qml FolderView.qml HomeFolder.qml HomeDrag.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
                  SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml CentreButton.qml CentreIcon.qml CentreLevel.qml CentreSurface.qml
                  SoundList.qml Banners.qml
                  BannerCard.qml BannerStack.qml NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml

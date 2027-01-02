@@ -1,3 +1,10 @@
+mfruitos-shell (0.47) trixie; urgency=medium
+
+  * An app dragged from the home screen to the dock is in front of the dock,
+    and no longer behind it.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 13:25:00 +1100
+
 mfruitos-shell (0.46) trixie; urgency=medium
 
   * Control Centre is new: one card, with larger buttons and wide sliders

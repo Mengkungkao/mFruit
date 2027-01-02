@@ -1959,7 +1959,10 @@ def test_dragging_in_and_out_of_the_dock(session, shell, app):
             mouse.press(*slot(0), hold=0.7)
             mouse.drag(*in_dock)
             time.sleep(0.5)
-            grim(runtime, display, OUT / "dock-drag-in.png")
+            _, _, rows = grim(runtime, display, OUT / "dock-drag-in.png")
+            # In front of the dock, which is over the home screen it is from.
+            x, y = in_dock
+            assert count(rows, PROBE_ICON, 24, x - half, x + half, y - half, y + half) > 100, "the icon is behind the dock"
             mouse.release()
             wait_in_log(log_path, start, "home: dropped app:mfruit-session-probe.desktop on the dock")
             wait_in_log(log_path, start, "dock: mfruit-session-probe.desktop [pinned running 1 window(s)")

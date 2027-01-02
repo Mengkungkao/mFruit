@@ -376,6 +376,28 @@ Item {
         }
 
         // From an open folder onto the dock. The icon shows beside the card too.
+        // To the new page, and then not let go there: back onto the dock, or
+        // off the screen. That page goes, and the last one shows.
+        function test_a_from_the_dock_to_a_new_page_and_back() {
+            HomeLayout.reset();
+            home.editing = false;
+            const last = HomeLayout.pageCount - 1;
+            home.goTo(last, false);
+            wait(0);
+            home.incomingPoint = Qt.point(home.width - 5, 150);
+            home.incoming = true;
+            tryCompare(home, "currentPage", last + 1);
+            home.incoming = false;
+            tryCompare(home, "currentPage", last);
+            const first = HomeLayout.keyAt(last, 0);
+            const icon = findChild(home, "cell " + first);
+            verify(icon, first);
+            tryVerify(() => Math.abs(icon.mapToItem(home, 0, 0).x - home.cellX(0, 0)) < 1, 5000, "the page is out of sight");
+            compare(HomeLayout.pageCount, last + 1);
+            HomeLayout.reset();
+            home.goTo(0, false);
+        }
+
         function test_a_from_a_folder_onto_the_dock_data() {
             return [{ tag: "mouse", touch: false, width: 340, height: 400 },
                     { tag: "finger", touch: true, width: 340, height: 400 },

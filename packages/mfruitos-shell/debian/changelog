@@ -2,6 +2,8 @@ mfruitos-shell (0.45) trixie; urgency=medium
 
   * When dragging an app out of an open folder is cut short, the screen
     behind the folder is dimmed again.
+  * An app from the dock that is held at the side of the last page gets its
+    new page also when the pointer does not move any more.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 12:40:00 +1100
 

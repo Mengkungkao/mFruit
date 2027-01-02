@@ -368,7 +368,12 @@ Item {
         // Pages snap: the swipe's own glide is not wanted.
         onFlickStarted: cancelFlick()
         onContentXChanged: home.follow()
-        onPagesChanged: if (page >= pages) home.goTo(pages - 1, true)
+        onPagesChanged: {
+            if (page >= pages)
+                home.goTo(pages - 1, true);
+            // There may be a page beside it only now.
+            home.turnAtEdge();
+        }
 
         NumberAnimation {
             id: sliding

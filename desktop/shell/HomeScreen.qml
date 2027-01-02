@@ -47,7 +47,10 @@ Item {
     // Where the dock is, in home's coordinates, and whether the dragged app
     // would be added to it, when dropped. A folder would not.
     property rect dockArea: Qt.rect(0, 0, 0, 0)
-    readonly property bool overDock: dragItem !== null && !dragItem.folder
+    readonly property string dockKey: folderApp !== "" ? folderApp : dragItem && !dragItem.folder ? dragItem.desktopId : ""
+    // An app that is dragged from the open folder.
+    property string folderApp: ""
+    readonly property bool overDock: dockKey !== ""
                                      && pointer.x >= dockArea.x && pointer.x < dockArea.x + dockArea.width
                                      && pointer.y >= dockArea.y && pointer.y < dockArea.y + dockArea.height
     // An app from the dock is over the home screen, and where; the slot it
@@ -59,6 +62,8 @@ Item {
         : Math.min(Math.max(0, Math.min(rows - 1, Math.floor((incomingPoint.y - gridTop) / stepY))) * columns
                    + Math.max(0, Math.min(columns - 1, Math.floor((incomingPoint.x - gridLeft) / stepX))),
                    HomeLayout.itemCount(pager.page), HomeLayout.capacity - 1)
+    onIncomingPointChanged: turnAtEdge()
+    onIncomingChanged: turnAtEdge()
     // The app that is on its way to its slot, which is empty until then.
     property string arriving: ""
     // Whether every icon has its picture.
@@ -213,6 +218,26 @@ Item {
         cell.y = pointer.y - cell.grab.y;
     }
 
+    // Held at a side of the screen, the page beside comes.
+    function atEdge(x: real): bool {
+        const edge = Math.max(24, Math.round(iconSize * 0.4));
+        const direction = x < edge && pager.page > 0 ? -1 : x > width - edge && pager.page < pager.pages - 1 ? 1 : 0;
+        if (direction === 0) {
+            edgeWait.stop();
+        } else if (!edgeWait.running || edgeWait.direction !== direction) {
+            edgeWait.direction = direction;
+            edgeWait.restart();
+        }
+        return direction !== 0;
+    }
+
+    function turnAtEdge() {
+        if (incoming)
+            atEdge(incomingPoint.x);
+        else if (!dragItem)
+            edgeWait.stop();
+    }
+
     // Where the dragged icon would go: a slot, a folder, or the page beside.
     property string hoverKey: ""
     property int hoverSlot: -1
@@ -239,17 +264,10 @@ Item {
             hover("", -1);
             return;
         }
-        const edge = Math.max(24, Math.round(iconSize * 0.4));
-        if ((pointer.x < edge && pager.page > 0) || (pointer.x > width - edge && pager.page < pager.pages - 1)) {
-            const direction = pointer.x < edge ? -1 : 1;
-            if (!edgeWait.running || edgeWait.direction !== direction) {
-                edgeWait.direction = direction;
-                edgeWait.restart();
-            }
+        if (atEdge(pointer.x)) {
             hover("", -1);
             return;
         }
-        edgeWait.stop();
         const column = Math.max(0, Math.min(columns - 1, Math.floor((pointer.x - gridLeft) / stepX)));
         const row = Math.max(0, Math.min(rows - 1, Math.floor((pointer.y - gridTop) / stepY)));
         const slot = row * columns + column;
@@ -336,7 +354,7 @@ Item {
 
         // The page shown; while an icon is dragged, one more to drop it on.
         property int page: 0
-        readonly property int pages: Math.max(1, HomeLayout.pageCount + (home.dragItem ? 1 : 0))
+        readonly property int pages: Math.max(1, HomeLayout.pageCount + (home.dragItem || home.incoming ? 1 : 0))
 
         anchors.fill: parent
         contentWidth: width * pages
@@ -561,6 +579,18 @@ Item {
         onLaunched: desktopId => home.launched(desktopId)
         onMenuRequested: (desktopId, icon) => home.menuRequested(desktopId, icon)
         onEditingRequested: home.editing = true
+        overDock: home.overDock
+        // Its window begins under the status bar, and the home screen's at
+        // the top of the screen.
+        onAppMoved: (desktopId, at) => {
+            home.pointer = Qt.point(at.x, at.y + (home.folderLayer ? home.topInset : 0));
+            home.folderApp = desktopId;
+        }
+        onDroppedOnDock: desktopId => home.droppedOnDock(desktopId)
+        onDragItemChanged: {
+            if (!dragItem)
+                home.folderApp = "";
+        }
     }
 
     // A moment on the middle of another icon makes a folder target; a

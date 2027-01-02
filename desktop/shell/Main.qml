@@ -85,7 +85,7 @@ QtObject {
                 visible: true
                 menuOpen: perScreen.dockMenu.dockStays
                 dropTarget: perScreen.background.homeScreen.overDock
-                dropKey: perScreen.background.homeScreen.dragItem?.desktopId ?? ""
+                dropKey: perScreen.background.homeScreen.dockKey
                 dropPoint: perScreen.background.homeScreen.pointer
                 drag: perScreen.dockDrag
                 onMenuRequested: (key, anchor, touch) => shell.openDockMenu(perScreen, key, anchor, touch, true)

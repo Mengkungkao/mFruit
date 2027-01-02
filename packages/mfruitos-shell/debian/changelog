@@ -1,3 +1,12 @@
+mfruitos-shell (0.44) trixie; urgency=medium
+
+  * An app dragged out of the dock can go to another page of the home
+    screen: held at the side, the page turns; past the last is a new one.
+  * Apps are dragged from an open folder into the dock. The icon that is
+    dragged shows outside the folder's card too.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 12:25:00 +1100
+
 mfruitos-shell (0.43) trixie; urgency=medium
 
   * Dragging apps in the dock (0.41) and the larger keyboard button (0.42)

@@ -3766,16 +3766,17 @@ def test_settings_default_apps_page(session, shell):
     try:
         for kind in ("x-scheme-handler/https", "image/png", "application/pdf"):
             assert opens(kind) == "chromium.desktop", opens(kind)
-        process = as_user(entry, runtime, ["mfruit-settings", "default-apps/pictures"],
+        assert opens("inode/directory") == "pcmanfm.desktop", opens("inode/directory")
+        process = as_user(entry, runtime, ["mfruit-settings", "default-apps"],
                           {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
                            "QT_LOGGING_RULES": "mfruit.settings.debug=true", **lists,
                            **session_bus_environment(runtime)}, log)
         assert wait_for(lambda: "mfruit.settings: showing default-apps" in text(), 15), text()[-4000:]
         time.sleep(1.5)
         grim(runtime, display, OUT / "settings-default-apps.png")
-        # The keyboard is on Pictures, and the list begins at the one in use:
-        # Chromium, then Photos.
-        press(session, "-k", "Return")
+        # The keyboard starts on Web Browser; Email and Pictures follow. The
+        # list begins at the one in use: Chromium, then Photos.
+        press(session, "-k", "Tab", "-k", "Tab", "-k", "Return")
         time.sleep(1.5)
         grim(runtime, display, OUT / "settings-default-apps-choose.png")
         press(session, "-k", "Down", "-k", "Return")

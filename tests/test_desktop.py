@@ -176,11 +176,13 @@ def test_chromium_opens_pictures_and_pdfs_until_something_else_is_chosen():
     parser = configparser.ConfigParser(delimiters="=")
     parser.optionxform = str
     parser.read_string((PKG / "xdg" / "mimeapps.list").read_text())
-    default, added = parser["Default Applications"], parser["Added Associations"]
+    default, added = dict(parser["Default Applications"]), dict(parser["Added Associations"])
     assert {"x-scheme-handler/http", "x-scheme-handler/https", "text/html", "application/xhtml+xml",
             "image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml", "application/pdf"} <= set(default)
+    # Code editors say that they open folders too.
+    assert default.pop("inode/directory") == "pcmanfm.desktop" and added.pop("inode/directory") == "pcmanfm.desktop;"
     assert set(default.values()) == {"chromium.desktop"}
-    assert dict(added) == {t: "chromium.desktop;" for t in default if t.startswith("image/") or t == "application/pdf"}
+    assert added == {t: "chromium.desktop;" for t in default if t.startswith("image/") or t == "application/pdf"}
 
 
 def test_htop_is_laid_out_for_people():

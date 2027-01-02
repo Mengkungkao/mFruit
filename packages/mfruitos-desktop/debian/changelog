@@ -2,6 +2,7 @@ mfruitos-desktop (0.19) trixie; urgency=medium
 
   * Pictures and PDFs open in Chromium until the person chooses another app
     for them. ImageMagick's bare window opened pictures, and nothing PDFs.
+    Folders open in the file manager, whatever else says it opens them.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 02:25:00 +1100
 

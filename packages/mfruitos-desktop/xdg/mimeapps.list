@@ -4,7 +4,8 @@
 #
 # Chromium shows pictures and PDFs, but its desktop file does not say so, and
 # so it is added for them too. Where it is not installed, the next app is
-# taken.
+# taken. Folders open in the file manager, whatever else, such as a code
+# editor, says that it opens them.
 [Default Applications]
 x-scheme-handler/http=chromium.desktop
 x-scheme-handler/https=chromium.desktop
@@ -18,6 +19,7 @@ image/avif=chromium.desktop
 image/bmp=chromium.desktop
 image/svg+xml=chromium.desktop
 application/pdf=chromium.desktop
+inode/directory=pcmanfm.desktop
 
 [Added Associations]
 image/png=chromium.desktop;
@@ -28,3 +30,4 @@ image/avif=chromium.desktop;
 image/bmp=chromium.desktop;
 image/svg+xml=chromium.desktop;
 application/pdf=chromium.desktop;
+inode/directory=pcmanfm.desktop;

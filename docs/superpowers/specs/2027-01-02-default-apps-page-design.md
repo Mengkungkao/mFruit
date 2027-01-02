@@ -31,7 +31,8 @@ for every type of the kind that it opens: a picture app that knows no GIF
 leaves GIFs with the one before.
 
 What the system starts with is `/usr/share/mfruitos/xdg/mimeapps.list`, of
-`mfruitos-desktop`: links, pictures and PDFs open in Chromium. Its own desktop
+`mfruitos-desktop`: links, pictures and PDFs open in Chromium, and folders in
+PCManFM. Chromium's own desktop
 file does not say that it shows pictures and PDFs, so the list adds it for
 them. A list named for the desktop (`mfruit-mimeapps.list`) could not: GLib
 lets only `mimeapps.list` add apps.

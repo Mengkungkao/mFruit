@@ -518,6 +518,11 @@ if ask "On the home screen, drag the file manager in the dock to the right, past
 else
 	fail "dragging apps along, out of or into the dock did not work"
 fi
+if ask "Drag an app from the dock to the right side of the home screen and hold it there. Does the next page come, and is the app on it where you let it go? Open a folder, hold an app in it and drag it onto the dock. Does its icon stay under the pointer all the way, does the folder close, and is the app in the dock?"; then
+	pass "apps are dragged to another page, and from a folder into the dock"
+else
+	fail "dragging to another page, or from a folder into the dock, did not work"
+fi
 if ask "Start Calculator or another small app from the home screen. In its dock menu choose Terminate: does it ask once more? Press it again: did the app end at once?"; then
 	pass "Terminate asks twice and ends the app"
 else

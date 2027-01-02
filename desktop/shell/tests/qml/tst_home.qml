@@ -376,9 +376,18 @@ Item {
         }
 
         // From an open folder onto the dock. The icon shows beside the card too.
-        function test_a_from_a_folder_onto_the_dock() {
+        function test_a_from_a_folder_onto_the_dock_data() {
+            return [{ tag: "mouse", touch: false, width: 340, height: 400 },
+                    { tag: "finger", touch: true, width: 340, height: 400 },
+                    { tag: "finger, Whisplay upright", touch: true, width: 480, height: 640 },
+                    { tag: "finger, Whisplay on its side", touch: true, width: 640, height: 480 }];
+        }
+        function test_a_from_a_folder_onto_the_dock(data) {
+            root.width = data.width;
+            root.height = data.height;
             HomeLayout.reset();
-            home.dockArea = Qt.rect(100, 340, 140, 50);
+            home.dockArea = Qt.rect(home.width / 2 - 70, home.height - 60, 140, 50);
+            const onDock = Qt.point(home.width / 2, home.height - 35);
             home.goTo(0, false);
             const folder = HomeLayout.makeFolder("app:alder.desktop", "app:birch.desktop");
             HomeLayout.commit();
@@ -395,14 +404,26 @@ Item {
             const birch = findChild(home, "folder app birch.desktop");
             const carried = findChild(home, "carried");
             verify(!carried.visible);
-            drag(birch.mapToItem(home, birch.width / 2, 20), Qt.point(170, 365));
+            const from = birch.mapToItem(home, birch.width / 2, 20);
+            const finger = data.touch ? touchEvent(home) : null;
+            if (finger) {
+                finger.press(0, home, from.x, from.y).commit();
+                wait(600);
+                for (let i = 1; i <= 6; i++)
+                    finger.move(0, home, from.x + (onDock.x - from.x) * i / 6, from.y + (onDock.y - from.y) * i / 6).commit();
+            } else {
+                drag(from, onDock);
+            }
             verify(carried.visible);
             // The dock is not dimmed meanwhile.
             tryCompare(findChild(home, "scrim"), "opacity", 0);
-            verify(Math.abs(carried.x + carried.width / 2 - 170) <= 1, carried.x);
+            verify(Math.abs(carried.x + carried.width / 2 - onDock.x) <= 1, carried.x);
             verify(home.overDock);
             compare(home.dockKey, "birch.desktop");
-            mouseRelease(home, 170, 365);
+            if (finger)
+                finger.release(0, home, onDock.x, onDock.y).commit();
+            else
+                mouseRelease(home, onDock.x, onDock.y);
             verify(!home.overDock);
             verify(!carried.visible);
             compare(home.openFolder, "");
@@ -414,6 +435,39 @@ Item {
             tryCompare(home, "folderShown", false);
             home.editing = false;
             home.dockArea = Qt.rect(0, 0, 0, 0);
+            HomeLayout.reset();
+            root.width = 340;
+            root.height = 400;
+        }
+
+        // Something takes the mouse away in the middle of it: the app stays
+        // in the folder, which stays open, over the dimmed screen.
+        function test_a_from_a_folder_cut_short() {
+            HomeLayout.reset();
+            home.goTo(0, false);
+            const folder = HomeLayout.makeFolder("app:alder.desktop", "app:birch.desktop");
+            HomeLayout.commit();
+            home.editing = false;
+            wait(0);
+            const icon = findChild(home, "cell " + folder);
+            tryVerify(() => icon.x === home.cellX(0, 0) && icon.y === home.cellY(0));
+            const at = middle(icon);
+            mouseClick(home, at.x, at.y);
+            tryCompare(findChild(home, "folder"), "opacity", 1);
+            tryCompare(findChild(home, "folderCard"), "scale", 1);
+            const birch = findChild(home, "folder app birch.desktop");
+            drag(birch.mapToItem(home, birch.width / 2, 20), Qt.point(170, 390));
+            tryCompare(findChild(home, "scrim"), "opacity", 0);
+            // What the pointer's grab is lost to.
+            findChild(birch, "press").canceled();
+            verify(!findChild(home, "carried").visible);
+            tryCompare(findChild(home, "scrim"), "opacity", 1);
+            compare(home.openFolder, folder);
+            mouseRelease(home, 170, 390);
+            verify(/\{[^}]*Birch/.test(HomeLayout.describe()), HomeLayout.describe());
+            home.closeFolder();
+            tryCompare(home, "folderShown", false);
+            home.editing = false;
             HomeLayout.reset();
         }
 

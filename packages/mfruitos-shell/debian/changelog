@@ -1,3 +1,10 @@
+mfruitos-shell (0.45) trixie; urgency=medium
+
+  * When dragging an app out of an open folder is cut short, the screen
+    behind the folder is dimmed again.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 12:40:00 +1100
+
 mfruitos-shell (0.44) trixie; urgency=medium
 
   * An app dragged out of the dock can go to another page of the home

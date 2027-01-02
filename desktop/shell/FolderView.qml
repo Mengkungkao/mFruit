@@ -410,6 +410,8 @@ Item {
                     MouseArea {
                         id: appMouse
 
+                        objectName: "press"
+
                         property point pressedAt: Qt.point(0, 0)
                         property bool moved: false
 
@@ -464,8 +466,10 @@ Item {
                             view.drop(app, index, id, mapToItem(null, event.x, event.y));
                         }
                         onCanceled: {
-                            if (app.dragging)
-                                view.dragItem = null;
+                            if (!app.dragging)
+                                return;
+                            view.dragItem = null;
+                            view.outside = false;
                         }
                         onClicked: event => {
                             if (moved || view.editing)

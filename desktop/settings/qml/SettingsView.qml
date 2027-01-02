@@ -67,8 +67,12 @@ FocusScope {
         accessibility: accessibilityComponent,
         appearance: appearanceComponent,
         display: displayComponent,
+        keyboard: keyboardComponent,
         "lock-screen": lockScreenComponent,
+        notifications: notificationsComponent,
+        "desktop-dock": desktopDockComponent,
         sound: soundComponent,
+        users: usersComponent,
         "raspberry-pi": raspberryPiComponent
     })
 
@@ -505,6 +509,33 @@ FocusScope {
     }
 
     Component {
+        id: keyboardComponent
+
+        KeyboardPage {
+            catalog: catalog
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
+        id: notificationsComponent
+
+        NotificationsPage {
+            catalog: catalog
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
+        id: desktopDockComponent
+
+        DesktopDockPage {
+            catalog: catalog
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
         id: accessibilityComponent
 
         AccessibilityPage {
@@ -560,6 +591,16 @@ FocusScope {
         SoftwareUpdatePage {
             catalog: catalog
             updates: updates
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
+        id: usersComponent
+
+        UsersPage {
+            catalog: catalog
+            navigator: navigator
             onBack: navigator.back()
         }
     }

@@ -1,6 +1,8 @@
 #include "notifications.h"
 #include "apps.h"
 #include "logging.h"
+#include "notificationchoices.h"
+#include "quiethours.h"
 
 #include <QCoreApplication>
 #include <QDBusArgument>
@@ -22,6 +24,9 @@ namespace {
 const QString serviceName = u"org.freedesktop.Notifications"_s;
 const QString objectPath = u"/org/freedesktop/Notifications"_s;
 constexpr int defaultBannerTime = 5000;
+const QString doNotDisturbKey = u"Notifications/doNotDisturb"_s;
+// Settings shows one for the person to try.
+const QString settingsApp = u"org.mfruitos.Settings.desktop"_s;
 constexpr int longestBannerTime = 60000;
 constexpr int mostKept = 100;
 constexpr int largestPicture = 256;
@@ -59,9 +64,23 @@ QString fileUrl(const QString &pathOrUrl)
 
 Notifications::Notifications(bool onBus, QObject *parent)
     : QAbstractListModel(parent)
+    , m_choices(new NotificationChoices(this))
     , m_banners(new NotificationBanners(this))
 {
-    m_doNotDisturb = QSettings(settingsPath(), QSettings::IniFormat).value(u"Notifications/doNotDisturb"_s).toBool();
+    if (m_choices->available()) {
+        // Where the shell kept it before: taken over, once.
+        QSettings before(settingsPath(), QSettings::IniFormat);
+        if (before.contains(doNotDisturbKey)) {
+            if (!m_choices->doNotDisturbChosen() && before.value(doNotDisturbKey).toBool())
+                m_choices->setDoNotDisturb(true);
+            before.remove(doNotDisturbKey);
+        }
+        m_doNotDisturb = m_choices->doNotDisturb();
+        connect(m_choices, &NotificationChoices::changed, this, &Notifications::readDoNotDisturb);
+        new QuietHours(m_choices, settingsPath(), this);
+    } else {
+        m_doNotDisturb = QSettings(settingsPath(), QSettings::IniFormat).value(doNotDisturbKey).toBool();
+    }
     if (!onBus)
         return;
 
@@ -125,10 +144,25 @@ void Notifications::setDoNotDisturb(bool on)
 {
     if (on == m_doNotDisturb)
         return;
-    m_doNotDisturb = on;
+    if (m_choices->available()) {
+        m_choices->setDoNotDisturb(on);
+        readDoNotDisturb();
+        return;
+    }
     QSettings settings(settingsPath(), QSettings::IniFormat);
-    settings.setValue(u"Notifications/doNotDisturb"_s, on);
+    settings.setValue(doNotDisturbKey, on);
     settings.sync();
+    m_doNotDisturb = on;
+    qCDebug(lcNotifications) << "notifications: do not disturb" << (on ? "on" : "off");
+    Q_EMIT doNotDisturbChanged();
+}
+
+void Notifications::readDoNotDisturb()
+{
+    const bool on = m_choices->doNotDisturb();
+    if (on == m_doNotDisturb)
+        return;
+    m_doNotDisturb = on;
     qCDebug(lcNotifications) << "notifications: do not disturb" << (on ? "on" : "off");
     Q_EMIT doNotDisturbChanged();
 }
@@ -197,13 +231,16 @@ QStringList Notifications::capabilities()
     return {u"actions"_s, u"body"_s, u"icon-static"_s, u"persistence"_s};
 }
 
-int Notifications::bannerTime(int expireTimeout, int urgency)
+int Notifications::bannerTime(int expireTimeout, int urgency, int chosen)
 {
-    if (urgency >= 2 || expireTimeout == 0)
+    if (urgency >= 2 || expireTimeout == 0 || chosen <= 0)
         return 0;
+    const int time = qMin(chosen * 1000, longestBannerTime);
     if (expireTimeout < 0)
-        return defaultBannerTime;
-    return qMin(expireTimeout, longestBannerTime);
+        return time;
+    // An app may have a reason for a short one, but who chose more time to
+    // read has it for every app.
+    return qMin(time > defaultBannerTime ? qMax(expireTimeout, time) : expireTimeout, longestBannerTime);
 }
 
 QImage Notifications::imageFromData(int width, int height, int rowStride, bool hasAlpha, int bitsPerSample,
@@ -243,9 +280,68 @@ void Notifications::changedRow(qsizetype row)
     Q_EMIT dataChanged(index(int(row)), index(int(row)));
 }
 
+uint Notifications::newId()
+{
+    if (++m_lastId == 0) // after four billion
+        ++m_lastId;
+    return m_lastId;
+}
+
+QString Notifications::sender(const QString &appName, const QVariantMap &hints)
+{
+    const QString desktopEntry = hints.value(u"desktop-entry"_s).toString();
+    if (!desktopEntry.isEmpty()) {
+        const QString id = desktopEntry.endsWith(u".desktop"_s) ? desktopEntry : desktopEntry + u".desktop"_s;
+        if (id == settingsApp || Apps::instance()->find(id))
+            return id;
+    }
+    const QString name = appName.simplified();
+    if (name.isEmpty())
+        return {};
+    const QList<const DesktopEntry *> apps = Apps::instance()->shown();
+    const auto named = std::find_if(apps.cbegin(), apps.cend(), [&name](const DesktopEntry *entry) {
+        return entry->name.compare(name, Qt::CaseInsensitive) == 0;
+    });
+    return named == apps.cend() ? name : (*named)->id;
+}
+
 uint Notifications::notify(const QString &appName, uint replacesId, const QString &appIcon, const QString &summary,
                            const QString &body, const QStringList &actions, const QVariantMap &hints,
                            int expireTimeout)
+{
+    return put(appName, replacesId, appIcon, summary, body, actions, hints, expireTimeout, true);
+}
+
+uint Notifications::notifyFromApp(const QString &appName, uint replacesId, const QString &appIcon,
+                                  const QString &summary, const QString &body, const QStringList &actions,
+                                  const QVariantMap &hints, int expireTimeout)
+{
+    NotificationChoices::Show show = NotificationChoices::Banners;
+    const QString app = sender(appName, hints);
+    if (app != settingsApp) {
+        m_choices->add(app);
+        show = m_choices->show(app);
+    }
+    if (show != NotificationChoices::Off)
+        return put(appName, replacesId, appIcon, summary, body, actions, hints, expireTimeout,
+                   show == NotificationChoices::Banners);
+
+    // Nothing of it, nor of the one it takes the place of. The app has its
+    // answer before it hears that it is over.
+    const uint id = replacesId && rowOf(replacesId) >= 0 ? replacesId : newId();
+    qCDebug(lcNotifications).noquote() << u"notifications: #%1 from \"%2\" not shown (off)"_s.arg(id).arg(appName);
+    QTimer::singleShot(0, this, [this, id] {
+        if (rowOf(id) >= 0)
+            remove(id, Expired);
+        else
+            Q_EMIT notificationClosed(id, Expired);
+    });
+    return id;
+}
+
+uint Notifications::put(const QString &appName, uint replacesId, const QString &appIcon, const QString &summary,
+                        const QString &body, const QStringList &actions, const QVariantMap &hints,
+                        int expireTimeout, bool banner)
 {
     Item item;
     item.appName = appName;
@@ -298,15 +394,13 @@ uint Notifications::notify(const QString &appName, uint replacesId, const QStrin
         m_items.removeAt(old);
         endRemoveRows();
     } else {
-        item.id = ++m_lastId;
-        if (item.id == 0) // after four billion
-            item.id = ++m_lastId;
+        item.id = newId();
     }
     if (!item.image.isNull())
         item.imageUrl = u"image://mfruitnotification/%1/%2"_s.arg(item.id).arg(++m_imageSerial);
 
-    const bool quiet = m_doNotDisturb && item.urgency < 2;
-    const int time = bannerTime(expireTimeout, item.urgency);
+    const bool quiet = !banner || (m_doNotDisturb && item.urgency < 2);
+    const int time = bannerTime(expireTimeout, item.urgency, m_choices->bannerSeconds());
     beginInsertRows({}, 0, 0);
     m_items.prepend(item);
     endInsertRows();
@@ -319,7 +413,8 @@ uint Notifications::notify(const QString &appName, uint replacesId, const QStrin
     qCDebug(lcNotifications).noquote()
         << u"notifications: #%1 from \"%2\": \"%3\""_s.arg(item.id).arg(item.appName, item.summary)
                + (old >= 0 ? u" (replaced)"_s : QString())
-        << (quiet ? u"no banner (do not disturb)"_s
+        << (!banner ? u"no banner (the person's choice for it)"_s
+                  : quiet ? u"no banner (do not disturb)"_s
                   : time ? u"banner for %1 ms"_s.arg(time) : u"banner until dismissed"_s);
 
     while (m_items.size() > mostKept)
@@ -477,7 +572,7 @@ uint NotificationsAdaptor::Notify(const QString &app_name, uint replaces_id, con
                                   const QString &summary, const QString &body, const QStringList &actions,
                                   const QVariantMap &hints, int expire_timeout)
 {
-    return m_notifications->notify(app_name, replaces_id, app_icon, summary, body, actions, hints, expire_timeout);
+    return m_notifications->notifyFromApp(app_name, replaces_id, app_icon, summary, body, actions, hints, expire_timeout);
 }
 
 void NotificationsAdaptor::CloseNotification(uint id)

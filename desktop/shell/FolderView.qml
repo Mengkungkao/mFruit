@@ -2,7 +2,8 @@
 // front of the apps' windows (HomeFolder has the window it is in). A tap on
 // an app starts it; a tap beside the card, or Escape, closes the folder.
 // While the icons are arranged, the name can be changed, and the apps can be
-// dragged to another place in the folder, or out of the card onto the page.
+// dragged to another place in the folder, out of the card onto the page, or
+// onto the dock.
 //
 // It fades in and out, as the dock does over windows. Fading in waits until
 // the window it is in can be seen (ready), and a moment for the apps'
@@ -34,6 +35,10 @@ Item {
                                                           Math.floor(height * 0.6 / stepY)))
     property Item dragItem: null
     property int dragFrom: -1
+    // Where the dragged app's icon is, here, and whether it is over the dock.
+    property point carriedAt: Qt.point(0, 0)
+    property bool overDock: false
+    property bool outside: false
     // Whether the window it is in can be seen.
     property bool ready: true
     // Whether it is on the screen: open, or still fading away.
@@ -58,6 +63,9 @@ Item {
     signal launched(string desktopId)
     signal menuRequested(string desktopId, rect icon)
     signal editingRequested
+    // An app is dragged, to there; let go over the dock.
+    signal appMoved(string desktopId, point at)
+    signal droppedOnDock(string desktopId)
 
     function appAt(index: int): var {
         return icons.itemAt(index);
@@ -66,12 +74,15 @@ Item {
     function open(folder: HomeCell) {
         console.debug(log, "folder: open " + folder.name);
         waited = false;
+        outside = false;
         waiting.restart();
         sync(folder);
         cell = folder;
         title.text = folder.name;
         list.contentY = 0;
         forceActiveFocus();
+        // Also where it was the last time: a test that opens it asks.
+        Qt.callLater(card.sayPlace);
     }
 
     function close() {
@@ -123,6 +134,8 @@ Item {
     }
 
     function dragTo(item: Item, index: int, at: point) {
+        appMoved(apps.get(index).desktopId, view.mapFromItem(null, at));
+        outside = !card.contains(card.mapFromItem(null, at));
         const inside = list.mapFromItem(null, at);
         const column = Math.max(0, Math.min(columns - 1, Math.floor(inside.x / stepX)));
         const row = Math.max(0, Math.floor(inside.y / stepY));
@@ -132,6 +145,12 @@ Item {
     }
 
     function drop(item: Item, index: int, desktopId: string, at: point) {
+        if (overDock && !card.contains(card.mapFromItem(null, at))) {
+            // The dock takes it while there is still room for it there.
+            droppedOnDock(desktopId);
+            close();
+            return;
+        }
         dragItem = null;
         if (!card.contains(card.mapFromItem(null, at))) {
             // Out of the card: onto the page, at its end.
@@ -226,7 +245,16 @@ Item {
     // too.
     Rectangle {
         anchors.fill: parent
+        objectName: "scrim"
         color: Theme.color.scrim
+        // With an app outside the card, where it can go is not dimmed.
+        opacity: view.outside ? 0 : 1
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Theme.motion.fade
+            }
+        }
 
         MouseArea {
             anchors.fill: parent
@@ -248,6 +276,10 @@ Item {
         function sayPlace() {
             if (view.cell)
                 console.debug(log, "folder: card at " + place);
+            if (view.cell && apps.count > 0)
+                console.debug(log, "folder: first app " + apps.get(0).desktopId + " at "
+                                   + Math.round(x + list.x + view.stepX / 2) + ","
+                                   + Math.round(y + list.y + Theme.space.xxs + view.appSize / 2));
         }
 
         onPlaceChanged: Qt.callLater(sayPlace)
@@ -372,11 +404,15 @@ Item {
                         source: Icons.url(app.iconName)
                         name: app.name
                         label: app.name
+                        // The one that is dragged is drawn over the card.
+                        opacity: app.dragging ? 0 : 1
                         scale: appMouse.pressed && !view.editing ? 0.92 : app.dragging ? 1.1 : 1
                     }
 
                     MouseArea {
                         id: appMouse
+
+                        objectName: "press"
 
                         property point pressedAt: Qt.point(0, 0)
                         property bool moved: false
@@ -395,6 +431,8 @@ Item {
                             const inside = list.contentItem.mapFromItem(null, at);
                             app.x = inside.x - app.grab.x;
                             app.y = inside.y - app.grab.y;
+                            const here = view.mapFromItem(null, at);
+                            view.carriedAt = Qt.point(here.x - app.grab.x, here.y - app.grab.y);
                         }
 
                         onPressed: event => {
@@ -406,6 +444,7 @@ Item {
                                 return;
                             moved = true;
                             app.grab = mapToItem(app, event.x, event.y);
+                            follow(mapToItem(null, event.x, event.y));
                             view.startDrag(app, app.index);
                         }
                         onPositionChanged: event => {
@@ -429,8 +468,10 @@ Item {
                             view.drop(app, index, id, mapToItem(null, event.x, event.y));
                         }
                         onCanceled: {
-                            if (app.dragging)
-                                view.dragItem = null;
+                            if (!app.dragging)
+                                return;
+                            view.dragItem = null;
+                            view.outside = false;
                         }
                         onClicked: event => {
                             if (moved || view.editing)
@@ -450,5 +491,22 @@ Item {
                 }
             }
         }
+    }
+
+    // The dragged app, over the card and beside it: the list clips.
+    AppIcon {
+        readonly property var app: view.dragItem
+
+        objectName: "carried"
+        x: view.carriedAt.x
+        y: view.carriedAt.y + Theme.space.xxs
+        width: view.stepX
+        size: view.appSize
+        source: app ? Icons.url(app.iconName) : ""
+        name: app ? app.name : ""
+        label: name
+        scale: 1.1
+        visible: app !== null
+        enabled: false
     }
 }

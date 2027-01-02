@@ -26,6 +26,7 @@ Item {
         anchors.fill: parent
         topInset: 32
         bottomInset: 80
+        onDroppedOnDock: desktopId => DockApps.pin(desktopId)
         Component.onCompleted: root.loadedAtFirst = loaded
     }
 
@@ -93,6 +94,20 @@ Item {
             compare(Sizes.appIcon(1080, 1920), 56);
             compare(Sizes.appIcon(1280, 720), 40);
             compare(Sizes.appIcon(3840, 2160), 72);
+        }
+
+        // Another size, and back: the pages are as they were.
+        function test_0_another_size() {
+            const before = HomeLayout.describe();
+            home.iconScale = 0.8;
+            compare(home.iconSize, 32);
+            compare(home.columns, 3); // the names keep their room
+            home.iconScale = 1.25;
+            compare(home.iconSize, 50);
+            tryVerify(() => HomeLayout.capacity === home.columns * home.rows);
+            home.iconScale = 1;
+            tryCompare(HomeLayout, "capacity", 6);
+            compare(HomeLayout.describe(), before);
         }
 
         function test_1_icons_fill_pages() {
@@ -298,6 +313,268 @@ Item {
             wait(600);
             verify(!home.editing);
             mouseRelease(home, at.x, at.y, Qt.RightButton);
+        }
+
+        // From the dock: the icons make room where it is, and it takes that
+        // place; out of a folder too, if it was in one.
+        function test_a_an_app_from_the_dock() {
+            HomeLayout.reset();
+            DockApps.pin("maple.desktop");
+            home.editing = false;
+            home.goTo(0, false);
+            wait(0);
+            compare(HomeLayout.describe().indexOf("Maple"), -1);
+            // The icons may still be sliding to where the layout has them.
+            for (const [slot, id] of [[0, "alder"], [1, "birch"], [2, "cedar"]]) {
+                tryVerify(() => cell(id).x === home.cellX(0, slot) && cell(id).y === home.cellY(slot), 5000, id);
+            }
+            const birch = Qt.point(cell("birch").x, cell("birch").y), cedar = Qt.point(cell("cedar").x, cell("cedar").y);
+            home.incomingPoint = middle(cell("birch"));
+            home.incoming = true;
+            compare(home.incomingSlot, 1);
+            compare(cell("alder").x, home.cellX(0, 0));
+            tryCompare(cell("birch"), "x", cedar.x);
+            tryCompare(cell("birch"), "y", cedar.y);
+            // The page's last one goes to the next page.
+            tryCompare(cell(HomeLayout.keyAt(0, 5).slice(4, -8)), "x", home.cellX(1, 0));
+            const at = home.receive("maple.desktop");
+            verify(!home.incoming);
+            compare(HomeLayout.keyAt(0, 1), "app:maple.desktop");
+            compare(HomeLayout.keyAt(0, 2), "app:birch.desktop");
+            compare(DockApps.pinned.indexOf("maple.desktop"), -1);
+            compare(cell("maple").x, birch.x);
+            const there = middle(cell("maple"));
+            verify(Math.abs(there.x - at.x) <= 1 && Math.abs(there.y - at.y) <= 1, there + " " + at);
+
+            const folder = HomeLayout.makeFolder("app:maple.desktop", "app:birch.desktop");
+            HomeLayout.commit();
+            DockApps.pin("maple.desktop");
+            compare(HomeLayout.takeFromDock("maple.desktop", 0, 0), "app:maple.desktop");
+            HomeLayout.commit();
+            compare(HomeLayout.keyAt(0, 0), "app:maple.desktop");
+            verify(HomeLayout.isFolder(folder));
+            compare(HomeLayout.takeFromDock("none.desktop", 0, 0), "");
+            HomeLayout.reset();
+        }
+
+        // The dock is over the home screen, so HomeDrag draws an app there,
+        // and the home screen leaves it out; only once HomeDrag can, and not
+        // a folder, which the dock does not take.
+        function test_a_over_the_dock_it_is_drawn_in_front() {
+            HomeLayout.reset();
+            home.dockArea = Qt.rect(100, 340, 140, 50);
+            home.goTo(0, false);
+            home.editing = false;
+            wait(0);
+            const birch = cell("birch");
+            tryVerify(() => birch.x === home.cellX(0, 1) && birch.y === home.cellY(1));
+            const from = middle(birch);
+            drag(from, Qt.point(170, 250));
+            home.carriedDrawn = true;
+            verify(!home.carriedInFront);
+            compare(birch.opacity, 1);
+            // The icon reaches the dock before the pointer does.
+            mouseMove(home, 170, 325, -1, Qt.LeftButton);
+            verify(!home.overDock);
+            verify(home.carriedInFront);
+            compare(birch.opacity, 0);
+            compare(home.carriedAt, Qt.point(170 - birch.grab.x, 325 - birch.grab.y));
+            home.carriedDrawn = false;
+            compare(birch.opacity, 1);
+            home.carriedDrawn = true;
+            mouseMove(home, 170, 200, -1, Qt.LeftButton);
+            verify(!home.carriedInFront);
+            compare(birch.opacity, 1);
+            mouseRelease(home, 170, 200);
+            verify(!home.carriedInFront);
+
+            const folder = HomeLayout.makeFolder("app:alder.desktop", "app:birch.desktop");
+            HomeLayout.commit();
+            const icon = findChild(home, "cell " + folder);
+            tryVerify(() => icon.x === home.cellX(0, icon.slot) && icon.y === home.cellY(icon.slot));
+            drag(middle(icon), Qt.point(170, 365));
+            verify(icon.dragging);
+            verify(!home.carriedInFront);
+            compare(icon.opacity, 1);
+            mouseRelease(home, 170, 365);
+            home.carriedDrawn = false;
+            home.editing = false;
+            home.dockArea = Qt.rect(0, 0, 0, 0);
+            HomeLayout.reset();
+        }
+
+        // Held at a side with an app from the dock: the next page comes, and a
+        // new one past the last.
+        function test_a_from_the_dock_to_another_page() {
+            HomeLayout.reset();
+            DockApps.pin("maple.desktop");
+            home.editing = false;
+            home.goTo(0, false);
+            wait(0);
+            home.incomingPoint = Qt.point(home.width / 2, 150);
+            home.incoming = true;
+            home.incomingPoint = Qt.point(home.width - 5, 150);
+            tryVerify(() => home.currentPage >= 1);
+            // Once more: there is a page past the last one meanwhile.
+            tryCompare(home, "currentPage", HomeLayout.pageCount);
+            home.incomingPoint = Qt.point(home.width / 2, 150);
+            wait(700);
+            compare(home.currentPage, HomeLayout.pageCount);
+            compare(home.incomingSlot, 0);
+            const pages = HomeLayout.pageCount;
+            verify(home.receive("maple.desktop"));
+            compare(HomeLayout.pageCount, pages + 1);
+            compare(HomeLayout.keyAt(pages, 0), "app:maple.desktop");
+            compare(home.currentPage, pages);
+            // Back to the first, and not taken: no page is left over.
+            home.goTo(0, false);
+            home.incoming = true;
+            home.incoming = false;
+            wait(700);
+            compare(home.currentPage, 0);
+            HomeLayout.reset();
+        }
+
+        // From an open folder onto the dock. The icon shows beside the card too.
+        // To the new page, and then not let go there: back onto the dock, or
+        // off the screen. That page goes, and the last one shows.
+        function test_a_from_the_dock_to_a_new_page_and_back() {
+            HomeLayout.reset();
+            home.editing = false;
+            const last = HomeLayout.pageCount - 1;
+            home.goTo(last, false);
+            wait(0);
+            home.incomingPoint = Qt.point(home.width - 5, 150);
+            home.incoming = true;
+            tryCompare(home, "currentPage", last + 1);
+            home.incoming = false;
+            tryCompare(home, "currentPage", last);
+            const first = HomeLayout.keyAt(last, 0);
+            const icon = findChild(home, "cell " + first);
+            verify(icon, first);
+            tryVerify(() => Math.abs(icon.mapToItem(home, 0, 0).x - home.cellX(0, 0)) < 1, 5000, "the page is out of sight");
+            compare(HomeLayout.pageCount, last + 1);
+            HomeLayout.reset();
+            home.goTo(0, false);
+        }
+
+        function test_a_from_a_folder_onto_the_dock_data() {
+            return [{ tag: "mouse", touch: false, width: 340, height: 400 },
+                    { tag: "the folder's only app", touch: false, width: 340, height: 400, only: true },
+                    { tag: "finger", touch: true, width: 340, height: 400 },
+                    { tag: "finger, Whisplay upright", touch: true, width: 480, height: 640 },
+                    { tag: "finger, Whisplay on its side", touch: true, width: 640, height: 480 }];
+        }
+        function test_a_from_a_folder_onto_the_dock(data) {
+            root.width = data.width;
+            root.height = data.height;
+            HomeLayout.reset();
+            home.dockArea = Qt.rect(home.width / 2 - 70, home.height - 60, 140, 50);
+            const onDock = Qt.point(home.width / 2, home.height - 35);
+            home.goTo(0, false);
+            const folder = HomeLayout.makeFolder("app:alder.desktop", "app:birch.desktop");
+            HomeLayout.commit();
+            if (data.only)
+                DockApps.pin("alder.desktop");
+            home.editing = false;
+            wait(0);
+            // Both still, before the mouse goes there: the icon slides to its
+            // slot, and the card grows as it opens.
+            const icon = findChild(home, "cell " + folder);
+            tryVerify(() => icon.x === home.cellX(0, 0) && icon.y === home.cellY(0));
+            const at = middle(icon);
+            mouseClick(home, at.x, at.y);
+            tryCompare(findChild(home, "folder"), "opacity", 1);
+            tryCompare(findChild(home, "folderCard"), "scale", 1);
+            const birch = findChild(home, "folder app birch.desktop");
+            const carried = findChild(home, "carried");
+            verify(!carried.visible);
+            const from = birch.mapToItem(home, birch.width / 2, 20);
+            const finger = data.touch ? touchEvent(home) : null;
+            if (finger) {
+                finger.press(0, home, from.x, from.y).commit();
+                wait(600);
+                for (let i = 1; i <= 6; i++)
+                    finger.move(0, home, from.x + (onDock.x - from.x) * i / 6, from.y + (onDock.y - from.y) * i / 6).commit();
+            } else {
+                drag(from, onDock);
+            }
+            verify(carried.visible);
+            // The dock is not dimmed meanwhile.
+            tryCompare(findChild(home, "scrim"), "opacity", 0);
+            verify(Math.abs(carried.x + carried.width / 2 - onDock.x) <= 1, carried.x);
+            verify(home.overDock);
+            compare(home.dockKey, "birch.desktop");
+            if (finger)
+                finger.release(0, home, onDock.x, onDock.y).commit();
+            else
+                mouseRelease(home, onDock.x, onDock.y);
+            verify(!home.overDock);
+            verify(!carried.visible);
+            compare(home.openFolder, "");
+            verify(DockApps.pinned.indexOf("birch.desktop") >= 0);
+            verify(HomeLayout.describe().indexOf("Birch") < 0, HomeLayout.describe());
+            // Out of the dock, it is in the folder again.
+            DockApps.unpin("birch.desktop");
+            DockApps.unpin("alder.desktop");
+            verify(/\{[^}]*Birch/.test(HomeLayout.describe()), HomeLayout.describe());
+            tryCompare(home, "folderShown", false);
+            home.editing = false;
+            home.dockArea = Qt.rect(0, 0, 0, 0);
+            HomeLayout.reset();
+            root.width = 340;
+            root.height = 400;
+        }
+
+        // Something takes the mouse away in the middle of it: the app stays
+        // in the folder, which stays open, over the dimmed screen.
+        function test_a_from_a_folder_cut_short() {
+            HomeLayout.reset();
+            home.goTo(0, false);
+            const folder = HomeLayout.makeFolder("app:alder.desktop", "app:birch.desktop");
+            HomeLayout.commit();
+            home.editing = false;
+            wait(0);
+            const icon = findChild(home, "cell " + folder);
+            tryVerify(() => icon.x === home.cellX(0, 0) && icon.y === home.cellY(0));
+            const at = middle(icon);
+            mouseClick(home, at.x, at.y);
+            tryCompare(findChild(home, "folder"), "opacity", 1);
+            tryCompare(findChild(home, "folderCard"), "scale", 1);
+            const birch = findChild(home, "folder app birch.desktop");
+            drag(birch.mapToItem(home, birch.width / 2, 20), Qt.point(170, 390));
+            tryCompare(findChild(home, "scrim"), "opacity", 0);
+            // What the pointer's grab is lost to.
+            findChild(birch, "press").canceled();
+            verify(!findChild(home, "carried").visible);
+            tryCompare(findChild(home, "scrim"), "opacity", 1);
+            compare(home.openFolder, folder);
+            mouseRelease(home, 170, 390);
+            verify(/\{[^}]*Birch/.test(HomeLayout.describe()), HomeLayout.describe());
+            home.closeFolder();
+            tryCompare(home, "folderShown", false);
+            home.editing = false;
+            HomeLayout.reset();
+        }
+
+        // The dock's own list: a place among the pinned apps that show.
+        function test_a_places_in_the_dock() {
+            for (const id of DockApps.pinned.slice())
+                DockApps.unpin(id);
+            for (const id of ["alder", "birch", "cedar"])
+                DockApps.pin(id + ".desktop");
+            verify(DockApps.place("cedar.desktop", 0));
+            compare(DockApps.pinned.join(" "), "cedar.desktop alder.desktop birch.desktop");
+            verify(DockApps.place("cedar.desktop", 2));
+            compare(DockApps.pinned.join(" "), "alder.desktop birch.desktop cedar.desktop");
+            verify(DockApps.place("elm.desktop", 1));
+            compare(DockApps.pinned.join(" "), "alder.desktop elm.desktop birch.desktop cedar.desktop");
+            compare(DockApps.count, 4);
+            verify(!DockApps.place("appid:none", 0));
+            verify(!DockApps.place("alder.desktop", -1));
+            for (const id of DockApps.pinned.slice())
+                DockApps.unpin(id);
+            compare(DockApps.count, 0);
         }
 
         // Onto the dock: it is there, and no longer here. Beside the dock it

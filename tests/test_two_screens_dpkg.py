@@ -297,6 +297,29 @@ def test_the_home_screen_is_on_both(desk, two_shell):
     assert QML_ERROR.findall(log) == []
 
 
+def test_each_screens_dock_goes_by_its_own_windows(desk, two_shell):
+    """An app in full screen covers one screen: its dock waits at the edge.
+    On the other, which shows the home screen, the dock stays as it is, and
+    none waits at the edge there to come up over it."""
+    _, log_path = two_shell
+    bar = zones(log_path)["mfruit-shell-status-bar"]
+    before = {screen: picture(desk, screen, "docks-before") for screen in (ONE, TWO)}
+    start = end(log_path)
+    with probe(desk, "docks-app"):
+        log = wait_in_log(log_path, start, "mfruit-shell: dock hidden on ")
+        here = re.findall(r"dock hidden on (\S+)", log)
+        assert len(here) == 1, log[-3000:]
+        other = TWO if here[0] == ONE else ONE
+        assert f"on {other}" not in "".join(re.findall(r"mfruit-shell: dock .*", since(log_path, start)))
+        assert share(picture(desk, here[0], "docks"), WINDOW_PROBE_COLOUR) > 0.5
+        width, height, rows = picture(desk, other, "docks")
+        then = before[other][2]
+        changed = sum(not close_to(now, old, 8) for y in range(bar, height) for now, old in zip(rows[y], then[y]))
+        assert changed < 0.01 * width * height, changed
+    wait_in_log(log_path, start, f"mfruit-shell: dock at rest on {here[0]}")
+    assert QML_ERROR.findall(since(log_path, start)) == []
+
+
 def test_super_p_shows_the_same_on_both(desk, two_shell):
     """Duplicate, chosen in Control Centre and kept: the desktop, an app and
     the question are the same on both, and drawn once. The other screen has

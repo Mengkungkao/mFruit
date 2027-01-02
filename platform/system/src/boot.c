@@ -77,6 +77,13 @@ system_boot_set_to (const SystemConfig *config, const char *to, GError **error)
 /* Automatic login ------------------------------------------------------------------ */
 
 gboolean
+system_boot_logs_in (const struct passwd *person)
+{
+  return person->pw_uid >= UID_FIRST && person->pw_uid <= UID_LAST && *person->pw_shell != '\0'
+         && !g_str_has_suffix (person->pw_shell, "/nologin") && !g_str_has_suffix (person->pw_shell, "/false");
+}
+
+gboolean
 system_boot_person (const SystemConfig *config, const char *name)
 {
   /* The name goes into a unit file and into greetd's configuration. */
@@ -89,9 +96,7 @@ system_boot_person (const SystemConfig *config, const char *name)
   char buffer[4096];
   struct passwd entry, *person;
   while (!found && fgetpwent_r (file, &entry, buffer, sizeof buffer, &person) == 0)
-    found = g_str_equal (person->pw_name, name) && person->pw_uid >= UID_FIRST && person->pw_uid <= UID_LAST
-            && *person->pw_shell != '\0' && !g_str_has_suffix (person->pw_shell, "/nologin")
-            && !g_str_has_suffix (person->pw_shell, "/false");
+    found = g_str_equal (person->pw_name, name) && system_boot_logs_in (person);
   fclose (file);
   return found;
 }

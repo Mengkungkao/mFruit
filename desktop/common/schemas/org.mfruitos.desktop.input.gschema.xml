@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  mFruit OS's own choices for the mouse, beside GNOME's
+  (org.gnome.desktop.peripherals): the Keyboard & Mouse page of Settings
+  writes them and the shell applies them (InputChoices, desktop/common).
+-->
+<schemalist>
+  <schema id="org.mfruitos.desktop.input" path="/org/mfruitos/desktop/input/">
+    <key name="scroll-speed" type="d">
+      <range min="0.1" max="10"/>
+      <default>1.0</default>
+      <summary>How far a turn of the mouse wheel scrolls</summary>
+      <description>1 is as far as the mouse says, 2 twice as far.</description>
+    </key>
+  </schema>
+</schemalist>

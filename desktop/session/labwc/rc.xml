@@ -54,6 +54,13 @@
     <!-- labwc's own keys (Alt+Tab, Alt+F4, Super+arrows ...), then ours. -->
     <default />
     <!--
+      A held key and a double-click go as GNOME's settings have it at first,
+      so that Settings' Keyboard & Mouse page shows what is so. What is chosen
+      there the shell writes into the person's file.
+    -->
+    <repeatRate>33</repeatRate>
+    <repeatDelay>500</repeatDelay>
+    <!--
       Super+Escape: labwc's menu with Log Out, which Control Centre has too:
       it works when the shell does not.
     -->
@@ -137,6 +144,7 @@
   <mouse>
     <!-- labwc's own, then Super with the wheel, anywhere: zoom. -->
     <default />
+    <doubleClickTime>400</doubleClickTime>
     <context name="All">
       <mousebind direction="W-Up" action="Scroll"><action name="ZoomIn" /></mousebind>
       <mousebind direction="W-Down" action="Scroll"><action name="ZoomOut" /></mousebind>

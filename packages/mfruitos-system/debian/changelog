@@ -1,3 +1,11 @@
+mfruitos-system (0.21) trixie; urgency=medium
+
+  * The people who can log in, the keyboard's layout, and the waits after wrong
+    passcodes and passwords, in one. Deleting somebody, or giving them a new
+    password, forgets their wrong ones too.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 23:15:00 +1100
+
 mfruitos-system (0.19) trixie; urgency=medium
 
   * After wrong passcodes or passwords at the login or lock screen, the next
@@ -10,6 +18,24 @@ mfruitos-system (0.19) trixie; urgency=medium
     password, for Settings' Lock Screen page.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 21:25:41 +1100
+
+mfruitos-system (0.18) trixie; urgency=medium
+
+  * org.mfruitos.System1.People: adds, changes and deletes the people who can
+    log in, with AccountsService (polkit action org.mfruitos.system1.users,
+    which asks for a password every time). Nobody deletes themselves, who is
+    logged in, or the only administrator, and the next person gets nothing of
+    a deleted one's.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 18:45:00 +1100
+
+mfruitos-system (0.17) trixie; urgency=medium
+
+  * keyboardLayout: the keyboard's layout in /etc/default/keyboard, for the
+    login screen and for who has chosen none (polkit action
+    org.mfruitos.system1.set-keyboard).
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 13:32:00 +1100
 
 mfruitos-system (0.16) trixie; urgency=medium
 

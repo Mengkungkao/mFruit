@@ -7,6 +7,7 @@
     <file>org.mfruitos.System1.Power.xml</file>
     <file>org.mfruitos.System1.Storage.xml</file>
     <file>org.mfruitos.System1.Passcode.xml</file>
+    <file>org.mfruitos.System1.People.xml</file>
     <file>org.mfruitos.Light1.Warnings.xml</file>
   </gresource>
 </gresources>

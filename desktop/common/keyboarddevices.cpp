@@ -49,6 +49,7 @@ KeyboardDevices::KeyboardDevices(QObject *parent)
     const Found found = find();
     m_connected = found.keyboard;
     m_touchScreen = found.touchScreen;
+    m_touchpad = found.touchpad;
     qCDebug(lcKeyboards) << "keyboards:" << (m_connected ? "connected" : "none connected");
 }
 
@@ -84,6 +85,7 @@ KeyboardDevices::Found KeyboardDevices::find() const
     if (!m_folder.isEmpty()) {
         QStringList files = QDir(m_folder).entryList(QDir::Files);
         found.touchScreen = files.removeAll(QStringLiteral("touchscreen")) > 0;
+        found.touchpad = files.removeAll(QStringLiteral("touchpad")) > 0;
         found.keyboard = !files.isEmpty();
         return found;
     }
@@ -93,7 +95,8 @@ KeyboardDevices::Found KeyboardDevices::find() const
     udev_enumerate_add_match_subsystem(list, "input");
     udev_enumerate_add_match_sysname(list, "event*");
     udev_enumerate_scan_devices(list);
-    for (udev_list_entry *entry = udev_enumerate_get_list_entry(list); entry && !(found.keyboard && found.touchScreen);
+    for (udev_list_entry *entry = udev_enumerate_get_list_entry(list);
+         entry && !(found.keyboard && found.touchScreen && found.touchpad);
          entry = udev_list_entry_get_next(entry)) {
         udev_device *event = udev_device_new_from_syspath(m_udev, udev_list_entry_get_name(entry));
         if (!event)
@@ -101,6 +104,8 @@ KeyboardDevices::Found KeyboardDevices::find() const
         const bool udevKeyboard = qstrcmp(udev_device_get_property_value(event, "ID_INPUT_KEYBOARD"), "1") == 0;
         if (qstrcmp(udev_device_get_property_value(event, "ID_INPUT_TOUCHSCREEN"), "1") == 0)
             found.touchScreen = true;
+        if (qstrcmp(udev_device_get_property_value(event, "ID_INPUT_TOUCHPAD"), "1") == 0)
+            found.touchpad = true;
         // The input device the event device reads: it holds what the device
         // says of itself. It belongs to event, and goes with it.
         if (udev_device *input = udev_device_get_parent_with_subsystem_devtype(event, "input", nullptr)) {
@@ -123,6 +128,10 @@ void KeyboardDevices::look()
     if (found.touchScreen != m_touchScreen) {
         m_touchScreen = found.touchScreen;
         Q_EMIT touchScreenChanged();
+    }
+    if (found.touchpad != m_touchpad) {
+        m_touchpad = found.touchpad;
+        Q_EMIT touchpadChanged();
     }
     if (found.keyboard == m_connected)
         return;

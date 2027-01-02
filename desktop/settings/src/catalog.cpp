@@ -124,6 +124,7 @@ bool Catalog::parsePage(const QJsonObject &object, int section, const QString &p
     page.tint = object.value("tint"_L1).toString();
     page.summary = object.value("summary"_L1).toString();
     page.keywords = strings(object.value("keywords"_L1));
+    page.hidden = object.value("hidden"_L1).toBool();
     page.section = section;
     page.parent = parent;
     if (!validId(page.id)) {
@@ -175,7 +176,7 @@ QVariantList Catalog::sections() const
     QVariantList current;
     int section = 0;
     for (const CatalogPage &page : m_pages) {
-        if (!page.parent.isEmpty())
+        if (!page.parent.isEmpty() || page.hidden)
             continue;
         if (page.section != section && !current.isEmpty()) {
             sections.append(QVariantMap{{u"pages"_s, current}});

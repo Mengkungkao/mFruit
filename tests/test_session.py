@@ -61,6 +61,22 @@ def on_a_built_in_screen(check):
     return check.find("then").findall("action")
 
 
+def test_a_held_key_and_a_double_click_go_as_settings_shows():
+    """Until something is chosen, Settings' Keyboard & Mouse page shows
+    GNOME's defaults: labwc has the same ones."""
+    schema = ET.parse(REPO / "desktop/common/tests/schemas/org.mfruitos.test.gschema.xml").getroot()
+
+    def default(name, key):
+        [found] = [s for s in schema.iter("schema") if s.get("id") == f"org.gnome.desktop.peripherals.{name}"]
+        [value] = [k.findtext("default") for k in found.findall("key") if k.get("name") == key]
+        return int(value.replace("uint32", ""))
+
+    keyboard, mouse = rc().find("keyboard"), rc().find("mouse")
+    assert int(keyboard.findtext("repeatRate")) == round(1000 / default("keyboard", "repeat-interval"))
+    assert int(keyboard.findtext("repeatDelay")) == default("keyboard", "delay")
+    assert int(mouse.findtext("doubleClickTime")) == default("mouse", "double-click")
+
+
 def test_apps_open_as_windows_and_in_full_screen_on_a_built_in_screen():
     rules = rc().find("windowRules").findall("windowRule")
     # Every app (identifier="*"), but only normal windows: labwc calls a

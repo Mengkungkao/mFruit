@@ -7,6 +7,8 @@
 // for an app's state and for changes by its key: rows move while it is open.
 #pragma once
 
+#include "deskchoices.h"
+
 #include <QAbstractListModel>
 #include <QHash>
 #include <QSet>
@@ -67,6 +69,10 @@ public:
     Q_INVOKABLE void open(const QString &key);
     Q_INVOKABLE void pin(const QString &desktopId);
     Q_INVOKABLE void unpin(const QString &desktopId);
+    // Pins an app at a place among the pinned apps that show, itself left
+    // out; one that is pinned already moves there. Not one without a
+    // desktop file: it could not be started again.
+    Q_INVOKABLE bool place(const QString &desktopId, int position);
     // All its windows; the one used last; all its windows, which may ask
     // about what is not saved.
     Q_INVOKABLE void minimize(const QString &key);
@@ -104,6 +110,8 @@ private:
         bool operator==(const Item &) const = default;
     };
     AppUnits *m_units;
+    DeskChoices m_choices;
+    bool m_showRunning = true;
     int m_revision = 0;
     QStringList m_pinned;
     QList<Item> m_items;

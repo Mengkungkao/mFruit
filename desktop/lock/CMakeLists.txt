@@ -4,7 +4,7 @@
 # for each version of Qt. Needs Qt 6.8, as Debian Trixie ships it, and the
 # MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-lock VERSION 0.8 LANGUAGES C CXX)
+project(mfruitos-lock VERSION 0.9 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -45,6 +45,7 @@ set(lock_sources
     "${common_dir}/keyboarddevices.h" "${common_dir}/keyboarddevices.cpp"
     "${common_dir}/keyboards.h"
     "${common_dir}/personname.h" "${common_dir}/personname.cpp"
+    "${common_dir}/personpicture.h" "${common_dir}/personpicture.cpp"
     "${common_dir}/trywait.h" "${common_dir}/trywait.cpp"
 )
 set(lock_qml
@@ -52,7 +53,9 @@ set(lock_qml
     qml/LockBackdrop.qml
     qml/LockWindow.qml
     qml/LockScreen.qml
+    "${common_dir}/qml/login/Avatar.qml"
     "${common_dir}/qml/login/ClockFace.qml"
+    "${common_dir}/qml/login/EntryPlaces.qml"
     "${common_dir}/qml/login/LinkButton.qml"
     "${common_dir}/qml/login/PasscodePane.qml"
     "${common_dir}/qml/login/PasswordField.qml"

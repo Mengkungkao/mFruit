@@ -698,6 +698,24 @@ QString HomeLayout::takeOutOfFolder(const QString &folderKey, const QString &des
     return app.key;
 }
 
+QString HomeLayout::takeFromDock(const QString &desktopId, int page, int slot)
+{
+    const DesktopEntry *e = Apps::instance()->find(desktopId);
+    if (!e || e->noDisplay)
+        return {};
+    beginChange();
+    // It comes back to where it was, or after the others; then it moves.
+    Pinned::instance()->remove(desktopId);
+    for (const Item &item : std::as_const(m_items)) {
+        if (item.folder && item.apps.contains(desktopId)) {
+            const QString folder = item.key;
+            return takeOutOfFolder(folder, desktopId, page, slot);
+        }
+    }
+    move(appPrefix + desktopId, page, slot);
+    return appPrefix + desktopId;
+}
+
 void HomeLayout::renameFolder(const QString &folderKey, const QString &name)
 {
     const QString trimmed = name.simplified();

@@ -5,11 +5,19 @@
 // person clears it ("persistence").
 //
 // How long a banner shows: the app's expire_timeout in milliseconds (at most
-// a minute); 5 seconds when it leaves that to the server (-1); until the
-// person dismisses it when it asks for 0 or is critical. With Do Not
-// Disturb on, only critical notifications show a banner; the rest go
-// straight to the list. A "transient" notification leaves no trace: when
-// its banner goes, it is closed.
+// a minute); 5 seconds when it leaves that to the server (-1), or as long as
+// the person chose, who may have all of them wait; until the person dismisses
+// it when it asks for 0 or is critical. With Do Not Disturb on, only critical
+// notifications show a banner; the rest go straight to the list. A
+// "transient" notification leaves no trace: when its banner goes, it is
+// closed.
+//
+// The person chooses for each app too (NotificationChoices): no banners, or
+// nothing at all. An app is the one its desktop-entry names, or the one
+// installed under the name it gives, or that name. What the shell itself has
+// to say, the security warnings among it, does not come over D-Bus and goes
+// by no app's choice. QuietHours turns Do Not Disturb on and off by the
+// clock.
 //
 // The list is a model, newest first; banners is the part of it showing as
 // banners. Bodies are plain text: the server does not say it takes markup.
@@ -31,6 +39,7 @@
 class QQmlEngine;
 class QJSEngine;
 class QTimer;
+class NotificationChoices;
 
 class Notifications : public QAbstractListModel
 {
@@ -42,7 +51,8 @@ class Notifications : public QAbstractListModel
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
     // Notifications not yet seen in Notification Centre.
     Q_PROPERTY(int unread READ unread NOTIFY unreadChanged)
-    // Kept across restarts, in ~/.local/state/mfruitos/shell.ini.
+    // Kept in GNOME's settings (NotificationChoices), or without them in
+    // ~/.local/state/mfruitos/shell.ini.
     Q_PROPERTY(bool doNotDisturb READ doNotDisturb WRITE setDoNotDisturb NOTIFY doNotDisturbChanged)
     // The notifications showing as banners, newest first.
     Q_PROPERTY(QAbstractItemModel *banners READ banners CONSTANT)
@@ -86,10 +96,14 @@ public:
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
 
-    // The work of the D-Bus methods; notify is open to QML for the tests.
+    // A notification of the shell's own. Open to QML, for that and the tests.
     Q_INVOKABLE uint notify(const QString &appName, uint replacesId, const QString &appIcon, const QString &summary,
                             const QString &body, const QStringList &actions, const QVariantMap &hints,
                             int expireTimeout);
+    // The work of the D-Bus methods: an app's, as the person chose for it.
+    uint notifyFromApp(const QString &appName, uint replacesId, const QString &appIcon, const QString &summary,
+                       const QString &body, const QStringList &actions, const QVariantMap &hints,
+                       int expireTimeout);
     void closeNotification(uint id);
     static QStringList capabilities();
 
@@ -112,9 +126,10 @@ public:
     // describe one. Big ones are scaled down. Public for the tests.
     static QImage imageFromData(int width, int height, int rowStride, bool hasAlpha, int bitsPerSample, int channels,
                                 const QByteArray &data);
-    // The banner's time in milliseconds for an expire_timeout and urgency;
-    // 0 shows it until dismissed. Public for the tests.
-    static int bannerTime(int expireTimeout, int urgency);
+    // The banner's time in milliseconds for an expire_timeout and urgency,
+    // and the seconds the person chose (0: until closed); 0 shows it until
+    // dismissed. Public for the tests.
+    static int bannerTime(int expireTimeout, int urgency, int chosen = 5);
 
 Q_SIGNALS:
     void registeredChanged();
@@ -144,6 +159,13 @@ private:
         bool unread = true;
     };
 
+    uint put(const QString &appName, uint replacesId, const QString &appIcon, const QString &summary,
+             const QString &body, const QStringList &actions, const QVariantMap &hints, int expireTimeout,
+             bool banner);
+    uint newId();
+    // The app's desktop file ID, or its name; empty when it says neither.
+    static QString sender(const QString &appName, const QVariantMap &hints);
+    void readDoNotDisturb();
     qsizetype rowOf(uint id) const;
     void remove(uint id, uint reason);
     void showBanner(Item &item, int milliseconds);
@@ -158,6 +180,7 @@ private:
     uint m_imageSerial = 0;
     bool m_registered = false;
     bool m_doNotDisturb = false;
+    NotificationChoices *m_choices;
     QAbstractItemModel *m_banners;
 };
 

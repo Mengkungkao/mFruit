@@ -1,3 +1,11 @@
+mfruitos-settings (0.38) trixie; urgency=medium
+
+  * The list begins with who is logged in, over the search field, in the
+    place of the large title, which the window's bar has already. More of the
+    list fits on a small screen.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 18:20:00 +1100
+
 mfruitos-settings (0.37) trixie; urgency=medium
 
   * A Desktop & Dock page: how large the dock is and how much it grows under

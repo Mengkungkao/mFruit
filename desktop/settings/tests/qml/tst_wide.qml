@@ -98,6 +98,10 @@ Item {
             verify(view.rootPage.activeFocus);
             verify(!view.rootPage.searchField.activeFocus);
             compare(findChild(view.topPage, "backButton")?.visible ?? false, false);
+            // Who is logged in, over the search field.
+            const account = place(find("account"));
+            verify(account.x >= 0 && account.right <= 280 && account.y >= 0, account);
+            verify(account.bottom < place(view.rootPage.searchField).y, account);
             // Every page of the list is in the sidebar, in sight; those inside
             // General are not.
             for (const id of ["wifi", "bluetooth", "general", "accessibility", "appearance", "desktop-dock", "display", "keyboard", "lock-screen", "notifications", "sound", "raspberry-pi"]) {

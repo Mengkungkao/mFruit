@@ -3,7 +3,7 @@
 # links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
 # Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-settings VERSION 0.37 LANGUAGES C CXX)
+project(mfruitos-settings VERSION 0.38 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick WaylandClient)
 # The sound server's client library, for the Sound page.
@@ -74,6 +74,7 @@ set(settings_sources
     "${common_dir}/notificationchoices.h" "${common_dir}/notificationchoices.cpp"
     "${common_dir}/deskchoices.h" "${common_dir}/deskchoices.cpp"
     src/deskshell.h src/deskshell.cpp
+    src/person.h
     "${common_dir}/keyboardlayouts.h" "${common_dir}/keyboardlayouts.cpp"
     src/notificationapps.h src/notificationapps.cpp
     "${common_dir}/iconprovider.h" "${common_dir}/iconprovider.cpp"
@@ -103,6 +104,7 @@ set(settings_qml
     qml/SettingsView.qml
     qml/RootPage.qml
     qml/SidebarRow.qml
+    qml/AccountHeader.qml
     qml/DetailPage.qml
     qml/AboutPage.qml
     qml/GeneralPage.qml

@@ -37,11 +37,13 @@ mfruit-settings --list             # what can be opened (no screen needed)
 - **Narrow**: one column, as the next two points tell. When the window crosses
   720 pixels the page that is open stays, the same one, with what was typed on
   it; one that nobody chose makes way for the list.
-- **The list**: a large title, the search field, and the pages in three
-  groups, each with its icon, a glyph on a squircle of its colour: Wi-Fi and
-  Bluetooth; General, Accessibility, Appearance, Desktop & Dock, Display,
-  Keyboard & Mouse, Lock Screen, Notifications and Sound; Raspberry Pi.
-  Scrolled, the title moves into the bar.
+- **The list**: who is logged in, with their initials in a round picture as
+  on the lock screen, the search field, and the pages in three groups, each
+  with its icon, a glyph on a squircle of its colour: Wi-Fi and Bluetooth;
+  General, Accessibility, Appearance, Desktop & Dock, Display, Keyboard &
+  Mouse, Lock Screen, Notifications and Sound; Raspberry Pi.
+  There is no title: the window's bar says Settings. The account opens nothing
+  yet; its place is kept for a page of its own.
 - **General** is a short list of its own: About, Software Update, Storage and
   Date & Time. They open over it, with "General" to go back, beside the list
   too. From search or the command line a page in it opens at once, and back is

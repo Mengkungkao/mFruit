@@ -67,6 +67,37 @@ Item {
             compare(row("page-raspberry-pi").text, "Raspberry Pi");
         }
 
+        // Who is logged in stands over the search field, in the place of a
+        // large title, which the window's own bar has already.
+        function test_1_the_account_over_the_search() {
+            const account = row("account");
+            verify(Person.realName !== "");
+            compare(account.realName, Person.realName);
+            compare(account.initials, Person.initials);
+            compare(findChild(account, "accountName").text, Person.realName);
+            const at = account.mapToItem(view, 0, 0);
+            const field = view.rootPage.searchField.mapToItem(view, 0, 0);
+            verify(at.y > 0 && at.y < 24, at.y);
+            verify(at.y + account.height < field.y);
+            verify(field.y < 120, field.y);
+            compare(findChild(view.rootPage, "backButton"), null);
+            // It opens nothing yet, so the keyboard passes it by.
+            mouseClick(account);
+            compare(view.navigator.depth, 1);
+            keyClick(Qt.Key_Up);
+            verify(view.rootPage.searchField.activeFocus);
+        }
+
+        // A name of any length keeps to its place.
+        function test_1_a_long_name() {
+            const account = row("account");
+            account.realName = "Wilhelmina Featherstonehaugh-Cholmondeley of Saint Leonards-on-Sea and Hastings";
+            const name = findChild(account, "accountName");
+            tryCompare(name, "truncated", true);
+            verify(name.mapToItem(account, name.width, 0).x <= account.width);
+            account.realName = Qt.binding(() => Person.realName);
+        }
+
         // No text field has the keyboard when Settings opens: on a touch
         // screen that alone would bring up the on-screen keyboard.
         function test_1_opens_without_a_text_field() {

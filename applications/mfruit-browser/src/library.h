@@ -29,9 +29,14 @@ void library_visit(Library *self, const char *uri, const char *title);
 void library_name(Library *self, const char *uri, const char *title);
 void library_forget_history(Library *self);
 
+// The bookmarks and pages that fit what is being typed, the best first. Free
+// the array only; its entries are the library's, until it changes.
+GPtrArray *library_suggest(Library *self, const char *typed, guint most);
+
 // The open tabs, for the next start.
 void library_set_tabs(Library *self, const char *const *uris, int selected);
 char **library_tabs(Library *self, int *selected);
 
-// Writes what is waiting to be written. It happens by itself after a while.
+// Writes what is waiting to be written, and waits until it is on the disk.
+// Without this it is written by itself after a while, beside the rest.
 void library_save(Library *self);

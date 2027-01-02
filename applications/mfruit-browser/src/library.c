@@ -16,7 +16,13 @@ struct _Library {
     char **tabs;
     int selected;
     gboolean bookmarks_wait, history_waits, tabs_wait;
-    guint writing;
+    guint waiting; // the timer until the next writing
+    // One thread writes, in the order of asking: an SD card can take a second,
+    // and the window must not stand still for it.
+    GThreadPool *writer;
+    GMutex mutex;
+    GCond written;
+    int to_write;
 };
 
 G_DEFINE_FINAL_TYPE(Library, library, G_TYPE_OBJECT)
@@ -53,18 +59,43 @@ static int find(GPtrArray *list, const char *uri)
 
 // Files --------------------------------------------------------------------------
 
-// The new file is complete on the card before it takes the old one's place:
-// the Pi is often switched off without a word.
-static void write_file(Library *self, const char *name, GKeyFile *file)
+typedef struct {
+    char *folder, *name, *text;
+    gsize length;
+} Writing;
+
+// In the writer's thread. The new file is complete on the card before it takes
+// the old one's place: the Pi is often switched off without a word.
+static void write_one(gpointer data, gpointer user_data)
 {
-    g_autofree char *path = g_build_filename(self->folder, name, NULL);
+    Writing *writing = data;
+    Library *self = user_data;
+    g_autofree char *path = g_build_filename(writing->folder, writing->name, NULL);
     g_autoptr(GError) error = NULL;
-    gsize length = 0;
-    g_autofree char *text = g_key_file_to_data(file, &length, NULL);
-    if (g_mkdir_with_parents(self->folder, 0700) != 0
-        || !g_file_set_contents_full(path, text, (gssize)length,
+    if (g_mkdir_with_parents(writing->folder, 0700) != 0
+        || !g_file_set_contents_full(path, writing->text, (gssize)writing->length,
                                      G_FILE_SET_CONTENTS_CONSISTENT | G_FILE_SET_CONTENTS_DURABLE, 0600, &error))
         g_warning("%s could not be written: %s", path, error != NULL ? error->message : g_strerror(errno));
+    g_free(writing->folder);
+    g_free(writing->name);
+    g_free(writing->text);
+    g_free(writing);
+    g_mutex_lock(&self->mutex);
+    --self->to_write;
+    g_cond_broadcast(&self->written);
+    g_mutex_unlock(&self->mutex);
+}
+
+static void write_file(Library *self, const char *name, GKeyFile *file)
+{
+    Writing *writing = g_new0(Writing, 1);
+    writing->folder = g_strdup(self->folder);
+    writing->name = g_strdup(name);
+    writing->text = g_key_file_to_data(file, &writing->length, NULL);
+    g_mutex_lock(&self->mutex);
+    ++self->to_write;
+    g_mutex_unlock(&self->mutex);
+    g_thread_pool_push(self->writer, writing, NULL);
 }
 
 static GKeyFile *read_file(Library *self, const char *name)
@@ -107,9 +138,10 @@ static void read_list(Library *self, const char *name, GPtrArray *list)
     }
 }
 
-void library_save(Library *self)
+// Starts to write what is new.
+static void write_new(Library *self)
 {
-    g_clear_handle_id(&self->writing, g_source_remove);
+    g_clear_handle_id(&self->waiting, g_source_remove);
     if (self->bookmarks_wait)
         write_list(self, "bookmarks.ini", self->bookmarks);
     if (self->history_waits)
@@ -123,19 +155,28 @@ void library_save(Library *self)
     self->bookmarks_wait = self->history_waits = self->tabs_wait = FALSE;
 }
 
+void library_save(Library *self)
+{
+    write_new(self);
+    g_mutex_lock(&self->mutex);
+    while (self->to_write > 0)
+        g_cond_wait(&self->written, &self->mutex);
+    g_mutex_unlock(&self->mutex);
+}
+
 static gboolean save_now(gpointer data)
 {
     Library *self = data;
-    self->writing = 0;
-    library_save(self);
+    self->waiting = 0;
+    write_new(self);
     return G_SOURCE_REMOVE;
 }
 
 // Not at each page: an SD card wears out.
 static void save_later(Library *self)
 {
-    if (self->writing == 0)
-        self->writing = g_timeout_add_seconds(WRITE_AFTER, save_now, self);
+    if (self->waiting == 0)
+        self->waiting = g_timeout_add_seconds(WRITE_AFTER, save_now, self);
 }
 
 // What a new person finds: pages that say something about this computer.
@@ -175,12 +216,18 @@ static void library_init(Library *self)
 {
     self->bookmarks = g_ptr_array_new_with_free_func(entry_free);
     self->history = g_ptr_array_new_with_free_func(entry_free);
+    self->writer = g_thread_pool_new(write_one, self, 1, FALSE, NULL);
+    g_mutex_init(&self->mutex);
+    g_cond_init(&self->written);
 }
 
 static void library_finalize(GObject *object)
 {
     Library *self = MFRUIT_LIBRARY(object);
     library_save(self);
+    g_thread_pool_free(self->writer, FALSE, TRUE);
+    g_mutex_clear(&self->mutex);
+    g_cond_clear(&self->written);
     g_ptr_array_unref(self->bookmarks);
     g_ptr_array_unref(self->history);
     g_strfreev(self->tabs);
@@ -204,6 +251,56 @@ GPtrArray *library_history(Library *self)
     return self->history;
 }
 
+// The address without what every one has.
+static const char *bare(const char *uri)
+{
+    const char *at = strstr(uri, "://");
+    at = at != NULL ? at + 3 : uri;
+    return g_str_has_prefix(at, "www.") ? at + 4 : at;
+}
+
+// Whether a word of the text begins so: "har" finds "Hills & Harbours", and "b"
+// does not find "Debian".
+static gboolean has_word(const char *text, const char *begin)
+{
+    for (const char *at = strstr(text, begin); at != NULL; at = strstr(at + 1, begin)) {
+        if (at == text || !g_unichar_isalnum(g_utf8_get_char(g_utf8_prev_char(at))))
+            return TRUE;
+    }
+    return FALSE;
+}
+
+GPtrArray *library_suggest(Library *self, const char *typed, guint most)
+{
+    GPtrArray *found = g_ptr_array_new();
+    g_autofree char *folded = g_utf8_casefold(typed, -1);
+    const char *start = bare(g_strstrip(folded));
+    g_auto(GStrv) words = g_strsplit_set(start, " \t", -1);
+    GPtrArray *const lists[] = {self->bookmarks, self->history};
+    // The sites that begin so, and then what has every word.
+    for (int pass = 0; *start != '\0' && pass < 2; ++pass) {
+        for (gsize l = 0; l < G_N_ELEMENTS(lists); ++l) {
+            for (guint i = 0; i < lists[l]->len && found->len < most; ++i) {
+                LibraryEntry *entry = g_ptr_array_index(lists[l], i);
+                g_autofree char *address = g_utf8_casefold(bare(entry->uri), -1);
+                gboolean fits = g_str_has_prefix(address, start);
+                if (pass == 1 && !fits) {
+                    g_autofree char *title = g_utf8_casefold(entry->title, -1);
+                    fits = TRUE;
+                    for (char **word = words; fits && *word != NULL; ++word)
+                        fits = has_word(address, *word) || has_word(title, *word);
+                }
+                // A page can be a bookmark and in the history.
+                for (guint j = 0; fits && j < found->len; ++j)
+                    fits = !g_str_equal(((LibraryEntry *)g_ptr_array_index(found, j))->uri, entry->uri);
+                if (fits)
+                    g_ptr_array_add(found, entry);
+            }
+        }
+    }
+    return found;
+}
+
 gboolean library_is_bookmarked(Library *self, const char *uri)
 {
     return find(self->bookmarks, uri) >= 0;
@@ -216,7 +313,7 @@ void library_add_bookmark(Library *self, const char *uri, const char *title)
     g_ptr_array_add(self->bookmarks, entry_new(uri, title, 0));
     self->bookmarks_wait = TRUE;
     // The person did this one by hand: at once.
-    library_save(self);
+    write_new(self);
     g_signal_emit(self, changed, 0);
 }
 
@@ -227,7 +324,7 @@ void library_remove_bookmark(Library *self, const char *uri)
         return;
     g_ptr_array_remove_index(self->bookmarks, (guint)at);
     self->bookmarks_wait = TRUE;
-    library_save(self);
+    write_new(self);
     g_signal_emit(self, changed, 0);
 }
 
@@ -269,7 +366,7 @@ void library_forget_history(Library *self)
 {
     g_ptr_array_set_size(self->history, 0);
     self->history_waits = TRUE;
-    library_save(self);
+    write_new(self);
     g_signal_emit(self, changed, 0);
 }
 

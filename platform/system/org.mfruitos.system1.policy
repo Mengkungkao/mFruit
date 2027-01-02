@@ -44,6 +44,16 @@
     </defaults>
   </action>
 
+  <action id="org.mfruitos.system1.set-keyboard">
+    <description>Change the computer's keyboard layout</description>
+    <message>A password is needed to change the keyboard layout of the login screen.</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+
   <action id="org.mfruitos.system1.raspberry-pi">
     <description>Change the Raspberry Pi's settings</description>
     <message>A password is needed to change the Raspberry Pi's interfaces, remote access, Wi-Fi country or how it starts.</message>
@@ -61,6 +71,17 @@
       <allow_any>auth_admin_keep</allow_any>
       <allow_inactive>auth_admin_keep</allow_inactive>
       <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+
+  <!-- Without _keep: the password is for one change, not for the next. -->
+  <action id="org.mfruitos.system1.users">
+    <description>Add, change and delete users</description>
+    <message>A password is needed to add, change or delete people on this computer.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
     </defaults>
   </action>
 

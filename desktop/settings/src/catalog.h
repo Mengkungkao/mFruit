@@ -28,6 +28,8 @@ struct CatalogPage
     int section = 0;
     // The page this one is inside; empty for one in the list.
     QString parent;
+    // Opened from elsewhere, and found by search, but not in the list.
+    bool hidden = false;
 
     const CatalogItem *item(const QString &id) const;
 };
@@ -39,7 +41,8 @@ class Catalog : public QObject
 
     // The groups of the list, in order: each a map with "pages", a list of
     // page maps (id, title, glyph, tint, summary, keywords, items, parent).
-    // Pages that are inside another are not among them: see pagesIn.
+    // Pages that are inside another are not among them: see pagesIn; nor are
+    // hidden ones, such as the one the account at the top opens.
     Q_PROPERTY(QVariantList sections READ sections NOTIFY loaded)
     // Every page; those inside another come after it.
     Q_PROPERTY(QStringList pageIds READ pageIds NOTIFY loaded)

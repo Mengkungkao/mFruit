@@ -6,7 +6,7 @@
 #
 #   tests/device/store-phase.sh <user>@<address> [<.deb> ...]
 #
-# The .deb files, if given, are installed first (mfruitos-store 0.10 and
+# The .deb files, if given, are installed first (mfruitos-store 0.12 and
 # mfruitos-apps 0.5 or later): sudo on the Pi asks for the password of that
 # user; type it when asked. The Pi needs the internet. It takes about 10
 # minutes. Leave the Pi's power on. It uses no pins and no board.
@@ -125,7 +125,7 @@ if [ $# -gt 0 ]; then
 	on_pi sync
 fi
 
-for need in mfruitos-store:0.10 mfruitos-apps:0.5 mfruitos-system:0.12 packagekit:1.3; do
+for need in mfruitos-store:0.12 mfruitos-apps:0.5 mfruitos-system:0.12 packagekit:1.3; do
 	package=${need%:*}
 	version=$(on_pi "dpkg-query -W -f '\${Version}' $package") || version=
 	if [ -n "$version" ] && dpkg --compare-versions "$version" ge "${need#*:}"; then

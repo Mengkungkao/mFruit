@@ -10,7 +10,8 @@ Item {
     id: root
 
     width: 700
-    height: 640
+    // The whole list fits.
+    height: 750
 
     SettingsView {
         id: view
@@ -61,9 +62,53 @@ Item {
             compare(view.title, "Settings");
             compare(view.navigator.depth, 1);
             compare(view.catalog.sections.length, 3);
-            for (const id of ["wifi", "bluetooth", "general", "accessibility", "appearance", "display", "lock-screen", "sound", "raspberry-pi"])
+            for (const id of ["wifi", "bluetooth", "general", "accessibility", "appearance", "desktop-dock", "display", "keyboard", "lock-screen", "notifications", "sound", "raspberry-pi"])
                 verify(row("page-" + id).visible, id);
             compare(row("page-raspberry-pi").text, "Raspberry Pi");
+        }
+
+        // Who is logged in stands over the search field, in the place of a
+        // large title, which the window's own bar has already.
+        function test_1_the_account_over_the_search() {
+            const account = row("account");
+            verify(Person.realName !== "");
+            compare(account.realName, Person.realName);
+            compare(account.initials, Person.initials);
+            compare(findChild(account, "accountName").text, Person.realName);
+            const at = account.mapToItem(view, 0, 0);
+            const field = view.rootPage.searchField.mapToItem(view, 0, 0);
+            verify(at.y > 0 && at.y < 24, at.y);
+            verify(at.y + account.height < field.y);
+            verify(field.y < 120, field.y);
+            compare(findChild(view.rootPage, "backButton"), null);
+        }
+
+        // It opens the page about them, which is not in the list.
+        function test_1_the_account_opens_its_page() {
+            const account = row("account");
+            compare(findChild(view.rootPage, "page-users"), null);
+            mouseClick(account);
+            tryCompare(view, "settled", true);
+            compare(view.navigator.path, ["users"]);
+            compare(view.title, "Users");
+            keyClick(Qt.Key_Escape);
+            tryCompare(view, "settled", true);
+            compare(view.navigator.depth, 1);
+            verify(account.activeFocus);
+            keyClick(Qt.Key_Down);
+            verify(view.rootPage.searchField.activeFocus);
+            keyClick(Qt.Key_Up);
+            verify(account.activeFocus);
+        }
+
+        // A name of any length keeps to its place.
+        function test_1_a_long_name() {
+            const account = row("account");
+            account.realName = "Wilhelmina Featherstonehaugh-Cholmondeley of Saint Leonards-on-Sea and Hastings";
+            const name = findChild(account, "accountName");
+            tryCompare(name, "truncated", true);
+            verify(name.mapToItem(account, name.width, 0).x <= account.width);
+            account.realName = Qt.binding(() => Person.realName);
         }
 
         // No text field has the keyboard when Settings opens: on a touch

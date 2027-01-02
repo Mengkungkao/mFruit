@@ -12,12 +12,14 @@
 // a password) and small (where things are on an 800x480 screen, without it
 // and with it). With a passcode: passcode (a wrong one, then the right one),
 // passcode-typed (on a connected keyboard), passcode-spent (wrong too often,
-// then the password), passcode-people (only one of two has one),
+// then the password), passcode-people (only one of two has one), change-user
+// (the button for it, its list, and somebody who is not in it),
 // passcode-turns (the dots turn into the password field, and back) and
 // passcode-fits and password-fits (where things are on screens of several
 // sizes). After wrong ones the next has to wait: waits (the passcode, and the
 // password logs in meanwhile), waits-begin (a wrong password is the one too
-// many), waits-people (only one of two waits) and waits-fits.
+// many), waits-people (only one of two waits), waits-list (it ends while the
+// list of people is open) and waits-fits.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -51,7 +53,8 @@ Window {
     function users() {
         const list = [];
         for (let i = 0; i < screen.users.count; i++)
-            list.push({ name: screen.users.nameAt(i), realName: screen.users.realNameAt(i), initials: screen.users.initialsAt(i) });
+            list.push({ name: screen.users.nameAt(i), realName: screen.users.realNameAt(i), initials: screen.users.initialsAt(i),
+                        picture: screen.users.pictureAt(i).toString() !== "" });
         return list;
     }
 
@@ -106,7 +109,7 @@ Window {
     // Where the parts that show begin and end, from the top.
     function places() {
         const at = {};
-        for (const name of ["clock", "userRow", "avatar", "userName", "passwordField", "keyboard"]) {
+        for (const name of ["clock", "changeUser", "avatar", "userName", "passwordField", "keyboard"]) {
             const item = find(screen, name, true);
             if (item && item.opacity > 0)
                 at[name] = [Math.round(item.mapToItem(screen, 0, 0).y), Math.round(item.mapToItem(screen, 0, item.height).y)];
@@ -132,6 +135,21 @@ Window {
         return { pane: pane.visible && pane.active, pad: pane.active && find(screen, "passcodePad").visible,
                  field: screen.passwordField.visible && screen.passwordField.active,
                  error: pane.errorText, focus: pane.activeFocus || screen.passwordField.activeFocus };
+    }
+
+    // Who logs in, and the list to choose from.
+    function people() {
+        const list = [];
+        const collect = item => {
+            if (item.objectName.startsWith("person ") && item.visible && screen.choosing)
+                list.push([item.mapToItem(screen, 0, 0).y, item.objectName.slice(7)]);
+            for (const child of item.children)
+                collect(child);
+        };
+        collect(screen);
+        list.sort((a, b) => a[0] - b[0]);
+        return { user: screen.userName, list: list.map(row => row[1]), name: screen.nameField.visible, passcode: screen.passcode,
+                 typing: screen.passcodePane.activeFocus || screen.passwordField.activeFocus || screen.nameField.activeFocus };
     }
 
     // What the screen says while something has to wait.
@@ -166,9 +184,9 @@ Window {
         const boxes = {};
         const typed = screen.held ? ["waitRing", "waitTitle", "waitText", "waitOther"]
                                   : ["passcodeDots", "passcodePad", "usePassword", "passcode 1", "passwordField", "usePasscode"];
-        for (const name of ["clock", "userRow", "card", "powerRow"].concat(typed)) {
+        for (const name of ["clock", "smallClock", "changeUser", "card", "powerRow"].concat(typed)) {
             const item = find(screen, name, true);
-            if (item) {
+            if (item && item.opacity > 0) {
                 const at = item.mapToItem(screen, 0, 0, item.width, item.height);
                 boxes[name] = [at.x, at.y, at.x + at.width, at.y + at.height].map(Math.round);
             }
@@ -183,7 +201,7 @@ Window {
 
     readonly property var scenarios: ({
         login: [
-            { run: () => { result.users = users(); result.currentUser = screen.currentUser; type("nope"); },
+            { run: () => { result.users = users(); result.pictured = find(screen, "avatar").pictured; result.currentUser = screen.currentUser; type("nope"); },
               until: () => idle && screen.errorText !== "" },
             { run: () => { result.afterWrong = { errorText: screen.errorText, field: screen.passwordField.text, state: screen.client.state };
                            type("secret"); },
@@ -266,6 +284,17 @@ Window {
                            result.back = find(screen, "usePasscode").visible;
                            find(screen, "usePasscode").click(); result.passcode = passcode(); }, until: () => true }
         ],
+        "change-user": [
+            { run: () => { result.start = people(); find(screen, "changeUser").click(); },
+              until: () => find(screen, "userList").opacity === 1 },
+            { run: () => { result.open = people(); find(screen, "person bob", true).click(); result.bob = people(); },
+              until: () => !find(screen, "userList").visible },
+            { run: () => { find(screen, "changeUser").click(); find(screen, "person other", true).click();
+                           result.other = people(); screen.nameField.text = "carol"; result.typed = screen.userName;
+                           find(screen, "changeUser").click(); screen.closeList(); result.closed = people();
+                           find(screen, "changeUser").click(); find(screen, "person alice", true).click();
+                           result.again = people(); }, until: () => true }
+        ],
         "passcode-turns": [
             { run: () => find(screen, "usePassword").click(), until: () => screen.mix > 0.2 },
             // Back again before it has ended: it goes on from there.
@@ -293,7 +322,13 @@ Window {
         ],
         "waits-people": [
             { run: () => { result.alice = waiting(); screen.chooseUser(1); result.bob = waiting();
-                           screen.chooseUser(0); result.again = waiting(); }, until: () => true }
+                           screen.chooseUser(0); result.again = waiting();
+                           screen.chooseUser(-1); result.other = waiting(); }, until: () => true }
+        ],
+        "waits-list": [
+            { run: () => { result.start = waiting(); find(screen, "changeUser").click(); }, until: () => !screen.held },
+            { run: () => { result.listed = find(screen, "userList").activeFocus; screen.closeList(); result.typing = people().typing; },
+              until: () => true }
         ],
         "waits-fits": fits,
         "keyboard-name": [

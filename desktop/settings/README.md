@@ -37,10 +37,21 @@ mfruit-settings --list             # what can be opened (no screen needed)
 - **Narrow**: one column, as the next two points tell. When the window crosses
   720 pixels the page that is open stays, the same one, with what was typed on
   it; one that nobody chose makes way for the list.
-- **The list**: a large title, the search field, and the pages in three
-  groups, each with its icon, a glyph on a squircle of its colour: Wi-Fi and
-  Bluetooth; General, Accessibility, Appearance, Display, Lock Screen and
-  Sound; Raspberry Pi. Scrolled, the title moves into the bar.
+- **The list**: who is logged in, with their picture, or their initials, as
+  on the lock screen, the search field, and the pages in three groups, each
+  with its icon, a glyph on a squircle of its colour: Wi-Fi and Bluetooth;
+  General, Accessibility, Appearance, Desktop & Dock, Display, Keyboard &
+  Mouse, Lock Screen, Notifications and Sound; Raspberry Pi.
+  There is no title: the window's bar says Settings. The account opens the
+  Users page, which has no row of its own (`"hidden"` in `pages.json`); search
+  finds it.
+- **Users**: the person's own picture, name and password, and a way to their
+  passcode; then the other people who can log in. Add User makes one; a tap on
+  one changes their name, whether they are an administrator or their password,
+  or deletes them, keeping their files unless the person says otherwise. All
+  through `mfruitos-system` (0.18), which asks for an administrator's password
+  each time; the picture and the person's own password need none but their own
+  ([design](../../docs/superpowers/specs/2027-01-02-users-page-design.md)).
 - **General** is a short list of its own: About, Software Update, Storage and
   Date & Time. They open over it, with "General" to go back, beside the list
   too. From search or the command line a page in it opens at once, and back is
@@ -200,14 +211,43 @@ mfruit-settings --list             # what can be opened (no screen needed)
     (`AccessChoices`, [desktop/common](../common)) and followed at once by
     Settings, mFruit Store and Processing, and by the shell, which has labwc
     follow. The text size is kept once the slider is let go.
+- **Keyboard & Mouse**: Pointer Speed, Scroll Speed, Natural Scrolling, Main
+    Button and Double-Click Speed, with a row to try it; Tap to Click and
+    Natural Scrolling for a trackpad, while one is connected; the keyboard's
+    Layout, Key Repeat, Delay Until Repeat, Caps Lock Key, and Swap Control and
+    Command, with a field to try them. Kept in GNOME's settings
+    (`InputChoices`, [desktop/common](../common)); the shell has labwc follow
+    at once. A slider's value is kept once it is let go.
+  - **Layout** is the login screen's too, through `mfruitos-system` (0.17,
+    `keyboardLayout`), which asks who is no administrator for a password.
+    When that is refused the page says which one the login screen has.
+  - A layout without the letters a to z has English (US) beside it on the
+    desktop, with Super and Space to switch, and the login screen keeps the one
+    it had: a password could not be typed otherwise.
+  - Restore Defaults leaves the layout.
+- **Desktop & Dock**: the dock's Size, Grow Under the Pointer, and With
+    Windows Open Behind Windows, Always Visible or Hidden; Show Running Apps;
+    the home screen's Icon Size; what a Double-Click on the Title Bar does;
+    and Drag to an Edge to Split. Kept in GSettings (`DeskChoices`,
+    [desktop/common](../common)); the shell follows at once, and the dock
+    comes in front while its sliders move. Put the Dock Back and Put the Apps
+    Back ask first, then ask the shell (`DeskShell`), whose own those are.
+- **Notifications**: Do Not Disturb, the same as Control Centre's; Turn On by
+    Itself, from one time of the day to another; Show Banners For 5 or 10
+    seconds or until closed, with one to try; and for each app that has sent a
+    notification Banners, Quietly (straight to Notification Centre) or Off.
+    Kept in GNOME's settings (`NotificationChoices`,
+    [desktop/common](../common)); the shell follows at once, and turns Do Not
+    Disturb on and off. What the shell itself warns of always shows.
 - **Lock Screen**: Turn Off the Screen, after 1 minute to 1 hour, or never.
     Kept in GNOME's settings (`RestChoices`, `desktop/common`); the shell does
     it. Passcode: Turn On, Change and Turn Off, each with the person's own
-    password on the sheet, which `mfruitos-system` (0.20) checks and nobody
+    password on the sheet, which `mfruitos-system` (0.22) checks and nobody
     keeps (`PasscodeSettings`). The passcode opens their saved passwords too;
-    the page says so when one from before 0.20 does not yet. The page asks for the passcode or the password each
-    time it is opened, and shows nothing of these before (`LockGate`,
-    `mfruitos-system` 0.19); who has no password is not asked.
+    the page says so when one from before 0.22 does not yet. The page asks for
+    the passcode or the password each time it is opened, and shows nothing of
+    these before (`LockGate`, `mfruitos-system` 0.19); who has no password is
+    not asked.
 - **Appearance**:
   - **Light and Dark**, on two small pictures of the desktop with the
     wallpaper and accent in use. It is Control Centre's Dark Mode; the list of
@@ -322,7 +362,10 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `../common/displayserver.*` | `DisplayServer`: the screens, changing them, the question with its countdown, and what is kept, from the compositor through `wlr-output-management`; and `Screens`, a list model; shared with the shell |
 | `../common/displaylogic.*` | What it decides without the compositor: the choices for a screen, what to call it, where the others go when one changes size, `kanshi`'s profiles |
 | `src/appearancesettings.*` | `AppearanceSettings`: how the desktop looks, from GNOME's settings through `DesktopLook` ([desktop/common](../common), shared with the shell), and `Wallpapers`, a list model |
-| `src/ownpicture.*` | The copy of the person's own picture |
+| `src/ownpicture.*` | The copy of the person's own wallpaper, and the round one of themselves |
+| `src/users.*` | `Users`: who can log in and changing them, through `mfruitos-system`, and the person's picture, through AccountsService |
+| `src/passwordchange.*` | Changes the person's own password with `passwd`, which asks for the old one |
+| `../common/personpicture.*` | Where a person's picture is, if they have one; shared with the login and lock screens |
 | `../common/protocols/wlr-output-management-unstable-v1.xml` | The Wayland protocol, from wlroots; `outputprotocol.cmake` makes C code of it |
 | `src/rfkill.*` | Lifts rfkill's block on Bluetooth; the same code as the shell's |
 | `src/systemsettings.*` | `SystemSettings`: the computer's settings from `mfruitos-system` (`org.mfruitos.System1`), such as the Wi-Fi country, the time zone and the Raspberry Pi's interfaces, its clock, what waits for a restart, restarting, and clearing the packages apt has downloaded |
@@ -332,7 +375,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `../common/updatelogic.*` | What it decides without PackageKit: which updates want a restart, their order, and what to say of an error |
 | `src/computerinfo.*` | `ComputerInfo`: the model, the memory, the version, the kernel and the temperature, from the kernel's files and os-release |
 | `src/computerlogic.*` | What About makes of them: the memory as it is sold, the firmware's flags in words, what a name may be |
-| `src/storage.*` | `Storage`: how much is in use and by what, counted in a thread, and emptying the Bin. It runs `dpkg-query`, the only program Settings starts, which only reads |
+| `src/storage.*` | `Storage`: how much is in use and by what, counted in a thread, and emptying the Bin. It runs `dpkg-query`, which only reads |
 | `src/storagelogic.*` | What Storage does without the page: sizes in words, how much a folder takes up, which packages are apps, emptying a Bin |
 | `src/drives.*` | `Drives`: the USB drives that are connected, and ejecting one, through UDisks on the system bus |
 | `src/applauncher.*` | Opens another app through `mfruitos-core`, as the home screen does |
@@ -356,8 +399,16 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `qml/DisplayPage.qml` | Display: how the screens work together, a group for each screen, and the question whether to keep a change |
 | `qml/ChoiceSheet.qml` | A sheet with one setting's choices |
 | `qml/AccessibilityPage.qml` | Accessibility |
+| `qml/KeyboardPage.qml` | Keyboard & Mouse, with its sheet of layouts |
+| `qml/NotificationsPage.qml` | Notifications |
+| `qml/DesktopDockPage.qml` | Desktop & Dock |
+| `src/deskshell.*` | Asks the shell to put the dock and the home screen back |
+| `src/notificationapps.*` | The apps that have sent a notification, with their names and icons, and one to try |
+| `qml/StepRow.qml` | A row with a slider that goes through a few values, with words at its ends |
 | `qml/LockScreenPage.qml` | Lock Screen |
 | `qml/LockGate.qml` | What the Lock Screen page shows before the passcode or the password |
+| `qml/AccountHeader.qml` | Who is logged in, at the top of the list |
+| `qml/UsersPage.qml`, `qml/AddUserSheet.qml` | Users, with its sheets |
 | `qml/PasscodeSheet.qml` | Choosing a passcode, typed twice, or turning it off, with the password |
 | `src/passcodesettings.*` | The passcode, through `mfruitos-system` |
 | `qml/AppearancePage.qml` | Appearance: light and dark, the accent colours, the wallpapers |
@@ -391,6 +442,12 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `tests/tst_displaylogic.cpp` | Unit tests: `DisplayLogic` |
 | `tests/tst_display.cpp` | `DisplaySettings` against `../common/tests/mockscreens.*`, a Wayland compositor of the tests' own that has only this protocol and screens that are not there, and a stand-in for systemd; and the real `kanshi` on that compositor, with what Settings kept |
 | `tests/tst_accessibility.cpp` | `AccessChoices` and `ScreenKeyboard` against GNOME's settings in memory |
+| `tests/tst_inputs.cpp` | `InputChoices` against GNOME's settings in memory, and `KeyboardLayouts` with a list of its own and the one installed |
+| `tests/tst_notificationchoices.cpp` | `NotificationChoices` against GNOME's settings in memory |
+| `tests/tst_deskchoices.cpp` | `DeskChoices` against the settings in memory |
+| `tests/tst_deskshell.cpp` | `DeskShell` with a stand-in for the shell on a private session bus |
+| `tests/tst_users.cpp` | `Users` against `tests/mockpeople.*`, a stand-in for `mfruitos-system` and AccountsService, and `PasswordChange` with a stand-in for `passwd` |
+| `tests/tst_notificationapps.cpp` | `NotificationApps` with desktop files of the test's own, and a stand-in for the shell on a private session bus |
 | `tests/tst_appearance.cpp` | `AppearanceSettings` and the copy of a picture against `tests/mocklook.*`: GNOME's settings in memory, and folders of the tests' own |
 | `tests/tst_clock.cpp` | `WallClock`: 12 and 24 hours in many regions, waking when the clock is set, and a time zone that is replaced |
 | `tests/tst_datetime.cpp` | The time zones and their search, `ClockState`, and setting the clock through the stand-in for `mfruitos-system` |

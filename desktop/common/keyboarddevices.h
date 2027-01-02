@@ -15,7 +15,8 @@
 // keys that come over the network, for as long as it runs, and nobody has
 // it under their hands.
 //
-// It knows of touch screens too, for the passcode's number buttons.
+// It knows of touch screens too, for the passcode's number buttons, and of
+// trackpads, for Settings' page about them.
 #pragma once
 
 #include <QByteArray>
@@ -38,6 +39,8 @@ public:
     bool connected() const { return m_connected; }
     // There is a touch screen.
     bool touchScreen() const { return m_touchScreen; }
+    // There is a trackpad.
+    bool touchpad() const { return m_touchpad; }
 
     // Whether an input device is a keyboard a person types on: what udev
     // says of it (ID_INPUT_KEYBOARD), and the kernel's bus type and lights,
@@ -48,17 +51,19 @@ public:
 Q_SIGNALS:
     void connectedChanged();
     void touchScreenChanged();
+    void touchpadChanged();
 
 private:
     struct Found {
         bool keyboard = false;
         bool touchScreen = false;
+        bool touchpad = false;
     };
     void look();
     Found find() const;
 
     // The tests' stand-in for udev: a folder, with a file for each keyboard,
-    // and one called touchscreen.
+    // and ones called touchscreen and touchpad.
     QString m_folder;
     QFileSystemWatcher *m_files = nullptr;
     udev *m_udev = nullptr;
@@ -67,4 +72,5 @@ private:
     QTimer *m_settle;
     bool m_connected = false;
     bool m_touchScreen = false;
+    bool m_touchpad = false;
 };

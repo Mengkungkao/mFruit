@@ -10,6 +10,7 @@ pkgtest` runs them against the installed package.
 """
 
 import ctypes
+import base64
 import json
 import os
 import pty
@@ -31,6 +32,9 @@ from qmltools import THEMES, qml_runtime, run_qml, tagged, warnings
 REPO = Path(__file__).resolve().parent.parent
 GREETER = REPO / "desktop" / "greeter"
 PROBE = REPO / "tests" / "qml" / "greeter-probe.qml"
+# A PNG of one red pixel.
+RED_DOT = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4" \
+          "z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
 INSTALLED = Path("/usr/lib/aarch64-linux-gnu/qt6/qml/MFruit/Greeter/qmldir")
 
 # Home, clear the screen and what scrolled off it, hide the cursor.
@@ -91,7 +95,7 @@ def probe(qml, world, scenario, users=None, notes=None, passwd=None, socket_name
     if users is not None:
         fake = FakeGreetd(socket, users, notes, on_wrong)
     env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"),
-               MFRUIT_KEYBOARDS=str(folder))
+               MFRUIT_KEYBOARDS=str(folder), MFRUIT_PERSON_PICTURES=str(tmp / "pictures"))
     try:
         output = run_qml([qml, *module_imports(), str(PROBE), "--", scenario, str(socket),
                           str(passwd or default_passwd), str(defs), str(tmp / "passcodes")], env=env, timeout=60)
@@ -105,12 +109,18 @@ def probe(qml, world, scenario, users=None, notes=None, passwd=None, socket_name
 
 
 def test_lists_people_and_logs_in_after_a_wrong_password(qml, world):
+    # Alice chose a picture in Settings; what bob has is none.
+    pictures = world[0] / "pictures"
+    pictures.mkdir()
+    (pictures / "alice").write_bytes(base64.b64decode(RED_DOT))
+    (pictures / "bob").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
     result, requests, home = probe(qml, world, "login", users={"alice": "secret", "bob": "hunter2"})
     # People only: UIDs 1000 to 60000 with a login shell, sorted by name.
     assert result["users"] == [
-        {"name": "alice", "realName": "Alice Liddell", "initials": "AL"},
-        {"name": "bob", "realName": "bob", "initials": "B"},
+        {"name": "alice", "realName": "Alice Liddell", "initials": "AL", "picture": True},
+        {"name": "bob", "realName": "bob", "initials": "B", "picture": False},
     ]
+    assert result["pictured"]
     assert result["currentUser"] == 0
     # The wrong password: the attempt is cancelled, the field emptied, a message.
     assert result["afterWrong"]["errorText"] == "Incorrect password. Try again."
@@ -197,14 +207,14 @@ def test_only_the_button_opens_the_keyboard_with_one_connected(qml, world):
 
 
 def test_nothing_overlaps_on_a_small_screen(qml, world):
-    """Raspberry Pi's 7-inch touch screen, with two people to choose from,
-    whose initials are in the list: there is no large picture."""
+    """Raspberry Pi's 7-inch touch screen: the person's name is over the field,
+    with no large clock and no picture, as on the lock screen."""
     result, _, _ = probe(qml, world, "small", users={}, keyboards=0)
-    for when, order in (("rest", ["clock", "userRow", "userName", "passwordField"]),
-                        ("typing", ["userRow", "userName", "passwordField", "keyboard"])):
+    for when, order in (("rest", ["changeUser", "userName", "passwordField"]),
+                        ("typing", ["changeUser", "userName", "passwordField", "keyboard"])):
         places = result[when]
         assert list(places) == order, (when, places)
-        edges = [edge for name in order for edge in places[name]]
+        edges = [edge for name in order[1:] for edge in places[name]]
         assert edges == sorted(edges) and edges[0] >= 0 and edges[-1] <= 480, (when, places)
 
 
@@ -278,6 +288,22 @@ def test_the_dots_turn_into_the_field_and_back(qml, world, passcodes, keyboards)
     assert result["password"] == NOT_SHOWN
 
 
+def test_changes_the_user(qml, world, passcodes):
+    """The button at the top left lists everyone, and last somebody else, whose
+    name is typed. alice has a passcode."""
+    result, requests, _ = probe(qml, world, "change-user", users={}, keyboards=0)
+    alice = {"user": "alice", "list": [], "name": False, "passcode": True, "typing": True}
+    bob = {**alice, "user": "bob", "passcode": False}
+    other = {**bob, "user": "", "name": True}
+    assert result["start"] == result["again"] == alice
+    assert result["open"]["list"] == ["alice", "bob", "other"] and not result["open"]["typing"]
+    assert result["bob"] == bob
+    assert result["other"] == other
+    # Closed without a choice, it is as it was.
+    assert result["typed"] == "carol" and result["closed"] == {**other, "user": "carol"}
+    assert requests == []
+
+
 @pytest.mark.parametrize("people", [1, 2])
 @pytest.mark.parametrize("keyboards, what", [(0, "passcode"), (1, "passcode"), (1, "password")])
 def test_it_fits_every_screen(qml, world, passcodes, people, keyboards, what):
@@ -289,16 +315,26 @@ def test_it_fits_every_screen(qml, world, passcodes, people, keyboards, what):
     assert len(sizes) == 6
     for size in sizes:
         boxes = size["boxes"]
+        width, height = size["width"], size["height"]
         if not keyboards:
             key = boxes.pop("passcode 1")
             assert key[2] - key[0] >= 44, size
-        # In the card.
-        assert (boxes.pop("userRow", None) is not None) == (people == 2), size
-        assert set(boxes) == {"clock", "card", "powerRow",
+        # With the number buttons the time is small, in the corner; at a
+        # monitor with a keyboard it is large.
+        assert set(boxes) == {"clock" if keyboards else "smallClock", "changeUser", "card", "powerRow",
                               *(["passwordField", "usePasscode"] if what == "password" else
                                 ["passcodeDots", "usePassword", *([] if keyboards else ["passcodePad"])])}, size
         for name, (left, top, right, bottom) in boxes.items():
-            assert left >= 0 and top >= 0 and right <= size["width"] and bottom <= size["height"], (name, size)
+            assert left >= 0 and top >= 0 and right <= width and bottom <= height, (name, size)
+        # As on the lock screen: who it is and what is typed are in the middle,
+        # one over the other.
+        entry = ["card", "passwordField"] if what == "password" else ["card", "passcodeDots", "usePassword"]
+        for name in entry + ([] if keyboards else ["passcodePad"]):
+            assert abs((boxes[name][0] + boxes[name][2]) / 2 - width / 2) <= 1, (name, size)
+        assert [boxes[name][1] for name in entry] == sorted(boxes[name][1] for name in entry), size
+        assert 0 < boxes[entry[1]][1] - boxes["card"][3] <= 32, size
+        # Changing the user is at the top left.
+        assert boxes["changeUser"][0] <= 40 and boxes["changeUser"][1] <= 40, size
         names = sorted(boxes)
         for i, one in enumerate(names):
             for other in names[i + 1:]:
@@ -347,7 +383,16 @@ def test_each_person_waits_for_themselves(qml, world, passcodes):
     result, requests, _ = probe(qml, world, "waits-people", users={}, keyboards=0)
     assert result["alice"] == result["again"] == {**HELD, "says": "Try again in 2 hours", "other": ""}
     assert result["bob"]["held"] is False and result["bob"]["field"] is True
+    # Nobody's, while the name is typed.
+    assert result["other"]["held"] is False and result["other"]["field"] is True
     assert requests == []
+
+
+def test_a_wait_that_ends_leaves_the_list_of_people_alone(qml, world, passcodes):
+    keep_wait(passcodes, "1000.wait", 2, 60)
+    result, _, _ = probe(qml, world, "waits-list", users={}, keyboards=0)
+    assert result["start"]["held"] is True
+    assert result["listed"] is True and result["typing"] is True
 
 
 @pytest.mark.parametrize("people", [1, 2])
@@ -361,11 +406,11 @@ def test_the_wait_fits_every_screen(qml, world, passcodes, people, keyboards):
     assert len(sizes) == 6
     for size in sizes:
         boxes = size["boxes"]
-        boxes.pop("userRow", None)
         ring = boxes.pop("waitRing", None)
         if ring:
             boxes["waitRing"] = ring
-        assert set(boxes) - {"waitRing"} == {"clock", "card", "powerRow", "waitTitle", "waitText", "waitOther"}, size
+        assert set(boxes) - {"waitRing"} == {"clock" if keyboards else "smallClock", "changeUser", "card", "powerRow",
+                                          "waitTitle", "waitText", "waitOther"}, size
         for name, (left, top, right, bottom) in boxes.items():
             assert left >= 0 and top >= 0 and right <= size["width"] and bottom <= size["height"], (name, size)
         names = sorted(boxes)

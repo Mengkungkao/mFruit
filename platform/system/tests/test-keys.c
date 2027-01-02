@@ -143,7 +143,7 @@ test_a_changed_file (Place *place, gconstpointer data)
   g_assert_null (system_keys_open (&place->tries, "bob", 1000, SYSTEM_TRIES_PASSWORD, "horse"));
 }
 
-/* As version 0.20 wrote it. Files like this are on people's cards: who cannot
+/* As version 0.22 wrote it. Files like this are on people's cards: who cannot
  * open them any more has lost the passwords they saved. */
 static const char KEPT[] =
   "name:ann\n"

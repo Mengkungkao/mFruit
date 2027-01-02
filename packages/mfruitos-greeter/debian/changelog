@@ -1,9 +1,16 @@
-mfruitos-greeter (0.20) trixie; urgency=medium
+mfruitos-greeter (0.22) trixie; urgency=medium
 
   * A login with the passcode opens the saved passwords too, for who set it
-    with mfruitos-system 0.20.
+    with mfruitos-system 0.22.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 22:20:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 02:35:17 +1100
+
+mfruitos-greeter (0.21) trixie; urgency=medium
+
+  * The picture, the new layout with Change User, and the waits after wrong
+    passcodes and passwords, in one.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 23:15:00 +1100
 
 mfruitos-greeter (0.19) trixie; urgency=medium
 
@@ -13,6 +20,25 @@ mfruitos-greeter (0.19) trixie; urgency=medium
     it too.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 21:25:41 +1100
+
+mfruitos-greeter (0.18) trixie; urgency=medium
+
+  * Shows the picture a person chose in Settings, in the place of their
+    initials, and in the list of Change User.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 18:55:00 +1100
+
+mfruitos-greeter (0.17) trixie; urgency=medium
+
+  * The passcode and the password are at the same place as on the lock screen,
+    with the person's name over them. The time is small, at the top right, and
+    large at a monitor with a keyboard.
+  * Change User, at the top left, lists everyone who can log in, and Other
+    User, whose name is typed.
+  * Somebody whose name was never set is shown by their user name, and no
+    longer as Raspberry Pi OS, which the first boot writes for everybody.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 12:25:59 +1100
 
 mfruitos-greeter (0.16) trixie; urgency=medium
 

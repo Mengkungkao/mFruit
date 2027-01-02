@@ -6,6 +6,7 @@
 #include "keyring.h"
 #include "packages.h"
 #include "passcode.h"
+#include "people.h"
 #include "resources.h"
 #include "restart.h"
 #include "settings.h"
@@ -19,8 +20,8 @@ struct SystemService {
   GDBusConnection *bus;
   SystemConfig *config;
   SystemRestart *restart;
-  GDBusInterfaceInfo *infos[5];  /* NULL-ended */
-  guint registrations[4];
+  GDBusInterfaceInfo *infos[6];  /* NULL-ended */
+  guint registrations[5];
   GMutex changing;               /* one change at a time */
   GMutex renewing;               /* one password at a time */
   guint busy;                    /* calls not yet answered */
@@ -30,7 +31,8 @@ struct SystemService {
   gpointer on_idle_data;
 };
 
-static const char *const INTERFACES[] = { SYSTEM_SETTINGS, SYSTEM_POWER, SYSTEM_STORAGE, SYSTEM_PASSCODE };
+static const char *const INTERFACES[] = { SYSTEM_SETTINGS, SYSTEM_POWER, SYSTEM_STORAGE, SYSTEM_PASSCODE,
+                                           SYSTEM_PEOPLE };
 
 /* The interfaces ---------------------------------------------------------------- */
 
@@ -166,6 +168,7 @@ typedef struct {
   gint64 called;
   char *secret;                  /* a passcode or a password */
   char *password;                /* the password, beside a new passcode */
+  SystemPeopleChange *people;
 } Call;
 
 static Call *
@@ -187,6 +190,7 @@ call_free (Call *call)
   /* They overwrite a secret first. */
   system_keys_free (call->secret);
   system_keys_free (call->password);
+  g_clear_pointer (&call->people, system_people_change_free);
   g_free (call);
 }
 
@@ -687,7 +691,7 @@ passcode_caller (Call *call, GAsyncResult *result)
 }
 
 static void
-passcode_work (Call *call, GTaskThreadFunc work, GAsyncReadyCallback done)
+work_on (Call *call, GTaskThreadFunc work, GAsyncReadyCallback done)
 {
   GTask *task = g_task_new (NULL, NULL, done, call);
   g_task_set_task_data (task, call, NULL);
@@ -754,7 +758,7 @@ static void
 know_who_checks (GObject *source, GAsyncResult *result, gpointer data)
 {
   if (passcode_caller (data, result))
-    passcode_work (data, check_passcode_thread, checked_passcode);
+    work_on (data, check_passcode_thread, checked_passcode);
 }
 
 static void
@@ -792,7 +796,7 @@ static void
 know_who_tries (GObject *source, GAsyncResult *result, gpointer data)
 {
   if (passcode_caller (data, result))
-    passcode_work (data, try_password_thread, tried_password);
+    work_on (data, try_password_thread, tried_password);
 }
 
 static void
@@ -853,7 +857,7 @@ static void
 know_who_renews (GObject *source, GAsyncResult *result, gpointer data)
 {
   if (passcode_caller (data, result))
-    passcode_work (data, renew_passcode_thread, renewed_passcode);
+    work_on (data, renew_passcode_thread, renewed_passcode);
 }
 
 static void
@@ -993,7 +997,7 @@ static void
 know_who_opens (GObject *source, GAsyncResult *result, gpointer data)
 {
   if (passcode_caller (data, result))
-    passcode_work (data, open_saved_thread, opened_saved);
+    work_on (data, open_saved_thread, opened_saved);
 }
 
 static void
@@ -1058,7 +1062,7 @@ static void
 know_who_changes (GObject *source, GAsyncResult *result, gpointer data)
 {
   if (passcode_caller (data, result))
-    passcode_work (data, change_passcode_thread, changed_passcode);
+    work_on (data, change_passcode_thread, changed_passcode);
 }
 
 static void
@@ -1095,6 +1099,186 @@ remove_passcode (SystemService *service, GVariant *parameters, GDBusMethodInvoca
   change_passcode (service, invocation, "Remove", NULL, password);
 }
 
+/* People ------------------------------------------------------------------------------ */
+
+static void
+list_thread (GTask *task, gpointer source, gpointer data, GCancellable *cancellable)
+{
+  Call *call = data;
+  GError *error = NULL;
+  GVariant *people = system_people_list (call->service->config, &error);
+  if (people != NULL)
+    g_task_return_pointer (task, people, (GDestroyNotify) g_variant_unref);
+  else
+    g_task_return_error (task, error);
+}
+
+static void
+listed_people (GObject *source, GAsyncResult *result, gpointer data)
+{
+  Call *call = data;
+  g_autoptr (GError) error = NULL;
+  g_autoptr (GVariant) people = g_task_propagate_pointer (G_TASK (result), &error);
+  if (people != NULL)
+    reply (call->service, call->invocation, g_variant_new ("(@a(ussbb))", people));
+  else
+    reply_error (call->service, call->invocation, error);
+  call_free (call);
+}
+
+/* Anybody may read /etc/passwd, and so this. */
+static void
+list_people (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation)
+{
+  work_on (call_new (service, invocation), list_thread, listed_people);
+}
+
+static void
+people_refused (Call *call, const GError *error)
+{
+  g_warning ("people, %s, as %s asked: %s", call->method, who (call->caller), error->message);
+  reply_error (call->service, call->invocation, error);
+  call_free (call);
+}
+
+static void
+change_people_thread (GTask *task, gpointer source, gpointer data, GCancellable *cancellable)
+{
+  Call *call = data;
+  GError *error = NULL;
+  g_mutex_lock (&call->service->changing);
+  gboolean done = system_people_make (call->service->config, call->caller->uid, call->people, &error);
+  g_mutex_unlock (&call->service->changing);
+  if (done)
+    g_task_return_boolean (task, TRUE);
+  else
+    g_task_return_error (task, error);
+}
+
+static void
+changed_people (GObject *source, GAsyncResult *result, gpointer data)
+{
+  Call *call = data;
+  const SystemPeopleChange *change = call->people;
+  g_autoptr (GError) error = NULL;
+  if (!g_task_propagate_boolean (G_TASK (result), &error))
+    {
+      people_refused (call, error);
+      return;
+    }
+  g_message ("people, %s: %u, as %s asked", call->method, change->uid, who (call->caller));
+  reply (call->service, call->invocation,
+         change->kind == SYSTEM_PEOPLE_ADD      ? g_variant_new ("(u)", change->uid)
+         : change->kind == SYSTEM_PEOPLE_DELETE ? g_variant_new ("(s)", change->kept)
+                                                : NULL);
+  call_free (call);
+}
+
+static void
+authorized_to_change_people (GObject *source, GAsyncResult *result, gpointer data)
+{
+  Call *call = data;
+  g_autoptr (GError) error = NULL;
+  g_clear_pointer (&call->caller, system_caller_free);
+  call->caller = system_authorize_finish (result, &error);
+  if (call->caller != NULL)
+    {
+      work_on (call, change_people_thread, changed_people);
+      return;
+    }
+  g_info ("not doing people, %s: %s", call->method, error->message);
+  reply_error (call->service, call->invocation, error);
+  call_free (call);
+}
+
+static void
+check_people_thread (GTask *task, gpointer source, gpointer data, GCancellable *cancellable)
+{
+  Call *call = data;
+  GError *error = NULL;
+  if (system_people_check (call->service->config, call->caller->uid, call->people, &error))
+    g_task_return_boolean (task, TRUE);
+  else
+    g_task_return_error (task, error);
+}
+
+/* It can be done: now the password. */
+static void
+checked_people (GObject *source, GAsyncResult *result, gpointer data)
+{
+  Call *call = data;
+  g_autoptr (GError) error = NULL;
+  if (g_task_propagate_boolean (G_TASK (result), &error))
+    system_authorize_async (call->service->bus, call->invocation, SYSTEM_ACTION "users",
+                            authorized_to_change_people, call);
+  else
+    people_refused (call, error);
+}
+
+static void
+know_who_changes_people (GObject *source, GAsyncResult *result, gpointer data)
+{
+  Call *call = data;
+  g_autoptr (GError) error = NULL;
+  call->caller = system_authorize_finish (result, &error);
+  if (call->caller != NULL)
+    {
+      work_on (call, check_people_thread, checked_people);
+      return;
+    }
+  reply_error (call->service, call->invocation, error);
+  call_free (call);
+}
+
+static void
+change_people (SystemService *service, GDBusMethodInvocation *invocation, SystemPeopleChange change)
+{
+  Call *call = call_new (service, invocation);
+  call->method = g_dbus_method_invocation_get_method_name (invocation);
+  call->people = g_memdup2 (&change, sizeof change);
+  system_authorize_async (service->bus, invocation, NULL, know_who_changes_people, call);
+}
+
+static void
+add_person (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation)
+{
+  SystemPeopleChange change = { .kind = SYSTEM_PEOPLE_ADD };
+  g_variant_get (parameters, "(sssb)", &change.login, &change.name, &change.password, &change.administrator);
+  change_people (service, invocation, change);
+}
+
+static void
+set_persons_name (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation)
+{
+  SystemPeopleChange change = { .kind = SYSTEM_PEOPLE_SET_NAME };
+  g_variant_get (parameters, "(us)", &change.uid, &change.name);
+  change_people (service, invocation, change);
+}
+
+static void
+set_persons_type (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation)
+{
+  SystemPeopleChange change = { .kind = SYSTEM_PEOPLE_SET_ADMINISTRATOR };
+  g_variant_get (parameters, "(ub)", &change.uid, &change.administrator);
+  change_people (service, invocation, change);
+}
+
+static void
+set_persons_password (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation)
+{
+  SystemPeopleChange change = { .kind = SYSTEM_PEOPLE_SET_PASSWORD };
+  g_variant_get (parameters, "(us)", &change.uid, &change.password);
+  change_people (service, invocation, change);
+}
+
+static void
+delete_person (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation)
+{
+  SystemPeopleChange change = { .kind = SYSTEM_PEOPLE_DELETE };
+  g_variant_get (parameters, "(ub)", &change.uid, &change.keep_files);
+  change_people (service, invocation, change);
+}
+
 /* D-Bus ------------------------------------------------------------------------------ */
 
 typedef void (*Handler) (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation);
@@ -1120,6 +1304,12 @@ static const struct {
   { SYSTEM_PASSCODE, "Open", open_saved },
   { SYSTEM_PASSCODE, "Set", set_passcode },
   { SYSTEM_PASSCODE, "Remove", remove_passcode },
+  { SYSTEM_PEOPLE, "List", list_people },
+  { SYSTEM_PEOPLE, "Add", add_person },
+  { SYSTEM_PEOPLE, "SetName", set_persons_name },
+  { SYSTEM_PEOPLE, "SetAdministrator", set_persons_type },
+  { SYSTEM_PEOPLE, "SetPassword", set_persons_password },
+  { SYSTEM_PEOPLE, "Delete", delete_person },
 };
 
 static const struct {

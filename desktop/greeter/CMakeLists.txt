@@ -2,7 +2,7 @@
 # user list, power, and the login screen), the greeter's main QML file and
 # its launchers. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-greeter VERSION 0.20 LANGUAGES CXX)
+project(mfruitos-greeter VERSION 0.22 LANGUAGES CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick Network DBus)
 find_package(PkgConfig REQUIRED)
@@ -27,7 +27,9 @@ set(common_dir "${CMAKE_CURRENT_SOURCE_DIR}/../common")
 
 set(greeter_qml
     qml/LoginScreen.qml
+    "${common_dir}/qml/login/Avatar.qml"
     "${common_dir}/qml/login/ClockFace.qml"
+    "${common_dir}/qml/login/EntryPlaces.qml"
     "${common_dir}/qml/login/LinkButton.qml"
     "${common_dir}/qml/login/PasscodePane.qml"
     "${common_dir}/qml/login/PasswordField.qml"
@@ -52,6 +54,7 @@ qt_add_qml_module(mfruitgreeter
         "${common_dir}/keyboards.h"
         "${common_dir}/keyboarddevices.h" "${common_dir}/keyboarddevices.cpp"
         "${common_dir}/personname.h" "${common_dir}/personname.cpp"
+        "${common_dir}/personpicture.h" "${common_dir}/personpicture.cpp"
         "${common_dir}/trywait.h" "${common_dir}/trywait.cpp"
     QML_FILES ${greeter_qml}
     # UserModel is a QAbstractListModel, which QtQml.Models describes.

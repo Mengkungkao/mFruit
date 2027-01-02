@@ -16,6 +16,7 @@ class Keyboards : public KeyboardDevices
     QML_ELEMENT
     Q_PROPERTY(bool connected READ connected NOTIFY connectedChanged)
     Q_PROPERTY(bool touchScreen READ touchScreen NOTIFY touchScreenChanged)
+    Q_PROPERTY(bool touchpad READ touchpad NOTIFY touchpadChanged)
 
 public:
     using KeyboardDevices::KeyboardDevices;

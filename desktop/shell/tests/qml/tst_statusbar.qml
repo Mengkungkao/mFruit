@@ -19,8 +19,9 @@ Item {
 
         width: 1280
         height: Sizes.statusBar(1280, 720)
-        textSize: Sizes.statusText(height)
-        glyphSize: Sizes.statusGlyph(height)
+        // As StatusBar.qml has them: from the bar's height for a mouse.
+        textSize: Sizes.statusText(touchTargets ? 32 : height)
+        glyphSize: Sizes.statusGlyph(touchTargets ? 32 : height)
         appName: "Thonny"
         now: new Date(2026, 11, 24, 23, 58)
         doNotDisturb: true
@@ -145,6 +146,11 @@ Item {
             compare(Sizes.statusBar(1280, 720), 32);
             compare(Sizes.statusBar(800, 480), 32);
             compare(Sizes.statusBar(3840, 2160), 44);
+            // A screen for fingers: as tall as a finger needs, however small.
+            compare(Sizes.statusBar(640, 480, true), 44);
+            compare(Sizes.statusBar(480, 640, true), 44);
+            compare(Sizes.statusBar(3840, 2160, true), 44);
+            compare(Sizes.statusBar(640, 480, false), 32);
             compare(Sizes.statusText(32), 13);
             compare(Sizes.statusText(38), 14);
             compare(Sizes.statusText(44), 16);
@@ -164,9 +170,45 @@ Item {
             }
             compare(item("appName").mapToItem(bar, 0, 0).x, 16);
             compare(item("appName").text, "Thonny");
-            // The last item stops at the right margin.
+            // The keyboard's button goes into the corner itself.
             const last = item("keyboardButton");
-            compare(last.mapToItem(bar, last.width, 0).x, bar.width - 8);
+            compare(last.mapToItem(bar, last.width, 0).x, bar.width);
+            // Without it, the clock stops at the right margin.
+            bar.keyboardAvailable = false;
+            wait(50);
+            const clock = item("clockButton");
+            compare(clock.mapToItem(bar, clock.width, 0).x, bar.width - 8);
+        }
+
+        // The corner is found without aiming: a press at its very edge, or
+        // at the button's far end, counts; and on a screen for fingers there
+        // is room for one.
+        function test_keyboard_button_fills_the_corner_data() {
+            return [
+                { tag: "monitor", width: 1920, height: 1080, touch: false, least: 48 },
+                { tag: "small monitor", width: 1280, height: 720, touch: false, least: 48 },
+                { tag: "Whisplay, on its side", width: 640, height: 480, touch: true, least: 72 },
+                { tag: "Whisplay, upright", width: 480, height: 640, touch: true, least: 64 },
+            ];
+        }
+        function test_keyboard_button_fills_the_corner(data) {
+            bar.width = data.width;
+            bar.height = Sizes.statusBar(data.width, data.height, data.touch);
+            bar.touchTargets = data.touch;
+            wait(50);
+            const button = item("keyboardButton");
+            verify(button.width >= data.least, "width " + button.width);
+            compare(button.height, bar.height);
+            const left = button.mapToItem(bar, 0, 0).x;
+            const clock = item("clockButton");
+            verify(clock.mapToItem(bar, clock.width, 0).x <= left);
+            let presses = 0;
+            for (const [x, y] of [[bar.width - 1, 0], [bar.width - 1, bar.height - 1],
+                                  [left + 1, 1], [left + 1, bar.height - 2]]) {
+                mouseClick(bar, x, y);
+                compare(keyboard.count, ++presses, x + "," + y);
+            }
+            compare(notifications.count, 0);
         }
 
         function test_visibility() {
@@ -300,7 +342,7 @@ Item {
         }
         function test_window_buttons_fit_a_small_touch_screen(data) {
             bar.width = 480;
-            bar.height = Sizes.statusBar(480, 640);
+            bar.height = Sizes.statusBar(480, 640, true);
             bar.doNotDisturb = data.dnd;
             bar.hasBattery = data.battery;
             bar.underVoltage = data.voltage;
@@ -356,7 +398,8 @@ Item {
                 }
             }
             verify(label.mapToItem(bar, label.width, 0).x <= first.mapToItem(bar, 0, 0).x - 16);
-            verify(label.truncated);
+            // The text is laid out again with the next frame.
+            tryVerify(() => label.truncated);
         }
 
         function test_small_screen_fits() {

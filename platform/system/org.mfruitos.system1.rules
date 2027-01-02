@@ -7,10 +7,12 @@
 // org.mfruitos.system1.policy says. So is everyone who clears the downloaded
 // packages: that is not a setting that can be put back. And everyone who opens
 // the Lock Screen settings is asked for their own password: otherwise whoever
-// finds the desktop open could change them.
+// finds the desktop open could change them. Adding, changing and deleting
+// people asks for an administrator's, every time, for the same reason.
 polkit.addRule(function(action, subject) {
     if (action.id.indexOf("org.mfruitos.system1.") == 0 &&
         action.id != "org.mfruitos.system1.clear-packages" &&
+        action.id != "org.mfruitos.system1.users" &&
         action.id != "org.mfruitos.system1.confirm" &&
         subject.local && subject.active && subject.isInGroup("sudo")) {
         return polkit.Result.YES;

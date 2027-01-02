@@ -30,6 +30,13 @@ Item {
         model: apps
         iconSize: 40
         bottomGap: 4
+        // As DockApps does for the apps that are pinned already.
+        onPlaced: (key, position) => {
+            for (let i = 0; i < apps.count; i++) {
+                if (apps.get(i).key === key && i < 3)
+                    apps.move(i, position, 1);
+            }
+        }
     }
 
     TestCase {
@@ -57,6 +64,27 @@ Item {
             signalName: "touched"
         }
 
+        SignalSpy {
+            id: placed
+
+            target: shelf
+            signalName: "placed"
+        }
+
+        SignalSpy {
+            id: takenOut
+
+            target: shelf
+            signalName: "takenOut"
+        }
+
+        SignalSpy {
+            id: letDown
+
+            target: shelf
+            signalName: "letDown"
+        }
+
         function app(name, running) {
             return { key: name.toLowerCase() + ".desktop", name: name, iconName: "", running: running, active: false, launching: false,
                      firstUnpinned: false };
@@ -68,6 +96,14 @@ Item {
             shelf.mode = DockShelf.Rest;
             shelf.held = false;
             shelf.touchHold = 3000;
+            shelf.arranging = false;
+            shelf.replaced = false;
+            shelf.solid = false;
+            shelf.always = false;
+            shelf.away = false;
+            shelf.dropTarget = false;
+            shelf.magnification = 1.5;
+            shelf.iconSize = 40;
             apps.clear();
             apps.append(app("Alder", false));
             apps.append(app("Birch", true));
@@ -81,6 +117,11 @@ Item {
             tryVerify(() => shelf.grow === 0);
             activated.clear();
             menuAsked.clear();
+            placed.clear();
+            takenOut.clear();
+            letDown.clear();
+            shelf.carried = false;
+            shelf.landingKey = "";
             settle();
         }
 
@@ -251,6 +292,212 @@ Item {
             tryCompare(mark, "opacity", 1);
             shelf.dropTarget = false;
             tryCompare(mark, "visible", false);
+        }
+
+        // The apps' names, in order.
+        function order() {
+            const names = [];
+            for (let i = 0; i < apps.count; i++)
+                names.push(apps.get(i).name);
+            return names.join(" ");
+        }
+
+        // Presses an app and moves to a point of the shelf, in steps, as a
+        // hand does.
+        function dragFrom(index, to) {
+            shelf.arranging = true;
+            pressAndMove(index, to);
+        }
+
+        function pressAndMove(index, to) {
+            const p = iconPoint(index);
+            mousePress(shelf, p.x, p.y);
+            for (let i = 1; i <= 6; i++)
+                mouseMove(shelf, p.x + (to.x - p.x) * i / 6, p.y + (to.y - p.y) * i / 6, -1, Qt.LeftButton);
+        }
+
+        function middleOf(index) {
+            const s = slot(index);
+            return s.mapToItem(shelf, s.iconLeft + shelf.iconSize / 2, 0).x;
+        }
+
+        // Along the shelf: the others make room meanwhile, and it lands there.
+        function test_dragSwapsPlaces_data() {
+            return [{ tag: "right", from: 0, to: 2, others: [1, 2], by: -1, position: 2, after: "Birch Cedar Alder Elm Fir" },
+                    { tag: "left", from: 2, to: 0, others: [0, 1], by: 1, position: 0, after: "Cedar Alder Birch Elm Fir" }];
+        }
+        function test_dragSwapsPlaces(data) {
+            const places = [0, 1, 2, 3, 4].map(i => shelf.width / 2 + shelf.restCentre(i));
+            dragFrom(data.from, iconPoint(data.to));
+            compare(shelf.dragKey, apps.get(data.from).key);
+            compare(shelf.gapAt, data.position);
+            tryCompare(shelf, "grow", 0);
+            for (const i of data.others)
+                tryVerify(() => Math.abs(middleOf(i) - places[i] - data.by * shelf.step) <= 1);
+            // The others past the divider stay, and the shelf as wide.
+            fuzzyCompare(middleOf(3), places[3], 1);
+            tryVerify(() => Math.abs(shelf.shelfRect.width - shelf.restWidth - 2 * shelf.padding) < 0.01);
+            mouseRelease(shelf, iconPoint(data.to).x, iconPoint(data.to).y);
+            tryCompare(letDown, "count", 1);
+            compare(placed.count, 1);
+            compare(placed.signalArguments[0][1], data.position);
+            compare(order(), data.after);
+            // It is no tap, and everything is in its place at once.
+            compare(activated.count, 0);
+            compare(takenOut.count, 0);
+            for (let i = 0; i < 5; i++)
+                compare(slot(i).shift, 0);
+            mouseMove(shelf, 5, 5);
+            tryVerify(() => shelf.grow === 0);
+            settle();
+        }
+
+        // While the home screen is not arranged the apps stay where they are:
+        // a finger that swipes up from the bottom, or a mouse that moves off
+        // an icon, drags nothing, starts nothing and opens no menu.
+        function test_staysUnlessArranging_data() {
+            return [{ tag: "up", x: 0, y: -150, front: false }, { tag: "along", x: 80, y: 0, front: false },
+                    { tag: "up, over an app", x: 0, y: -150, front: true }];
+        }
+        function test_staysUnlessArranging(data) {
+            shelf.front = data.front;
+            shelf.mode = data.front ? DockShelf.Hide : DockShelf.Rest;
+            if (data.front) {
+                mouseMove(shelf, shelf.width / 2, shelf.height - 1);
+                tryCompare(shelf, "revealed", true);
+                tryVerify(() => Math.abs(shelf.shelfRect.y - shelf.headroom) < 0.01);
+            }
+            const from = iconPoint(0);
+            const touch = touchEvent(shelf);
+            touch.press(0, shelf, from.x, from.y).commit();
+            for (let i = 1; i <= 6; i++) {
+                touch.move(0, shelf, from.x + data.x * i / 6, from.y + data.y * i / 6).commit();
+                compare(shelf.dragKey, "");
+            }
+            touch.release(0, shelf, from.x + data.x, from.y + data.y).commit();
+            pressAndMove(0, Qt.point(from.x + data.x, from.y + data.y));
+            compare(shelf.dragKey, "");
+            mouseRelease(shelf, from.x + data.x, from.y + data.y);
+            wait(50);
+            compare(letDown.count, 0);
+            compare(placed.count, 0);
+            compare(takenOut.count, 0);
+            compare(activated.count, 0);
+            compare(menuAsked.count, 0);
+            compare(order(), "Alder Birch Cedar Elm Fir");
+        }
+
+        function test_dragWithAFinger() {
+            shelf.arranging = true;
+            const from = iconPoint(0), to = iconPoint(1);
+            const touch = touchEvent(shelf);
+            touch.press(0, shelf, from.x, from.y).commit();
+            for (let i = 1; i <= 6; i++)
+                touch.move(0, shelf, from.x + (to.x - from.x) * i / 6, from.y).commit();
+            compare(shelf.dragKey, "alder.desktop");
+            touch.release(0, shelf, to.x, to.y).commit();
+            tryCompare(letDown, "count", 1);
+            compare(order(), "Birch Alder Cedar Elm Fir");
+            compare(activated.count, 0);
+            compare(menuAsked.count, 0);
+        }
+
+        // Off the shelf: it closes up, and the app is taken out.
+        function test_dragOut() {
+            dragFrom(1, Qt.point(iconPoint(1).x, 5));
+            verify(!shelf.overShelf);
+            verify(shelf.dragPinned);
+            compare(shelf.gapAt, -1);
+            tryVerify(() => Math.abs(shelf.shelfRect.width - (shelf.restWidth - shelf.step + 2 * shelf.padding)) < 0.01);
+            // Back on it, there is room again.
+            mouseMove(shelf, iconPoint(1).x, iconPoint(1).y, -1, Qt.LeftButton);
+            compare(shelf.gapAt, 1);
+            mouseMove(shelf, iconPoint(1).x, 5, -1, Qt.LeftButton);
+            mouseRelease(shelf, iconPoint(1).x, 5);
+            tryCompare(letDown, "count", 1);
+            compare(takenOut.count, 1);
+            compare(takenOut.signalArguments[0][0], "birch.desktop");
+            compare(placed.count, 0);
+            compare(activated.count, 0);
+        }
+
+        // An app that only runs: past the divider it stays, off the shelf it
+        // comes back, and before the divider it is pinned.
+        function test_dragAnAppThatOnlyRuns() {
+            dragFrom(3, iconPoint(4));
+            verify(shelf.stays);
+            mouseRelease(shelf, iconPoint(4).x, iconPoint(4).y);
+            tryCompare(letDown, "count", 1);
+            dragFrom(3, Qt.point(iconPoint(3).x, 5));
+            verify(shelf.stays && !shelf.dragPinned);
+            mouseRelease(shelf, iconPoint(3).x, 5);
+            tryCompare(letDown, "count", 2);
+            compare(placed.count, 0);
+            compare(takenOut.count, 0);
+            compare(order(), "Alder Birch Cedar Elm Fir");
+            dragFrom(4, iconPoint(1));
+            verify(!shelf.stays);
+            mouseRelease(shelf, iconPoint(1).x, iconPoint(1).y);
+            tryCompare(letDown, "count", 3);
+            compare(placed.count, 1);
+            compare(placed.signalArguments[0][0], "fir.desktop");
+            compare(placed.signalArguments[0][1], 1);
+        }
+
+        // A pinned app dropped past the divider is the last of the pinned.
+        function test_dragPastTheDivider() {
+            dragFrom(0, iconPoint(4));
+            compare(shelf.gapAt, 2);
+            mouseRelease(shelf, iconPoint(4).x, iconPoint(4).y);
+            tryCompare(letDown, "count", 1);
+            compare(placed.signalArguments[0][1], 2);
+        }
+
+        // An app from the home screen has room where it is.
+        function test_roomForAnAppFromTheHomeScreen() {
+            const first = shelf.width / 2 + shelf.restCentre(0), last = shelf.width / 2 + shelf.restCentre(4);
+            shelf.dropKey = "hazel.desktop";
+            shelf.dropX = iconPoint(1).x - shelf.width / 2;
+            shelf.dropTarget = true;
+            compare(shelf.gapAt, 1);
+            tryVerify(() => Math.abs(shelf.shelfRect.width - (shelf.restWidth + shelf.step + 2 * shelf.padding)) < 0.01);
+            tryVerify(() => Math.abs(middleOf(0) - first + shelf.step / 2) <= 1 && Math.abs(middleOf(4) - last - shelf.step / 2) <= 1);
+            shelf.accept("hazel.desktop");
+            compare(placed.signalArguments[0][1], 1);
+            shelf.dropTarget = false;
+            tryVerify(() => !shelf.settling);
+            settle();
+            tryCompare(findChild(shelf, "dropTarget"), "visible", false);
+        }
+
+        // Carried over the screen, its place is empty until it has landed.
+        function test_carriedLeavesItsPlaceEmpty() {
+            dragFrom(0, iconPoint(1));
+            verify(!slot(0).lifted);
+            shelf.carried = true;
+            verify(slot(0).lifted);
+            mouseRelease(shelf, iconPoint(1).x, iconPoint(1).y);
+            tryCompare(letDown, "count", 1);
+            compare(shelf.landingKey, "alder.desktop");
+            verify(slot(1).lifted && !slot(0).lifted);
+            shelf.landingKey = "";
+            shelf.carried = false;
+            verify(!slot(1).lifted);
+        }
+
+        // In front of the windows, it stays while an app is dragged.
+        function test_frontStaysWhileDragging() {
+            shelf.front = true;
+            shelf.mode = DockShelf.Behind;
+            mouseMove(shelf, shelf.width / 2, shelf.height - 1);
+            tryCompare(shelf, "revealed", true);
+            dragFrom(1, Qt.point(iconPoint(1).x, 5));
+            compare(shelf.dragKey, "birch.desktop");
+            wait(shelf.hideDelay + 200);
+            verify(shelf.shown);
+            mouseRelease(shelf, iconPoint(1).x, 5);
+            tryCompare(takenOut, "count", 1);
+            tryCompare(shelf, "revealed", false);
         }
 
         function test_launchingBounces() {
@@ -499,6 +746,130 @@ Item {
                           firstUnpinned: false });
             verify(!shelf.loaded);
             tryCompare(shelf, "loaded", true);
+        }
+
+        // Settings' Always Visible: in front for as long as windows show, and
+        // the one on the desktop is all there is without.
+        function test_frontAlways() {
+            shelf.front = true;
+            shelf.always = true;
+            verify(!shelf.shown);
+            shelf.mode = DockShelf.Behind;
+            verify(shelf.shown);
+            const p = iconPoint(2);
+            mouseMove(shelf, p.x, p.y);
+            mouseMove(shelf, 5, 5);
+            wait(shelf.hideDelay + 200);
+            verify(shelf.shown);
+            // An app from the home screen: the one under it makes the room.
+            shelf.always = false;
+            verify(!shelf.shown);
+            shelf.mode = DockShelf.Rest;
+            shelf.always = true;
+            tryCompare(shelf, "hidden", true);
+        }
+
+        // Hidden: the one on the desktop is away, but for an app that is
+        // dragged to it.
+        function test_awayFromTheDesktop() {
+            shelf.away = true;
+            verify(!shelf.shown);
+            tryCompare(shelf, "hidden", true);
+            shelf.dropKey = "gorse.desktop";
+            shelf.dropX = 0;
+            shelf.dropTarget = true;
+            verify(shelf.shown);
+            tryVerify(() => Math.abs(shelf.shelfRect.y - shelf.headroom) < 0.01);
+            verify(shelf.gapAt >= 0);
+            shelf.dropTarget = false;
+            tryCompare(shelf, "hidden", true);
+            shelf.away = false;
+            verify(shelf.shown);
+        }
+
+        // One dock is seen at a time: the one on the desktop is not drawn
+        // while the one in front is where it is, and is back at once. It
+        // knows the pointer all the while, which keeps the other in front.
+        function test_replacedByTheOneInFront() {
+            verify(shelf.inPlace);
+            const p = iconPoint(1);
+            mouseMove(shelf, p.x, p.y);
+            tryCompare(shelf, "pointerOn", true);
+            shelf.replaced = true;
+            verify(shelf.hidden);
+            verify(shelf.pointerOn);
+            shelf.replaced = false;
+            verify(!shelf.hidden && shelf.inPlace);
+        }
+
+        // The one in front is in place once it has come all the way.
+        function test_inPlaceOnceItHasComeUp() {
+            shelf.front = true;
+            shelf.mode = DockShelf.Hide;
+            tryCompare(shelf, "hidden", true);
+            verify(!shelf.inPlace);
+            mouseMove(shelf, shelf.width / 2, shelf.height - 1);
+            tryCompare(shelf, "shown", true);
+            verify(!shelf.inPlace);
+            tryCompare(shelf, "inPlace", true);
+            compare(shelf.shelfRect.y, shelf.headroom);
+            mouseMove(shelf, 5, 5);
+            tryCompare(shelf, "shown", false);
+            verify(!shelf.inPlace);
+        }
+
+        // With nothing else there, the one in front comes up at the edge.
+        function test_hiddenComesUpOnTheEmptyDesktop() {
+            shelf.front = true;
+            shelf.mode = DockShelf.Hide;
+            tryCompare(shelf, "hidden", true);
+            shelf.revealHeight = 12;
+            mouseMove(shelf, shelf.width / 2, shelf.height - 11);
+            tryCompare(shelf, "shown", true);
+            mouseMove(shelf, 5, 5);
+            tryCompare(shelf, "shown", false);
+            shelf.revealHeight = 2;
+        }
+
+        // Hidden, the one that comes up is the only dock on the home screen:
+        // an app is dragged out of it too, while that is arranged.
+        function test_hiddenIsDraggedFromTheFront() {
+            shelf.front = true;
+            shelf.mode = DockShelf.Hide;
+            mouseMove(shelf, shelf.width / 2, shelf.height - 1);
+            tryCompare(shelf, "revealed", true);
+            settle();
+            dragFrom(1, Qt.point(iconPoint(1).x, 5));
+            compare(shelf.dragKey, "birch.desktop");
+            wait(shelf.hideDelay + 200);
+            verify(shelf.shown);
+            mouseRelease(shelf, iconPoint(1).x, 5);
+            tryCompare(takenOut, "count", 1);
+            compare(takenOut.signalArguments[0][0], "birch.desktop");
+            tryCompare(shelf, "revealed", false);
+        }
+
+        // Grow Under the Pointer, off: the icons keep their size, and the
+        // names still show.
+        function test_doesNotGrow() {
+            shelf.magnification = 1;
+            settle();
+            const p = iconPoint(2);
+            mouseMove(shelf, p.x, p.y);
+            tryCompare(shelf, "grow", 1);
+            compare(shelf.scaleAt(2), 1);
+            compare(shelf.hoveredIndex, 2);
+            compare(shelf.grownSize, shelf.iconSize);
+        }
+
+        function test_anotherSize() {
+            shelf.iconSize = 60;
+            settle();
+            compare(shelf.shelfHeight, 60 + 2 * shelf.padding);
+            const p = iconPoint(1);
+            mouseClick(shelf, p.x, p.y);
+            compare(activated.count, 1);
+            compare(activated.signalArguments[0][0], 1);
         }
 
         function test_emptyDock() {

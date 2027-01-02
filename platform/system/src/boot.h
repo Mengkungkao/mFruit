@@ -13,6 +13,8 @@
 
 #include "config.h"
 
+#include <pwd.h>
+
 G_BEGIN_DECLS
 
 #define SYSTEM_SYSTEMD "org.freedesktop.systemd1"
@@ -24,6 +26,8 @@ const char *system_boot_of_target (const char *target);
 const char *system_boot_read_to (const SystemConfig *config, GError **error);
 gboolean system_boot_set_to (const SystemConfig *config, const char *to, GError **error);
 
+/* Whether this line of /etc/passwd is a person who can log in. */
+gboolean system_boot_logs_in (const struct passwd *person);
 /* Whether name is a person who can log in: in /etc/passwd, with a user ID
  * from 1000 to 60000 and a shell, as the login screen lists them. */
 gboolean system_boot_person (const SystemConfig *config, const char *name);

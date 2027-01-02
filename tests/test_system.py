@@ -50,9 +50,12 @@ SETTINGS = "org.mfruitos.System1.Settings"
 POWER = "org.mfruitos.System1.Power"
 STORAGE = "org.mfruitos.System1.Storage"
 PASSCODE = "org.mfruitos.System1.Passcode"
+PEOPLE = "org.mfruitos.System1.People"
 PI_ACTION = "org.mfruitos.system1.raspberry-pi"
 TIME_ACTION = "org.mfruitos.system1.set-time"
+KEYBOARD_ACTION = "org.mfruitos.system1.set-keyboard"
 CLEAR_ACTION = "org.mfruitos.system1.clear-packages"
+USERS_ACTION = "org.mfruitos.system1.users"
 CONFIRM_ACTION = "org.mfruitos.system1.confirm"
 
 INVALID = "org.freedesktop.DBus.Error.InvalidArgs"
@@ -60,6 +63,10 @@ DENIED = "org.freedesktop.DBus.Error.AccessDenied"
 INTERACTIVE = "org.freedesktop.DBus.Error.InteractiveAuthorizationRequired"
 CANCELLED = "org.mfruitos.System1.Error.Cancelled"
 FAILED = "org.freedesktop.DBus.Error.Failed"
+
+# Who runs the tests, and the numbers of ann and bob (test_system's people).
+ME = os.getuid()
+OTHERS = [n for n in (1000, 1001, 1002) if n != ME][:2]
 
 needs_busctl = pytest.mark.skipif(shutil.which("busctl") is None, reason="needs busctl (systemd)")
 
@@ -105,8 +112,8 @@ def test_unit_tests_pass(build):
                             text=True, timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "100% tests passed" in result.stdout
-    for name in ("raspi", "settings", "timezone", "clock", "boot", "firmware", "packages", "passcode", "restart", "service",
-                 "wifi", "light", "guard", "keys", "keyring"):
+    for name in ("raspi", "settings", "timezone", "clock", "boot", "firmware", "packages", "passcode", "keys", "keyring",
+                 "people", "restart", "service", "wifi", "light", "guard"):
         assert f" {name} " in result.stdout, name
 
 
@@ -131,7 +138,7 @@ def test_version_is_the_packages(program):
 
 def interfaces():
     infos = {}
-    for name in (SETTINGS, POWER, STORAGE, PASSCODE):
+    for name in (SETTINGS, POWER, STORAGE, PASSCODE, PEOPLE):
         node = Gio.DBusNodeInfo.new_for_xml((DBUS / f"{name}.xml").read_text())
         infos[name] = node.lookup_interface(name)
         assert infos[name] is not None, name
@@ -147,10 +154,12 @@ def test_interface_files_name_their_interfaces():
     assert sorted(m.name for m in infos[STORAGE].methods) == ["ClearPackages"]
     assert sorted(m.name for m in infos[PASSCODE].methods) == ["Check", "Confirm", "Open", "Remove", "Renew",
                                                                  "Set", "Try"]
+    assert sorted(m.name for m in infos[PEOPLE].methods) == ["Add", "Delete", "List", "SetAdministrator", "SetName",
+                                                             "SetPassword"]
     # The settings the file describes are the service's.
     text = (DBUS / f"{SETTINGS}.xml").read_text()
-    for setting in ("hostname", "timezone", "networkTime", "i2c", "spi", "serial", "camera", "ssh", "vnc", "bootTo",
-                    "autologin", "panelRotation", "wifiCountry"):
+    for setting in ("hostname", "timezone", "networkTime", "keyboardLayout", "i2c", "spi", "serial", "camera", "ssh",
+                    "vnc", "bootTo", "autologin", "panelRotation", "wifiCountry"):
         assert re.search(rf"^    {setting} +[bs] ", text, re.M), setting
 
 
@@ -193,8 +202,12 @@ def test_polkit_actions():
         "org.mfruitos.system1.set-hostname": admin,
         "org.mfruitos.system1.set-timezone": admin,
         "org.mfruitos.system1.set-time": admin,
+        KEYBOARD_ACTION: admin,
         "org.mfruitos.system1.raspberry-pi": admin,
         "org.mfruitos.system1.clear-packages": admin,
+        # Every time: no one adds or deletes people with a password typed for
+        # something else.
+        USERS_ACTION: ("auth_admin",) * 3,
         # Their own password, whoever they are, each time.
         CONFIRM_ACTION: ("auth_self",) * 3,
         # As systemd-logind: anyone at the screen may restart.
@@ -216,6 +229,7 @@ def test_polkit_rule_lets_administrators_at_the_screen_go_ahead():
     for condition in ("subject.local", "subject.active", 'subject.isInGroup("sudo")'):
         assert condition in code
     assert 'action.id != "org.mfruitos.system1.clear-packages"' in code
+    assert f'action.id != "{USERS_ACTION}"' in code
     assert f'action.id != "{CONFIRM_ACTION}"' in code
     assert code.count("polkit.Result.YES") == 1 and "polkit.Result.NO" not in code
     if shutil.which("node"):
@@ -234,10 +248,11 @@ def test_polkit_rule_lets_administrators_at_the_screen_go_ahead():
                 ask("org.mfruitos.system1.raspberry-pi", true, true, ["users"]),
                 ask("org.mfruitos.system1.clear-packages", true, true, ["sudo"]),
                 ask("org.mfruitos.system1.confirm", true, true, ["sudo"]),
+                ask("org.mfruitos.system1.users", true, true, ["sudo"]),
                 ask("org.freedesktop.login1.reboot", true, true, ["sudo"])]));
         """ % rule
         result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
-        assert json.loads(result.stdout) == ["yes", "yes", None, None, None, None, None, None], result.stderr
+        assert json.loads(result.stdout) == ["yes", "yes"] + [None] * 7, result.stderr
 
 
 def test_polkit_rule_lets_administrators_at_the_screen_install():
@@ -324,6 +339,14 @@ class SystemBus:
             echo "$*" >>"$here/apt-calls"
             if [ -e "$here/apt-fails" ]; then cat "$here/apt-fails" >&2; exit 100; fi
             """).chmod(0o755)
+        # setupcon, which notes the same.
+        write(self.tools / "setupcon", f"""
+            #!/bin/sh
+            echo "$*" >>"{root}/setupcon"
+            """).chmod(0o755)
+        write(self.sysroot / "usr/share/X11/xkb/rules/evdev.lst",
+              "! layout\n  us              English (US)\n  gb              English (UK)\n\n"
+              "! variant\n  dvorak          us: English (Dvorak)\n")
         for name, value in STATE.items():
             write(self.state / name, value + "\n" if value else "")
         for zone in ZONES:
@@ -338,6 +361,12 @@ class SystemBus:
             _greetd:x:990:990::/var/lib/greetd:/usr/sbin/nologin
             ann:x:1000:1000:Ann,,,:/home/ann:/bin/bash
             """)
+        # gpasswd, which puts people into groups and out of them.
+        write(self.tools / "gpasswd", f"""
+            #!/bin/sh
+            echo "$*" >>"{root}/gpasswd"
+            if [ -e "{root}/gpasswd-fails" ]; then echo "gpasswd: no" >&2; exit 1; fi
+            """).chmod(0o755)
         # The VNC server is installed.
         write(self.sysroot / "usr/bin/wayvnc", "")
         (self.sysroot / "etc/localtime").symlink_to("/usr/share/zoneinfo/Europe/London")
@@ -358,6 +387,8 @@ class SystemBus:
             "MFRUITOS_SYSTEM_ROOT": str(self.sysroot),
             "MFRUITOS_SYSTEM_APT_GET": str(self.tools / "apt-get"),
             "MFRUITOS_SYSTEM_VCGENCMD": str(self.tools / "vcgencmd"),
+            "MFRUITOS_SYSTEM_SETUPCON": str(self.tools / "setupcon"),
+            "MFRUITOS_SYSTEM_GPASSWD": str(self.tools / "gpasswd"),
             "RUNTIME_DIRECTORY": str(self.run),
         }
         self.env.update(env or {})
@@ -371,7 +402,7 @@ class SystemBus:
         self.connection.signal_subscribe(None, None, None, PATH, None, Gio.DBusSignalFlags.NONE, self.heard)
         self.spawn([sys.executable, str(Path(__file__).parent / "fakepolkit.py"), str(root)])
         self.wait(lambda: all(self.has_owner(f"org.freedesktop.{n}") for n in ("PolicyKit1", "login1", "timedate1",
-                                                                           "systemd1")))
+                                                                           "systemd1", "Accounts")))
 
     def connect(self):
         return Gio.DBusConnection.new_for_address_sync(
@@ -521,7 +552,7 @@ def system(bus):
     bus.stop_service()
     (bus.run / "restart-needed").unlink(missing_ok=True)
     bus.polkit({a: "yes" for a in ("org.mfruitos.system1.set-hostname", "org.mfruitos.system1.set-timezone",
-                                   TIME_ACTION, PI_ACTION, "org.mfruitos.system1.power")})
+                                   TIME_ACTION, KEYBOARD_ACTION, PI_ACTION, "org.mfruitos.system1.power")})
     for path in bus.state.iterdir():
         path.unlink()
     for name, value in STATE.items():
@@ -553,7 +584,7 @@ def test_busctl_reads_every_setting(system):
     print(f"GetAll, with D-Bus starting the service: {(time.monotonic() - began) * 1000:.0f} ms")
     assert errors == {}
     assert unpack(values) == {"hostname": "raspberrypi", "timezone": "Europe/London", "networkTime": True,
-                              "i2c": False, "spi": False,
+                              "keyboardLayout": "us", "i2c": False, "spi": False,
                               "serial": "off", "camera": True, "ssh": True, "vnc": False,
                               "bootTo": "desktop", "autologin": "", "panelRotation": "0", "wifiCountry": ""}
     assert system.busctl(SETTINGS, "Get", "s", "i2c") == [{"type": "b", "data": False}]
@@ -704,6 +735,29 @@ def test_the_built_in_screen_turned_at_the_start(system):
     assert len(system.records("polkit.jsonl")) == asked
 
 
+def test_the_keyboard_layout_of_the_login_screen(system):
+    """Two lines of the file that the login screen and the session read, and
+    the console's own copy for the next start."""
+    keyboard = system.sysroot / "etc/default/keyboard"
+    keyboard.parent.mkdir(parents=True, exist_ok=True)
+    keyboard.write_text('XKBMODEL="pc105"\nXKBLAYOUT="gb"\nXKBVARIANT=""\nXKBOPTIONS=""\n\nBACKSPACE="guess"\n')
+    get = GLib.Variant("(s)", ("keyboardLayout",))
+    assert system.call(SETTINGS, "Get", get) == ("gb",)
+    assert system.set("keyboardLayout", GLib.Variant("s", "us+dvorak")) == (False,)
+    assert keyboard.read_text() == ('XKBMODEL="pc105"\nXKBLAYOUT="us"\nXKBVARIANT="dvorak"\nXKBOPTIONS=""\n\n'
+                                    'BACKSPACE="guess"\n')
+    assert system.call(SETTINGS, "Get", get) == ("us+dvorak",)
+    assert (system.root / "setupcon").read_text() == "--save-only -k\n"
+    assert system.restart_needed() == []
+    assert [r["action"] for r in system.records("polkit.jsonl")] == [KEYBOARD_ACTION]
+    system.wait(lambda: (SETTINGS, "Changed", ({"keyboardLayout": "us+dvorak"},)) in system.signals)
+    # Not one of the list: nobody is asked, and nothing of it reaches the file.
+    for name in ("", "nowhere", "us+nowhere", 'us"\nA="b', "us,au"):
+        assert system.set("keyboardLayout", GLib.Variant("s", name)) == (INVALID, f"'{name}' is not a keyboard layout")
+    assert system.records("polkit.jsonl") == []
+    assert "nowhere" not in keyboard.read_text()
+
+
 def test_values_are_checked_before_anyone_is_asked(system):
     for name, value, message in (
             ("i2c", GLib.Variant("s", "on"), "i2c takes a value of type b, not s"),
@@ -796,6 +850,12 @@ ARGUMENTS = {
     (PASSCODE, "Open"): GLib.Variant("(s)", ("wrong",)),
     (PASSCODE, "Set"): GLib.Variant("(ss)", ("193847", "wrong")),
     (PASSCODE, "Remove"): GLib.Variant("(s)", ("wrong",)),
+    (PEOPLE, "List"): None,
+    (PEOPLE, "Add"): GLib.Variant("(sssb)", ("cleo", "Cleo", "apple pie", False)),
+    (PEOPLE, "SetName"): GLib.Variant("(us)", (OTHERS[1], "Bob")),
+    (PEOPLE, "SetAdministrator"): GLib.Variant("(ub)", (OTHERS[1], True)),
+    (PEOPLE, "SetPassword"): GLib.Variant("(us)", (OTHERS[1], "apple pie")),
+    (PEOPLE, "Delete"): GLib.Variant("(ub)", (OTHERS[1], False)),
 }
 # They take the person's password with the call, and ask polkit nothing.
 WITH_A_PASSWORD = {(PASSCODE, "Set"), (PASSCODE, "Remove")}
@@ -805,6 +865,7 @@ SET_VALUES = {
     "hostname": GLib.Variant("s", "kitchen-pi"),
     "timezone": GLib.Variant("s", "Australia/Sydney"),
     "networkTime": GLib.Variant("b", False),
+    "keyboardLayout": GLib.Variant("s", "us+dvorak"),
     "i2c": GLib.Variant("b", True),
     "spi": GLib.Variant("b", True),
     "serial": GLib.Variant("s", "port"),
@@ -835,11 +896,12 @@ def test_every_setting_has_a_value_to_set(system):
 
 @pytest.mark.parametrize("interface, method, actions",
                          [pytest.param(*m, id=m[1]) for m in annotated_methods()])
-def test_every_method_obeys_polkit(system, interface, method, actions):
+def test_every_method_obeys_polkit(people, interface, method, actions):
     """With polkit saying no to everything, a method that changes something
     is refused, having asked polkit for an action its annotation names, and
     nothing changes; one that only reads asks polkit nothing."""
     assert actions is not None, f"{method} has no {POLKIT_ANNOTATION} annotation"
+    system = people
     system.polkit({})
     if (interface, method) == (SETTINGS, "Set"):
         calls = [GLib.Variant("(sv)", (name, value)) for name, value in SET_VALUES.items()]
@@ -864,6 +926,7 @@ def test_every_method_obeys_polkit(system, interface, method, actions):
     assert system.apt_calls() == []
     for name, changes in CHANGES.items():
         assert [r for r in system.records(name) if r["method"] in changes] == [], name
+    assert system.records("accounts.jsonl") == []
 
 
 def test_a_failed_change(system):
@@ -1297,6 +1360,208 @@ def test_passwords_of_the_lock_screen_wait(system, person):
         assert word not in system.log.read_text()
 
 
+# The people ---------------------------------------------------------------------------
+
+@pytest.fixture
+def people(system):
+    """Whoever runs the tests and ann are administrators, bob is not; the
+    administrator's password is typed right."""
+    for name in ("accounts.jsonl", "accounts-refuses", "accounts-slow", "logged-in.json", "hashes.json", "gpasswd", "gpasswd-fails"):
+        (system.root / name).unlink(missing_ok=True)
+    shutil.rmtree(system.sysroot / "home", ignore_errors=True)
+    before = (system.sysroot / "etc/passwd").read_text()
+    # The caller's number is the real one.
+    write(system.sysroot / "etc/passwd", f"""
+        root:x:0:0:root:/root:/bin/bash
+        _greetd:x:990:990::/var/lib/greetd:/usr/sbin/nologin
+        me:x:{ME}:{ME}:Me,,,:/home/me:/bin/bash
+        ann:x:{OTHERS[0]}:{OTHERS[0]}:Ann,,,:/home/ann:/bin/bash
+        bob:x:{OTHERS[1]}:{OTHERS[1]}::/home/bob:/bin/bash
+        """)
+    write(system.sysroot / "etc/group", """
+        root:x:0:
+        adm:x:4:me
+        sudo:x:27:me,ann
+        audio:x:29:me
+        video:x:44:me
+        gpio:x:993:me
+        i2c:x:994:me
+        """)
+    for name in ("me", "ann", "bob"):
+        write(system.sysroot / "home" / name / "file", "theirs")
+    system.polkit({USERS_ACTION: "password"}, password="right")
+    system.ann, system.bob = OTHERS
+    yield system
+    (system.sysroot / "etc/passwd").write_text(before)
+
+
+def ask(system, method, signature, *values):
+    return system.call(PEOPLE, method, GLib.Variant(signature, values), interactive=True)
+
+
+def add(system, login="cleo", name="Cleo", password="apple pie", administrator=False):
+    return ask(system, "Add", "(sssb)", login, name, password, administrator)
+
+
+def lines(path):
+    return path.read_text().splitlines() if path.exists() else []
+
+
+def account_calls(system):
+    return [call for call in system.records("accounts.jsonl") if call[0] != "FindUserById"]
+
+
+def test_lists_the_people(people):
+    (people.root / "logged-in.json").write_text(json.dumps([ME]))
+    people.polkit({})
+    assert people.call(PEOPLE, "List") == (sorted([
+        (ME, "me", "Me", True, True), (people.ann, "ann", "Ann", True, False),
+        (people.bob, "bob", "", False, False)]),)
+    assert people.records("polkit.jsonl") == []
+
+
+def test_adds_a_person(people):
+    (uid,) = add(people)
+    assert uid == max(ME, people.ann, people.bob) + 1
+    assert account_calls(people) == [["CreateUser", "cleo", "Cleo", 0], ["SetPassword"]]
+    # What is connected to the computer is theirs to use: the groups that
+    # are there, and none of an administrator's.
+    assert lines(people.root / "gpasswd") == [f"-a cleo {g}" for g in ("audio", "video", "gpio", "i2c")]
+    hashed = json.loads((people.root / "hashes.json").read_text())["cleo"]
+    assert hashed.startswith("$") and "apple" not in hashed
+    assert "apple" not in people.log.read_text()
+    assert [r["asked"] for r in people.records("polkit.jsonl")] == [True]
+    assert (uid, "cleo", "Cleo", False, False) in people.call(PEOPLE, "List")[0]
+
+
+def test_adds_an_administrator(people):
+    (uid,) = add(people, administrator=True)
+    assert (uid, "cleo", "Cleo", True, False) in people.call(PEOPLE, "List")[0]
+    assert "-a cleo adm" in lines(people.root / "gpasswd")
+
+
+@pytest.mark.parametrize("wrong", [
+    {"login": ""}, {"login": "Cleo"}, {"login": "1cleo"}, {"login": "-r"}, {"login": "a b"}, {"login": "a" * 33},
+    {"login": "ann"}, {"login": "root"}, {"login": "sudo"}, {"login": "old"},
+    {"name": ""}, {"name": "a,b"}, {"name": "a:b"}, {"name": "a\nb"}, {"name": "a" * 65},
+    {"password": ""}, {"password": "short"}, {"password": "two\nlines"}])
+def test_what_cannot_be_added_asks_for_no_password(people, wrong):
+    # The kept files of somebody deleted.
+    write(people.sysroot / "home/old/file", "kept")
+    assert add(people, **wrong)[0] == INVALID
+    assert people.records("polkit.jsonl") == [] and account_calls(people) == []
+
+
+@pytest.mark.parametrize("failing", ["SetPassword", "gpasswd"])
+def test_half_a_person_is_taken_back(people, failing):
+    write(people.root / ("gpasswd-fails" if failing == "gpasswd" else "accounts-refuses"), failing)
+    assert add(people)[0] == FAILED
+    assert account_calls(people)[-1][0] == "DeleteUser"
+    assert "cleo" not in (people.sysroot / "etc/passwd").read_text()
+    assert not (people.sysroot / "home/cleo").exists()
+
+
+@pytest.mark.parametrize("password, error", [("cancelled", CANCELLED), ("wrong", DENIED)])
+def test_nothing_about_people_without_the_password(people, password, error):
+    people.polkit({USERS_ACTION: "password"}, password=password)
+    assert add(people)[0] == error
+    assert ask(people, "Delete", "(ub)", people.bob, False)[0] == error
+    assert ask(people, "SetName", "(us)", people.bob, "Bob")[0] == error
+    assert ask(people, "SetAdministrator", "(ub)", people.bob, True)[0] == error
+    assert ask(people, "SetPassword", "(us)", people.bob, "apple pie")[0] == error
+    assert account_calls(people) == []
+
+
+def test_changes_a_person(people):
+    passcode = write(people.sysroot / f"var/lib/mfruitos-passcode/{people.bob}", "bob hash")
+    key = write(people.sysroot / f"var/lib/mfruitos-passcode/{people.bob}.keyring",
+                "name:bob\npasscode:one\npassword:two\n")
+    assert ask(people, "SetName", "(us)", people.bob, "Bob B.") == ()
+    assert ask(people, "SetAdministrator", "(ub)", people.bob, True) == ()
+    assert lines(people.root / "gpasswd") == ["-a bob adm"]
+    assert (people.bob, "bob", "Bob B.", True, False) in people.call(PEOPLE, "List")[0]
+    assert passcode.exists()
+    # A new password is for somebody who is to come in no other way.
+    assert ask(people, "SetPassword", "(us)", people.bob, "apple pie") == ()
+    assert not passcode.exists()
+    # Nor does the passcode open the saved passwords. The old password does.
+    assert key.read_text() == "name:bob\npassword:two\n"
+
+
+def test_no_longer_an_administrator(people):
+    """Nor by Raspberry Pi OS's file that lets the first person use sudo
+    without a password."""
+    sudoers = write(people.sysroot / "etc/sudoers.d/010_pi-nopasswd", "ann ALL=(ALL) NOPASSWD: ALL\n")
+    people.sysroot.joinpath("etc/group").write_text(
+        people.sysroot.joinpath("etc/group").read_text().replace("adm:x:4:me", "adm:x:4:me,ann"))
+    assert ask(people, "SetAdministrator", "(ub)", people.ann, False) == ()
+    assert lines(people.root / "gpasswd") == ["-d ann adm"]
+    assert not sudoers.exists()
+    # And then there is one left, who stays one.
+    assert ask(people, "SetAdministrator", "(ub)", ME, False) == (
+        INVALID, "the computer needs an administrator, and this is the only one")
+
+
+def test_deletes_a_person_with_their_files(people):
+    left = [write(people.sysroot / where, "bob") for where in (
+        f"var/lib/mfruitos-passcode/{people.bob}", "var/spool/cron/crontabs/bob", "var/lib/systemd/linger/bob",
+        # How often they were wrong, and what that waits for.
+        *(f"var/lib/mfruitos-passcode/{people.bob}{ending}" for ending in (
+            ".tries", ".wait", ".password", ".password-tries", ".password-wait")),
+        # What opens the passwords they saved.
+        f"var/lib/mfruitos-passcode/{people.bob}.keyring", f"run/mfruitos-passcode/{people.bob}.key",
+        f"run/mfruitos-passcode/{people.bob}.password")]
+    assert ask(people, "Delete", "(ub)", people.bob, False) == ("",)
+    assert account_calls(people) == [["DeleteUser", people.bob, True]]
+    assert not (people.sysroot / "home/bob").exists()
+    # The next person may get the same number, or the same name.
+    assert [p for p in left if p.exists()] == []
+
+
+def test_who_could_not_be_deleted_keeps_their_saved_passwords(people):
+    key = write(people.sysroot / f"var/lib/mfruitos-passcode/{people.bob}.keyring", "name:bob\npassword:two\n")
+    write(people.root / "accounts-refuses", "DeleteUser")
+    assert ask(people, "Delete", "(ub)", people.bob, False)[0] == FAILED
+    assert key.read_text() == "name:bob\npassword:two\n"
+
+
+def test_keeps_the_files_of_a_deleted_person(people):
+    home = people.sysroot / "home/bob"
+    home.chmod(0o755)
+    assert ask(people, "Delete", "(ub)", people.bob, True) == ("/home/bob",)
+    assert account_calls(people) == [["DeleteUser", people.bob, False]]
+    assert (home / "file").read_text() == "theirs"
+    # For administrators only: the next person may get the same number.
+    assert home.stat().st_mode & 0o777 == 0o700 and home.stat().st_uid == os.getuid()
+    assert add(people, login="bob")[0] == INVALID
+
+
+def test_the_next_person_of_a_number_is_not_the_deleted_one(people):
+    """AccountsService notices a moment later who is gone, and useradd gives
+    their number to the next: deleting takes that moment."""
+    (people.root / "accounts-slow").write_text("0.8")
+    assert ask(people, "Delete", "(ub)", people.bob, True) == ("/home/bob",)
+    assert add(people) == (people.bob,)
+    assert list(json.loads((people.root / "hashes.json").read_text())) == ["cleo"]
+
+
+def test_who_cannot_be_deleted(people):
+    (people.root / "logged-in.json").write_text(json.dumps([ME, people.bob]))
+    for uid, says in ((ME, "you cannot delete yourself"), (people.bob, "bob is logged in"),
+                      (0, "there is no such person"), (990, "there is no such person"),
+                      (4242, "there is no such person")):
+        assert ask(people, "Delete", "(ub)", uid, False) == (INVALID, says)
+    # Not known is not "no".
+    (people.root / "logged-in.json").write_text("null")
+    assert ask(people, "Delete", "(ub)", people.ann, False)[0] == FAILED
+    assert account_calls(people) == [] and people.records("polkit.jsonl") == []
+
+
+def test_ones_own_password_is_not_changed_here(people):
+    """It needs the old one, and takes the saved passwords with it: passwd."""
+    assert ask(people, "SetPassword", "(us)", ME, "apple pie")[0] == INVALID
+
+
 @pytest.fixture
 def pam_helper(build, tmp_path):
     """mfruitos-passcode, as pam_exec runs it: the secret and a zero byte on
@@ -1477,7 +1742,7 @@ def test_without_raspi_config(tmp_path, program):
         # The time zone, the clock and how it starts are not raspi-config's
         # to read.
         assert values == {"timezone": "Europe/London", "networkTime": True, "bootTo": "desktop", "autologin": "",
-                          "panelRotation": "0"}
+                          "panelRotation": "0", "keyboardLayout": "us"}
         assert set(errors) == {"hostname", "i2c", "spi", "serial", "camera", "ssh", "vnc", "wifiCountry"}
         assert errors["i2c"] == f"{b.tools / 'missing'} is not installed"
         assert b.set("i2c", GLib.Variant("b", True)) == (FAILED, f"{b.tools / 'missing'} is not installed")

@@ -2,6 +2,7 @@
 
 #include "boot.h"
 #include "clock.h"
+#include "keyboard.h"
 #include "panel.h"
 #include "raspi.h"
 #include "timezone.h"
@@ -15,6 +16,7 @@ static const SystemSetting SETTINGS[] = {
   { "timezone", "the time zone", SYSTEM_KIND_TIMEZONE, NULL, SYSTEM_ACTION "set-timezone", FALSE },
   { "networkTime", "setting the clock from the network", SYSTEM_KIND_NETWORK_TIME, NULL, SYSTEM_ACTION "set-time",
     FALSE },
+  { "keyboardLayout", "the keyboard layout", SYSTEM_KIND_KEYBOARD, NULL, SYSTEM_ACTION "set-keyboard", FALSE },
   { "i2c", "I2C", SYSTEM_KIND_FLAG, "i2c", PI, TRUE },
   { "spi", "SPI", SYSTEM_KIND_FLAG, "spi", PI, TRUE },
   { "serial", "the serial port", SYSTEM_KIND_SERIAL, NULL, PI, TRUE },
@@ -138,6 +140,13 @@ system_setting_check (const SystemConfig *config, const SystemSetting *setting, 
         {
           g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_INVALID,
                        "the built-in screen is turned by \"0\", \"90\", \"180\" or \"270\" degrees, not '%s'", text);
+          return NULL;
+        }
+      break;
+    case SYSTEM_KIND_KEYBOARD:
+      if (!system_keyboard_valid (config, text))
+        {
+          g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_INVALID, "'%s' is not a keyboard layout", text);
           return NULL;
         }
       break;
@@ -269,6 +278,13 @@ system_setting_read (const SystemConfig *config, const SystemSetting *setting, G
           value = g_variant_new_take_string (rotation);
         break;
       }
+    case SYSTEM_KIND_KEYBOARD:
+      {
+        char *layout = system_keyboard_read (config, error);
+        if (layout != NULL)
+          value = g_variant_new_take_string (layout);
+        break;
+      }
     case SYSTEM_KIND_COUNTRY:
       {
         char *code = read_country (config, error);
@@ -342,6 +358,8 @@ change (const SystemConfig *config, const SystemCaller *caller, const SystemSett
       return system_boot_set_autologin (config, g_variant_get_string (value, NULL), error);
     case SYSTEM_KIND_PANEL:
       return system_panel_set_rotation (config, g_variant_get_string (value, NULL), error);
+    case SYSTEM_KIND_KEYBOARD:
+      return system_keyboard_set (config, g_variant_get_string (value, NULL), error);
     case SYSTEM_KIND_SERIAL:
       {
         /* As raspi-config's own menu does: the console first, then the
@@ -404,6 +422,7 @@ system_setting_write (const SystemConfig *config, const SystemCaller *caller, co
                      setting->kind == SYSTEM_KIND_NETWORK_TIME ? "systemd-timedated answered"
                      : setting->kind == SYSTEM_KIND_BOOT_TO    ? "systemd answered"
                      : setting->kind == SYSTEM_KIND_PANEL      ? "the startup file was changed"
+                     : setting->kind == SYSTEM_KIND_KEYBOARD   ? "the keyboard's file was changed"
                                                                : "raspi-config ran",
                      setting->label, g_variant_equal (now, was) ? "still " : "", shown);
       return FALSE;

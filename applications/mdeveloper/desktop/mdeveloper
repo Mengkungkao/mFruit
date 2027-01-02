@@ -47,7 +47,10 @@ def window(browser, web, folder, stopping):
     command = [browser, "--class=org.mfruitos.MDeveloper", "--app=" + start,
                "--user-data-dir=" + str(folder / "profile"), "--no-first-run",
                "--no-default-browser-check", "--disable-background-mode",
-               "--disable-background-networking"]
+               "--disable-background-networking",
+               # The profile is thrown away with the window, so there is no
+               # password to keep and no reason to ask for the keyring's.
+               "--password-store=basic"]
     with subprocess.Popen(command, stdin=subprocess.DEVNULL) as child:
         while not stopping.is_set():
             try:

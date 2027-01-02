@@ -374,7 +374,7 @@ function outsidePicker(e) { const pop = $("#chat-pop"); if (pop && !pop.contains
 function closePicker() { const pop = $("#chat-pop"); if (pop) pop.remove(); document.removeEventListener("pointerdown", outsidePicker); }
 function modePicker(anchor) {
   chatPicker(anchor, "Mode", modeList().map((m) => ({icon: MODE_ICON[m.id], title: m.short, sub: MODE_INFO[m.id] || m.label, checked: m.id === currentMode(), run: () => setAiMode(m.id)})),
-    (coarse() ? "" : "Shift+Tab in the message box switches modes. ") + "In every mode, flashing, erasing and installing need your own confirmation; Claude has no tool for them.");
+    (coarse() ? "" : "Shift+Tab in the message box switches modes. ") + "In every mode, uploading, erasing and installing need your own confirmation; Claude has no tool for them.");
 }
 function modelPicker(anchor) {
   const chosen = S.settings["ai.model"] || "";

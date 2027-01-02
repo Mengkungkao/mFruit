@@ -9,6 +9,7 @@ Build-Depends: debhelper-compat (= 13),
                libglib2.0-dev,
                libpulse-dev,
                libudev-dev,
+               libxkbcommon-dev,
                libwayland-dev,
                pkgconf,
                pulseaudio <!nocheck>,
@@ -53,9 +54,9 @@ Recommends: bluez,
             mfruitos-core,
             mfruitos-desktop-theme (>= 0.8),
             mfruitos-greeter (>= 0.6),
-            mfruitos-session (>= 0.15),
-            mfruitos-shell (>= 0.30),
-            mfruitos-system (>= 0.20),
+            mfruitos-session (>= 0.19),
+            mfruitos-shell (>= 0.56),
+            mfruitos-system (>= 0.22),
             network-manager,
             packagekit,
             pipewire-pulse,
@@ -63,16 +64,16 @@ Recommends: bluez,
             udisks2
 Description: mFruit OS Settings
  Settings for the mFruit OS desktop: a searchable list of pages in groups,
- drawn in QML with the MFruit design tokens. Choosing a page slides it in
- from the right; its back button, Escape, the mouse's back button or a
- swipe from the left edge slide it out again. There is one window, at a size
- for the screen: opened again, it comes forward.
+ drawn in QML with the MFruit design tokens. Choosing a page slides it in from
+ the right; its back button, Escape, the mouse's back button or a swipe from
+ the left edge slide it out again. There is one window, at a size for the
+ screen: opened again, it comes forward.
  .
- The pages are Wi-Fi, Bluetooth, General, Appearance, Display, Sound and
- Raspberry Pi (I2C, SPI, the serial port, the camera, SSH, VNC and how it
- starts); in General are About, Software Update, Storage and Date & Time.
- Search finds them, and the settings on them, by name and by other words for
- them, as they are typed.
+ The pages are Wi-Fi, Bluetooth, General, Accessibility, Appearance, Display,
+ Keyboard & Mouse, Lock Screen, Sound and Raspberry Pi (I2C, SPI, the serial
+ port, the camera, SSH, VNC and how it starts); in General are About, Software
+ Update, Storage and Date & Time. Search finds them, and the settings on them,
+ by name and by other words for them, as they are typed.
  .
  The Wi-Fi page works: it turns Wi-Fi on and off, joins networks in range
  (asking for a password when one is needed) and networks that do not show
@@ -82,12 +83,14 @@ Description: mFruit OS Settings
  through BlueZ. The Sound page chooses where sound plays and which microphone
  records, and sets how loud, through the sound server (PipeWire's
  pipewire-pulse). The Display page sets each screen's resolution, refresh
- rate, scale and rotation through the compositor, and how several screens
- work together (extend, duplicate or only one), and goes back by itself
- when nobody says to keep a change. The Appearance page chooses light or
- dark, the accent colour and the wallpaper, in GNOME's settings, which the
- shell applies. The Date & Time page sets the time zone and whether the clock
- sets itself from the network, or the date and time by hand, through
+ rate, scale and rotation through the compositor, and how several screens work
+ together (extend, duplicate or only one), and goes back by itself when nobody
+ says to keep a change. The Appearance page chooses light or dark, the accent
+ colour and the wallpaper, in GNOME's settings, which the shell applies. The
+ Keyboard & Mouse page sets how the mouse, the trackpad and the keys behave,
+ there too, and the keyboard's layout, also for the login screen, through
+ mfruitos-system. The Date & Time page sets the time zone and whether the
+ clock sets itself from the network, or the date and time by hand, through
  mfruitos-system, and chooses 12 or 24 hours. The Raspberry Pi page turns the
  interfaces, SSH and VNC on and off and says how the computer starts, through
  mfruitos-system, and restarts it when a change needs that. The Software

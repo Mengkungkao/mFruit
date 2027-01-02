@@ -1,9 +1,10 @@
-// The first page of Settings: a large title, a search field, and the pages in
-// their groups, each a row with its icon. While something is typed in the
+// The first page of Settings: who is logged in (AccountHeader), a search field,
+// and the pages in their groups, each a row with its icon. It has no title:
+// the window's own bar says Settings. While something is typed in the
 // field, the list gives way to what search finds: pages, and the settings on
 // them with their page's name under them. In a wide window it is the sidebar
-// beside the page that is open (compact): the field and the pages, without
-// the large title, the cards and the values.
+// beside the page that is open (compact): the same, without the cards and the
+// values.
 //
 // Keys: typing goes into the field, from anywhere on this page. It does not
 // have the focus at first: on a touch screen that would bring up the
@@ -59,7 +60,7 @@ StackPage {
         field.selectAll();
     }
 
-    // Scrolls so that an item of the content shows under the bar.
+    // Scrolls so that an item of the content shows.
     function reveal(item) {
         const top = item.mapToItem(content, 0, 0).y;
         const bottom = top + item.height;
@@ -75,7 +76,7 @@ StackPage {
         const next = from.nextItemInFocusChain(forward);
         // The chain goes on into the page beside the list, or wraps round:
         // from the last row Down stays.
-        if (next === null || (forward && next === field) || !isMine(next))
+        if (next === null || (forward && next === account) || !isMine(next))
             return;
         next.forceActiveFocus();
     }
@@ -107,23 +108,19 @@ StackPage {
         color: Theme.color.secondaryGroupedBackground
     }
 
-    NavigationBar {
-        id: bar
-
+    // Under the window's bar, once the list goes on under it.
+    Rectangle {
         width: parent.width
+        height: 1
         z: 1
-        visible: !page.compact
-        title: "Settings"
-        // The small title once the large one has scrolled under the bar.
-        titleShown: flick.contentY > largeTitle.y + largeTitle.height - Theme.space.xs
-        lineShown: flick.contentY > 0
+        visible: flick.contentY > 0
+        color: Theme.color.separator
     }
 
     Flickable {
         id: flick
 
         anchors.fill: parent
-        anchors.topMargin: page.compact ? 0 : bar.height
         contentWidth: width
         contentHeight: content.y + content.height + (page.compact ? Theme.space.sm : Theme.space.xxl)
         boundsBehavior: Flickable.StopAtBounds
@@ -137,16 +134,25 @@ StackPage {
 
             width: page.compact ? flick.width - 2 * Theme.space.sm : Math.min(flick.width - 2 * Theme.space.margin, 680)
             x: (flick.width - width) / 2
-            y: page.compact ? Theme.space.sm : 0
-            spacing: page.compact ? Theme.space.sm : Theme.space.lg
+            y: page.compact ? Theme.space.sm : Theme.space.md
+            spacing: page.compact ? Theme.space.sm : Theme.space.md
 
-            Label {
-                id: largeTitle
+            AccountHeader {
+                id: account
+                objectName: "account"
 
-                visible: !page.compact
-                textStyle: Theme.type.largeTitle
-                text: "Settings"
-                Accessible.role: Accessible.Heading
+                width: parent.width
+                compact: page.compact
+                current: page.navigator.currentPage === "users"
+
+                Keys.onDownPressed: page.move(account, true)
+                Keys.onReturnPressed: page.open(account, "users", "")
+                Keys.onEnterPressed: page.open(account, "users", "")
+                onActiveFocusChanged: {
+                    if (activeFocus)
+                        page.reveal(account);
+                }
+                onClicked: page.open(account, "users", "")
             }
 
             SearchField {
@@ -157,6 +163,7 @@ StackPage {
                 placeholderText: "Search"
 
                 Keys.onDownPressed: page.move(field, true)
+                Keys.onUpPressed: page.move(field, false)
                 onAccepted: {
                     if (page.search.count > 0) {
                         const first = page.search.get(0);

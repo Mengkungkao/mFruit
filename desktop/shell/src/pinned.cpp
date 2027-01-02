@@ -63,6 +63,30 @@ void Pinned::remove(const QString &id)
     set(apps);
 }
 
+void Pinned::put(const QString &id, const QString &before)
+{
+    if (id.isEmpty() || id == before)
+        return;
+    QStringList apps = m_apps;
+    apps.removeAll(id);
+    const qsizetype at = apps.indexOf(before);
+    apps.insert(at < 0 ? apps.size() : at, id);
+    if (apps != m_apps)
+        set(apps);
+}
+
+void Pinned::reset()
+{
+    QSettings settings(u"mfruitos"_s, u"shell"_s);
+    // Only from the person's own file.
+    settings.remove(u"Dock/pinned"_s);
+    settings.sync();
+    if (settings.status() != QSettings::NoError)
+        qCWarning(lcDock).noquote() << "dock: cannot write" << settings.fileName();
+    qCDebug(lcDock) << "dock: back to its first apps";
+    reload();
+}
+
 void Pinned::set(const QStringList &apps)
 {
     m_apps = apps;

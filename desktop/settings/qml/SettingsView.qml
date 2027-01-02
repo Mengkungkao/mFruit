@@ -72,6 +72,7 @@ FocusScope {
         notifications: notificationsComponent,
         "desktop-dock": desktopDockComponent,
         sound: soundComponent,
+        users: usersComponent,
         "raspberry-pi": raspberryPiComponent
     })
 
@@ -590,6 +591,16 @@ FocusScope {
         SoftwareUpdatePage {
             catalog: catalog
             updates: updates
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
+        id: usersComponent
+
+        UsersPage {
+            catalog: catalog
+            navigator: navigator
             onBack: navigator.back()
         }
     }

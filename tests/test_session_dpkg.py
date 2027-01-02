@@ -4122,6 +4122,72 @@ def test_settings_about_page(session, status, system_service):
         log.close()
 
 
+def test_settings_users_page(session, status, system_service):
+    """The Users page, which the list has no row for, with the keyboard: who
+    the real mfruitos-system says there is, and the person's own password,
+    which the real passwd changes after the old one, and not after another.
+    Neither password is in the log."""
+    entry, runtime, display = session
+    log_path = OUT / "settings-users.log"
+    log = open(log_path, "w")
+    old, fresh = "first of all 7", "second to none 8"
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line, seconds=20):
+        assert wait_for(lambda: line in text(), seconds), (line, text()[-4000:])
+
+    def password_is(password):
+        """What PAM says, asked by somebody else."""
+        return subprocess.run(["runuser", "-u", "nobody", "--", "su", "-s", "/bin/sh", "-c", "true", PERSON],
+                              input=password + "\n", capture_output=True, text=True, timeout=30).returncode == 0
+
+    def change(first):
+        """Return on Change Password…, three fields, and Save."""
+        for keys in (["-k", "Return"], [first, "-k", "Return"], [fresh, "-k", "Return"], [fresh]):
+            press(session, *keys)
+            time.sleep(0.8)
+
+    subprocess.run(["chpasswd"], input=f"{PERSON}:{old}\n", text=True, check=True)
+    assert password_is(old)
+    process = as_user(entry, runtime, ["mfruit-settings", "users"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime),
+                       **status.environment()}, log)
+    try:
+        wait_for_line("mfruit.settings: showing users")
+        time.sleep(2)
+        grim(runtime, display, OUT / "settings-users.png")
+
+        # From Choose a Picture… past Name to Change Password….
+        press(session, "-k", "Down", "-k", "Down")
+        time.sleep(0.5)
+        change("not that one")
+        grim(runtime, display, OUT / "settings-users-password.png")
+        press(session, "-k", "Return")
+        wait_for_line("password: not changed after 1 answers - That was not your password.")
+        assert password_is(old)
+        time.sleep(1)
+        press(session, "-k", "Return")  # OK
+        time.sleep(1)
+
+        change(old)
+        press(session, "-k", "Return")
+        wait_for_line("password: changed")
+        assert password_is(fresh) and not password_is(old)
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-users-changed.png")
+
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+        assert old not in text() and fresh not in text()
+    finally:
+        stop(process)
+        log.close()
+        run("usermod", "--password", "!", PERSON)
+
+
 def test_settings_storage_page(session, status, system_service):
     """The Storage page with the keyboard: what uses the space in the image,
     counted by the person; the packages apt has downloaded, which the real

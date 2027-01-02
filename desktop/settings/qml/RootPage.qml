@@ -138,10 +138,21 @@ StackPage {
             spacing: page.compact ? Theme.space.sm : Theme.space.md
 
             AccountHeader {
+                id: account
                 objectName: "account"
 
                 width: parent.width
                 compact: page.compact
+                current: page.navigator.currentPage === "users"
+
+                Keys.onDownPressed: page.move(account, true)
+                Keys.onReturnPressed: page.open(account, "users", "")
+                Keys.onEnterPressed: page.open(account, "users", "")
+                onActiveFocusChanged: {
+                    if (activeFocus)
+                        page.reveal(account);
+                }
+                onClicked: page.open(account, "users", "")
             }
 
             SearchField {

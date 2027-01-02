@@ -3,6 +3,7 @@
 // screens need, so that a large photo does not slow a Raspberry Pi.
 #pragma once
 
+#include <QByteArray>
 #include <QString>
 #include <QStringList>
 
@@ -18,6 +19,10 @@ struct Kept {
 // the longest side of any screen, in pixels: the copy covers such a screen
 // upright and on its side. A smaller picture stays as it is.
 Kept keep(const QString &source, const QString &folder, int side);
+
+// The middle of a picture, round, as a PNG of side pixels: a person's own.
+// Empty when it is not a picture.
+QByteArray round(const QString &source, int side);
 
 // The copies in folder, the newest first.
 QStringList copies(const QString &folder);

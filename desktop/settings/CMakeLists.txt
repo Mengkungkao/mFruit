@@ -3,7 +3,7 @@
 # links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
 # Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-settings VERSION 0.38 LANGUAGES C CXX)
+project(mfruitos-settings VERSION 0.40 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick WaylandClient)
 # The sound server's client library, for the Sound page.
@@ -50,6 +50,8 @@ set(settings_sources
     src/countrylist.h src/countrylist.cpp
     src/systemsettings.h src/systemsettings.cpp
     src/passcodesettings.h src/passcodesettings.cpp
+    src/passwordchange.h src/passwordchange.cpp
+    src/users.h src/users.cpp
     src/bluetoothlogic.h src/bluetoothlogic.cpp
     src/rfkill.h src/rfkill.cpp
     src/bluetoothagent.h src/bluetoothagent.cpp
@@ -85,6 +87,7 @@ set(settings_sources
     "${common_dir}/keyboarddevices.h" "${common_dir}/keyboarddevices.cpp"
     "${common_dir}/keyboards.h"
     "${common_dir}/personname.h" "${common_dir}/personname.cpp"
+    "${common_dir}/personpicture.h" "${common_dir}/personpicture.cpp"
     "${common_dir}/wallclock.h" "${common_dir}/wallclock.cpp"
     "${common_dir}/windowseen.h" "${common_dir}/windowseen.cpp"
     "${common_dir}/searchtext.h" "${common_dir}/searchtext.cpp"
@@ -129,6 +132,9 @@ set(settings_qml
     qml/AccessibilityPage.qml
     qml/LockScreenPage.qml
     qml/PasscodeSheet.qml
+    qml/UsersPage.qml
+    qml/AddUserSheet.qml
+    "${common_dir}/qml/login/Avatar.qml"
     "${common_dir}/qml/login/PasscodePane.qml"
     "${common_dir}/qml/login/LinkButton.qml"
     qml/AppearancePage.qml
@@ -379,6 +385,14 @@ if(BUILD_TESTING)
     target_include_directories(tst_computer PRIVATE tests)
     target_link_libraries(tst_computer PRIVATE mfruitsettings Qt6::Test)
     add_test(NAME computer COMMAND tst_computer)
+    # The people, against stand-ins for mfruitos-system, AccountsService and
+    # passwd; skipped without python3-dbusmock.
+    set(mock_people tests/mockpeople.h tests/mockpeople.cpp)
+    qt_add_executable(tst_users tests/tst_users.cpp tests/mockbus.h tests/mockbus.cpp ${mock_people})
+    target_include_directories(tst_users PRIVATE tests)
+    target_link_libraries(tst_users PRIVATE mfruitsettings Qt6::DBus Qt6::Test)
+    add_test(NAME users COMMAND tst_users)
+    set_tests_properties(users PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     # What waits for a restart, restarting, and what the firmware says about
     # power and heat, against the same stand-in; skipped without it.
     qt_add_executable(tst_system tests/tst_system.cpp tests/mockbus.h tests/mockbus.cpp ${mock_screens})
@@ -417,7 +431,7 @@ if(MFRUITOS_QML_IMPORT_PATH)
         qt_add_executable(tst_qml tests/tst_qml.cpp tests/mockbus.h tests/mockbus.cpp
             tests/mockbluez.h tests/mockbluez.cpp ${mock_sound}
             ${mock_screens} tests/mocklook.h tests/mocklook.cpp
-            tests/mockcomputer.h ${mock_packagekit} ${mock_storage})
+            tests/mockcomputer.h ${mock_packagekit} ${mock_storage} ${mock_people})
         target_include_directories(tst_qml PRIVATE tests "${common_dir}/tests")
         add_dependencies(tst_qml test-schemas)
         target_link_libraries(tst_qml PRIVATE mfruitsettings mfruitsettingsplugin outputprotocol

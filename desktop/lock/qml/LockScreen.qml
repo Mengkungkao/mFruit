@@ -29,6 +29,7 @@ FocusScope {
     required property PasswordCheck check
     required property string realName
     required property string initials
+    property url picture
     property url wallpaper
 
     readonly property bool busy: check.checking || check.done
@@ -314,7 +315,7 @@ FocusScope {
         visible: !screen.padShown
         opacity: 1 - screen.leave
 
-        Rectangle {
+        Avatar {
             objectName: "avatar"
 
             // It makes room for the time, and above the keyboard.
@@ -322,23 +323,9 @@ FocusScope {
 
             anchors.horizontalCenter: parent.horizontalCenter
             width: full * (1 - (screen.roomAboveKeyboard >= 330 ? 0 : screen.keyboardUp))
-            height: width
             visible: width > 0
-            radius: width / 2
-            gradient: Gradient {
-                GradientStop { position: 0; color: Theme.color.orange }
-                GradientStop { position: 1; color: Theme.color.accent }
-            }
-
-            Text {
-                anchors.centerIn: parent
-                font.family: "Inter Display"
-                font.pixelSize: 28
-                scale: parent.width / 72
-                font.weight: Font.DemiBold
-                color: "white"
-                text: screen.initials
-            }
+            initials: screen.initials
+            picture: screen.picture
         }
 
         Label {

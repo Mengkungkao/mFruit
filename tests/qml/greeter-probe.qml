@@ -50,7 +50,8 @@ Window {
     function users() {
         const list = [];
         for (let i = 0; i < screen.users.count; i++)
-            list.push({ name: screen.users.nameAt(i), realName: screen.users.realNameAt(i), initials: screen.users.initialsAt(i) });
+            list.push({ name: screen.users.nameAt(i), realName: screen.users.realNameAt(i), initials: screen.users.initialsAt(i),
+                        picture: screen.users.pictureAt(i).toString() !== "" });
         return list;
     }
 
@@ -188,7 +189,7 @@ Window {
 
     readonly property var scenarios: ({
         login: [
-            { run: () => { result.users = users(); result.currentUser = screen.currentUser; type("nope"); },
+            { run: () => { result.users = users(); result.pictured = find(screen, "avatar").pictured; result.currentUser = screen.currentUser; type("nope"); },
               until: () => idle && screen.errorText !== "" },
             { run: () => { result.afterWrong = { errorText: screen.errorText, field: screen.passwordField.text, state: screen.client.state };
                            type("secret"); },

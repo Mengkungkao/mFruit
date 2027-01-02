@@ -81,10 +81,21 @@ Item {
             verify(at.y + account.height < field.y);
             verify(field.y < 120, field.y);
             compare(findChild(view.rootPage, "backButton"), null);
-            // It opens nothing yet, so the keyboard passes it by.
+        }
+
+        // It opens the page about them, which is not in the list.
+        function test_1_the_account_opens_its_page() {
+            const account = row("account");
+            compare(findChild(view.rootPage, "page-users"), null);
             mouseClick(account);
+            tryCompare(view, "settled", true);
+            compare(view.navigator.path, ["users"]);
+            compare(view.title, "Users");
+            keyClick(Qt.Key_Escape);
+            tryCompare(view, "settled", true);
             compare(view.navigator.depth, 1);
-            keyClick(Qt.Key_Up);
+            verify(account.activeFocus);
+            keyClick(Qt.Key_Down);
             verify(view.rootPage.searchField.activeFocus);
         }
 

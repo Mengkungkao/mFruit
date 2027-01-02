@@ -36,8 +36,9 @@ def test_every_qml_file_is_in_the_module():
     files = [f"qml/{p.name}" for p in (SETTINGS / "qml").glob("*.qml")]
     # What Settings and mFruit Store share.
     files += [f'"${{common_dir}}/qml/{p.name}"' for p in (COMMON / "qml").glob("*.qml")]
-    # And what it takes from the login screen, for choosing a passcode.
-    files += [f'"${{common_dir}}/qml/login/{name}.qml"' for name in ("PasscodePane", "LinkButton")]
+    # And what it takes from the login screen, for choosing a passcode and
+    # the person's picture.
+    files += [f'"${{common_dir}}/qml/login/{name}.qml"' for name in ("PasscodePane", "LinkButton", "Avatar")]
     assert sorted(cmake_list(r"set\(settings_qml\s([^)]*)\)")) == sorted(files)
     # qmllint reads the module's own list of files, so it lints them all,
     # and fails on any warning.
@@ -53,11 +54,13 @@ def test_the_pages_are_the_ones_milestone_0_3_asks_for():
     # Prompt 06's pages, and Storage. Four of them are inside General, so
     # that the list stays short: ten rows, in three groups.
     assert [[page["id"] for page in section["pages"]] for section in PAGES["sections"]] == [
-        ["wifi", "bluetooth"], ["general", "accessibility", "appearance", "desktop-dock", "display", "keyboard", "lock-screen", "notifications", "sound"],
+        ["wifi", "bluetooth"], ["general", "accessibility", "appearance", "desktop-dock", "display", "keyboard", "lock-screen", "notifications", "sound", "users"],
         ["raspberry-pi"]]
+    # The account at the top of the list opens it.
+    assert [page["id"] for page in pages() if page.get("hidden")] == ["users"]
     inside = {page["id"]: [inner["id"] for inner in page["pages"]] for page in pages() if "pages" in page}
     assert inside == {"general": ["about", "software-update", "storage", "datetime"]}
-    assert len({page["id"] for page in pages()}) == len(pages()) == 16
+    assert len({page["id"] for page in pages()}) == len(pages()) == 17
     items = {page["id"]: [item["id"] for item in page.get("items", [])] for page in pages()}
     assert items["storage"] == ["used", "apps", "files", "packages", "bin", "drives"]
     assert items["raspberry-pi"] == ["i2c", "spi", "serial", "camera", "ssh", "vnc", "boot", "autologin"]
@@ -144,7 +147,7 @@ def app_files():
 
 def test_nothing_runs_as_root():
     # Settings is an app the person runs: no sudo, pkexec or setuid, and no
-    # programs started but one. The pages change the system through D-Bus
+    # programs started but two. The pages change the system through D-Bus
     # services that ask polkit: NetworkManager, and mfruitos-system for the
     # rest.
     for path in app_files():
@@ -155,6 +158,14 @@ def test_nothing_runs_as_root():
             programs = re.findall(r"outputOf\(([^,]+),", text)
             assert programs == ["const QString &program", "places.dpkgQuery", "places.dpkgQuery"], programs
             assert text.count('u"dpkg-query"_s') == 1
+            text = text.replace("QProcess", "")
+        elif path.stem == "passwordchange":
+            # The person's own password is changed by passwd, which asks for
+            # the old one itself. Nothing else is started, with no arguments
+            # and the passwords on its input.
+            if path.suffix == ".cpp":
+                assert re.findall(r"^QString PasswordChange::program = (.*);$", text, re.M) == ['u"/usr/bin/passwd"_s']
+                assert re.findall(r"\.start\((.*)\);", text) == ["program, QStringList()"]
             text = text.replace("QProcess", "")
         for word in ("sudo", "pkexec", "setuid", "QProcess", "nmcli", "wpctl", "pactl", "wlr-randr", "system(",
                      "popen"):
@@ -238,7 +249,7 @@ def test_package_builds_settings_with_cmake():
     # page, and UDisks has the USB drives.
     assert {"mfruitos-core", "udisks2"} <= {d.strip() for d in recommends.split(",")}
     for package, version in (("mfruitos-shell", "0.56"), ("mfruitos-desktop-theme", "0.8"),
-                             ("mfruitos-system", "0.17")):
+                             ("mfruitos-system", "0.18")):
         assert f"{package} (>= {version})" in recommends, package
         changelog = (REPO / "packages" / package / "debian" / "changelog").read_text()
         assert f"{package} ({version})" in changelog, package
@@ -456,7 +467,7 @@ def test_about_reads_files_and_asks_the_system_service():
         assert path in sources, path
     assert "/dev/" not in sources
     recommends = (REPO / "packages" / "mfruitos-settings" / "debian" / "control").read_text().split("Recommends:")[1]
-    assert "mfruitos-system (>= 0.17)," in recommends
+    assert "mfruitos-system (>= 0.18)," in recommends
 
 
 def test_storage_leaves_what_needs_root_to_the_system_service():

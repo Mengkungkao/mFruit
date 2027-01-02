@@ -92,6 +92,16 @@ TestCase {
             verify(!/restart|shut|log out/i.test(word), word);
     }
 
+    // The one chosen in Settings, in the place of the initials.
+    function test_their_picture() {
+        const screen = show();
+        const avatar = findChild(screen, "avatar");
+        verify(!avatar.pictured);
+        compare(avatar.initials, "AL");
+        screen.picture = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+        tryCompare(avatar, "pictured", true);
+    }
+
     function test_the_password_opens_it() {
         show();
         const field = findChild(screen, "passwordField");

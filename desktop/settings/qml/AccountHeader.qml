@@ -1,79 +1,92 @@
-// Who is logged in, at the top of the list: a round picture with their
-// initials, as on the lock screen, their name, and a line under it. On a card
-// of its own over the list, and without one in the sidebar (compact).
-//
-// It opens nothing yet: its place is kept for the page about the account.
+// Who is logged in, at the top of the list: their picture, as on the lock
+// screen, their name, and a line under it. On a card of its own over the
+// list, and without one in the sidebar (compact). It opens the page about
+// them and the other people.
 import QtQuick
+import QtQuick.Templates as T
 import MFruit
 
-Item {
+T.AbstractButton {
     id: header
 
     property bool compact: false
+    // Its page is the one that is open beside the list.
+    property bool current: false
     property string realName: Person.realName
     property string initials: Person.initials
+    property url picture: Person.picture
     readonly property int pictureSize: compact ? 36 : 52
     readonly property int padding: compact ? Theme.space.xs : Theme.space.md
 
     implicitHeight: Math.max(pictureSize, words.height) + 2 * (compact ? Theme.space.xxs : Theme.space.sm)
+    focusPolicy: Qt.TabFocus
 
-    Accessible.role: Accessible.StaticText
+    Accessible.role: Accessible.Button
     Accessible.name: realName
     Accessible.description: detail.text
 
-    Rectangle {
-        anchors.fill: parent
-        visible: !header.compact
-        radius: Theme.radius.card
-        color: Theme.color.secondaryGroupedBackground
-    }
+    background: Rectangle {
+        radius: header.compact ? Theme.radius.control : Theme.radius.card
+        color: header.down ? Theme.color.highlight
+               : header.compact ? (header.current ? Theme.color.tertiaryFill : "transparent")
+                                : Theme.color.secondaryGroupedBackground
 
-    Rectangle {
-        id: picture
-
-        anchors.verticalCenter: parent.verticalCenter
-        x: header.padding
-        width: header.pictureSize
-        height: width
-        radius: width / 2
-        gradient: Gradient {
-            GradientStop { position: 0; color: Theme.color.orange }
-            GradientStop { position: 1; color: Theme.color.accent }
-        }
-
-        Text {
-            anchors.centerIn: parent
-            font.family: "Inter Display"
-            font.pixelSize: Math.round(header.pictureSize * 0.4)
-            font.weight: Font.DemiBold
-            color: "white"
-            text: header.initials
+        Rectangle {
+            anchors.fill: parent
+            visible: header.visualFocus
+            radius: parent.radius
+            color: "transparent"
+            border.width: 2
+            border.color: Theme.color.focusRing
         }
     }
 
-    Column {
-        id: words
+    contentItem: Item {
+        Avatar {
+            id: avatar
 
-        anchors.verticalCenter: parent.verticalCenter
-        x: picture.x + picture.width + Theme.space.sm
-        width: parent.width - x - header.padding
-
-        Label {
-            objectName: "accountName"
-
-            width: parent.width
-            textStyle: header.compact ? Theme.type.headline : Theme.type.title3
-            elide: Text.ElideRight
-            text: header.realName
+            anchors.verticalCenter: parent.verticalCenter
+            x: header.padding
+            width: header.pictureSize
+            initials: header.initials
+            picture: header.picture
         }
-        Label {
-            id: detail
 
-            width: parent.width
-            textStyle: header.compact ? Theme.type.footnote : Theme.type.subheadline
-            color: Theme.color.secondaryLabel
-            elide: Text.ElideRight
-            text: "Your account"
+        Column {
+            id: words
+
+            anchors.verticalCenter: parent.verticalCenter
+            x: avatar.x + avatar.width + Theme.space.sm
+            width: parent.width - x - header.padding - (chevron.visible ? chevron.width + Theme.space.xs : 0)
+
+            Label {
+                objectName: "accountName"
+
+                width: parent.width
+                textStyle: header.compact ? Theme.type.headline : Theme.type.title3
+                elide: Text.ElideRight
+                text: header.realName
+            }
+            Label {
+                id: detail
+
+                width: parent.width
+                textStyle: header.compact ? Theme.type.footnote : Theme.type.subheadline
+                color: Theme.color.secondaryLabel
+                elide: Text.ElideRight
+                text: "Your account"
+            }
+        }
+
+        Glyph {
+            id: chevron
+
+            anchors.verticalCenter: parent.verticalCenter
+            x: parent.width - width - header.padding
+            visible: !header.compact
+            name: "chevronRight"
+            size: 16
+            color: Theme.color.tertiaryLabel
         }
     }
 }

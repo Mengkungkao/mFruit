@@ -1,3 +1,10 @@
+mfruitos-lock (0.7) trixie; urgency=medium
+
+  * Shows the picture the person chose in Settings, in the place of their
+    initials.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 18:55:00 +1100
+
 mfruitos-lock (0.6) trixie; urgency=medium
 
   * It takes the place of what is typed from the same file as the login

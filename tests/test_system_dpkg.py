@@ -39,6 +39,7 @@ NAME = "org.mfruitos.System1"
 PATH = "/org/mfruitos/System1"
 SETTINGS = "org.mfruitos.System1.Settings"
 POWER = "org.mfruitos.System1.Power"
+PEOPLE = "org.mfruitos.System1.People"
 SOCKET = Path("/run/dbus/system_bus_socket")
 ADMIN, ADMIN_PASSWORD = "mfruit-admin", "admin-Pa55word"
 PERSON, PERSON_PASSWORD = "mfruit-person", "person-Pa55word"
@@ -184,7 +185,7 @@ def system_bus():
         os.symlink(before["localtime"], "/etc/localtime")
     if before["timezone"] is not None:
         Path("/etc/timezone").write_text(before["timezone"])
-    for program in ("mfruitos-system", "polkitd", "pkttyagent", "packagekitd"):
+    for program in ("mfruitos-system", "polkitd", "pkttyagent", "packagekitd", "accounts-daemon"):
         subprocess.run(["pkill", "-x", program])
     daemon.terminate()
     daemon.wait(10)
@@ -412,3 +413,93 @@ def test_automatic_login_with_the_real_raspi_config(system_bus):
     finally:
         assert busctl(SETTINGS, "Set", "sv", "autologin", "s", "") == [False]
     assert not dropin.exists()
+
+
+@pytest.fixture
+def logind(system_bus, tmp_path):
+    """A stand-in for logind, which needs systemd: whoever is in the folder's
+    logged-in.json is logged in."""
+    (tmp_path / "logged-in.json").write_text("[]")
+    with open(tmp_path / "logind.log", "w") as log:
+        process = subprocess.Popen(["python3", str(REPO / "tests" / "fakepolkit.py"), str(tmp_path),
+                                    "org.freedesktop.login1"], stdout=log, stderr=log)
+        try:
+            deadline = time.monotonic() + 10
+            while run("busctl", "--system", "status", "org.freedesktop.login1", check=False).returncode != 0:
+                assert time.monotonic() < deadline, (tmp_path / "logind.log").read_text()
+                time.sleep(0.1)
+            yield tmp_path
+        finally:
+            process.terminate()
+            process.wait(10)
+
+
+def password_is(login, password):
+    """As PAM has it: the login screen's question, asked by another person."""
+    return subprocess.run(["runuser", "-u", PERSON, "--", "su", "-c", "true", login], input=password + "\n",
+                          capture_output=True, text=True, timeout=30).returncode == 0
+
+
+def test_people_with_the_real_accountsservice(logind):
+    """Somebody is added, changed and deleted, by AccountsService and the
+    computer's own useradd, usermod and userdel."""
+    def listed():
+        return {login: (uid, name, administrator, here)
+                for uid, login, name, administrator, here in busctl(PEOPLE, "List", user=PERSON)[0]}
+
+    first = listed()
+    assert first[ADMIN][1:] == ("mFruit Admin", True, False) and first[PERSON][1:] == ("mFruit Person", False, False)
+
+    # Who is not an administrator needs one's password, every time.
+    arguments = ("Add", "sssb", "zoe", "Zoë O'Brien", "first-Pa55word", "false")
+    result = busctl(PEOPLE, *arguments, user=PERSON, interactive=False, check=False)
+    assert result.returncode != 0 and "org.mfruitos.system1.users needs a password" in result.stderr, result.stderr
+    status, shown = with_agent(PERSON, PERSON_PASSWORD, PEOPLE, *arguments)
+    assert status != 0 and "AUTHENTICATION FAILED" in shown, shown
+    assert listed() == first
+    status, shown = with_agent(PERSON, ADMIN_PASSWORD, PEOPLE, *arguments)
+    assert status == 0, shown
+    uid, name, administrator, here = listed()["zoe"]
+    try:
+        assert (name, administrator, here) == ("Zoë O'Brien", False, False)
+        home = Path("/home/zoe")
+        # Nobody else reads their files, and the desktop's devices are theirs.
+        assert home.stat().st_uid == uid and home.stat().st_mode & 0o007 == 0, oct(home.stat().st_mode)
+        groups = run("id", "-nG", "zoe").stdout.split()
+        assert {"audio", "video", "netdev"} <= set(groups) and "sudo" not in groups, groups
+        assert password_is("zoe", "first-Pa55word") and not password_is("zoe", "another")
+
+        busctl(PEOPLE, "SetName", "us", str(uid), "Zoë")
+        busctl(PEOPLE, "SetAdministrator", "ub", str(uid), "true")
+        busctl(PEOPLE, "SetPassword", "us", str(uid), "second-Pa55word")
+        assert listed()["zoe"] == (uid, "Zoë", True, False)
+        assert "sudo" in run("id", "-nG", "zoe").stdout.split()
+        assert password_is("zoe", "second-Pa55word") and not password_is("zoe", "first-Pa55word")
+        busctl(PEOPLE, "SetAdministrator", "ub", str(uid), "false")
+        assert "sudo" not in run("id", "-nG", "zoe").stdout.split()
+
+        # Not while they are logged in.
+        (logind / "logged-in.json").write_text(json.dumps([uid]))
+        refused = busctl(PEOPLE, "Delete", "ub", str(uid), "true", check=False)
+        assert refused.returncode != 0 and "zoe is logged in" in refused.stderr, refused.stderr
+        (logind / "logged-in.json").write_text("[]")
+
+        # Their files stay, for an administrator only.
+        (home / "letter.txt").write_text("Dear Ada")
+        assert busctl(PEOPLE, "Delete", "ub", str(uid), "true") == ["/home/zoe"]
+        assert listed() == first
+        assert (home / "letter.txt").read_text() == "Dear Ada"
+        assert home.stat().st_uid == 0 and home.stat().st_mode & 0o777 == 0o700
+        # The next person of that name does not get them.
+        refused = busctl(PEOPLE, *arguments, check=False)
+        assert refused.returncode != 0 and "zoe" not in listed(), refused.stderr
+
+        # Or their files go too.
+        uid = busctl(PEOPLE, "Add", "sssb", "ben", "Ben", "third-Pa55word", "true")[0]
+        assert listed()["ben"] == (uid, "Ben", True, False) and Path("/home/ben").is_dir()
+        assert busctl(PEOPLE, "Delete", "ub", str(uid), "false") == [""]
+        assert listed() == first and not Path("/home/ben").exists()
+    finally:
+        for login in ("zoe", "ben"):
+            run("userdel", "--force", "--remove", login, check=False)
+            shutil.rmtree(Path("/home") / login, ignore_errors=True)

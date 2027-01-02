@@ -368,7 +368,7 @@ FocusScope {
                                                  ? changeUser.x + changeUser.width + Theme.space.xs : Theme.space.md))
         spacing: Theme.space.xs
 
-        Rectangle {
+        Avatar {
             objectName: "avatar"
 
             // It makes room for the time, and above the keyboard.
@@ -376,23 +376,9 @@ FocusScope {
 
             anchors.horizontalCenter: parent.horizontalCenter
             width: full * (1 - (places.roomAboveKeyboard >= 330 ? 0 : screen.keyboardUp))
-            height: width
             visible: width > 0
-            radius: width / 2
-            gradient: Gradient {
-                GradientStop { position: 0; color: Theme.color.orange }
-                GradientStop { position: 1; color: Theme.color.accent }
-            }
-
-            Text {
-                anchors.centerIn: parent
-                font.family: "Inter Display"
-                font.pixelSize: 28
-                scale: parent.width / 72
-                font.weight: Font.DemiBold
-                color: "white"
-                text: screen.namesItself ? "?" : userModel.initialsAt(screen.currentUser)
-            }
+            initials: screen.namesItself ? "?" : userModel.initialsAt(screen.currentUser)
+            picture: screen.namesItself ? "" : userModel.pictureAt(screen.currentUser)
         }
 
         Label {
@@ -809,10 +795,12 @@ FocusScope {
                 required property string name
                 required property string realName
                 required property string initials
+                required property url picture
 
                 objectName: "person " + name
                 text: realName
                 mark: initials
+                face: picture
                 chosen: !screen.namesItself && index === screen.currentUser
                 onClicked: screen.chooseUser(index)
             }
@@ -830,6 +818,7 @@ FocusScope {
 
         // Their initials, or an icon without.
         property string mark: ""
+        property url face
         property bool chosen: false
 
         width: ListView.view ? ListView.view.width : people.width
@@ -864,6 +853,12 @@ FocusScope {
                     size: 18
                     path: screen.personPath
                     color: row.chosen ? Theme.color.accentLabel : Theme.color.label
+                }
+                // Over the circle, when they have one.
+                Avatar {
+                    anchors.fill: parent
+                    visible: pictured
+                    picture: row.face
                 }
             }
             Label {

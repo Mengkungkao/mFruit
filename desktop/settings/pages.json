@@ -1,5 +1,5 @@
 {
-    "comment": "The pages of Settings, in the groups of its list, and the settings on each, which search finds. A page may hold others (pages), which it lists itself. glyph names a glyph of the MFruit module (Glyph.qml); tint names one of its hues (Theme.color). Keywords are other words people search with; a title's own words need not be repeated.",
+    "comment": "The pages of Settings, in the groups of its list, and the settings on each, which search finds. A page may hold others (pages), which it lists itself. One that is hidden is opened from elsewhere, and is not in the list. glyph names a glyph of the MFruit module (Glyph.qml); tint names one of its hues (Theme.color). Keywords are other words people search with; a title's own words need not be repeated.",
     "sections": [
         {
             "pages": [
@@ -227,6 +227,22 @@
                         { "id": "output", "title": "Output", "keywords": ["speaker", "headphones", "hdmi", "jack", "device"] },
                         { "id": "volume", "title": "Volume", "keywords": ["loud", "quiet", "mute"] },
                         { "id": "input", "title": "Input", "keywords": ["microphone", "mic", "recording"] }
+                    ]
+                },
+                {
+                    "id": "users",
+                    "title": "Users",
+                    "hidden": true,
+                    "glyph": "person",
+                    "tint": "orange",
+                    "summary": "Your picture, name and password, and who else can use this computer.",
+                    "keywords": ["account", "people", "person", "family", "profile"],
+                    "items": [
+                        { "id": "picture", "title": "Your Picture", "keywords": ["photo", "avatar", "icon"] },
+                        { "id": "name", "title": "Your Name", "keywords": ["rename"] },
+                        { "id": "password", "title": "Change Password", "keywords": ["login", "security"] },
+                        { "id": "others", "title": "Other Users", "keywords": ["administrator", "standard", "delete", "remove"] },
+                        { "id": "add-user", "title": "Add User", "keywords": ["new", "create"] }
                     ]
                 }
             ]

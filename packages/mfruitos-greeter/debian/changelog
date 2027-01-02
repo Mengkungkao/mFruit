@@ -1,3 +1,10 @@
+mfruitos-greeter (0.18) trixie; urgency=medium
+
+  * Shows the picture a person chose in Settings, in the place of their
+    initials, and in the list of Change User.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 18:55:00 +1100
+
 mfruitos-greeter (0.17) trixie; urgency=medium
 
   * The passcode and the password are at the same place as on the lock screen,

@@ -31,8 +31,9 @@ private Q_SLOTS:
         // Those inside a page come after it.
         QCOMPARE(catalog.pageIds(), (QStringList{u"wifi"_s, u"bluetooth"_s, u"general"_s, u"about"_s,
                                                  u"software-update"_s, u"storage"_s, u"datetime"_s, u"accessibility"_s, u"appearance"_s,
-                                                 u"desktop-dock"_s, u"display"_s, u"keyboard"_s, u"lock-screen"_s, u"notifications"_s, u"sound"_s, u"raspberry-pi"_s}));
-        // The list has only the others, in three groups.
+                                                 u"desktop-dock"_s, u"display"_s, u"keyboard"_s, u"lock-screen"_s, u"notifications"_s, u"sound"_s, u"users"_s, u"raspberry-pi"_s}));
+        // The list has only the others, in three groups, and not the one that
+        // the account at the top opens.
         QStringList list;
         for (const QVariant &section : catalog.sections()) {
             for (const QVariant &page : section.toMap().value(u"pages"_s).toList())

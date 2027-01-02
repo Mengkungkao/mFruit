@@ -10,6 +10,7 @@ pkgtest` runs them against the installed package.
 """
 
 import ctypes
+import base64
 import json
 import os
 import pty
@@ -30,6 +31,9 @@ from qmltools import THEMES, qml_runtime, run_qml, tagged, warnings
 REPO = Path(__file__).resolve().parent.parent
 GREETER = REPO / "desktop" / "greeter"
 PROBE = REPO / "tests" / "qml" / "greeter-probe.qml"
+# A PNG of one red pixel.
+RED_DOT = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4" \
+          "z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
 INSTALLED = Path("/usr/lib/aarch64-linux-gnu/qt6/qml/MFruit/Greeter/qmldir")
 
 # Home, clear the screen and what scrolled off it, hide the cursor.
@@ -90,7 +94,7 @@ def probe(qml, world, scenario, users=None, notes=None, passwd=None, socket_name
     if users is not None:
         fake = FakeGreetd(socket, users, notes, on_wrong)
     env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"),
-               MFRUIT_KEYBOARDS=str(folder))
+               MFRUIT_KEYBOARDS=str(folder), MFRUIT_PERSON_PICTURES=str(tmp / "pictures"))
     try:
         output = run_qml([qml, *module_imports(), str(PROBE), "--", scenario, str(socket),
                           str(passwd or default_passwd), str(defs), str(tmp / "passcodes")], env=env, timeout=60)
@@ -104,12 +108,18 @@ def probe(qml, world, scenario, users=None, notes=None, passwd=None, socket_name
 
 
 def test_lists_people_and_logs_in_after_a_wrong_password(qml, world):
+    # Alice chose a picture in Settings; what bob has is none.
+    pictures = world[0] / "pictures"
+    pictures.mkdir()
+    (pictures / "alice").write_bytes(base64.b64decode(RED_DOT))
+    (pictures / "bob").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
     result, requests, home = probe(qml, world, "login", users={"alice": "secret", "bob": "hunter2"})
     # People only: UIDs 1000 to 60000 with a login shell, sorted by name.
     assert result["users"] == [
-        {"name": "alice", "realName": "Alice Liddell", "initials": "AL"},
-        {"name": "bob", "realName": "bob", "initials": "B"},
+        {"name": "alice", "realName": "Alice Liddell", "initials": "AL", "picture": True},
+        {"name": "bob", "realName": "bob", "initials": "B", "picture": False},
     ]
+    assert result["pictured"]
     assert result["currentUser"] == 0
     # The wrong password: the attempt is cancelled, the field emptied, a message.
     assert result["afterWrong"]["errorText"] == "Incorrect password. Try again."

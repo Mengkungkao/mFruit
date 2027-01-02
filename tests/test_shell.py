@@ -28,13 +28,16 @@ def cmake_list(pattern):
 def test_every_qml_file_is_installed_and_linted():
     files = sorted(p.name for p in SHELL.glob("*.qml"))
     scripts = sorted(p.name for p in SHELL.glob("*.js"))
-    # ScreensPicture.qml is Settings' too: here it is a link to it.
-    shared = [p.name for p in SHELL.glob("*.qml") if p.is_symlink()]
-    assert shared == ["ScreensPicture.qml"]
-    assert (SHELL / shared[0]).resolve() == REPO / "desktop" / "common" / "qml" / shared[0]
+    # Settings has ScreensPicture.qml too, and the login and lock screens the
+    # others: here they are links.
+    shared = {"LinkButton.qml": "login/LinkButton.qml", "PasswordField.qml": "login/PasswordField.qml",
+              "ScreensPicture.qml": "ScreensPicture.qml"}
+    assert sorted(shared) == [f for f in files if (SHELL / f).is_symlink()]
+    for name, path in shared.items():
+        assert (SHELL / name).resolve() == REPO / "desktop" / "common" / "qml" / path
     installed = re.search(r"set\(shell_qml ([^)]*)\)", re.sub(r"#.*", "", CMAKE)).group(1).split()
     assert sorted(installed) == sorted(
-        [f for f in files if f not in shared] + scripts + [f'"${{common_dir}}/qml/{f}"' for f in shared])
+        [f for f in files if f not in shared] + scripts + [f'"${{common_dir}}/qml/{f}"' for f in shared.values()])
     # Strict lint for all but ShellWindow.qml, which has its own test.
     linted = cmake_list(r"foreach\(file ([^)]*)\)")
     assert sorted(linted + ["ShellWindow.qml"]) == files

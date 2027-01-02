@@ -3,6 +3,7 @@
 #include "authority.h"
 #include "clock.h"
 #include "firmware.h"
+#include "keyring.h"
 #include "packages.h"
 #include "passcode.h"
 #include "resources.h"
@@ -164,6 +165,7 @@ typedef struct {
   gint64 time;                   /* SetTime's, and when it was called */
   gint64 called;
   char *secret;                  /* a passcode or a password */
+  char *password;                /* the password, beside a new passcode */
 } Call;
 
 static Call *
@@ -182,9 +184,9 @@ call_free (Call *call)
   g_clear_pointer (&call->caller, system_caller_free);
   g_clear_pointer (&call->before, g_variant_unref);
   g_clear_pointer (&call->after, g_variant_unref);
-  if (call->secret != NULL)
-    explicit_bzero (call->secret, strlen (call->secret));
-  g_free (call->secret);
+  /* They overwrite a secret first. */
+  system_keys_free (call->secret);
+  system_keys_free (call->password);
   g_free (call);
 }
 
@@ -710,7 +712,11 @@ check_passcode_thread (GTask *task, gpointer source, gpointer data, GCancellable
   SystemPasscodeAnswer answer;
   const SystemTries tries = tries_now (call);
   if (system_passcode_check (&tries, call->caller->user, call->caller->uid, call->secret, &answer, &error))
-    g_task_return_int (task, answer);
+    {
+      if (answer == SYSTEM_PASSCODE_RIGHT)
+        system_keys_seen (&tries, call->caller->user, call->caller->uid, SYSTEM_TRIES_PASSCODE, call->secret);
+      g_task_return_int (task, answer);
+    }
   else
     g_task_return_error (task, error);
 }
@@ -797,19 +803,29 @@ try_password (SystemService *service, GVariant *parameters, GDBusMethodInvocatio
   passcode_call (service, invocation, "Try", password, NULL, know_who_tries);
 }
 
+/* Whether it is the caller's password. A wrong one takes two seconds, and one
+ * is looked at after another, so that asking at once wins nothing. */
+static gboolean
+prove_password (Call *call, const char *password)
+{
+  g_mutex_lock (&call->service->renewing);
+  gboolean right = system_password_right (call->service->config->shadow, call->caller->user, password);
+  if (!right)
+    g_usleep (2 * G_USEC_PER_SEC);
+  g_mutex_unlock (&call->service->renewing);
+  return right;
+}
+
 static void
 renew_passcode_thread (GTask *task, gpointer source, gpointer data, GCancellable *cancellable)
 {
   Call *call = data;
   const SystemConfig *config = call->service->config;
   GError *error = NULL;
-  /* One after another, so that asking at once wins nothing. */
-  g_mutex_lock (&call->service->renewing);
-  gboolean right = system_password_right (config->shadow, call->caller->user, call->secret);
-  if (!right)
-    g_usleep (2 * G_USEC_PER_SEC);
-  g_mutex_unlock (&call->service->renewing);
+  gboolean right = prove_password (call, call->secret);
   const SystemTries tries = tries_now (call);
+  if (right)
+    system_keys_seen (&tries, call->caller->user, call->caller->uid, SYSTEM_TRIES_PASSWORD, call->secret);
   if (right && !system_password_was_right (&tries, call->caller->uid, &error))
     g_task_return_error (task, error);
   else
@@ -849,7 +865,7 @@ renew_passcode (SystemService *service, GVariant *parameters, GDBusMethodInvocat
 }
 
 static void
-authorized_passcode (GObject *source, GAsyncResult *result, gpointer data)
+confirmed_person (GObject *source, GAsyncResult *result, gpointer data)
 {
   Call *call = data;
   if (!passcode_caller (call, result))
@@ -859,31 +875,165 @@ authorized_passcode (GObject *source, GAsyncResult *result, gpointer data)
 }
 
 static void
-authorize_passcode (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation)
+confirm_person (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation)
 {
-  passcode_call (service, invocation, "Authorize", NULL, SYSTEM_ACTION "passcode", authorized_passcode);
+  passcode_call (service, invocation, "Confirm", NULL, SYSTEM_ACTION "confirm", confirmed_person);
+}
+
+/* The saved passwords ----------------------------------------------------------------------- */
+
+typedef struct {
+  const char *says;
+  char *key;
+} Opening;
+
+static void
+opening_free (gpointer data)
+{
+  Opening *opening = data;
+  system_keys_free (opening->key);
+  g_free (opening);
+}
+
+/* The key, if it is their passcode, which counts as at the lock screen, or
+ * else their password. */
+static const char *
+find_key (Call *call, const SystemTries *tries, char **key, GError **error)
+{
+  const char *user = call->caller->user;
+  guint uid = call->caller->uid;
+  const char *says = "wrong";
+  gboolean counted = FALSE;
+  if (!system_keys_kept (tries, user, uid))
+    return "none";
+  gboolean digits = system_passcode_valid (call->secret);
+  if (digits && !system_passcode_usable (tries->folder, user, uid))
+    says = "password";
+  else if (digits)
+    {
+      SystemPasscodeAnswer answer;
+      if (!system_passcode_check (tries, user, uid, call->secret, &answer, error))
+        return NULL;
+      if (answer == SYSTEM_PASSCODE_RIGHT)
+        {
+          /* It may be one from before it opened them. */
+          system_keys_seen (tries, user, uid, SYSTEM_TRIES_PASSCODE, call->secret);
+          *key = system_keys_open (tries, user, uid, SYSTEM_TRIES_PASSCODE, call->secret);
+          return *key != NULL ? "right" : "password";
+        }
+      if (answer == SYSTEM_PASSCODE_WAITS)
+        says = "wait";
+      else if (answer == SYSTEM_PASSCODE_NEEDS_PASSWORD)
+        says = "password";
+      else
+        counted = TRUE;
+    }
+  /* One after another, as in prove_password. A wrong passcode that was counted
+   * is slow enough. */
+  g_mutex_lock (&call->service->renewing);
+  *key = system_keys_open (tries, user, uid, SYSTEM_TRIES_PASSWORD, call->secret);
+  if (*key == NULL && !counted)
+    g_usleep (2 * G_USEC_PER_SEC);
+  g_mutex_unlock (&call->service->renewing);
+  return *key != NULL ? "right" : says;
 }
 
 static void
-confirm_person (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation)
+open_saved_thread (GTask *task, gpointer source, gpointer data, GCancellable *cancellable)
 {
-  passcode_call (service, invocation, "Confirm", NULL, SYSTEM_ACTION "confirm", authorized_passcode);
+  Call *call = data;
+  const SystemTries tries = tries_now (call);
+  GError *error = NULL;
+  Opening *opening = g_new0 (Opening, 1);
+  opening->says = find_key (call, &tries, &opening->key, &error);
+  if (error != NULL)
+    {
+      opening_free (opening);
+      g_task_return_error (task, error);
+      return;
+    }
+  if (opening->key != NULL)
+    {
+      system_keys_remember (&tries, call->caller->uid, opening->key);
+      g_autoptr (SystemKeyring) keyring = system_keyring_new (call->caller->user, call->service->config->root);
+      /* They were never encrypted with it, after a passcode was set or removed
+       * and the plug was pulled: then it is the password itself. */
+      if (keyring != NULL && system_keyring_open (keyring, opening->key) == SYSTEM_KEYRING_DENIED)
+        {
+          g_clear_pointer (&opening->key, system_keys_free);
+          opening->says = "none";
+        }
+    }
+  g_task_return_pointer (task, opening, opening_free);
 }
 
-/* Set, or without a secret Remove. */
+static void
+opened_saved (GObject *source, GAsyncResult *result, gpointer data)
+{
+  Call *call = data;
+  g_autoptr (GError) error = NULL;
+  Opening *opening = g_task_propagate_pointer (G_TASK (result), &error);
+  if (error == NULL)
+    {
+      if (opening->key == NULL)
+        g_message ("the saved passwords of %s: %s", who (call->caller), opening->says);
+      reply (call->service, call->invocation,
+             g_variant_new ("(ss)", opening->says, opening->key != NULL ? opening->key : ""));
+      opening_free (opening);
+    }
+  else
+    {
+      g_warning ("cannot open the saved passwords of %s: %s", who (call->caller), error->message);
+      reply_error (call->service, call->invocation, error);
+    }
+  call_free (call);
+}
+
+static void
+know_who_opens (GObject *source, GAsyncResult *result, gpointer data)
+{
+  if (passcode_caller (data, result))
+    passcode_work (data, open_saved_thread, opened_saved);
+}
+
+static void
+open_saved (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation)
+{
+  const char *secret;
+  g_variant_get (parameters, "(&s)", &secret);
+  passcode_call (service, invocation, "Open", secret, NULL, know_who_opens);
+}
+
+/* Set, or without a secret Remove ------------------------------------------------------------ */
+
 static void
 change_passcode_thread (GTask *task, gpointer source, gpointer data, GCancellable *cancellable)
 {
   Call *call = data;
   const SystemTries tries = tries_now (call);
+  const char *user = call->caller->user;
+  guint uid = call->caller->uid;
   GError *error = NULL;
-  gboolean done = call->secret != NULL
-                  ? system_passcode_set (&tries, call->caller->user, call->caller->uid, call->secret, &error)
-                  : system_passcode_remove (&tries, call->caller->uid, &error);
-  if (done)
-    g_task_return_boolean (task, TRUE);
-  else
-    g_task_return_error (task, error);
+  if (!prove_password (call, call->password))
+    {
+      g_task_return_new_error (task, SYSTEM_ERROR, SYSTEM_ERROR_ACCESS_DENIED, "that is not the password");
+      return;
+    }
+  gboolean done = call->secret != NULL ? system_passcode_set (&tries, user, uid, call->secret, &error)
+                                       : system_passcode_remove (&tries, uid, &error);
+  if (!done)
+    {
+      g_task_return_error (task, error);
+      return;
+    }
+  /* The passcode is as it was asked for, also where this does not work. */
+  g_autoptr (SystemKeyring) keyring = system_keyring_new (user, call->service->config->root);
+  g_autoptr (GError) why = NULL;
+  if (keyring != NULL
+      && !(call->secret != NULL ? system_keyring_share (keyring, &tries, user, call->password, call->secret, &why)
+                                : system_keyring_unshare (keyring, &tries, user, call->password, &why)))
+    g_message ("the saved passwords of %s: only the password opens them: %s", who (call->caller), why->message);
+  g_task_return_boolean (task, TRUE);
 }
 
 static void
@@ -905,18 +1055,28 @@ changed_passcode (GObject *source, GAsyncResult *result, gpointer data)
 }
 
 static void
-authorized_to_change_passcode (GObject *source, GAsyncResult *result, gpointer data)
+know_who_changes (GObject *source, GAsyncResult *result, gpointer data)
 {
   if (passcode_caller (data, result))
     passcode_work (data, change_passcode_thread, changed_passcode);
 }
 
 static void
+change_passcode (SystemService *service, GDBusMethodInvocation *invocation, const char *method, const char *code,
+                 const char *password)
+{
+  Call *call = call_new (service, invocation);
+  call->method = method;
+  call->secret = g_strdup (code);
+  call->password = g_strdup (password);
+  system_authorize_async (service->bus, invocation, NULL, know_who_changes, call);
+}
+
+static void
 set_passcode (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation)
 {
-  const char *code;
-  g_variant_get (parameters, "(&s)", &code);
-  /* Before anyone is asked for a password. */
+  const char *code, *password;
+  g_variant_get (parameters, "(&s&s)", &code, &password);
   if (!system_passcode_valid (code))
     {
       g_autoptr (GError) error = g_error_new_literal (SYSTEM_ERROR, SYSTEM_ERROR_INVALID,
@@ -924,13 +1084,15 @@ set_passcode (SystemService *service, GVariant *parameters, GDBusMethodInvocatio
       reply_error (service, invocation, error);
       return;
     }
-  passcode_call (service, invocation, "Set", code, SYSTEM_ACTION "passcode", authorized_to_change_passcode);
+  change_passcode (service, invocation, "Set", code, password);
 }
 
 static void
 remove_passcode (SystemService *service, GVariant *parameters, GDBusMethodInvocation *invocation)
 {
-  passcode_call (service, invocation, "Remove", NULL, SYSTEM_ACTION "passcode", authorized_to_change_passcode);
+  const char *password;
+  g_variant_get (parameters, "(&s)", &password);
+  change_passcode (service, invocation, "Remove", NULL, password);
 }
 
 /* D-Bus ------------------------------------------------------------------------------ */
@@ -954,8 +1116,8 @@ static const struct {
   { SYSTEM_PASSCODE, "Check", check_passcode },
   { SYSTEM_PASSCODE, "Try", try_password },
   { SYSTEM_PASSCODE, "Renew", renew_passcode },
-  { SYSTEM_PASSCODE, "Authorize", authorize_passcode },
   { SYSTEM_PASSCODE, "Confirm", confirm_person },
+  { SYSTEM_PASSCODE, "Open", open_saved },
   { SYSTEM_PASSCODE, "Set", set_passcode },
   { SYSTEM_PASSCODE, "Remove", remove_passcode },
 };

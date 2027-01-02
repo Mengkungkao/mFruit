@@ -44,6 +44,7 @@ system_config_new (const char * const *envp)
     config->environ = g_environ_unsetenv (config->environ, *name);
 
   const char *root = g_environ_getenv ((char **) envp, "MFRUITOS_SYSTEM_ROOT");
+  config->root = g_strdup (root != NULL ? root : "");
   config->localtime = under (root, "/etc/localtime");
   config->timezone = under (root, "/etc/timezone");
   config->zoneinfo = under (root, "/usr/share/zoneinfo");
@@ -79,6 +80,7 @@ system_config_free (SystemConfig *config)
 {
   g_strfreev (config->raspi_config);
   g_strfreev (config->environ);
+  g_free (config->root);
   g_free (config->localtime);
   g_free (config->timezone);
   g_free (config->zoneinfo);

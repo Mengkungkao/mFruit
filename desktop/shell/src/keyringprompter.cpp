@@ -200,6 +200,7 @@ static KeyringQuestion question(MfruitKeyringPrompt *self, bool password)
     // the passwords in it nor what is to be typed.
     if (password && !self->passwordNew && self->title
         && g_strcmp0(self->title, g_dgettext("gnome-keyring", "Unlock Login Keyring")) == 0) {
+        out.login = true;
         out.title = KeyringAgent::tr("Unlock Saved Passwords");
         out.message = KeyringAgent::tr("An app wants to use the passwords saved on this computer.");
     }

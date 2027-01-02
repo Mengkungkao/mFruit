@@ -53,6 +53,10 @@ for, and back. The sixth digit submits. To greetd it is what was typed:
 After ten wrong ones in a row only the password works, until it was right
 once ([design](../../docs/superpowers/specs/2027-01-01-passcode-design.md)).
 
+Either opens the saved passwords (`gnome-keyring`) too, for who set the passcode
+with `mfruitos-system` 0.20 or later: the PAM file's last line has it hand over
+their key once the session's `gnome-keyring` runs.
+
 From the fourth wrong passcode or password in a row on, the next one waits: the
 pane says "Locked" and how long still (`WaitPane.qml` and `TryWait`, in
 [desktop/common](../common)), and the other of the two works meanwhile

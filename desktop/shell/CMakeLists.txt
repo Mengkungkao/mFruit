@@ -5,7 +5,7 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.55 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.64 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -78,7 +78,9 @@ set(shell_sources
     src/passwordagent.h src/passwordagent.cpp
     src/polkitagent.h src/polkitagent.cpp
     src/keyringagent.h src/keyringagent.cpp
+    src/keyringkey.h src/keyringkey.cpp
     src/keyringprompter.h src/keyringprompter.cpp
+    "${common_dir}/trywait.h" "${common_dir}/trywait.cpp"
     src/screensound.h src/screensound.cpp
     src/hdmiports.h src/hdmiports.cpp
     src/speakersound.h src/speakersound.cpp
@@ -162,7 +164,9 @@ set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml HomeLabel.qm
     # for the tests.
     "${common_dir}/qml/ScreensPicture.qml"
     "${common_dir}/qml/login/LinkButton.qml"
-    "${common_dir}/qml/login/PasswordField.qml")
+    "${common_dir}/qml/login/PasscodePane.qml"
+    "${common_dir}/qml/login/PasswordField.qml"
+    "${common_dir}/qml/login/WaitPane.qml")
 install(FILES home.json DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/mfruitos")
 install(FILES ${shell_qml} DESTINATION "${CMAKE_INSTALL_DATADIR}/mfruitos-shell")
 install(FILES terminal-light.xresources terminal-dark.xresources
@@ -217,7 +221,8 @@ if(BUILD_TESTING)
     # The prompt for saved passwords, as programs ask for it, and as the
     # real gnome-keyring does, on a bus and in a home of the test's own.
     qt_add_executable(tst_keyring tests/tst_keyring.cpp src/logging.h src/logging.cpp
-        src/keyringagent.h src/keyringagent.cpp src/keyringprompter.h src/keyringprompter.cpp
+        src/keyringagent.h src/keyringagent.cpp src/keyringkey.h src/keyringkey.cpp
+        src/keyringprompter.h src/keyringprompter.cpp
         "${common_dir}/tests/testbus.h" "${common_dir}/tests/testbus.cpp")
     target_include_directories(tst_keyring PRIVATE src "${common_dir}/tests")
     target_link_libraries(tst_keyring PRIVATE Qt6::Core Qt6::Qml Qt6::DBus Qt6::Test PkgConfig::GCR)
@@ -253,6 +258,7 @@ if(MFRUITOS_QML_IMPORT_PATH)
                  SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml CentreButton.qml CentreIcon.qml CentreLevel.qml CentreSurface.qml
                  SoundList.qml Banners.qml
                  BannerCard.qml BannerStack.qml NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml KeyringScreen.qml KeyringPanel.qml LinkButton.qml PasswordField.qml
+                 PasscodePane.qml WaitPane.qml
                  ScreensChoices.qml ScreensQuestion.qml MirrorRoom.qml PowerChoices.qml PowerQuestion.qml PowerScreen.qml RestCover.qml RestBlack.qml
                  KeyboardHide.qml KeyboardHideButton.qml ScreensPicture.qml)
         add_test(NAME "qmllint-${file}"

@@ -1,3 +1,10 @@
+mfruitos-greeter (0.20) trixie; urgency=medium
+
+  * A login with the passcode opens the saved passwords too, for who set it
+    with mfruitos-system 0.20.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 22:20:00 +1100
+
 mfruitos-greeter (0.19) trixie; urgency=medium
 
   * After several wrong passcodes or passwords in a row, shows how long until

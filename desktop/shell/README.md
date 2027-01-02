@@ -50,7 +50,7 @@ and the main screen gets, over everything:
 - **the password prompt**, when an app asks for something that needs an
   administrator's password;
 - **Unlock Saved Passwords**, when an app wants a saved password and they are
-  locked, as after a login with the passcode.
+  locked: with the passcode or the password.
 
 | File | What |
 |---|---|
@@ -93,7 +93,7 @@ and the main screen gets, over everything:
 | `tests/tst_securitywarnings.cpp` | The C++ test of the security warnings as notifications, with a stand-in for `mfruitos-light` |
 | `tests/tst_speakersound.cpp` | The C++ test of when a Bluetooth speaker's sound is connected, and when it is left alone, with a stand-in for BlueZ |
 | `tests/tst_password.cpp` | The C++ test of the password prompt: whose password, wrong and right ones, several requests at once, and polkit's agent called as polkit's library calls it, with a stand-in for its helper |
-| `tests/tst_keyring.cpp` | The C++ test of Unlock Saved Passwords: asked by a program with GNOME's library, and by the real `gnome-keyring` in a home of the test's own |
+| `tests/tst_keyring.cpp` | The C++ test of Unlock Saved Passwords: asked by a program with GNOME's library, and by the real `gnome-keyring` in a home of the test's own; the key for a passcode, from a stand-in for `mfruitos-system` |
 | `tests/tst_qml.cpp`, `tests/qml/` | Qt Quick Test: the home screen, search, the switcher, Control Centre, Notification Centre and the password prompt, driven with taps, drags, the wheel and keys |
 | `shell.conf` | The dock's pinned apps, installed as `/etc/xdg/mfruitos/shell.conf` |
 | `home.json` | The home screen's starting folders, installed as `/etc/xdg/mfruitos/home.json` |
@@ -620,12 +620,16 @@ again. Without polkit it goes on without.
 ## Unlock Saved Passwords
 
 `gnome-keyring` keeps the passwords of apps such as Chromium. They open with
-the login, when that is with the password. After a login with the passcode
-they are locked, and the first app that wants one brings up this screen: the
-blurred wallpaper under the status bar, with a field for the password. Return
-or the round button answers; a wrong password shakes the field and can be
-typed again; Cancel or Escape leaves them locked. Once it is right the screen
-fades into the app.
+the login. Where they are still locked, as after a login with a passcode from
+before it opened them, or without a password, the first app that wants one
+brings up this screen: the blurred wallpaper under the status bar, with a field
+for the password. Return or the round button answers; a wrong password shakes
+the field and can be typed again; Cancel or Escape leaves them locked. Once it
+is right the screen fades into the app.
+
+Who has a passcode that opens them gets its six dots, and number buttons when
+there is a touch screen or no keyboard, as on the lock screen. A line changes
+to the password and back. Wrong passcodes count and wait as there.
 
 - `gnome-keyring` checks the password, not the shell. It asks the session's
   prompter, `org.gnome.keyring.SystemPrompter` on the session bus.
@@ -636,8 +640,13 @@ fades into the app.
 - Other programs can ask there too, for a secret, a new password or a yes or
   no. Their words are shown as plain text.
 - It waits while an administrator's password is asked for.
-- The passcode does not open them
-  ([design](../../docs/superpowers/specs/2027-01-02-unlock-saved-passwords-design.md)).
+- With a passcode the login's keyring opens with a key that
+  [`mfruitos-system`](../../platform/system/README.md) keeps, not with the
+  password. `KeyringKey` asks it for that, with what was typed, and
+  `gnome-keyring` gets the key
+  ([design](../../docs/superpowers/specs/2027-01-02-wrong-tries-design.md)).
+  Wrong ones are told apart there, and `gnome-keyring` hears of the right one
+  only.
 
 ## The sound of a screen on HDMI
 
@@ -704,7 +713,7 @@ shell's log says `a Bluetooth speaker is linked without its sound`.
 | `SessionControl` | `canLogOut`, `canReboot`, `canPowerOff`; `logOut`, `reboot`, `powerOff`, `act` | labwc (`$LABWC_PID`) and systemd-logind |
 | `Keyboard` | `available` (squeekboard is installed and its autostart file is there), `running`, `visible`; `toggle` | `sm.puri.OSK0` at `/sm/puri/OSK0` on the session bus (its owner watched, its `Visible` followed); the autostart folder, watched for changes; the keyboards connected, from udev and its events (`KeyboardDevices`); sets GNOME's `screen-keyboard-enabled` in GSettings |
 | `PasswordAgent` | `asking`, `request`, `message`, `people`, `person`, `question`, `answerVisible`, `checking`, `problem`; `answer`, `choose`, `cancel`; `wrong()` | polkit, whose authentication agent it is for the session (`PolkitAgent`, through `libpolkit-agent-1`) |
-| `KeyringAgent` | `asking`, `request`, `kind`, `title`, `message`, `choice`, `choiceChosen`, `continueText`, `cancelText`, `checking`, `problem`; `answer`, `cancel`; `wrong()` | `gnome-keyring` and other programs that ask for a secret through GNOME's prompter (`KeyringPrompter`, through `libgcr-4`) |
+| `KeyringAgent` | `asking`, `request`, `kind`, `title`, `message`, `choice`, `choiceChosen`, `continueText`, `cancelText`, `takesPasscode`, `checking`, `problem`; `answer`, `cancel`; `wrong()` | `gnome-keyring` and other programs that ask for a secret through GNOME's prompter (`KeyringPrompter`, through `libgcr-4`) |
 | `Notifications` | The notifications, newest first, `count`, `unread`, `doNotDisturb`, and `banners`, the ones showing as banners; `dismiss`, `hideBanner`, `invoke`, `clear`, `markRead` | `org.freedesktop.Notifications` at `/org/freedesktop/Notifications` on the session bus |
 
 Nothing is polled. Each value follows the D-Bus `PropertiesChanged` signals

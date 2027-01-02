@@ -39,7 +39,7 @@ Depends: cage,
          qt6-wayland,
          ${misc:Depends},
          ${shlibs:Depends}
-Recommends: mfruitos-system (>= 0.19)
+Recommends: mfruitos-system (>= 0.20)
 Description: mFruit OS login screen for greetd
  The mFruit OS login screen: the time and date, the people who can log in,
  a password field, and Restart and Shut Down. It logs in through greetd and

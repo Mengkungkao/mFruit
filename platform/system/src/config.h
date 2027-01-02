@@ -30,6 +30,7 @@ typedef struct {
   char *shadow;         /* /etc/shadow */
   char *passcodes;      /* /var/lib/mfruitos-passcode */
   char *passcode_memory; /* /run/mfruitos-passcode */
+  char *root;           /* "", or what is in the place of / in the tests */
   char *autologin;      /* the drop-in of getty@tty1.service that logs someone in */
   char *cmdline;        /* /boot/firmware/cmdline.txt */
   char *drm;            /* /sys/class/drm, with the screens' plugs */

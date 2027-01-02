@@ -488,6 +488,39 @@ Item {
             tryVerify(() => tile("logOutButton") === null);
         }
 
+        // Power's three buttons are round and in the middle, large enough for
+        // a finger and not larger, and the card gets as small as they need.
+        function test_5_power_is_small_data() {
+            return [
+                { tag: "monitor", width: 1896, height: 1000 },
+                { tag: "HAT upright", width: 456, height: 592 },
+                { tag: "HAT lying", width: 616, height: 432 },
+                { tag: "HAT lying, at 125%", width: 488, height: 336 },
+            ];
+        }
+
+        function test_5_power_is_small(data) {
+            panel.maxWidth = data.width;
+            panel.maxHeight = data.height;
+            tryCompare(panel, "settled", true);
+            const before = panel.height;
+            open("powerButton");
+            verify(panel.height < before * 0.66, panel.height + " of " + before);
+            const all = ["logOutButton", "restartButton", "shutDownButton"].map(edges);
+            for (const [left, top, right, bottom] of all) {
+                verify(right - left >= 88 && right - left <= 104, right - left);
+                verify(bottom - top >= 72 && bottom - top <= 90, bottom - top);
+                compare([top, bottom], [all[0][1], all[0][3]]);
+                verify(bottom <= panel.height - 11);
+            }
+            verify(all[0][2] <= all[1][0] && all[1][2] <= all[2][0]);
+            fuzzyCompare(all[0][0], panel.width - all[2][2], 1);
+            // And the card as it was.
+            verify(panel.back());
+            tryCompare(panel, "settled", true);
+            compare(panel.height, before);
+        }
+
         // A page can be seen, not only tapped: its title and its choices are
         // drawn, and the card's buttons are not.
         function test_5_pages_are_drawn() {
@@ -497,7 +530,9 @@ Item {
                 let count = 0;
                 for (let x = left + 2; x < right - 2; x += 2)
                     for (let y = top + 2; y < bottom - 2; y += 2)
-                        count += Qt.colorEqual(one.pixel(x, y), other.pixel(x, y)) ? 0 : 1;
+                        // The card may be smaller in one of them.
+                        count += y < Math.min(one.height, other.height)
+                                 && Qt.colorEqual(one.pixel(x, y), other.pixel(x, y)) ? 0 : 1;
                 return count;
             };
             for (const [button, name] of [["powerButton", "shutDownButton"], ["screensButton", "arrangement-extend"],
@@ -505,12 +540,13 @@ Item {
                 open(button);
                 const shown = grabImage(panel);
                 const chosen = tile(name);
-                chosen.visible = false;
+                // Not hidden: the others in its row would move.
+                chosen.opacity = 0;
                 verify(different(shown, grabImage(panel), "backButton") === 0);
                 const was = edges(name);
                 verify(was[2] > was[0], name);
                 verify(different(shown, grabImage(panel), name) > 50, name + " is not drawn");
-                chosen.visible = true;
+                chosen.opacity = 1;
                 verify(panel.back());
                 tryCompare(panel, "settled", true);
                 verify(different(shown, grabImage(panel), "powerButton") > 50);

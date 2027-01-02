@@ -8,6 +8,15 @@ mfruitos-settings (0.37) trixie; urgency=medium
 
  -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 17:37:43 +1100
 
+mfruitos-settings (0.36) trixie; urgency=medium
+
+  * The Display page's pictures of Extend, Duplicate and a single screen show
+    each screen as it is, upright or lying, on the side where it stands.
+  * They are all in one row, or two in each: on the lying Whisplay HAT Plus
+    one was alone in the second row.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 17:00:00 +1100
+
 mfruitos-settings (0.35) trixie; urgency=medium
 
   * A Notifications page: Do Not Disturb, by hand or at the same hours every

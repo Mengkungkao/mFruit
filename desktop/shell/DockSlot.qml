@@ -28,6 +28,12 @@ Item {
     property int padding: 7
     property int dividerWidth: 1
     property real grown: 1
+    // While an app is dragged: how far this one makes room, the divider
+    // before it apart, and whether it is the one that is off the shelf.
+    property real shift: 0
+    property real dividerShift: 0
+    property bool lifted: false
+    property bool glides: true
 
     readonly property bool dividerHere: firstUnpinned && index > 0
     // Where the icon starts in the slot: after the divider, if there is one.
@@ -46,7 +52,21 @@ Item {
     width: iconLeft + iconSize * grown
     height: iconSize
 
+    transform: Translate {
+        x: slot.shift
+
+        Behavior on x {
+            enabled: slot.glides
+
+            NumberAnimation {
+                duration: Theme.motion.fast
+                easing.type: Theme.motion.easeOut
+            }
+        }
+    }
+
     Rectangle {
+        x: slot.dividerShift
         visible: slot.dividerHere
         width: slot.dividerWidth
         height: Math.round(slot.iconSize * 0.8)
@@ -62,6 +82,7 @@ Item {
         y: slot.iconSize - height - slot.lift
         scale: slot.grown / slot.magnification
         transformOrigin: Item.Bottom
+        opacity: slot.lifted ? 0 : 1
         source: Icons.url(slot.iconName)
         name: slot.name
 
@@ -109,7 +130,7 @@ Item {
         x: Math.round(slot.iconLeft + slot.iconSize * slot.grown / 2 - width / 2)
         y: slot.iconSize + Math.round((slot.padding - height) / 2)
         color: slot.active ? Theme.color.accent : Theme.color.secondaryLabel
-        visible: slot.running || slot.launching
+        visible: (slot.running || slot.launching) && !slot.lifted
 
         SequentialAnimation on opacity {
             running: slot.launching && Theme.reduceMotion && slot.visible

@@ -63,6 +63,18 @@ void Pinned::remove(const QString &id)
     set(apps);
 }
 
+void Pinned::put(const QString &id, const QString &before)
+{
+    if (id.isEmpty() || id == before)
+        return;
+    QStringList apps = m_apps;
+    apps.removeAll(id);
+    const qsizetype at = apps.indexOf(before);
+    apps.insert(at < 0 ? apps.size() : at, id);
+    if (apps != m_apps)
+        set(apps);
+}
+
 void Pinned::set(const QStringList &apps)
 {
     m_apps = apps;

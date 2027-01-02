@@ -12,7 +12,8 @@
 // a password) and small (where things are on an 800x480 screen, without it
 // and with it). With a passcode: passcode (a wrong one, then the right one),
 // passcode-typed (on a connected keyboard), passcode-spent (wrong too often,
-// then the password), passcode-people (only one of two has one),
+// then the password), passcode-people (only one of two has one), change-user
+// (the button for it, its list, and somebody who is not in it),
 // passcode-turns (the dots turn into the password field, and back) and
 // passcode-fits and password-fits (where things are on screens of several
 // sizes).
@@ -104,7 +105,7 @@ Window {
     // Where the parts that show begin and end, from the top.
     function places() {
         const at = {};
-        for (const name of ["clock", "userRow", "avatar", "userName", "passwordField", "keyboard"]) {
+        for (const name of ["clock", "changeUser", "avatar", "userName", "passwordField", "keyboard"]) {
             const item = find(screen, name, true);
             if (item && item.opacity > 0)
                 at[name] = [Math.round(item.mapToItem(screen, 0, 0).y), Math.round(item.mapToItem(screen, 0, item.height).y)];
@@ -132,6 +133,21 @@ Window {
                  error: pane.errorText, focus: pane.activeFocus || screen.passwordField.activeFocus };
     }
 
+    // Who logs in, and the list to choose from.
+    function people() {
+        const list = [];
+        const collect = item => {
+            if (item.objectName.startsWith("person ") && item.visible && screen.choosing)
+                list.push([item.mapToItem(screen, 0, 0).y, item.objectName.slice(7)]);
+            for (const child of item.children)
+                collect(child);
+        };
+        collect(screen);
+        list.sort((a, b) => a[0] - b[0]);
+        return { user: screen.userName, list: list.map(row => row[1]), name: screen.nameField.visible, passcode: screen.passcode,
+                 typing: screen.passcodePane.activeFocus || screen.passwordField.activeFocus || screen.nameField.activeFocus };
+    }
+
     // How far the dots have turned into the field, where the middle of each
     // is, and whether the on-screen keyboard comes with it.
     function turning() {
@@ -154,10 +170,10 @@ Window {
     // The size there is now, and the box of everything that shows.
     function measure() {
         const boxes = {};
-        for (const name of ["clock", "userRow", "card", "powerRow", "passcodeDots", "passcodePad", "usePassword", "passcode 1",
-                            "passwordField", "usePasscode"]) {
+        for (const name of ["clock", "smallClock", "changeUser", "card", "powerRow", "passcodeDots", "passcodePad", "usePassword",
+                            "passcode 1", "passwordField", "usePasscode"]) {
             const item = find(screen, name, true);
-            if (item) {
+            if (item && item.opacity > 0) {
                 const at = item.mapToItem(screen, 0, 0, item.width, item.height);
                 boxes[name] = [at.x, at.y, at.x + at.width, at.y + at.height].map(Math.round);
             }
@@ -254,6 +270,17 @@ Window {
                            find(screen, "usePassword").click(); result.password = passcode();
                            result.back = find(screen, "usePasscode").visible;
                            find(screen, "usePasscode").click(); result.passcode = passcode(); }, until: () => true }
+        ],
+        "change-user": [
+            { run: () => { result.start = people(); find(screen, "changeUser").click(); },
+              until: () => find(screen, "userList").opacity === 1 },
+            { run: () => { result.open = people(); find(screen, "person bob", true).click(); result.bob = people(); },
+              until: () => !find(screen, "userList").visible },
+            { run: () => { find(screen, "changeUser").click(); find(screen, "person other", true).click();
+                           result.other = people(); screen.nameField.text = "carol"; result.typed = screen.userName;
+                           find(screen, "changeUser").click(); screen.closeList(); result.closed = people();
+                           find(screen, "changeUser").click(); find(screen, "person alice", true).click();
+                           result.again = people(); }, until: () => true }
         ],
         "passcode-turns": [
             { run: () => find(screen, "usePassword").click(), until: () => screen.mix > 0.2 },

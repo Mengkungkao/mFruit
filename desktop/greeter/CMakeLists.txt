@@ -2,7 +2,7 @@
 # user list, power, and the login screen), the greeter's main QML file and
 # its launchers. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-greeter VERSION 0.16 LANGUAGES CXX)
+project(mfruitos-greeter VERSION 0.17 LANGUAGES CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick Network DBus)
 find_package(PkgConfig REQUIRED)
@@ -28,6 +28,7 @@ set(common_dir "${CMAKE_CURRENT_SOURCE_DIR}/../common")
 set(greeter_qml
     qml/LoginScreen.qml
     "${common_dir}/qml/login/ClockFace.qml"
+    "${common_dir}/qml/login/EntryPlaces.qml"
     "${common_dir}/qml/login/LinkButton.qml"
     "${common_dir}/qml/login/PasscodePane.qml"
     "${common_dir}/qml/login/PasswordField.qml"

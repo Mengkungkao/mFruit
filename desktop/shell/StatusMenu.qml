@@ -86,7 +86,7 @@ ShellWindow {
         anchors.fill: parent
         screenWidth: root.width
         barHeight: root.barHeight
-        textSize: Sizes.statusText(root.barHeight)
+        textSize: Sizes.statusText(Sizes.statusBar(root.Screen.width, root.Screen.height))
         backdrop: blurred.texture
 
         wifiAvailable: Network.available

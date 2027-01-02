@@ -1923,6 +1923,130 @@ def test_dock_menu(session, shell, app):
     assert wait_for(lambda: toplevels(session, "find", "app_id:org.qt-project.qml", "state:active").returncode == 0, 10)
 
 
+def test_dragging_in_and_out_of_the_dock(session, shell, app):
+    """An app dragged from the dock onto the home screen leaves the dock for
+    the place where it is let go; dragged back it is in the dock where it is
+    let go; and apps in the dock swap places. The icon that is dragged is on
+    a surface over everything, which takes no input."""
+    entry, runtime, display = session
+    _, log_path = shell
+    settings = Path(pwd.getpwnam(PERSON).pw_dir) / ".config/mfruitos/shell.conf"
+    size = lambda: len(log_path.read_text(errors="replace"))  # noqa: E731
+    mark = size()
+    assert toplevels(session, "minimize", "app_id:org.qt-project.qml").returncode == 0
+    wait_in_log(log_path, mark, "windows: none shows")
+    time.sleep(1)
+    width, height, before = grim(runtime, display, OUT / "dock-drag-before.png")
+    dock = dock_height(log_path)
+    grid = re.findall(r"home: grid (\d+)x(\d+) at (\d+),(\d+), cells ([\d.]+)x([\d.]+), icons (\d+)",
+                      log_path.read_text(errors="replace"))[-1]
+    columns, _, left, top, across, down, icon = map(float, grid)
+
+    def slot(i):
+        return round(left + (i % columns + 0.5) * across), round(top + i // columns * down + 4 + icon / 2)
+
+    in_dock = (width // 2, height - dock // 2)
+    first = home_page(home_layouts(log_path.read_text(errors="replace"))[-1])
+    try:
+        with VirtualMouse(runtime / display, width, height) as mouse:
+            # Out, to the first place on the page.
+            start = size()
+            mouse.press(*in_dock)
+            mouse.drag(*slot(0))
+            wait_in_log(log_path, start, "dock: dragging mfruit-session-probe.desktop")
+            assert ("3", "mfruit-shell-dock-drag") in LAYER_SURFACE.findall(log_path.read_text(errors="replace"))
+            time.sleep(0.7)
+            _, _, rows = grim(runtime, display, OUT / "dock-drag-out.png")
+            x, y = slot(0)
+            half = int(icon) // 2
+            assert count(rows, PROBE_ICON, 24, x - half, x + half, y - half, y + half) > 100, "no icon under the pointer"
+            assert count(rows, PROBE_ICON, 24, width // 2 - dock, width // 2 + dock, height - dock, height) == 0, \
+                "still in the dock"
+            mouse.release()
+            wait_in_log(log_path, start, "home: mfruit-session-probe.desktop from the dock")
+            wait_in_log(log_path, start, "home: saved")
+            page = home_page(home_layouts(log_path.read_text(errors="replace"))[-1])
+            assert page[0] == "Session Probe" and page[1:len(first)] == first[:len(page) - 1][:len(first) - 1], (first, page)
+            assert "mfruit-session-probe" not in settings.read_text()
+            # Its window is still there, so it is in the dock as an app that runs.
+            assert "dock: mfruit-session-probe.desktop [running 1 window(s)" in since(log_path, start)
+            time.sleep(0.7)
+            grim(runtime, display, OUT / "dock-drag-home.png")
+
+            # Back into the dock: held, then dragged.
+            start = size()
+            mouse.press(*slot(0), hold=0.7)
+            mouse.drag(*in_dock)
+            time.sleep(0.5)
+            grim(runtime, display, OUT / "dock-drag-in.png")
+            mouse.release()
+            wait_in_log(log_path, start, "home: dropped app:mfruit-session-probe.desktop on the dock")
+            wait_in_log(log_path, start, "dock: mfruit-session-probe.desktop [pinned running 1 window(s)")
+
+            # Another one beside it, at the left; then the two swap places.
+            page = home_page(home_layouts(log_path.read_text(errors="replace"))[-1])
+            start = size()
+            mouse.press(*slot(page.index("Marker Pen")), hold=0.7)
+            mouse.drag(in_dock[0] - int(icon) // 2, in_dock[1])
+            time.sleep(0.5)
+            mouse.release()
+            wait_in_log(log_path, start, "dock: mfruit-marker.desktop [pinned], mfruit-session-probe.desktop [pinned")
+            time.sleep(0.7)
+            start = size()
+            apart = (int(icon) + 4) // 2
+            mouse.press(in_dock[0] - apart, in_dock[1])
+            mouse.drag(in_dock[0] + apart, in_dock[1])
+            time.sleep(0.5)
+            grim(runtime, display, OUT / "dock-drag-swap.png")
+            mouse.release()
+            log = wait_in_log(log_path, start, "dock: mfruit-session-probe.desktop [pinned")
+            assert re.search(r"dock: mfruit-session-probe.desktop \[pinned[^]]*\], mfruit-marker.desktop \[pinned\]", log), log[-3000:]
+            time.sleep(0.5)
+            # And out again, so that the dock is as it was.
+            start = size()
+            mouse.press(in_dock[0] + apart, in_dock[1])
+            mouse.drag(*slot(0))
+            time.sleep(0.5)
+            mouse.release()
+            wait_in_log(log_path, start, "home: mfruit-marker.desktop from the dock")
+            # Dropping an app from the home screen left it arranging.
+            mouse.click(8, height // 2)
+            time.sleep(0.5)
+
+            # From an open folder, which is over the dock, into the dock; then
+            # out of it.
+            start = size()
+            x, y, name = folder_icon(log_path)
+            mouse.click(x, y)
+            wait_in_log(log_path, start, f"folder: open {name}")
+            wait_in_log(log_path, start, "folder: shown in")
+            time.sleep(1)
+            one, x, y = re.findall(r"folder: first app (\S+) at (\d+),(\d+)", since(log_path, start))[-1]
+            start = size()
+            mouse.press(int(x), zones(log_path)["mfruit-shell-status-bar"] + int(y), hold=0.7)
+            mouse.drag(in_dock[0] - int(icon) // 2, in_dock[1])
+            time.sleep(0.7)
+            grim(runtime, display, OUT / "dock-drag-folder.png")
+            mouse.release()
+            wait_in_log(log_path, start, f"dock: {one} [pinned")
+            wait_in_log(log_path, start, "folder: gone")
+            time.sleep(0.5)
+            start = size()
+            mouse.press(in_dock[0] - apart, in_dock[1])
+            mouse.drag(*slot(0))
+            time.sleep(0.5)
+            mouse.release()
+            wait_in_log(log_path, start, f"home: {one} from the dock")
+            mouse.click(8, height // 2)
+            time.sleep(0.5)
+        assert "mfruit-session-probe" in settings.read_text() and "mfruit-marker" not in settings.read_text()
+        assert "home: done arranging" in since(log_path, mark)
+        assert QML_ERROR.findall(log_path.read_text(errors="replace")) == []
+    finally:
+        as_person(entry, runtime, display, "wlrctl", "toplevel", "focus", "app_id:org.qt-project.qml")
+    assert wait_for(lambda: toplevels(session, "find", "app_id:org.qt-project.qml", "state:active").returncode == 0, 10)
+
+
 def test_status_bar_menu_opens_and_switches(session, status, shell, app):
     """A click on the status bar's Wi-Fi icon opens its menu under it, on a
     surface of its own on the overlay layer that takes the keyboard; Space
@@ -4919,7 +5043,7 @@ def test_login_screen_is_in_the_middle_of_the_first_of_two_screens(person):
     """cage stretches the login screen's window over both, so the middle of the
     window is where they meet."""
     def orange(name):
-        """The columns with the submit button's or the picture's orange."""
+        """The columns with the submit button's orange."""
         picture = OUT / f"login-two-{name}.png"
         run("env", f"XDG_RUNTIME_DIR={runtime}", f"WAYLAND_DISPLAY={display}", "grim", "-o", name, str(picture))
         width, _, rows = read_png(picture)
@@ -4931,8 +5055,8 @@ def test_login_screen_is_in_the_middle_of_the_first_of_two_screens(person):
     def in_the_middle(name):
         width, columns, _ = orange(name)
         # The password field is 300 wide and in the middle, with its button at the
-        # right end and the person's picture above it.
-        return bool(columns) and width / 2 - 160 < min(columns) < width / 2 < max(columns) < width / 2 + 160
+        # right end.
+        return bool(columns) and width / 2 + 90 < min(columns) and max(columns) < width / 2 + 160
 
     with login_screen_on(2, "greeter-two.log") as (runtime, display, process, fake, log_path):
         places = dict(re.findall(r"^(HEADLESS-\d).*?Position: (\d+),0$", randr(), re.M | re.S))
@@ -5011,7 +5135,7 @@ def test_login_screen_keyboard_logs_in(login_screen):
 
     assert not shown()
     # The field is 300 wide, in the middle, with the orange Log in button at
-    # its right end; the person's picture is orange too, but not so wide.
+    # its right end.
     _, _, rows = grim(runtime, display, OUT / "login.png")
     button = [y for y, pixels in enumerate(rows) for px in pixels[width // 2 + 100:width // 2 + 160]
               if close_to(px, DARK_ACCENT, 12)]

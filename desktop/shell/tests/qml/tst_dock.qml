@@ -30,6 +30,13 @@ Item {
         model: apps
         iconSize: 40
         bottomGap: 4
+        // As DockApps does for the apps that are pinned already.
+        onPlaced: (key, position) => {
+            for (let i = 0; i < apps.count; i++) {
+                if (apps.get(i).key === key && i < 3)
+                    apps.move(i, position, 1);
+            }
+        }
     }
 
     TestCase {
@@ -57,6 +64,27 @@ Item {
             signalName: "touched"
         }
 
+        SignalSpy {
+            id: placed
+
+            target: shelf
+            signalName: "placed"
+        }
+
+        SignalSpy {
+            id: takenOut
+
+            target: shelf
+            signalName: "takenOut"
+        }
+
+        SignalSpy {
+            id: letDown
+
+            target: shelf
+            signalName: "letDown"
+        }
+
         function app(name, running) {
             return { key: name.toLowerCase() + ".desktop", name: name, iconName: "", running: running, active: false, launching: false,
                      firstUnpinned: false };
@@ -81,6 +109,11 @@ Item {
             tryVerify(() => shelf.grow === 0);
             activated.clear();
             menuAsked.clear();
+            placed.clear();
+            takenOut.clear();
+            letDown.clear();
+            shelf.carried = false;
+            shelf.landingKey = "";
             settle();
         }
 
@@ -251,6 +284,171 @@ Item {
             tryCompare(mark, "opacity", 1);
             shelf.dropTarget = false;
             tryCompare(mark, "visible", false);
+        }
+
+        // The apps' names, in order.
+        function order() {
+            const names = [];
+            for (let i = 0; i < apps.count; i++)
+                names.push(apps.get(i).name);
+            return names.join(" ");
+        }
+
+        // Presses an app and moves to a point of the shelf, in steps, as a
+        // hand does.
+        function dragFrom(index, to) {
+            const p = iconPoint(index);
+            mousePress(shelf, p.x, p.y);
+            for (let i = 1; i <= 6; i++)
+                mouseMove(shelf, p.x + (to.x - p.x) * i / 6, p.y + (to.y - p.y) * i / 6, -1, Qt.LeftButton);
+        }
+
+        function middleOf(index) {
+            const s = slot(index);
+            return s.mapToItem(shelf, s.iconLeft + shelf.iconSize / 2, 0).x;
+        }
+
+        // Along the shelf: the others make room meanwhile, and it lands there.
+        function test_dragSwapsPlaces_data() {
+            return [{ tag: "right", from: 0, to: 2, others: [1, 2], by: -1, position: 2, after: "Birch Cedar Alder Elm Fir" },
+                    { tag: "left", from: 2, to: 0, others: [0, 1], by: 1, position: 0, after: "Cedar Alder Birch Elm Fir" }];
+        }
+        function test_dragSwapsPlaces(data) {
+            const places = [0, 1, 2, 3, 4].map(i => shelf.width / 2 + shelf.restCentre(i));
+            dragFrom(data.from, iconPoint(data.to));
+            compare(shelf.dragKey, apps.get(data.from).key);
+            compare(shelf.gapAt, data.position);
+            tryCompare(shelf, "grow", 0);
+            for (const i of data.others)
+                tryVerify(() => Math.abs(middleOf(i) - places[i] - data.by * shelf.step) <= 1);
+            // The others past the divider stay, and the shelf as wide.
+            fuzzyCompare(middleOf(3), places[3], 1);
+            tryVerify(() => Math.abs(shelf.shelfRect.width - shelf.restWidth - 2 * shelf.padding) < 0.01);
+            mouseRelease(shelf, iconPoint(data.to).x, iconPoint(data.to).y);
+            tryCompare(letDown, "count", 1);
+            compare(placed.count, 1);
+            compare(placed.signalArguments[0][1], data.position);
+            compare(order(), data.after);
+            // It is no tap, and everything is in its place at once.
+            compare(activated.count, 0);
+            compare(takenOut.count, 0);
+            for (let i = 0; i < 5; i++)
+                compare(slot(i).shift, 0);
+            mouseMove(shelf, 5, 5);
+            tryVerify(() => shelf.grow === 0);
+            settle();
+        }
+
+        function test_dragWithAFinger() {
+            const from = iconPoint(0), to = iconPoint(1);
+            const touch = touchEvent(shelf);
+            touch.press(0, shelf, from.x, from.y).commit();
+            for (let i = 1; i <= 6; i++)
+                touch.move(0, shelf, from.x + (to.x - from.x) * i / 6, from.y).commit();
+            compare(shelf.dragKey, "alder.desktop");
+            touch.release(0, shelf, to.x, to.y).commit();
+            tryCompare(letDown, "count", 1);
+            compare(order(), "Birch Alder Cedar Elm Fir");
+            compare(activated.count, 0);
+            compare(menuAsked.count, 0);
+        }
+
+        // Off the shelf: it closes up, and the app is taken out.
+        function test_dragOut() {
+            dragFrom(1, Qt.point(iconPoint(1).x, 5));
+            verify(!shelf.overShelf);
+            verify(shelf.dragPinned);
+            compare(shelf.gapAt, -1);
+            tryVerify(() => Math.abs(shelf.shelfRect.width - (shelf.restWidth - shelf.step + 2 * shelf.padding)) < 0.01);
+            // Back on it, there is room again.
+            mouseMove(shelf, iconPoint(1).x, iconPoint(1).y, -1, Qt.LeftButton);
+            compare(shelf.gapAt, 1);
+            mouseMove(shelf, iconPoint(1).x, 5, -1, Qt.LeftButton);
+            mouseRelease(shelf, iconPoint(1).x, 5);
+            tryCompare(letDown, "count", 1);
+            compare(takenOut.count, 1);
+            compare(takenOut.signalArguments[0][0], "birch.desktop");
+            compare(placed.count, 0);
+            compare(activated.count, 0);
+        }
+
+        // An app that only runs: past the divider it stays, off the shelf it
+        // comes back, and before the divider it is pinned.
+        function test_dragAnAppThatOnlyRuns() {
+            dragFrom(3, iconPoint(4));
+            verify(shelf.stays);
+            mouseRelease(shelf, iconPoint(4).x, iconPoint(4).y);
+            tryCompare(letDown, "count", 1);
+            dragFrom(3, Qt.point(iconPoint(3).x, 5));
+            verify(shelf.stays && !shelf.dragPinned);
+            mouseRelease(shelf, iconPoint(3).x, 5);
+            tryCompare(letDown, "count", 2);
+            compare(placed.count, 0);
+            compare(takenOut.count, 0);
+            compare(order(), "Alder Birch Cedar Elm Fir");
+            dragFrom(4, iconPoint(1));
+            verify(!shelf.stays);
+            mouseRelease(shelf, iconPoint(1).x, iconPoint(1).y);
+            tryCompare(letDown, "count", 3);
+            compare(placed.count, 1);
+            compare(placed.signalArguments[0][0], "fir.desktop");
+            compare(placed.signalArguments[0][1], 1);
+        }
+
+        // A pinned app dropped past the divider is the last of the pinned.
+        function test_dragPastTheDivider() {
+            dragFrom(0, iconPoint(4));
+            compare(shelf.gapAt, 2);
+            mouseRelease(shelf, iconPoint(4).x, iconPoint(4).y);
+            tryCompare(letDown, "count", 1);
+            compare(placed.signalArguments[0][1], 2);
+        }
+
+        // An app from the home screen has room where it is.
+        function test_roomForAnAppFromTheHomeScreen() {
+            const first = shelf.width / 2 + shelf.restCentre(0), last = shelf.width / 2 + shelf.restCentre(4);
+            shelf.dropKey = "hazel.desktop";
+            shelf.dropX = iconPoint(1).x - shelf.width / 2;
+            shelf.dropTarget = true;
+            compare(shelf.gapAt, 1);
+            tryVerify(() => Math.abs(shelf.shelfRect.width - (shelf.restWidth + shelf.step + 2 * shelf.padding)) < 0.01);
+            tryVerify(() => Math.abs(middleOf(0) - first + shelf.step / 2) <= 1 && Math.abs(middleOf(4) - last - shelf.step / 2) <= 1);
+            shelf.accept("hazel.desktop");
+            compare(placed.signalArguments[0][1], 1);
+            shelf.dropTarget = false;
+            tryVerify(() => !shelf.settling);
+            settle();
+            tryCompare(findChild(shelf, "dropTarget"), "visible", false);
+        }
+
+        // Carried over the screen, its place is empty until it has landed.
+        function test_carriedLeavesItsPlaceEmpty() {
+            dragFrom(0, iconPoint(1));
+            verify(!slot(0).lifted);
+            shelf.carried = true;
+            verify(slot(0).lifted);
+            mouseRelease(shelf, iconPoint(1).x, iconPoint(1).y);
+            tryCompare(letDown, "count", 1);
+            compare(shelf.landingKey, "alder.desktop");
+            verify(slot(1).lifted && !slot(0).lifted);
+            shelf.landingKey = "";
+            shelf.carried = false;
+            verify(!slot(1).lifted);
+        }
+
+        // In front of the windows, it stays while an app is dragged.
+        function test_frontStaysWhileDragging() {
+            shelf.front = true;
+            shelf.mode = DockShelf.Behind;
+            mouseMove(shelf, shelf.width / 2, shelf.height - 1);
+            tryCompare(shelf, "revealed", true);
+            dragFrom(1, Qt.point(iconPoint(1).x, 5));
+            compare(shelf.dragKey, "birch.desktop");
+            wait(shelf.hideDelay + 200);
+            verify(shelf.shown);
+            mouseRelease(shelf, iconPoint(1).x, 5);
+            tryCompare(takenOut, "count", 1);
+            tryCompare(shelf, "revealed", false);
         }
 
         function test_launchingBounces() {

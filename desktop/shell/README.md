@@ -11,7 +11,8 @@ The parts of the mFruit OS desktop that are not apps, in QML with the
   Wi-Fi with its signal (or a wired network), Bluetooth, the volume, an
   orange bolt when the power supply cannot keep up (low voltage), the
   battery if there is one, a Control Centre button, the date and time, and in
-  the corner the on-screen keyboard.
+  the corner the on-screen keyboard, whose button goes to the screen's very
+  edges. On a built-in screen, which is for fingers, the bar is taller.
   Wi-Fi, Bluetooth, Sound and Battery open small menus under their icons
   (below);
 - **the dock** along the bottom: a frosted shelf with the pinned apps,
@@ -61,6 +62,7 @@ and the main screen gets, over everything:
 | `StatusBar.qml`, `StatusBarContent.qml`, `StatusButton.qml`, `WindowButtons.qml` | The status bar: its window, which reads the shell's sources; what it shows, laid out for the screen's size (`sizes.js`); one of its buttons, lit under the pointer and while what it opens is open; the buttons of a window in full screen |
 | `StatusMenu.qml`, `StatusMenuPanel.qml` | A status bar menu's window, and the card it shows under the icon: Wi-Fi, Bluetooth, Sound or Battery |
 | `Dock.qml`, `DockFront.qml`, `DockShelf.qml`, `DockSlot.qml` | The dock: its layer-shell window on the desktop, under the apps; the one in front, over them, which shows only when brought forward; the shelf, which grows the icons under the pointer, shows the app's name, and in front comes forward and goes back; one app in it, with its dot and its bounce |
+| `DockDrag.qml` | The app that is dragged from the dock, over everything, and where it lands |
 | `DockMenu.qml`, `DockMenuPanel.qml` | An app's menu, from the dock or the home screen: its window, and the card with what can be chosen |
 | `Entrance.qml` | How a screen's desktop comes in as one when the shell starts ("The first picture") |
 | `HomeScreen.qml`, `HomeCell.qml`, `HomeLabel.qml`, `FolderIcon.qml`, `FolderView.qml` | The home screen: its pages, an app or folder on a page, the name under one, a folder's icon, and an open folder |
@@ -250,6 +252,29 @@ How long the screen is black is mostly how long the shell takes to load, and
 mfruitos-session has its files read into memory beside the login screen
 (`mfruitos-preload.service`).
 
+## Dragging apps in the dock
+
+Press an app in the dock and move it:
+
+- **left or right**: the others slide aside, and it lands where it is let go;
+- **onto the home screen**: the icons there make room, and it lands where it
+  is let go, no longer in the dock. While it runs it is in the dock too, past
+  the divider. Dropped on an app in full screen, it only leaves the dock;
+- **an app that is not kept in the dock** is there while it runs, past the
+  divider. Dropped before the divider it is kept there.
+
+Held at the left or right side of the screen with an app from the dock, the
+home screen turns to the page beside; past the last there is a new one. An app
+is dragged into the dock from an open folder too, which then closes.
+
+An app dragged in from the home screen lands between the apps it is let go
+at. With a finger it is the same; held still, an app shows its menu instead.
+
+The icon that is dragged has a surface of its own over the whole screen
+(`DockDrag.qml`), only while it is dragged: the dock's is no taller than its
+grown icons. The compositor sends the dock all the moves, wherever they go, as
+the press began there.
+
 ## The dock's menu
 
 A right click on an app in the dock, or holding it with a finger or the
@@ -270,7 +295,7 @@ program, such as a terminal, has no unit of its own: then the menu leaves
 Terminate out. What an app has started itself ends with it.
 
 An app that is not running is added from the home screen: right-click it, or
-hold it and drag it onto the dock.
+hold it and drag it onto the dock, to the place where it should be.
 
 ## The home screen
 

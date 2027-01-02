@@ -1,4 +1,4 @@
-mfruitos-shell (0.42) trixie; urgency=medium
+mfruitos-shell (0.50) trixie; urgency=medium
 
   * The button of the Whisplay HAT Plus: a press locks and turns the screen
     off, and the next turns it on. Held for three seconds it dims the screen
@@ -6,9 +6,9 @@ mfruitos-shell (0.42) trixie; urgency=medium
   * A security warning, for which the light of that HAT blinks red, is a
     notification that says what happened; closing it puts the light out.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 15:00:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 15:30:00 +1100
 
-mfruitos-shell (0.41) trixie; urgency=medium
+mfruitos-shell (0.46) trixie; urgency=medium
 
   * Control Centre is new: one card, with larger buttons and wide sliders
     for the brightness and the sound. It fits small screens, upright and
@@ -17,7 +17,50 @@ mfruitos-shell (0.41) trixie; urgency=medium
   * The ways several screens work together are behind one Screens button.
   * The speakers and the microphones are behind the arrow beside Sound.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 14:00:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 12:58:00 +1100
+
+mfruitos-shell (0.45) trixie; urgency=medium
+
+  * When dragging an app out of an open folder is cut short, the screen
+    behind the folder is dimmed again.
+  * An app from the dock that is held at the side of the last page gets its
+    new page also when the pointer does not move any more.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 12:40:00 +1100
+
+mfruitos-shell (0.44) trixie; urgency=medium
+
+  * An app dragged out of the dock can go to another page of the home
+    screen: held at the side, the page turns; past the last is a new one.
+  * Apps are dragged from an open folder into the dock. The icon that is
+    dragged shows outside the folder's card too.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 12:25:00 +1100
+
+mfruitos-shell (0.43) trixie; urgency=medium
+
+  * Dragging apps in the dock (0.41) and the larger keyboard button (0.42)
+    together.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 12:05:10 +1100
+
+mfruitos-shell (0.42) trixie; urgency=medium
+
+  * The on-screen keyboard's button is larger and fills the corner of the
+    status bar, to the edges of the screen.
+  * On a built-in screen the status bar is taller, for a finger.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 11:58:47 +1100
+
+mfruitos-shell (0.41) trixie; urgency=medium
+
+  * Apps in the dock are dragged left and right to swap places, and out of
+    it onto the home screen, where the icons make room for them. An app from
+    the home screen lands in the dock where it is let go, and one that only
+    runs is kept in the dock when it is dropped before the divider.
+  * The dock keeps its icons when an app comes or goes: only that one fades.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 11:56:15 +1100
 
 mfruitos-shell (0.40) trixie; urgency=medium
 

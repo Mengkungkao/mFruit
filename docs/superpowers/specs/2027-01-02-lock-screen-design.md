@@ -21,7 +21,9 @@ and for both to be smooth and fast.
   where it is.
 - **The login screen** has the same look and the same movement, and starts at
   the passcode. It keeps its own background: whose wallpaper it is shows after
-  they logged in.
+  they logged in. Since `mfruitos-greeter` 0.17, as the owner asked, the
+  passcode is at the same place as on the lock screen on every screen, with the
+  person's name over it, and Change User is at the top left.
 - **Reduce Motion**: everything only fades, in its place.
 
 ## Approaches

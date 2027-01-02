@@ -95,24 +95,42 @@ void DockApps::rebuild()
         item.launching = m_launching.contains(item.key);
     }
 
-    // The same apps in the same order: say which rows changed, so the dock
-    // keeps its icons. Otherwise start again.
-    bool sameKeys = items.size() == m_items.size();
-    for (qsizetype i = 0; sameKeys && i < items.size(); ++i)
-        sameKeys = items[i].key == m_items[i].key;
-    if (sameKeys) {
-        for (qsizetype i = 0; i < items.size(); ++i) {
-            if (items[i] == m_items[i])
-                continue;
-            m_items[i] = items[i];
-            Q_EMIT dataChanged(index(int(i)), index(int(i)));
-        }
-    } else {
-        beginResetModel();
-        m_items = items;
-        endResetModel();
-        Q_EMIT countChanged();
+    // Say which rows went, moved, came and changed, so the dock keeps its
+    // icons: they slide, and one that is being dragged stays.
+    const qsizetype before = m_items.size();
+    const auto find = [](const QList<Item> &list, const QString &key, qsizetype from) -> qsizetype {
+        for (qsizetype i = from; i < list.size(); ++i)
+            if (list.at(i).key == key)
+                return i;
+        return -1;
+    };
+    for (qsizetype i = m_items.size() - 1; i >= 0; --i) {
+        if (find(items, m_items.at(i).key, 0) >= 0)
+            continue;
+        beginRemoveRows({}, int(i), int(i));
+        m_items.removeAt(i);
+        endRemoveRows();
     }
+    for (qsizetype i = 0; i < items.size(); ++i) {
+        const qsizetype at = find(m_items, items.at(i).key, i);
+        if (at < 0) {
+            beginInsertRows({}, int(i), int(i));
+            m_items.insert(i, items.at(i));
+            endInsertRows();
+        } else if (at != i) {
+            beginMoveRows({}, int(at), int(at), {}, int(i));
+            m_items.move(at, i);
+            endMoveRows();
+        }
+    }
+    for (qsizetype i = 0; i < items.size(); ++i) {
+        if (items.at(i) == m_items.at(i))
+            continue;
+        m_items[i] = items.at(i);
+        Q_EMIT dataChanged(index(int(i)), index(int(i)));
+    }
+    if (m_items.size() != before)
+        Q_EMIT countChanged();
     ++m_revision;
     Q_EMIT revisionChanged();
 
@@ -260,6 +278,18 @@ void DockApps::pin(const QString &desktopId)
 void DockApps::unpin(const QString &desktopId)
 {
     Pinned::instance()->remove(desktopId);
+}
+
+bool DockApps::place(const QString &desktopId, int position)
+{
+    if (position < 0 || !Apps::instance()->find(desktopId))
+        return false;
+    QStringList others;
+    for (const Item &item : std::as_const(m_items))
+        if (item.pinned && item.key != desktopId)
+            others << item.key;
+    Pinned::instance()->put(desktopId, others.value(position));
+    return true;
 }
 
 void DockApps::minimize(const QString &key)

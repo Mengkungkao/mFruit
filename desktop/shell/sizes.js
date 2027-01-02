@@ -9,9 +9,11 @@ function appIcon(width, height) {
 }
 
 // The status bar: about 3.5% of the screen's shorter side, 38 pixels on a
-// 1080-line screen, from 32 to 44; its text and glyphs grow with it.
-function statusBar(width, height) {
-    return Math.max(32, Math.min(44, Math.round(Math.min(width, height) * 0.035)));
+// 1080-line screen, from 32 to 44; its text and glyphs grow with it. On a
+// screen for fingers (touch) it is always 44: such a screen is small, and a
+// bar of 32 pixels on one is about 3 mm.
+function statusBar(width, height, touch) {
+    return touch ? 44 : Math.max(32, Math.min(44, Math.round(Math.min(width, height) * 0.035)));
 }
 
 function statusText(barHeight) {

@@ -49,7 +49,9 @@ and the main screen gets, over everything:
 - **the button of a HAT** that has one (the Whisplay HAT Plus): a press locks
   and turns the screen off, and holding it shows Log Out, Restart and Shut Down;
 - **the password prompt**, when an app asks for something that needs an
-  administrator's password.
+  administrator's password;
+- **Unlock Saved Passwords**, when an app wants a saved password and they are
+  locked, as after a login with the passcode.
 
 | File | What |
 |---|---|
@@ -77,12 +79,14 @@ and the main screen gets, over everything:
 | `Banners.qml`, `BannerStack.qml`, `BannerCard.qml` | The banners' window; the banners in it, which slide in and out and wait for the pointer; and a notification as a card (in Notification Centre too) |
 | `NotificationCentre.qml`, `NotificationList.qml` | Notification Centre's window, which slides in from the right edge, and its list, grouped by app |
 | `PasswordPrompt.qml`, `PasswordPanel.qml` | The password prompt's window, and the box on it |
+| `KeyringScreen.qml`, `KeyringPanel.qml` | Unlock Saved Passwords: its window, and what is on it |
+| `PasswordField.qml`, `LinkButton.qml` | Links to the login screen's, in `desktop/common/qml/login` |
 | `ShellBackdrop.qml` | The wallpaper, blurred once, for the materials of the bar, the dock and the panels |
 | `src/` | The `MFruit.Shell` QML module, in C++ (below); `inputregion.*` (`InputRegion`) sets where a window takes the pointer |
 | `protocols/` | `wlr-foreign-toplevel-management-unstable-v1.xml`, from [wlr-protocols](https://gitlab.freedesktop.org/wlroots/wlr-protocols), under its own licence (HPND-sell-variant) |
 | `tests/tst_apps.cpp` | The C++ test: desktop files, `Exec` lines, how windows find their app |
 | `tests/tst_home.cpp` | The C++ test of the home screen's layout (pages, folders, the saved file) and of search's matching |
-| `tests/tst_windows.cpp` | The C++ test of which window is in front on a screen, and of the apps left in full screen |
+| `tests/tst_windows.cpp` | The C++ test of which window is in front on a screen, what shows on each, and of the apps left in full screen |
 | `tests/tst_appunits.cpp` | The C++ test of which systemd units are an app's, and of ending them, with a stand-in for systemd |
 | `tests/tst_notifications.cpp` | The C++ test of the notification server: what it says it takes, banner times, replacing, closing and the reasons, actions, Do Not Disturb, pictures (off the bus: the session test sends from `notify-send`) |
 | `tests/tst_controls.cpp` | The C++ test of what Control Centre changes: Dark Mode in GSettings and labwc's `rc.xml`, the backlight it picks and the brightness it asks logind for, the switcher's order of windows; and of the on-screen keyboard: when it opens by itself, and which devices count as keyboards |
@@ -92,6 +96,7 @@ and the main screen gets, over everything:
 | `tests/tst_securitywarnings.cpp` | The C++ test of the security warnings as notifications, with a stand-in for `mfruitos-light` |
 | `tests/tst_speakersound.cpp` | The C++ test of when a Bluetooth speaker's sound is connected, and when it is left alone, with a stand-in for BlueZ |
 | `tests/tst_password.cpp` | The C++ test of the password prompt: whose password, wrong and right ones, several requests at once, and polkit's agent called as polkit's library calls it, with a stand-in for its helper |
+| `tests/tst_keyring.cpp` | The C++ test of Unlock Saved Passwords: asked by a program with GNOME's library, and by the real `gnome-keyring` in a home of the test's own |
 | `tests/tst_qml.cpp`, `tests/qml/` | Qt Quick Test: the home screen, search, the switcher, Control Centre, Notification Centre and the password prompt, driven with taps, drags, the wheel and keys |
 | `shell.conf` | The dock's pinned apps, installed as `/etc/xdg/mfruitos/shell.conf` |
 | `home.json` | The home screen's starting folders, installed as `/etc/xdg/mfruitos/home.json` |
@@ -129,11 +134,15 @@ nothing: maximised apps reach the bottom of the screen. It is two surfaces
 with the same shelf in the same place. The one on the bottom layer is the
 dock on the desktop, which shows wherever windows leave it room. The one on
 the top layer, in front, shows only when the pointer or a finger brings it
-forward, and how it comes depends on what shows of the windows
-(`Windows.showing`): none, and it stays back and takes no input; windows,
+forward, and how it comes depends on what shows of the windows on that
+screen (`Windows.showingOn`): none, and it stays back and takes no input; windows,
 and it fades in in the dock's place; a maximised or full-screen one, and it
-slides up from below the edge. The window list says nothing of where
-windows are, so this is the same on every screen. A surface does not move
+slides up from below the edge. The window list says on which screens a
+window is, not where on them, so each screen has its own answer: an app in
+full screen on one leaves the home screen on the other, and its dock, alone.
+Only one dock is seen at a time: once the one in front is in place over
+windows, the one under it is not drawn until it goes, and while windows show
+the two look the same. A surface does not move
 between layers instead: one wholly under a window gets no frame callbacks,
 so Qt stops drawing it and would not send the change. Search, the
 switcher, Control Centre, Notification Centre and the status bar's menus
@@ -149,7 +158,8 @@ without the surface changing size, but only the shelf (and the grown icons,
 while the pointer is on them) takes the pointer, and with the shelf in front
 back only a strip two pixels tall along the edge under it: the rest is
 outside its input region (`InputRegion`), and taps there reach the apps
-under it. In front the shelf uses the thick material, which shows little of
+under it. In front, and on the desktop while windows show, the shelf uses the
+thick material, which shows little of
 the wallpaper's blur (it is not what is under it), and casts a small
 shadow. The banners' window is as wide as a banner and its shadow, and only
 the banners take the pointer. A fullscreen
@@ -659,6 +669,28 @@ One agent serves a session. The shell tries again a few times when there is
 one already, as when it was restarted; when polkit starts again it registers
 again. Without polkit it goes on without.
 
+## Unlock Saved Passwords
+
+`gnome-keyring` keeps the passwords of apps such as Chromium. They open with
+the login, when that is with the password. After a login with the passcode
+they are locked, and the first app that wants one brings up this screen: the
+blurred wallpaper under the status bar, with a field for the password. Return
+or the round button answers; a wrong password shakes the field and can be
+typed again; Cancel or Escape leaves them locked. Once it is right the screen
+fades into the app.
+
+- `gnome-keyring` checks the password, not the shell. It asks the session's
+  prompter, `org.gnome.keyring.SystemPrompter` on the session bus.
+  `KeyringPrompter` has that name, through GNOME's library `libgcr`, which
+  encrypts the password on its way. Without the shell, D-Bus starts GNOME's
+  own window for it.
+- It does not say which app asks: `gnome-keyring` does not tell.
+- Other programs can ask there too, for a secret, a new password or a yes or
+  no. Their words are shown as plain text.
+- It waits while an administrator's password is asked for.
+- The passcode does not open them
+  ([design](../../docs/superpowers/specs/2027-01-02-unlock-saved-passwords-design.md)).
+
 ## The sound of a screen on HDMI
 
 PipeWire tries each sound card once, when WirePlumber finds it at the login,
@@ -727,6 +759,7 @@ shell's log says `a Bluetooth speaker is linked without its sound`.
 | `SessionControl` | `canLogOut`, `canReboot`, `canPowerOff`; `logOut`, `reboot`, `powerOff`, `act` | labwc (`$LABWC_PID`) and systemd-logind |
 | `Keyboard` | `available` (squeekboard is installed and its autostart file is there), `running`, `visible`; `toggle` | `sm.puri.OSK0` at `/sm/puri/OSK0` on the session bus (its owner watched, its `Visible` followed); the autostart folder, watched for changes; the keyboards connected, from udev and its events (`KeyboardDevices`); sets GNOME's `screen-keyboard-enabled` in GSettings |
 | `PasswordAgent` | `asking`, `request`, `message`, `people`, `person`, `question`, `answerVisible`, `checking`, `problem`; `answer`, `choose`, `cancel`; `wrong()` | polkit, whose authentication agent it is for the session (`PolkitAgent`, through `libpolkit-agent-1`) |
+| `KeyringAgent` | `asking`, `request`, `kind`, `title`, `message`, `choice`, `choiceChosen`, `continueText`, `cancelText`, `checking`, `problem`; `answer`, `cancel`; `wrong()` | `gnome-keyring` and other programs that ask for a secret through GNOME's prompter (`KeyringPrompter`, through `libgcr-4`) |
 | `Notifications` | The notifications, newest first, `count`, `unread`, `doNotDisturb`, and `banners`, the ones showing as banners; `dismiss`, `hideBanner`, `invoke`, `clear`, `markRead` | `org.freedesktop.Notifications` at `/org/freedesktop/Notifications` on the session bus |
 
 Nothing is polled. Each value follows the D-Bus `PropertiesChanged` signals
@@ -784,7 +817,7 @@ cmake --build build/shell && ctest --test-dir build/shell
 It needs Qt 6.8 (Base, Declarative with Quick Test, DBus, and Wayland with
 its scanner), libpulse, GLib's GIO and polkit's agent library
 (`libpolkit-agent-1-dev`). `ctest` runs `tst_apps`, `tst_home`,
-`tst_notifications`, `tst_controls`, `tst_password`, the Qt Quick tests
+`tst_notifications`, `tst_controls`, `tst_password`, `tst_keyring`, the Qt Quick tests
 (offscreen, with the software renderer) and `qmllint` on every QML file, failing on any
 warning. The layer-shell module ships no type information, so
 `ShellWindow.qml` alone is linted without the checks that need it.

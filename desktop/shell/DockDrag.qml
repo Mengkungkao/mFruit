@@ -42,7 +42,7 @@ ShellWindow {
             return;
         at = Qt.point(shelf.screenPosition.x + shelf.dragPoint.x, shelf.screenPosition.y + shelf.dragPoint.y);
         home.incomingPoint = at;
-        home.incoming = !shelf.overShelf && shelf.dragPinned && onScreen() && Windows.showing !== Windows.Maximised;
+        home.incoming = !shelf.overShelf && shelf.dragPinned && onScreen() && Windows.showingOn(Screen.name) !== Windows.Maximised;
     }
 
     function onScreen(): bool {

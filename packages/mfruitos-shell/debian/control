@@ -4,8 +4,10 @@ Priority: optional
 Maintainer: Mengkungkao <mengkungkao@gmail.com>
 Build-Depends: debhelper-compat (= 13),
                cmake,
+               gnome-keyring <!nocheck>,
                gsettings-desktop-schemas,
                libasound2-dev,
+               libgcr-4-dev,
                libglib2.0-dev,
                libpolkit-agent-1-dev,
                libpulse-dev,
@@ -87,7 +89,9 @@ Description: mFruit OS shell
  .
  It is the session's polkit authentication agent: when an app asks for
  something only an administrator may do, a prompt over everything asks for
- an administrator's password, which polkit checks.
+ an administrator's password, which polkit checks. It asks for what opens
+ the passwords that gnome-keyring keeps, when an app wants them and they are
+ locked.
  .
  It draws them as layer-shell surfaces (wlr-layer-shell, through
  LayerShellQt), so the compositor keeps them in their own layers, never

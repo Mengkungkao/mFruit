@@ -97,6 +97,8 @@ Item {
             shelf.held = false;
             shelf.touchHold = 3000;
             shelf.arranging = false;
+            shelf.replaced = false;
+            shelf.solid = false;
             shelf.always = false;
             shelf.away = false;
             shelf.dropTarget = false;
@@ -783,6 +785,37 @@ Item {
             tryCompare(shelf, "hidden", true);
             shelf.away = false;
             verify(shelf.shown);
+        }
+
+        // One dock is seen at a time: the one on the desktop is not drawn
+        // while the one in front is where it is, and is back at once. It
+        // knows the pointer all the while, which keeps the other in front.
+        function test_replacedByTheOneInFront() {
+            verify(shelf.inPlace);
+            const p = iconPoint(1);
+            mouseMove(shelf, p.x, p.y);
+            tryCompare(shelf, "pointerOn", true);
+            shelf.replaced = true;
+            verify(shelf.hidden);
+            verify(shelf.pointerOn);
+            shelf.replaced = false;
+            verify(!shelf.hidden && shelf.inPlace);
+        }
+
+        // The one in front is in place once it has come all the way.
+        function test_inPlaceOnceItHasComeUp() {
+            shelf.front = true;
+            shelf.mode = DockShelf.Hide;
+            tryCompare(shelf, "hidden", true);
+            verify(!shelf.inPlace);
+            mouseMove(shelf, shelf.width / 2, shelf.height - 1);
+            tryCompare(shelf, "shown", true);
+            verify(!shelf.inPlace);
+            tryCompare(shelf, "inPlace", true);
+            compare(shelf.shelfRect.y, shelf.headroom);
+            mouseMove(shelf, 5, 5);
+            tryCompare(shelf, "shown", false);
+            verify(!shelf.inPlace);
         }
 
         // With nothing else there, the one in front comes up at the edge.

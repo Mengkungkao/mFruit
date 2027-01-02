@@ -1,3 +1,22 @@
+mfruitos-shell (0.63) trixie; urgency=medium
+
+  * With what main has: when an app wants the saved passwords and they are
+    locked, as after a login with the passcode, the shell asks for the
+    password on a screen of its own, in place of GNOME's "Authentication
+    required" window, and fades into the app once it is right.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 22:00:00 +1100
+
+mfruitos-shell (0.61) trixie; urgency=medium
+
+  * One dock is seen at a time. Each screen's dock goes by the windows on
+    that screen: with an app in full screen on one, a second dock came up
+    over the home screen's on the other.
+  * While the dock in front of the windows shows, the one on the desktop is
+    not drawn, and with windows open the two look the same.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 19:50:00 +1100
+
 mfruitos-shell (0.59) trixie; urgency=medium
 
   * 0.56 and 0.58 in one: what was chosen on Settings' Desktop & Dock page,

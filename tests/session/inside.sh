@@ -45,7 +45,7 @@ apt-get install -y -q --no-install-recommends /tmp/debs/*.deb
 apt-get install -y -q --no-install-recommends python3-pytest grim fontconfig \
 	libglib2.0-bin python3-gi gir1.2-gtk-3.0 python3-dbusmock python3-dbus dbus-daemon \
 	pulseaudio pulseaudio-utils wtype wlrctl libnotify-bin wlr-randr htop xterm \
-	python3-tk packagekit
+	python3-tk packagekit gnome-keyring
 # D-Bus wants a machine ID, which the image leaves to the first boot.
 dbus-uuidgen --ensure
 dpkg-query -W -f '${Package} ${Version}\n' labwc cage greetd qml-qt6 \

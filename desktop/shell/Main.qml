@@ -89,6 +89,7 @@ QtObject {
                 withWindows: shell.deskChoices.withWindows
                 menuOpen: perScreen.dockMenu.dockStays
                 arranging: perScreen.background.homeScreen.editing
+                inFront: perScreen.dockFront.replaces
                 dropTarget: perScreen.background.homeScreen.overDock
                 dropKey: perScreen.background.homeScreen.dockKey
                 dropPoint: perScreen.background.homeScreen.pointer
@@ -362,6 +363,17 @@ QtObject {
         hasScreen: shell.hasScreen
         onVisibleChanged: {
             if (visible)
+                shell.closeAll(null);
+        }
+    }
+
+    // The saved passwords are locked and a program wants them: over
+    // everything too, and the app fades in from under it.
+    property KeyringScreen keyringScreen: KeyringScreen {
+        screen: shell.firstScreen
+        hasScreen: shell.hasScreen
+        onOpenChanged: {
+            if (open)
                 shell.closeAll(null);
         }
     }

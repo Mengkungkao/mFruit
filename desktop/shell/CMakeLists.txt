@@ -5,7 +5,7 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.59 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.63 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -20,6 +20,8 @@ pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
 pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
 # polkit's library for authentication agents, for the password prompt.
 pkg_check_modules(POLKIT REQUIRED IMPORTED_TARGET polkit-agent-1)
+# GNOME's library for prompts, for the one that opens the saved passwords.
+pkg_check_modules(GCR REQUIRED IMPORTED_TARGET gcr-4)
 # The compositor's client library, for the screens, and its scanner.
 pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
 pkg_get_variable(WAYLAND_SCANNER wayland-scanner wayland_scanner)
@@ -85,6 +87,8 @@ set(shell_sources
     "${common_dir}/icontile.h" "${common_dir}/icontile.cpp"
     src/passwordagent.h src/passwordagent.cpp
     src/polkitagent.h src/polkitagent.cpp
+    src/keyringagent.h src/keyringagent.cpp
+    src/keyringprompter.h src/keyringprompter.cpp
     src/screensound.h src/screensound.cpp
     src/hdmiports.h src/hdmiports.cpp
     src/speakersound.h src/speakersound.cpp
@@ -144,7 +148,7 @@ target_compile_definitions(mfruitshell PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_C
     MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}")
 target_link_libraries(mfruitshell PRIVATE
     Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus Qt6::WaylandClient PkgConfig::PULSE PkgConfig::GIO
-    PkgConfig::UDEV PkgConfig::XKBCOMMON PkgConfig::POLKIT PkgConfig::ALSA outputprotocol)
+    PkgConfig::UDEV PkgConfig::XKBCOMMON PkgConfig::POLKIT PkgConfig::GCR PkgConfig::ALSA outputprotocol)
 typing_rule(mfruitshell)
 
 set(module_dir "${MFRUITOS_QML_DIR}/MFruit/Shell")
@@ -160,11 +164,15 @@ set(shell_qml Main.qml ShellWindow.qml Background.qml Wallpaper.qml HomeLabel.qm
     HomeCell.qml FolderIcon.qml FolderView.qml HomeFolder.qml HomeDrag.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
     SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml CentreButton.qml CentreIcon.qml CentreLevel.qml CentreSurface.qml SoundList.qml
     Banners.qml BannerCard.qml BannerStack.qml
-    NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml ScreensChoices.qml
+    NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml KeyringScreen.qml KeyringPanel.qml
+    ScreensChoices.qml
     ScreensQuestion.qml MirrorRoom.qml PowerChoices.qml PowerQuestion.qml PowerScreen.qml RestCover.qml RestBlack.qml KeyboardHide.qml
     KeyboardHideButton.qml sizes.js
-    # Shared with Settings; here a link to it, for the tests.
-    "${common_dir}/qml/ScreensPicture.qml")
+    # Shared with Settings and the login and lock screens; here links to them,
+    # for the tests.
+    "${common_dir}/qml/ScreensPicture.qml"
+    "${common_dir}/qml/login/LinkButton.qml"
+    "${common_dir}/qml/login/PasswordField.qml")
 install(FILES home.json DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/mfruitos")
 install(FILES ${shell_qml} DESTINATION "${CMAKE_INSTALL_DATADIR}/mfruitos-shell")
 install(FILES terminal-light.xresources terminal-dark.xresources
@@ -206,7 +214,7 @@ if(BUILD_TESTING)
             TEST_SCHEMAS="${test_schemas}")
         add_dependencies(tst_${name} test-schemas)
         target_link_libraries(tst_${name} PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::DBus Qt6::Test PkgConfig::GIO
-            PkgConfig::UDEV PkgConfig::XKBCOMMON PkgConfig::POLKIT PkgConfig::PULSE PkgConfig::ALSA)
+            PkgConfig::UDEV PkgConfig::XKBCOMMON PkgConfig::POLKIT PkgConfig::GCR PkgConfig::PULSE PkgConfig::ALSA)
         add_test(NAME ${name} COMMAND tst_${name})
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     endforeach()
@@ -228,13 +236,21 @@ if(BUILD_TESTING)
     target_compile_definitions(tst_securitywarnings PRIVATE MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}")
     target_link_libraries(tst_securitywarnings PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::DBus Qt6::Test PkgConfig::GIO)
     add_test(NAME securitywarnings COMMAND tst_securitywarnings)
+    # The prompt for saved passwords, as programs ask for it, and as the
+    # real gnome-keyring does, on a bus and in a home of the test's own.
+    qt_add_executable(tst_keyring tests/tst_keyring.cpp src/logging.h src/logging.cpp
+        src/keyringagent.h src/keyringagent.cpp src/keyringprompter.h src/keyringprompter.cpp
+        "${common_dir}/tests/testbus.h" "${common_dir}/tests/testbus.cpp")
+    target_include_directories(tst_keyring PRIVATE src "${common_dir}/tests")
+    target_link_libraries(tst_keyring PRIVATE Qt6::Core Qt6::Qml Qt6::DBus Qt6::Test PkgConfig::GCR)
+    add_test(NAME keyring COMMAND tst_keyring)
     # Ending an app, against a systemd of the test's own.
     qt_add_executable(tst_appunits tests/tst_appunits.cpp ${shell_sources}
         "${common_dir}/tests/testbus.h" "${common_dir}/tests/testbus.cpp")
     target_include_directories(tst_appunits PRIVATE src "${common_dir}" "${common_dir}/tests")
     target_compile_definitions(tst_appunits PRIVATE MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}")
     target_link_libraries(tst_appunits PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::DBus Qt6::Test PkgConfig::GIO
-        PkgConfig::UDEV PkgConfig::XKBCOMMON PkgConfig::POLKIT PkgConfig::PULSE PkgConfig::ALSA)
+        PkgConfig::UDEV PkgConfig::XKBCOMMON PkgConfig::POLKIT PkgConfig::GCR PkgConfig::PULSE PkgConfig::ALSA)
     add_test(NAME appunits COMMAND tst_appunits)
     # The sound against a PulseAudio of the test's own; skipped without it.
     qt_add_executable(tst_volume tests/tst_volume.cpp src/logging.h src/logging.cpp ${volume_sources}
@@ -258,7 +274,7 @@ if(MFRUITOS_QML_IMPORT_PATH)
                  FolderIcon.qml FolderView.qml HomeFolder.qml HomeDrag.qml Search.qml SearchPanel.qml ShellBackdrop.qml Switcher.qml
                  SwitcherPanel.qml ControlCentre.qml ControlCentrePanel.qml CentreButton.qml CentreIcon.qml CentreLevel.qml CentreSurface.qml
                  SoundList.qml Banners.qml
-                 BannerCard.qml BannerStack.qml NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml
+                 BannerCard.qml BannerStack.qml NotificationCentre.qml NotificationList.qml PasswordPrompt.qml PasswordPanel.qml KeyringScreen.qml KeyringPanel.qml LinkButton.qml PasswordField.qml
                  ScreensChoices.qml ScreensQuestion.qml MirrorRoom.qml PowerChoices.qml PowerQuestion.qml PowerScreen.qml RestCover.qml RestBlack.qml
                  KeyboardHide.qml KeyboardHideButton.qml ScreensPicture.qml)
         add_test(NAME "qmllint-${file}"

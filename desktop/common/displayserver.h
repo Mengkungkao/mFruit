@@ -82,6 +82,10 @@ class DisplayServer : public QObject
     // Where the screens that are on stand: each has name, title, x, y, width,
     // height and main.
     Q_PROPERTY(QVariantList layout READ layout NOTIFY changed)
+    // Every connected screen as it is, or would be, on the extended desktop, in
+    // the order of arrangements: x, y, width, height and builtIn. For their
+    // pictures. Empty with a single screen.
+    Q_PROPERTY(QVariantList shapes READ shapes NOTIFY changed)
     // The plug of the main screen, or "" when none is on.
     Q_PROPERTY(QString mainScreen READ mainScreen NOTIFY changed)
     // Looks after the screens as they come and go, where kanshi and the
@@ -108,6 +112,7 @@ public:
     QVariantList arrangements() const;
     QString arrangement() const { return DisplayLogic::together(m_screens); }
     QVariantList layout() const;
+    QVariantList shapes() const;
     QString mainScreen() const { return DisplayLogic::mainScreen(m_screens, m_main); }
 
     // Waits until the compositor has said what screens there are, but no

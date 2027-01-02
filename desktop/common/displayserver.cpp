@@ -630,6 +630,22 @@ QVariantList DisplayServer::layout() const
     return list;
 }
 
+QVariantList DisplayServer::shapes() const
+{
+    if (m_screens.size() < 2)
+        return {};
+    QVariantList list;
+    for (const Screen &screen : DisplayLogic::arranged(m_screens, u"extend"_s, mainScreen(), savedText())) {
+        const QSize size = DisplayLogic::size(screen);
+        list << QVariantMap{{u"x"_s, screen.x},
+                            {u"y"_s, screen.y},
+                            {u"width"_s, size.width()},
+                            {u"height"_s, size.height()},
+                            {u"builtIn"_s, DisplayLogic::isBuiltIn(screen)}};
+    }
+    return list;
+}
+
 bool DisplayServer::ready() const
 {
     return m_available && !m_asking && m_applying == Purpose::None;

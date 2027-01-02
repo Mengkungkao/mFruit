@@ -71,6 +71,7 @@ private Q_SLOTS:
     void kanshiKeepsThePanelTurned();
 
     void arrangements();
+    void shapes();
     void duplicates();
     void putBackWhenPushedAside();
     void neverPutsItBackForEver();
@@ -576,6 +577,29 @@ void TestDisplay::arrangements()
     QCOMPARE(display.mainScreen(), hdmi2);
     m_server.unplug(hdmi1);
     QTRY_COMPARE(offered(display), QStringList());
+}
+
+// For the pictures: as on the extended desktop, whatever they do now, and
+// in the order of arrangements (by their plugs).
+void TestDisplay::shapes()
+{
+    const auto shape = [](int x, int width, int height, bool builtIn) {
+        return QVariantMap{{u"x"_s, x}, {u"y"_s, 0}, {u"width"_s, width}, {u"height"_s, height}, {u"builtIn"_s, builtIn}};
+    };
+    const QString panel = u"DSI-1"_s;
+    plugDell();
+    DisplaySettings display;
+    QTRY_COMPARE(display.screens()->rowCount(), 1);
+    QCOMPARE(display.shapes(), QVariantList());
+    m_server.plug(panel, QString(), {u"480x640@70981!"_s});
+    QTRY_COMPARE(display.shapes(), (QVariantList{shape(1920, 480, 640, true), shape(0, 1920, 1080, false)}));
+    // On its side, and alone.
+    m_server.set(panel, u"transform"_s, 3);
+    QTRY_COMPARE(display.shapes(), (QVariantList{shape(1920, 640, 480, true), shape(0, 1920, 1080, false)}));
+    m_server.set(hdmi1, u"off"_s, 1);
+    QTRY_COMPARE(display.arrangement(), u"only:DSI-1"_s);
+    QCOMPARE(display.shapes().size(), 2);
+    QCOMPARE(display.shapes()[0].toMap()[u"width"_s], 640);
 }
 
 void TestDisplay::duplicates()

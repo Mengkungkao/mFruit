@@ -37,8 +37,13 @@ Who chose one on Settings' Lock Screen page gets six dots in place of the
 password field (`PasscodePane.qml`), with number buttons when there is a touch
 screen or no keyboard. The sixth digit submits. The lock screen runs as the
 person, so it does not read the passcode's file: it asks `mfruitos-system`.
-After five wrong ones in a row only the password works, until it was right
+After ten wrong ones in a row only the password works, until it was right
 once ([design](../../docs/superpowers/specs/2027-01-01-passcode-design.md)).
+
+From the fourth wrong passcode or password in a row on, the next one waits: the
+pane says "Locked" and how long still (`WaitPane.qml` and `TryWait`, in
+[desktop/common](../common)), and the other of the two works meanwhile
+([design](../../docs/superpowers/specs/2027-01-02-wrong-tries-design.md)).
 
 ## What keeps it locked
 

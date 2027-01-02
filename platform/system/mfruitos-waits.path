@@ -1,0 +1,11 @@
+# After wrong passcodes or passwords the next one waits (src/tries.h). While
+# there is such a wait, mfruitos-waits.service runs.
+[Unit]
+Description=Waits after wrong passwords
+Documentation=file:///usr/share/doc/mfruitos-system/README.md
+
+[Path]
+PathExistsGlob=/var/lib/mfruitos-passcode/*wait
+
+[Install]
+WantedBy=paths.target

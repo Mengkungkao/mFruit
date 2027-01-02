@@ -41,6 +41,7 @@ Description: mFruit OS system service: settings that need an administrator
   - clearing the packages apt has downloaded;
   - a person's passcode, six digits that open the login screen and the lock
     screen in place of their password, and nothing else;
+  - the waits after several wrong passcodes or passwords in a row;
   - the people who can log in: adding, changing and deleting them, with
     AccountsService.
  .

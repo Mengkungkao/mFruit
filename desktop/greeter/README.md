@@ -50,8 +50,13 @@ keyboard connected. The dots turn into the password field when that is asked
 for, and back. The sixth digit submits. To greetd it is what was typed:
 `/etc/pam.d/mfruitos-login` has `mfruitos-system`'s
 `/usr/libexec/mfruitos-passcode` check it before the password is looked at.
-After five wrong ones in a row only the password works, until it was right
+After ten wrong ones in a row only the password works, until it was right
 once ([design](../../docs/superpowers/specs/2027-01-01-passcode-design.md)).
+
+From the fourth wrong passcode or password in a row on, the next one waits: the
+pane says "Locked" and how long still (`WaitPane.qml` and `TryWait`, in
+[desktop/common](../common)), and the other of the two works meanwhile
+([design](../../docs/superpowers/specs/2027-01-02-wrong-tries-design.md)).
 
 The person who logged in last comes first next time
 (`/var/lib/greetd/.config/mfruitos-greeter.conf`).

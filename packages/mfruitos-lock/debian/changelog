@@ -1,3 +1,17 @@
+mfruitos-lock (0.9) trixie; urgency=medium
+
+  * The person's picture, and the waits after wrong passcodes and passwords,
+    in one.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 23:15:00 +1100
+
+mfruitos-lock (0.8) trixie; urgency=medium
+
+  * After several wrong passcodes or passwords in a row, shows how long until
+    the next one is taken. While the passcode waits, the password works.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 21:25:41 +1100
+
 mfruitos-lock (0.7) trixie; urgency=medium
 
   * Shows the picture the person chose in Settings, in the place of their

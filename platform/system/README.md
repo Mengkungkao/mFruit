@@ -31,8 +31,23 @@ person's password, and nothing else ([design](../../docs/superpowers/specs/2027-
 The login screen's PAM file runs `/usr/libexec/mfruitos-passcode`; the lock
 screen, which runs as the person, and Settings call
 `org.mfruitos.System1.Passcode`, which is always about the caller. Setting it
-takes the person's own password. After five wrong tries in a row it is not
+takes the person's own password. After ten wrong tries in a row it is not
 taken until the password was right once.
+
+**Waits** ([design](../../docs/superpowers/specs/2027-01-02-wrong-tries-design.md)).
+After the fourth wrong passcode in a row the next one waits 1 minute, then 5
+and 10 minutes, 1 hour and 2 hours; the same for passwords at the login screen
+and the lock screen (`src/tries.h`). The same wrong one again counts once, and
+a right one of either forgets all. A restart begins the wait anew.
+`mfruitos-waits.path` starts `mfruitos-waits.service` while there is one, which
+takes it away when it is over. SSH, `sudo` and polkit's prompt neither count
+nor wait.
+
+`Confirm` asks for the person's own password and does nothing else: Settings'
+Lock Screen page opens with it.
+
+To end somebody's waits, as an administrator over SSH:
+`sudo rm -f /var/lib/mfruitos-passcode/1000.*`, with their number (`id -u`).
 
 To take somebody's passcode away: `sudo rm /var/lib/mfruitos-passcode/1000`,
 with their number (`id -u`).

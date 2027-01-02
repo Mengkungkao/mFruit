@@ -110,10 +110,13 @@ public:
     // As if it were not installed, until the next configureSystem or
     // resetSystem.
     Q_INVOKABLE void removeSystem();
-    // The person's passcode, as its file says; "" for none. Authorize, Set and
+    // The person's passcode, as its file says; "" for none. Authorize, Confirm, Set and
     // Remove are refused and put away as the settings are.
     Q_INVOKABLE void setPasscode(const QString &passcode);
     Q_INVOKABLE QString passcode() const;
+    // It was wrong too often, or the next one waits (0: not).
+    Q_INVOKABLE void setPasscodeSpent(bool spent);
+    Q_INVOKABLE void setPasscodeWait(int left, int takes);
     Q_INVOKABLE QVariantList systemCalls(const QString &method) const;
 
     // The Wi-Fi device added last.

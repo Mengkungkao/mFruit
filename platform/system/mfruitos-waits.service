@@ -1,0 +1,26 @@
+# Takes the waits after wrong passcodes and passwords away when they are over,
+# and ends with the last one: what is still there when the computer starts is
+# waited for again. mfruitos-waits.path starts it, so it has no [Install]
+# section. Whether a wait is over does not depend on it.
+[Unit]
+Description=End waits after wrong passwords
+Documentation=file:///usr/share/doc/mfruitos-system/README.md
+
+[Service]
+ExecStart=/usr/libexec/mfruitos-passcode waits
+ProtectSystem=strict
+ReadWritePaths=-/var/lib/mfruitos-passcode
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+PrivateNetwork=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+MemoryDenyWriteExecute=yes
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+TimerSlackNSec=1s

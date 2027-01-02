@@ -4,7 +4,7 @@
 # for each version of Qt. Needs Qt 6.8, as Debian Trixie ships it, and the
 # MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-lock VERSION 0.7 LANGUAGES C CXX)
+project(mfruitos-lock VERSION 0.9 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -46,6 +46,7 @@ set(lock_sources
     "${common_dir}/keyboards.h"
     "${common_dir}/personname.h" "${common_dir}/personname.cpp"
     "${common_dir}/personpicture.h" "${common_dir}/personpicture.cpp"
+    "${common_dir}/trywait.h" "${common_dir}/trywait.cpp"
 )
 set(lock_qml
     qml/Look.qml
@@ -59,6 +60,7 @@ set(lock_qml
     "${common_dir}/qml/login/PasscodePane.qml"
     "${common_dir}/qml/login/PasswordField.qml"
     "${common_dir}/qml/login/ScreenKeyboard.qml"
+    "${common_dir}/qml/login/WaitPane.qml"
 )
 # The QML files sit at the module's top, not in qml/.
 foreach(file ${lock_qml})
@@ -114,6 +116,10 @@ if(BUILD_TESTING)
     qt_add_executable(tst_pam tests/tst_pam.cpp)
     target_link_libraries(tst_pam PRIVATE mfruitlock Qt6::Test)
     add_test(NAME pam COMMAND tst_pam)
+    # How long the next try has to wait.
+    qt_add_executable(tst_trywait tests/tst_trywait.cpp)
+    target_link_libraries(tst_trywait PRIVATE mfruitlock Qt6::Test)
+    add_test(NAME trywait COMMAND tst_trywait)
     # It says its version without a screen.
     add_test(NAME version COMMAND mfruit-lock --version)
     set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "mfruit-lock ${PROJECT_VERSION}")

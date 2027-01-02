@@ -42,12 +42,23 @@ PasswordCheck::Answer askPasscode(const Secret &secret)
         qCWarning(lcLock).noquote() << "lock: the passcode cannot be checked -" << reply.errorName();
         return PasswordCheck::Failed;
     }
+    // "wait" too: the screen sees the wait for itself (TryWait).
     return reply.arguments().value(0).toString() == "right"_L1 ? PasswordCheck::Right : PasswordCheck::Wrong;
+}
+
+bool passwordWaits(const Secret &password)
+{
+    const QDBusMessage reply = call(u"Try"_s, password);
+    if (reply.type() == QDBusMessage::ReplyMessage)
+        return !reply.arguments().value(0, true).toBool();
+    qCWarning(lcLock).noquote() << "lock: the password is not counted -" << reply.errorName();
+    return false;
 }
 
 void renewPasscode(const Secret &password)
 {
-    if (!QFileInfo::exists(file(".tries"_L1)) && !QFileInfo::exists(file(".password"_L1)))
+    if (!QFileInfo::exists(file(".tries"_L1)) && !QFileInfo::exists(file(".password"_L1))
+        && !QFileInfo::exists(file(".password-tries"_L1)))
         return;
     const QDBusMessage reply = call(u"Renew"_s, password);
     if (reply.type() != QDBusMessage::ReplyMessage)

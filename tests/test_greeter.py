@@ -20,6 +20,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import time
 import tomllib
 from pathlib import Path
 
@@ -341,6 +342,84 @@ def test_it_fits_every_screen(qml, world, passcodes, people, keyboards, what):
                 assert a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1], (one, other, size)
 
 
+# After four wrong ones the next has to wait: mfruitos-system leaves how long.
+
+def keep_wait(folder, name, left, takes):
+    start = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    (folder / name).write_text(f"{start} {int(time.clock_gettime(time.CLOCK_BOOTTIME)) + left} {takes}\n")
+
+
+HELD = {"held": True, "pane": False, "field": False, "keyboard": False, "button": False}
+
+
+def test_while_the_passcode_waits_the_password_logs_in(qml, world, passcodes):
+    keep_wait(passcodes, "1000.wait", 600, 600)
+    result, requests, _ = probe(qml, world, "waits", users={"alice": "secret"}, keyboards=0)
+    assert result["start"] == {**HELD, "says": "Try again in 10 minutes", "other": "Use Password"}
+    assert result["typed"] == ""
+    password = result["password"]
+    assert (password["held"], password["pane"], password["field"], password["keyboard"]) == (False, False, True, True)
+    # Nothing was asked of greetd before the password.
+    assert [r.get("response") for r in requests if r["type"] == "post_auth_message_response"] == ["secret"]
+    assert requests[-1]["type"] == "start_session"
+
+
+def test_a_wrong_password_makes_the_next_one_wait(qml, world):
+    folder = world[0] / "passcodes"
+    folder.mkdir()
+    result, requests, _ = probe(qml, world, "waits-begin", users={"alice": "secret"}, keyboards=0,
+                                on_wrong=lambda _: keep_wait(folder, "1000.password-wait", 3, 60))
+    assert re.fullmatch(r"Try again in [23] seconds", result["begun"].pop("says"))
+    assert result["begun"] == {**HELD, "other": ""} and result["error"] == ""
+    # What is typed meanwhile goes nowhere; afterwards it logs in.
+    assert result["state"] == 0  # GreetdClient.Idle
+    assert result["after"]["held"] is False and result["after"]["field"] is True
+    assert [r.get("response") for r in requests if r["type"] == "post_auth_message_response"] == ["nope", "secret"]
+
+
+def test_each_person_waits_for_themselves(qml, world, passcodes):
+    keep_wait(passcodes, "1000.wait", 7200, 7200)
+    keep_wait(passcodes, "1000.password-wait", 3600, 3600)
+    result, requests, _ = probe(qml, world, "waits-people", users={}, keyboards=0)
+    assert result["alice"] == result["again"] == {**HELD, "says": "Try again in 2 hours", "other": ""}
+    assert result["bob"]["held"] is False and result["bob"]["field"] is True
+    # Nobody's, while the name is typed.
+    assert result["other"]["held"] is False and result["other"]["field"] is True
+    assert requests == []
+
+
+def test_a_wait_that_ends_leaves_the_list_of_people_alone(qml, world, passcodes):
+    keep_wait(passcodes, "1000.wait", 2, 60)
+    result, _, _ = probe(qml, world, "waits-list", users={}, keyboards=0)
+    assert result["start"]["held"] is True
+    assert result["listed"] is True and result["typing"] is True
+
+
+@pytest.mark.parametrize("people", [1, 2])
+@pytest.mark.parametrize("keyboards", [0, 1])
+def test_the_wait_fits_every_screen(qml, world, passcodes, people, keyboards):
+    keep_wait(passcodes, "1000.wait", 4800, 7200)
+    passwd = world[0] / "people"
+    passwd.write_text("".join(PASSWD.splitlines(keepends=True)[:2 + people]))
+    result, _, _ = probe(qml, world, "waits-fits", users={}, passwd=passwd, keyboards=keyboards)
+    sizes = result["sizes"][1:]
+    assert len(sizes) == 6
+    for size in sizes:
+        boxes = size["boxes"]
+        ring = boxes.pop("waitRing", None)
+        if ring:
+            boxes["waitRing"] = ring
+        assert set(boxes) - {"waitRing"} == {"clock" if keyboards else "smallClock", "changeUser", "card", "powerRow",
+                                          "waitTitle", "waitText", "waitOther"}, size
+        for name, (left, top, right, bottom) in boxes.items():
+            assert left >= 0 and top >= 0 and right <= size["width"] and bottom <= size["height"], (name, size)
+        names = sorted(boxes)
+        for i, one in enumerate(names):
+            for other in names[i + 1:]:
+                a, b = boxes[one], boxes[other]
+                assert a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1], (one, other, size)
+
+
 def test_greetd_runs_the_greeter_as_its_own_user():
     config = tomllib.loads((GREETER / "greetd" / "mfruitos.toml").read_text())
     assert config["default_session"] == {
@@ -396,6 +475,7 @@ def test_greetd_logs_in_through_pam_files_without_the_login_message():
         ["auth", "[success=ignore", "default=2]", "pam_exec.so", "quiet", helper, "has"],
         ["auth", "[success=ignore", "default=1]", "pam_exec.so", "quiet", "expose_authtok", helper, "check"],
         ["auth", "sufficient", "pam_permit.so"],
+        ["auth", "[success=ignore", "default=1]", "pam_exec.so", "quiet", "expose_authtok", helper, "refuse"],
         ["@include", "common-auth"],
         ["auth", "optional", "pam_exec.so", "quiet", helper, "renew"],
     ]
@@ -507,7 +587,8 @@ def test_logins_with_a_passcode(system_pam):
         pytest.skip("needs the mfruitos-system package installed")
     folder = Path("/var/lib/mfruitos-passcode")
     uid = pwd.getpwnam(PAM_USER).pw_uid
-    code, tries, needed = (folder / f"{uid}{ending}" for ending in ("", ".tries", ".password"))
+    endings = ("", ".tries", ".password", ".wait", ".password-tries", ".password-wait")
+    kept = code, tries, needed, wait, password_tries, password_wait = [folder / f"{uid}{ending}" for ending in endings]
     steps = ("authenticate", "account", "open_session")
 
     def log_in(secret):
@@ -519,21 +600,43 @@ def test_logins_with_a_passcode(system_pam):
         everything = log_in(PAM_PASSWORD)
         assert everything["authenticate"] == "Success" and everything["account"] == "Success"
         assert log_in("123456")["authenticate"] != "Success"
+        # Counted as a wrong password, which the right one forgets.
+        assert password_tries.read_text() == "1\n"
+        assert log_in(PAM_PASSWORD) == everything and not password_tries.exists()
         code.write_text(f"{PAM_USER}:{hashed('123456')}\n")
         code.chmod(0o600)
         assert log_in("123456") == everything
         # The password is as good, and not counted as a wrong passcode.
         assert log_in(PAM_PASSWORD) == everything
         assert not tries.exists()
-        for _ in range(5):
-            assert log_in("000000")["authenticate"] != "Success"
+        for count in range(1, 11):
+            assert log_in(f"{count:06}")["authenticate"] != "Success"
+            assert not password_tries.exists(), count
+            if count in (4, 9):
+                # Not even the right one, but the password would do.
+                assert wait.exists() and log_in("123456")["authenticate"] != "Success"
+                # That was a wrong password: the same one again is not counted.
+                assert password_tries.exists() == (count == 4)
+                password_tries.unlink(missing_ok=True)
+            wait.unlink(missing_ok=True)
         # Wrong too often: the password only, after which it counts again.
         assert needed.exists()
         assert log_in("123456")["authenticate"] != "Success"
         assert log_in(PAM_PASSWORD) == everything
         assert log_in("123456") == everything
+
+        # Passwords wait too, and the right one as well. The same one again is
+        # not counted.
+        for word in ("pear", "pear", "plum", "quince", "apple"):
+            assert log_in(word)["authenticate"] != "Success"
+        assert password_tries.read_text() == "4\n" and password_wait.exists()
+        assert log_in(PAM_PASSWORD)["authenticate"] != "Success"
+        assert password_tries.read_text() == "4\n"
+        password_wait.unlink()
+        assert log_in(PAM_PASSWORD) == everything
+        assert not password_tries.exists()
     finally:
-        for path in (code, tries, needed):
+        for path in kept:
             path.unlink(missing_ok=True)
 
 

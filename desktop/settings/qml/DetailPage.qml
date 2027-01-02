@@ -12,6 +12,9 @@
 // A page whose settings may wait for a restart gives restartSystem: a bar at
 // its bottom edge then says which do, with Restart Now (RestartBar).
 //
+// A page that shows its settings only to the person is shut until it knows who
+// it is (LockScreenPage).
+//
 // Opened at one of its settings (from search, or mfruit-settings PAGE/ITEM),
 // the page scrolls to the thing named "item-" + that setting's id and
 // lights it up for a moment.
@@ -41,6 +44,8 @@ StackPage {
     property alias overlay: overlayLayer.data
     // The computer's settings, on a page where some wait for a restart.
     property SystemSettings restartSystem: null
+    // Its settings do not show yet.
+    property bool shut: false
     // Why the page itself wants one, in a sentence; "" when it does not.
     property string restartReason: ""
     // For tests.
@@ -101,7 +106,7 @@ StackPage {
     function highlight(item) {
         flash.item = "";
         flash.target = null;
-        if (item === "")
+        if (item === "" || shut)
             return;
         const target = findItem(content, "item-" + item);
         if (target === null)
@@ -139,6 +144,7 @@ StackPage {
 
     // Once laid out: to the setting asked for.
     Component.onCompleted: Qt.callLater(() => page.highlight(page.itemId))
+    onShutChanged: Qt.callLater(() => page.highlight(page.itemId))
 
     NavigationBar {
         id: bar

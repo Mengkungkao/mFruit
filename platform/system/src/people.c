@@ -545,6 +545,15 @@ keep_home (const SystemConfig *config, GPtrArray *people, const SystemPerson *pe
   return done;
 }
 
+/* And the wrong ones before it, and what waits for them. */
+static gboolean
+forget_passcode (const SystemConfig *config, const SystemPerson *person, GError **error)
+{
+  SystemTries tries;
+  system_tries_init (&tries, config->passcodes, config->passcode_memory);
+  return system_passcode_remove (&tries, person->uid, error);
+}
+
 static gboolean
 delete_person (const SystemConfig *config, GPtrArray *people, const SystemPerson *person,
                SystemPeopleChange *change, GError **error)
@@ -556,7 +565,7 @@ delete_person (const SystemConfig *config, GPtrArray *people, const SystemPerson
   if (!forget_sudo (config, person->name, error)
       || !forget (config, "/var/spool/cron/crontabs", person->name, error)
       || !forget (config, "/var/lib/systemd/linger", person->name, error)
-      || !system_passcode_remove (config->passcodes, person->uid, error)
+      || !forget_passcode (config, person, error)
       || !delete_account (config, person->uid, !change->keep_files, error))
     return FALSE;
   wait_until_forgotten (config, person);
@@ -586,7 +595,7 @@ system_people_make (const SystemConfig *config, guint caller, SystemPeopleChange
       return set_administrator (config, person, change->administrator, error);
     case SYSTEM_PEOPLE_SET_PASSWORD:
       return set_password (config, person, change->password, error)
-             && system_passcode_remove (config->passcodes, person->uid, error);
+             && forget_passcode (config, person, error);
     case SYSTEM_PEOPLE_DELETE:
       return delete_person (config, people, person, change, error);
     case SYSTEM_PEOPLE_ADD:

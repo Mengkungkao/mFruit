@@ -2,10 +2,8 @@
 
 #include <crypt.h>
 #include <errno.h>
-#include <fcntl.h>
 #include <shadow.h>
 #include <string.h>
-#include <sys/file.h>
 #include <unistd.h>
 
 #include <glib/gstdio.h>
@@ -15,64 +13,12 @@
 #define HASH_PREFIX "$y$"
 #define HASH_COST 6
 
-static char *
-file_of (const char *folder, guint uid, const char *ending)
-{
-  return g_strdup_printf ("%s/%u%s", folder, uid, ending);
-}
-
-static gboolean
-failed (GError **error, const char *what, const char *path)
-{
-  int why = errno;
-  g_set_error (error, G_IO_ERROR, g_io_error_from_errno (why), "cannot %s %s: %s", what, path, g_strerror (why));
-  return FALSE;
-}
-
-/* One at a time, among all the programs that use the folder; closing the
- * file lets go. */
-static int
-lock_folder (const char *folder, GError **error)
-{
-  g_autofree char *path = g_build_filename (folder, "lock", NULL);
-  int fd = open (path, O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
-  if (fd < 0)
-    {
-      failed (error, "open", path);
-      return -1;
-    }
-  int result;
-  do
-    result = flock (fd, LOCK_EX);
-  while (result != 0 && errno == EINTR);
-  if (result != 0)
-    {
-      failed (error, "lock", path);
-      close (fd);
-      return -1;
-    }
-  return fd;
-}
-
-static gboolean
-write_file_safely (const char *path, const char *text, GError **error)
-{
-  return g_file_set_contents_full (path, text, -1, G_FILE_SET_CONTENTS_CONSISTENT | G_FILE_SET_CONTENTS_DURABLE, 0600,
-                                   error);
-}
-
-static gboolean
-remove_file (const char *path, GError **error)
-{
-  return g_unlink (path) == 0 || errno == ENOENT || failed (error, "delete", path);
-}
-
 /* The hash; NULL when there is none for this name: a number may have been
  * somebody else's. */
 static char *
 read_hash (const char *folder, const char *user, guint uid)
 {
-  g_autofree char *path = file_of (folder, uid, "");
+  g_autofree char *path = system_tries_file (folder, uid, "");
   g_autofree char *text = NULL;
   if (!g_file_get_contents (path, &text, NULL, NULL))
     return NULL;
@@ -118,68 +64,64 @@ gboolean
 system_passcode_usable (const char *folder, const char *user, guint uid)
 {
   g_autofree char *hash = read_hash (folder, user, uid);
-  g_autofree char *needed = file_of (folder, uid, ".password");
+  g_autofree char *needed = system_tries_file (folder, uid, ".password");
   return hash != NULL && !g_file_test (needed, G_FILE_TEST_EXISTS);
 }
 
-static guint
-read_tries (const char *path)
+/* With the folder locked. */
+static gboolean
+forget (const SystemTries *tries, guint uid, GError **error)
 {
-  g_autofree char *text = NULL;
-  guint64 tries;
-  if (!g_file_get_contents (path, &text, NULL, NULL))
-    return 0;
-  /* One that cannot be read counts as the last. */
-  return g_ascii_string_to_unsigned (g_strchomp (text), 10, 0, SYSTEM_PASSCODE_TRIES, &tries, NULL)
-         ? (guint) tries : SYSTEM_PASSCODE_TRIES;
+  g_autofree char *needed = system_tries_file (tries->folder, uid, ".password");
+  return system_tries_forget (tries, uid, error) && system_tries_delete (needed, error);
 }
 
 static gboolean
-forget_tries (const char *folder, guint uid, GError **error)
-{
-  g_autofree char *tries = file_of (folder, uid, ".tries");
-  g_autofree char *needed = file_of (folder, uid, ".password");
-  return remove_file (tries, error) && remove_file (needed, error);
-}
-
-static gboolean
-check_locked (const char *folder, const char *user, guint uid, const char *code, SystemPasscodeAnswer *answer,
+check_locked (const SystemTries *tries, const char *user, guint uid, const char *code, SystemPasscodeAnswer *answer,
               GError **error)
 {
   *answer = SYSTEM_PASSCODE_NEEDS_PASSWORD;
-  if (!system_passcode_usable (folder, user, uid))
+  g_autofree char *hash = read_hash (tries->folder, user, uid);
+  if (hash == NULL || !system_passcode_usable (tries->folder, user, uid))
     return TRUE;
-  g_autofree char *hash = read_hash (folder, user, uid);
-  g_autofree char *tries_file = file_of (folder, uid, ".tries");
-  g_autofree char *needed = file_of (folder, uid, ".password");
-  if (hash == NULL)
-    return TRUE;
+  if (system_tries_left (tries, uid, SYSTEM_TRIES_PASSCODE) > 0)
+    {
+      *answer = SYSTEM_PASSCODE_WAITS;
+      return TRUE;
+    }
+  if (system_tries_same (tries, uid, SYSTEM_TRIES_PASSCODE, code))
+    {
+      *answer = SYSTEM_PASSCODE_WRONG;
+      return TRUE;
+    }
 
-  /* Counted first. */
-  guint tries = read_tries (tries_file) + 1;
-  g_autofree char *count = g_strdup_printf ("%u\n", MIN (tries, SYSTEM_PASSCODE_TRIES));
-  if (!write_file_safely (tries_file, count, error)
-      || (tries >= SYSTEM_PASSCODE_TRIES && !write_file_safely (needed, "", error)))
+  /* Counted first. A count that cannot be read is the last one. */
+  guint count = system_tries_count (tries, uid, SYSTEM_TRIES_PASSCODE, SYSTEM_PASSCODE_TRIES) + 1;
+  gboolean last = count >= SYSTEM_PASSCODE_TRIES;
+  g_autofree char *needed = system_tries_file (tries->folder, uid, ".password");
+  if (!system_tries_keep (tries, uid, SYSTEM_TRIES_PASSCODE, MIN (count, SYSTEM_PASSCODE_TRIES), !last, error)
+      || (last && !system_tries_write (needed, "", 0600, error)))
     return FALSE;
-  if (tries > SYSTEM_PASSCODE_TRIES)
+  if (count > SYSTEM_PASSCODE_TRIES)
     return TRUE;
   if (matches (code, hash))
     {
       *answer = SYSTEM_PASSCODE_RIGHT;
-      return forget_tries (folder, uid, error);
+      return forget (tries, uid, error);
     }
-  if (tries < SYSTEM_PASSCODE_TRIES)
+  system_tries_remember (tries, uid, SYSTEM_TRIES_PASSCODE, code);
+  if (!last)
     *answer = SYSTEM_PASSCODE_WRONG;
   return TRUE;
 }
 
 gboolean
-system_passcode_check (const char *folder, const char *user, guint uid, const char *code,
+system_passcode_check (const SystemTries *tries, const char *user, guint uid, const char *code,
                        SystemPasscodeAnswer *answer, GError **error)
 {
   *answer = SYSTEM_PASSCODE_NEEDS_PASSWORD;
   /* Nobody has one: there may be no folder. */
-  if (!system_passcode_usable (folder, user, uid))
+  if (!system_passcode_usable (tries->folder, user, uid))
     return TRUE;
   /* What cannot be one is no try: a password, at the login screen. */
   if (!system_passcode_valid (code))
@@ -187,62 +129,91 @@ system_passcode_check (const char *folder, const char *user, guint uid, const ch
       *answer = SYSTEM_PASSCODE_WRONG;
       return TRUE;
     }
-  int lock = lock_folder (folder, error);
+  int lock = system_tries_lock (tries->folder, error);
   if (lock < 0)
     return FALSE;
-  gboolean done = check_locked (folder, user, uid, code, answer, error);
+  gboolean done = check_locked (tries, user, uid, code, answer, error);
   close (lock);
   return done;
 }
 
 gboolean
-system_passcode_set (const char *folder, const char *user, guint uid, const char *code, GError **error)
+system_passcode_set (const SystemTries *tries, const char *user, guint uid, const char *code, GError **error)
 {
-  if (g_mkdir_with_parents (folder, 0755) != 0)
-    return failed (error, "make", folder);
+  if (g_mkdir_with_parents (tries->folder, 0755) != 0)
+    return system_tries_failed (error, "make", tries->folder);
   char salt[CRYPT_GENSALT_OUTPUT_SIZE];
   /* With no bytes given, it takes the kernel's random ones. */
   if (crypt_gensalt_rn (HASH_PREFIX, HASH_COST, NULL, 0, salt, sizeof salt) == NULL)
-    return failed (error, "make a salt for", "the passcode");
+    return system_tries_failed (error, "make a salt for", "the passcode");
   struct crypt_data *data = g_new0 (struct crypt_data, 1);
   const char *hash = crypt_r (code, salt, data);
   g_autofree char *text = hash != NULL && hash[0] == '$' ? g_strdup_printf ("%s:%s\n", user, hash) : NULL;
   explicit_bzero (data, sizeof *data);
   g_free (data);
   if (text == NULL)
-    return failed (error, "hash", "the passcode");
-  int lock = lock_folder (folder, error);
+    return system_tries_failed (error, "hash", "the passcode");
+  int lock = system_tries_lock (tries->folder, error);
   if (lock < 0)
     return FALSE;
-  g_autofree char *path = file_of (folder, uid, "");
-  gboolean done = write_file_safely (path, text, error) && forget_tries (folder, uid, error);
+  g_autofree char *path = system_tries_file (tries->folder, uid, "");
+  gboolean done = system_tries_write (path, text, 0600, error) && forget (tries, uid, error);
   close (lock);
   return done;
 }
 
 gboolean
-system_passcode_remove (const char *folder, guint uid, GError **error)
+system_passcode_remove (const SystemTries *tries, guint uid, GError **error)
 {
-  if (!g_file_test (folder, G_FILE_TEST_IS_DIR))
+  if (!g_file_test (tries->folder, G_FILE_TEST_IS_DIR))
     return TRUE;
-  int lock = lock_folder (folder, error);
+  int lock = system_tries_lock (tries->folder, error);
   if (lock < 0)
     return FALSE;
-  g_autofree char *path = file_of (folder, uid, "");
-  gboolean done = remove_file (path, error) && forget_tries (folder, uid, error);
+  g_autofree char *path = system_tries_file (tries->folder, uid, "");
+  gboolean done = system_tries_delete (path, error) && forget (tries, uid, error);
   close (lock);
   return done;
 }
 
 gboolean
-system_passcode_renew (const char *folder, guint uid, GError **error)
+system_password_try (const SystemTries *tries, guint uid, const char *password, gboolean *may, GError **error)
 {
-  if (!g_file_test (folder, G_FILE_TEST_IS_DIR))
+  *may = TRUE;
+  /* Nothing typed is no try. */
+  if (*password == '\0')
     return TRUE;
-  int lock = lock_folder (folder, error);
+  if (g_mkdir_with_parents (tries->folder, 0755) != 0)
+    return system_tries_failed (error, "make", tries->folder);
+  int lock = system_tries_lock (tries->folder, error);
   if (lock < 0)
     return FALSE;
-  gboolean done = forget_tries (folder, uid, error);
+  gboolean done = TRUE;
+  if (system_tries_left (tries, uid, SYSTEM_TRIES_PASSWORD) > 0)
+    *may = FALSE;
+  /* At the login screen a wrong passcode goes on to be checked as the
+   * password. */
+  else if (!system_tries_same (tries, uid, SYSTEM_TRIES_PASSWORD, password)
+           && !system_tries_same (tries, uid, SYSTEM_TRIES_PASSCODE, password))
+    {
+      /* One that cannot be read starts again: nobody is shut out for it. */
+      guint count = system_tries_count (tries, uid, SYSTEM_TRIES_PASSWORD, 0) + 1;
+      done = system_tries_keep (tries, uid, SYSTEM_TRIES_PASSWORD, count, TRUE, error);
+      system_tries_remember (tries, uid, SYSTEM_TRIES_PASSWORD, password);
+    }
+  close (lock);
+  return done;
+}
+
+gboolean
+system_password_was_right (const SystemTries *tries, guint uid, GError **error)
+{
+  if (!g_file_test (tries->folder, G_FILE_TEST_IS_DIR))
+    return TRUE;
+  int lock = system_tries_lock (tries->folder, error);
+  if (lock < 0)
+    return FALSE;
+  gboolean done = forget (tries, uid, error);
   close (lock);
   return done;
 }

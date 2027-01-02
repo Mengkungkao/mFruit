@@ -391,6 +391,127 @@ static void dark(void)
     adw_style_manager_set_color_scheme(adw_style_manager_get_default(), ADW_COLOR_SCHEME_DEFAULT);
 }
 
+static int rows_in(GtkWidget *list)
+{
+    int rows = 0;
+    while (gtk_list_box_get_row_at_index(GTK_LIST_BOX(list), rows) != NULL)
+        ++rows;
+    return rows;
+}
+
+static void press(GtkWidget *entry, guint key)
+{
+    g_autoptr(GListModel) controllers = gtk_widget_observe_controllers(entry);
+    for (guint i = 0; i < g_list_model_get_n_items(controllers); ++i) {
+        g_autoptr(GObject) controller = g_list_model_get_item(controllers, i);
+        gboolean done = FALSE;
+        if (GTK_IS_EVENT_CONTROLLER_KEY(controller))
+            g_signal_emit_by_name(controller, "key-pressed", key, 0, 0, &done);
+    }
+}
+
+// What fits comes up while typing, for a finger and for a keyboard.
+static void guesses(void)
+{
+    g_autoptr(Library) library = library_in("guesses");
+    g_autofree char *hills = page("hills.html");
+    g_autofree char *bread = page("bread.html");
+    library_visit(library, hills, "Hills & Harbours");
+    library_visit(library, "https://harbour.example/", "Boats & <i>Bread</i>");
+    library_add_bookmark(library, bread, "Bread for Beginners");
+    BrowserWindow *window = window_new(library, 480, 608);
+    act(window, "win.address");
+    WAIT_FOR(is_typing(window));
+    GtkWidget *entry = seen(window, "address");
+    g_assert_null(seen(window, "guesses"));
+    gtk_editable_set_text(GTK_EDITABLE(entry), "har");
+    WAIT_FOR(seen(window, "guesses") != NULL);
+    g_assert_cmpint(rows_in(seen(window, "guesses")), ==, 2);
+    gtk_editable_set_text(GTK_EDITABLE(entry), "bread");
+    WAIT_FOR(rows_in(seen(window, "guesses")) == 2);
+    picture(window, "phone-guesses");
+    // With the on-screen keyboard.
+    gtk_window_set_default_size(GTK_WINDOW(window), 480, 380);
+    WAIT_FOR(gtk_widget_get_height(GTK_WIDGET(window)) == 380);
+    picture(window, "phone-guesses-low");
+    gtk_editable_set_text(GTK_EDITABLE(entry), "nothing like it");
+    WAIT_FOR(seen(window, "guesses") == NULL);
+    gtk_editable_set_text(GTK_EDITABLE(entry), "bread");
+    WAIT_FOR(seen(window, "guesses") != NULL);
+    // Enter opens what was typed, and after Down the page that is marked.
+    press(entry, GDK_KEY_Down);
+    press(entry, GDK_KEY_Up);
+    g_assert_null(gtk_list_box_get_selected_row(GTK_LIST_BOX(seen(window, "guesses"))));
+    press(entry, GDK_KEY_Down);
+    g_signal_emit_by_name(entry, "activate");
+    WAIT_FOR(g_str_equal(title(window), "Bread for <b>Beginners</b>"));
+    WAIT_FOR(seen(window, "guesses") == NULL && !is_typing(window));
+
+    // At the top, under the address; a press opens it.
+    gtk_window_set_default_size(GTK_WINDOW(window), 640, 228);
+    WAIT_FOR(seen(window, "bar") != NULL && gtk_widget_get_height(GTK_WIDGET(window)) == 228);
+    act(window, "win.address");
+    entry = seen(window, "address");
+    library_add_bookmark(library, "https://bridge.example/", "Bridges");
+    gtk_editable_set_text(GTK_EDITABLE(entry), "b");
+    WAIT_FOR(seen(window, "card-of-guesses") != NULL);
+    g_assert_cmpint(rows_in(seen(window, "card-of-guesses")), ==, 3);
+    wait_ms(100);
+    graphene_rect_t where;
+    g_assert_true(gtk_widget_compute_bounds(seen(window, "card-of-guesses"), GTK_WIDGET(window), &where));
+    g_assert_cmpfloat(where.origin.y + where.size.height, <=, 228);
+    picture(window, "lying-guesses-low");
+    gtk_window_set_default_size(GTK_WINDOW(window), 1180, 704);
+    WAIT_FOR(seen(window, "light") != NULL);
+    act(window, "win.address");
+    gtk_editable_set_text(GTK_EDITABLE(entry), "b");
+    WAIT_FOR(seen(window, "card-of-guesses") != NULL);
+    picture(window, "wide-guesses");
+    press(entry, GDK_KEY_Escape);
+    WAIT_FOR(!is_typing(window) && seen(window, "card-of-guesses") == NULL);
+    act(window, "win.address");
+    gtk_editable_set_text(GTK_EDITABLE(entry), "hills");
+    WAIT_FOR(seen(window, "card-of-guesses") != NULL);
+    gtk_widget_activate(GTK_WIDGET(gtk_list_box_get_row_at_index(GTK_LIST_BOX(seen(window, "card-of-guesses")), 0)));
+    WAIT_FOR(g_str_equal(title(window), "Hills & Harbours"));
+    WAIT_FOR(!is_typing(window));
+    gtk_window_destroy(GTK_WINDOW(window));
+}
+
+// What is not to be seen is not built, and nothing is built twice for one page.
+static void lists(void)
+{
+    g_autoptr(Library) library = library_in("lists");
+    g_autofree char *hills = page("hills.html");
+    for (int i = 0; i < 100; ++i) {
+        g_autofree char *uri = g_strdup_printf("https://%d.example/", i);
+        library_visit(library, uri, uri);
+    }
+    BrowserWindow *window = window_new(library, 1180, 704);
+    act(window, "win.sidebar");
+    WAIT_FOR(seen(window, "here") != NULL);
+    // Each step of the loading bar leaves the row of the tab as it is.
+    type(window, hills);
+    WAIT_FOR(g_str_equal(title(window), "Hills & Harbours"));
+    wait_ms(300);
+    GtkWidget *row = seen(window, "here");
+    g_signal_emit_by_name(tab(window), "progress");
+    g_signal_emit_by_name(tab(window), "changed");
+    g_assert_true(seen(window, "here") == row);
+    act(window, "win.history");
+    // Not the list of the tabs, which leaves with a movement.
+    wait_ms(600);
+    GtkWidget *list = seen(window, "place");
+    g_assert_cmpint(rows_in(list), ==, 30);
+    gboolean done = FALSE;
+    g_signal_emit_by_name(gtk_widget_get_ancestor(list, GTK_TYPE_SCROLLED_WINDOW), "edge-reached", GTK_POS_BOTTOM, &done);
+    g_assert_cmpint(rows_in(list), ==, 60);
+    for (int i = 0; i < 4; ++i)
+        g_signal_emit_by_name(gtk_widget_get_ancestor(list, GTK_TYPE_SCROLLED_WINDOW), "edge-reached", GTK_POS_BOTTOM, &done);
+    g_assert_cmpint(rows_in(list), ==, 101);
+    gtk_window_destroy(GTK_WINDOW(window));
+}
+
 static void remove_all(const char *path)
 {
     g_autoptr(GDir) dir = g_file_test(path, G_FILE_TEST_IS_SYMLINK) ? NULL : g_dir_open(path, 0, NULL);
@@ -439,6 +560,8 @@ int main(int argc, char **argv)
     g_test_add_func("/window/again", again);
     g_test_add_func("/window/download", download);
     g_test_add_func("/window/dark", dark);
+    g_test_add_func("/window/guesses", guesses);
+    g_test_add_func("/window/lists", lists);
     const int result = g_test_run();
     g_object_unref(session);
     remove_all(folder);

@@ -36,6 +36,7 @@ RUN apt-get update \
       iproute2 \
       libarchive-dev \
       libcurl4-openssl-dev \
+      libgcrypt20-dev \
       libglib2.0-dev \
       libgudev-1.0-dev \
       libjson-glib-dev \

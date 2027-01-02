@@ -1,9 +1,17 @@
-mfruitos-processing (0.9) trixie; urgency=medium
+mfruitos-processing (0.11) trixie; urgency=medium
 
   * Somebody whose name was never set is called by their user name, and no
     longer Raspberry Pi OS.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 23:40:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 07:10:00 +1100
+
+mfruitos-processing (0.10) trixie; urgency=medium
+
+  * Over the on-screen keyboard of a small screen, the search field and the
+    list have the window, without the title and the figures: the field was
+    below the edge.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 04:24:34 +1100
 
 mfruitos-processing (0.8) trixie; urgency=medium
 

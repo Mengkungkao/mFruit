@@ -51,11 +51,18 @@ void ToplevelHandle::zwlr_foreign_toplevel_handle_v1_output_enter(struct ::wl_ou
 {
     if (!m_outputs.contains(output))
         m_outputs.append(output);
+    Q_EMIT moved();
 }
 
 void ToplevelHandle::zwlr_foreign_toplevel_handle_v1_output_leave(struct ::wl_output *output)
 {
     m_outputs.removeAll(output);
+    Q_EMIT moved();
+}
+
+void ToplevelHandle::zwlr_foreign_toplevel_handle_v1_parent(struct ::zwlr_foreign_toplevel_handle_v1 *parent)
+{
+    m_hasParent = parent;
 }
 
 QStringList ToplevelHandle::screens() const
@@ -122,6 +129,9 @@ Windows::Windows(QObject *parent)
         connect(handle, &ToplevelHandle::changed, this, [this, handle] {
             noteActive(handle);
             noteFull(handle);
+            // Out of minimised, for one, on the screen it came to meanwhile.
+            if (handle->fillScreen().elsewhere)
+                m_moving.start();
             const qsizetype row = m_windows.indexOf(handle);
             if (row < 0) {
                 add(handle);
@@ -133,8 +143,17 @@ Windows::Windows(QObject *parent)
             updateShowing();
             log();
         });
+        connect(handle, &ToplevelHandle::moved, this, [this] { m_moving.start(); });
         connect(handle, &ToplevelHandle::closed, this, [this, handle] { remove(handle); });
     });
+
+    // When a screen goes or is arranged anew, the compositor moves windows
+    // more than once. Only where they end up counts.
+    m_moving.setSingleShot(true);
+    m_moving.setInterval(500);
+    connect(&m_moving, &QTimer::timeout, this, &Windows::fillScreens);
+    connect(qGuiApp, &QGuiApplication::screenAdded, this, [this] { m_moving.start(); });
+    connect(qGuiApp, &QGuiApplication::screenRemoved, this, [this] { m_moving.start(); });
 }
 
 Windows *Windows::instance()
@@ -237,6 +256,22 @@ void Windows::opened(ToplevelHandle *handle)
     }
     qCDebug(lcWindows).noquote() << "windows:" << state.appId << "was left in full screen";
     handle->set_maximized();
+}
+
+// Windows that came to a built-in screen from another one fill it, as they
+// do when they are opened there (FillScreen). Not dialogs, and not Settings,
+// which finds its own size on each screen.
+void Windows::fillScreens()
+{
+    for (ToplevelHandle *handle : std::as_const(m_windows)) {
+        const ToplevelHandle::State &state = handle->state();
+        if (!handle->fillScreen().cameTo(handle->screens(), state.minimized, isBuiltIn) || handle->hasParent()
+            || state.maximized || state.fullscreen || state.appId == "org.mfruitos.Settings"_L1)
+            continue;
+        qCDebug(lcWindows).noquote() << "windows:" << state.appId << "came to" << handle->screens().join(u", "_s)
+                                     << "and fills it";
+        handle->set_maximized();
+    }
 }
 
 void Windows::tellChanged()
@@ -407,6 +442,10 @@ QVariantMap Windows::front(const QString &screen) const
 
 bool Windows::isBuiltIn(const QString &screen)
 {
+    // For tests: the name of a screen that counts as one.
+    static const QString pretended = qEnvironmentVariable("MFRUIT_SHELL_BUILT_IN");
+    if (!pretended.isEmpty() && screen == pretended)
+        return true;
     DisplayLogic::Screen named;
     named.name = screen;
     return DisplayLogic::isBuiltIn(named);

@@ -1,6 +1,7 @@
 // The Appearance page with the mouse and the keyboard, against GNOME's
 // settings in memory (mockLook of tst_qml.cpp): the value in the list, light
-// and dark, the accent colours, the wallpapers and a picture of one's own.
+// and dark, the accent colours, the wallpapers and a picture of one's own
+// (the chooser for it is in tst_picturechooser.qml).
 import QtQuick
 import QtTest
 import MFruit
@@ -64,8 +65,6 @@ Item {
             return Qt.colorEqual(a, b);
         }
 
-        // Off screen no compositor gives the window the keyboard back when
-        // the file chooser's window has gone.
         function takeKeyboard() {
             root.Window.window.requestActivate();
             tryVerify(() => root.Window.window.activeFocusItem !== null);
@@ -161,17 +160,32 @@ Item {
             compare(find("preview", find("mode-light")).picture, "");
         }
 
-        // Takes a file in the chooser. Off screen it is Qt's own, in a window
-        // that the test cannot reach: it opens with the file selected.
-        function pick(page, name) {
+        // The button at the top right of a sheet.
+        function doneButton(sheet) {
+            const look = item => item.text === sheet.doneText && item.visible ? item
+                : Array.from(item.children).reduce((found, child) => found ?? look(child), null);
+            const button = look(sheet.panel);
+            verify(button !== null, "no " + sheet.doneText);
+            return button;
+        }
+
+        // Taps a picture in the chooser.
+        function show(page, name) {
             click("choosePicture");
             tryVerify(() => page.chooser !== null && page.chooser.visible);
-            page.chooser.reject();
-            tryVerify(() => !page.chooser.visible);
-            page.chooser.selectedFile = mockLook.picture(name);
-            click("choosePicture");
-            tryVerify(() => page.chooser.visible);
-            page.chooser.accept();
+            // Once it has come up.
+            tryCompare(page.chooser.panel, "y", page.chooser.height - page.chooser.panel.height);
+            tryVerify(() => findChild(page.chooser, "entry-" + name) !== null);
+            wait(50);
+            mouseClick(find("entry-" + name, page.chooser));
+            verify(page.chooser.opened);
+        }
+
+        // And takes it.
+        function pick(page, name) {
+            show(page, name);
+            mouseClick(doneButton(page.chooser));
+            compare(page.chooser.selectedFile, mockLook.picture(name));
             verify(view.appearance.busy);
             verify(!find("choosePicture").enabled);
             tryVerify(() => !page.chooser.visible);
@@ -203,8 +217,22 @@ Item {
             tryVerify(() => !page.chooser.visible);
             compare(mockLook.wallpaper(false), "");
             compare(mockLook.copies().length, 0);
-            takeKeyboard();
             verify(find("choosePicture").activeFocus);
+        }
+
+        // One that cannot be read after all, from the chooser: the message has
+        // the keyboard, and gives it back.
+        function test_no_picture_from_the_chooser() {
+            const page = startPage();
+            show(page, "text.png");
+            tryCompare(page.chooser, "doneEnabled", false);
+            // As if it had been one until now.
+            page.chooser.close();
+            page.chooser.accepted();
+            tryVerify(() => page.messageAlert.opened);
+            tryVerify(() => !page.chooser.visible);
+            keyClick(Qt.Key_Return);
+            tryVerify(() => !page.messageAlert.opened);
         }
 
         function test_a_file_that_is_no_picture() {

@@ -110,10 +110,13 @@ public:
     // As if it were not installed, until the next configureSystem or
     // resetSystem.
     Q_INVOKABLE void removeSystem();
-    // The person's passcode, as its file says; "" for none. Authorize, Confirm, Set and
-    // Remove are refused and put away as the settings are.
+    // The person's passcode, as its file says; "" for none. Confirm, Set and
+    // Remove are refused and put away as the settings are; the password for
+    // the last two is "apple".
     Q_INVOKABLE void setPasscode(const QString &passcode);
     Q_INVOKABLE QString passcode() const;
+    // Set does it, and Remove takes it away.
+    Q_INVOKABLE void setPasscodeOpensSaved(bool opens);
     // It was wrong too often, or the next one waits (0: not).
     Q_INVOKABLE void setPasscodeSpent(bool spent);
     Q_INVOKABLE void setPasscodeWait(int left, int takes);

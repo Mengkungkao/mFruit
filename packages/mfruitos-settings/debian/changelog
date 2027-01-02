@@ -1,16 +1,32 @@
-mfruitos-settings (0.45) trixie; urgency=medium
-
-  * Default Apps, in General: which app opens links, email, pictures, PDFs,
-    music, videos, text files and folders.
-
- -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 02:25:00 +1100
-
-mfruitos-settings (0.44) trixie; urgency=medium
+mfruitos-settings (0.48) trixie; urgency=medium
 
   * Startup Apps, in General: the apps that open when a person logs in. One
     can be added, turned off and taken out.
+  * Default Apps, in General: which app opens links, email, pictures, PDFs,
+    music, videos, text files and folders.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 23:40:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 07:10:00 +1100
+
+mfruitos-settings (0.47) trixie; urgency=medium
+
+  * Choosing a picture, for the wallpaper or for oneself, shows the pictures
+    themselves, in Pictures, Downloads, Desktop, the home folder and on USB
+    sticks. A tap shows one large, and Choose takes it: nothing moves or grows
+    for it. The window for it that Settings had from GTK did not fit the
+    Whisplay HAT Plus and grew with the picture, and its Choose button was off
+    the edge.
+  * Does not need qml6-module-qtquick-dialogs any more.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 04:24:34 +1100
+
+mfruitos-settings (0.46) trixie; urgency=medium
+
+  * Turning the passcode on, changing it and turning it off take the password
+    on the same sheet, in place of a window before it.
+  * The Lock Screen page says whether the passcode opens the saved passwords
+    too. One from before mfruitos-system 0.22 does after Change Passcode.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 02:35:17 +1100
 
 mfruitos-settings (0.43) trixie; urgency=medium
 

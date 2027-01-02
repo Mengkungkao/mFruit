@@ -1,0 +1,18 @@
+# mFruit OS: PCManFM, the file manager, is File on the home screen, in search
+# and in the dock. The shell reads this folder before
+# /usr/share/applications/, so this copy wins over PCManFM's own; TryExec
+# leaves it out when PCManFM is not installed. A copy in
+# ~/.local/share/applications/ wins over this one.
+[Desktop Entry]
+Type=Application
+Name=File
+GenericName=File Manager
+Comment=Your folders, files and USB sticks
+Icon=system-file-manager
+TryExec=pcmanfm
+Exec=pcmanfm %U
+StartupNotify=true
+Terminal=false
+MimeType=inode/directory;
+Categories=GTK;System;Core;FileTools;FileManager;
+Keywords=files;folders;finder;explorer;documents;usb;file manager;pcmanfm;

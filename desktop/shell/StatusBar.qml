@@ -24,6 +24,9 @@ ShellWindow {
 
     required property date now
     required property string timeFormat
+    // The screen it was made for. Screen.name is another's while two screens
+    // show the same: the window is on both.
+    required property string screenName
     // How the bar comes in, and whether its first frame is on the screen.
     required property Entrance entrance
     readonly property alias drawn: firstFrame.done
@@ -99,7 +102,7 @@ ShellWindow {
         }
         // A window that covers this bar too (a video) has none.
         windowButtons: front.maximized === true && front.fullscreen !== true
-        touchTargets: Windows.isBuiltIn(root.Screen.name)
+        touchTargets: Windows.isBuiltIn(root.screenName)
         now: root.now
         timeFormat: root.timeFormat
         unreadNotifications: Notifications.unread

@@ -41,6 +41,9 @@ class Keyboard : public QObject
     Q_PROPERTY(bool running READ running NOTIFY changed)
     // It shows.
     Q_PROPERTY(bool visible READ visible NOTIFY changed)
+    // A passcode is typed on number buttons: there is a touch screen, or no
+    // keyboard.
+    Q_PROPERTY(bool passcodeButtons READ passcodeButtons NOTIFY devicesChanged)
 
 public:
     explicit Keyboard(QObject *parent = nullptr);
@@ -49,6 +52,7 @@ public:
     bool available() const { return m_available; }
     bool running() const { return m_running; }
     bool visible() const { return m_visible; }
+    bool passcodeButtons() const;
 
     // Shows it, or hides it; starts it first when it is not running.
     Q_INVOKABLE void toggle();
@@ -61,6 +65,7 @@ public:
 
 Q_SIGNALS:
     void changed();
+    void devicesChanged();
     // The button asked for it, and it will not come.
     void failed();
 

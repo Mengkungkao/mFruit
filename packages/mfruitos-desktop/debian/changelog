@@ -1,5 +1,8 @@
-mfruitos-desktop (0.20) trixie; urgency=medium
+mfruitos-desktop (0.21) trixie; urgency=medium
 
+  * Pictures and PDFs open in Chromium until the person chooses another app
+    for them. ImageMagick's bare window opened pictures, and nothing PDFs.
+    Folders open in the file manager, whatever else says it opens them.
   * Chromium looks like the rest of mFruit OS: its tabs are in the title bar,
     beside the red, yellow and green buttons, and there is no bookmarks bar
     and no welcome page. Whoever used it before gets this look once, and
@@ -7,15 +10,14 @@ mfruitos-desktop (0.20) trixie; urgency=medium
   * Chromium's tabs and buttons are bigger on a small touch screen, upright
     or on its side, and of the usual size on a monitor.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 04:35:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 07:10:00 +1100
 
-mfruitos-desktop (0.19) trixie; urgency=medium
+mfruitos-desktop (0.20) trixie; urgency=medium
 
-  * Pictures and PDFs open in Chromium until the person chooses another app
-    for them. ImageMagick's bare window opened pictures, and nothing PDFs.
-    Folders open in the file manager, whatever else says it opens them.
+  * The file manager, PCManFM, is called File on the home screen, in search
+    and in the dock.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 02:25:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 04:24:34 +1100
 
 mfruitos-desktop (0.18) trixie; urgency=medium
 

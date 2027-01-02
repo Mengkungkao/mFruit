@@ -1,6 +1,6 @@
 // Lock Screen: when the screen turns off by itself, and how long after that
 // the desktop asks for the password; and the passcode, which opens the login
-// screen and the lock screen too (PasscodeSettings).
+// screen, the lock screen and the saved passwords too (PasscodeSettings).
 //
 // Who has a password types it, or their passcode, each time before any of it
 // shows (LockGate): otherwise whoever finds the desktop open could keep it from
@@ -26,20 +26,9 @@ DetailPage {
 
     shut: lock.hasPassword && !opened
 
-    function askToSet() {
-        passcode.authorize();
-    }
-
-    function turnOff() {
-        // The row goes, when it is done.
-        passcodeRow.forceActiveFocus();
-        passcode.remove();
-    }
-
     PasscodeSettings {
         id: passcode
 
-        onAuthorized: passcodeSheet.show()
         onConfirmed: {
             page.opened = true;
             offRow.forceActiveFocus();
@@ -163,9 +152,12 @@ DetailPage {
     GroupedList {
         width: parent.width
         visible: page.lock.hasPassword && !page.shut
-        footer: "Six digits that open the login screen and the lock screen. Your password opens them too, and is still "
-                + "needed to install software, and after ten wrong passcodes. After four wrong ones in a row the next one has "
-                + "to wait."
+        footer: (passcode.on && !passcode.opensSaved
+                 ? "Six digits that open the login screen and the lock screen, but not your saved passwords yet: "
+                   + "Change Passcode does that. "
+                 : "Six digits that open the login screen, the lock screen and your saved passwords. ")
+                + "Your password opens them too, and is still needed to install software, and after ten wrong "
+                + "passcodes. After four wrong ones in a row the next one has to wait."
 
         ListRow {
             id: passcodeRow
@@ -174,9 +166,9 @@ DetailPage {
             text: passcode.on ? "Change Passcode" : "Turn On Passcode"
             accessory: ListRow.Chevron
             enabled: !passcode.busy
-            onClicked: page.askToSet()
-            Keys.onReturnPressed: page.askToSet()
-            Keys.onEnterPressed: page.askToSet()
+            onClicked: passcodeSheet.show()
+            Keys.onReturnPressed: passcodeSheet.show()
+            Keys.onEnterPressed: passcodeSheet.show()
         }
         ListRow {
             objectName: "passcodeOff"
@@ -184,9 +176,9 @@ DetailPage {
             text: "Turn Off Passcode"
             visible: passcode.on
             enabled: !passcode.busy
-            onClicked: page.turnOff()
-            Keys.onReturnPressed: page.turnOff()
-            Keys.onEnterPressed: page.turnOff()
+            onClicked: passcodeSheet.showRemoval()
+            Keys.onReturnPressed: passcodeSheet.showRemoval()
+            Keys.onEnterPressed: passcodeSheet.showRemoval()
         }
     }
 
@@ -195,10 +187,9 @@ DetailPage {
             id: passcodeSheet
             objectName: "passcodeSheet"
 
-            onChosen: code => {
-                passcodeRow.forceActiveFocus();
-                passcode.set(code);
-            }
+            passcode: page.passcode
+            // Turn Off goes, when it is done.
+            onDone: passcodeRow.forceActiveFocus()
             onRejected: passcodeRow.forceActiveFocus()
         },
         Alert {

@@ -2,8 +2,9 @@
  "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
 <!--
   org.mfruitos.System1.Passcode: the caller's passcode, six digits that open
-  the login screen and the lock screen in place of their password. It is good
-  for nothing else: administration, SSH and a console take the password.
+  the login screen, the lock screen and their saved passwords in place of their
+  password. It is good for nothing else: administration, SSH and a console take
+  the password.
 
   Service: org.mfruitos.System1 on the system bus (mfruitos-system), at the
   object /org/mfruitos/System1. This file is the interface: mfruitos-system
@@ -13,7 +14,8 @@
   Every method is about the person who calls, and nobody else. Root has no
   passcode. Whether someone has one is seen without a call: their number is a
   file in /var/lib/mfruitos-passcode, and there is another one, with
-  .password at the end, when it was wrong too often to be used.
+  .password at the end, when it was wrong too often to be used. One with
+  .keyring at the end says that the passcode opens the saved passwords too.
 
   After four wrong passcodes in a row, the next one has to wait: 1 minute, then
   5, 10, an hour and two hours. After ten of them only the password works. The
@@ -21,16 +23,16 @@
   for themselves. How long still is for anyone to read, in the files that end
   with .wait and .password-wait there (platform/system/src/tries.h).
 
-  Setting and removing it is up to polkit's action
-  org.mfruitos.system1.passcode, which asks for the person's own password, of
-  an administrator too. So does org.mfruitos.system1.confirm, which keeps no
-  answer.
+  Setting and removing it takes the person's own password with the call, of an
+  administrator too: the key of the saved passwords is encrypted with it
+  (platform/system/src/keys.h). Confirm asks for it through polkit's action
+  org.mfruitos.system1.confirm, each time.
 
   Errors:
     org.freedesktop.DBus.Error.InvalidArgs   not six digits, or the caller is
                                              root
-    org.freedesktop.DBus.Error.AccessDenied  polkit said no, or the
-                                             password was wrong
+    org.freedesktop.DBus.Error.AccessDenied  the password was wrong, or
+                                             polkit said no
     org.mfruitos.System1.Error.Cancelled     the person put the password
                                              prompt away: nothing changed,
                                              and there is nothing to tell
@@ -80,14 +82,6 @@
     </method>
 
     <!--
-      Asks for the person's password, before they choose a passcode: Set and
-      Remove, called within five minutes, do not ask again.
-    -->
-    <method name="Authorize">
-      <annotation name="org.mfruitos.Polkit.Action" value="org.mfruitos.system1.passcode"/>
-    </method>
-
-    <!--
       Asks for the person's password, each time: for what shows itself only to
       them, as Settings' Lock Screen page does when they have no passcode to
       type (Check). It allows nothing else, and a wrong one is not counted.
@@ -96,15 +90,39 @@
       <annotation name="org.mfruitos.Polkit.Action" value="org.mfruitos.system1.confirm"/>
     </method>
 
-    <!-- Sets the passcode, or another one: six digits. -->
-    <method name="Set">
-      <arg name="passcode" type="s" direction="in"/>
-      <annotation name="org.mfruitos.Polkit.Action" value="org.mfruitos.system1.passcode"/>
+    <!--
+      What opens the caller's saved passwords in gnome-keyring, for the
+      desktop's prompt: secret is their passcode or their password. The answer
+      is "right", with the key; "wrong", "wait" or "password", as Check says
+      them; or "none", when the password itself opens them: nobody set a
+      passcode since they can be opened with one. A passcode counts as in
+      Check. A wrong password takes two seconds and does not count.
+    -->
+    <method name="Open">
+      <arg name="secret" type="s" direction="in"/>
+      <arg name="answer" type="s" direction="out"/>
+      <arg name="key" type="s" direction="out"/>
+      <annotation name="org.mfruitos.Polkit.Action" value="none"/>
     </method>
 
-    <!-- Removes it. Without one, nothing happens. -->
+    <!--
+      Sets the passcode, or another one: six digits. From then on both open the
+      saved passwords, if password did so before. A wrong password takes two
+      seconds.
+    -->
+    <method name="Set">
+      <arg name="passcode" type="s" direction="in"/>
+      <arg name="password" type="s" direction="in"/>
+      <annotation name="org.mfruitos.Polkit.Action" value="none"/>
+    </method>
+
+    <!--
+      Removes it, and only the password opens the saved passwords again.
+      Without one, nothing happens.
+    -->
     <method name="Remove">
-      <annotation name="org.mfruitos.Polkit.Action" value="org.mfruitos.system1.passcode"/>
+      <arg name="password" type="s" direction="in"/>
+      <annotation name="org.mfruitos.Polkit.Action" value="none"/>
     </method>
   </interface>
 </node>

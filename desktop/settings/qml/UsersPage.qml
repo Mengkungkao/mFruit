@@ -12,7 +12,7 @@ DetailPage {
     id: page
 
     required property Navigator navigator
-    // The file chooser, a PictureChooser, once it was opened.
+    // The PictureChooser, once it was opened.
     property var chooser: null
     // Whom the sheets and questions are about: one of users.others.
     property var person: ({})
@@ -26,12 +26,13 @@ DetailPage {
                                                      currentFolder: users.startFolder });
             if (chooser === null) {
                 console.warn(component.errorString());
-                tell("The file chooser is not installed.");
+                tell("The pictures cannot be shown.");
                 return;
             }
             chooser.accepted.connect(() => users.setOwnPicture(chooser.selectedFile));
             chooser.visibleChanged.connect(() => {
-                if (!chooser.visible)
+                // Unless a message about the picture has the keyboard.
+                if (!chooser.visible && !messageAlert.opened)
                     pictureRow.forceActiveFocus();
             });
         }

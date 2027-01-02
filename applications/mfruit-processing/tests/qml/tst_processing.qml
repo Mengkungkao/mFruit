@@ -102,6 +102,31 @@ Item {
             waitForRendering(view, 100);
             mouseClick(item, item.width / 2, item.height / 2);
         }
+        // What the on-screen keyboard leaves of the Whisplay HAT Plus: the
+        // search field, in sight, and what it finds.
+        function test_over_the_keyboard_data() {
+            return [{ tag: "lying", width: 640, height: 228 }, { tag: "upright", width: 480, height: 380 }];
+        }
+        function test_over_the_keyboard(data) {
+            open();
+            root.width = data.width;
+            root.height = data.height;
+            const field = find("search"), list = find("list");
+            tryVerify(() => field.mapToItem(root, 0, 0).y >= 0
+                            && field.mapToItem(root, 0, field.height).y <= data.height / 2);
+            verify(!find("processor").visible);
+            verify(list.height >= 100, "the list is " + list.height + " high");
+            field.forceActiveFocus();
+            field.text = "vlc";
+            tryCompare(view.rows, "count", 1);
+            tryVerify(() => rowItem("VLC") !== null);
+            // And without it, all of it again.
+            root.height = 608;
+            const figure = find("processor");
+            tryVerify(() => figure.visible && figure.mapToItem(root, 0, 0).y > 0
+                            && field.mapToItem(root, 0, 0).y >= figure.mapToItem(root, 0, figure.height).y);
+        }
+
         function openDetails(name) {
             tryVerify(() => rowItem(name) !== null);
             click(rowItem(name));

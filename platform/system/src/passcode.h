@@ -1,5 +1,5 @@
 /* A person's passcode: six digits that open the login screen and the lock
- * screen in place of their password, and nothing else.
+ * screen in place of their password, and their saved passwords (keys.h).
  *
  * The folder (/var/lib/mfruitos-passcode) has for each person, by number:
  *
@@ -7,8 +7,8 @@
  *   1000.password  there when there were too many wrong ones: the password is
  *                  needed
  *
- * and what tries.h keeps: how many wrong ones there were, and how long the
- * next one waits. That the files are there is for anyone to see: the login
+ * with what tries.h keeps (how many wrong ones there were, and how long the
+ * next one waits) and the key of their saved passwords (keys.h). That the files are there is for anyone to see: the login
  * screen looks. Nothing here logs what was typed. */
 #pragma once
 

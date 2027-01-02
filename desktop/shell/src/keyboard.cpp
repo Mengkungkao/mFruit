@@ -78,6 +78,8 @@ Keyboard::Keyboard(QObject *parent)
     , m_settings(newSettings())
 {
     connect(m_devices, &KeyboardDevices::connectedChanged, this, &Keyboard::keyboardsChanged);
+    connect(m_devices, &KeyboardDevices::connectedChanged, this, &Keyboard::devicesChanged);
+    connect(m_devices, &KeyboardDevices::touchScreenChanged, this, &Keyboard::devicesChanged);
     connect(m_access, &AccessChoices::changed, this, [this] {
         applyRule();
         getReady();
@@ -160,6 +162,11 @@ void Keyboard::setAsked(bool asked)
 {
     m_asked = asked;
     applyRule();
+}
+
+bool Keyboard::passcodeButtons() const
+{
+    return m_devices->touchScreen() || !m_devices->connected();
 }
 
 void Keyboard::keyboardsChanged()

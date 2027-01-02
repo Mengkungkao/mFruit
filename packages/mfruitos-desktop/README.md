@@ -23,6 +23,7 @@ their recommendations, to stay small, so this package names them.
 | Installs | What |
 |---|---|
 | `/usr/share/mfruitos/applications/pcmanfm-desktop-pref.desktop` | Hides PCManFM's Desktop Preferences, for the desktop PCManFM draws with `--desktop`, which mFruit OS does not use. The shell reads this folder after `~/.local/share/applications/` and before `/usr/share/applications/` (see [desktop/shell/README.md](../../desktop/shell/README.md)), so a person's own copy brings it back. |
+| `/usr/share/mfruitos/applications/pcmanfm.desktop` | PCManFM shows as **File**. It has `TryExec`, as the next one; `pcmanfm` still finds it in search. |
 | `/usr/share/mfruitos/applications/zutty.desktop` | Zutty shows as **Command**, with the mFruit icon theme's drawing for `zutty`. It has `TryExec`, so it shows only when Zutty is installed; its old name still finds it in search. |
 | `/usr/share/mfruitos/applications/htop.desktop` | Hides htop's own entry: Processing is an app of mFruit OS's own. htop still runs in Command, and a person's own copy of its entry brings its icon back. |
 | `/etc/htoprc` | htop's layout for whoever has no settings of their own: one line for each app (no threads, nothing of the kernel's), its name first and the busiest on top. htop copies it to `~/.config/htop/htoprc` when it is left for the first time, and its Setup (F2) changes that copy; without the copy this layout is back. Its colours are the terminal's, from the shell (`terminal-*.xresources`). |

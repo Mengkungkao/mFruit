@@ -72,7 +72,7 @@ class AppearanceSettings : public QObject
     Q_PROPERTY(QString summary READ summary NOTIFY changed)
     // A picture is being copied.
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
-    // For the file chooser: what a picture is called, and where to start.
+    // For the picture chooser: what a picture is called, and where to start.
     Q_PROPERTY(QStringList nameFilters READ nameFilters CONSTANT)
     Q_PROPERTY(QUrl startFolder READ startFolder CONSTANT)
 

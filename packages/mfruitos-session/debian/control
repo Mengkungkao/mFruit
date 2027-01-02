@@ -16,6 +16,7 @@ Depends: dbus-user-session,
          mfruitos-shell (>= 0.39),
          qt5-gtk-platformtheme,
          qt6-gtk-platformtheme,
+         xdg-user-dirs,
          xwayland,
          ${misc:Depends}
 Description: mFruit OS desktop session
@@ -30,6 +31,9 @@ Description: mFruit OS desktop session
  .
  The screens' resolution, scale and rotation, once set in mfruitos-settings,
  are put back at login and when a screen is plugged in, by kanshi.
+ .
+ The folders in which a person keeps things (Desktop, Downloads, Pictures and
+ others) are made at the first login, by xdg-user-dirs.
  .
  labwc runs with --merge-config, so a person's own files in ~/.config/labwc/
  add to the mFruit OS ones and win where they differ.

@@ -38,7 +38,8 @@ def test_every_qml_file_is_in_the_module():
     files += [f'"${{common_dir}}/qml/{p.name}"' for p in (COMMON / "qml").glob("*.qml")]
     # And what it takes from the login screen, for choosing a passcode and
     # the person's picture.
-    files += [f'"${{common_dir}}/qml/login/{name}.qml"' for name in ("PasscodePane", "WaitPane", "LinkButton", "Avatar")]
+    files += [f'"${{common_dir}}/qml/login/{name}.qml"' for name in ("PasscodePane", "PasswordField", "WaitPane",
+                                                                      "LinkButton", "Avatar")]
     assert sorted(cmake_list(r"set\(settings_qml\s([^)]*)\)")) == sorted(files)
     # qmllint reads the module's own list of files, so it lints them all,
     # and fails on any warning.
@@ -219,13 +220,13 @@ def test_package_builds_settings_with_cmake():
     assert (PACKAGE / "common").resolve() == REPO / "desktop" / "common"
     # The Storage page needs what mfruitos-theme 0.14 added (its glyphs): it
     # depends on that version, or a later one the theme's changelog has;
-    # and on Wayland, the tz database's countries, the file chooser's module
-    # and what reads the wallpapers.
+    # and on Wayland, the tz database's countries and what reads the
+    # wallpapers.
     changelog = (REPO / "packages" / "mfruitos-theme" / "debian" / "changelog").read_text()
     versions = re.findall(r"^mfruitos-theme \(([^)]+)\)", changelog, re.M)
     needed = re.search(r"mfruitos-theme \(>= ([^)]+)\)", binary).group(1)
     assert needed in versions and versions.index(needed) <= versions.index("0.14"), needed
-    for need in ("qt6-wayland", "tzdata", "qml6-module-qtquick-dialogs", "qt6-svg-plugins"):
+    for need in ("qt6-wayland", "tzdata", "qt6-svg-plugins"):
         assert re.search(rf"^\s+{need},?$", binary, re.M), need
     # Wi-Fi needs NetworkManager and the country mfruitos-system, Bluetooth
     # BlueZ, the sound PipeWire's server for libpulse; without them the
@@ -246,12 +247,12 @@ def test_package_builds_settings_with_cmake():
     # mfruitos-desktop-theme 0.6 has the wallpapers and the themes for every
     # accent, and mfruitos-system 0.10 the clock, how the Pi starts, the
     # firmware, who may install updates, and clearing the downloaded packages;
-    # its 0.19 opens the Lock Screen page for the password.
+    # its 0.22 sets the passcode with the password.
     # mfruitos-core opens mFruit Store and the file manager for the Storage
     # page, and UDisks has the USB drives.
     assert {"mfruitos-core", "udisks2"} <= {d.strip() for d in recommends.split(",")}
-    for package, version in (("mfruitos-shell", "0.65"), ("mfruitos-desktop-theme", "0.8"),
-                             ("mfruitos-system", "0.21")):
+    for package, version in (("mfruitos-shell", "0.69"), ("mfruitos-desktop-theme", "0.8"),
+                             ("mfruitos-system", "0.22")):
         assert f"{package} (>= {version})" in recommends, package
         changelog = (REPO / "packages" / package / "debian" / "changelog").read_text()
         assert f"{package} ({version})" in changelog, package
@@ -259,7 +260,7 @@ def test_package_builds_settings_with_cmake():
     # and what is kept of the screens against the real kanshi.
     for build in ("dbus-daemon <!nocheck>", "python3-dbusmock <!nocheck>", "tzdata <!nocheck>", "libpulse-dev",
                   "pkgconf", "pulseaudio <!nocheck>", "pulseaudio-utils <!nocheck>", "libwayland-dev",
-                  "kanshi <!nocheck>", "libglib2.0-dev", "qml6-module-qtquick-dialogs", "qt6-svg-plugins <!nocheck>",
+                  "kanshi <!nocheck>", "libglib2.0-dev", "qt6-svg-plugins <!nocheck>",
                   "qt6-base-private-dev", "qt6-wayland-dev", "qt6-wayland-private-dev"):
         assert re.search(rf"^\s+{re.escape(build)},?$", source, re.M), build
 
@@ -380,9 +381,9 @@ def test_appearance_goes_through_gnomes_settings():
     assert 'u"backgrounds/mfruitos"_s' in code
     makefile = (REPO / "packages" / "mfruitos-desktop-theme" / "Makefile").read_text()
     assert "/backgrounds/mfruitos" in makefile
-    # The file chooser's module is loaded only when it is opened.
-    users = [path.name for path in (SETTINGS / "qml").glob("*.qml") if "import QtQuick.Dialogs" in path.read_text()]
-    assert users == ["PictureChooser.qml"]
+    # No window of the desktop's own to choose a file in: it does not fit a
+    # small screen. The sheet for it is loaded only when it is opened.
+    assert not [path.name for path in (SETTINGS / "qml").glob("*.qml") if "import QtQuick.Dialogs" in path.read_text()]
     page_text = (SETTINGS / "qml" / "AppearancePage.qml").read_text()
     assert 'Qt.createComponent("MFruit.Settings", "PictureChooser")' in page_text
     # The tests must not reach the settings of whoever runs them.
@@ -469,7 +470,7 @@ def test_about_reads_files_and_asks_the_system_service():
         assert path in sources, path
     assert "/dev/" not in sources
     recommends = (REPO / "packages" / "mfruitos-settings" / "debian" / "control").read_text().split("Recommends:")[1]
-    assert "mfruitos-system (>= 0.21)," in recommends
+    assert "mfruitos-system (>= 0.22)," in recommends
 
 
 def test_storage_leaves_what_needs_root_to_the_system_service():

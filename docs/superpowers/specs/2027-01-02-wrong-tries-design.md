@@ -1,8 +1,8 @@
 # The passcode for saved passwords, waits after wrong tries, and erasing
 
 Asked for by the owner on 2027-01-02, who approved this design the same day.
-Step 1 of the order of work below is built, with the lock on Settings' Lock
-Screen page; steps 2 and 3 are not.
+Steps 1 and 2 of the order of work below are built, with the lock on Settings'
+Lock Screen page; step 3 is not.
 
 ## What the owner asked for
 
@@ -45,8 +45,9 @@ Source: Apple Platform Security, "Passcodes and passwords", read on
   what happens then. At the tenth a warning counts down before anything is
   erased, and the right password stops it.
 - A wrong password counts at the login screen and the lock screen; a passcode
-  there and on Settings' Lock Screen page. What is typed in polkit's prompt, in
-  `sudo`, over SSH or for the saved passwords does not count.
+  there, on Settings' Lock Screen page and for the saved passwords. A password
+  typed in polkit's prompt, in `sudo`, over SSH, in Settings or for the saved
+  passwords does not count.
 
 ## How the waits work
 
@@ -100,14 +101,34 @@ Source: Apple Platform Security, "Passcodes and passwords", read on
 ## The passcode and the saved passwords
 
 - The login password is never kept. The keyring gets a random key of its own,
-  and that key is kept twice, in a file that only root reads: encrypted with
-  the password, and encrypted with the passcode (yescrypt for the key,
-  an authenticated cipher of libgcrypt for the rest).
-- At the login, a small PAM module of ours hands the keyring that key in place
-  of what was typed, for both. On the unlock screen `mfruitos-system` does it.
+  and that key is kept twice, in a file that only root reads
+  (`/var/lib/mfruitos-passcode/1000.keyring`): encrypted with the password, and
+  encrypted with the passcode. yescrypt makes the encryption's key from either,
+  with a salt of its own, and AES-256-GCM of libgcrypt does the rest.
+- At a login, `mfruitos-passcode` opens the key while PAM checks what was typed,
+  and hands it to `gnome-keyring` once the session has started one. It is a
+  program that PAM runs (`pam_exec`), as for the passcode itself, and not a
+  module of ours: a fault in it cannot take greetd down. `gnome-keyring` is
+  asked at its control socket, as its own PAM module does it, by a process that
+  runs as the person.
+- On the unlock screen the shell asks `mfruitos-system`, with the passcode or
+  the password (`Open`), and hands the key on.
+- While the person is logged in, the key is in memory for root only. So another
+  passcode, or a password that was changed with `passwd`, gets it the first time
+  it is used at the login or the lock screen. Logging out takes it away.
 - Turning the passcode off gives the keyring the password back.
 - Before the keyring is changed, a copy is kept until the next login that
   opened it.
+- Setting, changing and removing the passcode need the password itself, to
+  encrypt with. So Settings asks for it on its own sheet and hands it over with
+  the call, where polkit asked before; `mfruitos-system` checks it.
+- A passcode from before this opens the two screens, as it did. It opens the
+  saved passwords after it was changed once: the key is made then, when the
+  password is there.
+- Nothing is changed for who has no passcode, nor where the saved passwords
+  have another password than the login.
+- Losing the file with the key is losing the saved passwords. So it stays when
+  the package is purged, and the steps for an administrator leave it alone.
 
 ## What it does not do
 

@@ -25,13 +25,13 @@ comments list the settings, their values and the errors.
 
 ## The passcode
 
-Six digits that open the login screen and the lock screen in place of a
-person's password, and nothing else ([design](../../docs/superpowers/specs/2027-01-01-passcode-design.md)).
+Six digits that open the login screen, the lock screen and the saved passwords
+in place of a person's password, and nothing else ([design](../../docs/superpowers/specs/2027-01-01-passcode-design.md)).
 `/var/lib/mfruitos-passcode` keeps its hash for root only (`src/passcode.h`).
 The login screen's PAM file runs `/usr/libexec/mfruitos-passcode`; the lock
 screen, which runs as the person, and Settings call
 `org.mfruitos.System1.Passcode`, which is always about the caller. Setting it
-takes the person's own password. After ten wrong tries in a row it is not
+takes the person's own password with the call. After ten wrong tries in a row it is not
 taken until the password was right once.
 
 **Waits** ([design](../../docs/superpowers/specs/2027-01-02-wrong-tries-design.md)).
@@ -46,11 +46,38 @@ nor wait.
 `Confirm` asks for the person's own password and does nothing else: Settings'
 Lock Screen page opens with it.
 
-To end somebody's waits, as an administrator over SSH:
-`sudo rm -f /var/lib/mfruitos-passcode/1000.*`, with their number (`id -u`).
+**Saved passwords** ([design](../../docs/superpowers/specs/2027-01-02-wrong-tries-design.md)).
+`gnome-keyring` encrypts what apps save with one password, the login password
+as a rule. When a passcode is set, it gets a random key in its place, and
+`1000.keyring` keeps that key twice, encrypted with the password and with the
+passcode (`src/keys.h`, `src/keyring.h`).
 
-To take somebody's passcode away: `sudo rm /var/lib/mfruitos-passcode/1000`,
-with their number (`id -u`).
+- At a login, PAM's `mfruitos-passcode keyring` opens them with the key that
+  the passcode or the password opened. Later the desktop's prompt asks `Open`.
+- While the person is logged in the key is in `/run/mfruitos-passcode`, for root
+  only: a new password (`passwd`) gets it the first time it unlocks the lock
+  screen.
+- Without a passcode, `gnome-keyring` has the login password, as before.
+- **Losing `1000.keyring` is losing the saved passwords.** Purging the package
+  keeps it. `~/.local/share/keyrings/login.keyring.before-passcode` is the file
+  as the password opened it, until the first login that opened the new one.
+- A password that an administrator resets does not open the key, as with
+  `gnome-keyring` alone. The passcode still does, and the password gets the key
+  the next time it is used after that. On Settings' Users page the passcode
+  goes with the old password, which then is what opens them: the desktop's
+  prompt takes it.
+- An SD card in another computer: six digits are soon tried, here as with the
+  passcode itself. The card is not encrypted.
+
+To end somebody's waits, as an administrator over SSH, with their number
+(`id -u`):
+
+```sh
+cd /var/lib/mfruitos-passcode && sudo rm -f 1000.tries 1000.wait 1000.password 1000.password-tries 1000.password-wait
+```
+
+They take their passcode away themselves, in Settings. For them,
+`sudo rm /var/lib/mfruitos-passcode/1000` does; `1000.keyring` has to stay.
 
 ## The people
 
@@ -65,7 +92,9 @@ AccountsService does the work; `src/people.c` adds what it leaves out:
   others type;
 - a deleted person's passcode, timed jobs and automatic login go too, and kept
   files are for administrators only, because Linux gives a deleted person's
-  number to the next one.
+  number to the next one;
+- the key of their saved passwords goes last: nobody can read those any more,
+  also in kept files.
 
 Every change asks for an administrator's password, every time.
 

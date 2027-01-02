@@ -14,9 +14,11 @@
 #include <QAbstractListModel>
 #include <QList>
 #include <QPointer>
+#include <QTimer>
 #include <QtQml/qqmlregistration.h>
 #include <QtWaylandClient/QWaylandClientExtension>
 
+#include "fillscreen.h"
 #include "frontwindow.h"
 #include "leftfull.h"
 #include "qwayland-wlr-foreign-toplevel-management-unstable-v1.h"
@@ -56,9 +58,14 @@ public:
     void setRecent(quint64 recent) { m_recent = recent; }
     // The screens it shows on, by name.
     QStringList screens() const;
+    // A dialog, or another window that belongs to one.
+    bool hasParent() const { return m_hasParent; }
+    FillScreen &fillScreen() { return m_fillScreen; }
 
 Q_SIGNALS:
     void changed();
+    // It came to a screen, or left one.
+    void moved();
     void closed();
 
 protected:
@@ -67,6 +74,7 @@ protected:
     void zwlr_foreign_toplevel_handle_v1_state(wl_array *state) override;
     void zwlr_foreign_toplevel_handle_v1_output_enter(struct ::wl_output *output) override;
     void zwlr_foreign_toplevel_handle_v1_output_leave(struct ::wl_output *output) override;
+    void zwlr_foreign_toplevel_handle_v1_parent(struct ::zwlr_foreign_toplevel_handle_v1 *parent) override;
     void zwlr_foreign_toplevel_handle_v1_done() override;
     void zwlr_foreign_toplevel_handle_v1_closed() override;
 
@@ -79,6 +87,8 @@ private:
     QList<struct ::wl_output *> m_outputs;
     bool m_ready = false;
     bool m_fullChanged = false;
+    bool m_hasParent = false;
+    FillScreen m_fillScreen;
     int m_id;
     quint64 m_recent = 0;
 };
@@ -194,6 +204,7 @@ private:
     void noteActive(ToplevelHandle *handle);
     void noteFull(ToplevelHandle *handle);
     void opened(ToplevelHandle *handle);
+    void fillScreens();
     void tellChanged();
     void updateShowing();
     qsizetype rowOf(int id) const;
@@ -209,4 +220,6 @@ private:
     QString m_activeAppId;
     int m_revision = 0;
     LeftFull m_leftFull;
+    // Runs while windows move between screens.
+    QTimer m_moving;
 };

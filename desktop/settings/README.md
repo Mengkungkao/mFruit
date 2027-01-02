@@ -241,11 +241,13 @@ mfruit-settings --list             # what can be opened (no screen needed)
     Disturb on and off. What the shell itself warns of always shows.
 - **Lock Screen**: Turn Off the Screen, after 1 minute to 1 hour, or never.
     Kept in GNOME's settings (`RestChoices`, `desktop/common`); the shell does
-    it. Passcode: Turn On, Change and Turn Off, each after the person's own
-    password, through `mfruitos-system` (0.15), which keeps it
-    (`PasscodeSettings`). The page asks for the passcode or the password each
-    time it is opened, and shows nothing of these before (`LockGate`,
-    `mfruitos-system` 0.19); who has no password is not asked.
+    it. Passcode: Turn On, Change and Turn Off, each with the person's own
+    password on the sheet, which `mfruitos-system` (0.22) checks and nobody
+    keeps (`PasscodeSettings`). The passcode opens their saved passwords too;
+    the page says so when one from before 0.22 does not yet. The page asks for
+    the passcode or the password each time it is opened, and shows nothing of
+    these before (`LockGate`, `mfruitos-system` 0.19); who has no password is
+    not asked.
 - **Appearance**:
   - **Light and Dark**, on two small pictures of the desktop with the
     wallpaper and accent in use. It is Control Centre's Dark Mode; the list of
@@ -254,8 +256,14 @@ mfruit-settings --list             # what can be opened (no screen needed)
   - **Wallpaper**: Accent, a gradient that follows the accent colour; the
     drawings in `backgrounds/mfruitos/` of the data folders, `NAME-light.*`
     with `NAME-dark.*`; and Your Picture, once there is one. **Choose a
-    Picture…** opens the desktop's file chooser (GTK's, through Qt's platform
-    theme), in the Pictures folder when there is one.
+    Picture…** opens a sheet with the pictures themselves (`PictureChooser`):
+    those in Pictures, Downloads, Desktop, the home folder and what is plugged
+    in, the newest first, and the folders there. A tap on one shows it large in
+    the place of the others, and **Choose** takes it. It opens in Pictures, or
+    in the first of them that has any. It fits every window Settings has, and
+    neither the sheet nor Choose moves for a picture; the desktop's own file
+    chooser (GTK's) is 554 pixels wide at least and grows with the picture,
+    with its button at the far end, and a Whisplay HAT Plus upright has 480.
   - Settings keeps **its own copy** of a picture, in
     `~/.local/share/mfruitos/wallpapers/`: turned upright, in sRGB, no larger
     than the screens need, as a JPEG (a PNG when some of it is transparent).
@@ -411,12 +419,12 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `src/defaultapps.*` | `DefaultApps`: which app opens each kind of link and file (GIO, `~/.config/mimeapps.list`), and the apps that can be chosen |
 | `qml/AccountHeader.qml` | Who is logged in, at the top of the list |
 | `qml/UsersPage.qml`, `qml/AddUserSheet.qml` | Users, with its sheets |
-| `qml/PasscodeSheet.qml` | Choosing a passcode, typed twice |
+| `qml/PasscodeSheet.qml` | Choosing a passcode, typed twice, or turning it off, with the password |
 | `src/passcodesettings.*` | The passcode, through `mfruitos-system` |
 | `qml/AppearancePage.qml` | Appearance: light and dark, the accent colours, the wallpapers |
 | `qml/ChoiceGrid.qml`, `qml/ChoiceTile.qml` | Choices beside each other, of which one is in use, and one of them |
 | `qml/DesktopPreview.qml` | A small picture of the desktop, or of a wallpaper |
-| `qml/PictureChooser.qml` | The file chooser, loaded when it is first opened |
+| `qml/PictureChooser.qml`, `src/picturefolder.*` | The sheet to choose a picture in, loaded when it is first opened, and the places and folders it shows |
 | `qml/DateTimePage.qml` | Date & Time, with its time zone, date and time sheets |
 | `qml/RaspberryPiPage.qml` | Raspberry Pi: the interfaces, remote access and how it starts |
 | `qml/RestartBar.qml` | The bar with Restart Now, while a change waits for a restart |

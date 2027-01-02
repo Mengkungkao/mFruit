@@ -6,6 +6,7 @@
 
 #include "mocklook.h"
 
+#include <QColor>
 #include <QDir>
 #include <QFile>
 #include <QImage>
@@ -61,6 +62,9 @@ void MockLook::isolate(const QString &configHome)
         qFatal("no temporary folder");
     qputenv("XDG_DATA_HOME", (dataFolders().path() + u"/home"_s).toUtf8());
     qputenv("XDG_DATA_DIRS", (dataFolders().path() + u"/share"_s).toUtf8());
+    // Nor the folders of whoever runs the tests, in the picture chooser.
+    qputenv("HOME", (dataFolders().path() + u"/person"_s).toUtf8());
+    QDir().mkpath(QDir::homePath());
     // The person's Pictures folder, as xdg-user-dirs notes it.
     QString config = configHome;
     if (config.isEmpty()) {
@@ -178,6 +182,27 @@ QUrl MockLook::drawing(const QString &file) const
 QUrl MockLook::picture(const QString &file) const
 {
     return QUrl::fromLocalFile(folder() + u'/' + file);
+}
+
+void MockLook::makeAlbum() const
+{
+    const QString last = folder() + u"/garden 14.png"_s;
+    if (QFile::exists(last))
+        return;
+    QDir().mkpath(folder() + u"/Holiday"_s);
+    const auto paint = [this](const QString &name, int hue) {
+        QImage picture(hue % 2 ? QSize(300, 400) : QSize(400, 300), QImage::Format_RGB32);
+        for (int y = 0; y < picture.height(); ++y) {
+            for (int x = 0; x < picture.width(); ++x)
+                picture.setPixelColor(x, y, QColor::fromHsv((hue + x / 8) % 360, 170, 255 - 130 * y / picture.height()));
+        }
+        if (!picture.save(folder() + u'/' + name))
+            qFatal("cannot write a picture");
+    };
+    paint(u"Holiday/beach.png"_s, 190);
+    paint(u"Holiday/a walk by the river.png"_s, 95);
+    for (int i = 1; i <= 14; ++i)
+        paint(u"garden %1.png"_s.arg(i), i * 27 % 360);
 }
 
 QString MockLook::folder() const

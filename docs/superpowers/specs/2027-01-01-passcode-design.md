@@ -47,13 +47,13 @@ same six digits are typed.
   `org.mfruitos.System1.Passcode`. The service answers for the caller only.
 - After a right password the count starts again. The lock screen hands the
   password over for that, and the service checks it before it believes it.
-- Setting and removing it is up to polkit's action
-  `org.mfruitos.system1.passcode`, which asks for the person's own password,
-  of an administrator too.
+- Setting and removing it takes the person's own password, of an administrator
+  too. Until 2027-01-02 polkit asked for it; now it comes with the call, as the
+  saved passwords need it ([design](2027-01-02-wrong-tries-design.md)).
 
 ## What it does not do
 
-- It does not open the keyring: an app that wants a saved password asks for
-  the person's password after a login with the passcode.
+- It did not open the keyring at first. Since 2027-01-02 it does
+  ([design](2027-01-02-wrong-tries-design.md)).
 - Six digits do not stop someone who has the SD card. Neither does the
   password: the card is not encrypted.

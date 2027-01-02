@@ -44,10 +44,10 @@ system_config_new (const char * const *envp)
     config->environ = g_environ_unsetenv (config->environ, *name);
 
   const char *root = g_environ_getenv ((char **) envp, "MFRUITOS_SYSTEM_ROOT");
+  config->root = g_strdup (root != NULL ? root : "");
   config->localtime = under (root, "/etc/localtime");
   config->timezone = under (root, "/etc/timezone");
   config->zoneinfo = under (root, "/usr/share/zoneinfo");
-  config->root = g_strdup (root);
   config->passwd = under (root, "/etc/passwd");
   config->group = under (root, "/etc/group");
   config->shadow = under (root, "/etc/shadow");

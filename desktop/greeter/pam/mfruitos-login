@@ -19,6 +19,8 @@ session   required  pam_env.so readenv=1 envfile=/etc/default/locale
 # A passcode, for who has one (mfruitos-system): with the right one, what
 # follows is left out. Anything else that was typed goes on to be checked as
 # the password, and when that is right all wrong ones are forgotten.
+# The passcode and the password both open the key of their saved passwords,
+# which these lines put aside for the last one below.
 # Without a passcode, or without mfruitos-system, the first line skips two.
 # Only the right one reaches pam_permit, which makes the credentials step
 # afterwards succeed too: pam_exec has none.
@@ -33,7 +35,7 @@ auth      [success=ignore default=1] pam_exec.so quiet expose_authtok /usr/libex
 auth      requisite pam_deny.so
 
 @include common-auth
-auth      optional  pam_exec.so quiet /usr/libexec/mfruitos-passcode renew
+auth      optional  pam_exec.so quiet expose_authtok /usr/libexec/mfruitos-passcode renew
 -auth     optional  pam_gnome_keyring.so
 
 @include common-account
@@ -46,5 +48,10 @@ session   required  pam_loginuid.so
 session   [success=ok ignore=ignore module_unknown=ignore default=bad] pam_selinux.so open
 
 -session  optional  pam_gnome_keyring.so auto_start
+# gnome-keyring runs now. Who has a passcode has their saved passwords behind a
+# key and not behind the password, which the line above tried: this opens them
+# with it, and forgets it when the session ends. Everybody else's are open, and
+# it does nothing.
+session   optional  pam_exec.so quiet /usr/libexec/mfruitos-passcode keyring
 
 @include common-password

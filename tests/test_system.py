@@ -55,7 +55,6 @@ PI_ACTION = "org.mfruitos.system1.raspberry-pi"
 TIME_ACTION = "org.mfruitos.system1.set-time"
 KEYBOARD_ACTION = "org.mfruitos.system1.set-keyboard"
 CLEAR_ACTION = "org.mfruitos.system1.clear-packages"
-PASSCODE_ACTION = "org.mfruitos.system1.passcode"
 USERS_ACTION = "org.mfruitos.system1.users"
 CONFIRM_ACTION = "org.mfruitos.system1.confirm"
 
@@ -113,8 +112,8 @@ def test_unit_tests_pass(build):
                             text=True, timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "100% tests passed" in result.stdout
-    for name in ("raspi", "settings", "timezone", "clock", "boot", "firmware", "packages", "passcode", "people", "restart", "service",
-                 "wifi", "light", "guard"):
+    for name in ("raspi", "settings", "timezone", "clock", "boot", "firmware", "packages", "passcode", "keys", "keyring",
+                 "people", "restart", "service", "wifi", "light", "guard"):
         assert f" {name} " in result.stdout, name
 
 
@@ -153,7 +152,7 @@ def test_interface_files_name_their_interfaces():
     assert sorted(m.name for m in infos[POWER].methods) == ["GetThrottled", "PowerOff", "Reboot"]
     assert [(p.name, p.signature) for p in infos[POWER].properties] == [("RestartNeeded", "as")]
     assert sorted(m.name for m in infos[STORAGE].methods) == ["ClearPackages"]
-    assert sorted(m.name for m in infos[PASSCODE].methods) == ["Authorize", "Check", "Confirm", "Remove", "Renew",
+    assert sorted(m.name for m in infos[PASSCODE].methods) == ["Check", "Confirm", "Open", "Remove", "Renew",
                                                                  "Set", "Try"]
     assert sorted(m.name for m in infos[PEOPLE].methods) == ["Add", "Delete", "List", "SetAdministrator", "SetName",
                                                              "SetPassword"]
@@ -209,9 +208,7 @@ def test_polkit_actions():
         # Every time: no one adds or deletes people with a password typed for
         # something else.
         USERS_ACTION: ("auth_admin",) * 3,
-        # Their own password, whoever they are.
-        PASSCODE_ACTION: ("auth_self_keep",) * 3,
-        # Each time.
+        # Their own password, whoever they are, each time.
         CONFIRM_ACTION: ("auth_self",) * 3,
         # As systemd-logind: anyone at the screen may restart.
         "org.mfruitos.system1.power": ("auth_admin_keep", "auth_admin_keep", "yes"),
@@ -232,7 +229,6 @@ def test_polkit_rule_lets_administrators_at_the_screen_go_ahead():
     for condition in ("subject.local", "subject.active", 'subject.isInGroup("sudo")'):
         assert condition in code
     assert 'action.id != "org.mfruitos.system1.clear-packages"' in code
-    assert f'action.id != "{PASSCODE_ACTION}"' in code
     assert f'action.id != "{USERS_ACTION}"' in code
     assert f'action.id != "{CONFIRM_ACTION}"' in code
     assert code.count("polkit.Result.YES") == 1 and "polkit.Result.NO" not in code
@@ -251,13 +247,12 @@ def test_polkit_rule_lets_administrators_at_the_screen_go_ahead():
                 ask("org.mfruitos.system1.raspberry-pi", true, false, ["sudo"]),
                 ask("org.mfruitos.system1.raspberry-pi", true, true, ["users"]),
                 ask("org.mfruitos.system1.clear-packages", true, true, ["sudo"]),
-                ask("org.mfruitos.system1.passcode", true, true, ["sudo"]),
                 ask("org.mfruitos.system1.confirm", true, true, ["sudo"]),
                 ask("org.mfruitos.system1.users", true, true, ["sudo"]),
                 ask("org.freedesktop.login1.reboot", true, true, ["sudo"])]));
         """ % rule
         result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
-        assert json.loads(result.stdout) == ["yes", "yes"] + [None] * 8, result.stderr
+        assert json.loads(result.stdout) == ["yes", "yes"] + [None] * 7, result.stderr
 
 
 def test_polkit_rule_lets_administrators_at_the_screen_install():
@@ -851,10 +846,10 @@ ARGUMENTS = {
     (PASSCODE, "Check"): GLib.Variant("(s)", ("193847",)),
     (PASSCODE, "Try"): GLib.Variant("(s)", ("wrong",)),
     (PASSCODE, "Renew"): GLib.Variant("(s)", ("wrong",)),
-    (PASSCODE, "Authorize"): None,
     (PASSCODE, "Confirm"): None,
-    (PASSCODE, "Set"): GLib.Variant("(s)", ("193847",)),
-    (PASSCODE, "Remove"): None,
+    (PASSCODE, "Open"): GLib.Variant("(s)", ("wrong",)),
+    (PASSCODE, "Set"): GLib.Variant("(ss)", ("193847", "wrong")),
+    (PASSCODE, "Remove"): GLib.Variant("(s)", ("wrong",)),
     (PEOPLE, "List"): None,
     (PEOPLE, "Add"): GLib.Variant("(sssb)", ("cleo", "Cleo", "apple pie", False)),
     (PEOPLE, "SetName"): GLib.Variant("(us)", (OTHERS[1], "Bob")),
@@ -862,6 +857,8 @@ ARGUMENTS = {
     (PEOPLE, "SetPassword"): GLib.Variant("(us)", (OTHERS[1], "apple pie")),
     (PEOPLE, "Delete"): GLib.Variant("(ub)", (OTHERS[1], False)),
 }
+# They take the person's password with the call, and ask polkit nothing.
+WITH_A_PASSWORD = {(PASSCODE, "Set"), (PASSCODE, "Remove")}
 # Set is called for each setting, with a value it takes. A new setting needs
 # its value here.
 SET_VALUES = {
@@ -918,6 +915,9 @@ def test_every_method_obeys_polkit(people, interface, method, actions):
             assert isinstance(reply, tuple) and reply[:1] == (DENIED,), (method, parameters, reply)
             assert records == [reply[1].removeprefix("polkit does not allow ")], (method, parameters)
             asked.update(records)
+        elif (interface, method) in WITH_A_PASSWORD:
+            assert reply == (DENIED, "that is not the password") and records == []
+            assert passcode_files(system) == []
         else:
             assert not (isinstance(reply, tuple) and reply[:1] in ((DENIED,), (INTERACTIVE,))), (method, reply)
             assert records == [], (method, parameters)
@@ -1124,6 +1124,9 @@ def test_clearing_while_something_is_being_installed(system):
 # openssl passwd -6 -salt salt "apple pie"
 HASH_OF_APPLE_PIE = ("$6$salt$McUi/yj0nn0QCFebhMBI7KbUqJtTa9LsJdcBlGrwzGmOSQQBShjJ"
                      "bDLRI/4bpj7OBX5z.xOpNUcJ2pabYV5Bn/")
+# The same for "pear tart"
+HASH_OF_PEAR_TART = ("$6$salt$3FpeLgx0ZeBneVRKvI8EgRJ4Pf5lhJ.UGOYTFRATpkynYTe2lHDk"
+                     "5gv/I59gDV.dtPQPvM8gQlWhk0g.MkNAl0")
 
 
 def passcode_files(system):
@@ -1135,42 +1138,153 @@ def check(system, code):
     return system.call(PASSCODE, "Check", GLib.Variant("(s)", (code,)))
 
 
-def test_a_passcode(system):
+@pytest.fixture
+def person(system):
+    """Whoever runs the tests, with the password "apple pie", and how they
+    set and remove their passcode."""
+    import pwd
+    name = pwd.getpwuid(os.getuid()).pw_name
+    write(system.sysroot / "etc/shadow", f"{name}:{HASH_OF_APPLE_PIE}:20000:0:99999:7:::\n")
+
+    class Person:
+        def set(self, code, password="apple pie"):
+            return system.call(PASSCODE, "Set", GLib.Variant("(ss)", (code, password)))
+
+        def remove(self, password="apple pie"):
+            return system.call(PASSCODE, "Remove", GLib.Variant("(s)", (password,)))
+
+        def open(self, secret):
+            return system.call(PASSCODE, "Open", GLib.Variant("(s)", (secret,)))
+    return Person()
+
+
+def test_a_passcode(system, person):
     """Set with the person's password, checked without one, and removed."""
-    system.polkit({PASSCODE_ACTION: "password"}, password="right")
     assert check(system, "193847") == ("password",)
-    assert system.call(PASSCODE, "Authorize", interactive=True) == ()
-    assert passcode_files(system) == []
-    assert system.call(PASSCODE, "Set", GLib.Variant("(s)", ("193847",)), interactive=True) == ()
+    assert person.set("193847") == ()
     me = str(os.getuid())
     assert passcode_files(system) == [me, "lock"]
-    assert {r["action"] for r in system.records("polkit.jsonl")} == {PASSCODE_ACTION}
     assert check(system, "193847") == ("right",)
     assert check(system, "193848") == ("wrong",)
-    assert system.records("polkit.jsonl") == []
-    assert system.call(PASSCODE, "Remove", interactive=True) == ()
+    assert person.remove() == ()
     assert passcode_files(system) == ["lock"]
+    assert system.records("polkit.jsonl") == []
     # What was typed is in no log.
-    assert "19384" not in system.log.read_text()
+    log = system.log.read_text()
+    assert "19384" not in log and "apple" not in log
 
 
-def test_only_six_digits_make_a_passcode(system):
-    system.polkit({PASSCODE_ACTION: "password"}, password="right")
+def test_only_six_digits_make_a_passcode(system, person):
     for code in ("", "1234", "12345a", "1234567"):
-        assert system.call(PASSCODE, "Set", GLib.Variant("(s)", (code,)), interactive=True) == (
-            INVALID, "a passcode is six digits")
-    assert system.records("polkit.jsonl") == [] and passcode_files(system) == []
-
-
-def test_no_password_no_passcode(system):
-    system.polkit({PI_ACTION: "yes", PASSCODE_ACTION: "password"}, password="cancelled")
-    new = GLib.Variant("(s)", ("193847",))
-    assert system.call(PASSCODE, "Authorize", interactive=True)[0] == CANCELLED
-    assert system.call(PASSCODE, "Set", new, interactive=True)[0] == CANCELLED
-    system.polkit({PASSCODE_ACTION: "password"}, password="wrong")
-    assert system.call(PASSCODE, "Set", new, interactive=True)[0] == DENIED
-    assert system.call(PASSCODE, "Set", new)[0] == INTERACTIVE
+        assert person.set(code) == (INVALID, "a passcode is six digits")
     assert passcode_files(system) == []
+
+
+def test_no_password_no_passcode(system, person):
+    """Being let through by polkit is no help, and a wrong one takes its time."""
+    started = time.monotonic()
+    for password in ("", "apple"):
+        assert person.set("193847", password) == (DENIED, "that is not the password")
+    assert time.monotonic() - started >= 4
+    assert passcode_files(system) == []
+    assert person.set("193847") == ()
+    assert person.remove("apple") == (DENIED, "that is not the password")
+    assert check(system, "193847") == ("right",)
+
+
+@pytest.fixture
+def keyring(system):
+    """gnome-keyring, with passwords that were saved with "apple pie"."""
+    socket = system.sysroot / f"run/user/{os.getuid()}/keyring/control"
+    socket.parent.mkdir(parents=True, exist_ok=True)
+    state = system.root / "keyring"
+    state.write_text("apple pie")
+    log = system.root / "keyring.asked"
+    process = subprocess.Popen([sys.executable, str(Path(__file__).parent / "fakekeyring.py"), str(socket), str(state)])
+    system.wait(socket.exists)
+
+    class Keyring:
+        file = state
+
+        def asked(self):
+            said = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+            log.unlink(missing_ok=True)
+            return said
+    yield Keyring()
+    process.terminate()
+    process.wait(10)
+    socket.unlink()
+    log.unlink(missing_ok=True)
+
+
+def test_the_passcode_opens_the_saved_passwords(system, person, keyring):
+    """And so does the password, until the passcode is removed."""
+    me = str(os.getuid())
+    # Before there is one, the password itself does.
+    assert person.open("apple pie") == ("none", "")
+    assert person.set("193847") == ()
+    assert keyring.asked() == [["change", "done"]]
+    assert passcode_files(system) == [me, f"{me}.keyring", "lock"]
+    key = keyring.file.read_text()
+    assert re.fullmatch("[0-9a-f]{64}", key)
+    assert person.open("193847") == ("right", key)
+    assert person.open("apple pie") == ("right", key)
+    assert keyring.asked() == [["open", "done"]] * 2
+    assert person.open("193848") == ("wrong", "")
+    assert person.open("apple") == ("wrong", "")
+    assert keyring.asked() == []
+
+    # Another one gets the same key.
+    assert person.set("111222") == ()
+    assert person.open("193847") == ("wrong", "")
+    assert person.open("111222") == ("right", key)
+    assert keyring.file.read_text() == key
+
+    assert person.remove() == ()
+    assert keyring.file.read_text() == "apple pie"
+    assert passcode_files(system) == ["lock"]
+    assert person.open("111222") == ("none", "")
+    log = system.log.read_text()
+    for secret in (key, "apple", "193847", "111222"):
+        assert secret not in log
+
+
+def test_saved_passwords_that_something_else_opens(system, person, keyring):
+    """They stay as they are, and the passcode is good for the screens only."""
+    keyring.file.write_text("pear")
+    assert person.set("193847") == ()
+    assert keyring.file.read_text() == "pear"
+    assert f"{os.getuid()}.keyring" not in passcode_files(system)
+    assert check(system, "193847") == ("right",)
+    assert person.open("193847") == ("none", "")
+    assert "only the password opens them: the password does not open them" in system.log.read_text()
+
+
+def test_a_password_that_was_changed(system, person, keyring):
+    """With passwd, which knows nothing of the key: the first time it is used
+    it gets it."""
+    import pwd
+    assert person.set("193847") == ()
+    key = keyring.file.read_text()
+    name = pwd.getpwuid(os.getuid()).pw_name
+    write(system.sysroot / "etc/shadow", f"{name}:{HASH_OF_PEAR_TART}:20000:0:99999:7:::\n")
+    assert person.open("pear tart") == ("wrong", "")
+    assert system.call(PASSCODE, "Renew", GLib.Variant("(s)", ("pear tart",))) == (True,)
+    assert person.open("pear tart") == ("right", key)
+    assert person.open("apple pie") == ("wrong", "")
+    assert person.open("193847") == ("right", key)
+
+
+def test_passcodes_for_the_saved_passwords_are_counted(system, person, keyring):
+    assert person.set("193847") == ()
+    key = keyring.file.read_text()
+    for count in range(1, 11):
+        assert person.open(f"{count:06}") == ("wrong" if count < 10 else "password", "")
+        if count == 4:
+            assert person.open("193847") == ("wait", "")
+        over(system, "wait")
+    assert person.open("193847") == ("password", "")
+    assert person.open("apple pie") == ("right", key)
 
 
 def wait_file(system, name):
@@ -1199,13 +1313,9 @@ def test_who_it_is_is_asked_each_time(system):
     assert passcode_files(system) == []
 
 
-def test_too_many_wrong_passcodes(system):
+def test_too_many_wrong_passcodes(system, person):
     """Then only the password helps, and it has to be the right one."""
-    import pwd
-    name = pwd.getpwuid(os.getuid()).pw_name
-    write(system.sysroot / "etc/shadow", f"{name}:{HASH_OF_APPLE_PIE}:20000:0:99999:7:::\n")
-    system.polkit({PASSCODE_ACTION: "yes"})
-    assert system.call(PASSCODE, "Set", GLib.Variant("(s)", ("193847",))) == ()
+    assert person.set("193847") == ()
     waits = []
     for count in range(1, 11):
         # The same one again is not counted.
@@ -1229,11 +1339,8 @@ def test_too_many_wrong_passcodes(system):
     assert "apple" not in system.log.read_text()
 
 
-def test_passwords_of_the_lock_screen_wait(system):
+def test_passwords_of_the_lock_screen_wait(system, person):
     """Without a passcode too. Only Renew, with the right one, says that it was right."""
-    import pwd
-    name = pwd.getpwuid(os.getuid()).pw_name
-    write(system.sysroot / "etc/shadow", f"{name}:{HASH_OF_APPLE_PIE}:20000:0:99999:7:::\n")
 
     def may(password):
         return system.call(PASSCODE, "Try", GLib.Variant("(s)", (password,)))[0]
@@ -1367,6 +1474,8 @@ def test_nothing_about_people_without_the_password(people, password, error):
 
 def test_changes_a_person(people):
     passcode = write(people.sysroot / f"var/lib/mfruitos-passcode/{people.bob}", "bob hash")
+    key = write(people.sysroot / f"var/lib/mfruitos-passcode/{people.bob}.keyring",
+                "name:bob\npasscode:one\npassword:two\n")
     assert ask(people, "SetName", "(us)", people.bob, "Bob B.") == ()
     assert ask(people, "SetAdministrator", "(ub)", people.bob, True) == ()
     assert lines(people.root / "gpasswd") == ["-a bob adm"]
@@ -1375,6 +1484,8 @@ def test_changes_a_person(people):
     # A new password is for somebody who is to come in no other way.
     assert ask(people, "SetPassword", "(us)", people.bob, "apple pie") == ()
     assert not passcode.exists()
+    # Nor does the passcode open the saved passwords. The old password does.
+    assert key.read_text() == "name:bob\npassword:two\n"
 
 
 def test_no_longer_an_administrator(people):
@@ -1397,12 +1508,21 @@ def test_deletes_a_person_with_their_files(people):
         # How often they were wrong, and what that waits for.
         *(f"var/lib/mfruitos-passcode/{people.bob}{ending}" for ending in (
             ".tries", ".wait", ".password", ".password-tries", ".password-wait")),
+        # What opens the passwords they saved.
+        f"var/lib/mfruitos-passcode/{people.bob}.keyring", f"run/mfruitos-passcode/{people.bob}.key",
         f"run/mfruitos-passcode/{people.bob}.password")]
     assert ask(people, "Delete", "(ub)", people.bob, False) == ("",)
     assert account_calls(people) == [["DeleteUser", people.bob, True]]
     assert not (people.sysroot / "home/bob").exists()
     # The next person may get the same number, or the same name.
     assert [p for p in left if p.exists()] == []
+
+
+def test_who_could_not_be_deleted_keeps_their_saved_passwords(people):
+    key = write(people.sysroot / f"var/lib/mfruitos-passcode/{people.bob}.keyring", "name:bob\npassword:two\n")
+    write(people.root / "accounts-refuses", "DeleteUser")
+    assert ask(people, "Delete", "(ub)", people.bob, False)[0] == FAILED
+    assert key.read_text() == "name:bob\npassword:two\n"
 
 
 def test_keeps_the_files_of_a_deleted_person(people):
@@ -1449,11 +1569,12 @@ def pam_helper(build, tmp_path):
     import pwd
     name = pwd.getpwuid(os.getuid()).pw_name
 
-    def run(step, typed="", user=name):
+    def run(step, typed="", user=name, kind=""):
         return subprocess.run([str(build / "mfruitos-passcode"), step], input=typed + "\0", text=True,
                               capture_output=True, timeout=30,
                               env={"PAM_USER": user, "MFRUITOS_PASSCODE_FOLDER": str(tmp_path / "passcodes"),
-                                   "MFRUITOS_PASSCODE_MEMORY": str(tmp_path / "memory")})
+                                   "MFRUITOS_PASSCODE_MEMORY": str(tmp_path / "memory"),
+                                   "MFRUITOS_PASSCODE_ROOT": str(tmp_path), "PAM_TYPE": kind})
     return run
 
 
@@ -1463,7 +1584,11 @@ def test_pams_program_without_a_passcode(pam_helper):
         assert (result.returncode, result.stdout, result.stderr) == (1, "", ""), step
     assert pam_helper("renew").returncode == 0
     for user in ("root", "nobody-of-this-name"):
-        assert pam_helper("check", "193847", user).returncode == 1
+        for step in ("check", "keyring"):
+            assert pam_helper(step, "193847", user).returncode == 1
+    # No key: the session starts without it.
+    result = pam_helper("keyring", kind="open_session")
+    assert (result.returncode, result.stdout, result.stderr) == (1, "", "")
     assert pam_helper("open").returncode == 2
 
 
@@ -1479,6 +1604,33 @@ def test_pams_program_counts_passwords(pam_helper, tmp_path):
     (tmp_path / "passcodes" / f"{os.getuid()}.password-tries").mkdir()
     result = pam_helper("refuse", "f")
     assert result.returncode == 1 and "password-tries" in result.stderr and "f\n" != result.stderr
+
+
+def test_pams_program_opens_the_saved_passwords(pam_helper, tmp_path):
+    """With the key that the right passcode or password left in memory, until
+    they log out."""
+    me = os.getuid()
+    key = "0123456789abcdef" * 4
+    memory = tmp_path / "memory" / f"{me}.key"
+    memory.parent.mkdir(mode=0o700)
+    memory.write_text(key)
+    socket, state = tmp_path / f"run/user/{me}/keyring/control", tmp_path / "keyring"
+    socket.parent.mkdir(parents=True)
+    state.write_text(key)
+    process = subprocess.Popen([sys.executable, str(Path(__file__).parent / "fakekeyring.py"), str(socket), str(state)])
+    try:
+        # It starts while it is waited for, as at a login.
+        result = pam_helper("keyring", kind="open_session")
+        assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
+        assert (tmp_path / "keyring.asked").read_text() == '["open", "done"]\n'
+        state.write_text("something else")
+        assert pam_helper("keyring", kind="open_session").returncode == 1
+        assert memory.exists()
+        assert pam_helper("keyring", kind="close_session").returncode == 0
+        assert not memory.exists()
+    finally:
+        process.terminate()
+        process.wait(10)
 
 
 def test_waits_that_are_over_are_taken_away(build, tmp_path):
@@ -1497,6 +1649,28 @@ def test_waits_that_are_over_are_taken_away(build, tmp_path):
     assert sorted(f.name for f in folder.iterdir()) == ["1000.tries", "lock"]
 
 
+def test_purging_the_package_keeps_the_keys(tmp_path):
+    """Nobody opens what gnome-keyring has in people's homes without them."""
+    script = (PACKAGE / "debian" / "mfruitos-system.postrm").read_text()
+    folder = tmp_path / "passcodes"
+    assert script.count("/var/lib/mfruitos-passcode") == 1
+    script = script.replace("/var/lib/mfruitos-passcode", str(folder))
+
+    def run(action):
+        return subprocess.run(["sh", "-c", script, "postrm", action], check=True, capture_output=True, text=True,
+                              timeout=30).stdout
+
+    assert run("purge") == ""
+    folder.mkdir()
+    for name in ("1000", "1000.keyring", "1000.tries", "lock"):
+        (folder / name).touch()
+    assert run("remove") == "" and len(list(folder.iterdir())) == 4
+    assert str(folder) in run("purge")
+    assert [f.name for f in folder.iterdir()] == ["1000.keyring"]
+    (folder / "1000.keyring").unlink()
+    assert run("purge") == "" and not folder.exists()
+
+
 def test_the_waits_service_runs_while_there_are_any():
     unit = (SYSTEM / "mfruitos-waits.service").read_text()
     assert "\nExecStart=/usr/libexec/mfruitos-passcode waits\n" in unit
@@ -1504,6 +1678,7 @@ def test_the_waits_service_runs_while_there_are_any():
     path = (SYSTEM / "mfruitos-waits.path").read_text()
     assert "\nPathExistsGlob=/var/lib/mfruitos-passcode/*wait\n" in path
     assert "\nWantedBy=paths.target\n" in path
+
 
 def test_introspection_is_the_files(system):
     reply = system.connection.call_sync(NAME, PATH, "org.freedesktop.DBus.Introspectable", "Introspect", None,

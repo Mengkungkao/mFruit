@@ -1,0 +1,19 @@
+# A person's folders: Desktop, Downloads, Documents, Pictures and the others
+# in their home folder, made at the first login by xdg-user-dirs, as on other
+# desktops. Apps save to them and open them: the file manager says that
+# Desktop "is not valid" when there is none. labwc runs no XDG autostart
+# files, which is where xdg-user-dirs has this from, and systemd leaves that
+# one out (it asks for a phase of GNOME's login).
+#
+# It comes back to nothing that a person changed: a folder they removed stays
+# away, and their own places for them (~/.config/user-dirs.dirs) stay.
+[Unit]
+Description=Folders of the person's own
+Documentation=man:xdg-user-dirs-update(1)
+PartOf=graphical-session.target
+ConditionPathExists=/usr/bin/xdg-user-dirs-update
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/xdg-user-dirs-update
+Slice=session.slice

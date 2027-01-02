@@ -1,3 +1,17 @@
+mfruitos-system (0.22) trixie; urgency=medium
+
+  * The passcode opens the saved passwords (gnome-keyring) too, at the login
+    and when an app asks for them: they get a random key, which is kept
+    encrypted with the password and with the passcode. Whoever has a passcode
+    from before this version changes it once for that.
+  * org.mfruitos.System1.Passcode has Open, which the desktop's prompt asks
+    with either. Set and Remove take the password with the call, in place of
+    Authorize and the polkit action org.mfruitos.system1.passcode.
+  * Purging the package keeps those keys. Deleting a person deletes theirs, and
+    a new password from an administrator takes the passcode from it.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 02:35:17 +1100
+
 mfruitos-system (0.21) trixie; urgency=medium
 
   * The people who can log in, the keyboard's layout, and the waits after wrong

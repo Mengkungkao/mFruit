@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QFileInfo>
+#include <QLocale>
 #include <QStandardPaths>
 
 using namespace Qt::StringLiterals;
@@ -178,7 +179,9 @@ void PictureFolder::readFolder()
                                  {u"folder"_s, folder}};
     };
     QFileInfoList folders = dir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Readable);
-    QCollator order;
+    // The C locale has no order but the bytes'.
+    const QLocale language;
+    QCollator order(language.language() == QLocale::C ? QLocale(QLocale::English) : language);
     order.setCaseSensitivity(Qt::CaseInsensitive);
     order.setNumericMode(true);
     std::sort(folders.begin(), folders.end(),

@@ -488,12 +488,13 @@ def test_the_file_manager_leaves_the_desktop_alone(desk, two_shell):
     done = as_person(entry, runtime, display, "xdg-user-dirs-update")
     assert done.returncode == 0, done.stderr
     app_log = OUT / "two-file-manager.log"
+    start = end(log_path)
     with open(app_log, "w") as log:
         process = as_user(entry, runtime, ["pcmanfm"],
                           {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "client",
                            **session_bus_environment(runtime)}, log)
         try:
-            assert wait_for(lambda: "pcmanfm (" in log_path.read_text(errors="replace")[-20000:], 20)
+            wait_in_log(log_path, start, "windows: pcmanfm (", 20)
             time.sleep(1)
             pull_out(desk, log_path)
             time.sleep(1.5)

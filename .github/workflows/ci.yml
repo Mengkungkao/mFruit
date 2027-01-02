@@ -1,3 +1,7 @@
+# The packages are built in parts side by side, and the tests that need them
+# follow side by side: one after another it took more than an hour. The last
+# job, "Build and test (arm64)", is the check that the ruleset on main asks
+# for (docs/security/repository.md): it passes only when all the others have.
 name: CI
 
 on:
@@ -14,9 +18,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build and test (arm64)
+  checks:
+    name: Lint and Python tests
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -38,6 +43,23 @@ jobs:
       - name: Python tests
         run: make test
 
+  packages:
+    name: Packages, part ${{ matrix.part }} of 5
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy:
+      # What fails elsewhere is worth knowing too.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          submodules: true
+
+      - name: Build container
+        run: make image
+
       - name: Week number, for the sbuild chroot cache
         id: week
         run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
@@ -49,23 +71,49 @@ jobs:
           key: sbuild-trixie-arm64-${{ steps.week.outputs.week }}
 
       - name: Build packages with sbuild and run lintian
-        run: make packages
+        run: make packages PART=${{ matrix.part }}/5
 
-      - name: Install the packages with dpkg
-        run: make pkgtest
+      # Also after a failure: the build's log is in it.
+      - name: Upload this part
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: packages-part-${{ matrix.part }}
+          path: build/out/
+          if-no-files-found: ignore
+
+  install:
+    name: Install and convert
+    needs: packages
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          submodules: true
+
+      - name: Download the packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: packages-part-*
+          merge-multiple: true
+          path: build/out
 
       - name: Pack mDeveloper for per-user installs
         run: python3 applications/mdeveloper/desktop/stage.py --archive build/out/mdeveloper
 
+      # All of them in one, to download and try.
       - name: Upload packages
-        if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: packages
-          path: |
-            build/out/
-            !build/out/conversion/
-          if-no-files-found: ignore
+          path: build/out/
+
+      - name: Build container
+        run: make image
+
+      - name: Install the packages with dpkg
+        run: make pkgtest
 
       - name: Raspberry Pi OS Lite image
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -76,8 +124,38 @@ jobs:
       - name: Conversion test on Raspberry Pi OS Lite
         run: tests/conversion/run.sh
 
-      - name: Session test on Raspberry Pi OS Lite
+      - name: Upload the pictures
         if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: pkgtest
+          path: build/out/pkgtest/
+          if-no-files-found: ignore
+
+  session:
+    name: Session test
+    needs: packages
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          submodules: true
+
+      - name: Download the packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: packages-part-*
+          merge-multiple: true
+          path: build/out
+
+      - name: Raspberry Pi OS Lite image
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/cache/raspios
+          key: raspios-lite-arm64-${{ hashFiles('tests/conversion/raspios.env') }}
+
+      - name: Session test on Raspberry Pi OS Lite
         run: tests/session/run.sh
 
       - name: Upload the session test's pictures
@@ -87,3 +165,19 @@ jobs:
           name: session-test
           path: build/out/session-test/
           if-no-files-found: ignore
+
+  result:
+    name: Build and test (arm64)
+    needs: [checks, packages, install, session]
+    # Always: a check that is skipped counts as passed on GitHub, so this one
+    # has to run and fail when something before it failed or was skipped.
+    if: always()
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - name: Everything passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          [ "$RESULTS" = "success success success success" ]

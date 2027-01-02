@@ -2023,6 +2023,7 @@ def test_dragging_in_and_out_of_the_dock(session, shell, app):
             mouse.click(x, y)
             wait_in_log(log_path, start, f"folder: open {name}")
             wait_in_log(log_path, start, "folder: shown in")
+            wait_in_log(log_path, start, "folder: first app")
             time.sleep(1)
             one, x, y = re.findall(r"folder: first app (\S+) at (\d+),(\d+)", since(log_path, start))[-1]
             start = size()

@@ -65,6 +65,20 @@ private Q_SLOTS:
 
     void cleanupTestCase() { g_object_unref(m_session); }
 
+    void theComputersButtonEndsIt()
+    {
+        m_rest->end();
+        QVERIFY(m_screens->turned == QList<bool>{true} && !m_rest->dark());
+        m_rest->now();
+        m_rest->end();
+        QVERIFY(!m_rest->dark() && m_screens->on);
+        m_rest->now();
+        Q_EMIT m_screens->quiet();
+        QTRY_VERIFY(m_rest->resting());
+        m_rest->end();
+        QVERIFY(!m_rest->dark() && m_screens->on && !m_screens->listening);
+    }
+
     void theChoice()
     {
         RestChoices choices;

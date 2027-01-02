@@ -30,9 +30,11 @@ class Locker : public QObject
 
 public:
     using Start = std::function<void()>;
+    // Calls back with whether the lock screen runs.
+    using Ask = std::function<void(std::function<void(bool)>)>;
 
     static Locker *create(QQmlEngine *, QJSEngine *);
-    Locker(bool available, Start start, QObject *parent = nullptr);
+    Locker(bool available, Start start, Ask ask, QObject *parent = nullptr);
 
     bool available() const { return m_available; }
     bool screenOff() const { return m_screenOff; }
@@ -40,15 +42,19 @@ public:
 
     // Now, as the person asked.
     Q_INVOKABLE void now();
+    // Whether it is locked now: looked() says.
+    Q_INVOKABLE void look();
 
 Q_SIGNALS:
     void screenOffChanged();
+    void looked(bool locked);
 
 private:
     void follow();
 
     bool m_available;
     Start m_start;
+    Ask m_ask;
     LockChoices m_choices;
     QTimer m_wait;
     bool m_screenOff = false;

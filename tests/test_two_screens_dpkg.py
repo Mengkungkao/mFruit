@@ -307,6 +307,10 @@ def test_super_p_shows_the_same_on_both(desk, two_shell):
     wait_in_log(log_path, start, "control centre: shown in")
     time.sleep(0.5)
     picture(desk, ONE, "super-p")
+    # Escape goes back from the page, and once more closes Control Centre.
+    press(desk, "-k", "Escape")
+    time.sleep(0.5)
+    assert "control centre: closed" not in since(log_path, start)
     press(desk, "-k", "Escape")
     wait_in_log(log_path, start, "control centre: closed")
 

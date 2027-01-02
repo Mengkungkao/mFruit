@@ -563,22 +563,41 @@ def x_display(entry, pid):
     raise AssertionError(f"labwc ({pid}) listens on no X display: is xwayland installed?")
 
 
+BUTTONS = {}
+
+
+def hat_button(log_path, down):
+    """The button of the HAT goes down, or up, as the kernel says it."""
+    seconds = time.monotonic()
+    when = (int(seconds), int(seconds % 1 * 1000000))
+    os.write(BUTTONS[log_path.with_name("button")],
+             struct.pack("@llHHi", *when, 1, 0x100, int(down)) + struct.pack("@llHHi", *when, 0, 0, 0))
+
+
 def start_shell(entry, runtime, display, status, log_path):
     """mfruit-shell, as its service would run it, with the stand-ins, its
     debug messages, and its Wayland requests in the log. labwc hands its
     process ID to the service (LABWC_PID), for Dark Mode and Log Out, and its
     X display (DISPLAY), for X11 apps. There is no logind to say which login
     session it asks for passwords in (MFRUIT_SHELL_SESSION). The headless
-    screen has a port (MFRUIT_SHELL_DRM), as a monitor has: it can turn off."""
+    screen has a port (MFRUIT_SHELL_DRM), as a monitor has: it can turn off.
+    A pipe stands for the button of a HAT (hat_button)."""
     log = open(log_path, "w")
     ports = log_path.with_name("ports")
     (ports / "card0-HEADLESS-1").mkdir(parents=True, exist_ok=True)
     for folder in (ports, *ports.iterdir()):
         folder.chmod(0o755)
+    pipe = log_path.with_name("button")
+    if not pipe.exists():
+        os.mkfifo(pipe)
+        os.chown(pipe, entry.pw_uid, entry.pw_gid)
+    # Open for as long as the tests run: a pipe nobody writes to has ended.
+    BUTTONS.setdefault(pipe, os.open(pipe, os.O_RDWR | os.O_CLOEXEC))
     process = as_user(entry, runtime, ["mfruit-shell"],
                       {"WAYLAND_DISPLAY": display, "WAYLAND_DEBUG": "1", "QT_QUICK_BACKEND": "software",
                        "LABWC_PID": labwc_pid(entry), "DISPLAY": x_display(entry, labwc_pid(entry)),
                        "MFRUIT_SHELL_SESSION": "c1", "MFRUIT_SHELL_DRM": str(ports),
+                       "MFRUIT_SHELL_BUTTON": str(pipe),
                        "QT_LOGGING_RULES": "mfruit.shell.*.debug=true", **status.environment(),
                        **session_bus_environment(runtime)}, log)
     text = lambda: log_path.read_text(errors="replace")  # noqa: E731
@@ -3571,6 +3590,76 @@ def test_the_password_after_the_screen_turned_off(session, shell, lock_screen):
         for schema, key in schemas:
             as_person(entry, runtime, display, "gsettings", "reset", schema, key)
         press_after_pointer(session, "-k", "Shift_L")
+
+
+def test_the_hats_button(session, shell, app, lock_screen):
+    """Held, it dims the screen and shows Log Out, Restart and Shut Down, and a
+    press takes them away; pressed, it locks and turns the screen off; pressed
+    again, it turns it on. Nobody gets the three while it is locked."""
+    entry, runtime, display = session
+    log_path = shell[1]
+    mark = lambda: len(log_path.read_text(errors="replace"))  # noqa: E731
+    shows, went = (f"mfruit-shell: log out, restart and shut down {word}" for word in ("show", "went"))
+
+    def light(picture):
+        return sum(sum(px) for row in picture[2] for px in row) / (picture[0] * picture[1] * 3)
+
+    press_after_pointer(session, "-k", "Shift_L")
+    before = grim(runtime, display, OUT / "button-before.png")
+    start = mark()
+    hat_button(log_path, True)
+    time.sleep(1)
+    assert "button: held" not in since(log_path, start)
+    wait_in_log(log_path, start, shows, 6)
+    hat_button(log_path, False)
+    time.sleep(1.5)
+    held = grim(runtime, display, OUT / "button-held.png")
+    assert light(held) < 0.5 * light(before), (light(held), light(before))
+    start = mark()
+    hat_button(log_path, True)
+    wait_in_log(log_path, start, went)
+    hat_button(log_path, False)
+    time.sleep(1.5)
+    assert changed(before, grim(runtime, display, OUT / "button-after.png")) < 0.1
+    # Escape too.
+    start = mark()
+    hat_button(log_path, True)
+    wait_in_log(log_path, start, shows, 6)
+    hat_button(log_path, False)
+    time.sleep(1)
+    press(session, "-k", "Escape")
+    wait_in_log(log_path, start, went)
+    found = since(log_path, start)
+    assert "button: clicked" not in found and "lock: asked for" not in found, found[-3000:]
+
+    # A press.
+    time.sleep(1)
+    start = mark()
+    hat_button(log_path, True)
+    hat_button(log_path, False)
+    wait_in_log(log_path, start, "lock: asked for")
+    wait_in_log(log_path, start, "rest: HEADLESS-1 is off", 10)
+    wait_in_log(lock_screen, 0, "lock: locked", 15)
+    time.sleep(2)
+    start = mark()
+    hat_button(log_path, True)
+    wait_in_log(log_path, start, "rest: over, the computer's button")
+    wait_in_log(log_path, start, "rest: HEADLESS-1 is on")
+    # Held on, it does nothing more.
+    time.sleep(3.5)
+    hat_button(log_path, False)
+    assert changed(before, grim(runtime, display, OUT / "button-locked.png")) > 0.9
+    hat_button(log_path, True)
+    wait_in_log(log_path, start, "lock: it is locked", 6)
+    hat_button(log_path, False)
+    time.sleep(0.5)
+    assert shows not in since(log_path, start)
+    press_after_pointer(session, "-k", "Escape", "-s", "300", LOCK_PASSWORD, "-k", "Return")
+    wait_in_log(lock_screen, 0, "ended 0", 10)
+    time.sleep(1.5)
+    assert changed(before, grim(runtime, display, OUT / "button-unlocked.png")) < 0.1
+    assert QML_ERROR.findall(since(log_path, 0)) == []
+    assert shell[0].poll() is None and app[0].poll() is None
 
 
 def test_settings_raspberry_pi_page(session, status, system_service):

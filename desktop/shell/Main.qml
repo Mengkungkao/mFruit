@@ -383,6 +383,7 @@ QtObject {
     // Closes what is open over the apps, but `keep`: the panels, and every
     // screen's status bar menu and folder.
     function closeAll(keep: var) {
+        powerOpen = false;
         for (const other of [search, switcher, controlCentre, notificationCentre]) {
             if (other !== keep && other.visible)
                 closePanel(other);
@@ -503,6 +504,66 @@ QtObject {
                 shell.closeAll(null);
         }
     }
+
+    // The computer's own button, on a HAT that has one. A press locks and
+    // turns the screens off; the next turns them on again, at the lock screen.
+    // Held for three seconds it brings up Log Out, Restart and Shut Down on
+    // every screen, and a press takes them away. Nobody gets them while it is
+    // locked.
+    property bool powerOpen: false
+    property string powerAsking: ""
+    onPowerOpenChanged: {
+        powerAsking = "";
+        console.info("mfruit-shell: log out, restart and shut down " + (powerOpen ? "show" : "went"));
+    }
+    property Connections buttonWatch: Connections {
+        target: HatButton
+
+        function onPressed() {
+            if (!Rest.dark && !shell.powerOpen)
+                return;
+            HatButton.swallow();
+            shell.powerOpen = false;
+            Rest.end();
+        }
+        function onClicked() {
+            shell.closeAll(null);
+            Locker.now();
+            Rest.now();
+        }
+        function onHeld() {
+            Locker.look();
+        }
+    }
+    property Connections lockedWatch: Connections {
+        target: Locker
+
+        function onLooked(locked: bool) {
+            if (locked || !shell.hasScreen || shell.passwordPrompt.visible || shell.screensQuestion.visible)
+                return;
+            shell.closeAll(null);
+            shell.powerOpen = true;
+        }
+    }
+    property Instantiator powerScreens: Instantiator {
+        model: Application.screens.filter(screen => screen.name !== "")
+
+        delegate: PowerScreen {
+            required property var modelData
+
+            screen: modelData
+            name: modelData.name
+            main: modelData.name === shell.firstScreen.name
+            open: shell.powerOpen
+            asking: shell.powerAsking
+            onAsked: on => shell.powerAsking = on
+            onFinished: shell.powerOpen = false
+        }
+    }
+
+    // Why the light of the Whisplay HAT blinks red. It has to be named to be
+    // made.
+    readonly property var securityWarnings: SecurityWarnings
 
     // The password is asked for once the screen has been off for a while.
     property Binding lockWatch: Binding {

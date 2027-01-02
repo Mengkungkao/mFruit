@@ -1,0 +1,74 @@
+	/*
+	 * mFruit OS: the HAT's button and its light, for the kernel's own drivers
+	 * (gpio-keys, gpio-leds, pwm-leds). PiSugar's overlay leaves them to
+	 * programs. The names are those PiSugar uses where it has drivers for
+	 * them. The pins are in hardware/profiles/whisplay-hat-plus/hat.conf.
+	 *
+	 * debian/rules puts this file into PiSugar's overlay.
+	 */
+	fragment@20 {
+		target = <&gpio>;
+
+		__overlay__ {
+			/* Only read: an output here is shorted when it is pressed. */
+			whisplay_button_pins: whisplay-button-pins {
+				brcm,pins = <17>;
+				brcm,function = <0>;
+				brcm,pull = <0>;
+			};
+		};
+	};
+
+	fragment@21 {
+		target-path = "/";
+
+		__overlay__ {
+			whisplay-button {
+				compatible = "gpio-keys";
+				pinctrl-names = "default";
+				pinctrl-0 = <&whisplay_button_pins>;
+
+				button {
+					label = "whisplay:button";
+					gpios = <&gpio 17 0>;
+					linux,code = <0x100>; /* BTN_0 */
+					debounce-interval = <10>;
+				};
+			};
+
+			/* On when low. */
+			whisplay-light {
+				compatible = "gpio-leds";
+
+				led-red {
+					label = "whisplay:red";
+					gpios = <&gpio 25 1>;
+					default-state = "off";
+				};
+
+				led-blue {
+					label = "whisplay:blue";
+					gpios = <&gpio 23 1>;
+					default-state = "off";
+				};
+			};
+
+			/* Green can be a part of itself: orange is red and a little green. */
+			whisplay_green_pwm: whisplay-green-pwm {
+				compatible = "pwm-gpio";
+				#pwm-cells = <3>;
+				gpios = <&gpio 24 1>;
+			};
+
+			whisplay-light-green {
+				compatible = "pwm-leds";
+
+				led-green {
+					label = "whisplay:green";
+					pwms = <&whisplay_green_pwm 0 2000000 0>;
+					max-brightness = <255>;
+				};
+			};
+		};
+	};
+

@@ -1,3 +1,7 @@
 # On purpose: this rule has to win over PackageKit's own in /usr/share, and the
 # system bus reads /etc last. mfruitos-packagekit.conf says more.
 mfruitos-system: dbus-policy-in-etc [etc/dbus-1/system.d/mfruitos-packagekit.conf]
+# The button is part of a HAT that the overlay of mfruitos-whisplay-drivers
+# describes. Nobody plugs it in, so it has no modalias by which a software
+# centre could suggest this package.
+mfruitos-system: appstream-metadata-missing-modalias-provide usr/lib/udev/rules.d/70-mfruitos-whisplay.rules

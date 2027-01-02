@@ -1,10 +1,20 @@
-mfruitos-shell (0.48) trixie; urgency=medium
+mfruitos-shell (0.53) trixie; urgency=medium
 
   * An app from the home screen that is dropped at an end of the dock: the
     dock and the home screen no longer disagree for a moment on whether it
     is over the dock. It can be let go half an icon beyond the dock too.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 13:45:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 16:20:00 +1100
+
+mfruitos-shell (0.50) trixie; urgency=medium
+
+  * The button of the Whisplay HAT Plus: a press locks and turns the screen
+    off, and the next turns it on. Held for three seconds it dims the screen
+    and shows Log Out, Restart and Shut Down, until it is pressed again.
+  * A security warning, for which the light of that HAT blinks red, is a
+    notification that says what happened; closing it puts the light out.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 13:30:00 +1100
 
 mfruitos-shell (0.47) trixie; urgency=medium
 

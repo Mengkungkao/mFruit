@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  What mfruitos-light (org.mfruitos.Light1) asks polkit before it tells of a
+  warning or puts one away. Whoever is at the screen may; somebody who logged
+  in from elsewhere may be whom the warning is about, and needs an
+  administrator's password.
+-->
+<policyconfig>
+  <vendor>mFruit OS</vendor>
+  <vendor_url>https://github.com/Mengkungkao/mFruit</vendor_url>
+
+  <action id="org.mfruitos.light1.warnings">
+    <description>See and put away security warnings</description>
+    <message>A password is needed to see or put away this computer's security warnings.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

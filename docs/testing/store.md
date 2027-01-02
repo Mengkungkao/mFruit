@@ -27,4 +27,17 @@ the Pi:
 
 ## Results
 
-Not run yet.
+**2027-01-02, 23:19 to 23:23: passed.** By the owner at the screen of a
+Raspberry Pi 4 Model B Rev 1.5 with mFruit OS 0.1 and kernel
+6.18.65+rpt-rpi-v8, with `mfruitos-store` 0.14, `mfruitos-apps` 0.5,
+`mfruitos-system` 0.18 and PackageKit 1.3.1-1+deb13u1.
+
+- Hello 1.0 was installed from the catalogue, opened and removed. An older
+  one, 0.9, was updated to 1.0 and taken back to 0.9 with Go Back, which asked
+  first and then offered 1.0 as an update. 0.9 opened, and was removed.
+- Galculator 2.1.4-2 was installed, opened, updated from a lower version
+  number, and removed.
+- No package was left broken, and mFruit Store's log has no QML warnings.
+
+A run a minute earlier stopped before the first step, because Hello was still
+installed.

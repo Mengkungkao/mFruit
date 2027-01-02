@@ -1,5 +1,6 @@
 #include "ownpicture.h"
 
+#include <QBuffer>
 #include <QColorSpace>
 #include <QDateTime>
 #include <QDir>
@@ -7,7 +8,10 @@
 #include <QImage>
 #include <QImageReader>
 #include <QImageWriter>
+#include <QPainter>
+#include <QPainterPath>
 #include <QSaveFile>
+#include <QStandardPaths>
 
 using namespace Qt::StringLiterals;
 
@@ -47,6 +51,16 @@ QImage read(const QString &source, int side)
 
 namespace OwnPicture {
 
+QUrl startFolder()
+{
+    for (const auto location : {QStandardPaths::PicturesLocation, QStandardPaths::DownloadLocation}) {
+        const QString folder = QStandardPaths::writableLocation(location);
+        if (QFileInfo(folder).isDir())
+            return QUrl::fromLocalFile(folder);
+    }
+    return QUrl::fromLocalFile(QDir::homePath());
+}
+
 Kept keep(const QString &source, const QString &folder, int side)
 {
     const QString name = QFileInfo(source).fileName();
@@ -74,6 +88,30 @@ Kept keep(const QString &source, const QString &folder, int side)
     if (!saved)
         return {{}, u"Settings cannot save a copy of “%1”. The disk may be full."_s.arg(name)};
     return {file, {}};
+}
+
+QByteArray round(const QString &source, int side)
+{
+    const QImage image = read(source, side);
+    if (image.isNull())
+        return {};
+    QImage cut(side, side, QImage::Format_ARGB32_Premultiplied);
+    cut.fill(Qt::transparent);
+    QPainter painter(&cut);
+    painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
+    QPainterPath circle;
+    circle.addEllipse(0, 0, side, side);
+    painter.setClipPath(circle);
+    // A clear picture gets a ground, or it would be a hole.
+    painter.fillRect(cut.rect(), Qt::white);
+    const int shortest = qMin(image.width(), image.height());
+    painter.drawImage(cut.rect(), image, QRect((image.width() - shortest) / 2, (image.height() - shortest) / 2,
+                                               shortest, shortest));
+    painter.end();
+    QByteArray png;
+    QBuffer buffer(&png);
+    buffer.open(QIODevice::WriteOnly);
+    return cut.save(&buffer, "png") ? png : QByteArray();
 }
 
 QStringList copies(const QString &folder)

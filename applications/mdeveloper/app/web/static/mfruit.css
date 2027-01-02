@@ -87,8 +87,6 @@
   .bottom-tabs { min-height: 37px; overflow-x: auto; }
   .bottom-tabs button { white-space: nowrap; }
   .bottom-tabs .job-status { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .output:empty::before { content: "Build results will appear here."; font: 13px var(--ui); color: var(--muted); }
-  .serial-out:empty::before { content: "Choose a port and baud rate, then select Connect."; font: 13px var(--ui); color: var(--muted); }
   .modal-back { background: #0c172842; }
   .modal { width: min(630px, 92vw); padding: 24px; border-radius: 18px; box-shadow: var(--shadow); }
   .modal h2 { font-size: 21px; letter-spacing: -.45px; }
@@ -205,6 +203,46 @@
   body:not(.no-ai) .main:has(> #ai) :is(#side, [data-resize=side]) { display: none; }
   .mf-page header .btn { padding-inline: 9px; }
   .mf-page header .btn svg { display: none; }
+}
+.output:empty::before { content: "Build results will appear here."; font: 13px var(--ui); color: var(--muted); }
+.serial-out:empty::before { content: "Choose a port and baud rate, then select Connect."; font: 13px var(--ui); color: var(--muted); }
+/* One row that slides, so the messages get the room. */
+body.layout-phone .serial-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+body.layout-phone .serial-bar > * { flex: none; }
+body.layout-phone .serial-bar #serial-port { max-width: 40%; }
+body.layout-phone .serial-bar input#serial-search { width: 180px; }
+#serial-connect { background: var(--accent); border-color: var(--accent); color: #fff; }
+[data-theme=dark] body:not(.layout-phone) #serial-connect { background: #1767dc; border-color: #1762d1; }
+/* The New Project window on the small screen: everything in one look. */
+body.layout-phone .modal:has(.mf-wizard) { padding-bottom: 12px; }
+body.layout-phone .mf-wizard h2 { margin: 0 0 8px; }
+body.layout-phone .mf-wizard label:not([hidden]) { display: flex; align-items: center; gap: 10px; margin: 8px 0; color: var(--text); }
+body.layout-phone .mf-wizard label > span { width: 84px; flex: none; }
+body.layout-phone .mf-wizard select, body.layout-phone .mf-wizard input:not([type=checkbox]) { flex: 1; min-width: 0; height: 40px; }
+body.layout-phone .mf-wizard p { margin: 8px 0; font-size: 13px; overflow-wrap: anywhere; }
+body.layout-phone .mf-wizard summary { padding: 6px 0; font-weight: 500; color: var(--accent); }
+body.layout-phone .mf-wizard .buttons { flex-direction: row; margin-top: 10px; }
+body.layout-phone .mf-wizard .buttons .btn { flex: 1; min-height: 44px; }
+.icon svg, .ico svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#side-tools .mf-icon { width: 16px; height: 16px; display: block; }
+.toast { cursor: pointer; }
+body.layout-phone .toast:not(:last-child) { display: none; }
+body:not(.layout-phone) .toasts { top: 58px; bottom: auto; right: 14px; }
+body:not(.layout-phone) .toast { border: 1px solid var(--outline, var(--line)); border-radius: 12px; background: var(--surface); box-shadow: inset 4px 0 0 var(--accent), var(--shadow); padding: 11px 16px 11px 18px; }
+body:not(.layout-phone) .toast.ok { box-shadow: inset 4px 0 0 var(--ok), var(--shadow); }
+body:not(.layout-phone) .toast.warn { box-shadow: inset 4px 0 0 var(--warn), var(--shadow); }
+body:not(.layout-phone) .toast.err { box-shadow: inset 4px 0 0 var(--err), var(--shadow); }
+.menu .mi:focus { outline: none; background: var(--accent); color: #fff; }
+.menu .mi:focus small { color: inherit; }
+/* Only opacity and position move, which the Pi's GPU does by itself. */
+@keyframes mf-in { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes mf-pop { from { opacity: 0; transform: scale(.97); } }
+@keyframes mf-sheet { from { transform: translateY(24px); opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .toast { animation: mf-in .18s ease-out; }
+  .menu { animation: mf-in .1s ease-out; }
+  .modal-back:not(.hidden) .modal { animation: mf-pop .16s ease-out; }
+  body.layout-phone .modal-back:not(.hidden) .modal { animation-name: mf-sheet; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mf-board, .btn { transition: none; }

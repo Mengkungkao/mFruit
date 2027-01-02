@@ -46,13 +46,14 @@ def test_every_qml_file_is_installed_and_linted():
 
 def test_the_home_screen_and_the_dock_share_one_icon_size():
     # One rule (sizes.js) for an app's icon on the home screen and in the
-    # dock, so the two match.
+    # dock, so the two match until a person chooses another size for one.
     assert ".pragma library" in (SHELL / "sizes.js").read_text()
-    for name, line in (("Dock.qml", "readonly property int screenIconSize: Sizes.appIcon(screenWidth, screenHeight)"),
-                       ("HomeScreen.qml", "readonly property int iconSize: Sizes.appIcon(width, height)")):
+    for name, line in (("Dock.qml", "readonly property int screenIconSize: Math.round(Sizes.appIcon(screenWidth, screenHeight) * iconScale)"),
+                       ("HomeScreen.qml", "readonly property int iconSize: Math.round(Sizes.appIcon(width, height) * iconScale)")):
         qml = (SHELL / name).read_text()
         assert 'import "sizes.js" as Sizes' in qml, name
         assert line in qml, name
+        assert "property real iconScale: 1\n" in qml, name
 
 
 def test_every_source_file_is_built():
@@ -134,14 +135,17 @@ def test_shell_surfaces_are_layer_surfaces():
         assert text.split("{", 1)[0].rstrip().endswith("ShellWindow"), qml
         assert f'scope: "{scope}"' in text and f"layer: ShellWindow.{layer}" in text, qml
     # The status bar keeps maximised apps clear of it. The dock reserves
-    # nothing: maximised apps reach the bottom edge, over the dock on the
-    # desktop. The one in front comes over them when brought forward, and
+    # nothing unless it was chosen to be always visible: maximised apps reach
+    # the bottom edge, over the dock on the desktop. The one in front comes over them when brought forward, and
     # with no window showing takes no input.
     assert "exclusiveZone: height" in (SHELL / "StatusBar.qml").read_text()
-    for qml in ("Dock.qml", "DockFront.qml"):
-        assert "exclusiveZone: 0" in (SHELL / qml).read_text(), qml
+    assert "exclusiveZone: reserves ? dockHeight : 0" in (SHELL / "Dock.qml").read_text()
+    # The one in front never reserves; it lies over the other one's space.
     front = (SHELL / "DockFront.qml").read_text()
-    assert "front: true" in front and "Windows.showing === Windows.Maximised ? DockShelf.Hide" in front
+    assert "exclusiveZone: dock.reserves ? -1 : 0" in front
+    assert "front: true" in front and "root.dock.showing === Windows.Maximised && !root.dock.reserves ? DockShelf.Hide" in front
+    # By what shows on its own screen, not on any.
+    assert "Windows.showingOn(Screen.name)" in (SHELL / "Dock.qml").read_text() and "Windows.showing " not in front
     assert "active: shelf.mode !== DockShelf.Rest" in front
     # Search is over everything and takes the keyboard while it shows.
     for qml in ("Search.qml", "Switcher.qml", "ControlCentre.qml", "NotificationCentre.qml"):
@@ -308,7 +312,7 @@ def test_qml_tests_run_offscreen_in_the_build():
     assert "add_test(NAME qml COMMAND tst_qml)" in CMAKE
     assert "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" in CMAKE
     names = cmake_list(r"foreach\(name ([^)]*)\)")
-    assert names == ["apps", "home", "notifications", "controls", "icons", "password", "screensound",
+    assert names == ["apps", "home", "notifications", "quiethours", "controls", "inputsettings", "windowsettings", "icons", "password", "screensound",
                      "speakersound", "rest", "locker", "windows"]
     for name in names:
         assert (SHELL / "tests" / f"tst_{name}.cpp").exists(), name

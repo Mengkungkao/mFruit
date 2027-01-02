@@ -95,6 +95,16 @@ TestCase {
             verify(!/restart|shut|log out/i.test(word), word);
     }
 
+    // The one chosen in Settings, in the place of the initials.
+    function test_their_picture() {
+        const screen = show();
+        const avatar = findChild(screen, "avatar");
+        verify(!avatar.pictured);
+        compare(avatar.initials, "AL");
+        screen.picture = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+        tryCompare(avatar, "pictured", true);
+    }
+
     function test_the_password_opens_it() {
         show();
         const field = findChild(screen, "passwordField");
@@ -448,10 +458,10 @@ TestCase {
     function test_reduce_motion_only_fades() {
         Theme.reduceMotion = true;
         showWith(checks.makeWithPasscode(5));
-        const line = screen.passwordLine;
+        const line = screen.entryPlaces.passwordLine;
         screen.keyboardShown = false;
         screen.usingPassword = true;
-        fuzzyCompare(screen.line, line, 1);
+        fuzzyCompare(screen.entryPlaces.line, line, 1);
         compare(screen.place, 1);
         verify(screen.mix < 1);
         tryCompare(screen, "mix", 1);

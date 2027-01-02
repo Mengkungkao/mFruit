@@ -47,6 +47,7 @@ QtObject {
                 entrance: perScreen.entrance
                 barHeight: perScreen.statusBar.height
                 dockHeight: perScreen.dock.dockHeight
+                iconScale: shell.deskChoices.homeIconScale
                 visible: true
                 onSearchRequested: shell.search.open()
 
@@ -83,9 +84,28 @@ QtObject {
                 screen: perScreen.screen
                 entrance: perScreen.entrance
                 visible: true
+                iconScale: shell.deskChoices.dockSize
+                magnification: shell.deskChoices.magnification
+                withWindows: shell.deskChoices.withWindows
                 menuOpen: perScreen.dockMenu.dockStays
+                arranging: perScreen.background.homeScreen.editing
+                inFront: perScreen.dockFront.replaces
                 dropTarget: perScreen.background.homeScreen.overDock
+                dropKey: perScreen.background.homeScreen.dockKey
+                dropPoint: perScreen.background.homeScreen.pointer
+                drag: perScreen.dockDrag
                 onMenuRequested: (key, anchor, touch) => shell.openDockMenu(perScreen, key, anchor, touch, true)
+            }
+            // An app dragged from the dock, over everything.
+            property DockDrag dockDrag: DockDrag {
+                screen: perScreen.screen
+                home: perScreen.background.homeScreen
+                onStarted: shell.closeAll(null)
+            }
+            // An app dragged from the home screen, in front of the dock.
+            property HomeDrag homeDrag: HomeDrag {
+                screen: perScreen.screen
+                home: perScreen.background.homeScreen
             }
             // The menu of an app in the dock or on the home screen.
             property DockMenu dockMenu: DockMenu {
@@ -100,6 +120,9 @@ QtObject {
             property Connections homeMenus: Connections {
                 target: perScreen.background.homeScreen
 
+                function onDroppedOnDock(desktopId: string) {
+                    perScreen.dock.accept(desktopId);
+                }
                 // A folder's window is under the status bar.
                 function onMenuRequested(desktopId: string, icon: rect) {
                     const top = perScreen.folder.open ? perScreen.statusBar.height : 0;
@@ -110,6 +133,7 @@ QtObject {
             property DockFront dockFront: DockFront {
                 screen: perScreen.screen
                 dock: perScreen.dock
+                drag: perScreen.dockDrag
                 visible: true
             }
             // The home screen's folder that is open, in front of the apps.
@@ -140,6 +164,8 @@ QtObject {
             function retire() {
                 menu.close();
                 dockMenu.close();
+                dockDrag.finish();
+                homeDrag.visible = false;
                 folder.close();
                 folder.visible = false;
                 background.visible = false;
@@ -606,6 +632,18 @@ QtObject {
         target: Theme
         property: "reduceMotion"
         value: shell.accessChoices.reduceMotion
+    }
+
+    // The mouse, the trackpad and the keyboard, as Settings' Keyboard & Mouse
+    // page has them.
+    property InputSettings inputSettings: InputSettings {
+    }
+
+    // The dock, the home screen and the windows, as Settings' Desktop & Dock
+    // page has them. What is labwc's goes into its file.
+    property DeskChoices deskChoices: DeskChoices {
+    }
+    property WindowSettings windowSettings: WindowSettings {
     }
 
     // And for the terminals it starts.

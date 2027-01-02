@@ -45,7 +45,7 @@ ShellWindow {
     edges: ShellWindow.TopEdge | ShellWindow.LeftEdge | ShellWindow.RightEdge
     exclusiveZone: height
     width: Screen.width
-    height: Sizes.statusBar(Screen.width, Screen.height)
+    height: Sizes.statusBar(Screen.width, Screen.height, content.touchTargets)
 
     LoggingCategory {
         id: log
@@ -84,8 +84,10 @@ ShellWindow {
         readonly property string entryId: frontAppId === "" ? "" : Apps.idForAppId(frontAppId)
 
         anchors.fill: parent
-        textSize: Sizes.statusText(height)
-        glyphSize: Sizes.statusGlyph(height)
+        // On a screen for fingers the bar is taller, and what it shows stays
+        // as it is, so that everything still fits.
+        textSize: Sizes.statusText(Sizes.statusBar(root.Screen.width, root.Screen.height))
+        glyphSize: Sizes.statusGlyph(Sizes.statusBar(root.Screen.width, root.Screen.height))
         // The app's name from its desktop file, else its app ID; Home when
         // no window shows here.
         appName: {

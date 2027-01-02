@@ -1,5 +1,6 @@
 #include "usermodel.h"
 #include "personname.h"
+#include "personpicture.h"
 
 #include <QFile>
 #include <QFileInfo>
@@ -119,13 +120,15 @@ QVariant UserModel::data(const QModelIndex &index, int role) const
         return user.realName;
     case InitialsRole:
         return user.initials;
+    case PictureRole:
+        return PersonPicture::of(user.name);
     }
     return {};
 }
 
 QHash<int, QByteArray> UserModel::roleNames() const
 {
-    return {{NameRole, "name"}, {RealNameRole, "realName"}, {InitialsRole, "initials"}};
+    return {{NameRole, "name"}, {RealNameRole, "realName"}, {InitialsRole, "initials"}, {PictureRole, "picture"}};
 }
 
 int UserModel::indexOf(const QString &name) const
@@ -149,6 +152,11 @@ QString UserModel::realNameAt(int row) const
 QString UserModel::initialsAt(int row) const
 {
     return row >= 0 && row < m_users.size() ? m_users.at(row).initials : QString();
+}
+
+QUrl UserModel::pictureAt(int row) const
+{
+    return PersonPicture::of(nameAt(row));
 }
 
 uint UserModel::uidAt(int row) const

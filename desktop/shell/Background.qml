@@ -14,6 +14,7 @@ ShellWindow {
     // Kept free at the top and the bottom: the status bar and the dock.
     property int barHeight: 0
     property int dockHeight: 0
+    property alias iconScale: home.iconScale
     // How it comes in.
     required property Entrance entrance
     // Whether the wallpaper and the home screen's icons have their pictures.

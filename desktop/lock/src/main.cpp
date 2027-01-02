@@ -11,6 +11,7 @@
 #include "logging.h"
 #include "pam.h"
 #include "passcode.h"
+#include "personpicture.h"
 #include "sessionlock.h"
 
 #include <QCommandLineParser>
@@ -117,6 +118,7 @@ int main(int argc, char *argv[])
         QObject *made = component.createWithInitialProperties({{u"check"_s, QVariant::fromValue(&check)},
                                                                {u"realName"_s, account.realName},
                                                                {u"initials"_s, account.initials},
+                                                               {u"picture"_s, PersonPicture::of(account.name)},
                                                                {u"wallpaper"_s, wallpaper}});
         auto *window = qobject_cast<QQuickWindow *>(made);
         if (!window) {

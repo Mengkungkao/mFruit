@@ -3,7 +3,8 @@
 // in, as in mfruit-settings; MFruit comes from QML_IMPORT_PATH.
 //
 // The system bus is a private one with stand-ins for NetworkManager and
-// mfruitos-system (MockBus), for BlueZ (MockBluez) and for PackageKit
+// mfruitos-system (MockBus), its People and AccountsService (MockPeople, given
+// as mockPeople), for BlueZ (MockBluez) and for PackageKit
 // (MockPackageKit) and for UDisks (MockUDisks), given to the tests as
 // mockBus, mockBluez, mockPackageKit and mockDisks; without dbus-daemon or
 // python3-dbusmock they are null, the system bus points nowhere, and the
@@ -16,12 +17,14 @@
 // wallpapers (MockLook, given as mockLook), the files that say what computer
 // this is (MockComputer, given as mockComputer), and the folders that Storage
 // counts, and empties, with the Bin in them (MockPlaces, given as mockPlaces).
+#include "iconprovider.h"
 #include "lockchoices.h"
 #include "mockbluez.h"
 #include "mockbus.h"
 #include "mockcomputer.h"
 #include "mocklook.h"
 #include "mockpackagekit.h"
+#include "mockpeople.h"
 #include "mockplaces.h"
 #include "mockscreens.h"
 #include "mocksound.h"
@@ -65,6 +68,15 @@ public:
             file.remove();
     }
 
+    Q_INVOKABLE void connectTrackpad(bool connected)
+    {
+        QFile file(m_keyboards.filePath(QStringLiteral("touchpad")));
+        if (connected)
+            file.open(QIODevice::WriteOnly);
+        else
+            file.remove();
+    }
+
 public Q_SLOTS:
     void applicationAvailable()
     {
@@ -88,14 +100,19 @@ public Q_SLOTS:
         m_disks = new MockUDisks(this);
         if (!m_disks->start())
             qFatal("The stand-in for UDisks did not start");
+        m_people = new MockPeople(this);
+        if (!m_people->start())
+            qFatal("The stand-in for AccountsService did not start");
     }
 
     void qmlEngineAvailable(QQmlEngine *engine)
     {
+        engine->addImageProvider(QStringLiteral("mfruiticon"), new IconProvider);
         engine->rootContext()->setContextProperty(QStringLiteral("mockBus"), m_bus);
         engine->rootContext()->setContextProperty(QStringLiteral("mockBluez"), m_bluez);
         engine->rootContext()->setContextProperty(QStringLiteral("mockPackageKit"), m_kit);
         engine->rootContext()->setContextProperty(QStringLiteral("mockDisks"), m_disks);
+        engine->rootContext()->setContextProperty(QStringLiteral("mockPeople"), m_people);
         engine->rootContext()->setContextProperty(QStringLiteral("mockPlaces"), m_places);
         engine->rootContext()->setContextProperty(QStringLiteral("mockSound"), m_sound);
         engine->rootContext()->setContextProperty(QStringLiteral("mockScreens"), m_screens);
@@ -111,6 +128,7 @@ private:
     MockBluez *m_bluez = nullptr;
     MockPackageKit *m_kit = nullptr;
     MockUDisks *m_disks = nullptr;
+    MockPeople *m_people = nullptr;
     MockPlaces *m_places = nullptr;
     MockSound *m_sound = nullptr;
     MockScreens *m_screens = nullptr;

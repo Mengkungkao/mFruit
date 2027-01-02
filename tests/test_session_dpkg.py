@@ -1926,6 +1926,151 @@ def test_dock_menu(session, shell, app):
     assert wait_for(lambda: toplevels(session, "find", "app_id:org.qt-project.qml", "state:active").returncode == 0, 10)
 
 
+def test_dragging_in_and_out_of_the_dock(session, shell, app):
+    """An app dragged from the dock onto the home screen leaves the dock for
+    the place where it is let go; dragged back it is in the dock where it is
+    let go; and apps in the dock swap places. Only while the home screen is
+    arranged. The icon that is dragged is on a surface over everything, which
+    takes no input."""
+    entry, runtime, display = session
+    _, log_path = shell
+    settings = Path(pwd.getpwnam(PERSON).pw_dir) / ".config/mfruitos/shell.conf"
+    size = lambda: len(log_path.read_text(errors="replace"))  # noqa: E731
+    mark = size()
+    assert toplevels(session, "minimize", "app_id:org.qt-project.qml").returncode == 0
+    wait_in_log(log_path, mark, "windows: none shows")
+    time.sleep(1)
+    width, height, before = grim(runtime, display, OUT / "dock-drag-before.png")
+    dock = dock_height(log_path)
+    grid = re.findall(r"home: grid (\d+)x(\d+) at (\d+),(\d+), cells ([\d.]+)x([\d.]+), icons (\d+)",
+                      log_path.read_text(errors="replace"))[-1]
+    columns, _, left, top, across, down, icon = map(float, grid)
+
+    def slot(i):
+        return round(left + (i % columns + 0.5) * across), round(top + i // columns * down + 4 + icon / 2)
+
+    in_dock = (width // 2, height - dock // 2)
+    first = home_page(home_layouts(log_path.read_text(errors="replace"))[-1])
+    try:
+        with VirtualMouse(runtime / display, width, height) as mouse:
+            # Not arranged: a swipe up from the dock moves and starts nothing.
+            start = size()
+            mouse.press(*in_dock)
+            mouse.drag(*slot(0))
+            time.sleep(0.5)
+            mouse.release()
+            time.sleep(0.5)
+            log = since(log_path, start)
+            assert "dock: dragging" not in log and "from the dock" not in log and "home: saved" not in log, log
+            assert "windows: " not in log, log
+
+            # An empty place held: the home screen is arranged.
+            mouse.press(8, height // 2, hold=0.9)
+            mouse.release()
+            wait_in_log(log_path, start, "home: arranging")
+
+            # Out, to the first place on the page.
+            start = size()
+            mouse.press(*in_dock)
+            mouse.drag(*slot(0))
+            wait_in_log(log_path, start, "dock: dragging mfruit-session-probe.desktop")
+            assert ("3", "mfruit-shell-dock-drag") in LAYER_SURFACE.findall(log_path.read_text(errors="replace"))
+            time.sleep(0.7)
+            _, _, rows = grim(runtime, display, OUT / "dock-drag-out.png")
+            x, y = slot(0)
+            half = int(icon) // 2
+            assert count(rows, PROBE_ICON, 24, x - half, x + half, y - half, y + half) > 100, "no icon under the pointer"
+            assert count(rows, PROBE_ICON, 24, width // 2 - dock, width // 2 + dock, height - dock, height) == 0, \
+                "still in the dock"
+            mouse.release()
+            wait_in_log(log_path, start, "home: mfruit-session-probe.desktop from the dock")
+            wait_in_log(log_path, start, "home: saved")
+            page = home_page(home_layouts(log_path.read_text(errors="replace"))[-1])
+            assert page[0] == "Session Probe" and page[1:len(first)] == first[:len(page) - 1][:len(first) - 1], (first, page)
+            assert "mfruit-session-probe" not in settings.read_text()
+            # Its window is still there, so it is in the dock as an app that runs.
+            assert "dock: mfruit-session-probe.desktop [running 1 window(s)" in since(log_path, start)
+            time.sleep(0.7)
+            grim(runtime, display, OUT / "dock-drag-home.png")
+
+            # Back into the dock: held, then dragged.
+            start = size()
+            mouse.press(*slot(0), hold=0.7)
+            mouse.drag(*in_dock)
+            time.sleep(0.5)
+            _, _, rows = grim(runtime, display, OUT / "dock-drag-in.png")
+            # In front of the dock, which is over the home screen it is from.
+            x, y = in_dock
+            assert count(rows, PROBE_ICON, 24, x - half, x + half, y - half, y + half) > 100, "the icon is behind the dock"
+            mouse.release()
+            wait_in_log(log_path, start, "home: dropped app:mfruit-session-probe.desktop on the dock")
+            wait_in_log(log_path, start, "dock: mfruit-session-probe.desktop [pinned running 1 window(s)")
+
+            # Another one beside it, at the left; then the two swap places.
+            page = home_page(home_layouts(log_path.read_text(errors="replace"))[-1])
+            start = size()
+            mouse.press(*slot(page.index("Marker Pen")), hold=0.7)
+            mouse.drag(in_dock[0] - int(icon) // 2, in_dock[1])
+            time.sleep(0.5)
+            mouse.release()
+            wait_in_log(log_path, start, "dock: mfruit-marker.desktop [pinned], mfruit-session-probe.desktop [pinned")
+            time.sleep(0.7)
+            start = size()
+            apart = (int(icon) + 4) // 2
+            mouse.press(in_dock[0] - apart, in_dock[1])
+            mouse.drag(in_dock[0] + apart, in_dock[1])
+            time.sleep(0.5)
+            grim(runtime, display, OUT / "dock-drag-swap.png")
+            mouse.release()
+            log = wait_in_log(log_path, start, "dock: mfruit-session-probe.desktop [pinned")
+            assert re.search(r"dock: mfruit-session-probe.desktop \[pinned[^]]*\], mfruit-marker.desktop \[pinned\]", log), log[-3000:]
+            time.sleep(0.5)
+            # And out again, so that the dock is as it was.
+            start = size()
+            mouse.press(in_dock[0] + apart, in_dock[1])
+            mouse.drag(*slot(0))
+            time.sleep(0.5)
+            mouse.release()
+            wait_in_log(log_path, start, "home: mfruit-marker.desktop from the dock")
+            # Dropping an app from the home screen left it arranging.
+            mouse.click(8, height // 2)
+            time.sleep(0.5)
+
+            # From an open folder, which is over the dock, into the dock; then
+            # out of it.
+            start = size()
+            x, y, name = folder_icon(log_path)
+            mouse.click(x, y)
+            wait_in_log(log_path, start, f"folder: open {name}")
+            wait_in_log(log_path, start, "folder: shown in")
+            wait_in_log(log_path, start, "folder: first app")
+            time.sleep(1)
+            one, x, y = re.findall(r"folder: first app (\S+) at (\d+),(\d+)", since(log_path, start))[-1]
+            start = size()
+            mouse.press(int(x), zones(log_path)["mfruit-shell-status-bar"] + int(y), hold=0.7)
+            mouse.drag(in_dock[0] - int(icon) // 2, in_dock[1])
+            time.sleep(0.7)
+            grim(runtime, display, OUT / "dock-drag-folder.png")
+            mouse.release()
+            wait_in_log(log_path, start, f"dock: {one} [pinned")
+            wait_in_log(log_path, start, "folder: gone")
+            time.sleep(0.5)
+            start = size()
+            mouse.press(in_dock[0] - apart, in_dock[1])
+            mouse.drag(*slot(0))
+            time.sleep(0.5)
+            mouse.release()
+            wait_in_log(log_path, start, f"home: {one} from the dock")
+            mouse.click(8, height // 2)
+            time.sleep(0.5)
+        assert "mfruit-session-probe" in settings.read_text() and "mfruit-marker" not in settings.read_text()
+        assert "home: done arranging" in since(log_path, mark)
+        assert QML_ERROR.findall(log_path.read_text(errors="replace")) == []
+    finally:
+        as_person(entry, runtime, display, "wlrctl", "toplevel", "focus", "app_id:org.qt-project.qml")
+    assert wait_for(lambda: toplevels(session, "find", "app_id:org.qt-project.qml", "state:active").returncode == 0, 10)
+
+
 def test_status_bar_menu_opens_and_switches(session, status, shell, app):
     """A click on the status bar's Wi-Fi icon opens its menu under it, on a
     surface of its own on the overlay layer that takes the keyboard; Space
@@ -2472,7 +2617,9 @@ def test_settings_searches_and_opens_pages_beside_the_list(session, shell):
         time.sleep(0.3)
         press(session, "-M", "ctrl", "-k", "f", "-m", "ctrl")
         press(session, "-k", "Escape")
-        for _ in range(8):
+        sections = json.loads((REPO / "desktop/settings/pages.json").read_text())["sections"]
+        pages = [page["id"] for section in sections for page in section["pages"]]
+        for _ in range(pages.index("sound") + 1):
             press(session, "-k", "Down")
             time.sleep(0.3)
         press(session, "-k", "Return")
@@ -3071,7 +3218,7 @@ def system_service(status):
     # Nothing waits for a restart from an earlier test.
     waiting = Path("/run/mfruitos-system/restart-needed")
     waiting.unlink(missing_ok=True)
-    actions = ("set-hostname", "set-timezone", "set-time", "raspberry-pi", "power", "clear-packages")
+    actions = ("set-hostname", "set-timezone", "set-time", "set-keyboard", "raspberry-pi", "power", "clear-packages")
     (folder / "polkit.json").write_text(json.dumps(
         {**ALLOWED, **{f"org.mfruitos.system1.{action}": "yes" for action in actions}}))
     # The container's root file system has no boot partition; raspi-config
@@ -3209,6 +3356,330 @@ def test_settings_accessibility_page(session, shell):
         run("pkill", "-HUP", "-u", PERSON, "-x", "labwc", check=False)
         time.sleep(1)
     assert gsetting(session, "gtk-theme") == "'mFruit'"
+
+
+def test_settings_keyboard_page(session, shell):
+    """The Keyboard & Mouse page, and what follows it: GNOME's settings, and
+    through the shell labwc's own files. Then a labwc that starts with those
+    files, which says the layout it has. This one has no keyboard whose layout
+    could change while it runs: that takes a real one."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    labwc = Path(entry.pw_dir) / ".config" / "labwc"
+    mouse, sources = "org.gnome.desktop.peripherals.mouse", "org.gnome.desktop.input-sources"
+    keyboard = "org.gnome.desktop.peripherals.keyboard"
+    choices = ((mouse, "speed"), (mouse, "natural-scroll"), (mouse, "double-click"), (keyboard, "delay"),
+               (sources, "sources"), (sources, "xkb-options"), ("org.mfruitos.desktop.input", "scroll-speed"))
+    before = {name: (labwc / name).read_bytes() if (labwc / name).exists() else None
+              for name in ("rc.xml", "environment")}
+    log_path = OUT / "settings-keyboard.log"
+    log = open(log_path, "w")
+    mark = len(shell_log.read_text(errors="replace"))
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def choose(schema, name, value):
+        done = as_person(entry, runtime, display, "gsettings", "set", schema, name, value)
+        assert done.returncode == 0, done.stderr
+
+    def file(name):
+        return (labwc / name).read_text() if (labwc / name).exists() else ""
+
+    process = as_user(entry, runtime, ["mfruit-settings", "keyboard"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime)}, log)
+    try:
+        assert wait_for(lambda: "mfruit.settings: showing keyboard" in text(), 15), text()[-4000:]
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-keyboard-page.png")
+        # The keyboard starts on the slider of the pointer's speed.
+        press(session, "-k", "Right", "-k", "Right")
+        assert wait_for(lambda: round(float(gsetting(session, "speed", mouse)), 3) == 0.4, 5), \
+            gsetting(session, "speed", mouse)
+        assert wait_for(lambda: "<pointerSpeed>0.4</pointerSpeed>" in file("rc.xml"), 5), file("rc.xml")
+
+        choose(mouse, "natural-scroll", "true")
+        choose("org.mfruitos.desktop.input", "scroll-speed", "2.0")
+        choose(mouse, "double-click", "600")
+        choose(keyboard, "delay", "350")
+        for line in ("<naturalScroll>yes</naturalScroll>", "<scrollFactor>2</scrollFactor>",
+                     "<doubleClickTime>600</doubleClickTime>", "<repeatDelay>350</repeatDelay>"):
+            assert wait_for(lambda: line in file("rc.xml"), 5), (line, file("rc.xml"))
+        assert file("rc.xml").count('category="non-touch"') == 1, file("rc.xml")
+        choose(sources, "xkb-options", "['caps:escape']")
+        choose(sources, "sources", "[('xkb', 'de')]")
+        assert wait_for(lambda: "XKB_DEFAULT_LAYOUT=de\n" in file("environment")
+                        and re.search(r"XKB_DEFAULT_OPTIONS=\S*caps:escape", file("environment")), 5), \
+            file("environment")
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-keyboard-chosen.png")
+
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+        assert not re.search(r"\.qml:\d+", since(shell_log, mark)), since(shell_log, mark)[-4000:]
+
+        # labwc, with the person's files alone: nothing starts in it.
+        alone_path = OUT / "settings-keyboard-labwc.log"
+        with open(alone_path, "w") as alone_log:
+            alone = as_user(entry, runtime, ["labwc", "-d", "-C", str(labwc)], HEADLESS, alone_log)
+            try:
+                found = wait_for(lambda: "Found layout" in alone_path.read_text(errors="replace"), 15)
+                said = alone_path.read_text(errors="replace")
+                assert found and "Found layout German" in said, said[-4000:]
+                assert not re.search(r"rc\.xml.*(error|invalid|unknown)|failed to create xkb", said, re.I), said[-4000:]
+            finally:
+                stop(alone)
+        assert as_person(entry, runtime, display, "wlr-randr").returncode == 0
+    finally:
+        # Every other test's desktop is as it was.
+        stop(process)
+        log.close()
+        for schema, name in choices:
+            as_person(entry, runtime, display, "gsettings", "reset", schema, name)
+        time.sleep(1)
+        for name, content in before.items():
+            if content is None:
+                (labwc / name).unlink(missing_ok=True)
+            else:
+                (labwc / name).write_bytes(content)
+        run("pkill", "-HUP", "-u", PERSON, "-x", "labwc", check=False)
+        time.sleep(1)
+
+
+def test_settings_desktop_dock_page(session, shell, app):
+    """The Desktop & Dock page, and what follows it. The dock: larger while
+    the page's slider moves, in front with windows stopping above it, and
+    away. The home screen's icons. And through the shell labwc's file: a
+    double-click on the title bar puts a window away, and one that is dragged
+    to the edge stays as tall as it is."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    own, windows = "org.mfruitos.desktop.dock", "org.gnome.desktop.wm.preferences"
+    probe = "app_id:org.qt-project.qml"
+    rc = Path(entry.pw_dir) / ".config" / "labwc" / "rc.xml"
+    log_path = OUT / "settings-desktop-dock.log"
+    log = open(log_path, "w")
+    first = len(shell_log.read_text(errors="replace"))
+    environment = {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software"}
+    size = lambda: len(shell_log.read_text(errors="replace"))  # noqa: E731
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def choose(schema, name, value):
+        done = as_person(entry, runtime, display, "gsettings", "set", schema, name, value)
+        assert done.returncode == 0, done.stderr
+
+    def shot(name):
+        time.sleep(1.2)
+        return grim(runtime, display, OUT / f"settings-desktop-dock-{name}.png")
+
+    # The app of the other tests is out of the way, and back at the end.
+    assert toplevels(session, "minimize", probe).returncode == 0
+    settings = window = None
+    with on_a_monitor(entry), open(OUT / "settings-desktop-dock-app.log", "w") as window_log:
+        before = rc.read_bytes() if rc.exists() else None
+        try:
+            settings = as_user(entry, runtime, ["mfruit-settings", "desktop-dock"],
+                               {**environment, "QT_LOGGING_RULES": "mfruit.settings.debug=true",
+                                **session_bus_environment(runtime)}, log)
+            assert wait_for(lambda: "mfruit.settings: showing desktop-dock" in text(), 15), text()[-4000:]
+            shot("page")
+            # The keyboard starts on Size: a step up, and the dock comes in
+            # front of the window, larger.
+            small = dock_height(shell_log)
+            mark = size()
+            press(session, "-k", "Right")
+            wait_in_log(shell_log, mark, "pixels tall")
+            wait_in_log(shell_log, mark, "dock brought forward")
+            assert wait_for(lambda: dock_height(shell_log) > small, 5), (small, dock_height(shell_log))
+            shot("larger")
+            stop(settings)
+            settings = None
+
+            window = as_user(entry, runtime, ["/usr/lib/qt6/bin/qml", str(WINDOW_PROBE)], environment, window_log)
+            time.sleep(1.5)
+            width, height, rows = shot("window")
+            left, top, right, bottom = probe_at(rows)
+            assert (right - left, bottom - top) == (479, 319), (left, top, right, bottom)
+            title = (left + right) // 2 + 120, top - 12
+
+            # Always Visible: windows stop above it.
+            bar, dock = zones(shell_log)["mfruit-shell-status-bar"], dock_height(shell_log)
+            mark = size()
+            choose(own, "with-windows", "visible")
+            wait_in_log(shell_log, mark, "dock brought forward")
+            press(session, "-M", "logo", "-k", "Up", "-m", "logo")
+            _, _, rows = shot("visible")
+            assert zones(shell_log)["mfruit-shell-dock"] == dock, zones(shell_log)
+            left, top, right, bottom = probe_at(rows)
+            assert (left, top, right) == (0, bar, width - 1) and abs(bottom - (height - 1 - dock)) <= 1, \
+                (left, top, right, bottom, dock)
+            # Hidden: they do not, and it is away with no window there too.
+            mark = size()
+            choose(own, "with-windows", "hidden")
+            wait_in_log(shell_log, mark, "dock hidden on")
+            _, _, rows = shot("hidden")
+            assert probe_at(rows) == (0, bar, width - 1, height - 1), probe_at(rows)
+            press(session, "-M", "logo", "-k", "Down", "-m", "logo")
+            choose(own, "with-windows", "behind")
+
+            # The apps that only run.
+            mark = size()
+            choose(own, "running-apps", "false")
+            shown = wait_in_log(shell_log, mark, "dock: ")
+            assert "org.qt-project.qml" not in re.findall(r"^.*\bdock: .*$", shown, re.M)[-1], shown[-2000:]
+            choose(own, "running-apps", "true")
+
+            # The home screen's icons.
+            mark = size()
+            choose(own, "home-icon-size", "large")
+            grid = re.search(r"home: grid .*, icons (\d+)", wait_in_log(shell_log, mark, "home: grid "))
+            assert int(grid.group(1)) == 50, grid.group(0)
+
+            with VirtualMouse(runtime / display, width, height) as mouse:
+                # Dragged to the edge it is not split.
+                choose(own, "edge-split", "false")
+                assert wait_for(lambda: '<range inner="0" outer="0"/>' in rc.read_text(), 5), rc.read_text()
+                time.sleep(0.5)
+                mouse.press(*title)
+                mouse.drag(1, height // 2)
+                time.sleep(0.8)
+                mouse.release()
+                _, _, rows = shot("not-split")
+                left, top, right, bottom = probe_at(rows)
+                assert bottom - top == 319, (left, top, right, bottom)
+                # Back into the middle, by what shows of its title bar.
+                mouse.press(1, top - 12)
+                mouse.drag(width // 2, height // 2)
+                mouse.release()
+                # A double-click puts it away.
+                choose(windows, "action-double-click-titlebar", "minimize")
+                assert wait_for(lambda: '<action name="Iconify"/>' in rc.read_text(), 5), rc.read_text()
+                time.sleep(0.5)
+                _, _, rows = shot("before-double-click")
+                left, top, right, _ = probe_at(rows)
+                mark = size()
+                mouse.click((left + right) // 2 + 120, top - 12)
+                mouse.click((left + right) // 2 + 120, top - 12)
+                wait_in_log(shell_log, mark, "windows: none shows")
+
+            # What the page asks to put back is there to be asked for. Not
+            # asked here: the tests after this one need the dock they have.
+            offered = as_person(entry, runtime, display, "busctl", "--user", "introspect", "org.mfruitos.Shell",
+                                "/org/mfruitos/Shell", "org.mfruitos.Shell").stdout
+            assert ".ResetDock" in offered and ".ResetHome" in offered, offered
+            assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+            assert not re.search(r"\.qml:\d+", since(shell_log, first)), since(shell_log, first)[-4000:]
+        finally:
+            # Every other test's desktop is as it was.
+            for process in (settings, window):
+                if process:
+                    stop(process)
+            log.close()
+            for name in ("size", "with-windows", "running-apps", "home-icon-size", "edge-split"):
+                as_person(entry, runtime, display, "gsettings", "reset", own, name)
+            as_person(entry, runtime, display, "gsettings", "reset", windows, "action-double-click-titlebar")
+            time.sleep(0.5)
+            if before is None:
+                rc.unlink(missing_ok=True)
+            else:
+                rc.write_bytes(before)
+    toplevels(session, "focus", probe)
+    assert wait_for(lambda: toplevels(session, "find", probe, "state:active").returncode == 0, 10)
+
+
+def test_settings_notifications_page(session, shell):
+    """The Notifications page, and the shell that follows it: Do Not Disturb,
+    the hours that turn it on, how long a banner shows, and what an app may
+    do, which is asked of a notification from notify-send."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    gnome, own = "org.gnome.desktop.notifications", "org.mfruitos.desktop.notifications"
+    backup = f"{gnome}.application:/org/gnome/desktop/notifications/application/backup/"
+    log_path = OUT / "settings-notifications.log"
+    log = open(log_path, "w")
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def choose(schema, name, value):
+        done = as_person(entry, runtime, display, "gsettings", "set", schema, name, value)
+        assert done.returncode == 0, done.stderr
+
+    def send(summary):
+        """One from the app Backup; what the shell says of it."""
+        start = len(shell_log.read_text(errors="replace"))
+        number = notify(session, "--app-name=Backup", summary)
+        line = f'notifications: #{number} from "Backup"'
+        wait_in_log(shell_log, start, line)
+        return next(one for one in since(shell_log, start).splitlines() if line in one)
+
+    process = as_user(entry, runtime, ["mfruit-settings", "notifications"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime)}, log)
+    first = len(shell_log.read_text(errors="replace"))
+    try:
+        assert wait_for(lambda: "mfruit.settings: showing notifications" in text(), 15), text()[-4000:]
+        # An app is listed once it has sent one, with the page open too.
+        assert "banner for 5000 ms" in send("Saved")
+        assert "'backup'" in gsetting(session, "application-children", gnome)
+        assert gsetting(session, "application-id", backup) == "'Backup'"
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-notifications-page.png")
+
+        # The keyboard starts on Do Not Disturb.
+        mark = len(shell_log.read_text(errors="replace"))
+        press(session, "-k", "space")
+        wait_in_log(shell_log, mark, "notifications: do not disturb on")
+        assert "no banner (do not disturb)" in send("Not now")
+        press(session, "-k", "space")
+        wait_in_log(shell_log, mark, "notifications: do not disturb off")
+
+        # The one to try, and it is no app's.
+        mark = len(shell_log.read_text(errors="replace"))
+        # Four on: tst_notifications.qml holds the order.
+        press(session, *["-k", "Tab"] * 4, "-k", "Return")
+        wait_in_log(shell_log, mark, 'from "Settings": "This Is a Banner" banner for 5000 ms')
+        time.sleep(0.8)
+        grim(runtime, display, OUT / "settings-notifications-try.png")
+        assert "Settings" not in gsetting(session, "application-children", gnome)
+
+        choose(own, "banner-seconds", "10")
+        assert "banner for 10000 ms" in send("For longer")
+        choose(backup, "show-banners", "false")
+        assert "no banner (the person's choice for it)" in send("Quietly")
+        choose(backup, "enable", "false")
+        assert "not shown (off)" in send("Nothing")
+
+        # Hours that have begun, whatever the time is: they turn it on, and
+        # without them it is off again.
+        now = time.localtime()
+        minutes = now.tm_hour * 60 + now.tm_min
+        mark = len(shell_log.read_text(errors="replace"))
+        choose(own, "quiet-from", str((minutes - 60) % 1440))
+        choose(own, "quiet-to", str((minutes + 60) % 1440))
+        choose(own, "quiet-hours", "true")
+        wait_in_log(shell_log, mark, "notifications: do not disturb on")
+        assert gsetting(session, "show-banners", gnome) == "false"
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-notifications-quiet.png")
+        choose(own, "quiet-hours", "false")
+        wait_in_log(shell_log, mark, "notifications: do not disturb off")
+
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+        assert not re.search(r"\.qml:\d+", since(shell_log, first)), since(shell_log, first)[-4000:]
+    finally:
+        # Every other test's desktop is as it was.
+        stop(process)
+        log.close()
+        for schema, names in ((own, ("quiet-hours", "quiet-from", "quiet-to", "banner-seconds")),
+                              (backup, ("enable", "show-banners", "application-id")),
+                              (gnome, ("show-banners", "application-children"))):
+            for name in names:
+                as_person(entry, runtime, display, "gsettings", "reset", schema, name)
 
 
 def test_rest(session, shell):
@@ -3669,6 +4140,72 @@ def test_settings_about_page(session, status, system_service):
     finally:
         stop(process)
         log.close()
+
+
+def test_settings_users_page(session, status, system_service):
+    """The Users page, which the list has no row for, with the keyboard: who
+    the real mfruitos-system says there is, and the person's own password,
+    which the real passwd changes after the old one, and not after another.
+    Neither password is in the log."""
+    entry, runtime, display = session
+    log_path = OUT / "settings-users.log"
+    log = open(log_path, "w")
+    old, fresh = "first of all 7", "second to none 8"
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def wait_for_line(line, seconds=20):
+        assert wait_for(lambda: line in text(), seconds), (line, text()[-4000:])
+
+    def password_is(password):
+        """What PAM says, asked by somebody else."""
+        return subprocess.run(["runuser", "-u", "nobody", "--", "su", "-s", "/bin/sh", "-c", "true", PERSON],
+                              input=password + "\n", capture_output=True, text=True, timeout=30).returncode == 0
+
+    def change(first):
+        """Return on Change Password…, three fields, and Save."""
+        for keys in (["-k", "Return"], [first, "-k", "Return"], [fresh, "-k", "Return"], [fresh]):
+            press(session, *keys)
+            time.sleep(0.8)
+
+    subprocess.run(["chpasswd"], input=f"{PERSON}:{old}\n", text=True, check=True)
+    assert password_is(old)
+    process = as_user(entry, runtime, ["mfruit-settings", "users"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime),
+                       **status.environment()}, log)
+    try:
+        wait_for_line("mfruit.settings: showing users")
+        time.sleep(2)
+        grim(runtime, display, OUT / "settings-users.png")
+
+        # From Choose a Picture… past Name to Change Password….
+        press(session, "-k", "Tab", "-k", "Tab")
+        time.sleep(0.5)
+        change("not that one")
+        grim(runtime, display, OUT / "settings-users-password.png")
+        press(session, "-k", "Return")
+        wait_for_line("password: not changed after 1 answers - That was not your password.")
+        assert password_is(old)
+        time.sleep(1)
+        press(session, "-k", "Return")  # OK
+        time.sleep(1)
+
+        change(old)
+        press(session, "-k", "Return")
+        wait_for_line("password: changed")
+        assert password_is(fresh) and not password_is(old)
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-users-changed.png")
+
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+        assert old not in text() and fresh not in text()
+    finally:
+        stop(process)
+        log.close()
+        run("usermod", "--password", "!", PERSON)
 
 
 def test_settings_storage_page(session, status, system_service):
@@ -5021,7 +5558,7 @@ def test_login_screen_is_in_the_middle_of_the_first_of_two_screens(person):
     """cage stretches the login screen's window over both, so the middle of the
     window is where they meet."""
     def orange(name):
-        """The columns with the submit button's or the picture's orange."""
+        """The columns with the submit button's orange."""
         picture = OUT / f"login-two-{name}.png"
         run("env", f"XDG_RUNTIME_DIR={runtime}", f"WAYLAND_DISPLAY={display}", "grim", "-o", name, str(picture))
         width, _, rows = read_png(picture)
@@ -5033,8 +5570,8 @@ def test_login_screen_is_in_the_middle_of_the_first_of_two_screens(person):
     def in_the_middle(name):
         width, columns, _ = orange(name)
         # The password field is 300 wide and in the middle, with its button at the
-        # right end and the person's picture above it.
-        return bool(columns) and width / 2 - 160 < min(columns) < width / 2 < max(columns) < width / 2 + 160
+        # right end.
+        return bool(columns) and width / 2 + 90 < min(columns) and max(columns) < width / 2 + 160
 
     with login_screen_on(2, "greeter-two.log") as (runtime, display, process, fake, log_path):
         places = dict(re.findall(r"^(HEADLESS-\d).*?Position: (\d+),0$", randr(), re.M | re.S))
@@ -5113,7 +5650,7 @@ def test_login_screen_keyboard_logs_in(login_screen):
 
     assert not shown()
     # The field is 300 wide, in the middle, with the orange Log in button at
-    # its right end; the person's picture is orange too, but not so wide.
+    # its right end.
     _, _, rows = grim(runtime, display, OUT / "login.png")
     button = [y for y, pixels in enumerate(rows) for px in pixels[width // 2 + 100:width // 2 + 160]
               if close_to(px, DARK_ACCENT, 12)]

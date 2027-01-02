@@ -97,6 +97,19 @@ private Q_SLOTS:
         m_service.unregisterService(u"org.mfruitos.Light1"_s);
     }
 
+    void doNotDisturbWithoutGnomesSettings()
+    {
+        QCOMPARE(m_notifications->doNotDisturb(), false);
+        m_notifications->setDoNotDisturb(true);
+        QCOMPARE(m_notifications->doNotDisturb(), true);
+        QCOMPARE(Notifications(false).doNotDisturb(), true);
+        // An app's notification comes as ever.
+        m_notifications->notifyFromApp(u"backup"_s, 0, {}, u"Done"_s, {}, {}, {}, -1);
+        QCOMPARE(m_notifications->rowCount(), 1);
+        m_notifications->setDoNotDisturb(false);
+        QCOMPARE(Notifications(false).doNotDisturb(), false);
+    }
+
     void oneIsShownUntilItIsClosed()
     {
         m_light.rows = {{1, u"passwords"_s, 1798850000, u"ann"_s, u"192.0.2.7"_s}};
@@ -170,6 +183,11 @@ int main(int argc, char *argv[])
     qputenv("QT_QPA_PLATFORM", "offscreen");
     TestBus::isolate();
     QTemporaryDir home;
+    // No settings of GNOME's: Do Not Disturb is in the shell's own file.
+    qputenv("GSETTINGS_BACKEND", "memory");
+    qunsetenv("GSETTINGS_SCHEMA_DIR");
+    qputenv("XDG_DATA_HOME", home.path().toUtf8());
+    qputenv("XDG_DATA_DIRS", home.path().toUtf8());
     qputenv("XDG_STATE_HOME", home.path().toUtf8());
     QCoreApplication app(argc, argv);
     TestSecurityWarnings test;

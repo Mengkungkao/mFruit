@@ -1,5 +1,7 @@
 #include "shellservice.h"
+#include "homelayout.h"
 #include "logging.h"
+#include "pinned.h"
 #include "windows.h"
 
 #include <QCoreApplication>
@@ -92,6 +94,18 @@ void ShellService::ToggleNotifications()
 {
     qCDebug(lcNotifications) << "notifications: toggle asked for on the session bus";
     Q_EMIT toggleNotificationsRequested();
+}
+
+void ShellService::ResetDock()
+{
+    qCDebug(lcDock) << "dock: asked on the session bus to be as it was at first";
+    Pinned::instance()->reset();
+}
+
+void ShellService::ResetHome()
+{
+    qCDebug(lcHome) << "home: asked on the session bus to be as it was at first";
+    HomeLayout::instance()->reset();
 }
 
 bool ShellService::ShowApp(const QString &desktopId)

@@ -766,6 +766,23 @@ private Q_SLOTS:
         QCOMPARE(changed.count(), 2);
     }
 
+    void touchpadsFollowed()
+    {
+        // For Settings' Keyboard & Mouse page. It is no keyboard.
+        OnScreen files;
+        KeyboardDevices devices;
+        QVERIFY(!devices.touchpad());
+        QSignalSpy changed(&devices, &KeyboardDevices::touchpadChanged);
+        QFile file(qEnvironmentVariable("MFRUIT_KEYBOARDS") + u"/touchpad"_s);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.close();
+        QTRY_VERIFY_WITH_TIMEOUT(devices.touchpad(), 2000);
+        QVERIFY(!devices.connected() && !devices.touchScreen());
+        QVERIFY(file.remove());
+        QTRY_VERIFY_WITH_TIMEOUT(!devices.touchpad(), 2000);
+        QCOMPARE(changed.count(), 2);
+    }
+
     void keyboardOpensByItselfOnlyWithNoneConnected()
     {
         OnScreen files;

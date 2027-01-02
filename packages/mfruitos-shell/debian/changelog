@@ -1,12 +1,61 @@
+mfruitos-shell (0.63) trixie; urgency=medium
+
+  * With what main has: when an app wants the saved passwords and they are
+    locked, as after a login with the passcode, the shell asks for the
+    password on a screen of its own, in place of GNOME's "Authentication
+    required" window, and fades into the app once it is right.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 22:00:00 +1100
+
+mfruitos-shell (0.61) trixie; urgency=medium
+
+  * One dock is seen at a time. Each screen's dock goes by the windows on
+    that screen: with an app in full screen on one, a second dock came up
+    over the home screen's on the other.
+  * While the dock in front of the windows shows, the one on the desktop is
+    not drawn, and with windows open the two look the same.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 19:50:00 +1100
+
+mfruitos-shell (0.59) trixie; urgency=medium
+
+  * 0.56 and 0.58 in one: what was chosen on Settings' Desktop & Dock page,
+    and the dock's apps dragged only while the home screen is arranged. With
+    the dock Hidden too, where the one that comes up is the only one.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 18:45:00 +1100
+
+mfruitos-shell (0.58) trixie; urgency=medium
+
+  * Apps in the dock are dragged only while the home screen is arranged. A
+    finger that swiped up from the bottom took them out to the home screen.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 18:35:00 +1100
+
+mfruitos-shell (0.57) trixie; urgency=medium
+
+  * 0.52 and 0.55 in one: what was chosen on Settings' Notifications and
+    Keyboard & Mouse pages, the dock's ends, and the small Power page.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 18:10:00 +1100
+
+mfruitos-shell (0.56) trixie; urgency=medium
+
+  * The dock, the home screen and the windows go by what was chosen on
+    Settings' Desktop & Dock page: the dock can be larger or smaller, stay in
+    front with windows stopping above it, or stay away until the pointer is
+    at the edge. Everything is at first as it was.
+  * org.mfruitos.desktop.dock: those choices. ResetDock and ResetHome on the
+    session bus put the dock's apps and the home screen back.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 17:37:43 +1100
+
 mfruitos-shell (0.55) trixie; urgency=medium
 
-  * When an app wants the saved passwords and they are locked, as after a
-    login with the passcode, the shell asks for the password on a screen of
-    its own, in place of GNOME's "Authentication required" window. It works
-    on the Whisplay HAT Plus, upright and lying, and on a monitor, and fades
-    into the app once the password is right.
+  * 0.53 and 0.54 in one: the dock's dragging, and the small Power page with
+    the pictures of the screens as they are.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 19:00:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 17:30:00 +1100
 
 mfruitos-shell (0.54) trixie; urgency=medium
 
@@ -17,7 +66,36 @@ mfruitos-shell (0.54) trixie; urgency=medium
 
  -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 17:00:00 +1100
 
-mfruitos-shell (0.42) trixie; urgency=medium
+mfruitos-shell (0.53) trixie; urgency=medium
+
+  * An app from the home screen that is dropped at an end of the dock: the
+    dock and the home screen no longer disagree for a moment on whether it
+    is over the dock. It can be let go half an icon beyond the dock too.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 16:20:00 +1100
+
+mfruitos-shell (0.52) trixie; urgency=medium
+
+  * Notifications go by what was chosen on Settings' Notifications page: how
+    long a banner shows, and for each app banners, none, or nothing at all.
+    The shell's own, such as security warnings, always show.
+  * Do Not Disturb turns on and off by itself at the hours chosen there. It
+    is kept in GNOME's settings now; what was set before is taken over.
+  * org.mfruitos.desktop.notifications: those hours, and the banners' time.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 13:50:44 +1100
+
+mfruitos-shell (0.51) trixie; urgency=medium
+
+  * The mouse, the trackpad and the keyboard as chosen on Settings'
+    Keyboard & Mouse page: the shell writes them into the person's own labwc
+    files and has labwc read them again. A layout without Latin letters gets
+    English (US) beside it, with Super and Space to switch.
+  * org.mfruitos.desktop.input: how far the wheel scrolls.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 13:32:00 +1100
+
+mfruitos-shell (0.50) trixie; urgency=medium
 
   * The button of the Whisplay HAT Plus: a press locks and turns the screen
     off, and the next turns it on. Held for three seconds it dims the screen
@@ -25,9 +103,16 @@ mfruitos-shell (0.42) trixie; urgency=medium
   * A security warning, for which the light of that HAT blinks red, is a
     notification that says what happened; closing it puts the light out.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 15:00:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 13:30:00 +1100
 
-mfruitos-shell (0.41) trixie; urgency=medium
+mfruitos-shell (0.47) trixie; urgency=medium
+
+  * An app dragged from the home screen to the dock is in front of the dock,
+    and no longer behind it.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 13:25:00 +1100
+
+mfruitos-shell (0.46) trixie; urgency=medium
 
   * Control Centre is new: one card, with larger buttons and wide sliders
     for the brightness and the sound. It fits small screens, upright and
@@ -36,7 +121,50 @@ mfruitos-shell (0.41) trixie; urgency=medium
   * The ways several screens work together are behind one Screens button.
   * The speakers and the microphones are behind the arrow beside Sound.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 14:00:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 12:58:00 +1100
+
+mfruitos-shell (0.45) trixie; urgency=medium
+
+  * When dragging an app out of an open folder is cut short, the screen
+    behind the folder is dimmed again.
+  * An app from the dock that is held at the side of the last page gets its
+    new page also when the pointer does not move any more.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 12:40:00 +1100
+
+mfruitos-shell (0.44) trixie; urgency=medium
+
+  * An app dragged out of the dock can go to another page of the home
+    screen: held at the side, the page turns; past the last is a new one.
+  * Apps are dragged from an open folder into the dock. The icon that is
+    dragged shows outside the folder's card too.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 12:25:00 +1100
+
+mfruitos-shell (0.43) trixie; urgency=medium
+
+  * Dragging apps in the dock (0.41) and the larger keyboard button (0.42)
+    together.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 12:05:10 +1100
+
+mfruitos-shell (0.42) trixie; urgency=medium
+
+  * The on-screen keyboard's button is larger and fills the corner of the
+    status bar, to the edges of the screen.
+  * On a built-in screen the status bar is taller, for a finger.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 11:58:47 +1100
+
+mfruitos-shell (0.41) trixie; urgency=medium
+
+  * Apps in the dock are dragged left and right to swap places, and out of
+    it onto the home screen, where the icons make room for them. An app from
+    the home screen lands in the dock where it is let go, and one that only
+    runs is kept in the dock when it is dropped before the divider.
+  * The dock keeps its icons when an app comes or goes: only that one fades.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 11:56:15 +1100
 
 mfruitos-shell (0.40) trixie; urgency=medium
 

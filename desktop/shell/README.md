@@ -11,7 +11,8 @@ The parts of the mFruit OS desktop that are not apps, in QML with the
   Wi-Fi with its signal (or a wired network), Bluetooth, the volume, an
   orange bolt when the power supply cannot keep up (low voltage), the
   battery if there is one, a Control Centre button, the date and time, and in
-  the corner the on-screen keyboard.
+  the corner the on-screen keyboard, whose button goes to the screen's very
+  edges. On a built-in screen, which is for fingers, the bar is taller.
   Wi-Fi, Bluetooth, Sound and Battery open small menus under their icons
   (below);
 - **the dock** along the bottom: a frosted shelf with the pinned apps,
@@ -63,6 +64,8 @@ and the main screen gets, over everything:
 | `StatusBar.qml`, `StatusBarContent.qml`, `StatusButton.qml`, `WindowButtons.qml` | The status bar: its window, which reads the shell's sources; what it shows, laid out for the screen's size (`sizes.js`); one of its buttons, lit under the pointer and while what it opens is open; the buttons of a window in full screen |
 | `StatusMenu.qml`, `StatusMenuPanel.qml` | A status bar menu's window, and the card it shows under the icon: Wi-Fi, Bluetooth, Sound or Battery |
 | `Dock.qml`, `DockFront.qml`, `DockShelf.qml`, `DockSlot.qml` | The dock: its layer-shell window on the desktop, under the apps; the one in front, over them, which shows only when brought forward; the shelf, which grows the icons under the pointer, shows the app's name, and in front comes forward and goes back; one app in it, with its dot and its bounce |
+| `DockDrag.qml` | The app that is dragged from the dock, over everything, and where it lands |
+| `HomeDrag.qml` | The app that is dragged from the home screen, in front of the dock |
 | `DockMenu.qml`, `DockMenuPanel.qml` | An app's menu, from the dock or the home screen: its window, and the card with what can be chosen |
 | `Entrance.qml` | How a screen's desktop comes in as one when the shell starts ("The first picture") |
 | `HomeScreen.qml`, `HomeCell.qml`, `HomeLabel.qml`, `FolderIcon.qml`, `FolderView.qml` | The home screen: its pages, an app or folder on a page, the name under one, a folder's icon, and an open folder |
@@ -83,7 +86,7 @@ and the main screen gets, over everything:
 | `protocols/` | `wlr-foreign-toplevel-management-unstable-v1.xml`, from [wlr-protocols](https://gitlab.freedesktop.org/wlroots/wlr-protocols), under its own licence (HPND-sell-variant) |
 | `tests/tst_apps.cpp` | The C++ test: desktop files, `Exec` lines, how windows find their app |
 | `tests/tst_home.cpp` | The C++ test of the home screen's layout (pages, folders, the saved file) and of search's matching |
-| `tests/tst_windows.cpp` | The C++ test of which window is in front on a screen, and of the apps left in full screen |
+| `tests/tst_windows.cpp` | The C++ test of which window is in front on a screen, what shows on each, and of the apps left in full screen |
 | `tests/tst_appunits.cpp` | The C++ test of which systemd units are an app's, and of ending them, with a stand-in for systemd |
 | `tests/tst_notifications.cpp` | The C++ test of the notification server: what it says it takes, banner times, replacing, closing and the reasons, actions, Do Not Disturb, pictures (off the bus: the session test sends from `notify-send`) |
 | `tests/tst_controls.cpp` | The C++ test of what Control Centre changes: Dark Mode in GSettings and labwc's `rc.xml`, the backlight it picks and the brightness it asks logind for, the switcher's order of windows; and of the on-screen keyboard: when it opens by itself, and which devices count as keyboards |
@@ -131,11 +134,15 @@ nothing: maximised apps reach the bottom of the screen. It is two surfaces
 with the same shelf in the same place. The one on the bottom layer is the
 dock on the desktop, which shows wherever windows leave it room. The one on
 the top layer, in front, shows only when the pointer or a finger brings it
-forward, and how it comes depends on what shows of the windows
-(`Windows.showing`): none, and it stays back and takes no input; windows,
+forward, and how it comes depends on what shows of the windows on that
+screen (`Windows.showingOn`): none, and it stays back and takes no input; windows,
 and it fades in in the dock's place; a maximised or full-screen one, and it
-slides up from below the edge. The window list says nothing of where
-windows are, so this is the same on every screen. A surface does not move
+slides up from below the edge. The window list says on which screens a
+window is, not where on them, so each screen has its own answer: an app in
+full screen on one leaves the home screen on the other, and its dock, alone.
+Only one dock is seen at a time: once the one in front is in place over
+windows, the one under it is not drawn until it goes, and while windows show
+the two look the same. A surface does not move
 between layers instead: one wholly under a window gets no frame callbacks,
 so Qt stops drawing it and would not send the change. Search, the
 switcher, Control Centre, Notification Centre and the status bar's menus
@@ -151,7 +158,8 @@ without the surface changing size, but only the shelf (and the grown icons,
 while the pointer is on them) takes the pointer, and with the shelf in front
 back only a strip two pixels tall along the edge under it: the rest is
 outside its input region (`InputRegion`), and taps there reach the apps
-under it. In front the shelf uses the thick material, which shows little of
+under it. In front, and on the desktop while windows show, the shelf uses the
+thick material, which shows little of
 the wallpaper's blur (it is not what is under it), and casts a small
 shadow. The banners' window is as wide as a banner and its shadow, and only
 the banners take the pointer. A fullscreen
@@ -255,6 +263,50 @@ How long the screen is black is mostly how long the shell takes to load, and
 mfruitos-session has its files read into memory beside the login screen
 (`mfruitos-preload.service`).
 
+## What can be chosen for the dock
+
+Settings' Desktop & Dock page has the dock's size and how much an icon grows,
+whether it shows apps that only run, and where it is while windows are open:
+
+- **Behind Windows**, as it is at first and as described above;
+- **Always Visible**: the dock on the desktop reserves its room, so windows
+  stop above it, and the one in front stays there for as long as windows show.
+  While the on-screen keyboard shows it is as Behind Windows: a small screen
+  has no room for both;
+- **Hidden**: the dock on the desktop is away, and the one in front comes up
+  at the edge, with no window showing too. An app dragged from the home screen
+  to the bottom brings the dock up.
+
+While the size or the growing is changed the dock comes in front for a moment.
+`ResetDock` and `ResetHome` (`org.mfruitos.Shell`) put its first apps and the
+first arrangement of the home screen back.
+
+## Dragging apps in the dock
+
+Only while the home screen is arranged: hold an app or an empty place on it
+until the icons jiggle. At other times, and in the dock over the apps'
+windows, a finger that swipes up from the bottom moves nothing. Then press an
+app in the dock and move it:
+
+- **left or right**: the others slide aside, and it lands where it is let go;
+- **onto the home screen**: the icons there make room, and it lands where it
+  is let go, no longer in the dock. While it runs it is in the dock too, past
+  the divider;
+- **an app that is not kept in the dock** is there while it runs, past the
+  divider. Dropped before the divider it is kept there.
+
+Held at the left or right side of the screen with an app from the dock, the
+home screen turns to the page beside; past the last there is a new one. An app
+is dragged into the dock from an open folder too, which then closes.
+
+An app dragged in from the home screen lands between the apps it is let go
+at. With a finger it is the same; held still, an app shows its menu instead.
+
+The icon that is dragged has a surface of its own over the whole screen
+(`DockDrag.qml`), only while it is dragged: the dock's is no taller than its
+grown icons. The compositor sends the dock all the moves, wherever they go, as
+the press began there.
+
 ## The dock's menu
 
 A right click on an app in the dock, or holding it with a finger or the
@@ -275,7 +327,7 @@ program, such as a terminal, has no unit of its own: then the menu leaves
 Terminate out. What an app has started itself ends with it.
 
 An app that is not running is added from the home screen: right-click it, or
-hold it and drag it onto the dock.
+hold it and drag it onto the dock, to the place where it should be.
 
 ## The home screen
 
@@ -484,7 +536,7 @@ The card is laid out for the room there is (`form` in
 | Wi-Fi | NetworkManager's `WirelessEnabled` (polkit decides, as for any app) |
 | Bluetooth | `Powered` of each BlueZ adapter. An adapter that rfkill blocks (BlueZ says `off-blocked`, as a Pi's first boot leaves it) is unblocked first, through `/dev/rfkill`, which the person at the screen may write (logind gives them access, not root), then turned on when BlueZ says it is unblocked |
 | Dark Mode | GNOME's `color-scheme` (`prefer-dark` or `default`) and `gtk-theme` (`mFruit` or `mFruit-Dark`) in GSettings, for GTK apps and Qt apps through them; the labwc theme in `~/.config/labwc/rc.xml`, for title bars, then labwc reads its settings again (`SIGHUP` to `$LABWC_PID`); and the shell itself |
-| Do Not Disturb | The notification server: banners only for critical notifications; kept in `~/.local/state/mfruitos/shell.ini` |
+| Do Not Disturb | The notification server: banners only for critical notifications; kept in GNOME's settings (`org.gnome.desktop.notifications show-banners`), as Settings' Notifications page has it, which can have it turn on by itself every day (`QuietHours`) |
 | Brightness | The screen's backlight, through systemd-logind (`SetBrightness` on the person's session, which needs no root), from 5% up so the screen never goes dark. Only when `/sys/class/backlight` has one (firmware, then platform, then raw): an HDMI screen has none, so a computer with only such a screen gets no slider. The slider follows `actual_brightness` when something else changes it |
 | The volume, mute | The sound server's default output. A tap on the slider's speaker, or Space, mutes and unmutes; moving the slider while muted brings the sound back |
 | The screens | How they work together, through the compositor (`Displays`, above). Control Centre closes, and a question asks whether to keep it. The arrow keys go from one picture to the next. Super+P (`ToggleScreens`) opens Control Centre at that page |
@@ -700,6 +752,9 @@ shell's log says `a Bluetooth speaker is linked without its sound`.
 | `AppSearch` | The apps that match `query`, best first | `Apps` |
 | `ShellService` | `toggleSearchRequested()`, `switchRequested(step)`, `toggleSwitcherRequested()`, `toggleControlCentreRequested()`, `toggleScreensRequested()`, `toggleNotificationsRequested()`, when something calls `ToggleSearch`, `NextWindow` or `PreviousWindow`, `ToggleSwitcher`, `ToggleControlCentre`, `ToggleScreens`, `ToggleNotifications`; `altHeld()`. `ShowApp` brings an app's window forward | `org.mfruitos.Shell` at `/org/mfruitos/Shell` on the session bus |
 | `Appearance` | `dark`, `accent`, `wallpaper`, `ownPicture`; `setDark` | GNOME's `org.gnome.desktop.interface` and `org.gnome.desktop.background` in GSettings, watched for changes (`DesktopLook` in `desktop/common`, shared with Settings); names the theme for both in `gtk-theme` and in labwc's `rc.xml` |
+| `InputSettings` | | The mouse, the trackpad and the keyboard as chosen on Settings' Keyboard & Mouse page (GNOME's settings and `org.mfruitos.desktop.input`, `InputChoices`): written into the person's `rc.xml` (`<libinput>`, `<keyboard>`, `<mouse>`) and `environment` (`XKB_DEFAULT_*`), then `SIGHUP` to labwc. Nothing is written until something is chosen |
+| `DeskChoices` | `dockSize`, `magnification`, `withWindows`, `runningApps`, `homeIconSize`, `homeIconScale`, `doubleClick`, `edgeSplit` | What was chosen on Settings' Desktop & Dock page: `org.mfruitos.desktop.dock` and GNOME's `org.gnome.desktop.wm.preferences`, watched for changes (`desktop/common`, shared with Settings) |
+| `WindowSettings` | | labwc's part of those, written into the person's `rc.xml`: a `<context name="Title">` with the double-click, and `<snapping><range>`; then `SIGHUP` to labwc. Nothing is written until something is chosen |
 | `AccessChoices` | `textScale`, `pointerSize`, `reduceMotion`, `highContrast`, `zoomLens`, `keyboardAlways` | GNOME's settings and `org.mfruitos.desktop.a11y`, watched for changes; `Appearance` writes what labwc does of them to `~/.config/labwc/rc.xml` and `environment` |
 | `SessionControl` | `canLogOut`, `canReboot`, `canPowerOff`; `logOut`, `reboot`, `powerOff`, `act` | labwc (`$LABWC_PID`) and systemd-logind |
 | `Keyboard` | `available` (squeekboard is installed and its autostart file is there), `running`, `visible`; `toggle` | `sm.puri.OSK0` at `/sm/puri/OSK0` on the session bus (its owner watched, its `Visible` followed); the autostart folder, watched for changes; the keyboards connected, from udev and its events (`KeyboardDevices`); sets GNOME's `screen-keyboard-enabled` in GSettings |

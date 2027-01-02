@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  mFruit OS's own choices for notifications, beside GNOME's
+  (org.gnome.desktop.notifications): the Notifications page of Settings writes
+  them and the shell follows them (NotificationChoices, desktop/common).
+-->
+<schemalist>
+  <schema id="org.mfruitos.desktop.notifications" path="/org/mfruitos/desktop/notifications/">
+    <key name="quiet-hours" type="b">
+      <default>false</default>
+      <summary>Do Not Disturb turns on by itself every day</summary>
+    </key>
+    <key name="quiet-from" type="i">
+      <range min="0" max="1439"/>
+      <default>1320</default>
+      <summary>When it turns on, in minutes after midnight</summary>
+    </key>
+    <key name="quiet-to" type="i">
+      <range min="0" max="1439"/>
+      <default>420</default>
+      <summary>When it turns off, in minutes after midnight</summary>
+    </key>
+    <key name="banner-seconds" type="i">
+      <range min="0" max="60"/>
+      <default>5</default>
+      <summary>How long a banner shows, in seconds</summary>
+      <description>0 shows it until the person closes it.</description>
+    </key>
+  </schema>
+</schemalist>

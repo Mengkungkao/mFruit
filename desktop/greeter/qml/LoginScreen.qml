@@ -1,36 +1,41 @@
-// The mFruit OS login screen: the time and date, who logs in, their
-// password, and Restart and Shut Down. It logs in through greetd (client)
+// The mFruit OS login screen: who logs in, their password, the time, and
+// Restart and Shut Down. It logs in through greetd (client)
 // and emits sessionStarted when greetd has the user's session ready. Once the
-// password is right, the clock, the field and the buttons fade, and an
-// indicator turns where the field was, under the person's picture and name,
+// password is right, everything else fades, and an
+// indicator turns where the field was, under the person's name,
 // for welcomeTime at least, so it is seen: greetd is ready within a moment.
 // Then the whole screen fades to black and it emits done: the greeter quits
 // and greetd starts the session, whose first picture comes up from black.
 //
+// It is laid out as the lock screen (desktop/lock), with the person's name
+// where that says what to enter (EntryPlaces). On a touch screen, or with no
+// keyboard, the name, the dots and the number buttons are in the middle, and
+// the time is small, at the top right. At a monitor with a keyboard the
+// person's picture, name and a field are near the bottom, under a large clock.
+//
 // Who has a passcode (PasscodePane) enters that instead of the password, unless
 // they ask for the password, or the passcode was wrong too often. The two turn
-// into each other as on the lock screen (desktop/lock): the dots draw apart
-// into the field, the number buttons fade, and the clock and the person's name
-// glide to where they belong (mix). At a monitor with a keyboard they are near
-// the bottom, under a large clock.
+// into each other as on the lock screen: the dots draw apart
+// into the field while the number buttons fade (mix).
 //
 // After four wrong ones in a row the next has to wait (TryWait, WaitPane), the
 // passcode and the password each for themselves. PAM sees to it
 // (desktop/greeter/pam/mfruitos-login); this shows how long.
 //
-// With several people, a row of their initials chooses who; with nobody to
-// list, a field asks for the user name. The last person to log in is chosen
+// Change User, at the top left, lists who can log in, and last Other User, for
+// whom a field asks for the user name, as it does with nobody to
+// list. The last person to log in is chosen
 // first next time. Wrong passwords shake the field, or under Reduce Motion
 // only show the message.
 //
 // An on-screen keyboard (ScreenKeyboard) comes up from the bottom edge, over
 // the buttons in the corners: when a field is pressed and no keyboard is
 // connected, or with the button on the left, always. Connecting a keyboard
-// hides it. What does not fit above it makes room: the clock, and on a small
-// screen the person's picture.
+// hides it. What does not fit above it makes room.
 pragma ComponentBehavior: Bound
 import QtCore
 import QtQuick
+import QtQuick.Shapes
 import QtQuick.Templates as T
 import MFruit
 import MFruit.Greeter
@@ -45,7 +50,12 @@ FocusScope {
     readonly property alias nameField: nameInput
     readonly property alias passcodePane: pane
     property int currentUser: 0
-    readonly property string userName: userModel.count > 0 ? userModel.nameAt(currentUser) : nameInput.text.trim()
+    // Somebody who is not in the list, or there is none: the name is typed.
+    property bool otherUser: false
+    readonly property bool namesItself: otherUser || userModel.count === 0
+    readonly property string userName: namesItself ? nameInput.text.trim() : userModel.nameAt(currentUser)
+    // The list of people is open.
+    property bool choosing: false
     readonly property bool busy: greetd.state === GreetdClient.Authenticating
                                  || greetd.state === GreetdClient.Starting
                                  || greetd.state === GreetdClient.Started
@@ -76,68 +86,11 @@ FocusScope {
         NumberAnimation { duration: Theme.reduceMotion ? Theme.motion.fade : Theme.motion.medium; easing.type: Theme.motion.easeInOut }
     }
 
-    // The passcode's layout: under the person's name, or on a small screen that
-    // is wider than high beside it, so that the buttons stay large.
+    // Number buttons, and the layout of a tablet.
     readonly property bool padShown: keyboards.touchScreen || !keyboards.connected
-    readonly property bool padBeside: padShown && width > height && height < 800
-    // Upright and small: the buttons need the picture's place.
-    readonly property bool padCramped: padShown && !padBeside && height < 760
-    // The list of people has their initials too: on a small screen it is
-    // enough, and the picture makes room, but not beside the buttons.
-    readonly property bool listOnly: userModel.count > 1 && height < 700
-    readonly property bool passcodePicture: !padCramped && (!listOnly || padBeside)
-    // A monitor and a keyboard: near the bottom.
-    readonly property bool low: !padShown && height >= 600
-    // How far the name is beside the buttons.
-    readonly property real beside: padBeside ? 1 - place : 0
-    // The buttons in the corner, where the screen is narrow.
-    readonly property real corner: width < 720 ? powerRow.height + Theme.space.lg : 0
-
-    // The person's picture, name and the like, as high as they are with the
-    // passcode, with the password, and with the keyboard under that.
-    readonly property real pictureHeight: 96 + card.spacing
-    readonly property real nameHeight: card.height - (avatar.visible ? avatar.width + card.spacing : 0)
-    readonly property real passcodeCard: nameHeight + (passcodePicture ? pictureHeight : 0)
-    readonly property real passwordCard: nameHeight + (listOnly ? 0 : pictureHeight)
-    readonly property real raisedCard: nameHeight + (avatar.fits && !listOnly ? pictureHeight : 0)
-    // From them to what is typed.
-    readonly property real gap: Theme.space.md
-    readonly property real underClock: padCramped ? Theme.space.xs : Theme.space.md
-    readonly property real clockEnd: clockFace.restingY + clockFace.height
-    readonly property real roomUnderName: height - clockEnd - passcodeCard - underClock - gap - 2 * Theme.space.xs - corner
-
-    // The middle of the dots or the field, from the top; and where the card is
-    // over it, or beside it.
-    readonly property real lowLine: height - Math.max(Theme.space.xs, height * 0.05) - corner - Theme.space.touchTarget
-                                    - Theme.space.lg - Theme.space.md - field.height / 2
-    readonly property real passcodeCardY: low ? lowLine - field.height / 2 - gap - passcodeCard
-        : Math.max(clockEnd + underClock,
-                   padBeside ? (height - passcodeCard) / 2
-                             : Math.min((height - passcodeCard - gap - pane.height) / 2 + height * 0.04,
-                                        clockEnd + underClock + roomUnderName - pane.height))
-    readonly property real passcodeLine: low ? lowLine
-        : padBeside ? (height - pane.height + pane.dotsHeight) / 2
-                    : passcodeCardY + passcodeCard + gap + pane.dotsHeight / 2
-    // A little under the middle, and under the clock on a small screen.
-    readonly property real restingY: low ? lowLine - field.height / 2 - gap - passwordCard
-        : Math.max((height - passwordCard - gap - field.height) / 2 + height * 0.08, clockEnd + Theme.space.xs)
-    // Above the keyboard, and no higher than it must be. The way back to the
-    // passcode stays when there is room for it.
-    readonly property bool roomForLink: roomAboveKeyboard >= 260
-    readonly property real raisedY: Math.max(Theme.space.xs, Math.min(restingY + passwordCard - raisedCard,
-        roomAboveKeyboard - raisedCard - gap - field.height - Theme.space.xl
-        - (hasPasscode && roomForLink ? Theme.space.touchTarget + Theme.space.xs : 0)))
-    readonly property real passwordCardY: between(restingY, raisedY, keyboardUp)
-    readonly property real passwordLine: between(restingY + passwordCard, raisedY + raisedCard, keyboardUp) + gap + field.height / 2
-
-    readonly property real line: between(passcodeLine, passwordLine, place)
-    // From the left: of the name and the clock, and of what is typed.
-    readonly property real middle: width / 2 - width / 4 * beside
-    readonly property real lineMiddle: width / 2 + width / 4 * beside
-
-    function between(one: real, other: real, way: real): real {
-        return one + (other - one) * way;
-    }
+    // From the screen's edges to what is in its corners.
+    readonly property real margin: Math.min(width, height) < 600 ? Theme.space.xs : Theme.space.xl
+    readonly property bool narrow: width < 720
 
     // How long the indicator turns at least, from the password found right.
     property int welcomeTime: 300
@@ -151,7 +104,6 @@ FocusScope {
     property real keyboardUp: keyboardShown ? 1 : 0
     // The field that is typed into.
     readonly property T.TextField typingIn: nameInput.activeFocus ? nameInput : field
-    readonly property real roomAboveKeyboard: height - keyboard.height
 
     Behavior on keyboardUp {
         NumberAnimation { duration: Theme.motion.medium > 0 ? Theme.motion.medium : Theme.motion.fade; easing.type: Theme.motion.easeInOut }
@@ -203,7 +155,7 @@ FocusScope {
         else if (passcode)
             pane.forceActiveFocus();
         else
-            (userModel.count > 0 ? field : nameInput).forceActiveFocus();
+            (namesItself ? nameInput : field).forceActiveFocus();
     }
 
     function usePassword(password: bool) {
@@ -218,19 +170,35 @@ FocusScope {
     }
 
     function lookForPasscode() {
-        hasPasscode = userModel.passcodeAt(currentUser);
+        hasPasscode = !otherUser && userModel.passcodeAt(currentUser);
     }
 
-    function chooseUser(row) {
-        if (row === currentUser)
+    // Somebody in the list, or -1 for who is not.
+    function chooseUser(row: int) {
+        choosing = false;
+        if (row === currentUser && !otherUser || row < 0 && otherUser) {
+            typeHere();
             return;
+        }
         greetd.cancel();
         pendingAnswer = "";
-        errorText = "";
-        field.clear();
-        currentUser = row;
+        nameInput.clear();
+        otherUser = row < 0;
+        if (!otherUser)
+            currentUser = row;
         lookForPasscode();
         usePassword(false);
+    }
+
+    function openList() {
+        keyboardShown = false;
+        choosing = true;
+        userList.forceActiveFocus();
+    }
+
+    function closeList() {
+        choosing = false;
+        typeHere();
     }
 
     onHeldChanged: {
@@ -240,10 +208,16 @@ FocusScope {
         field.clear();
         if (held)
             keyboardShown = false;
-        typeHere();
+        // The list of people keeps the keys.
+        if (!choosing)
+            typeHere();
     }
 
     Keys.onEscapePressed: {
+        if (choosing) {
+            closeList();
+            return;
+        }
         greetd.cancel();
         pendingAnswer = "";
         field.clear();
@@ -308,6 +282,10 @@ FocusScope {
         }
     }
 
+    onBusyChanged: {
+        if (busy)
+            choosing = false;
+    }
     onWelcomingChanged: {
         if (welcoming)
             welcomeTimer.restart();
@@ -344,7 +322,7 @@ FocusScope {
         id: tryWait
 
         // Nobody's, when the name is typed.
-        person: userModel.uidAt(screen.currentUser)
+        person: userModel.uidAt(screen.otherUser ? -1 : screen.currentUser)
         folder: userModel.passcodeFolder
     }
 
@@ -359,6 +337,22 @@ FocusScope {
             if (connected)
                 screen.keyboardShown = false;
         }
+    }
+
+    EntryPlaces {
+        id: places
+
+        height: screen.height
+        paneHeight: pane.height
+        dotsHeight: pane.dotsHeight
+        fieldHeight: field.height
+        titleHeight: card.height
+        messageHeight: message.height
+        keyboardHeight: keyboard.height
+        padShown: screen.padShown
+        hasPasscode: screen.hasPasscode
+        place: screen.place
+        keyboardUp: screen.keyboardUp
     }
 
     Settings {
@@ -380,14 +374,14 @@ FocusScope {
     ClockFace {
         id: clockFace
 
-        readonly property real restingY: Math.round(parent.height * (screen.padBeside ? 0.16 : 0.1))
-        readonly property bool fits: y + height + Theme.space.xs <= screen.raisedY
+        readonly property bool fits: y + height + Theme.space.xs <= card.y
 
         objectName: "clock"
-        x: Math.round(screen.middle - width / 2)
-        y: Math.round(parent.height * (0.1 + 0.06 * screen.beside))
+        x: Math.round((parent.width - width) / 2)
+        y: Math.round(parent.height * 0.1)
         shortSide: Math.min(screen.width, screen.height)
-        share: screen.low ? 0.17 : 0.12
+        share: 0.17
+        visible: !screen.padShown
         opacity: screen.welcoming || (screen.keyboardShown && !fits) ? 0 : 1
 
         Behavior on opacity {
@@ -395,101 +389,49 @@ FocusScope {
         }
     }
 
+    // Who it is. With the number buttons only the name, over them.
     Column {
         id: card
 
         objectName: "card"
+        x: Math.round((parent.width - width) / 2)
+        y: screen.padShown ? places.titleY : Math.round(places.line - field.height / 2 - Theme.space.md - height)
+        // Between what is in the corners, where it is as high as they are.
+        width: Math.min(300, screen.width - 2 * (y < changeUser.y + changeUser.height && changeUser.visible
+                                                 ? changeUser.x + changeUser.width + Theme.space.xs : Theme.space.md))
+        spacing: Theme.space.xs
 
-        x: Math.round(screen.middle - width / 2)
-        y: Math.round(screen.between(screen.passcodeCardY, screen.passwordCardY, screen.place))
-        width: screen.between(field.width, Math.min(field.width, screen.width / 2 - 2 * Theme.space.xs), screen.beside)
-        spacing: Theme.space.md
-
-        // Everyone who can log in, when there is more than one.
-        Row {
-            objectName: "userRow"
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: Theme.space.sm
-            visible: userModel.count > 1
-
-            Repeater {
-                model: userModel
-
-                T.AbstractButton {
-                    id: chip
-
-                    required property int index
-                    required property string realName
-                    required property string initials
-
-                    width: 44
-                    height: 44
-                    Accessible.name: realName
-                    onClicked: screen.chooseUser(index)
-
-                    background: Rectangle {
-                        radius: width / 2
-                        color: chip.index === screen.currentUser ? Theme.color.accent : Theme.color.secondaryFill
-                        border.width: chip.visualFocus ? 2 : 0
-                        border.color: Theme.color.focusRing
-                    }
-                    contentItem: Label {
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        textStyle: Theme.type.headline
-                        color: chip.index === screen.currentUser ? Theme.color.accentLabel : Theme.color.label
-                        text: chip.initials
-                    }
-                }
-            }
-        }
-
-        Rectangle {
-            id: avatar
-
+        Avatar {
             objectName: "avatar"
-            // With everything under it, it needs this much above the keyboard.
-            readonly property bool fits: screen.roomAboveKeyboard >= 330
+
+            // It makes room for the time, and above the keyboard.
+            readonly property real full: !screen.padShown && screen.height >= 480 ? 72 : 0
 
             anchors.horizontalCenter: parent.horizontalCenter
-            width: 96 * screen.between(screen.passcodePicture ? 1 : 0, screen.listOnly ? 0 : 1, screen.place) * (fits ? 1 : 1 - screen.keyboardUp)
-            height: width
+            width: full * (1 - (places.roomAboveKeyboard >= 330 ? 0 : screen.keyboardUp))
             visible: width > 0
-            radius: width / 2
-            gradient: Gradient {
-                GradientStop { position: 0; color: Theme.color.orange }
-                GradientStop { position: 1; color: Theme.color.accent }
-            }
-
-            Text {
-                anchors.centerIn: parent
-                font.family: "Inter Display"
-                font.pixelSize: 38
-                scale: parent.width / 96
-                font.weight: Font.DemiBold
-                color: "white"
-                text: userModel.count > 0 ? userModel.initialsAt(screen.currentUser) : "?"
-            }
+            initials: screen.namesItself ? "?" : userModel.initialsAt(screen.currentUser)
+            picture: screen.namesItself ? "" : userModel.pictureAt(screen.currentUser)
         }
 
         Label {
             objectName: "userName"
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
-            textStyle: Theme.type.title2
+            textStyle: screen.padShown ? Theme.type.title3 : Theme.type.headline
             elide: Text.ElideRight
-            visible: userModel.count > 0
+            visible: !screen.namesItself
             text: userModel.realNameAt(screen.currentUser)
         }
 
-        // Nobody to list: ask for the name.
+        // Not in the list: ask for the name.
         T.TextField {
             id: nameInput
 
             objectName: "nameField"
             width: parent.width
             height: Theme.space.touchTarget
-            visible: userModel.count === 0
+            visible: screen.namesItself
             leftPadding: Theme.space.md
             rightPadding: Theme.space.md
             color: Theme.color.label
@@ -526,8 +468,8 @@ FocusScope {
         property real shakeOffset: 0
 
         objectName: "passwordField"
-        x: Math.round(screen.lineMiddle - width / 2 + shakeOffset)
-        y: Math.round(screen.line - height / 2)
+        x: Math.round((parent.width - width) / 2 + shakeOffset)
+        y: Math.round(places.line - height / 2)
         visible: !screen.passcode || screen.mix > 0
         active: !screen.passcode
         opening: screen.mix
@@ -542,6 +484,8 @@ FocusScope {
     }
 
     Label {
+        id: message
+
         objectName: "message"
         x: Math.round((parent.width - width) / 2)
         y: field.y + field.height + Theme.space.xs
@@ -558,9 +502,9 @@ FocusScope {
         objectName: "usePasscode"
         x: Math.round((parent.width - width) / 2)
         y: field.y + field.height + Theme.space.xs + Theme.space.lg
-        opacity: screen.welcoming ? 0 : field.filled * (screen.roomForLink ? 1 : 1 - screen.keyboardUp)
+        opacity: screen.welcoming ? 0 : field.filled * (places.roomForLink ? 1 : 1 - screen.keyboardUp)
         visible: screen.hasPasscode && (screen.usingPassword || screen.mix > 0) && !screen.held
-        enabled: screen.usingPassword && (screen.roomForLink || !screen.keyboardShown) && !screen.busy
+        enabled: screen.usingPassword && (places.roomForLink || !screen.keyboardShown) && !screen.busy
                  && greetd.state !== GreetdClient.Prompting
         text: qsTr("Use Passcode")
         onClicked: screen.usePassword(false)
@@ -570,31 +514,34 @@ FocusScope {
         id: pane
 
         objectName: "passcodePane"
-        x: Math.round(screen.lineMiddle - width / 2)
-        y: Math.round(screen.line - dotsHeight / 2)
+        x: Math.round((parent.width - width) / 2)
+        y: Math.round(places.line - dotsHeight / 2)
         visible: screen.passcode || screen.mix < 1
         active: screen.passcode
         gone: screen.mix
         padShown: screen.padShown
-        room: screen.padBeside ? screen.height - 2 * Theme.space.xs : screen.roomUnderName
+        room: screen.height - places.titleRoom - 2 * Theme.space.xs
         // What PAM says, or that greetd does not answer.
         hint: greetd.state === GreetdClient.Failed && greetd.message !== "" ? greetd.message
-              : padShown ? "" : qsTr("Type your passcode")
+              : padShown ? qsTr("Enter your passcode") : qsTr("Type your passcode")
         busy: screen.busy
         fadedOut: screen.welcoming || screen.held
         onSubmitted: screen.submitPasscode()
         onUsePassword: screen.usePassword(true)
     }
 
-    // Under the person's name, or beside it.
+    // Under the person's name: in the middle as on a tablet, or where the field
+    // is.
     WaitPane {
         id: waitPane
 
+        readonly property real under: card.y + card.height + Theme.space.md
+
         objectName: "waitPane"
-        x: Math.round(screen.lineMiddle - width / 2)
-        y: Math.round(screen.beside > 0 ? (parent.height - height) / 2 : card.y + card.height + screen.gap)
-        room: screen.beside > 0 ? parent.height
-                                : parent.height - card.y - card.height - screen.gap - Theme.space.xs - screen.corner
+        x: Math.round((parent.width - width) / 2)
+        y: Math.round(screen.padShown ? Math.max(under, (parent.height - height) / 2) : under)
+        width: Math.min(implicitWidth, screen.width - 2 * Theme.space.md)
+        room: parent.height - under - Theme.space.xs - (screen.narrow ? powerRow.height + screen.margin : 0)
         remaining: screen.held ? (screen.passcode ? tryWait.passcode : tryWait.password) : 0
         takes: screen.passcode ? tryWait.passcodeTakes : tryWait.passwordTakes
         other: screen.passcode ? (tryWait.password > 0 ? "" : qsTr("Use Password"))
@@ -605,8 +552,8 @@ FocusScope {
     // Where the password field or the dots were, once it is right.
     ActivityIndicator {
         objectName: "welcome"
-        x: Math.round(screen.lineMiddle - width / 2)
-        y: Math.round(screen.line - height / 2)
+        x: Math.round((parent.width - width) / 2)
+        y: Math.round(places.line - height / 2)
         color: Theme.color.label
         running: screen.welcoming
         opacity: screen.welcoming ? 1 : 0
@@ -628,23 +575,124 @@ FocusScope {
         NumberAnimation { target: field; property: "shakeOffset"; to: 0; duration: 50 }
     }
 
-    component PowerButton: T.AbstractButton {
+    readonly property string personPath: "M12 11.5 A3.9 3.9 0 1 1 12.01 11.5 Z M4.5 20 C4.5 16.4 7.8 14.8 12 14.8 C16.2 14.8 19.5 16.4 19.5 20"
+
+    // An icon that only the login screen has, on Glyph's grid of 24 by 24.
+    component Drawing: Shape {
+        property real size: 24
+        property alias path: svg.path
+        property alias color: stroke.strokeColor
+
+        width: 24
+        height: 24
+        scale: size / 24
+        transformOrigin: Item.TopLeft
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            id: stroke
+
+            strokeColor: Theme.color.label
+            strokeWidth: 2
+            fillColor: "transparent"
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+
+            PathSvg {
+                id: svg
+            }
+        }
+    }
+
+    // A button in a corner: its icon, and its name beside that where there is
+    // room.
+    component CornerButton: T.AbstractButton {
         id: button
 
-        implicitWidth: Math.max(72, contentItem.implicitWidth)
+        property string drawing: ""
+        property bool named: true
+
+        implicitWidth: named ? symbol.width + Theme.space.xs + label.implicitWidth + 2 * Theme.space.sm : implicitHeight
         implicitHeight: Theme.space.touchTarget
-        contentItem: Label {
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            textStyle: Theme.type.callout
-            color: button.pressed ? Theme.color.secondaryLabel : Theme.color.label
-            text: button.text
+        focusPolicy: Qt.TabFocus
+        Accessible.name: text
+        Keys.onReturnPressed: click()
+        Keys.onEnterPressed: click()
+
+        contentItem: Item {
+            opacity: button.pressed ? 0.6 : 1
+
+            Item {
+                id: symbol
+
+                x: button.named ? Theme.space.sm : (parent.width - width) / 2
+                anchors.verticalCenter: parent.verticalCenter
+                width: 20
+                height: 20
+
+                Drawing {
+                    size: 20
+                    path: button.drawing
+                }
+            }
+            Label {
+                id: label
+
+                anchors.left: symbol.right
+                anchors.leftMargin: Theme.space.xs
+                anchors.verticalCenter: parent.verticalCenter
+                visible: button.named
+                textStyle: Theme.type.callout
+                text: button.text
+            }
         }
         background: Rectangle {
             radius: height / 2
-            color: button.hovered || button.visualFocus ? Theme.color.tertiaryFill : "transparent"
+            color: button.pressed ? Theme.color.fill
+                 : button.hovered || button.visualFocus ? Theme.color.secondaryFill : Theme.color.quaternaryFill
             border.width: button.visualFocus ? 2 : 0
             border.color: Theme.color.focusRing
+        }
+    }
+
+    CornerButton {
+        id: changeUser
+
+        objectName: "changeUser"
+        x: screen.margin
+        y: screen.margin
+        drawing: screen.personPath
+        text: qsTr("Change User")
+        // Beside the large clock a small screen has room for the icon only.
+        named: screen.padShown ? screen.width >= 560 || screen.height >= 560 : !screen.narrow
+        visible: userModel.count > 0
+        enabled: !screen.busy
+        opacity: screen.welcoming ? 0 : 1
+        onClicked: {
+            if (screen.choosing)
+                screen.closeList();
+            else
+                screen.openList();
+        }
+
+        Behavior on opacity {
+            NumberAnimation { duration: Theme.motion.fade; easing.type: Theme.motion.easeOut }
+        }
+    }
+
+    // The time, where the number buttons have the middle.
+    Label {
+        objectName: "smallClock"
+        anchors.right: parent.right
+        anchors.rightMargin: screen.margin + Theme.space.xs
+        y: Math.round(changeUser.y + (changeUser.height - height) / 2)
+        textStyle: Theme.type.headline
+        visible: screen.padShown
+        opacity: screen.welcoming ? 0 : 1
+        text: (screen.narrow ? "" : clockFace.dateText + "   ") + clockFace.timeText
+
+        Behavior on opacity {
+            NumberAnimation { duration: Theme.motion.fade; easing.type: Theme.motion.easeOut }
         }
     }
 
@@ -652,10 +700,9 @@ FocusScope {
         id: powerRow
 
         objectName: "powerRow"
-        // On the left while the number buttons are on the right.
-        x: Math.round(screen.between(parent.width - width - Theme.space.xl, screen.width / 4 - width / 2, screen.beside))
+        anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: screen.between(Theme.space.xl, Theme.space.xs, screen.beside)
+        anchors.margins: screen.margin
         spacing: Theme.space.xs
         enabled: !screen.welcoming && !screen.keyboardShown
         opacity: screen.welcoming || screen.keyboardShown ? 0 : 1
@@ -664,15 +711,19 @@ FocusScope {
             NumberAnimation { duration: Theme.motion.fade; easing.type: Theme.motion.easeOut }
         }
 
-        PowerButton {
+        CornerButton {
             objectName: "restartButton"
             visible: powerItem.canReboot
+            named: !screen.narrow
+            drawing: "M19.5 12 A7.5 7.5 0 1 1 17 6.4 M17.3 2.6 V6.8 H13.1"
             text: qsTr("Restart")
             onClicked: powerItem.reboot()
         }
-        PowerButton {
+        CornerButton {
             objectName: "shutDownButton"
             visible: powerItem.canPowerOff
+            named: !screen.narrow
+            drawing: "M12 3 V11.5 M7.2 6 A8 8 0 1 0 16.8 6"
             text: qsTr("Shut Down")
             onClicked: powerItem.powerOff()
         }
@@ -684,7 +735,7 @@ FocusScope {
         objectName: "keyboardButton"
         anchors.left: parent.left
         anchors.bottom: parent.bottom
-        anchors.margins: Theme.space.xl
+        anchors.margins: screen.margin
         width: Theme.space.touchTarget
         height: width
         // The field keeps the focus.
@@ -742,6 +793,150 @@ FocusScope {
 
         Behavior on opacity {
             NumberAnimation { duration: Theme.motion.fade; easing.type: Theme.motion.easeOut }
+        }
+    }
+
+    // Beside the list: a press closes it, and does nothing else.
+    MouseArea {
+        anchors.fill: parent
+        enabled: screen.choosing
+        visible: enabled
+        onPressed: screen.closeList()
+    }
+
+    // Everyone who can log in, under the button that opens it.
+    FocusScope {
+        id: userList
+
+        objectName: "userList"
+        x: changeUser.x
+        y: changeUser.y + changeUser.height + Theme.space.xs
+        width: Math.min(280, screen.width - 2 * screen.margin)
+        height: Math.min(people.contentHeight + 2 * Theme.space.xs, screen.height - y - screen.margin)
+        enabled: screen.choosing
+        opacity: screen.choosing ? 1 : 0
+        visible: screen.choosing || opacity > 0
+        scale: Theme.reduceMotion ? 1 : 0.94 + 0.06 * opacity
+        transformOrigin: Item.TopLeft
+
+        Behavior on opacity {
+            NumberAnimation { duration: Theme.motion.fade; easing.type: Theme.motion.easeOut }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radius.lg
+            color: Theme.color.secondaryBackground
+            border.width: 1
+            border.color: Theme.color.separator
+        }
+
+        ListView {
+            id: people
+
+            anchors.fill: parent
+            anchors.margins: Theme.space.xs
+            focus: true
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            keyNavigationEnabled: true
+            currentIndex: screen.otherUser ? count : screen.currentUser
+            model: userModel
+            delegate: PersonRow {
+                required property int index
+                required property string name
+                required property string realName
+                required property string initials
+                required property url picture
+
+                objectName: "person " + name
+                text: realName
+                mark: initials
+                face: picture
+                chosen: !screen.namesItself && index === screen.currentUser
+                onClicked: screen.chooseUser(index)
+            }
+            footer: PersonRow {
+                objectName: "person other"
+                text: qsTr("Other User\u2026")
+                chosen: screen.otherUser
+                onClicked: screen.chooseUser(-1)
+            }
+        }
+    }
+
+    component PersonRow: T.AbstractButton {
+        id: row
+
+        // Their initials, or an icon without.
+        property string mark: ""
+        property url face
+        property bool chosen: false
+
+        width: ListView.view ? ListView.view.width : people.width
+        height: 48
+        focusPolicy: Qt.TabFocus
+        Accessible.name: text
+        Keys.onReturnPressed: click()
+        Keys.onEnterPressed: click()
+
+        contentItem: Item {
+            Rectangle {
+                id: circle
+
+                x: Theme.space.xs
+                anchors.verticalCenter: parent.verticalCenter
+                width: 32
+                height: 32
+                radius: 16
+                color: row.chosen ? Theme.color.accent : Theme.color.fill
+
+                Label {
+                    anchors.centerIn: parent
+                    visible: row.mark !== ""
+                    textStyle: Theme.type.footnote
+                    color: row.chosen ? Theme.color.accentLabel : Theme.color.label
+                    text: row.mark
+                }
+                Drawing {
+                    x: 7
+                    y: 7
+                    visible: row.mark === ""
+                    size: 18
+                    path: screen.personPath
+                    color: row.chosen ? Theme.color.accentLabel : Theme.color.label
+                }
+                // Over the circle, when they have one.
+                Avatar {
+                    anchors.fill: parent
+                    visible: pictured
+                    picture: row.face
+                }
+            }
+            Label {
+                anchors.left: circle.right
+                anchors.leftMargin: Theme.space.sm
+                anchors.right: check.left
+                anchors.rightMargin: Theme.space.xs
+                anchors.verticalCenter: parent.verticalCenter
+                textStyle: Theme.type.body
+                elide: Text.ElideRight
+                text: row.text
+            }
+            Glyph {
+                id: check
+
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.space.sm
+                anchors.verticalCenter: parent.verticalCenter
+                name: "checkmark"
+                size: 16
+                opacity: row.chosen ? 1 : 0
+            }
+        }
+        background: Rectangle {
+            radius: Theme.radius.md
+            color: row.pressed ? Theme.color.fill : row.hovered || row.activeFocus ? Theme.color.tertiaryFill : "transparent"
         }
     }
 }

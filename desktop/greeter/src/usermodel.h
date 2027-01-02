@@ -6,11 +6,13 @@
 //     ListView { model: UserModel {} ; delegate: Text { text: model.realName } }
 //
 // Roles: name (the login name), realName (the first field of GECOS, or the
-// name) and initials (one or two letters, for an avatar).
+// name), initials (one or two letters, for an avatar) and picture (the one they
+// chose in Settings, or empty).
 #pragma once
 
 #include <QAbstractListModel>
 #include <QString>
+#include <QUrl>
 #include <QVector>
 #include <QtQml/qqmlregistration.h>
 
@@ -29,7 +31,7 @@ class UserModel : public QAbstractListModel
     Q_PROPERTY(QString passcodeFolder MEMBER m_passcodeFolder NOTIFY sourceChanged)
 
 public:
-    enum Role { NameRole = Qt::UserRole + 1, RealNameRole, InitialsRole };
+    enum Role { NameRole = Qt::UserRole + 1, RealNameRole, InitialsRole, PictureRole };
 
     explicit UserModel(QObject *parent = nullptr);
 
@@ -48,6 +50,7 @@ public:
     Q_INVOKABLE QString nameAt(int row) const;
     Q_INVOKABLE QString realNameAt(int row) const;
     Q_INVOKABLE QString initialsAt(int row) const;
+    Q_INVOKABLE QUrl pictureAt(int row) const;
     // They have a passcode, and it was not wrong too often. Looks each time.
     Q_INVOKABLE bool passcodeAt(int row) const;
     // Their number; 0 for nobody.

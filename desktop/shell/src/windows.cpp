@@ -1,7 +1,6 @@
 #include "windows.h"
 #include "apps.h"
 #include "displaylogic.h"
-#include "frontwindow.h"
 #include "logging.h"
 
 #include <QCoreApplication>
@@ -375,13 +374,26 @@ void Windows::setFullScreen(int id, bool full)
         m_windows.at(row)->unset_maximized();
 }
 
-QVariantMap Windows::front(const QString &screen) const
+QList<OnScreen> Windows::onScreens() const
 {
     QList<OnScreen> all;
     all.reserve(m_windows.size());
-    for (const ToplevelHandle *w : m_windows)
-        all.append({{w->id(), w->recent()}, w->state().minimized, w->screens()});
-    const int id = frontOf(all, screen);
+    for (const ToplevelHandle *w : m_windows) {
+        const ToplevelHandle::State &s = w->state();
+        all.append({{w->id(), w->recent()}, s.minimized, w->screens(), s.maximized || s.fullscreen});
+    }
+    return all;
+}
+
+Windows::Showing Windows::showingOn(const QString &screen) const
+{
+    static_assert(int(ShowsNothing) == NoWindow && int(ShowsWindows) == Windowed && int(ShowsFull) == Maximised);
+    return Showing(::showingOn(onScreens(), screen));
+}
+
+QVariantMap Windows::front(const QString &screen) const
+{
+    const int id = frontOf(onScreens(), screen);
     if (!id)
         return {};
     const ToplevelHandle::State &s = m_windows.at(rowOf(id))->state();

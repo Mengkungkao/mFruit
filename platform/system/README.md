@@ -14,7 +14,7 @@ change what.
 | Bus | the system bus |
 | Name | `org.mfruitos.System1` (only root may own it: `org.mfruitos.System1.conf`) |
 | Object | `/org/mfruitos/System1` |
-| Interfaces | [`org.mfruitos.System1.Settings`](../dbus/org.mfruitos.System1.Settings.xml), [`org.mfruitos.System1.Power`](../dbus/org.mfruitos.System1.Power.xml), [`org.mfruitos.System1.Storage`](../dbus/org.mfruitos.System1.Storage.xml), [`org.mfruitos.System1.Passcode`](../dbus/org.mfruitos.System1.Passcode.xml) |
+| Interfaces | [`org.mfruitos.System1.Settings`](../dbus/org.mfruitos.System1.Settings.xml), [`org.mfruitos.System1.Power`](../dbus/org.mfruitos.System1.Power.xml), [`org.mfruitos.System1.Storage`](../dbus/org.mfruitos.System1.Storage.xml), [`org.mfruitos.System1.Passcode`](../dbus/org.mfruitos.System1.Passcode.xml), [`org.mfruitos.System1.People`](../dbus/org.mfruitos.System1.People.xml) |
 | Started by | D-Bus, as root, on the first call (`org.mfruitos.System1.service`), through systemd (`mfruitos-system.service`); it ends after 30 seconds without a call |
 
 The interface files in [`platform/dbus/`](../dbus/README.md) are the
@@ -51,6 +51,23 @@ To end somebody's waits, as an administrator over SSH:
 
 To take somebody's passcode away: `sudo rm /var/lib/mfruitos-passcode/1000`,
 with their number (`id -u`).
+
+## The people
+
+`org.mfruitos.System1.People` adds, changes and deletes who can log in
+([design](../../docs/superpowers/specs/2027-01-02-users-page-design.md)). Debian's
+AccountsService does the work; `src/people.c` adds what it leaves out:
+
+- nobody deletes themselves, somebody who is logged in, or the only
+  administrator;
+- a new person gets the groups for what is connected to the computer (sound,
+  camera, GPIO, I2C, SPI, serial), but not `input`, whose members can read what
+  others type;
+- a deleted person's passcode, timed jobs and automatic login go too, and kept
+  files are for administrators only, because Linux gives a deleted person's
+  number to the next one.
+
+Every change asks for an administrator's password, every time.
 
 ## From a terminal
 
@@ -94,7 +111,8 @@ sh -c 'pkttyagent --process $$ & sleep 0.5; exec busctl --system call org.mfruit
 
 ## Settings
 
-Every setting but the time zone, `networkTime`, `bootTo` and `panelRotation` is read and changed with
+Every setting but the time zone, `networkTime`, `keyboardLayout`, `bootTo` and
+`panelRotation` is read and changed with
 Raspberry Pi's own `raspi-config nonint`, so it changes the same files in the same way as on
 Raspberry Pi OS; mFruit OS has no settings tool of its own (the rule in
 [AGENTS.md](../../docs/AGENTS.md)). This replaces the Python wrapper
@@ -106,6 +124,7 @@ and keeps its rules:
 | `hostname` | s | `get_hostname`, `do_hostname` | yes |
 | `timezone` | s | read from `/etc/localtime` (else `/etc/timezone`); `do_change_timezone` | no |
 | `networkTime` | b | none: systemd-timedated's `NTP` and `SetNTP` | no |
+| `keyboardLayout` | s: `au`, `us+dvorak` | none: `XKBLAYOUT` and `XKBVARIANT` in `/etc/default/keyboard`, then `setupcon --save-only -k` | no |
 | `i2c` | b | `get_i2c`, `do_i2c` | yes |
 | `spi` | b | `get_spi`, `do_spi` | yes |
 | `serial` | s: `off`, `port`, `console` | `get_serial_hw`, `get_serial_cons`, `do_serial_cons` then `do_serial_hw` | yes |
@@ -149,6 +168,13 @@ and keeps its rules:
   Settings sets it along with the person's own setting. Only that one option
   is added, changed or, for `0`, taken away; the line as it was first stays
   in `cmdline.txt.before-rotation`. It is refused with no such screen.
+- `keyboardLayout` is what a keyboard types at the login screen and for who
+  has chosen no other: mFruit OS's login screen and its session read
+  `/etc/default/keyboard`. Only the layout and its variant change there, and
+  only to one of xkb-data's list. raspi-config's `do_configure_keyboard`
+  would change the file too, but knows no variants, and sets up the console
+  under a desktop that runs. The console's own copy is made anew for the next
+  start; where there is no `setupcon` the console keeps its layout.
 - The clock goes to systemd-timedated, as with `timedatectl`: `networkTime`
   turns systemd-timesyncd (or another time service it knows) on and off, and
   `SetTime` sets the time by hand, from 2000 to 2099. timedated refuses that
@@ -167,6 +193,7 @@ polkit's actions ([`org.mfruitos.system1.policy`](org.mfruitos.system1.policy)):
 | `org.mfruitos.system1.set-hostname` | `hostname` | an administrator's password, kept 5 minutes |
 | `org.mfruitos.system1.set-timezone` | `timezone` | the same |
 | `org.mfruitos.system1.set-time` | `networkTime`, `SetTime` | the same |
+| `org.mfruitos.system1.set-keyboard` | `keyboardLayout` | the same |
 | `org.mfruitos.system1.raspberry-pi` | the rest of the settings | the same |
 | `org.mfruitos.system1.clear-packages` | `ClearPackages` | the same, and of an administrator at the screen too |
 | `org.mfruitos.system1.power` | `Reboot`, `PowerOff` | anyone at the screen; others an administrator's password |

@@ -1,12 +1,20 @@
 // The notification server (Notifications), without D-Bus: banners and how
 // long they show, the list, replacing, closing and the reasons given,
 // actions, Do Not Disturb, transient notifications, pictures and the limit
-// on what is kept.
+// on what is kept. And what the person chose, for every app and for one, in
+// GNOME's settings in memory.
+
+// GLib's headers first: they use "signals" as a name, which Qt's headers make
+// a keyword.
+#include "gnomesettings.h"
+
+#include "notificationchoices.h"
 #include "notifications.h"
 
 #include <QAbstractItemModelTester>
 #include <QDir>
 #include <QFile>
+#include <QSettings>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -38,6 +46,19 @@ private:
               uint replaces = 0, const QString &icon = {})
     {
         return m_server->notify(u"notify-send"_s, replaces, icon, summary, u"Body"_s, actions, hints, timeout);
+    }
+
+    // As it comes over D-Bus.
+    uint app(const QString &name, const QString &desktopEntry = {}, QVariantMap hints = {}, uint replaces = 0)
+    {
+        if (!desktopEntry.isEmpty())
+            hints.insert(u"desktop-entry"_s, desktopEntry);
+        return m_server->notifyFromApp(name, replaces, {}, u"Hello"_s, u"Body"_s, {}, hints, -1);
+    }
+
+    static QString ini()
+    {
+        return QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + u"/mfruitos/shell.ini"_s;
     }
 
     static void write(const QString &path, const QByteArray &contents)
@@ -76,6 +97,10 @@ private Q_SLOTS:
         m_server->setDoNotDisturb(false);
         delete m_server;
         m_server = nullptr;
+        NotificationChoices choices;
+        choices.setBannerSeconds(5);
+        for (const QString &one : choices.apps())
+            choices.setShow(one, NotificationChoices::Banners);
     }
 
     void capabilities()
@@ -237,6 +262,142 @@ private Q_SLOTS:
         QCOMPARE(later.doNotDisturb(), true);
     }
 
+    void doNotDisturbElsewhere()
+    {
+        // Settings has the same switch.
+        NotificationChoices choices;
+        QSignalSpy changed(m_server, &Notifications::doNotDisturbChanged);
+        choices.setDoNotDisturb(true);
+        QTRY_COMPARE(changed.count(), 1);
+        QCOMPARE(m_server->doNotDisturb(), true);
+        m_server->setDoNotDisturb(false);
+        QCOMPARE(choices.doNotDisturb(), false);
+        QCOMPARE(changed.count(), 2);
+    }
+
+    void takesOverWhatWasSet()
+    {
+        // Where the shell kept it before. GNOME's settings as they came:
+        // the tests before this one chose something.
+        const auto reset = [] {
+            GSettings *settings = g_settings_new("org.gnome.desktop.notifications");
+            g_settings_reset(settings, "show-banners");
+            g_object_unref(settings);
+        };
+        reset();
+        QSettings(ini(), QSettings::IniFormat).setValue(u"Notifications/doNotDisturb"_s, true);
+        {
+            Notifications later(false);
+            QCOMPARE(later.doNotDisturb(), true);
+            QCOMPARE(NotificationChoices().doNotDisturb(), true);
+        }
+        // Once: what was chosen since counts.
+        QCOMPARE(QSettings(ini(), QSettings::IniFormat).contains(u"Notifications/doNotDisturb"_s), false);
+        NotificationChoices().setDoNotDisturb(false);
+        QSettings(ini(), QSettings::IniFormat).setValue(u"Notifications/doNotDisturb"_s, true);
+        {
+            Notifications later(false);
+            QCOMPARE(later.doNotDisturb(), false);
+        }
+    }
+
+    void chosenBannerTimes_data()
+    {
+        QTest::addColumn<int>("timeout");
+        QTest::addColumn<int>("urgency");
+        QTest::addColumn<int>("seconds");
+        QTest::addColumn<int>("time");
+        QTest::newRow("longer") << -1 << 1 << 10 << 10000;
+        QTest::newRow("longer than the app's") << 2500 << 1 << 10 << 10000;
+        QTest::newRow("the app's is longer still") << 20000 << 1 << 10 << 20000;
+        QTest::newRow("until closed") << -1 << 1 << 0 << 0;
+        QTest::newRow("until closed, whatever the app's") << 2500 << 1 << 0 << 0;
+        QTest::newRow("as it comes, the app's") << 2500 << 1 << 5 << 2500;
+        QTest::newRow("the app wants it closed") << 0 << 1 << 10 << 0;
+        QTest::newRow("critical") << 2500 << 2 << 10 << 0;
+    }
+
+    void chosenBannerTimes()
+    {
+        QFETCH(int, timeout);
+        QFETCH(int, urgency);
+        QFETCH(int, seconds);
+        QTEST(Notifications::bannerTime(timeout, urgency, seconds), "time");
+    }
+
+    void untilClosed()
+    {
+        NotificationChoices().setBannerSeconds(0);
+        send(u"Stays"_s, 50);
+        QTest::qWait(200);
+        QCOMPARE(role(0, Notifications::BannerRole).toBool(), true);
+    }
+
+    void knowsWhoSent()
+    {
+        app(u"mail"_s, u"org.example.Mail"_s);
+        // By the name of an installed app, and by no more than a name.
+        app(u"Mail"_s);
+        app(u"backup"_s);
+        // An app that is not installed is no more than its name.
+        app(u"Gone"_s, u"org.example.Gone"_s);
+        // No name at all.
+        app({});
+        // Settings' own, to try one.
+        app(u"Settings"_s, u"org.mfruitos.Settings"_s);
+        // The shell's own.
+        send(u"Screens"_s);
+        QCOMPARE(m_server->rowCount(), 7);
+        QCOMPARE(NotificationChoices().apps(),
+                 (QStringList{u"org.example.Mail.desktop"_s, u"backup"_s, u"Gone"_s}));
+    }
+
+    void quietly()
+    {
+        NotificationChoices choices;
+        choices.setShow(u"org.example.Mail.desktop"_s, NotificationChoices::Quietly);
+        app(u"Mail"_s, u"org.example.Mail"_s);
+        QCOMPARE(m_server->rowCount(), 1);
+        QCOMPARE(m_server->unread(), 1);
+        QCOMPARE(role(0, Notifications::BannerRole).toBool(), false);
+        // An urgent one too: the person chose it for this app.
+        app(u"Mail"_s, u"org.example.Mail"_s, {{u"urgency"_s, QVariant::fromValue(uchar(2))}});
+        QCOMPARE(role(0, Notifications::BannerRole).toBool(), false);
+        // Another app's shows.
+        app(u"backup"_s);
+        QCOMPARE(role(0, Notifications::BannerRole).toBool(), true);
+    }
+
+    void off()
+    {
+        const uint shown = app(u"backup"_s);
+        NotificationChoices choices;
+        choices.setShow(u"backup"_s, NotificationChoices::Off);
+        QSignalSpy closed(m_server, &Notifications::notificationClosed);
+        const uint id = app(u"backup"_s, {}, {{u"urgency"_s, QVariant::fromValue(uchar(2))}});
+        QVERIFY(id > shown);
+        // The app hears it is over, after it has the ID.
+        QCOMPARE(closed.count(), 0);
+        QTRY_COMPARE(closed.count(), 1);
+        QCOMPARE(closed.at(0), (QVariantList{id, 1u}));
+        QCOMPARE(m_server->rowCount(), 1);
+        // In place of one that is there: both are gone.
+        QCOMPARE(app(u"backup"_s, {}, {}, shown), shown);
+        QTRY_COMPARE(closed.count(), 2);
+        QCOMPARE(closed.at(1), (QVariantList{shown, 1u}));
+        QCOMPARE(m_server->rowCount(), 0);
+    }
+
+    void theShellsOwnAlwaysShow()
+    {
+        // A security warning is not silenced by an app that has its name.
+        NotificationChoices choices;
+        choices.setShow(u"Security"_s, NotificationChoices::Off);
+        m_server->notify(u"Security"_s, 0, {}, u"Many Wrong Passwords"_s, {}, {},
+                         {{u"urgency"_s, QVariant::fromValue(uchar(2))}}, 0);
+        QCOMPARE(role(0, Notifications::BannerRole).toBool(), true);
+    }
+
     void transient()
     {
         QSignalSpy closed(m_server, &Notifications::notificationClosed);
@@ -327,5 +488,14 @@ private Q_SLOTS:
     }
 };
 
-QTEST_GUILESS_MAIN(TestNotifications)
+int main(int argc, char **argv)
+{
+    // GNOME's settings as the tests have them, in memory: nobody's own.
+    qputenv("GSETTINGS_SCHEMA_DIR", TEST_SCHEMAS);
+    qputenv("GSETTINGS_BACKEND", "memory");
+    QCoreApplication application(argc, argv);
+    TestNotifications test;
+    return QTest::qExec(&test, argc, argv);
+}
+
 #include "tst_notifications.moc"

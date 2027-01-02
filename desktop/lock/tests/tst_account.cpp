@@ -19,6 +19,7 @@ private Q_SLOTS:
         QTest::newRow("three names") << "Ann Mary Lee" << "Ann Mary Lee" << "AM";
         QTest::newRow("none") << "" << "alice" << "A";
         QTest::newRow("only commas") << ",,," << "alice" << "A";
+        QTest::newRow("as the system was set up") << "Raspberry Pi OS" << "alice" << "A";
     }
     void names()
     {

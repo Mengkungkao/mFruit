@@ -2,6 +2,8 @@ mfruitos-lock (0.6) trixie; urgency=medium
 
   * It takes the place of what is typed from the same file as the login
     screen. Nothing looks different.
+  * Somebody whose name was never set is shown by their user name, and no
+    longer as Raspberry Pi OS, which the first boot writes for everybody.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 12:25:59 +1100
 

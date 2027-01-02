@@ -5,6 +5,8 @@ mfruitos-greeter (0.17) trixie; urgency=medium
     large at a monitor with a keyboard.
   * Change User, at the top left, lists everyone who can log in, and Other
     User, whose name is typed.
+  * Somebody whose name was never set is shown by their user name, and no
+    longer as Raspberry Pi OS, which the first boot writes for everybody.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 12:25:59 +1100
 

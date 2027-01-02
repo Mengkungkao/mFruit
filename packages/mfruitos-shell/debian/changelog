@@ -1,10 +1,20 @@
-mfruitos-shell (0.60) trixie; urgency=medium
+mfruitos-shell (0.62) trixie; urgency=medium
 
   * The apps in ~/.config/autostart open at login, one after another, once
     the desktop is there, and not again when the shell restarts.
   * A notification tells of an app that added itself there.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 21:50:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 22:10:00 +1100
+
+mfruitos-shell (0.61) trixie; urgency=medium
+
+  * One dock is seen at a time. Each screen's dock goes by the windows on
+    that screen: with an app in full screen on one, a second dock came up
+    over the home screen's on the other.
+  * While the dock in front of the windows shows, the one on the desktop is
+    not drawn, and with windows open the two look the same.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 19:50:00 +1100
 
 mfruitos-shell (0.59) trixie; urgency=medium
 

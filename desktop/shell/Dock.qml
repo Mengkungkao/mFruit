@@ -63,6 +63,10 @@ ShellWindow {
     property alias dropTarget: shelf.dropTarget
     property alias dropKey: shelf.dropKey
     property point dropPoint: Qt.point(0, 0)
+    // What shows of the windows on this screen, whatever the others have.
+    readonly property int showing: Windows.revision >= 0 ? Windows.showingOn(Screen.name) : Windows.NoWindow
+    // The dock in front has come all the way, where this one is.
+    property bool inFront: false
     // The home screen is being arranged: its apps and the dock's are dragged.
     property alias arranging: shelf.arranging
     // Carries an app that is dragged from here.
@@ -116,6 +120,8 @@ ShellWindow {
         height: implicitHeight
         model: DockApps
         away: root.withWindows === "hidden"
+        solid: root.showing !== Windows.NoWindow
+        replaced: root.inFront && !dropTarget && dragKey === ""
         iconSize: root.iconSize
         bottomGap: root.gap
         backdrop: blurred.texture

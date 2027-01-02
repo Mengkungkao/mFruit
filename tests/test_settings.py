@@ -248,7 +248,7 @@ def test_package_builds_settings_with_cmake():
     # mfruitos-core opens mFruit Store and the file manager for the Storage
     # page, and UDisks has the USB drives.
     assert {"mfruitos-core", "udisks2"} <= {d.strip() for d in recommends.split(",")}
-    for package, version in (("mfruitos-shell", "0.60"), ("mfruitos-desktop-theme", "0.8"),
+    for package, version in (("mfruitos-shell", "0.62"), ("mfruitos-desktop-theme", "0.8"),
                              ("mfruitos-system", "0.18")):
         assert f"{package} (>= {version})" in recommends, package
         changelog = (REPO / "packages" / package / "debian" / "changelog").read_text()

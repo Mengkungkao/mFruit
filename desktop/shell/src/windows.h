@@ -17,6 +17,7 @@
 #include <QtQml/qqmlregistration.h>
 #include <QtWaylandClient/QWaylandClientExtension>
 
+#include "frontwindow.h"
 #include "leftfull.h"
 #include "qwayland-wlr-foreign-toplevel-management-unstable-v1.h"
 #include "recency.h"
@@ -107,8 +108,7 @@ class Windows : public QAbstractListModel
     Q_PROPERTY(bool available READ available NOTIFY availableChanged)
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
     // What shows of the windows: none (all closed or minimised), windows,
-    // or a maximised or full-screen one. The dock stays under windows, and
-    // waits at the edge under a maximised one.
+    // or a maximised or full-screen one, on any screen (showingOn for one).
     Q_PROPERTY(Showing showing READ showing NOTIFY showingChanged)
     // The app of the window that has the focus, unless it is minimised: the
     // status bar names it. Empty when none has.
@@ -129,6 +129,7 @@ public:
     };
     Q_ENUM(Role)
 
+    // In the order of ShowsOnScreen (frontwindow.h).
     enum Showing {
         NoWindow,
         Windowed,
@@ -166,6 +167,9 @@ public:
     // The window in front on a screen: id, appId, maximized and fullscreen;
     // empty with none.
     Q_INVOKABLE QVariantMap front(const QString &screen) const;
+    // What shows of the windows on one screen. The dock there stays under
+    // windows, and waits at the edge under a maximised one.
+    Q_INVOKABLE Windows::Showing showingOn(const QString &screen) const;
     // Whether a screen is a built-in one, by its name.
     Q_INVOKABLE static bool isBuiltIn(const QString &screen);
     // Brings the app's window forward, the one used last if it has several;
@@ -193,6 +197,7 @@ private:
     void tellChanged();
     void updateShowing();
     qsizetype rowOf(int id) const;
+    QList<OnScreen> onScreens() const;
     void log() const;
 
     ToplevelManager *m_manager;

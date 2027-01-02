@@ -54,8 +54,9 @@ ShellWindow {
     property point dropPoint: Qt.point(0, 0)
     // Carries an app that is dragged from here.
     property DockDrag drag: null
-    readonly property rect area: Qt.rect(shelf.screenPosition.x + shelf.shelfRect.x, shelf.screenPosition.y + shelf.shelfRect.y,
-                                         shelf.shelfRect.width, shelf.shelfRect.height)
+    // Where an app from the home screen would be added, on the screen.
+    readonly property rect area: Qt.rect(shelf.screenPosition.x + shelf.dropRect.x, shelf.screenPosition.y + shelf.dropRect.y,
+                                         shelf.dropRect.width, shelf.dropRect.height)
 
     signal touched
     // An app's menu, over its icon on the screen.

@@ -146,6 +146,12 @@ Item {
     readonly property int hiddenOffset: shelfHeight + bottomGap + 4
     // The shelf where it is drawn.
     readonly property rect shelfRect: Qt.rect(pill.x, body.y + pill.y, pill.width, pill.height)
+    // Where an app from the home screen is over it: the shelf at rest and half
+    // an icon more at each end, which is where it is with room made for the
+    // app. Not the shelf as it is drawn: that grows for an app over it, and
+    // would change whether the app is over it.
+    readonly property rect dropRect: Qt.rect((width - restWidth - step) / 2 - padding, shelfRect.y,
+                                             restWidth + step + 2 * padding, shelfHeight)
     // What takes the pointer. Shown: the shelf, and while the pointer is on
     // it the grown icons above it too; in front also the gap under it, so
     // the pointer coming up from the edge stays on it. Not shown: the strip

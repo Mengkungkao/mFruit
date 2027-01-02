@@ -1,3 +1,11 @@
+mfruitos-shell (0.48) trixie; urgency=medium
+
+  * An app from the home screen that is dropped at an end of the dock: the
+    dock and the home screen no longer disagree for a moment on whether it
+    is over the dock. It can be let go half an icon beyond the dock too.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 13:45:00 +1100
+
 mfruitos-shell (0.47) trixie; urgency=medium
 
   * An app dragged from the home screen to the dock is in front of the dock,

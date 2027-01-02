@@ -29,7 +29,13 @@ def test_a_process_with_brackets_in_its_name(measure):
 
 def test_waiting_is_not_work(measure):
     text = "cpu  100 20 30 99999 5000 3 2 1 0 0\ncpu0 1 2 3 4 5 6 7 8 0 0\n"
-    assert measure.cpu_all(text) == pytest.approx(156 / measure.TICKS)
+    assert measure.cpu_idle(text) == pytest.approx(104999 / measure.TICKS)
+
+
+def test_the_average_speed(measure):
+    # Half of two seconds at 600 MHz and half at 1800 MHz; in kHz and 10 ms.
+    before, after = "600000 500\n1800000 100\n", "600000 600\n1800000 200\n"
+    assert (measure.clock(after) - measure.clock(before)) / 2 / 1000 == pytest.approx(1200)
 
 
 def test_the_graphics_chips_drawing_time(measure):

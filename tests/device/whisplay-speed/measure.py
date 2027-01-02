@@ -25,10 +25,17 @@ TICKS = os.sysconf("SC_CLK_TCK")
 EVENT = struct.Struct("llHHi")
 
 
-def cpu_all(text):
-    """Seconds of work of all cores, from /proc/stat."""
-    user, nice, system, _idle, _iowait, irq, softirq, steal = map(int, text.splitlines()[0].split()[1:9])
-    return (user + nice + system + irq + softirq + steal) / TICKS
+def cpu_idle(text):
+    """Seconds all cores together had nothing to do, from /proc/stat. Its
+    other numbers are samples at every tick: work that always falls between
+    two ticks, as a window's 62 pictures a second can, is missing in them."""
+    idle, iowait = map(int, text.splitlines()[0].split()[4:6])
+    return (idle + iowait) / TICKS
+
+
+def clock(text):
+    """Cycles so far, in thousands, from cpufreq's time_in_state."""
+    return sum(int(speed) * int(ticks) for speed, ticks in map(str.split, text.splitlines())) / 100
 
 
 def cpu_process(text):
@@ -63,10 +70,12 @@ def process(name):
 
 
 def sample(app, labwc):
-    now = {"time": time.monotonic(), "all": cpu_all(Path("/proc/stat").read_text())}
+    now = {"time": time.monotonic(), "idle": cpu_idle(Path("/proc/stat").read_text())}
     for name, pid in (("app", app), ("labwc", labwc)):
         now[name] = cpu_process(Path(f"/proc/{pid}/stat").read_text())
     stats = glob.glob("/sys/bus/platform/drivers/v3d/*/gpu_stats")
+    speeds = Path("/sys/devices/system/cpu/cpufreq/policy0/stats/time_in_state")
+    now["clock"] = clock(speeds.read_text()) if speeds.exists() else 0.0
     now["gpu"] = gpu(Path(stats[0]).read_text()) if stats else 0.0
     return now
 
@@ -78,7 +87,7 @@ def screen(output, refresh, seconds):
     if not sockets:
         sys.exit("labwc has no Wayland socket")
     print(f"{'drawn by':<10}{'scene':<8}{'pictures/s':>11}{'of ' + str(refresh):>10}"
-          f"{'slowest 1%':>12}{'app':>7}{'labwc':>7}{'Pi':>7}{'graphics':>10}", flush=True)
+          f"{'slowest 1%':>12}{'app':>7}{'labwc':>7}{'Pi':>7}{'graphics':>10}{'clock':>10}", flush=True)
     for backend in ("graphics", "processor"):
         env = dict(os.environ, XDG_RUNTIME_DIR=run, WAYLAND_DISPLAY=os.path.basename(sockets[0]),
                    QT_QPA_PLATFORM="wayland", QT_FORCE_STDERR_LOGGING="1", QT_MESSAGE_PATTERN="%{message}")
@@ -102,15 +111,18 @@ def screen(output, refresh, seconds):
                 elif word == "end":
                     after = sample(app.pid, labwc)
                     took = after["time"] - before["time"]
-                    share = {key: 100 * (after[key] - before[key]) / took for key in ("app", "labwc", "all", "gpu")}
+                    share = {key: 100 * (after[key] - before[key]) / took for key in ("app", "labwc", "gpu")}
+                    share["all"] = 100 - 100 * (after["idle"] - before["idle"]) / took / os.cpu_count()
+                    speed = (after["clock"] - before["clock"]) / took / 1000
                     got = values(line)
                     rate = got["frames"] / got["seconds"]
                     scene = line.split()[1]
+                    slow = f"{got['slow']:.0f} ms" if scene != "still" else "-"
                     if scene != "still" and not got["frames"]:
                         sys.exit("the window gets no pictures: wake and unlock the Pi's screen first")
                     print(f"{backend:<10}{scene:<8}{rate:>11.1f}{100 * rate / refresh:>9.0f}%"
-                          f"{got['slow']:>9.0f} ms{share['app']:>6.0f}%{share['labwc']:>6.0f}%"
-                          f"{share['all'] / os.cpu_count():>6.0f}%{share['gpu']:>9.0f}%", flush=True)
+                          f"{slow:>12}{share['app']:>6.0f}%{share['labwc']:>6.0f}%"
+                          f"{share['all']:>6.0f}%{share['gpu']:>9.0f}%{speed:>6.0f} MHz", flush=True)
                 elif word == "done":
                     done = True
                 else:
@@ -121,7 +133,8 @@ def screen(output, refresh, seconds):
         if not done:
             sys.exit("the window closed before the end")
     print(f"The window was {size}. app and labwc: of one core. Pi: of all its cores. "
-          "graphics: how much of the time the chip draws.")
+          "graphics: how much of the time the chip draws. "
+          "clock: the processor's average speed.")
 
 
 def touch(name, seconds):

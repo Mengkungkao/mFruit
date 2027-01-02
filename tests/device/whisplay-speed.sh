@@ -39,7 +39,8 @@ esac
 folder=$(pi 'mktemp -d')
 # shellcheck disable=SC2064 # the folder's name is known now
 trap "ssh -o IPQoS=none '$host' rm -r '$folder'" EXIT
-scp -q -o IPQoS=none "$top"/tests/device/whisplay-speed/* "$host:$folder/"
+scp -q -o IPQoS=none "$top/tests/device/whisplay-speed/measure.py" \
+	"$top/tests/device/whisplay-speed/Speed.qml" "$host:$folder/"
 
 # shellcheck disable=SC2016 # expands on the Pi
 pi 'tr -d "\0" </proc/device-tree/model; echo; uname -r

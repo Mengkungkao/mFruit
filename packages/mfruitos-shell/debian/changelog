@@ -6,7 +6,15 @@ mfruitos-shell (0.68) trixie; urgency=medium
   * The home screen stays in front of the desktop that the file manager draws
     when a screen comes or goes while it is open.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 23:20:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 04:24:34 +1100
+
+mfruitos-shell (0.67) trixie; urgency=medium
+
+  * Unlock Saved Passwords takes the passcode: six dots and number buttons, as
+    on the lock screen, with a line that changes to the password and back.
+    After too many wrong ones it says how long the next one waits.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 02:35:17 +1100
 
 mfruitos-shell (0.63) trixie; urgency=medium
 

@@ -1,6 +1,7 @@
 #include "people.h"
 
 #include "boot.h"
+#include "keys.h"
 #include "passcode.h"
 #include "raspi.h"
 
@@ -551,7 +552,18 @@ forget_passcode (const SystemConfig *config, const SystemPerson *person, GError 
 {
   SystemTries tries;
   system_tries_init (&tries, config->passcodes, config->passcode_memory);
-  return system_passcode_remove (&tries, person->uid, error);
+  return system_passcode_remove (&tries, person->uid, error)
+         && system_keys_unseal (&tries, person->name, person->uid, SYSTEM_TRIES_PASSCODE, error);
+}
+
+/* Without it nobody reads the passwords they saved, also in files that are
+ * kept. */
+static gboolean
+forget_keys (const SystemConfig *config, const SystemPerson *person, GError **error)
+{
+  SystemTries tries;
+  system_tries_init (&tries, config->passcodes, config->passcode_memory);
+  return system_keys_delete (&tries, person->uid, error);
 }
 
 static gboolean
@@ -566,7 +578,9 @@ delete_person (const SystemConfig *config, GPtrArray *people, const SystemPerson
       || !forget (config, "/var/spool/cron/crontabs", person->name, error)
       || !forget (config, "/var/lib/systemd/linger", person->name, error)
       || !forget_passcode (config, person, error)
-      || !delete_account (config, person->uid, !change->keep_files, error))
+      || !delete_account (config, person->uid, !change->keep_files, error)
+      /* Last: who could not be deleted still needs it. */
+      || !forget_keys (config, person, error))
     return FALSE;
   wait_until_forgotten (config, person);
   if (change->keep_files)

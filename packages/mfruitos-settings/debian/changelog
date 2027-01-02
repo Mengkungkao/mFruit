@@ -8,7 +8,16 @@ mfruitos-settings (0.47) trixie; urgency=medium
     the edge.
   * Does not need qml6-module-qtquick-dialogs any more.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 23:20:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 04:24:34 +1100
+
+mfruitos-settings (0.46) trixie; urgency=medium
+
+  * Turning the passcode on, changing it and turning it off take the password
+    on the same sheet, in place of a window before it.
+  * The Lock Screen page says whether the passcode opens the saved passwords
+    too. One from before mfruitos-system 0.22 does after Change Passcode.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 02:35:17 +1100
 
 mfruitos-settings (0.43) trixie; urgency=medium
 

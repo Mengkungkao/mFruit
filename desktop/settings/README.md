@@ -241,11 +241,13 @@ mfruit-settings --list             # what can be opened (no screen needed)
     Disturb on and off. What the shell itself warns of always shows.
 - **Lock Screen**: Turn Off the Screen, after 1 minute to 1 hour, or never.
     Kept in GNOME's settings (`RestChoices`, `desktop/common`); the shell does
-    it. Passcode: Turn On, Change and Turn Off, each after the person's own
-    password, through `mfruitos-system` (0.15), which keeps it
-    (`PasscodeSettings`). The page asks for the passcode or the password each
-    time it is opened, and shows nothing of these before (`LockGate`,
-    `mfruitos-system` 0.19); who has no password is not asked.
+    it. Passcode: Turn On, Change and Turn Off, each with the person's own
+    password on the sheet, which `mfruitos-system` (0.22) checks and nobody
+    keeps (`PasscodeSettings`). The passcode opens their saved passwords too;
+    the page says so when one from before 0.22 does not yet. The page asks for
+    the passcode or the password each time it is opened, and shows nothing of
+    these before (`LockGate`, `mfruitos-system` 0.19); who has no password is
+    not asked.
 - **Appearance**:
   - **Light and Dark**, on two small pictures of the desktop with the
     wallpaper and accent in use. It is Control Centre's Dark Mode; the list of
@@ -413,7 +415,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `qml/LockGate.qml` | What the Lock Screen page shows before the passcode or the password |
 | `qml/AccountHeader.qml` | Who is logged in, at the top of the list |
 | `qml/UsersPage.qml`, `qml/AddUserSheet.qml` | Users, with its sheets |
-| `qml/PasscodeSheet.qml` | Choosing a passcode, typed twice |
+| `qml/PasscodeSheet.qml` | Choosing a passcode, typed twice, or turning it off, with the password |
 | `src/passcodesettings.*` | The passcode, through `mfruitos-system` |
 | `qml/AppearancePage.qml` | Appearance: light and dark, the accent colours, the wallpapers |
 | `qml/ChoiceGrid.qml`, `qml/ChoiceTile.qml` | Choices beside each other, of which one is in use, and one of them |

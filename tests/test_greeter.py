@@ -477,8 +477,12 @@ def test_greetd_logs_in_through_pam_files_without_the_login_message():
         ["auth", "sufficient", "pam_permit.so"],
         ["auth", "[success=ignore", "default=1]", "pam_exec.so", "quiet", "expose_authtok", helper, "refuse"],
         ["@include", "common-auth"],
-        ["auth", "optional", "pam_exec.so", "quiet", helper, "renew"],
+        ["auth", "optional", "pam_exec.so", "quiet", "expose_authtok", helper, "renew"],
+        # Once gnome-keyring runs.
+        ["session", "optional", "pam_exec.so", "quiet", helper, "keyring"],
     ]
+    assert login[login.index(["session", "optional", "pam_exec.so", "quiet", helper, "keyring"]) - 1] == [
+        "-session", "optional", "pam_gnome_keyring.so", "auto_start"]
     at = login.index(["auth", "sufficient", "pam_permit.so"])
     assert helper in login[at - 1] and helper in login[at - 2]
     assert not any("pam_succeed_if.so" in rule for rule in login)
@@ -578,6 +582,78 @@ def hashed(secret):
     crypt = ctypes.CDLL("libcrypt.so.1").crypt
     crypt.restype = ctypes.c_char_p
     return crypt(secret.encode(), b"$6$mfruitos$").decode()
+
+
+# What mfruitos-system keeps for PAM_USER, whose passcode is 123456: both open
+# this key.
+KEY = "0123456789abcdef" * 4
+KEPT = (
+    "name:mfruitos-pamtest\n"
+    "passcode:$y$jAT$D5Pe1Uhg2JnFkNt5b3Z2T1:f856754f3d65e5bae4dae5e1:a40ceb765794f4577dccfd7702465aa8"
+    "011eed23897c80cf99a9dddaccfaf70c414b3dcabbabd19ad4adb3733b949a66a842ecfe8b5d94863b34b89cadd1a60a"
+    "6b436f1a75d88441670429164cbb188a\n"
+    "password:$y$jAT$R55.T0FclVU3vkGsX7vVj/:92b0d43ffcdc8af790462a8d:4a15785de8d2fd30a60c5e50cf289a5e"
+    "5e0c9107682c7c3a91c6f8e2042ccad8ccaa224bc1a73e29cc6d2bc1f823a9d680748ea2fb3323b6a0cb84cfefd02007"
+    "34f921971be69f94190998694a14b1c7\n")
+
+
+def test_logins_open_the_saved_passwords(system_pam, tmp_path):
+    """With the passcode and with the password: gnome-keyring is a stand-in at
+    the place where the session's would be."""
+    if not Path("/usr/libexec/mfruitos-passcode").exists():
+        pytest.skip("needs the mfruitos-system package installed")
+    person = pwd.getpwnam(PAM_USER)
+    folder = Path("/var/lib/mfruitos-passcode")
+    memory = Path(f"/run/mfruitos-passcode/{person.pw_uid}.key")
+    runtime = Path(f"/run/user/{person.pw_uid}")
+    had_runtime = runtime.exists()
+    control = runtime / "keyring/control"
+    steps = ("authenticate", "account", "open_session")
+    folder.mkdir(mode=0o755, exist_ok=True)
+    kept = code, keys = folder / f"{person.pw_uid}", folder / f"{person.pw_uid}.keyring"
+    state = Path(person.pw_dir) / "opens-with"
+    asked = Path(f"{state}.asked")
+    process = None
+    try:
+        for path in (runtime, control.parent):
+            path.mkdir(mode=0o700, parents=True, exist_ok=True)
+            os.chown(path, person.pw_uid, person.pw_gid)
+        state.write_text(KEY)
+        os.chown(state, person.pw_uid, person.pw_gid)
+        # The person cannot read the tests' folder.
+        script = Path(person.pw_dir) / "fakekeyring.py"
+        script.write_text((Path(__file__).parent / "fakekeyring.py").read_text())
+        script.chmod(0o644)
+        process = subprocess.Popen([sys.executable, str(script), str(control), str(state)], user=person.pw_uid,
+                                   group=person.pw_gid, extra_groups=[], cwd="/")
+        for _ in range(100):
+            if control.exists():
+                break
+            time.sleep(0.05)
+        code.write_text(f"{PAM_USER}:{hashed('123456')}\n")
+        keys.write_text(KEPT)
+        for path in kept:
+            path.chmod(0o600)
+        for secret in ("123456", PAM_PASSWORD):
+            asked.unlink(missing_ok=True)
+            said, _ = run_pam("mfruitos-login", PAM_USER, *steps, password=secret)
+            assert said["open_session"] == "Success", said
+            assert asked.read_text().splitlines()[-1] == '["open", "done"]', secret
+            # run_pam ends the session as well, which takes the key away.
+            assert memory.parent.is_dir() and not memory.exists(), secret
+        # A wrong one opens nothing.
+        asked.unlink()
+        assert run_pam("mfruitos-login", PAM_USER, "authenticate", password="123457")[0]["authenticate"] != "Success"
+        assert not memory.exists() and not asked.exists()
+    finally:
+        if process is not None:
+            process.terminate()
+            process.wait(10)
+        control.unlink(missing_ok=True)
+        if not had_runtime:
+            shutil.rmtree(runtime, ignore_errors=True)
+        for path in (*kept, memory, *folder.glob(f"{person.pw_uid}.*tries"), *folder.glob(f"{person.pw_uid}.*wait")):
+            path.unlink(missing_ok=True)
 
 
 def test_logins_with_a_passcode(system_pam):

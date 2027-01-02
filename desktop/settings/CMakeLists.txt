@@ -139,6 +139,7 @@ set(settings_qml
     "${common_dir}/qml/login/Avatar.qml"
     qml/LockGate.qml
     "${common_dir}/qml/login/PasscodePane.qml"
+    "${common_dir}/qml/login/PasswordField.qml"
     "${common_dir}/qml/login/WaitPane.qml"
     "${common_dir}/qml/login/LinkButton.qml"
     qml/AppearancePage.qml

@@ -288,6 +288,11 @@ Item {
                 mouseClick(findChild(find(find("passcodeSheet").opened ? "passcodeSheet" : "lockGate"), "passcode " + digit));
         }
 
+        function type(text) {
+            for (const letter of text)
+                keyClick(letter);
+        }
+
         // The page's gate has the same pane.
         function inSheet(name) {
             return findChild(find("passcodeSheet"), name);
@@ -308,9 +313,7 @@ Item {
             compare(row.text, "Turn On Passcode");
             verify(!find("passcodeOff").visible);
             mouseClick(row);
-            // First mfruitos-system asks for the password.
             tryCompare(sheet, "opened", true);
-            compare(mockBus.systemCalls("Authorize").length, 1);
             compare(inSheet("passcodeMessage").text, "Choose six digits");
             verify(!inSheet("usePassword").visible);
             tryVerify(() => sheet.panel.y === sheet.panel.restY);
@@ -323,7 +326,24 @@ Item {
             compare(mockBus.systemCalls("Set").length, 0);
             tap("654321");
             compare(inSheet("passcodeMessage").text, "Enter them again");
+            verify(!inSheet("passcodeProof").visible);
             tap("654321");
+            // Then the password: nothing changes without it.
+            tryCompare(inSheet("passcodeProof"), "visible", true);
+            verify(!inSheet("passcodePane").visible);
+            const field = inSheet("proofField");
+            verify(field.activeFocus);
+            compare(field.echoMode, TextInput.Password);
+            keyClick(Qt.Key_Return);
+            compare(mockBus.systemCalls("Set").length, 0);
+            type("pear");
+            keyClick(Qt.Key_Return);
+            tryCompare(inSheet("proofProblem"), "text", "That was not your password. Try again.");
+            compare(field.text, "");
+            verify(field.activeFocus && sheet.opened);
+            compare(mockBus.passcode(), "");
+            type("apple");
+            mouseClick(findChild(field, "submitButton"));
             tryCompare(sheet, "opened", false);
             tryCompare(row, "text", "Change Passcode");
             compare(mockBus.passcode(), "654321");
@@ -341,8 +361,10 @@ Item {
             const sheet = find("passcodeSheet");
             tryCompare(sheet, "opened", true);
             verify(!inSheet("passcodePad").visible);
-            for (const digit of "222222222222")
-                keyClick(digit);
+            type("222222222222");
+            verify(inSheet("proofField").activeFocus);
+            type("apple");
+            keyClick(Qt.Key_Return);
             tryCompare(sheet, "opened", false);
             tryVerify(() => mockBus.passcode() === "222222");
             // Left as it is.
@@ -354,29 +376,67 @@ Item {
             tryCompare(sheet, "opened", false);
             compare(mockBus.passcode(), "222222");
             verify(row.activeFocus);
+            // And at the password, which is not kept.
+            keyClick(Qt.Key_Return);
+            tryCompare(sheet, "opened", true);
+            compare(inSheet("passcodeMessage").text, "Choose six digits");
+            type("333333333333app");
+            keyClick(Qt.Key_Escape);
+            tryCompare(sheet, "opened", false);
+            compare(inSheet("proofField").text, "");
+            compare(mockBus.passcode(), "222222");
             mockAccount.connectKeyboard(false);
         }
 
         function test_turn_it_off() {
             startWithPasscode("111111");
             const row = find("item-passcode");
+            const sheet = find("passcodeSheet");
             mouseClick(find("passcodeOff"));
+            tryCompare(sheet, "opened", true);
+            compare(sheet.title, "Turn Off Passcode");
+            verify(!inSheet("passcodePane").visible);
+            compare(inSheet("proofMessage").text, "Enter your password to turn off the passcode.");
+            type("pear");
+            keyClick(Qt.Key_Return);
+            tryCompare(inSheet("proofProblem"), "visible", true);
+            compare(mockBus.passcode(), "111111");
+            type("apple");
+            keyClick(Qt.Key_Return);
+            tryCompare(sheet, "opened", false);
             tryCompare(row, "text", "Turn On Passcode");
             compare(mockBus.passcode(), "");
             verify(!find("passcodeOff").visible);
             tryCompare(row, "activeFocus", true);
         }
 
-        function test_not_their_password() {
+        function test_without_the_service() {
             startWithPasscode("111111");
-            mockBus.configureSystem({}, true);
-            mouseClick(find("item-passcode"));
+            mockBus.removeSystem();
+            mouseClick(find("passcodeOff"));
+            tryCompare(find("passcodeSheet"), "opened", true);
+            type("apple");
+            keyClick(Qt.Key_Return);
             tryCompare(find("passcodeAlert"), "opened", true);
-            compare(find("passcodeAlert").message, "That was not your password.");
             verify(!find("passcodeSheet").opened);
             keyClick(Qt.Key_Return);
             tryCompare(find("passcodeAlert"), "opened", false);
             compare(mockBus.passcode(), "111111");
+        }
+
+        // One from before it opened them says what to do.
+        function test_the_saved_passwords() {
+            startWithPasscode("111111");
+            const list = find("item-passcode").parent;
+            const footer = () => {
+                for (let item = list; item; item = item.parent)
+                    if (item.footer !== undefined)
+                        return item.footer;
+            };
+            verify(footer().includes("not your saved passwords yet: Change Passcode does that."), footer());
+            mockBus.setPasscodeOpensSaved(true);
+            view.topPage.passcode.refresh();
+            verify(footer().startsWith("Six digits that open the login screen, the lock screen and your saved passwords."));
         }
 
         // A person without a password needs no passcode either.
@@ -399,9 +459,33 @@ Item {
             const pane = inSheet("passcodePane");
             const at = pane.mapToItem(sheet, 0, 0);
             verify(at.y >= 60 && at.y + pane.height <= sheet.height, at.y + " " + pane.height + " of " + sheet.height);
+            // The password's field is clear of the on-screen keyboard.
+            tap("123456123456");
+            const proof = inSheet("passcodeProof");
+            tryCompare(proof, "visible", true);
+            const under = proof.mapToItem(sheet, 0, proof.height).y;
+            verify(proof.mapToItem(sheet, 0, 0).y >= 60 && under <= sheet.height * 0.65, under + " of " + sheet.height);
             keyClick(Qt.Key_Escape);
             root.width = 760;
             root.height = 800;
+        }
+
+        // With a keyboard there are no number buttons, and the sheet is low:
+        // the password and what is wrong with it have room all the same.
+        function test_the_sheet_with_a_keyboard() {
+            mockAccount.connectKeyboard(true);
+            startWithPasscode("111111");
+            mouseClick(find("passcodeOff"));
+            const sheet = find("passcodeSheet");
+            tryCompare(sheet, "opened", true);
+            type("pear");
+            keyClick(Qt.Key_Return);
+            const problem = inSheet("proofProblem");
+            tryCompare(problem, "visible", true);
+            tryVerify(() => sheet.panel.y === sheet.panel.restY);
+            const under = problem.mapToItem(sheet, 0, problem.height).y;
+            verify(under + 16 <= sheet.height, under + " of " + sheet.height);
+            mockAccount.connectKeyboard(false);
         }
 
         function test_found_by_search() {

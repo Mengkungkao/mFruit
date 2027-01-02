@@ -4,7 +4,7 @@ mfruitos-session (0.20) trixie; urgency=medium
     the home folder at the first login. Without them the file manager said
     "The specified directory '/home/.../Desktop' is not valid".
 
- -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 23:20:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 04:24:34 +1100
 
 mfruitos-session (0.19) trixie; urgency=medium
 

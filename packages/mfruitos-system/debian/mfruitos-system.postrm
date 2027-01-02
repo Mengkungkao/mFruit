@@ -2,9 +2,14 @@
 set -e
 
 # The passcodes, and how often they were wrong: without this package nothing
-# reads them.
-if [ "$1" = purge ]; then
-	rm -rf /var/lib/mfruitos-passcode
+# reads them. Not the keys of the saved passwords: without those nobody opens
+# what gnome-keyring has in people's homes again.
+passcodes=/var/lib/mfruitos-passcode
+if [ "$1" = purge ] && [ -d "$passcodes" ]; then
+	find "$passcodes" -mindepth 1 -maxdepth 1 ! -name '*.keyring' -exec rm -rf {} +
+	if ! rmdir "$passcodes" 2>/dev/null; then
+		echo "mfruitos-system: kept the keys of saved passwords in $passcodes"
+	fi
 fi
 
 #DEBHELPER#

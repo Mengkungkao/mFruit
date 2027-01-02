@@ -1,3 +1,23 @@
+mfruitos-settings (0.33) trixie; urgency=medium
+
+  * Built with the passcode's buttons as the login screen now has them.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 06:00:39 +1100
+
+mfruitos-settings (0.32) trixie; urgency=medium
+
+  * Built with what mFruit Store 0.9.1 and the windows as on a Mac changed in
+    the code that they share.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 04:31:29 +1100
+
+mfruitos-settings (0.31) trixie; urgency=medium
+
+  * Lock Screen: a passcode for the login screen and the lock screen, turned
+    on, changed and turned off. Each asks for the password first.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 19:25:59 +1100
+
 mfruitos-settings (0.30) trixie; urgency=medium
 
   * The on-screen keyboard comes up for a text field only, not for the

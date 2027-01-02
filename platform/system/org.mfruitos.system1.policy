@@ -5,7 +5,8 @@
   What mfruitos-system (org.mfruitos.System1) asks polkit before it changes
   anything. By default anyone is asked for an administrator's password,
   which is kept for five minutes; org.mfruitos.system1.rules lets an
-  administrator at the screen go ahead without it. Anyone at the screen may
+  administrator at the screen go ahead without it. A passcode takes the
+  person's own password, of an administrator too. Anyone at the screen may
   restart or shut down, as systemd-logind lets them. The desktop's password
   prompt shows the messages as they are.
 -->
@@ -60,6 +61,16 @@
       <allow_any>auth_admin_keep</allow_any>
       <allow_inactive>auth_admin_keep</allow_inactive>
       <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+
+  <action id="org.mfruitos.system1.passcode">
+    <description>Change your passcode</description>
+    <message>A password is needed to change the passcode that unlocks the desktop.</message>
+    <defaults>
+      <allow_any>auth_self_keep</allow_any>
+      <allow_inactive>auth_self_keep</allow_inactive>
+      <allow_active>auth_self_keep</allow_active>
     </defaults>
   </action>
 

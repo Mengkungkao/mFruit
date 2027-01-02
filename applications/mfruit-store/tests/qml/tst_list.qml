@@ -96,9 +96,50 @@ Item {
             compare(mockPackages.calls(), []);
         }
 
+        // No text field has the keyboard when the Store opens, nor back on the
+        // list from an app: on a touch screen that alone would bring up the
+        // on-screen keyboard.
+        function test_opens_without_a_text_field() {
+            start();
+            verify(view.listPage.activeFocus);
+            verify(!view.listPage.searchField.activeFocus);
+            // Down goes to the first app all the same.
+            keyClick(Qt.Key_Down);
+            verify(view.listPage.list.activeFocus);
+            compare(view.listPage.list.currentIndex, 0);
+            // A shortcut, or a key that does something, is no search.
+            view.listPage.reset();
+            view.listPage.restoreFocus();
+            keyClick(Qt.Key_X, Qt.ControlModifier);
+            keyClick(Qt.Key_Backspace);
+            keyClick(Qt.Key_Space);
+            verify(!view.listPage.searchField.activeFocus);
+            compare(view.listPage.searchText, "");
+            view.openWord("vlc");
+            tryVerify(() => view.appPage !== null);
+            keyClick(Qt.Key_Escape);
+            tryCompare(view, "settled", true);
+            verify(view.listPage.activeFocus);
+            verify(!view.listPage.searchField.activeFocus);
+        }
+
+        // From a row too, and Escape clears it with the keyboard on neither.
+        function test_typing_searches() {
+            start();
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_P);
+            verify(view.listPage.searchField.activeFocus);
+            keyClick(Qt.Key_Y);
+            compare(view.listPage.searchText, "py");
+            tryCompare(view.listPage.list, "count", 3);
+            view.listPage.restoreFocus();
+            view.listPage.rest.forceActiveFocus();
+            keyClick(Qt.Key_Escape);
+            compare(view.listPage.searchText, "");
+        }
+
         function test_search_with_the_keyboard() {
             start();
-            verify(view.listPage.searchField.activeFocus);
             for (const key of [Qt.Key_P, Qt.Key_Y])
                 keyClick(key);
             tryCompare(view.listPage.list, "count", 3);
@@ -184,6 +225,7 @@ Item {
             compare(find("messageTitle").text, "No Results for \u201Cspreadsheet\u201D");
             verify(!find("tryAgain").visible);
             // There is nothing to go down to.
+            view.listPage.searchField.forceActiveFocus();
             keyClick(Qt.Key_Down);
             verify(view.listPage.searchField.activeFocus);
         }

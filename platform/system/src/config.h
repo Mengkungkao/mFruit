@@ -13,6 +13,7 @@ G_BEGIN_DECLS
 #define SYSTEM_SETTINGS "org.mfruitos.System1.Settings"
 #define SYSTEM_POWER "org.mfruitos.System1.Power"
 #define SYSTEM_STORAGE "org.mfruitos.System1.Storage"
+#define SYSTEM_PASSCODE "org.mfruitos.System1.Passcode"
 /* The polkit actions, in org.mfruitos.system1.policy. */
 #define SYSTEM_ACTION "org.mfruitos.system1."
 
@@ -26,6 +27,8 @@ typedef struct {
   char *timezone;       /* /etc/timezone */
   char *zoneinfo;       /* /usr/share/zoneinfo */
   char *passwd;         /* /etc/passwd */
+  char *shadow;         /* /etc/shadow */
+  char *passcodes;      /* /var/lib/mfruitos-passcode */
   char *autologin;      /* the drop-in of getty@tty1.service that logs someone in */
   char *cmdline;        /* /boot/firmware/cmdline.txt */
   char *drm;            /* /sys/class/drm, with the screens' plugs */

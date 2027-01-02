@@ -47,12 +47,23 @@ public:
         MockLook::isolate(qEnvironmentVariable("XDG_CONFIG_HOME"));
         MockPackageKit::isolate();
         MockPlaces::isolate();
+        // No keyboard is connected; a test may put one in.
+        m_keyboards.isValid();
+        qputenv("MFRUIT_KEYBOARDS", m_keyboards.path().toLocal8Bit());
         // Whether this computer's person has a password is not asked.
         LockChoices::askPassword = [this] { return m_password; };
         LockChoices::askAutomatic = [] { return false; };
     }
 
     Q_INVOKABLE void setPassword(bool has) { m_password = has; }
+    Q_INVOKABLE void connectKeyboard(bool connected)
+    {
+        QFile file(m_keyboards.filePath(QStringLiteral("0")));
+        if (connected)
+            file.open(QIODevice::WriteOnly);
+        else
+            file.remove();
+    }
 
 public Q_SLOTS:
     void applicationAvailable()
@@ -94,6 +105,7 @@ public Q_SLOTS:
     }
 
 private:
+    QTemporaryDir m_keyboards;
     bool m_password = true;
     MockBus *m_bus = nullptr;
     MockBluez *m_bluez = nullptr;

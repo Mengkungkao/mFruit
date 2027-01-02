@@ -1,5 +1,6 @@
 #include "mockbus.h"
 #include "listening.h"
+#include "passcodesettings.h"
 #include "wifilogic.h"
 
 #include <QDBusArgument>
@@ -9,9 +10,12 @@
 #include <QDBusObjectPath>
 #include <QDBusVariant>
 #include <QDeadlineTimer>
+#include <QDir>
 #include <QFile>
 #include <QStandardPaths>
 #include <QThread>
+
+#include <unistd.h>
 
 using namespace Qt::StringLiterals;
 
@@ -130,6 +134,9 @@ bool MockBus::start()
         m_why = u"no temporary folder"_s;
         return false;
     }
+    QDir(m_dir.path()).mkdir(u"passcodes"_s);
+    PasscodeSettings::folder = m_dir.filePath(u"passcodes"_s);
+    qputenv("MFRUIT_TEST_PASSCODES", PasscodeSettings::folder.toLocal8Bit());
     const QString socket = m_dir.filePath(u"bus"_s);
     QFile config(m_dir.filePath(u"bus.conf"_s));
     if (!config.open(QIODevice::WriteOnly)) {
@@ -527,12 +534,35 @@ void MockBus::configureSystem(const QVariantMap &values, bool denySet)
                 "dbus.Dictionary({'RestartNeeded': self.waiting()}, signature='sv'), "
                 "dbus.Array([], signature='s')])\n"
                 "ret = args[0] in self.waiting()"_s});
+    const QString passcodes = u"org.mfruitos.System1.Passcode"_s;
+    const QString file = u"import os\npath = os.path.join(os.environ['MFRUIT_TEST_PASSCODES'], str(os.getuid()))\n"_s;
+    mock(system1Path, u"AddMethod"_s, {passcodes, u"Authorize"_s, QString(), QString(), deny + u"pass"_s});
+    mock(system1Path, u"AddMethod"_s,
+         {passcodes, u"Set"_s, u"s"_s, QString(), deny + file + u"open(path, 'w').write(args[0])"_s});
+    mock(system1Path, u"AddMethod"_s,
+         {passcodes, u"Remove"_s, QString(), QString(),
+          deny + file + u"if os.path.exists(path):\n    os.unlink(path)"_s});
     mock(system1Path, u"AddMethod"_s, {settings, u"SetTime"_s, u"x"_s, QString(), deny + u"pass"_s});
     QDBusMessage configure = QDBusMessage::createMethodCall(system1, system1Path, testInterface, u"Configure"_s);
     configure << values << denySet;
     const QDBusMessage reply = bus().call(configure);
     if (reply.type() != QDBusMessage::ReplyMessage)
         qWarning("mock Configure: %s", qPrintable(reply.errorMessage()));
+}
+
+void MockBus::setPasscode(const QString &passcode)
+{
+    QFile file(PasscodeSettings::folder + u'/' + QString::number(getuid()));
+    if (passcode.isEmpty())
+        file.remove();
+    else if (file.open(QIODevice::WriteOnly))
+        file.write(passcode.toUtf8());
+}
+
+QString MockBus::passcode() const
+{
+    QFile file(PasscodeSettings::folder + u'/' + QString::number(getuid()));
+    return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
 }
 
 void MockBus::refuseRestart()

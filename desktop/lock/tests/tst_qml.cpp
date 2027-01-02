@@ -1,12 +1,15 @@
 // The lock screen driven with the keyboard and the mouse, off screen:
-// tests/qml/tst_*.qml (Qt Quick Test). The password is "secret", and nothing
-// asks PAM.
+// tests/qml/tst_*.qml (Qt Quick Test). The password is "secret", the passcode
+// 123456, and nothing asks PAM or the system service.
 #include "passwordcheck.h"
 
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQmlExtensionPlugin>
 #include <QtQuickTest>
+
+#include <atomic>
+#include <memory>
 
 Q_IMPORT_QML_PLUGIN(MFruit_LockPlugin)
 
@@ -29,6 +32,23 @@ public:
         return m_check;
     }
 
+    // The person has a passcode, for so many wrong tries.
+    Q_INVOKABLE PasswordCheck *makeWithPasscode(int tries)
+    {
+        make(false);
+        auto left = std::make_shared<std::atomic_int>(tries);
+        m_check->setPasscode(
+            [left](const Secret &secret) {
+                QThread::msleep(60);
+                if (secret.bytes() == "123456")
+                    return PasswordCheck::Right;
+                --*left;
+                return PasswordCheck::Wrong;
+            },
+            [left] { return *left > 0; });
+        return m_check;
+    }
+
 private:
     QPointer<PasswordCheck> m_check;
 };
@@ -47,9 +67,13 @@ public:
         qputenv("MFRUIT_KEYBOARDS", m_keyboards.path().toLocal8Bit());
     }
 
-    Q_INVOKABLE void connectKeyboard(bool connected)
+    Q_INVOKABLE void connectKeyboard(bool connected) { put(QStringLiteral("0"), connected); }
+    Q_INVOKABLE void connectTouchScreen(bool connected) { put(QStringLiteral("touchscreen"), connected); }
+
+private:
+    void put(const QString &name, bool connected)
     {
-        QFile file(m_keyboards.filePath(QStringLiteral("0")));
+        QFile file(m_keyboards.filePath(name));
         if (connected)
             file.open(QIODevice::WriteOnly);
         else

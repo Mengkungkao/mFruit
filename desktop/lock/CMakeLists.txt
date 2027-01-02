@@ -4,7 +4,7 @@
 # for each version of Qt. Needs Qt 6.8, as Debian Trixie ships it, and the
 # MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-lock VERSION 0.3 LANGUAGES C CXX)
+project(mfruitos-lock VERSION 0.5 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -34,6 +34,7 @@ set(common_dir "${CMAKE_CURRENT_SOURCE_DIR}/../common")
 set(lock_sources
     src/logging.h src/logging.cpp
     src/pam.h src/pam.cpp
+    src/passcode.h src/passcode.cpp
     src/passwordcheck.h src/passwordcheck.cpp
     src/secret.h
     src/sessionlock.h src/sessionlock.cpp
@@ -47,9 +48,12 @@ set(lock_sources
 )
 set(lock_qml
     qml/Look.qml
+    qml/LockBackdrop.qml
     qml/LockWindow.qml
     qml/LockScreen.qml
     "${common_dir}/qml/login/ClockFace.qml"
+    "${common_dir}/qml/login/LinkButton.qml"
+    "${common_dir}/qml/login/PasscodePane.qml"
     "${common_dir}/qml/login/PasswordField.qml"
     "${common_dir}/qml/login/ScreenKeyboard.qml"
 )
@@ -77,7 +81,7 @@ target_include_directories(mfruitlock PUBLIC src "${common_dir}" "${CMAKE_CURREN
 target_compile_options(mfruitlock PRIVATE -Wall -Wextra)
 target_compile_definitions(mfruitlock PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING)
 target_link_libraries(mfruitlock
-    PUBLIC Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::WaylandClient Qt6::WaylandClientPrivate
+    PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick Qt6::WaylandClient Qt6::WaylandClientPrivate
     PRIVATE PkgConfig::GIO PkgConfig::UDEV PkgConfig::WAYLAND_CLIENT "${PAM_LIBRARY}")
 
 qt_add_executable(mfruit-lock src/main.cpp)

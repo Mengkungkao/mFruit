@@ -1,3 +1,12 @@
+mfruitos-system (0.15) trixie; urgency=medium
+
+  * A passcode: six digits that open the login screen and the lock screen in
+    place of the person's password (org.mfruitos.System1.Passcode, and
+    mfruitos-passcode for PAM). Changing it takes the password; after five
+    wrong tries only the password works.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 19:00:00 +1100
+
 mfruitos-system (0.14) trixie; urgency=medium
 
   * panelRotation: how a built-in screen, such as the Whisplay HAT Plus, is

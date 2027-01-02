@@ -7,6 +7,13 @@
 // Then the whole screen fades to black and it emits done: the greeter quits
 // and greetd starts the session, whose first picture comes up from black.
 //
+// Who has a passcode (PasscodePane) enters that instead of the password, unless
+// they ask for the password, or the passcode was wrong too often. The two turn
+// into each other as on the lock screen (desktop/lock): the dots draw apart
+// into the field, the number buttons fade, and the clock and the person's name
+// glide to where they belong (mix). At a monitor with a keyboard they are near
+// the bottom, under a large clock.
+//
 // With several people, a row of their initials chooses who; with nobody to
 // list, a field asks for the user name. The last person to log in is chosen
 // first next time. Wrong passwords shake the field, or under Reduce Motion
@@ -32,6 +39,7 @@ FocusScope {
     readonly property alias power: powerItem
     readonly property alias passwordField: field
     readonly property alias nameField: nameInput
+    readonly property alias passcodePane: pane
     property int currentUser: 0
     readonly property string userName: userModel.count > 0 ? userModel.nameAt(currentUser) : nameInput.text.trim()
     readonly property bool busy: greetd.state === GreetdClient.Authenticating
@@ -43,6 +51,87 @@ FocusScope {
                                       || greetd.state === GreetdClient.Started
     property string errorText: ""
     property string pendingAnswer: ""
+    // The person has a passcode that can be used; they asked for the password,
+    // or have to type it.
+    property bool hasPasscode: false
+    property bool usingPassword: false
+    readonly property bool passcode: hasPasscode && !usingPassword
+
+    // From the passcode, 0, to the password, 1. Under Reduce Motion they only
+    // fade, each in its place.
+    property real mix: passcode ? 0 : 1
+    readonly property real place: Theme.reduceMotion ? (passcode ? 0 : 1) : mix
+    // What is there first does not move in.
+    property bool settled: false
+
+    Behavior on mix {
+        enabled: screen.settled
+        NumberAnimation { duration: Theme.reduceMotion ? Theme.motion.fade : Theme.motion.medium; easing.type: Theme.motion.easeInOut }
+    }
+
+    // The passcode's layout: under the person's name, or on a small screen that
+    // is wider than high beside it, so that the buttons stay large.
+    readonly property bool padShown: keyboards.touchScreen || !keyboards.connected
+    readonly property bool padBeside: padShown && width > height && height < 800
+    // Upright and small: the buttons need the picture's place.
+    readonly property bool padCramped: padShown && !padBeside && height < 760
+    // The list of people has their initials too: on a small screen it is
+    // enough, and the picture makes room, but not beside the buttons.
+    readonly property bool listOnly: userModel.count > 1 && height < 700
+    readonly property bool passcodePicture: !padCramped && (!listOnly || padBeside)
+    // A monitor and a keyboard: near the bottom.
+    readonly property bool low: !padShown && height >= 600
+    // How far the name is beside the buttons.
+    readonly property real beside: padBeside ? 1 - place : 0
+    // The buttons in the corner, where the screen is narrow.
+    readonly property real corner: width < 720 ? powerRow.height + Theme.space.lg : 0
+
+    // The person's picture, name and the like, as high as they are with the
+    // passcode, with the password, and with the keyboard under that.
+    readonly property real pictureHeight: 96 + card.spacing
+    readonly property real nameHeight: card.height - (avatar.visible ? avatar.width + card.spacing : 0)
+    readonly property real passcodeCard: nameHeight + (passcodePicture ? pictureHeight : 0)
+    readonly property real passwordCard: nameHeight + (listOnly ? 0 : pictureHeight)
+    readonly property real raisedCard: nameHeight + (avatar.fits && !listOnly ? pictureHeight : 0)
+    // From them to what is typed.
+    readonly property real gap: Theme.space.md
+    readonly property real underClock: padCramped ? Theme.space.xs : Theme.space.md
+    readonly property real clockEnd: clockFace.restingY + clockFace.height
+    readonly property real roomUnderName: height - clockEnd - passcodeCard - underClock - gap - 2 * Theme.space.xs - corner
+
+    // The middle of the dots or the field, from the top; and where the card is
+    // over it, or beside it.
+    readonly property real lowLine: height - Math.max(Theme.space.xs, height * 0.05) - corner - Theme.space.touchTarget
+                                    - Theme.space.lg - Theme.space.md - field.height / 2
+    readonly property real passcodeCardY: low ? lowLine - field.height / 2 - gap - passcodeCard
+        : Math.max(clockEnd + underClock,
+                   padBeside ? (height - passcodeCard) / 2
+                             : Math.min((height - passcodeCard - gap - pane.height) / 2 + height * 0.04,
+                                        clockEnd + underClock + roomUnderName - pane.height))
+    readonly property real passcodeLine: low ? lowLine
+        : padBeside ? (height - pane.height + pane.dotsHeight) / 2
+                    : passcodeCardY + passcodeCard + gap + pane.dotsHeight / 2
+    // A little under the middle, and under the clock on a small screen.
+    readonly property real restingY: low ? lowLine - field.height / 2 - gap - passwordCard
+        : Math.max((height - passwordCard - gap - field.height) / 2 + height * 0.08, clockEnd + Theme.space.xs)
+    // Above the keyboard, and no higher than it must be. The way back to the
+    // passcode stays when there is room for it.
+    readonly property bool roomForLink: roomAboveKeyboard >= 260
+    readonly property real raisedY: Math.max(Theme.space.xs, Math.min(restingY + passwordCard - raisedCard,
+        roomAboveKeyboard - raisedCard - gap - field.height - Theme.space.xl
+        - (hasPasscode && roomForLink ? Theme.space.touchTarget + Theme.space.xs : 0)))
+    readonly property real passwordCardY: between(restingY, raisedY, keyboardUp)
+    readonly property real passwordLine: between(restingY + passwordCard, raisedY + raisedCard, keyboardUp) + gap + field.height / 2
+
+    readonly property real line: between(passcodeLine, passwordLine, place)
+    // From the left: of the name and the clock, and of what is typed.
+    readonly property real middle: width / 2 - width / 4 * beside
+    readonly property real lineMiddle: width / 2 + width / 4 * beside
+
+    function between(one: real, other: real, way: real): real {
+        return one + (other - one) * way;
+    }
+
     // How long the indicator turns at least, from the password found right.
     property int welcomeTime: 300
     // greetd has the session ready: it starts it once the greeter quits.
@@ -58,7 +147,7 @@ FocusScope {
     readonly property real roomAboveKeyboard: height - keyboard.height
 
     Behavior on keyboardUp {
-        NumberAnimation { duration: Theme.motion.fade; easing.type: Theme.motion.easeInOut }
+        NumberAnimation { duration: Theme.motion.medium > 0 ? Theme.motion.medium : Theme.motion.fade; easing.type: Theme.motion.easeInOut }
     }
 
     signal sessionStarted
@@ -91,6 +180,38 @@ FocusScope {
         greetd.login(userName);
     }
 
+    // Six digits: PAM asks for the password, and takes them for it.
+    function submitPasscode() {
+        if (greetd.state !== GreetdClient.Idle && greetd.state !== GreetdClient.Failed)
+            return;
+        pendingAnswer = pane.text;
+        pane.clear();
+        greetd.login(userName);
+    }
+
+    // Where the keys go.
+    function typeHere() {
+        if (passcode)
+            pane.forceActiveFocus();
+        else
+            (userModel.count > 0 ? field : nameInput).forceActiveFocus();
+    }
+
+    function usePassword(password: bool) {
+        usingPassword = password;
+        // In the same movement: no second press for it.
+        keyboardShown = password && !keyboards.connected;
+        errorText = "";
+        pane.errorText = "";
+        pane.clear();
+        field.clear();
+        typeHere();
+    }
+
+    function lookForPasscode() {
+        hasPasscode = userModel.passcodeAt(currentUser);
+    }
+
     function chooseUser(row) {
         if (row === currentUser)
             return;
@@ -99,7 +220,8 @@ FocusScope {
         errorText = "";
         field.clear();
         currentUser = row;
-        field.forceActiveFocus();
+        lookForPasscode();
+        usePassword(false);
     }
 
     Keys.onEscapePressed: {
@@ -111,7 +233,9 @@ FocusScope {
     Component.onCompleted: {
         const last = userModel.indexOf(remembered.lastUser);
         currentUser = last >= 0 ? last : 0;
-        (userModel.count > 0 ? field : nameInput).forceActiveFocus();
+        lookForPasscode();
+        typeHere();
+        settled = true;
     }
 
     GreetdClient {
@@ -125,6 +249,8 @@ FocusScope {
                     screen.pendingAnswer = "";
                     respond(answer);
                 } else {
+                    // Something else than a passcode.
+                    screen.usingPassword = true;
                     field.forceActiveFocus();
                 }
             } else if (state === GreetdClient.Idle || state === GreetdClient.Failed) {
@@ -133,6 +259,19 @@ FocusScope {
         }
         onLoginFailed: {
             screen.pendingAnswer = "";
+            const passcode = screen.passcode;
+            screen.lookForPasscode();
+            if (passcode && screen.hasPasscode) {
+                pane.errorText = qsTr("Wrong passcode. Try again.");
+                pane.shake();
+                pane.forceActiveFocus();
+                return;
+            }
+            if (passcode) {
+                screen.usePassword(true);
+                screen.errorText = qsTr("Too many wrong passcodes. Enter your password.");
+                return;
+            }
             screen.errorText = qsTr("Incorrect password. Try again.");
             if (!Theme.reduceMotion)
                 shake.restart();
@@ -210,12 +349,14 @@ FocusScope {
     ClockFace {
         id: clockFace
 
-        readonly property bool fits: y + height + Theme.space.xs <= card.raisedY
+        readonly property real restingY: Math.round(parent.height * (screen.padBeside ? 0.16 : 0.1))
+        readonly property bool fits: y + height + Theme.space.xs <= screen.raisedY
 
         objectName: "clock"
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(parent.height * 0.1)
+        x: Math.round(screen.middle - width / 2)
+        y: Math.round(parent.height * (0.1 + 0.06 * screen.beside))
         shortSide: Math.min(screen.width, screen.height)
+        share: screen.low ? 0.17 : 0.12
         opacity: screen.welcoming || (screen.keyboardShown && !fits) ? 0 : 1
 
         Behavior on opacity {
@@ -226,16 +367,11 @@ FocusScope {
     Column {
         id: card
 
-        // A little under the middle, and under the clock on a small screen.
-        readonly property real restingY: Math.round(Math.max((screen.height - height) / 2 + screen.height * 0.08,
-                                                             clockFace.y + clockFace.height + Theme.space.xs))
-        // Above the keyboard, and no higher than it must be.
-        readonly property real raisedY: Math.max(Theme.space.xs, Math.min(restingY,
-                                                 screen.roomAboveKeyboard - height - Theme.space.xl))
+        objectName: "card"
 
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(restingY + (raisedY - restingY) * screen.keyboardUp)
-        width: field.width
+        x: Math.round(screen.middle - width / 2)
+        y: Math.round(screen.between(screen.passcodeCardY, screen.passwordCardY, screen.place))
+        width: screen.between(field.width, Math.min(field.width, screen.width / 2 - 2 * Theme.space.xs), screen.beside)
         spacing: Theme.space.md
 
         // Everyone who can log in, when there is more than one.
@@ -278,12 +414,14 @@ FocusScope {
         }
 
         Rectangle {
+            id: avatar
+
             objectName: "avatar"
             // With everything under it, it needs this much above the keyboard.
             readonly property bool fits: screen.roomAboveKeyboard >= 330
 
             anchors.horizontalCenter: parent.horizontalCenter
-            width: fits ? 96 : 96 * (1 - screen.keyboardUp)
+            width: 96 * screen.between(screen.passcodePicture ? 1 : 0, screen.listOnly ? 0 : 1, screen.place) * (fits ? 1 : 1 - screen.keyboardUp)
             height: width
             visible: width > 0
             radius: width / 2
@@ -349,43 +487,79 @@ FocusScope {
                 }
             }
         }
-
-        PasswordField {
-            id: field
-
-            property real shakeOffset: 0
-
-            objectName: "passwordField"
-
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.horizontalCenterOffset: shakeOffset
-            busy: screen.busy
-            fadedOut: screen.welcoming
-            revealed: greetd.state === GreetdClient.Prompting && !greetd.promptSecret
-            placeholderText: greetd.state === GreetdClient.Prompting && screen.pendingAnswer === "" && greetd.prompt !== ""
-                             ? greetd.prompt.replace(/:\s*$/, "") : qsTr("Password")
-            onPressed: screen.wantKeyboard()
-            onTextEdited: screen.errorText = ""
-            onSubmitted: screen.submit()
-        }
-
-        Label {
-            objectName: "message"
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            textStyle: Theme.type.footnote
-            color: screen.errorText !== "" || greetd.state === GreetdClient.Failed ? Theme.color.danger : Theme.color.secondaryLabel
-            text: screen.errorText !== "" ? screen.errorText : greetd.message
-            visible: text !== ""
-        }
     }
 
-    // Where the password field was, once the password is right.
+    PasswordField {
+        id: field
+
+        property real shakeOffset: 0
+
+        objectName: "passwordField"
+        x: Math.round(screen.lineMiddle - width / 2 + shakeOffset)
+        y: Math.round(screen.line - height / 2)
+        visible: !screen.passcode || screen.mix > 0
+        active: !screen.passcode
+        opening: screen.mix
+        busy: screen.busy
+        fadedOut: screen.welcoming
+        revealed: greetd.state === GreetdClient.Prompting && !greetd.promptSecret
+        placeholderText: greetd.state === GreetdClient.Prompting && screen.pendingAnswer === "" && greetd.prompt !== ""
+                         ? greetd.prompt.replace(/:\s*$/, "") : qsTr("Password")
+        onPressed: screen.wantKeyboard()
+        onTextEdited: screen.errorText = ""
+        onSubmitted: screen.submit()
+    }
+
+    Label {
+        objectName: "message"
+        x: Math.round((parent.width - width) / 2)
+        y: field.y + field.height + Theme.space.xs
+        width: Math.min(360, parent.width - 2 * Theme.space.md)
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.Wrap
+        textStyle: Theme.type.footnote
+        color: screen.errorText !== "" || greetd.state === GreetdClient.Failed ? Theme.color.danger : Theme.color.secondaryLabel
+        text: screen.errorText !== "" ? screen.errorText : greetd.message
+        visible: text !== "" && !screen.passcode
+    }
+
+    LinkButton {
+        objectName: "usePasscode"
+        x: Math.round((parent.width - width) / 2)
+        y: field.y + field.height + Theme.space.xs + Theme.space.lg
+        opacity: screen.welcoming ? 0 : field.filled * (screen.roomForLink ? 1 : 1 - screen.keyboardUp)
+        visible: screen.hasPasscode && (screen.usingPassword || screen.mix > 0)
+        enabled: screen.usingPassword && (screen.roomForLink || !screen.keyboardShown) && !screen.busy
+                 && greetd.state !== GreetdClient.Prompting
+        text: qsTr("Use Passcode")
+        onClicked: screen.usePassword(false)
+    }
+
+    PasscodePane {
+        id: pane
+
+        objectName: "passcodePane"
+        x: Math.round(screen.lineMiddle - width / 2)
+        y: Math.round(screen.line - dotsHeight / 2)
+        visible: screen.passcode || screen.mix < 1
+        active: screen.passcode
+        gone: screen.mix
+        padShown: screen.padShown
+        room: screen.padBeside ? screen.height - 2 * Theme.space.xs : screen.roomUnderName
+        // What PAM says, or that greetd does not answer.
+        hint: greetd.state === GreetdClient.Failed && greetd.message !== "" ? greetd.message
+              : padShown ? "" : qsTr("Type your passcode")
+        busy: screen.busy
+        fadedOut: screen.welcoming
+        onSubmitted: screen.submitPasscode()
+        onUsePassword: screen.usePassword(true)
+    }
+
+    // Where the password field or the dots were, once it is right.
     ActivityIndicator {
         objectName: "welcome"
-        x: card.x + field.x + (field.width - width) / 2
-        y: card.y + field.y + (field.height - height) / 2
+        x: Math.round(screen.lineMiddle - width / 2)
+        y: Math.round(screen.line - height / 2)
         color: Theme.color.label
         running: screen.welcoming
         opacity: screen.welcoming ? 1 : 0
@@ -428,10 +602,13 @@ FocusScope {
     }
 
     Row {
+        id: powerRow
+
         objectName: "powerRow"
-        anchors.right: parent.right
+        // On the left while the number buttons are on the right.
+        x: Math.round(screen.between(parent.width - width - Theme.space.xl, screen.width / 4 - width / 2, screen.beside))
         anchors.bottom: parent.bottom
-        anchors.margins: Theme.space.xl
+        anchors.bottomMargin: screen.between(Theme.space.xl, Theme.space.xs, screen.beside)
         spacing: Theme.space.xs
         enabled: !screen.welcoming && !screen.keyboardShown
         opacity: screen.welcoming || screen.keyboardShown ? 0 : 1
@@ -465,9 +642,9 @@ FocusScope {
         height: width
         // The field keeps the focus.
         focusPolicy: Qt.TabFocus
-        enabled: !screen.welcoming
-        visible: !screen.keyboardShown
-        opacity: screen.welcoming ? 0 : 1 - screen.keyboardUp
+        enabled: !screen.welcoming && !screen.passcode
+        visible: !screen.keyboardShown && (!screen.passcode || screen.mix > 0)
+        opacity: screen.welcoming ? 0 : field.filled * (1 - screen.keyboardUp)
         text: qsTr("Keyboard")
         Accessible.name: text
         onClicked: {

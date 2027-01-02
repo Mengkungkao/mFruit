@@ -200,7 +200,7 @@ FocusScope {
     }
 
     Component.onCompleted: {
-        listPage.searchField.forceActiveFocus();
+        listPage.rest.forceActiveFocus();
         openWord(startWord);
         makeDiscover();
         // Moves start with the first frame; the start page just appears.

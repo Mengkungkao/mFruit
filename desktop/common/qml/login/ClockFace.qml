@@ -1,4 +1,4 @@
-// The time and the date in large letters, on the login screen and the lock
+// The date and under it the time in large letters, on the login screen and the lock
 // screen:
 //
 //     ClockFace { shortSide: Math.min(screen.width, screen.height) }
@@ -13,6 +13,10 @@ Column {
 
     // The screen's shorter side, which the size of the time follows.
     property real shortSide: 1080
+    // How much of it the time's letters take.
+    property real share: 0.12
+    // On a picture the date needs as much contrast as the time.
+    property color dateColor: Theme.color.secondaryLabel
     property date now: new Date()
 
     spacing: Theme.space.xxs
@@ -24,20 +28,20 @@ Column {
         onTriggered: face.now = new Date()
     }
 
-    Text {
-        objectName: "time"
-        anchors.horizontalCenter: parent.horizontalCenter
-        font.family: "Inter Display"
-        font.pixelSize: Math.round(face.shortSide * 0.12)
-        font.weight: Font.Bold
-        color: Theme.color.label
-        text: Qt.formatTime(face.now, Qt.locale().timeFormat(Locale.ShortFormat).replace(/[:.]ss?/, ""))
-    }
     Label {
         objectName: "date"
         anchors.horizontalCenter: parent.horizontalCenter
         textStyle: Theme.type.title3
-        color: Theme.color.secondaryLabel
+        color: face.dateColor
         text: face.now.toLocaleDateString(Qt.locale(), "dddd d MMMM")
+    }
+    Text {
+        objectName: "time"
+        anchors.horizontalCenter: parent.horizontalCenter
+        font.family: "Inter Display"
+        font.pixelSize: Math.round(face.shortSide * face.share)
+        font.weight: Font.Bold
+        color: Theme.color.label
+        text: Qt.formatTime(face.now, Qt.locale().timeFormat(Locale.ShortFormat).replace(/[:.]ss?/, ""))
     }
 }

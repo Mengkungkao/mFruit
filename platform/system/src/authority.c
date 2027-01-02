@@ -51,7 +51,7 @@ checked (GObject *source, GAsyncResult *result, gpointer data)
                              asking->action);
   else if (challenge)
     g_task_return_new_error (task, SYSTEM_ERROR, SYSTEM_ERROR_INTERACTIVE,
-                             "%s needs an administrator's password, and %s", asking->action,
+                             "%s needs a password, and %s", asking->action,
                              asking->interactive ? "there is no polkit authentication agent to ask for it"
                                                  : "the call did not allow asking for it");
   else
@@ -75,7 +75,7 @@ got_user (GObject *source, GAsyncResult *result, gpointer data)
   guint uid;
   g_variant_get (reply, "(u)", &uid);
   asking->caller = system_caller_new (uid);
-  if (uid == 0)
+  if (uid == 0 || asking->action == NULL)
     {
       g_task_return_pointer (task, g_steal_pointer (&asking->caller), (GDestroyNotify) system_caller_free);
       return;

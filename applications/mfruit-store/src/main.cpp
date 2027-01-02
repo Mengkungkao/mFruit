@@ -17,6 +17,7 @@
 #include "onewindow.h"
 #include "pictures.h"
 #include "store.h"
+#include "typingrule.h"
 #include "wheel.h"
 
 #include <QCommandLineParser>
@@ -40,6 +41,7 @@ int main(int argc, char *argv[])
             qputenv("QT_QPA_PLATFORM", "offscreen");
     }
     QGuiApplication app(argc, argv);
+    TypingRule::install();
     QGuiApplication::setApplicationName(u"mfruit-store"_s);
     QGuiApplication::setApplicationDisplayName(u"mFruit Store"_s);
     QGuiApplication::setApplicationVersion(QStringLiteral(MFRUITOS_STORE_VERSION));

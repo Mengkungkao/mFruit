@@ -1,9 +1,12 @@
 # mFruit OS lock screen
 
-`mfruit-lock` locks the desktop until the person's password is typed. It looks
-as the login screen does ([greeter](../greeter/README.md)) and has the same
-clock, password field and on-screen keyboard, from
-[`desktop/common/qml/login`](../common/qml/login).
+`mfruit-lock` locks the desktop until the person's password or passcode is
+typed. It shows the time on the person's wallpaper first; a swipe up, a press
+or a key blurs the wallpaper and brings what is typed into, which is the login
+screen's ([greeter](../greeter/README.md)): the same clock, password field,
+passcode and on-screen keyboard, from
+[`desktop/common/qml/login`](../common/qml/login)
+([design](../../docs/superpowers/specs/2027-01-02-lock-screen-design.md)).
 
 | File | What |
 |---|---|
@@ -11,7 +14,8 @@ clock, password field and on-screen keyboard, from
 | `src/sessionlock.*` | The lock, through the compositor (`ext-session-lock-v1`), with one window for each screen |
 | `src/passwordcheck.*`, `src/secret.h` | One password at a time, on a thread of its own, wiped after it |
 | `src/pam.*` | The question to PAM |
-| `qml/LockScreen.qml` | What a screen shows; `LockWindow.qml` is its window, and `Look.qml` the colours and the person's choices |
+| `src/passcode.*` | The passcode: whether there is one, and the question to `mfruitos-system` (`org.mfruitos.System1.Passcode`) |
+| `qml/LockScreen.qml` | What a screen shows; `LockBackdrop.qml` is the wallpaper, sharp and blurred, `LockWindow.qml` its window, and `Look.qml` the colours and the person's choices |
 | `pam/mfruitos-lock` | `/etc/pam.d/mfruitos-lock` |
 | `systemd/mfruitos-lock.service` | The person's service that starts it, and again after anything but a right password |
 | `protocols/` | `ext-session-lock-v1.xml`, from [wayland-protocols](https://gitlab.freedesktop.org/wayland/wayland-protocols), under its own licence (MIT) |
@@ -26,6 +30,15 @@ clock, password field and on-screen keyboard, from
 
 A person without a password could not unlock, so nothing locks for them: a
 notification says so.
+
+## The passcode
+
+Who chose one on Settings' Lock Screen page gets six dots in place of the
+password field (`PasscodePane.qml`), with number buttons when there is a touch
+screen or no keyboard. The sixth digit submits. The lock screen runs as the
+person, so it does not read the passcode's file: it asks `mfruitos-system`.
+After five wrong ones in a row only the password works, until it was right
+once ([design](../../docs/superpowers/specs/2027-01-01-passcode-design.md)).
 
 ## What keeps it locked
 

@@ -10,6 +10,7 @@
 #include "desktoplook.h"
 #include "logging.h"
 #include "pam.h"
+#include "passcode.h"
 #include "sessionlock.h"
 
 #include <QCommandLineParser>
@@ -20,7 +21,10 @@
 #include <QQmlComponent>
 #include <QQmlExtensionPlugin>
 #include <QQuickWindow>
+#include <QTimer>
+#include <QUrl>
 
+#include <chrono>
 #include <string_view>
 
 #include <sys/prctl.h>
@@ -28,8 +32,13 @@
 Q_IMPORT_QML_PLUGIN(MFruit_LockPlugin)
 
 using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
 
 namespace {
+
+// How long the lock screen takes to leave, once the password is right
+// (LockScreen's leave, Theme.motion.fade).
+constexpr auto leaving = 210ms;
 
 // Whoever pressed Super+L should know why nothing happened.
 void sayThereIsNoPassword()
@@ -81,13 +90,19 @@ int main(int argc, char *argv[])
     }
 
     PasswordCheck check([user = account.name.toLocal8Bit()](const Secret &secret) {
-        return askPam("mfruitos-lock", user.constData(), secret);
+        const PasswordCheck::Answer answer = askPam("mfruitos-lock", user.constData(), secret);
+        if (answer == PasswordCheck::Right)
+            renewPasscode(secret);
+        return answer;
     });
+    check.setPasscode(askPasscode, passcodeUsable);
 
     // How it looks, once for all the windows; before the lock, so that a fault
     // in it leaves the desktop open.
     QQmlApplicationEngine engine;
-    engine.setInitialProperties({{u"accent"_s, DesktopLook().accent()}});
+    const DesktopLook desktop;
+    const QUrl wallpaper = desktop.wallpaper(desktop.dark());
+    engine.setInitialProperties({{u"accent"_s, desktop.accent()}});
     engine.loadFromModule("MFruit.Lock", "Look");
     QQmlComponent component(&engine, "MFruit.Lock", "LockWindow");
     if (engine.rootObjects().isEmpty() || !component.isReady()) {
@@ -98,7 +113,8 @@ int main(int argc, char *argv[])
     SessionLock lock([&](QScreen *) -> QWindow * {
         QObject *made = component.createWithInitialProperties({{u"check"_s, QVariant::fromValue(&check)},
                                                                {u"realName"_s, account.realName},
-                                                               {u"initials"_s, account.initials}});
+                                                               {u"initials"_s, account.initials},
+                                                               {u"wallpaper"_s, wallpaper}});
         auto *window = qobject_cast<QQuickWindow *>(made);
         if (!window) {
             qCWarning(lcLock).noquote() << "lock: no window -" << component.errorString();
@@ -107,9 +123,13 @@ int main(int argc, char *argv[])
         return window;
     });
     QObject::connect(&check, &PasswordCheck::accepted, &lock, [&lock] {
-        // Started again when it did not work: ending well would leave the
-        // screens locked with nothing on them.
-        QCoreApplication::exit(lock.unlock() ? 0 : 1);
+        // By the clock, not when something has been drawn: a screen that is
+        // off draws nothing, and the desktop opens all the same.
+        QTimer::singleShot(leaving, &lock, [&lock] {
+            // Started again when it did not work: ending well would leave the
+            // screens locked with nothing on them.
+            QCoreApplication::exit(lock.unlock() ? 0 : 1);
+        });
     });
     QObject::connect(&lock, &SessionLock::finished, &app, [] { QCoreApplication::exit(0); });
     if (!lock.lock()) {

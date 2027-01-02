@@ -44,6 +44,15 @@ field, and Restart and Shut Down, in the MFruit design (dark). It is a
    until labwc draws, then the wallpaper comes up.
 4. A wrong password shakes the field (not with Reduce Motion) and says so.
 
+Who chose a passcode on Settings' Lock Screen page gets six dots in place of
+the password field, with number buttons when there is a touch screen or no
+keyboard connected. The dots turn into the password field when that is asked
+for, and back. The sixth digit submits. To greetd it is what was typed:
+`/etc/pam.d/mfruitos-login` has `mfruitos-system`'s
+`/usr/libexec/mfruitos-passcode` check it before the password is looked at.
+After five wrong ones in a row only the password works, until it was right
+once ([design](../../docs/superpowers/specs/2027-01-01-passcode-design.md)).
+
 The person who logged in last comes first next time
 (`/var/lib/greetd/.config/mfruitos-greeter.conf`).
 

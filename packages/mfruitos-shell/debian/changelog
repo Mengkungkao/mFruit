@@ -1,3 +1,14 @@
+mfruitos-shell (0.41) trixie; urgency=medium
+
+  * Control Centre is new: one card, with larger buttons and wide sliders
+    for the brightness and the sound. It fits small screens, upright and
+    lying, and large ones, and never runs off them.
+  * Log Out, Restart and Shut Down are behind one Power button.
+  * The ways several screens work together are behind one Screens button.
+  * The speakers and the microphones are behind the arrow beside Sound.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 14:00:00 +1100
+
 mfruitos-shell (0.39) trixie; urgency=medium
 
   * A window in full screen has its close, minimise and full-screen buttons

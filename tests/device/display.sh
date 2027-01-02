@@ -238,7 +238,7 @@ say "INFO: kept:"
 kept | tee -a "$log"
 ssh "$host" sync
 echo "The login screen has the screen's own resolution: that is as it should be."
-wait_for_owner "On the Pi: log out (Control Centre, Log Out) and log in again."
+wait_for_owner "On the Pi: log out (Control Centre, Power, Log Out) and log in again."
 again=$(desktop)
 if [ -n "$again" ] && [ "$again" != "$labwc" ]; then
 	say "PASS: logged in again"

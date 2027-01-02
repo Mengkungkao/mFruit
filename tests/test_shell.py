@@ -310,7 +310,7 @@ def test_qml_tests_run_offscreen_in_the_build():
     assert "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" in CMAKE
     names = cmake_list(r"foreach\(name ([^)]*)\)")
     assert names == ["apps", "home", "notifications", "quiethours", "controls", "inputsettings", "windowsettings", "icons", "password", "screensound",
-                     "speakersound", "rest", "locker", "windows"]
+                     "speakersound", "rest", "locker", "windows", "startupapps"]
     for name in names:
         assert (SHELL / "tests" / f"tst_{name}.cpp").exists(), name
     for name in ("hatbutton", "securitywarnings"):

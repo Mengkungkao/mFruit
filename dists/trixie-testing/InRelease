@@ -1,0 +1,38 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Origin: mFruit OS
+Label: mFruit OS
+Codename: trixie-testing
+Date: Sat, 02 Jan 2027 13:10:10 UTC
+Architectures: arm64
+Components: main
+Description: mFruit OS packages for Raspberry Pi OS Trixie, 64-bit, before release
+MD5Sum:
+ 1bd2547a6bd27c9895ceca180733a713 51451 main/binary-arm64/Packages
+ fd2dbf8a9df877c17058e61ec0c3d261 16362 main/binary-arm64/Packages.gz
+ 69f64d5879a6e5c76e19d037e8a94d90 154 main/binary-arm64/Release
+ eefa0b7c7d1cd4185f0415fe1c83be42 27590 main/source/Sources
+ bfca9d6be696bc835bae8e36cc039582 6895 main/source/Sources.gz
+ c1ddb54a7a0be5e73c0fef559f9a6124 155 main/source/Release
+SHA1:
+ b2a6366c0903eba6ef04bf6697b3c9363accba2c 51451 main/binary-arm64/Packages
+ 5b87880e47533e385ce0ec333ffe5b789e72739b 16362 main/binary-arm64/Packages.gz
+ 340bb55ca534bb31185393486bd1914018ed3d3e 154 main/binary-arm64/Release
+ d6f6fad64804a09c502c7742d3699c28ff6bcba2 27590 main/source/Sources
+ 5087a69ddd31de8c443c151fbf5d48818ab1ed6d 6895 main/source/Sources.gz
+ 8ce842cff29abdfe9264c3716829394419a79f02 155 main/source/Release
+SHA256:
+ 16948a158d87b8c189dfd9adf0d9665d8f99647ebb20c5875c610014f3c1a39c 51451 main/binary-arm64/Packages
+ b00a0a8bde3d6f5a209d1d04bfa9e47b75c045c69dc43d723616792fe8039083 16362 main/binary-arm64/Packages.gz
+ 9bdb17258644e3880ec4b9af48fbf543775352eaf5fb72923cde882ffeea373c 154 main/binary-arm64/Release
+ 3bdb2a161e5c54c58e34641da20cdc579f551ccca33c4ecc8f235a6ca9c1bef5 27590 main/source/Sources
+ 89e3db121f7cf0ca660f6174407a301472d170b5231789cde4bfda55c3d82ea4 6895 main/source/Sources.gz
+ 7c9619e2e7b8df3f4a6907f9f261c556c6d49cef54c745c0d277402d86d3fdb5 155 main/source/Release
+-----BEGIN PGP SIGNATURE-----
+
+iHUEARYKAB0WIQSqX3X4teySeSBGcWsBEhUkQP9crwUCazj3MgAKCRABEhUkQP9c
+rwPjAQCHnG6TLXeyJb53v5W7Wu9o9zk/X171QZLKFb3QTlnIBAD+KoiMQmNiUVu5
+HZlmCt8DqBM5gVKzwcpHfLb+LrrGqQ8=
+=QRvJ
+-----END PGP SIGNATURE-----

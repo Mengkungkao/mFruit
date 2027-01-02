@@ -1,0 +1,811 @@
+Package: mfruitos-archive
+Version: 0.1
+Architecture: all
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 19
+Depends: mfruitos-keyring
+Multi-Arch: foreign
+Homepage: https://github.com/Mengkungkao/mFruit
+Priority: optional
+Section: misc
+Filename: pool/main/m/mfruitos-archive/mfruitos-archive_0.1_all.deb
+Size: 2736
+SHA256: f7345be709357001f8585701e65f06e5354e50e6d8b654252acce841caeecbe1
+SHA1: 41c3632e07549d8345e51fbe7abab122b86bd20c
+MD5sum: b248f81a382bc04b59a20b1f5b4c47ce
+Description: APT source and pin for the mFruit OS archive
+ This package adds the mFruit OS archive to APT's sources, signed by the key
+ in mfruitos-keyring, and pins packages named mfruitos-* to that archive.
+ The pin covers only mfruitos-* packages: Raspberry Pi OS and Debian packages
+ keep their normal priority and are never replaced by this archive.
+
+Package: mfruitos-boot-config
+Version: 0.1
+Architecture: all
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 30
+Homepage: https://github.com/Mengkungkao/mFruit
+Priority: optional
+Section: admin
+Filename: pool/main/m/mfruitos-boot-config/mfruitos-boot-config_0.1_all.deb
+Size: 7960
+SHA256: fe97275067ea6e30cfd807fa2171bf7829357f5ec161577b81b1a005c29b6511
+SHA1: 1d97525e5612a4daf7e99121fbf2e903a649b32c
+MD5sum: db36d16f8624472cdc22b3f483b1d6a8
+Description: mFruit OS settings for the Raspberry Pi boot files
+ Adds the mFruit OS firmware settings to /boot/firmware/config.txt, as a
+ marked block at the top that includes mfruitos-config.txt, and adds the
+ boot splash options (quiet splash plymouth.ignore-serial-consoles) to
+ /boot/firmware/cmdline.txt.
+ .
+ Lines the user wrote are never changed. Removing the package takes out only
+ what it added, and an upgrade does not bring back anything the user took
+ out. Changes take effect at the next reboot.
+
+Package: mfruitos-branding
+Version: 0.1
+Architecture: all
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 32
+Multi-Arch: foreign
+Homepage: https://github.com/Mengkungkao/mFruit
+Priority: optional
+Section: misc
+Filename: pool/main/m/mfruitos-branding/mfruitos-branding_0.1_all.deb
+Size: 3960
+SHA256: f526415e50c57bc6c8e5070856f1ed53ef5b37c6dacd69da5137de0217e92c7c
+SHA1: 5b15b1b4c2dd6e8cb7d0f3d94a25af395a24105c
+MD5sum: 2d16ffa01a4d61aa9e4c95cf70bd6b89
+Description: mFruit OS name, login banner and logo
+ This package names the system mFruit OS:
+  - /etc/os-release identifies mFruit OS, with ID_LIKE=debian and the Debian
+    codename, so software written for Debian still recognises the system;
+  - the console login prompt (/etc/issue) and the login message name mFruit
+    OS;
+  - the mFruit OS logo is installed in the hicolor icon theme.
+ Debian's own /etc/os-release and /etc/issue are kept beside them, as
+ /etc/os-release.debian and /etc/issue.debian, and come back when this
+ package is removed.
+
+Package: mfruitos-core
+Version: 0.1
+Architecture: arm64
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 165
+Depends: dbus-user-session | default-dbus-session-bus | dbus-session-bus, libc6 (>= 2.34), libglib2.0-0t64 (>= 2.80.0)
+Homepage: https://github.com/Mengkungkao/mFruit
+Priority: optional
+Section: misc
+Filename: pool/main/m/mfruitos-core/mfruitos-core_0.1_arm64.deb
+Size: 35924
+SHA256: e65dfdab9ad4d38ef597aa3f3518ddfa554807341cb365d52a718c12262821b6
+SHA1: 7646d64621ee3e9a4dea6b554c43d743a5742c36
+MD5sum: e30f2a89fc79617580441f841fb5e984
+Description: mFruit OS core service: apps and settings on the session bus
+ mfruitos-core serves org.mfruitos.Core1 on the D-Bus session bus, for the
+ mFruit OS desktop, its Settings app and other apps:
+ .
+  - the installed apps, from their desktop files, read as the mFruit OS
+    shell reads them;
+  - starting an app, with files or URLs, as a systemd service of its own;
+  - which apps run, from systemd's units, whoever started them;
+  - the person's settings, with defaults that packages and the
+    administrator give.
+ .
+ D-Bus starts it on the first call. Its interfaces are described in
+ /usr/share/dbus-1/interfaces/org.mfruitos.Core1.Apps.xml and
+ org.mfruitos.Core1.Settings.xml, and busctl calls them from a terminal.
+
+Package: mfruitos-core-dbgsym
+Source: mfruitos-core
+Version: 0.1
+Auto-Built-Package: debug-symbols
+Architecture: arm64
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 215
+Depends: mfruitos-core (= 0.1)
+Priority: optional
+Section: debug
+Filename: pool/main/m/mfruitos-core/mfruitos-core-dbgsym_0.1_arm64.deb
+Size: 107548
+SHA256: 78d365f56d2cad0d949048955f43726c0371c0b67cd81d68042120ec0aced7c6
+SHA1: 08e500b05ae46e4b86fc04a54835aa29aae5839f
+MD5sum: f5941e2cdf36bf36659aad8751d6d44a
+Description: debug symbols for mfruitos-core
+Build-Ids: 9ad341281ce9a195e4d26f835ba09657d913c6dd
+
+Package: mfruitos-desktop
+Version: 0.10
+Architecture: all
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 34
+Depends: bluez, chromium, dconf-cli, gsettings-desktop-schemas, libnotify-bin, libspa-0.2-bluetooth, mfruitos-core (>= 0.1), mfruitos-desktop-theme (>= 0.5), mfruitos-greeter (>= 0.6), mfruitos-hardware (>= 0.1), mfruitos-session (>= 0.11), mfruitos-settings (>= 0.14), mfruitos-shell (>= 0.22), mfruitos-system (>= 0.5), network-manager, packagekit, pcmanfm, pipewire-pulse, polkitd, python3, qt6-image-formats-plugins, raspi-utils, squeekboard, upower, wireplumber, xwayland
+Multi-Arch: foreign
+Homepage: https://github.com/Mengkungkao/mFruit
+Priority: optional
+Section: x11
+Filename: pool/main/m/mfruitos-desktop/mfruitos-desktop_0.10_all.deb
+Size: 7040
+SHA256: 459e5e1c7187d4b1e63c32ab064a6ccb0e96c99698324e4fd66eccd8a8eef7b0
+SHA1: 938d6f18bc7b763dbad58ba3b7e3c8a28784e010
+MD5sum: 2fee947d77cd93095f53feab286c78b2
+Description: mFruit OS desktop and its everyday apps
+ Installs the whole mFruit OS desktop: the login screen, the session and the
+ shell, with the sound (Bluetooth headphones and speakers included), battery
+ and settings services the status bar and Control Centre read, Settings with
+ the mFruit OS core and system services behind it, Raspberry Pi's on-screen
+ keyboard (squeekboard), and the apps people expect on a Raspberry Pi
+ desktop: the Chromium web browser and the PCManFM file manager.
+ .
+ It turns Wi-Fi power saving off in NetworkManager, because with it on,
+ access points can drop a Raspberry Pi every few minutes. A connection's own
+ setting still comes first.
+ .
+ The mFruit OS image installs it. On Raspberry Pi OS Lite with mFruit OS's
+ archive, installing it is all that is needed to boot to the desktop.
+
+Package: mfruitos-desktop-theme
+Version: 0.5
+Architecture: all
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 277
+Depends: adwaita-icon-theme, dconf-gsettings-backend | gsettings-backend, fonts-inter, gsettings-desktop-schemas, librsvg2-common
+Homepage: https://github.com/Mengkungkao/mFruit
+Priority: optional
+Section: x11
+Filename: pool/main/m/mfruitos-desktop-theme/mfruitos-desktop-theme_0.5_all.deb
+Size: 17876
+SHA256: cd298994ad05b878aeb613f573e60ba5a282e42158fcd7c1fcd092bfcab04037
+SHA1: a565ed448c1d6f5fdbc3c7634f300a4364a93038
+MD5sum: a5e7fcb0937e74a19ecee5b8031056b2
+Description: mFruit OS look for labwc, GTK and Qt apps, and icons
+ Makes apps that are not written for mFruit OS match it: window title bars,
+ menus and the window switcher of the labwc compositor; GTK 3 apps, through
+ a theme that puts the mFruit accent, selection and links on Adwaita; Qt
+ apps, through Qt's GTK platform theme; and an icon theme with original
+ folder, file and drive icons over Adwaita. Light and dark, in nine accent
+ colours, those of the mFruit OS design tokens. And five wallpapers, each
+ light and dark.
+ .
+ It makes them the default for GTK (GSettings: the mFruit theme and icons,
+ the Adwaita pointer, Inter) and makes Inter the sans-serif font.
+
+Package: mfruitos-firstboot
+Version: 0.2
+Architecture: all
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 39
+Depends: mfruitos-update, systemd
+Recommends: raspi-utils
+Homepage: https://github.com/Mengkungkao/mFruit
+Priority: optional
+Section: admin
+Filename: pool/main/m/mfruitos-firstboot/mfruitos-firstboot_0.2_all.deb
+Size: 7600
+SHA256: 7760329e62da2d51f61045d49d0d107b315918a23682cc138ab01f4ace8af8cc
+SHA1: 3bafb495d59f2976bf76d0910c01d3cdc00f86f6
+MD5sum: 9b94cc5ba053975cdbd1ff8b725eae29
+Description: mFruit OS extras on the first boot of a new image
+ A systemd service that runs once, on the first boot of a new mFruit OS
+ image: it turns on the daily update check of mfruitos-update and leaves a
+ welcome for the first login. Raspberry Pi OS's own first-boot setup, with
+ the settings from Raspberry Pi Imager or without them, is left as it is.
+ Each step can run again, so a power cut during the first boot does no harm.
+ .
+ Once cloud-init has applied Raspberry Pi Imager's settings on the first
+ boot, another service turns cloud-init off for later boots, so they reach
+ the login prompt sooner. After an error cloud-init stays on.
+ .
+ It also logs the power supply and throttling state at every boot, from
+ "vcgencmd get_throttled".
+
+Package: mfruitos-greeter
+Version: 0.7
+Architecture: arm64
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 1034
+Depends: cage, fonts-inter, greetd, mfruitos-session, mfruitos-theme (>= 0.8), qml-qt6, qml6-module-qtcore, qml6-module-qtqml-models, qml6-module-qtquick, qml6-module-qtquick-shapes, qml6-module-qtquick-templates, qml6-module-qtquick-window, qt6-wayland, libc6 (>= 2.17), libgcc-s1 (>= 3.0), libqt6core6t64 (>= 6.8.2), libqt6dbus6 (>= 6.4.0), libqt6network6 (>= 6.1.2), libqt6qml6 (>= 6.6.0), libstdc++6 (>= 5), libudev1 (>= 183), qt6-declarative-private-abi (= 6.8.2)
+Homepage: https://github.com/Mengkungkao/mFruit
+Priority: optional
+Section: x11
+Filename: pool/main/m/mfruitos-greeter/mfruitos-greeter_0.7_arm64.deb
+Size: 172972
+SHA256: b8d19c0a0d471969a62dfc0d13d2ddcb4ba5911b4e7d9a970e20c2d47b5ebe0d
+SHA1: 87f11995bec118c4b95981218f277f81402e0e15
+MD5sum: 5d165ce23b4b2e71db6b3023ca144e50
+Description: mFruit OS login screen for greetd
+ The mFruit OS login screen: the time and date, the people who can log in,
+ a password field, and Restart and Shut Down. It logs in through greetd and
+ starts the mFruit OS session (mfruitos-session). With no keyboard connected,
+ pressing the password field brings up an on-screen keyboard.
+ .
+ greetd runs it as its own unprivileged user, inside cage, a compositor that
+ shows one app on the whole screen and nothing else. The keyboard layout is
+ the one Raspberry Pi's tools set in /etc/default/keyboard. Restart and Shut
+ Down go through systemd-logind and polkit.
+ .
+ Installing it makes the system start to the graphical target, so it boots
+ to the login screen; raspi-config's console boot option turns that off
+ again.
+
+Package: mfruitos-greeter-dbgsym
+Source: mfruitos-greeter
+Version: 0.7
+Auto-Built-Package: debug-symbols
+Architecture: arm64
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 2519
+Depends: mfruitos-greeter (= 0.7)
+Priority: optional
+Section: debug
+Filename: pool/main/m/mfruitos-greeter/mfruitos-greeter-dbgsym_0.7_arm64.deb
+Size: 2132124
+SHA256: 52b91c1de186433d84199137790ff0cf1aea64a3eb16cc1ed107d7e68be01965
+SHA1: 2c9d42f1ca090bd3ee497c7c28ed662b15fb05ca
+MD5sum: 0baad601dc0c7a7c5b237a06c04ea971
+Description: debug symbols for mfruitos-greeter
+Build-Ids: b163c1aef9162cdd67032f1dbfd007793c5222a4
+
+Package: mfruitos-hardware
+Version: 0.1
+Architecture: arm64
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 106
+Depends: dbus-user-session | default-dbus-session-bus | dbus-session-bus, init-system-helpers (>= 1.52), libc6 (>= 2.34), libglib2.0-0t64 (>= 2.80.0), libgudev-1.0-0 (>= 146)
+Recommends: mfruitos-system (>= 0.1)
+Homepage: https://github.com/Mengkungkao/mFruit
+Priority: optional
+Section: misc
+Filename: pool/main/m/mfruitos-hardware/mfruitos-hardware_0.1_arm64.deb
+Size: 21308
+SHA256: 59c534737d5bc603a6b173dc7e3e2528818fc819fb82eba5d7447207a72cb6d5
+SHA1: 3d8d4840d30c160e3e422bdf1fc119c8b7b2a995
+MD5sum: 197fba1d9aa6131a1cd1bf805c0e966f
+Description: mFruit OS hardware service: the board and USB serial devices
+ mfruitos-hardware serves org.mfruitos.Hardware1 on the D-Bus session bus,
+ for the mFruit OS desktop and its apps:
+ .
+  - the USB devices with a serial port, such as an ESP32 or an Arduino, as
+    they are plugged in and unplugged, with a notification that names the
+    port of a new one;
+  - the board: its name, its memory and the pins of its 40-pin header;
+  - whether I2C, SPI, the serial port and camera detection are on.
+ .
+ The desktop session starts it, and it runs as the person logged in, without
+ any other rights. What it knows about boards is in
+ /usr/share/mfruitos/hardware/. Its interfaces are described in
+ /usr/share/dbus-1/interfaces/org.mfruitos.Hardware1.Board.xml and
+ org.mfruitos.Hardware1.Serial.xml, and busctl calls them from a terminal.
+
+Package: mfruitos-hardware-dbgsym
+Source: mfruitos-hardware
+Version: 0.1
+Auto-Built-Package: debug-symbols
+Architecture: arm64
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 112
+Depends: mfruitos-hardware (= 0.1)
+Priority: optional
+Section: debug
+Filename: pool/main/m/mfruitos-hardware/mfruitos-hardware-dbgsym_0.1_arm64.deb
+Size: 49684
+SHA256: 6344eb53e6350ce66db1f5e10bd650c0f58505b56e05442e86e5d2eba4399eda
+SHA1: 97541c6a371210caddfc2a279f4c9fbccceeb157
+MD5sum: e6552c3f83d1d74ed9d1a28b308f863f
+Description: debug symbols for mfruitos-hardware
+Build-Ids: c143d693936c44c3a28113789b8dc933d60b47cd
+
+Package: mfruitos-keyring
+Version: 0.1
+Architecture: all
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 11
+Multi-Arch: foreign
+Homepage: https://github.com/Mengkungkao/mFruit
+Priority: optional
+Section: misc
+Filename: pool/main/m/mfruitos-keyring/mfruitos-keyring_0.1_all.deb
+Size: 2584
+SHA256: 04ca0f1a2ddaf0802062aed242556fcac6084ccf7a08d8def414051d876c3ad2
+SHA1: 95852fe73f90e334d1f62ddaf14372827f1a72c0
+MD5sum: b964469a7becc601aefc5fa44988f454
+Description: OpenPGP key of the mFruit OS archive
+ The mFruit OS APT archive is signed with this key. The keyring goes in
+ /usr/share/keyrings/, where APT reads it for sources that name it with
+ Signed-By, such as the source that mfruitos-archive installs. It is not
+ trusted for any other source.
+
+Package: mfruitos-minimal
+Version: 0.1
+Architecture: all
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 9
+Depends: mfruitos-archive, mfruitos-branding, mfruitos-keyring
+Multi-Arch: foreign
+Homepage: https://github.com/Mengkungkao/mFruit
+Priority: optional
+Section: metapackages
+Filename: pool/main/m/mfruitos-minimal/mfruitos-minimal_0.1_all.deb
+Size: 2060
+SHA256: 3e683eea48d81e114fb987e12bf5cd60fa0e149e15fb7b6598bca1a2a2fb7515
+SHA1: edabc25b53a1dcef161e68582cad90726daff4d4
+MD5sum: 2ff3ff9623edd5c4a149d5042c401549
+Description: smallest set of packages that makes a system mFruit OS
+ Installing this package on Raspberry Pi OS Lite (Trixie, 64-bit) turns the
+ system into mFruit OS. It brings in the mFruit OS archive and its key, and
+ the mFruit OS name and logo. Raspberry Pi OS packages stay as they are.
+
+Package: mfruitos-pi-dev
+Version: 0.3
+Architecture: all
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 48
+Depends: git, i2c-tools, libcamera-tools, mfruitos-venv, python3, python3-bme280, python3-gpiozero, python3-lgpio, python3-picamera2, python3-smbus2, python3-venv, rpicam-apps-core
+Recommends: thonny
+Multi-Arch: foreign
+Homepage: https://github.com/Mengkungkao/mFruit
+Priority: optional
+Section: metapackages
+Filename: pool/main/m/mfruitos-pi-dev/mfruitos-pi-dev_0.3_all.deb
+Size: 13832
+SHA256: 34b924997d652f0af60da102bdf6d711f3479758d1d630eb57c52eb3bbcac205
+SHA1: 2885c00f6bc07810a90c186ede54f0c37bf7f52d
+MD5sum: 5c17b236ea541900e124ac20b8d56d93
+Description: Raspberry Pi programming tools and examples for mFruit OS
+ Installs what Raspberry Pi's Python tutorials use: GPIO Zero with lgpio for
+ the GPIO pins, Picamera2, the libcamera tools and rpicam-apps for the
+ camera, smbus2, the BME280 library and i2c-tools for I2C, venv, git and the
+ Thonny editor. mfruit-venv, from mfruitos-venv, makes a Python virtual
+ environment for pip that keeps those packages importable.
+ .
+ Picamera2 is only in the Raspberry Pi archive, so this package installs
+ only on a system that uses it, such as mFruit OS and Raspberry Pi OS. GPIO
+ Zero, lgpio, libcamera and rpicam-apps come from there too.
+ .
+ It also installs four examples from Raspberry Pi's tutorials, unchanged, in
+ /usr/share/doc/mfruitos/examples: blink an LED, read a button, read a BME280
+ sensor over I2C and take a picture with the camera.
+
+Package: mfruitos-plymouth-theme
+Version: 0.1
+Architecture: all
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 113
+Depends: fonts-inter, plymouth, plymouth-themes
+Recommends: mfruitos-boot-config
+Multi-Arch: foreign
+Homepage: https://github.com/Mengkungkao/mFruit
+Priority: optional
+Section: misc
+Filename: pool/main/m/mfruitos-plymouth-theme/mfruitos-plymouth-theme_0.1_all.deb
+Size: 58352
+SHA256: db32c4bf61494d0966f9b6d4fdde1bbe9a6402989450e1482becd33edd907fa5
+SHA1: c0d7bf7275009626cfac94faa4f04004a8a1c0cb
+MD5sum: e584276a6e0a168371e4bd5a13f5e60d
+Description: mFruit OS boot and shutdown splash
+ A Plymouth theme that shows the mFruit OS logo and a spinner on a black
+ screen while the system starts, shuts down and reboots.
+ .
+ Installing the package makes it the default Plymouth theme, unless the
+ package was installed before and the theme was changed since. Removing the
+ package puts back the theme that was set before. The splash shows only when
+ the kernel command line has "splash", which mfruitos-boot-config adds on a
+ Raspberry Pi.
+
+Package: mfruitos-session
+Version: 0.12
+Architecture: all
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 53
+Depends: dbus-user-session, kanshi, labwc, mfruitos-desktop-theme, mfruitos-shell (>= 0.6), qt5-gtk-platformtheme, qt6-gtk-platformtheme, xwayland
+Homepage: https://github.com/Mengkungkao/mFruit
+Priority: optional
+Section: x11
+Filename: pool/main/m/mfruitos-session/mfruitos-session_0.12_all.deb
+Size: 12728
+SHA256: 3fa8ae48d4da949f8961506f5f6ac04133e819fb73da7a065cf0059ddedb26a9
+SHA1: 49f8605131ccbbba1bf155627299aac8d3f99882
+MD5sum: bc2151a56e8ec8d61fdb54082708bd3c
+Description: mFruit OS desktop session
+ The mFruit OS desktop session: the labwc Wayland compositor with the mFruit
+ OS configuration in /etc/xdg/labwc/, and the shell (mfruitos-shell) as a
+ systemd user service that comes back if it crashes. mfruitos-greeter starts
+ it for the person who logs in.
+ .
+ Apps open maximised but stay normal windows that can be restored, moved and
+ resized. X11 apps run through Xwayland. Qt apps take their look from the GTK
+ theme, as GTK apps do (mfruitos-desktop-theme).
+ .
+ The screens' resolution, scale and rotation, once set in mfruitos-settings,
+ are put back at login and when a screen is plugged in, by kanshi.
+ .
+ labwc runs with --merge-config, so a person's own files in ~/.config/labwc/
+ add to the mFruit OS ones and win where they differ.
+
+Package: mfruitos-settings
+Version: 0.19
+Architecture: arm64
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 2738
+Depends: mfruitos-theme (>= 0.12), qml6-module-qtquick, qml6-module-qtquick-dialogs, qml6-module-qtquick-shapes, qml6-module-qtquick-templates, qml6-module-qtquick-window, qt6-svg-plugins, qt6-wayland, tzdata, libc6 (>= 2.38), libgcc-s1 (>= 3.0), libglib2.0-0t64 (>= 2.40.0), libpulse0 (>= 5.0), libqt6core6t64 (>= 6.8.2), libqt6dbus6 (>= 6.8.2), libqt6gui6 (>= 6.1.2), libqt6qml6 (>= 6.6.0), libstdc++6 (>= 5), libwayland-client0 (>= 1.20.0), qt6-base-private-abi (= 6.8.2), qt6-declarative-private-abi (= 6.8.2)
+Recommends: bluez, gsettings-desktop-schemas, mfruitos-desktop-theme (>= 0.5), mfruitos-greeter (>= 0.6), mfruitos-session (>= 0.11), mfruitos-shell (>= 0.20), mfruitos-system (>= 0.6), network-manager, packagekit, pipewire-pulse, qt6-image-formats-plugins
+Homepage: https://github.com/Mengkungkao/mFruit
+Priority: optional
+Section: x11
+Filename: pool/main/m/mfruitos-settings/mfruitos-settings_0.19_arm64.deb
+Size: 659032
+SHA256: 611a7cfb18d4ec89d8ec20c7a6c29a7c79a9d6b55f8ddb5b439ca00842a951ce
+SHA1: f8d33f0e7eab188c22eca5c55f6cb7713371f6c5
+MD5sum: a19769c363937668e580669557c52193
+Description: mFruit OS Settings
+ Settings for the mFruit OS desktop: a searchable list of pages in groups,
+ drawn in QML with the MFruit design tokens. Choosing a page slides it in
+ from the right; its back button, Escape, the mouse's back button or a
+ swipe from the left edge slide it out again. There is one window, at a size
+ for the screen: opened again, it comes forward.
+ .
+ The pages are Wi-Fi, Bluetooth, Sound, Display, Appearance, Date & Time,
+ Raspberry Pi (I2C, SPI, the serial port, the camera, SSH, VNC and how it
+ starts), Software Update and About. Search finds them, and the settings on
+ them, by name and by other words for them, as they are typed.
+ .
+ The Wi-Fi page works: it turns Wi-Fi on and off, joins networks in range
+ (asking for a password when one is needed) and networks that do not show
+ their names, forgets networks joined before, and sets the Wi-Fi country,
+ through NetworkManager and mfruitos-system. The Bluetooth page turns
+ Bluetooth on and off and pairs, connects, disconnects and forgets devices,
+ through BlueZ. The Sound page chooses where sound plays and which microphone
+ records, and sets how loud, through the sound server (PipeWire's
+ pipewire-pulse). The Display page sets each screen's resolution, refresh
+ rate, scale and rotation through the compositor, and goes back by itself
+ when nobody says to keep a change. The Appearance page chooses light or
+ dark, the accent colour and the wallpaper, in GNOME's settings, which the
+ shell applies. The Date & Time page sets the time zone and whether the clock
+ sets itself from the network, or the date and time by hand, through
+ mfruitos-system, and chooses 12 or 24 hours. The Raspberry Pi page turns the
+ interfaces, SSH and VNC on and off and says how the computer starts, through
+ mfruitos-system, and restarts it when a change needs that. The Software
+ Update page finds updates and installs them, through PackageKit. The About
+ page has the computer's name, model, memory, system and temperature, and
+ whether a weak power supply or heat slows it down.
+
+Package: mfruitos-settings-dbgsym
+Source: mfruitos-settings
+Version: 0.19
+Auto-Built-Package: debug-symbols
+Architecture: arm64
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 18777
+Depends: mfruitos-settings (= 0.19)
+Priority: optional
+Section: debug
+Filename: pool/main/m/mfruitos-settings/mfruitos-settings-dbgsym_0.19_arm64.deb
+Size: 14841212
+SHA256: e101593ea47c4e734309baf19daf2302c3b1bc37e9ac29c40e2a1edb98feddd1
+SHA1: 7a6840711eb06b9650497f65f24502fd58359f9e
+MD5sum: be10f40d9bd8651ea3d84ce3a27e5b46
+Description: debug symbols for mfruitos-settings
+Build-Ids: c95d5386508e316bbd8ee501e2a2c8a83ccd4461
+
+Package: mfruitos-shell
+Version: 0.25
+Architecture: arm64
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 1565
+Depends: mfruitos-theme (>= 0.12), qml-qt6, qml6-module-org-kde-layershell, qml6-module-qtqml-models, qml6-module-qtquick, qml6-module-qtquick-window, qt6-svg-plugins, qt6-wayland, libasound2t64 (>= 1.0.16), libc6 (>= 2.32), libgcc-s1 (>= 3.0), libglib2.0-0t64 (>= 2.80.0), libpolkit-agent-1-0 (>= 0.99), libpolkit-gobject-1-0 (>= 0.99), libpulse0 (>= 5.0), libqt6core6t64 (>= 6.8.2), libqt6dbus6 (>= 6.8.2), libqt6gui6 (>= 6.2.0), libqt6qml6 (>= 6.6.0), libqt6quick6 (>= 6.6.0), libqt6waylandclient6 (>= 6.6.0), libstdc++6 (>= 11), libudev1 (>= 183), libwayland-client0 (>= 1.20.0)
+Recommends: gsettings-desktop-schemas, mfruitos-desktop-theme, pipewire-pulse, polkitd, upower, wireplumber
+Suggests: libnotify-bin
+Breaks: mfruitos-desktop-theme (<< 0.5), mfruitos-session (<< 0.8)
+Homepage: https://github.com/Mengkungkao/mFruit
+Priority: optional
+Section: x11
+Filename: pool/main/m/mfruitos-shell/mfruitos-shell_0.25_arm64.deb
+Size: 382576
+SHA256: 3f81d6953590eabedcb2f6208a9098a9bef57b2f5846bdae1034dc73d1b53540
+SHA1: ee48ab8431ad5f28e6fc136612024c657106d8f5
+MD5sum: 5e7641e4c77e9ca83ff5f49fdb1d4a62
+Description: mFruit OS shell
+ The parts of the mFruit OS desktop that are not apps, drawn in QML with the
+ MFruit design tokens: on every screen the desktop background, a status bar
+ along the top and a dock along the bottom; the home screen; search for
+ apps; the app switcher; Control Centre; notifications; and the prompt for
+ an administrator's password.
+ .
+ The status bar shows the time, Wi-Fi or a wired network (NetworkManager),
+ Bluetooth (BlueZ), the volume (PipeWire or PulseAudio) and the battery and
+ low-voltage warnings (UPower and the kernel). It follows their D-Bus
+ signals and events and polls nothing. The dock shows the pinned apps and
+ the apps that have windows open, from the compositor's
+ wlr-foreign-toplevel-management list, and starts and switches to them.
+ .
+ The home screen shows the installed apps (their desktop files) on pages
+ of icons, with folders; press and hold to drag them into another order or
+ into folders, and the layout is saved. Search opens when the Super key is
+ pressed on its own (org.mfruitos.Shell on the session bus) and finds apps
+ by name, generic name, keywords or category as you type.
+ .
+ Alt+Tab or Super+Tab shows the open windows as cards, most recently used
+ first. Control Centre turns Wi-Fi, Bluetooth, Dark Mode and Do Not Disturb
+ on and off, sets the volume, and logs out, restarts or shuts down. The
+ shell is the session's notification server (org.freedesktop.Notifications):
+ banners, and Notification Centre with the ones that came. notify-send, in
+ libnotify-bin, sends one from a terminal.
+ .
+ It is the session's polkit authentication agent: when an app asks for
+ something only an administrator may do, a prompt over everything asks for
+ an administrator's password, which polkit checks.
+ .
+ It draws them as layer-shell surfaces (wlr-layer-shell, through
+ LayerShellQt), so the compositor keeps them in their own layers, never
+ among app windows and never in the window switcher; the status bar and the
+ dock keep maximised apps clear of them.
+ .
+ It runs as the systemd user service mfruit-shell.service in the mFruit OS
+ session (mfruitos-session), which starts it again if it crashes or is
+ killed. Apps keep running meanwhile: the dock starts each in a systemd
+ scope of its own.
+
+Package: mfruitos-shell-dbgsym
+Source: mfruitos-shell
+Version: 0.25
+Auto-Built-Package: debug-symbols
+Architecture: arm64
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 7939
+Depends: mfruitos-shell (= 0.25)
+Priority: optional
+Section: debug
+Filename: pool/main/m/mfruitos-shell/mfruitos-shell-dbgsym_0.25_arm64.deb
+Size: 7840660
+SHA256: f7d6486efbf7e05fc6ee56fcc116e5d79ae8867b25e0df901428011cbdeb0b28
+SHA1: 7182497f6d33970b695f7150d157429bb494bd0d
+MD5sum: c4d676105e7b0b54e1a264fda553282f
+Description: debug symbols for mfruitos-shell
+Build-Ids: 2e1bc20e2720a814fac7f2dc6e4aa7b7ed940683
+
+Package: mfruitos-store
+Version: 0.6
+Architecture: arm64
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 2157
+Depends: apt-config-icons, appstream, mfruitos-core, mfruitos-system (>= 0.6), mfruitos-theme (>= 0.13), packagekit, qml6-module-qtquick, qml6-module-qtquick-shapes, qml6-module-qtquick-templates, qml6-module-qtquick-window, qt6-svg-plugins, qt6-wayland, libappstream5 (>= 1.0.0), libc6 (>= 2.38), libgcc-s1 (>= 3.0), libglib2.0-0t64 (>= 2.40.0), libqt6core6t64 (>= 6.8.2), libqt6dbus6 (>= 6.8.2), libqt6gui6 (>= 6.1.2), libqt6network6 (>= 6.7.2), libqt6qml6 (>= 6.6.0), libqt6quick6 (>= 6.6.0), libstdc++6 (>= 5), qt6-declarative-private-abi (= 6.8.2)
+Recommends: ca-certificates, gsettings-desktop-schemas, mfruitos-shell (>= 0.20)
+Homepage: https://github.com/Mengkungkao/mFruit
+Priority: optional
+Section: admin
+Filename: pool/main/m/mfruitos-store/mfruitos-store_0.6_arm64.deb
+Size: 489720
+SHA256: a9b3ea1727f468b7d4720d8f18847c23edc777be12785a253353a8c794bebf0f
+SHA1: 73711c9fe7126ff09379144ee2fcff691473bb22
+MD5sum: df743209cfb1ccb3e875214adf690fd5
+Description: mFruit Store
+ mFruit Store is where people on the mFruit OS desktop find, install, update
+ and remove apps without a terminal, drawn in QML with the MFruit design tokens.
+ .
+ It lists the desktop apps in the catalogue (AppStream) of the archives this
+ computer gets its software from, those installed first, with a search. An
+ app's page says what the app is, which version there is and how much is
+ downloaded for it, shows its screenshots from Debian's web site, and
+ installs, opens, updates and removes it.
+ .
+ PackageKit does the work, through apt, and only with signed packages. While
+ something else installs packages, mFruit Store says so, waits and goes on by
+ itself afterwards. Before removing an app it names every other package that
+ goes with it, and it does not remove what mFruit OS needs.
+ .
+ Apps are not kept apart from a person's files: an app can read and change
+ what the person who runs it can.
+
+Package: mfruitos-store-dbgsym
+Source: mfruitos-store
+Version: 0.6
+Auto-Built-Package: debug-symbols
+Architecture: arm64
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 14489
+Depends: mfruitos-store (= 0.6)
+Priority: optional
+Section: debug
+Filename: pool/main/m/mfruitos-store/mfruitos-store-dbgsym_0.6_arm64.deb
+Size: 11197228
+SHA256: 7764e701a16c50df5761f2d143941d08791119e3c789e7e444591cfb23614853
+SHA1: f393b0371cb47783a6d9cb6a1d7c2996c5ecb5fe
+MD5sum: 90b875d71b3cb36a9179c078f7b4a796
+Description: debug symbols for mfruitos-store
+Build-Ids: 2a76ad04cc54e71d9e4db81f1328b4a779d69f38
+
+Package: mfruitos-store-pi-apps
+Source: mfruitos-store
+Version: 0.6
+Architecture: arm64
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 2469
+Depends: apt-utils, aria2, bc, binutils, bzip2, ca-certificates, curl, git, gnupg, imagemagick, librsvg2-bin, locales, lsb-release, mfruitos-store (= 0.6), procps, psmisc, qml6-module-org-kde-layershell, rsync, sudo, unzip, wget, wmctrl, x11-utils, xdotool, yad, zstd, libappstream5 (>= 1.0.0), libc6 (>= 2.38), libgcc-s1 (>= 3.0), libglib2.0-0t64 (>= 2.40.0), libqt6core6t64 (>= 6.8.2), libqt6dbus6 (>= 6.8.2), libqt6gui6 (>= 6.1.2), libqt6network6 (>= 6.7.2), libqt6qml6 (>= 6.6.0), libqt6quick6 (>= 6.6.0), libstdc++6 (>= 5), qt6-declarative-private-abi (= 6.8.2)
+Homepage: https://github.com/Mengkungkao/mFruit
+Priority: optional
+Section: admin
+Filename: pool/main/m/mfruitos-store/mfruitos-store-pi-apps_0.6_arm64.deb
+Size: 537840
+SHA256: 784cad41c9c37d3b77835ea3494d205476aaf436fe51b8cfd157cc911a685f09
+SHA1: 8850cc11977bd7260686ee845b8f88ecc364f5fb
+MD5sum: 2b4241dd40ffb96eba589c8ef2d9cbfe
+Description: mFruit Store - apps from Pi-Apps
+ With this plugin the apps of Pi-Apps are in mFruit Store too: about 190 for
+ the Raspberry Pi that Debian does not have, such as Obsidian and Visual
+ Studio Code.
+ .
+ Pi-Apps is a project of its own (https://github.com/Botspot/pi-apps). mFruit
+ Store gets a copy of it for each person who opens the Store, and looks for new
+ apps once a day.
+ .
+ Each app is installed by a script of Pi-Apps', which mFruit OS does not check
+ and which runs commands as root. A window asks for the password of an
+ administrator each time. Pi-Apps does not officially support mFruit OS, so
+ some of its apps may not work.
+
+Package: mfruitos-store-pi-apps-dbgsym
+Source: mfruitos-store
+Version: 0.6
+Auto-Built-Package: debug-symbols
+Architecture: arm64
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 15768
+Depends: mfruitos-store-pi-apps (= 0.6)
+Priority: optional
+Section: debug
+Filename: pool/main/m/mfruitos-store/mfruitos-store-pi-apps-dbgsym_0.6_arm64.deb
+Size: 11920880
+SHA256: a59d930b83a745caafd7cfd3afdd946e04f99978a5e20ad19b7c7371777e7cc9
+SHA1: 122d9217af1e565720bdf3f36019a3f376f50437
+MD5sum: d7af91f9368adf0c8582b4df1dc41cec
+Description: debug symbols for mfruitos-store-pi-apps
+Build-Ids: c015385fd539a2e809170f85e85175c6d715f191
+
+Package: mfruitos-system
+Version: 0.9
+Architecture: arm64
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 326
+Depends: dbus-system-bus | default-dbus-system-bus, linux-sysctl-defaults, polkitd, raspi-config, libc6 (>= 2.38), libglib2.0-0t64 (>= 2.80.0)
+Recommends: raspi-utils
+Homepage: https://github.com/Mengkungkao/mFruit
+Priority: optional
+Section: admin
+Filename: pool/main/m/mfruitos-system/mfruitos-system_0.9_arm64.deb
+Size: 46376
+SHA256: 74ba8c7800646388e3657dac1c40a6d1c687f52abe868de9f9bdc140a9d5f81d
+SHA1: c86d07f219b78b5392f71d595c0e13d9ad1cbc82
+MD5sum: 79e8f258e8f6a35898e5582c50ccecf0
+Description: mFruit OS system service: settings that need an administrator
+ mfruitos-system serves org.mfruitos.System1 on the D-Bus system bus, for
+ the mFruit OS Settings app:
+ .
+  - the computer's name, its time zone, and the Raspberry Pi's I2C, SPI,
+    serial port, camera detection, SSH, VNC and Wi-Fi country, read and
+    changed with Raspberry Pi's own raspi-config;
+  - how the computer starts: to the desktop or a console, and who is logged
+    in automatically;
+  - the clock: whether it sets itself from the network, and the time set
+    by hand;
+  - which changed settings wait for a restart;
+  - whether the power supply or heat slows the computer down, as Raspberry
+    Pi's vcgencmd says;
+  - restarting and shutting down.
+ .
+ Its second service, mfruitos-wifi-keepalive, sends the router one ping
+ every 30 seconds while the computer is on Wi-Fi: some routers forget a
+ computer that has been quiet for a couple of minutes. It runs without any
+ rights.
+ .
+ Its third, mfruitos-screens, sets up a screen on HDMI again that came back
+ without saying what it is, as a slow monitor does: it asks until the screen
+ answers, and ends.
+ .
+ Changes are up to polkit: an administrator at the screen may make them;
+ anyone else is asked for an administrator's password. D-Bus starts the
+ service, as root, on the first call. Its interfaces are described in
+ /usr/share/dbus-1/interfaces/org.mfruitos.System1.Settings.xml and
+ org.mfruitos.System1.Power.xml, and busctl calls them from a terminal.
+
+Package: mfruitos-system-dbgsym
+Source: mfruitos-system
+Version: 0.9
+Auto-Built-Package: debug-symbols
+Architecture: arm64
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 242
+Depends: mfruitos-system (= 0.9)
+Priority: optional
+Section: debug
+Filename: pool/main/m/mfruitos-system/mfruitos-system-dbgsym_0.9_arm64.deb
+Size: 104216
+SHA256: 910571918e168224ce254df57e3eea22c65107f7261eb7bd53b066190d765689
+SHA1: 51181410752de894c7bb960f12f7ac22960a0aa5
+MD5sum: 0d9ef1f86c02dcf23854601adbdb00f6
+Description: debug symbols for mfruitos-system
+Build-Ids: 6329372fc9134ea294a9ed1d167f8734cd4578b0 76497d444b185c5d39d88d2d56db658bf762ea30 d2f39c5ea108cf38b01688b72c28ddeadeb08448
+
+Package: mfruitos-theme
+Version: 0.13
+Architecture: arm64
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 245
+Depends: fonts-inter, qml-qt6, qml6-module-qtquick, qml6-module-qtquick-effects, qml6-module-qtquick-shapes, qml6-module-qtquick-templates, qml6-module-qtquick-window, qt6-wayland
+Homepage: https://github.com/Mengkungkao/mFruit
+Priority: optional
+Section: x11
+Filename: pool/main/m/mfruitos-theme/mfruitos-theme_0.13_arm64.deb
+Size: 46296
+SHA256: 238cae08c371eca135ad29f2aa586e65f429d05e8c37828712b5aa23d52199a5
+SHA1: 971c88e98bf7d273937b5b7972f0af8c554ecf0b
+MD5sum: 52e4abb61f09c80a8b43e849dae9acc2
+Description: mFruit OS design tokens and components for Qt Quick
+ The MFruit QML module holds the design tokens of the mFruit OS desktop:
+ colours for light and dark, a type scale in Inter, spacing on a 4-pixel
+ grid, corner radii, three translucent materials and spring motion presets,
+ with a Reduce Motion switch. Import it with "import MFruit".
+ .
+ It also holds the components built from them: app icons with continuous
+ (squircle) corners, toggles, sliders, segmented controls, grouped lists and
+ their rows, sheets, alerts, search fields, notification banners and Control
+ Centre tiles.
+ .
+ Live blur is too slow on a Raspberry Pi, so the materials lay a tint over a
+ picture of the wallpaper that was blurred once and kept.
+ .
+ mfruit-gallery shows every token and component, in light and dark, and can
+ measure its own frame rate.
+ .
+ The module is installed in Qt's architecture-specific QML directory, which
+ is why the package is not Architecture: all.
+
+Package: mfruitos-update
+Version: 0.1
+Architecture: all
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 28
+Depends: apt
+Homepage: https://github.com/Mengkungkao/mFruit
+Priority: optional
+Section: admin
+Filename: pool/main/m/mfruitos-update/mfruitos-update_0.1_all.deb
+Size: 4848
+SHA256: 1e263ad523df4f17baf02f02dc15f57ebc7bcc3061bc621f315f03b7a2bb6010
+SHA1: 31182777b70e05fd81eb9a8f956c4cf8b9bead89
+MD5sum: 925c1eb979b06014d3d6b1662adf3180
+Description: daily check for mFruit OS updates
+ A systemd timer that refreshes APT's package lists once a day and counts
+ the upgrades available from mFruit OS, Raspberry Pi OS and Debian. The
+ login message then says how many there are. Nothing is installed without
+ the user: updates are installed with "sudo apt full-upgrade".
+ .
+ The timer is not turned on when the package is installed. On a new mFruit
+ OS image, mfruitos-firstboot turns it on at the first boot; elsewhere run
+ "sudo systemctl enable --now mfruitos-update-check.timer".
+
+Package: mfruitos-venv
+Version: 0.1
+Architecture: all
+Maintainer: Mengkungkao <mengkungkao@gmail.com>
+Installed-Size: 29
+Depends: python3, python3-venv
+Multi-Arch: foreign
+Homepage: https://github.com/Mengkungkao/mFruit
+Priority: optional
+Section: python
+Filename: pool/main/m/mfruitos-venv/mfruitos-venv_0.1_all.deb
+Size: 7412
+SHA256: 2e088c0b555a78b727b43b32d160f4e2b5747437aa3d20247c81e8c53f10ebe3
+SHA1: 6f6d4a7fa8eed1e72a1d54167f0d57a43156e160
+MD5sum: 0f211513cf01c988a10f75274a3a3e06
+Description: Python virtual environments that keep apt's packages
+ mfruit-venv DIR makes a Python virtual environment in DIR, where pip can
+ install packages, that can also import the Python packages installed with
+ apt, such as gpiozero and picamera2. It is the same as
+ "python3 -m venv --system-site-packages DIR", with checks. In bash login
+ shells it also activates the environment, so
+ "mfruit-venv myproj && pip install requests" works.
+ .
+ It warns when a copy of Picamera2 or libcamera from pip hides the one
+ installed with apt: only the apt packages work with the Raspberry Pi camera.
+

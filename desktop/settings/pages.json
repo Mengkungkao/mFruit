@@ -131,6 +131,25 @@
                     ]
                 },
                 {
+                    "id": "desktop-dock",
+                    "title": "Desktop & Dock",
+                    "glyph": "grid",
+                    "tint": "teal",
+                    "summary": "The dock, the icons on the home screen, and what windows do.",
+                    "keywords": ["taskbar", "panel", "home screen", "launcher"],
+                    "items": [
+                        { "id": "dock-size", "title": "Dock Size", "keywords": ["bigger", "smaller", "icons"] },
+                        { "id": "dock-grow", "title": "Grow Under the Pointer", "keywords": ["magnification", "zoom", "icons"] },
+                        { "id": "dock-place", "title": "Dock With Windows Open", "keywords": ["hide", "auto-hide", "always visible", "show"] },
+                        { "id": "dock-running", "title": "Show Running Apps in the Dock", "keywords": ["open apps", "recent"] },
+                        { "id": "dock-reset", "title": "Put the Dock Back", "keywords": ["reset", "default"] },
+                        { "id": "home-icons", "title": "Home Screen Icon Size", "keywords": ["bigger", "smaller", "large icons"] },
+                        { "id": "home-reset", "title": "Put the Apps Back", "keywords": ["reset", "home screen", "layout", "arrange"] },
+                        { "id": "title-click", "title": "Double-Click the Title Bar", "keywords": ["maximise", "maximize", "minimise", "minimize", "full screen"] },
+                        { "id": "edge-split", "title": "Drag to an Edge to Split", "keywords": ["snap", "tile", "tiling", "half", "split screen"] }
+                    ]
+                },
+                {
                     "id": "display",
                     "title": "Display",
                     "glyph": "display",

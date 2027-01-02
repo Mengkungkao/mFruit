@@ -33,6 +33,13 @@ DockApps::DockApps(QObject *parent)
     connect(windows, &QAbstractItemModel::dataChanged, this, &DockApps::rebuild);
     connect(windows, &QAbstractItemModel::modelReset, this, &DockApps::rebuild);
     connect(Apps::instance(), &Apps::changed, this, &DockApps::rebuild);
+    m_showRunning = m_choices.runningApps();
+    connect(&m_choices, &DeskChoices::changed, this, [this] {
+        if (m_choices.runningApps() == m_showRunning)
+            return;
+        m_showRunning = m_choices.runningApps();
+        rebuild();
+    });
     rebuild();
 }
 
@@ -67,6 +74,9 @@ void DockApps::rebuild()
         const QString id = apps->idForAppId(w.appId);
         const QString key = id.isEmpty() ? u"appid:"_s + w.appId : id;
         auto it = byKey.constFind(key);
+        // One that is not kept in the dock, when those are not wanted.
+        if (it == byKey.cend() && !m_showRunning)
+            continue;
         if (it == byKey.cend()) {
             Item item;
             item.key = key;

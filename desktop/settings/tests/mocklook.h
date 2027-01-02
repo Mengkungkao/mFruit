@@ -5,6 +5,7 @@
 #pragma once
 
 #include "accesschoices.h"
+#include "deskchoices.h"
 #include "inputchoices.h"
 #include "desktoplook.h"
 #include "notificationchoices.h"
@@ -25,7 +26,7 @@ public:
 
     // As mFruit OS comes: light, orange, the gradient, no own picture, and
     // nothing chosen for accessibility, the mouse, the keyboard or the
-    // notifications, and no app that has sent one.
+    // notifications, the dock and the windows, and no app that has sent one.
     Q_INVOKABLE void reset();
 
     // What the settings say, and changing them as another program would.
@@ -54,4 +55,5 @@ private:
     AccessChoices m_access;
     InputChoices m_input;
     NotificationChoices m_notifications;
+    DeskChoices m_desk;
 };

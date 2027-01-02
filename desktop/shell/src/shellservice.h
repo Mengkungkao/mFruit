@@ -57,6 +57,10 @@ public Q_SLOTS:
     // its desktop file ID, such as org.mfruitos.Settings.desktop. False if it
     // has no window.
     Q_SCRIPTABLE bool ShowApp(const QString &desktopId);
+    // Puts the dock's first apps back, and the apps on the home screen where
+    // they were at first: for Settings, which asks the person before.
+    Q_SCRIPTABLE void ResetDock();
+    Q_SCRIPTABLE void ResetHome();
 
 Q_SIGNALS:
     void toggleSearchRequested();

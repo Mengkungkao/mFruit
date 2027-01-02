@@ -1,9 +1,28 @@
+mfruitos-settings (0.39) trixie; urgency=medium
+
+  * Who is logged in, the Desktop & Dock page and the Display page's pictures
+    of the screens as they are, in one with the Notifications and Keyboard &
+    Mouse pages.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 18:45:00 +1100
+
 mfruitos-settings (0.38) trixie; urgency=medium
 
-  * 0.35 and 0.36 in one: the Notifications and Keyboard & Mouse pages, and
-    the Display page's pictures of the screens as they are.
+  * The list begins with who is logged in, over the search field, in the
+    place of the large title, which the window's bar has already. More of the
+    list fits on a small screen.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 18:10:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 18:20:00 +1100
+
+mfruitos-settings (0.37) trixie; urgency=medium
+
+  * A Desktop & Dock page: how large the dock is and how much it grows under
+    the pointer, where it is while windows are open, whether it has the apps
+    that only run, the size of the icons on the home screen, and what a
+    double-click on a title bar and a drag to the edge do. The dock and the
+    home screen can be put back as they were at first.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 17:37:43 +1100
 
 mfruitos-settings (0.36) trixie; urgency=medium
 

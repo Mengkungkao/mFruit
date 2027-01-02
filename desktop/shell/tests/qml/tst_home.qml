@@ -96,6 +96,20 @@ Item {
             compare(Sizes.appIcon(3840, 2160), 72);
         }
 
+        // Another size, and back: the pages are as they were.
+        function test_0_another_size() {
+            const before = HomeLayout.describe();
+            home.iconScale = 0.8;
+            compare(home.iconSize, 32);
+            compare(home.columns, 3); // the names keep their room
+            home.iconScale = 1.25;
+            compare(home.iconSize, 50);
+            tryVerify(() => HomeLayout.capacity === home.columns * home.rows);
+            home.iconScale = 1;
+            tryCompare(HomeLayout, "capacity", 6);
+            compare(HomeLayout.describe(), before);
+        }
+
         function test_1_icons_fill_pages() {
             compare(home.columns, 3);
             compare(home.rows, 2);

@@ -7,6 +7,8 @@
 // for an app's state and for changes by its key: rows move while it is open.
 #pragma once
 
+#include "deskchoices.h"
+
 #include <QAbstractListModel>
 #include <QHash>
 #include <QSet>
@@ -108,6 +110,8 @@ private:
         bool operator==(const Item &) const = default;
     };
     AppUnits *m_units;
+    DeskChoices m_choices;
+    bool m_showRunning = true;
     int m_revision = 0;
     QStringList m_pinned;
     QList<Item> m_items;

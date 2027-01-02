@@ -11,6 +11,10 @@
 // edge. A finger does the same and it stays a while. With no window showing
 // it takes no input and stays back: the dock on the desktop is all there is.
 //
+// Settings' Desktop & Dock page can have it stay in front while windows show
+// (Always Visible), or come up from below the edge every time, with no window
+// showing too (Hidden).
+//
 // labwc only tells the shell what windows show, not where (the
 // foreign-toplevel protocol has no geometry), so this is the same on every
 // screen.
@@ -25,14 +29,22 @@ ShellWindow {
     // The dock on the desktop on this screen: its size, its apps, and the
     // pointer and fingers on it.
     required property Dock dock
+    // Carries an app that is dragged from here.
+    property DockDrag drag: null
 
     scope: "mfruit-shell-dock-front"
     title: "mfruit-shell dock front"
     layer: ShellWindow.TopLayer
     edges: ShellWindow.BottomEdge
-    exclusiveZone: 0
+    // In the dock's own room, when it reserves one.
+    exclusiveZone: dock.reserves ? -1 : 0
     width: dock.width
     height: dock.height
+
+    function showChange() {
+        if (dock.entrance.done)
+            shelf.reveal(2500);
+    }
 
     // The wallpaper, blurred once, under the material: once a window has
     // shown, so the shell starts with one blur less.
@@ -48,8 +60,14 @@ ShellWindow {
         width: parent.width
         height: implicitHeight
         front: true
-        mode: Windows.showing === Windows.Maximised ? DockShelf.Hide
-            : Windows.showing === Windows.Windowed ? DockShelf.Behind : DockShelf.Rest
+        mode: root.dock.withWindows === "hidden" ? DockShelf.Hide
+            : Windows.showing === Windows.Maximised && !root.dock.reserves ? DockShelf.Hide
+            : Windows.showing !== Windows.NoWindow ? DockShelf.Behind : DockShelf.Rest
+        // The one on the desktop makes room for an app from the home screen.
+        always: root.dock.reserves && !root.dock.dropTarget
+        // With no window there is nothing at the edge to tap by mistake.
+        revealHeight: Windows.showing === Windows.NoWindow ? 12 : 2
+        magnification: root.dock.magnification
         held: root.dock.pointerOn || root.dock.menuOpen
         model: DockApps
         iconSize: root.dock.iconSize
@@ -57,7 +75,16 @@ ShellWindow {
         backdrop: blurred.texture
         screenPosition: Qt.point((root.dock.screenWidth - root.width) / 2, root.dock.screenHeight - root.height)
 
+        // Hidden, this is the only dock on the home screen too. Over windows
+        // nothing is dragged, whether the home screen is still arranged or not.
+        arranging: root.dock.arranging && Windows.showing === Windows.NoWindow
+
         onActivated: index => DockApps.activate(index)
+        onDragStarted: root.drag?.begin(shelf)
+        onDragMoved: root.drag?.follow()
+        onPlaced: (key, position) => DockApps.place(key, position)
+        onTakenOut: key => root.drag?.takeOut(key)
+        onLetDown: key => root.drag?.land(key)
         onMenuRequested: (key, anchor, touch) => root.dock.menuRequested(key, Qt.rect(screenPosition.x + anchor.x,
                                                                                     screenPosition.y + anchor.y,
                                                                                     anchor.width, anchor.height), touch)
@@ -73,6 +100,13 @@ ShellWindow {
 
         function onTouched() {
             shelf.reveal(shelf.touchHold);
+        }
+        // Settings changes how it looks: where the person can see it.
+        function onIconScaleChanged() {
+            root.showChange();
+        }
+        function onMagnificationChanged() {
+            root.showChange();
         }
     }
 

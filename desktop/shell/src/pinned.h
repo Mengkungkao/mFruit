@@ -26,6 +26,8 @@ public:
     // Before another that is there, or after the others when `before` is
     // not; one that is there already moves.
     void put(const QString &id, const QString &before);
+    // What the shell came with again, or the system's (shell.conf).
+    void reset();
     // Reads the settings again.
     void reload();
 

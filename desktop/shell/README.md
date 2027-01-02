@@ -253,6 +253,24 @@ How long the screen is black is mostly how long the shell takes to load, and
 mfruitos-session has its files read into memory beside the login screen
 (`mfruitos-preload.service`).
 
+## What can be chosen for the dock
+
+Settings' Desktop & Dock page has the dock's size and how much an icon grows,
+whether it shows apps that only run, and where it is while windows are open:
+
+- **Behind Windows**, as it is at first and as described above;
+- **Always Visible**: the dock on the desktop reserves its room, so windows
+  stop above it, and the one in front stays there for as long as windows show.
+  While the on-screen keyboard shows it is as Behind Windows: a small screen
+  has no room for both;
+- **Hidden**: the dock on the desktop is away, and the one in front comes up
+  at the edge, with no window showing too. An app dragged from the home screen
+  to the bottom brings the dock up.
+
+While the size or the growing is changed the dock comes in front for a moment.
+`ResetDock` and `ResetHome` (`org.mfruitos.Shell`) put its first apps and the
+first arrangement of the home screen back.
+
 ## Dragging apps in the dock
 
 Only while the home screen is arranged: hold an app or an empty place on it
@@ -703,6 +721,8 @@ shell's log says `a Bluetooth speaker is linked without its sound`.
 | `ShellService` | `toggleSearchRequested()`, `switchRequested(step)`, `toggleSwitcherRequested()`, `toggleControlCentreRequested()`, `toggleScreensRequested()`, `toggleNotificationsRequested()`, when something calls `ToggleSearch`, `NextWindow` or `PreviousWindow`, `ToggleSwitcher`, `ToggleControlCentre`, `ToggleScreens`, `ToggleNotifications`; `altHeld()`. `ShowApp` brings an app's window forward | `org.mfruitos.Shell` at `/org/mfruitos/Shell` on the session bus |
 | `Appearance` | `dark`, `accent`, `wallpaper`, `ownPicture`; `setDark` | GNOME's `org.gnome.desktop.interface` and `org.gnome.desktop.background` in GSettings, watched for changes (`DesktopLook` in `desktop/common`, shared with Settings); names the theme for both in `gtk-theme` and in labwc's `rc.xml` |
 | `InputSettings` | | The mouse, the trackpad and the keyboard as chosen on Settings' Keyboard & Mouse page (GNOME's settings and `org.mfruitos.desktop.input`, `InputChoices`): written into the person's `rc.xml` (`<libinput>`, `<keyboard>`, `<mouse>`) and `environment` (`XKB_DEFAULT_*`), then `SIGHUP` to labwc. Nothing is written until something is chosen |
+| `DeskChoices` | `dockSize`, `magnification`, `withWindows`, `runningApps`, `homeIconSize`, `homeIconScale`, `doubleClick`, `edgeSplit` | What was chosen on Settings' Desktop & Dock page: `org.mfruitos.desktop.dock` and GNOME's `org.gnome.desktop.wm.preferences`, watched for changes (`desktop/common`, shared with Settings) |
+| `WindowSettings` | | labwc's part of those, written into the person's `rc.xml`: a `<context name="Title">` with the double-click, and `<snapping><range>`; then `SIGHUP` to labwc. Nothing is written until something is chosen |
 | `AccessChoices` | `textScale`, `pointerSize`, `reduceMotion`, `highContrast`, `zoomLens`, `keyboardAlways` | GNOME's settings and `org.mfruitos.desktop.a11y`, watched for changes; `Appearance` writes what labwc does of them to `~/.config/labwc/rc.xml` and `environment` |
 | `SessionControl` | `canLogOut`, `canReboot`, `canPowerOff`; `logOut`, `reboot`, `powerOff`, `act` | labwc (`$LABWC_PID`) and systemd-logind |
 | `Keyboard` | `available` (squeekboard is installed and its autostart file is there), `running`, `visible`; `toggle` | `sm.puri.OSK0` at `/sm/puri/OSK0` on the session bus (its owner watched, its `Visible` followed); the autostart folder, watched for changes; the keyboards connected, from udev and its events (`KeyboardDevices`); sets GNOME's `screen-keyboard-enabled` in GSettings |

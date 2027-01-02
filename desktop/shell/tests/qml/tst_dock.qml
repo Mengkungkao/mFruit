@@ -97,6 +97,11 @@ Item {
             shelf.held = false;
             shelf.touchHold = 3000;
             shelf.arranging = false;
+            shelf.always = false;
+            shelf.away = false;
+            shelf.dropTarget = false;
+            shelf.magnification = 1.5;
+            shelf.iconSize = 40;
             apps.clear();
             apps.append(app("Alder", false));
             apps.append(app("Birch", true));
@@ -739,6 +744,81 @@ Item {
                           firstUnpinned: false });
             verify(!shelf.loaded);
             tryCompare(shelf, "loaded", true);
+        }
+
+        // Settings' Always Visible: in front for as long as windows show, and
+        // the one on the desktop is all there is without.
+        function test_frontAlways() {
+            shelf.front = true;
+            shelf.always = true;
+            verify(!shelf.shown);
+            shelf.mode = DockShelf.Behind;
+            verify(shelf.shown);
+            const p = iconPoint(2);
+            mouseMove(shelf, p.x, p.y);
+            mouseMove(shelf, 5, 5);
+            wait(shelf.hideDelay + 200);
+            verify(shelf.shown);
+            // An app from the home screen: the one under it makes the room.
+            shelf.always = false;
+            verify(!shelf.shown);
+            shelf.mode = DockShelf.Rest;
+            shelf.always = true;
+            tryCompare(shelf, "hidden", true);
+        }
+
+        // Hidden: the one on the desktop is away, but for an app that is
+        // dragged to it.
+        function test_awayFromTheDesktop() {
+            shelf.away = true;
+            verify(!shelf.shown);
+            tryCompare(shelf, "hidden", true);
+            shelf.dropKey = "gorse.desktop";
+            shelf.dropX = 0;
+            shelf.dropTarget = true;
+            verify(shelf.shown);
+            tryVerify(() => Math.abs(shelf.shelfRect.y - shelf.headroom) < 0.01);
+            verify(shelf.gapAt >= 0);
+            shelf.dropTarget = false;
+            tryCompare(shelf, "hidden", true);
+            shelf.away = false;
+            verify(shelf.shown);
+        }
+
+        // With nothing else there, the one in front comes up at the edge.
+        function test_hiddenComesUpOnTheEmptyDesktop() {
+            shelf.front = true;
+            shelf.mode = DockShelf.Hide;
+            tryCompare(shelf, "hidden", true);
+            shelf.revealHeight = 12;
+            mouseMove(shelf, shelf.width / 2, shelf.height - 11);
+            tryCompare(shelf, "shown", true);
+            mouseMove(shelf, 5, 5);
+            tryCompare(shelf, "shown", false);
+            shelf.revealHeight = 2;
+        }
+
+        // Grow Under the Pointer, off: the icons keep their size, and the
+        // names still show.
+        function test_doesNotGrow() {
+            shelf.magnification = 1;
+            settle();
+            const p = iconPoint(2);
+            mouseMove(shelf, p.x, p.y);
+            tryCompare(shelf, "grow", 1);
+            compare(shelf.scaleAt(2), 1);
+            compare(shelf.hoveredIndex, 2);
+            compare(shelf.grownSize, shelf.iconSize);
+        }
+
+        function test_anotherSize() {
+            shelf.iconSize = 60;
+            settle();
+            compare(shelf.shelfHeight, 60 + 2 * shelf.padding);
+            const p = iconPoint(1);
+            mouseClick(shelf, p.x, p.y);
+            compare(activated.count, 1);
+            compare(activated.signalArguments[0][0], 1);
         }
 
         function test_emptyDock() {

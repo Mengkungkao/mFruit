@@ -1,8 +1,9 @@
 // The dock at the bottom of one screen, on the desktop: the shelf of apps
 // (DockShelf), a little above the screen's edge, on the bottom layer, over
-// the wallpaper and under the apps' windows. It always shows where they
-// leave it room, and reserves none: maximised apps reach the bottom of the
-// screen, over it. The home screen keeps its icons clear of it. It rises
+// the wallpaper and under the apps' windows. It shows where they leave it
+// room, and reserves none: maximised apps reach the bottom of the screen,
+// over it. Settings' Desktop & Dock page can have it reserve its room
+// (Always Visible), or be away here too (Hidden). The home screen keeps its icons clear of it. It rises
 // into place as the desktop fades in, when the shell starts (Entrance).
 //
 // Over the windows, DockFront brings the same shelf forward when the
@@ -31,11 +32,21 @@ ShellWindow {
 
     readonly property int screenWidth: Screen.width
     readonly property int screenHeight: Screen.height
-    // Icons are as big as on the home screen (sizes.js): 56 pixels on a
-    // 1080-line screen. The shelf is a little more, about a fourteenth of
+    // What was chosen on Settings' Desktop & Dock page (DeskChoices): times
+    // the size for the screen, how large an icon grows, and where the dock is
+    // with windows open, "behind", "visible" or "hidden".
+    property real iconScale: 1
+    property alias magnification: shelf.magnification
+    property string withWindows: "behind"
+    // Always visible, it keeps the windows off its room, but not while the
+    // on-screen keyboard shows: a small screen has none to spare.
+    readonly property bool reserves: withWindows === "visible" && !Keyboard.visible
+
+    // At first icons are as big as on the home screen (sizes.js): 56 pixels on
+    // a 1080-line screen. The shelf is a little more, about a fourteenth of
     // the screen. With more apps than fit across nine tenths of the screen,
     // they get smaller, down to 20.
-    readonly property int screenIconSize: Sizes.appIcon(screenWidth, screenHeight)
+    readonly property int screenIconSize: Math.round(Sizes.appIcon(screenWidth, screenHeight) * iconScale)
     readonly property int iconSize: Math.max(20, Math.min(screenIconSize,
                                                           Math.floor(screenWidth * 0.9 / (DockApps.count * 1.1 + 0.4))))
     // The shelf floats this far above the screen's bottom edge.
@@ -73,7 +84,7 @@ ShellWindow {
     title: "mfruit-shell dock"
     layer: ShellWindow.BottomLayer
     edges: ShellWindow.BottomEdge
-    exclusiveZone: 0
+    exclusiveZone: reserves ? dockHeight : 0
     width: screenWidth
     height: shelf.implicitHeight
 
@@ -104,6 +115,7 @@ ShellWindow {
         width: parent.width
         height: implicitHeight
         model: DockApps
+        away: root.withWindows === "hidden"
         iconSize: root.iconSize
         bottomGap: root.gap
         backdrop: blurred.texture
@@ -126,7 +138,16 @@ ShellWindow {
     InputRegion {
         window: root
         rect: shelf.inputRect
+        active: shelf.shown
     }
 
-    Component.onCompleted: console.info("mfruit-shell: dock on " + Screen.name + ", " + dockHeight + " pixels tall")
+    function sayHeight() {
+        console.info("mfruit-shell: dock on " + Screen.name + ", " + dockHeight + " pixels tall");
+    }
+
+    onDockHeightChanged: {
+        if (entrance.done)
+            sayHeight();
+    }
+    Component.onCompleted: sayHeight()
 }

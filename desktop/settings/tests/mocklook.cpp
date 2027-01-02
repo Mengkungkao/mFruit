@@ -108,6 +108,10 @@ void MockLook::reset()
     m_notifications.setQuietFrom(22 * 60);
     m_notifications.setQuietTo(7 * 60);
     m_notifications.setBannerSeconds(5);
+    m_desk.restoreDock();
+    m_desk.restoreHome();
+    m_desk.setDoubleClick(u"full-screen"_s);
+    m_desk.setEdgeSplit(true);
     m_look.setDark(false);
     m_look.setAccent(u"orange"_s);
     m_look.setWallpaper({}, {});

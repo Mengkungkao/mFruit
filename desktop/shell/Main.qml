@@ -47,6 +47,7 @@ QtObject {
                 entrance: perScreen.entrance
                 barHeight: perScreen.statusBar.height
                 dockHeight: perScreen.dock.dockHeight
+                iconScale: shell.deskChoices.homeIconScale
                 visible: true
                 onSearchRequested: shell.search.open()
 
@@ -83,6 +84,9 @@ QtObject {
                 screen: perScreen.screen
                 entrance: perScreen.entrance
                 visible: true
+                iconScale: shell.deskChoices.dockSize
+                magnification: shell.deskChoices.magnification
+                withWindows: shell.deskChoices.withWindows
                 menuOpen: perScreen.dockMenu.dockStays
                 arranging: perScreen.background.homeScreen.editing
                 dropTarget: perScreen.background.homeScreen.overDock
@@ -128,6 +132,7 @@ QtObject {
             property DockFront dockFront: DockFront {
                 screen: perScreen.screen
                 dock: perScreen.dock
+                drag: perScreen.dockDrag
                 visible: true
             }
             // The home screen's folder that is open, in front of the apps.
@@ -620,6 +625,13 @@ QtObject {
     // The mouse, the trackpad and the keyboard, as Settings' Keyboard & Mouse
     // page has them.
     property InputSettings inputSettings: InputSettings {
+    }
+
+    // The dock, the home screen and the windows, as Settings' Desktop & Dock
+    // page has them. What is labwc's goes into its file.
+    property DeskChoices deskChoices: DeskChoices {
+    }
+    property WindowSettings windowSettings: WindowSettings {
     }
 
     // And for the terminals it starts.

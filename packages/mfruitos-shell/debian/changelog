@@ -1,3 +1,11 @@
+mfruitos-shell (0.59) trixie; urgency=medium
+
+  * 0.56 and 0.58 in one: what was chosen on Settings' Desktop & Dock page,
+    and the dock's apps dragged only while the home screen is arranged. With
+    the dock Hidden too, where the one that comes up is the only one.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 18:45:00 +1100
+
 mfruitos-shell (0.58) trixie; urgency=medium
 
   * Apps in the dock are dragged only while the home screen is arranged. A
@@ -11,6 +19,17 @@ mfruitos-shell (0.57) trixie; urgency=medium
     Keyboard & Mouse pages, the dock's ends, and the small Power page.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 18:10:00 +1100
+
+mfruitos-shell (0.56) trixie; urgency=medium
+
+  * The dock, the home screen and the windows go by what was chosen on
+    Settings' Desktop & Dock page: the dock can be larger or smaller, stay in
+    front with windows stopping above it, or stay away until the pointer is
+    at the edge. Everything is at first as it was.
+  * org.mfruitos.desktop.dock: those choices. ResetDock and ResetHome on the
+    session bus put the dock's apps and the home screen back.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 17:37:43 +1100
 
 mfruitos-shell (0.55) trixie; urgency=medium
 

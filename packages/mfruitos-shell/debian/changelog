@@ -1,4 +1,4 @@
-mfruitos-shell (0.60) trixie; urgency=medium
+mfruitos-shell (0.61) trixie; urgency=medium
 
   * One dock is seen at a time. Each screen's dock goes by the windows on
     that screen: with an app in full screen on one, a second dock came up

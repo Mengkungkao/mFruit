@@ -3,7 +3,7 @@
 # links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
 # Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-settings VERSION 0.36 LANGUAGES C CXX)
+project(mfruitos-settings VERSION 0.38 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick WaylandClient)
 # The sound server's client library, for the Sound page.
@@ -13,6 +13,8 @@ pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse)
 pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
 # The keyboards and touch screens connected, for choosing a passcode.
 pkg_check_modules(UDEV REQUIRED IMPORTED_TARGET libudev)
+# Which keyboard layouts can type Latin letters.
+pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
 # The compositor's, for the Display page, and its scanner, which makes C code
 # of a protocol.
 pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
@@ -68,6 +70,12 @@ set(settings_sources
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
     "${common_dir}/accesschoices.h" "${common_dir}/accesschoices.cpp"
+    "${common_dir}/inputchoices.h" "${common_dir}/inputchoices.cpp"
+    "${common_dir}/notificationchoices.h" "${common_dir}/notificationchoices.cpp"
+    "${common_dir}/keyboardlayouts.h" "${common_dir}/keyboardlayouts.cpp"
+    src/notificationapps.h src/notificationapps.cpp
+    "${common_dir}/iconprovider.h" "${common_dir}/iconprovider.cpp"
+    "${common_dir}/icontile.h" "${common_dir}/icontile.cpp"
     "${common_dir}/restchoices.h" "${common_dir}/restchoices.cpp"
     "${common_dir}/lockchoices.h" "${common_dir}/lockchoices.cpp"
     "${common_dir}/account.h" "${common_dir}/account.cpp"
@@ -107,6 +115,9 @@ set(settings_qml
     qml/DeviceRow.qml
     qml/SoundPage.qml
     qml/SliderRow.qml
+    qml/StepRow.qml
+    qml/KeyboardPage.qml
+    qml/NotificationsPage.qml
     qml/DisplayPage.qml
     qml/ScreenLayout.qml
     qml/ChoiceSheet.qml
@@ -170,7 +181,7 @@ target_compile_definitions(mfruitsettings PRIVATE MFRUIT_LOG_CATEGORY="mfruit.se
 target_compile_options(mfruitsettings PRIVATE -Wall -Wextra)
 target_compile_definitions(mfruitsettings PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING)
 target_link_libraries(mfruitsettings PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick
-    PRIVATE PkgConfig::PULSE PkgConfig::GIO PkgConfig::UDEV outputprotocol)
+    PRIVATE PkgConfig::PULSE PkgConfig::GIO PkgConfig::UDEV PkgConfig::XKBCOMMON outputprotocol)
 typing_rule(mfruitsettings)
 
 qt_add_executable(mfruit-settings src/main.cpp)
@@ -258,16 +269,20 @@ if(BUILD_TESTING)
     add_custom_command(OUTPUT "${test_schemas}/gschemas.compiled"
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${test_schemas}"
         COMMAND "${CMAKE_COMMAND}" -E copy "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml"
-                "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml" "${test_schemas}"
+                "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
+                "${common_dir}/schemas/org.mfruitos.desktop.input.gschema.xml"
+                "${common_dir}/schemas/org.mfruitos.desktop.notifications.gschema.xml" "${test_schemas}"
         COMMAND "${COMPILE_SCHEMAS}" --strict "${test_schemas}"
         DEPENDS "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml" "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
+                "${common_dir}/schemas/org.mfruitos.desktop.input.gschema.xml"
+                "${common_dir}/schemas/org.mfruitos.desktop.notifications.gschema.xml"
         VERBATIM)
     add_custom_target(test-schemas DEPENDS "${test_schemas}/gschemas.compiled")
     # How the desktop looks, in those settings, and the copy of a picture.
     qt_add_executable(tst_appearance tests/tst_appearance.cpp tests/mocklook.h tests/mocklook.cpp)
     target_include_directories(tst_appearance PRIVATE tests)
     target_compile_definitions(tst_appearance PRIVATE TEST_SCHEMAS="${test_schemas}")
-    target_link_libraries(tst_appearance PRIVATE mfruitsettings Qt6::Gui Qt6::Test)
+    target_link_libraries(tst_appearance PRIVATE mfruitsettings PkgConfig::GIO Qt6::Gui Qt6::Test)
     add_dependencies(tst_appearance test-schemas)
     add_test(NAME appearance COMMAND tst_appearance)
     set_tests_properties(appearance PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -277,6 +292,27 @@ if(BUILD_TESTING)
     target_link_libraries(tst_accessibility PRIVATE mfruitsettings PkgConfig::GIO Qt6::Test)
     add_dependencies(tst_accessibility test-schemas)
     add_test(NAME accessibility COMMAND tst_accessibility)
+    # What the person chose for the mouse and the keyboard, in those
+    # settings, and the keyboard layouts.
+    qt_add_executable(tst_inputs tests/tst_inputs.cpp)
+    target_compile_definitions(tst_inputs PRIVATE TEST_SCHEMAS="${test_schemas}")
+    target_link_libraries(tst_inputs PRIVATE mfruitsettings PkgConfig::GIO Qt6::Test)
+    add_dependencies(tst_inputs test-schemas)
+    add_test(NAME inputs COMMAND tst_inputs)
+    # What the person chose for notifications.
+    qt_add_executable(tst_notificationchoices tests/tst_notificationchoices.cpp)
+    target_compile_definitions(tst_notificationchoices PRIVATE TEST_SCHEMAS="${test_schemas}")
+    target_link_libraries(tst_notificationchoices PRIVATE mfruitsettings PkgConfig::GIO Qt6::Test)
+    add_dependencies(tst_notificationchoices test-schemas)
+    add_test(NAME notificationchoices COMMAND tst_notificationchoices)
+    # The apps that sent one, and one to try, on a bus of the test's own.
+    qt_add_executable(tst_notificationapps tests/tst_notificationapps.cpp
+        "${common_dir}/tests/testbus.h" "${common_dir}/tests/testbus.cpp")
+    target_include_directories(tst_notificationapps PRIVATE "${common_dir}/tests")
+    target_compile_definitions(tst_notificationapps PRIVATE TEST_SCHEMAS="${test_schemas}")
+    target_link_libraries(tst_notificationapps PRIVATE mfruitsettings PkgConfig::GIO Qt6::DBus Qt6::Test)
+    add_dependencies(tst_notificationapps test-schemas)
+    add_test(NAME notificationapps COMMAND tst_notificationapps)
     # Whether a window can be seen.
     qt_add_executable(tst_windowseen tests/tst_windowseen.cpp)
     target_link_libraries(tst_windowseen PRIVATE mfruitsettings Qt6::Quick Qt6::Test)
@@ -366,7 +402,7 @@ if(MFRUITOS_QML_IMPORT_PATH)
         target_include_directories(tst_qml PRIVATE tests "${common_dir}/tests")
         add_dependencies(tst_qml test-schemas)
         target_link_libraries(tst_qml PRIVATE mfruitsettings mfruitsettingsplugin outputprotocol
-            PkgConfig::WAYLAND_SERVER Qt6::Core Qt6::DBus Qt6::Qml Qt6::QuickTest)
+            PkgConfig::WAYLAND_SERVER PkgConfig::GIO Qt6::Core Qt6::DBus Qt6::Qml Qt6::QuickTest)
         target_compile_definitions(tst_qml PRIVATE
             QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/qml" TEST_SCHEMAS="${test_schemas}")
         add_test(NAME qml COMMAND tst_qml)

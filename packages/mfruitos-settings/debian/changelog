@@ -1,3 +1,10 @@
+mfruitos-settings (0.38) trixie; urgency=medium
+
+  * 0.35 and 0.36 in one: the Notifications and Keyboard & Mouse pages, and
+    the Display page's pictures of the screens as they are.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 18:10:00 +1100
+
 mfruitos-settings (0.36) trixie; urgency=medium
 
   * The Display page's pictures of Extend, Duplicate and a single screen show
@@ -6,6 +13,23 @@ mfruitos-settings (0.36) trixie; urgency=medium
     one was alone in the second row.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 17:00:00 +1100
+
+mfruitos-settings (0.35) trixie; urgency=medium
+
+  * A Notifications page: Do Not Disturb, by hand or at the same hours every
+    day, how long a banner shows, with one to try, and what each app that has
+    sent a notification may do.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 13:50:44 +1100
+
+mfruitos-settings (0.34) trixie; urgency=medium
+
+  * A Keyboard & Mouse page: pointer and scroll speed, natural scrolling, the
+    main button, double-clicks, the trackpad when there is one, the keyboard's
+    layout, how a held key repeats, what Caps Lock does, and Control and
+    Command swapped for Mac keyboards.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 13:08:53 +1100
 
 mfruitos-settings (0.33) trixie; urgency=medium
 

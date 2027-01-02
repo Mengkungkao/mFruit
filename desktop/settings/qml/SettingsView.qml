@@ -67,7 +67,9 @@ FocusScope {
         accessibility: accessibilityComponent,
         appearance: appearanceComponent,
         display: displayComponent,
+        keyboard: keyboardComponent,
         "lock-screen": lockScreenComponent,
+        notifications: notificationsComponent,
         sound: soundComponent,
         "raspberry-pi": raspberryPiComponent
     })
@@ -500,6 +502,24 @@ FocusScope {
         DisplayPage {
             catalog: catalog
             display: display
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
+        id: keyboardComponent
+
+        KeyboardPage {
+            catalog: catalog
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
+        id: notificationsComponent
+
+        NotificationsPage {
+            catalog: catalog
             onBack: navigator.back()
         }
     }

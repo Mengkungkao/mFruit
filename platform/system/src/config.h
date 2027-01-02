@@ -31,6 +31,9 @@ typedef struct {
   char *passcodes;      /* /var/lib/mfruitos-passcode */
   char *autologin;      /* the drop-in of getty@tty1.service that logs someone in */
   char *cmdline;        /* /boot/firmware/cmdline.txt */
+  char *keyboard;       /* /etc/default/keyboard */
+  char *layouts;        /* xkb-data's list of keyboard layouts */
+  char *setupcon;       /* setupcon, which keeps the console's keyboard */
   char *drm;            /* /sys/class/drm, with the screens' plugs */
   char *wayvnc;         /* the VNC server: /usr/bin/wayvnc */
   char *apt_get;        /* apt-get */
@@ -43,7 +46,7 @@ typedef struct {
 /* The configuration for the environment envp, which tests change with
  * $MFRUITOS_SYSTEM_RASPI_CONFIG (another raspi-config),
  * $MFRUITOS_SYSTEM_APT_GET (another apt-get), $MFRUITOS_SYSTEM_VCGENCMD
- * (another vcgencmd), $MFRUITOS_SYSTEM_ROOT (a folder that stands for / for
+ * (another vcgencmd), $MFRUITOS_SYSTEM_SETUPCON (another setupcon), $MFRUITOS_SYSTEM_ROOT (a folder that stands for / for
  * the files above) and $MFRUITOS_SYSTEM_TIMEOUT (seconds). RestartNeeded is kept in
  * $RUNTIME_DIRECTORY, which systemd gives, or /run/mfruitos-system. */
 SystemConfig *system_config_new (const char * const *envp);

@@ -16,6 +16,7 @@
 // wallpapers (MockLook, given as mockLook), the files that say what computer
 // this is (MockComputer, given as mockComputer), and the folders that Storage
 // counts, and empties, with the Bin in them (MockPlaces, given as mockPlaces).
+#include "iconprovider.h"
 #include "lockchoices.h"
 #include "mockbluez.h"
 #include "mockbus.h"
@@ -65,6 +66,15 @@ public:
             file.remove();
     }
 
+    Q_INVOKABLE void connectTrackpad(bool connected)
+    {
+        QFile file(m_keyboards.filePath(QStringLiteral("touchpad")));
+        if (connected)
+            file.open(QIODevice::WriteOnly);
+        else
+            file.remove();
+    }
+
 public Q_SLOTS:
     void applicationAvailable()
     {
@@ -92,6 +102,7 @@ public Q_SLOTS:
 
     void qmlEngineAvailable(QQmlEngine *engine)
     {
+        engine->addImageProvider(QStringLiteral("mfruiticon"), new IconProvider);
         engine->rootContext()->setContextProperty(QStringLiteral("mockBus"), m_bus);
         engine->rootContext()->setContextProperty(QStringLiteral("mockBluez"), m_bluez);
         engine->rootContext()->setContextProperty(QStringLiteral("mockPackageKit"), m_kit);

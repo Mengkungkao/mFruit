@@ -10,7 +10,7 @@ Item {
     id: root
 
     width: 700
-    height: 640
+    height: 700
 
     SettingsView {
         id: view
@@ -61,7 +61,7 @@ Item {
             compare(view.title, "Settings");
             compare(view.navigator.depth, 1);
             compare(view.catalog.sections.length, 3);
-            for (const id of ["wifi", "bluetooth", "general", "accessibility", "appearance", "display", "lock-screen", "sound", "raspberry-pi"])
+            for (const id of ["wifi", "bluetooth", "general", "accessibility", "appearance", "display", "keyboard", "lock-screen", "notifications", "sound", "raspberry-pi"])
                 verify(row("page-" + id).visible, id);
             compare(row("page-raspberry-pi").text, "Raspberry Pi");
         }

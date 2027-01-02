@@ -1,3 +1,7 @@
+// GLib's headers first: they use "signals" as a name, which Qt's headers make
+// a keyword.
+#include "gnomesettings.h"
+
 #include "mocklook.h"
 
 #include <QDir>
@@ -92,10 +96,29 @@ void MockLook::reset()
     m_access.setReduceMotion(false);
     m_access.setZoomLens(false);
     m_access.setKeyboardAlways(false);
+    m_input.restoreDefaults();
+    m_input.setLayout({});
+    for (const QString &app : m_notifications.apps())
+        m_notifications.setShow(app, NotificationChoices::Banners);
+    GSettings *gnome = g_settings_new("org.gnome.desktop.notifications");
+    g_settings_reset(gnome, "application-children");
+    g_object_unref(gnome);
+    m_notifications.setDoNotDisturb(false);
+    m_notifications.setQuietHours(false);
+    m_notifications.setQuietFrom(22 * 60);
+    m_notifications.setQuietTo(7 * 60);
+    m_notifications.setBannerSeconds(5);
     m_look.setDark(false);
     m_look.setAccent(u"orange"_s);
     m_look.setWallpaper({}, {});
     QDir(own()).removeRecursively();
+}
+
+void MockLook::installApp(const QString &id, const QString &name)
+{
+    const QString folder = dataFolders().path() + u"/home/applications/"_s;
+    QDir().mkpath(folder);
+    write(folder + id, "[Desktop Entry]\nType=Application\nName=" + name.toUtf8() + "\nExec=true\n");
 }
 
 QUrl MockLook::drawing(const QString &file) const

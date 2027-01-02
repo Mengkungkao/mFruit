@@ -67,11 +67,11 @@ test_table (void)
 {
   gsize n;
   const SystemSetting *settings = system_settings (&n);
-  g_assert_cmpuint (n, ==, 13);
+  g_assert_cmpuint (n, ==, 14);
   g_autoptr (GString) names = g_string_new (NULL);
   for (gsize i = 0; i < n; i++)
     g_string_append_printf (names, "%s%s", i > 0 ? " " : "", settings[i].name);
-  g_assert_cmpstr (names->str, ==, "hostname timezone networkTime i2c spi serial camera ssh vnc bootTo autologin "
+  g_assert_cmpstr (names->str, ==, "hostname timezone networkTime keyboardLayout i2c spi serial camera ssh vnc bootTo autologin "
                    "panelRotation wifiCountry");
 
   g_assert_null (system_setting_find ("boot"));
@@ -83,6 +83,8 @@ test_table (void)
     { "hostname", "s", "org.mfruitos.system1.set-hostname", TRUE },
     { "timezone", "s", "org.mfruitos.system1.set-timezone", FALSE },
     { "networkTime", "b", "org.mfruitos.system1.set-time", FALSE },
+    /* The login screen reads it the next time it shows. */
+    { "keyboardLayout", "s", "org.mfruitos.system1.set-keyboard", FALSE },
     { "i2c", "b", "org.mfruitos.system1.raspberry-pi", TRUE },
     { "spi", "b", "org.mfruitos.system1.raspberry-pi", TRUE },
     { "serial", "s", "org.mfruitos.system1.raspberry-pi", TRUE },
@@ -203,7 +205,7 @@ static void
 test_reading (Fixture *fixture, gconstpointer data)
 {
   const char *expected[][2] = {
-    { "hostname", "raspberrypi" }, { "timezone", "Europe/London" }, { "i2c", "off" }, { "spi", "off" },
+    { "hostname", "raspberrypi" }, { "timezone", "Europe/London" }, { "keyboardLayout", "us" }, { "i2c", "off" }, { "spi", "off" },
     /* A console in cmdline.txt with the port off is off. */
     { "serial", "off" }, { "camera", "on" }, { "ssh", "on" }, { "vnc", "off" },
     { "autologin", "not set" }, { "panelRotation", "0" }, { "wifiCountry", "not set" },

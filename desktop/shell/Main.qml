@@ -617,6 +617,11 @@ QtObject {
         value: shell.accessChoices.reduceMotion
     }
 
+    // The mouse, the trackpad and the keyboard, as Settings' Keyboard & Mouse
+    // page has them.
+    property InputSettings inputSettings: InputSettings {
+    }
+
     // And for the terminals it starts.
     property Binding terminalColours: Binding {
         target: Apps

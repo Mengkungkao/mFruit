@@ -2597,7 +2597,9 @@ def test_settings_searches_and_opens_pages_beside_the_list(session, shell):
         time.sleep(0.3)
         press(session, "-M", "ctrl", "-k", "f", "-m", "ctrl")
         press(session, "-k", "Escape")
-        for _ in range(8):
+        sections = json.loads((REPO / "desktop/settings/pages.json").read_text())["sections"]
+        pages = [page["id"] for section in sections for page in section["pages"]]
+        for _ in range(pages.index("sound") + 1):
             press(session, "-k", "Down")
             time.sleep(0.3)
         press(session, "-k", "Return")
@@ -3196,7 +3198,7 @@ def system_service(status):
     # Nothing waits for a restart from an earlier test.
     waiting = Path("/run/mfruitos-system/restart-needed")
     waiting.unlink(missing_ok=True)
-    actions = ("set-hostname", "set-timezone", "set-time", "raspberry-pi", "power", "clear-packages")
+    actions = ("set-hostname", "set-timezone", "set-time", "set-keyboard", "raspberry-pi", "power", "clear-packages")
     (folder / "polkit.json").write_text(json.dumps(
         {**ALLOWED, **{f"org.mfruitos.system1.{action}": "yes" for action in actions}}))
     # The container's root file system has no boot partition; raspi-config
@@ -3334,6 +3336,187 @@ def test_settings_accessibility_page(session, shell):
         run("pkill", "-HUP", "-u", PERSON, "-x", "labwc", check=False)
         time.sleep(1)
     assert gsetting(session, "gtk-theme") == "'mFruit'"
+
+
+def test_settings_keyboard_page(session, shell):
+    """The Keyboard & Mouse page, and what follows it: GNOME's settings, and
+    through the shell labwc's own files. Then a labwc that starts with those
+    files, which says the layout it has. This one has no keyboard whose layout
+    could change while it runs: that takes a real one."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    labwc = Path(entry.pw_dir) / ".config" / "labwc"
+    mouse, sources = "org.gnome.desktop.peripherals.mouse", "org.gnome.desktop.input-sources"
+    keyboard = "org.gnome.desktop.peripherals.keyboard"
+    choices = ((mouse, "speed"), (mouse, "natural-scroll"), (mouse, "double-click"), (keyboard, "delay"),
+               (sources, "sources"), (sources, "xkb-options"), ("org.mfruitos.desktop.input", "scroll-speed"))
+    before = {name: (labwc / name).read_bytes() if (labwc / name).exists() else None
+              for name in ("rc.xml", "environment")}
+    log_path = OUT / "settings-keyboard.log"
+    log = open(log_path, "w")
+    mark = len(shell_log.read_text(errors="replace"))
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def choose(schema, name, value):
+        done = as_person(entry, runtime, display, "gsettings", "set", schema, name, value)
+        assert done.returncode == 0, done.stderr
+
+    def file(name):
+        return (labwc / name).read_text() if (labwc / name).exists() else ""
+
+    process = as_user(entry, runtime, ["mfruit-settings", "keyboard"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime)}, log)
+    try:
+        assert wait_for(lambda: "mfruit.settings: showing keyboard" in text(), 15), text()[-4000:]
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-keyboard-page.png")
+        # The keyboard starts on the slider of the pointer's speed.
+        press(session, "-k", "Right", "-k", "Right")
+        assert wait_for(lambda: round(float(gsetting(session, "speed", mouse)), 3) == 0.4, 5), \
+            gsetting(session, "speed", mouse)
+        assert wait_for(lambda: "<pointerSpeed>0.4</pointerSpeed>" in file("rc.xml"), 5), file("rc.xml")
+
+        choose(mouse, "natural-scroll", "true")
+        choose("org.mfruitos.desktop.input", "scroll-speed", "2.0")
+        choose(mouse, "double-click", "600")
+        choose(keyboard, "delay", "350")
+        for line in ("<naturalScroll>yes</naturalScroll>", "<scrollFactor>2</scrollFactor>",
+                     "<doubleClickTime>600</doubleClickTime>", "<repeatDelay>350</repeatDelay>"):
+            assert wait_for(lambda: line in file("rc.xml"), 5), (line, file("rc.xml"))
+        assert file("rc.xml").count('category="non-touch"') == 1, file("rc.xml")
+        choose(sources, "xkb-options", "['caps:escape']")
+        choose(sources, "sources", "[('xkb', 'de')]")
+        assert wait_for(lambda: "XKB_DEFAULT_LAYOUT=de\n" in file("environment")
+                        and re.search(r"XKB_DEFAULT_OPTIONS=\S*caps:escape", file("environment")), 5), \
+            file("environment")
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-keyboard-chosen.png")
+
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+        assert not re.search(r"\.qml:\d+", since(shell_log, mark)), since(shell_log, mark)[-4000:]
+
+        # labwc, with the person's files alone: nothing starts in it.
+        alone_path = OUT / "settings-keyboard-labwc.log"
+        with open(alone_path, "w") as alone_log:
+            alone = as_user(entry, runtime, ["labwc", "-d", "-C", str(labwc)], HEADLESS, alone_log)
+            try:
+                found = wait_for(lambda: "Found layout" in alone_path.read_text(errors="replace"), 15)
+                said = alone_path.read_text(errors="replace")
+                assert found and "Found layout German" in said, said[-4000:]
+                assert not re.search(r"rc\.xml.*(error|invalid|unknown)|failed to create xkb", said, re.I), said[-4000:]
+            finally:
+                stop(alone)
+        assert as_person(entry, runtime, display, "wlr-randr").returncode == 0
+    finally:
+        # Every other test's desktop is as it was.
+        stop(process)
+        log.close()
+        for schema, name in choices:
+            as_person(entry, runtime, display, "gsettings", "reset", schema, name)
+        time.sleep(1)
+        for name, content in before.items():
+            if content is None:
+                (labwc / name).unlink(missing_ok=True)
+            else:
+                (labwc / name).write_bytes(content)
+        run("pkill", "-HUP", "-u", PERSON, "-x", "labwc", check=False)
+        time.sleep(1)
+
+
+def test_settings_notifications_page(session, shell):
+    """The Notifications page, and the shell that follows it: Do Not Disturb,
+    the hours that turn it on, how long a banner shows, and what an app may
+    do, which is asked of a notification from notify-send."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    gnome, own = "org.gnome.desktop.notifications", "org.mfruitos.desktop.notifications"
+    backup = f"{gnome}.application:/org/gnome/desktop/notifications/application/backup/"
+    log_path = OUT / "settings-notifications.log"
+    log = open(log_path, "w")
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def choose(schema, name, value):
+        done = as_person(entry, runtime, display, "gsettings", "set", schema, name, value)
+        assert done.returncode == 0, done.stderr
+
+    def send(summary):
+        """One from the app Backup; what the shell says of it."""
+        start = len(shell_log.read_text(errors="replace"))
+        number = notify(session, "--app-name=Backup", summary)
+        line = f'notifications: #{number} from "Backup"'
+        wait_in_log(shell_log, start, line)
+        return next(one for one in since(shell_log, start).splitlines() if line in one)
+
+    process = as_user(entry, runtime, ["mfruit-settings", "notifications"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime)}, log)
+    first = len(shell_log.read_text(errors="replace"))
+    try:
+        assert wait_for(lambda: "mfruit.settings: showing notifications" in text(), 15), text()[-4000:]
+        # An app is listed once it has sent one, with the page open too.
+        assert "banner for 5000 ms" in send("Saved")
+        assert "'backup'" in gsetting(session, "application-children", gnome)
+        assert gsetting(session, "application-id", backup) == "'Backup'"
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-notifications-page.png")
+
+        # The keyboard starts on Do Not Disturb.
+        mark = len(shell_log.read_text(errors="replace"))
+        press(session, "-k", "space")
+        wait_in_log(shell_log, mark, "notifications: do not disturb on")
+        assert "no banner (do not disturb)" in send("Not now")
+        press(session, "-k", "space")
+        wait_in_log(shell_log, mark, "notifications: do not disturb off")
+
+        # The one to try, and it is no app's.
+        mark = len(shell_log.read_text(errors="replace"))
+        # Four on: tst_notifications.qml holds the order.
+        press(session, *["-k", "Tab"] * 4, "-k", "Return")
+        wait_in_log(shell_log, mark, 'from "Settings": "This Is a Banner" banner for 5000 ms')
+        time.sleep(0.8)
+        grim(runtime, display, OUT / "settings-notifications-try.png")
+        assert "Settings" not in gsetting(session, "application-children", gnome)
+
+        choose(own, "banner-seconds", "10")
+        assert "banner for 10000 ms" in send("For longer")
+        choose(backup, "show-banners", "false")
+        assert "no banner (the person's choice for it)" in send("Quietly")
+        choose(backup, "enable", "false")
+        assert "not shown (off)" in send("Nothing")
+
+        # Hours that have begun, whatever the time is: they turn it on, and
+        # without them it is off again.
+        now = time.localtime()
+        minutes = now.tm_hour * 60 + now.tm_min
+        mark = len(shell_log.read_text(errors="replace"))
+        choose(own, "quiet-from", str((minutes - 60) % 1440))
+        choose(own, "quiet-to", str((minutes + 60) % 1440))
+        choose(own, "quiet-hours", "true")
+        wait_in_log(shell_log, mark, "notifications: do not disturb on")
+        assert gsetting(session, "show-banners", gnome) == "false"
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-notifications-quiet.png")
+        choose(own, "quiet-hours", "false")
+        wait_in_log(shell_log, mark, "notifications: do not disturb off")
+
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+        assert not re.search(r"\.qml:\d+", since(shell_log, first)), since(shell_log, first)[-4000:]
+    finally:
+        # Every other test's desktop is as it was.
+        stop(process)
+        log.close()
+        for schema, names in ((own, ("quiet-hours", "quiet-from", "quiet-to", "banner-seconds")),
+                              (backup, ("enable", "show-banners", "application-id")),
+                              (gnome, ("show-banners", "application-children"))):
+            for name in names:
+                as_person(entry, runtime, display, "gsettings", "reset", schema, name)
 
 
 def test_rest(session, shell):

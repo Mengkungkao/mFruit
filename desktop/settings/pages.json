@@ -147,6 +147,28 @@
                     ]
                 },
                 {
+                    "id": "keyboard",
+                    "title": "Keyboard & Mouse",
+                    "glyph": "keyboard",
+                    "tint": "gray",
+                    "summary": "How the mouse and the trackpad move and click, and the layout and keys of the keyboard.",
+                    "keywords": ["input", "pointer", "typing", "keys", "trackpad", "touchpad"],
+                    "items": [
+                        { "id": "pointer-speed", "title": "Pointer Speed", "keywords": ["mouse", "cursor", "tracking", "sensitivity", "faster", "slower"] },
+                        { "id": "scroll-speed", "title": "Scroll Speed", "keywords": ["mouse", "wheel", "scrolling"] },
+                        { "id": "natural-scroll", "title": "Natural Scrolling", "keywords": ["mouse", "wheel", "reverse", "direction"] },
+                        { "id": "main-button", "title": "Main Button", "keywords": ["mouse", "left-handed", "right-handed", "swap", "click"] },
+                        { "id": "double-click", "title": "Double-Click Speed", "keywords": ["mouse", "button"] },
+                        { "id": "tap-to-click", "title": "Tap to Click", "keywords": ["trackpad", "touchpad"] },
+                        { "id": "layout", "title": "Keyboard Layout", "keywords": ["language", "qwerty", "azerty", "qwertz", "dvorak", "input source"] },
+                        { "id": "key-repeat", "title": "Key Repeat", "keywords": ["held", "hold", "rate"] },
+                        { "id": "repeat-delay", "title": "Delay Until Repeat", "keywords": ["held", "hold", "key"] },
+                        { "id": "caps-lock", "title": "Caps Lock Key", "keywords": ["escape", "control", "modifier", "remap"] },
+                        { "id": "swap-control", "title": "Swap Control and Command", "keywords": ["mac", "apple", "super", "ctrl", "modifier"] },
+                        { "id": "try-keyboard", "title": "Try the Keyboard", "keywords": ["test", "type"] }
+                    ]
+                },
+                {
                     "id": "lock-screen",
                     "title": "Lock Screen",
                     "glyph": "lock",
@@ -158,6 +180,21 @@
                         { "id": "ask-password", "title": "Ask for the Password", "keywords": ["security", "unlock", "require"] },
                         { "id": "lock-now", "title": "Lock Now", "keywords": ["shortcut", "keys", "Super"] },
                         { "id": "passcode", "title": "Passcode", "keywords": ["PIN", "code", "digits", "log in", "login"] }
+                    ]
+                },
+                {
+                    "id": "notifications",
+                    "title": "Notifications",
+                    "glyph": "bell",
+                    "tint": "red",
+                    "summary": "When it is quiet, how long a banner shows, and which apps may show one.",
+                    "keywords": ["alerts", "banners", "messages", "pop-ups"],
+                    "items": [
+                        { "id": "do-not-disturb", "title": "Do Not Disturb", "keywords": ["dnd", "quiet", "silence", "focus", "mute"] },
+                        { "id": "quiet-hours", "title": "Turn On Do Not Disturb by Itself", "keywords": ["quiet hours", "night", "schedule", "sleep", "automatic"] },
+                        { "id": "banner-time", "title": "Show Banners For", "keywords": ["seconds", "how long", "timeout", "stay"] },
+                        { "id": "try-banner", "title": "Show a Banner to Try It", "keywords": ["test"] },
+                        { "id": "apps", "title": "Notifications From Apps", "keywords": ["allow", "block", "turn off", "quietly"] }
                     ]
                 },
                 {

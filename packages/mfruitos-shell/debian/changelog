@@ -1,3 +1,10 @@
+mfruitos-shell (0.57) trixie; urgency=medium
+
+  * 0.52 and 0.55 in one: what was chosen on Settings' Notifications and
+    Keyboard & Mouse pages, the dock's ends, and the small Power page.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 18:10:00 +1100
+
 mfruitos-shell (0.55) trixie; urgency=medium
 
   * 0.53 and 0.54 in one: the dock's dragging, and the small Power page with
@@ -21,6 +28,27 @@ mfruitos-shell (0.53) trixie; urgency=medium
     is over the dock. It can be let go half an icon beyond the dock too.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 16:20:00 +1100
+
+mfruitos-shell (0.52) trixie; urgency=medium
+
+  * Notifications go by what was chosen on Settings' Notifications page: how
+    long a banner shows, and for each app banners, none, or nothing at all.
+    The shell's own, such as security warnings, always show.
+  * Do Not Disturb turns on and off by itself at the hours chosen there. It
+    is kept in GNOME's settings now; what was set before is taken over.
+  * org.mfruitos.desktop.notifications: those hours, and the banners' time.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 13:50:44 +1100
+
+mfruitos-shell (0.51) trixie; urgency=medium
+
+  * The mouse, the trackpad and the keyboard as chosen on Settings'
+    Keyboard & Mouse page: the shell writes them into the person's own labwc
+    files and has labwc read them again. A layout without Latin letters gets
+    English (US) beside it, with Super and Space to switch.
+  * org.mfruitos.desktop.input: how far the wheel scrolls.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 13:32:00 +1100
 
 mfruitos-shell (0.50) trixie; urgency=medium
 

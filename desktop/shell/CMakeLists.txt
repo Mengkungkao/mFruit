@@ -5,7 +5,7 @@
 # server), the shell's QML files, its launcher, its systemd user service and
 # its settings. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-shell VERSION 0.51 LANGUAGES C CXX)
+project(mfruitos-shell VERSION 0.52 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick DBus WaylandClient)
 find_package(PkgConfig REQUIRED)
@@ -58,6 +58,7 @@ set(shell_sources
     src/recency.h src/frontwindow.h
     src/leftfull.h src/leftfull.cpp
     src/notifications.h src/notifications.cpp
+    src/quiethours.h src/quiethours.cpp
     src/appearance.h src/appearance.cpp
     src/labwcfile.h src/labwcfile.cpp
     src/inputsettings.h src/inputsettings.cpp
@@ -67,6 +68,7 @@ set(shell_sources
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
     "${common_dir}/accesschoices.h" "${common_dir}/accesschoices.cpp"
     "${common_dir}/inputchoices.h" "${common_dir}/inputchoices.cpp"
+    "${common_dir}/notificationchoices.h" "${common_dir}/notificationchoices.cpp"
     "${common_dir}/keyboardlayouts.h" "${common_dir}/keyboardlayouts.cpp"
     "${common_dir}/searchtext.h" "${common_dir}/searchtext.cpp"
     "${common_dir}/restchoices.h" "${common_dir}/restchoices.cpp"
@@ -169,6 +171,7 @@ install(PROGRAMS mfruit-shell DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(FILES systemd/mfruit-shell.service DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/systemd/user")
 install(FILES "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
     "${common_dir}/schemas/org.mfruitos.desktop.input.gschema.xml"
+    "${common_dir}/schemas/org.mfruitos.desktop.notifications.gschema.xml"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/glib-2.0/schemas")
 install(FILES shell.conf DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/mfruitos")
 
@@ -183,13 +186,15 @@ if(BUILD_TESTING)
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${test_schemas}"
         COMMAND "${CMAKE_COMMAND}" -E copy "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml"
                 "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
-                "${common_dir}/schemas/org.mfruitos.desktop.input.gschema.xml" "${test_schemas}"
+                "${common_dir}/schemas/org.mfruitos.desktop.input.gschema.xml"
+                "${common_dir}/schemas/org.mfruitos.desktop.notifications.gschema.xml" "${test_schemas}"
         COMMAND "${COMPILE_SCHEMAS}" --strict "${test_schemas}"
         DEPENDS "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml" "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
                 "${common_dir}/schemas/org.mfruitos.desktop.input.gschema.xml"
+                "${common_dir}/schemas/org.mfruitos.desktop.notifications.gschema.xml"
         VERBATIM)
     add_custom_target(test-schemas DEPENDS "${test_schemas}/gschemas.compiled")
-    foreach(name apps home notifications controls inputsettings icons password screensound speakersound rest locker windows)
+    foreach(name apps home notifications quiethours controls inputsettings icons password screensound speakersound rest locker windows)
         qt_add_executable(tst_${name} tests/tst_${name}.cpp ${shell_sources})
         target_include_directories(tst_${name} PRIVATE src "${common_dir}")
         target_compile_definitions(tst_${name} PRIVATE MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}"
@@ -209,11 +214,14 @@ if(BUILD_TESTING)
     # The warnings, from a service of the test's own.
     qt_add_executable(tst_securitywarnings tests/tst_securitywarnings.cpp src/logging.h src/logging.cpp
         src/securitywarnings.h src/securitywarnings.cpp src/notifications.h src/notifications.cpp
-        src/apps.h src/apps.cpp
+        src/apps.h src/apps.cpp src/quiethours.h src/quiethours.cpp
+        "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
+        "${common_dir}/notificationchoices.h" "${common_dir}/notificationchoices.cpp"
+        "${common_dir}/wallclock.h" "${common_dir}/wallclock.cpp"
         "${common_dir}/tests/testbus.h" "${common_dir}/tests/testbus.cpp")
     target_include_directories(tst_securitywarnings PRIVATE src "${common_dir}" "${common_dir}/tests")
     target_compile_definitions(tst_securitywarnings PRIVATE MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}")
-    target_link_libraries(tst_securitywarnings PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::DBus Qt6::Test)
+    target_link_libraries(tst_securitywarnings PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::DBus Qt6::Test PkgConfig::GIO)
     add_test(NAME securitywarnings COMMAND tst_securitywarnings)
     # Ending an app, against a systemd of the test's own.
     qt_add_executable(tst_appunits tests/tst_appunits.cpp ${shell_sources}

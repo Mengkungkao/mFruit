@@ -3424,6 +3424,98 @@ def test_settings_keyboard_page(session, shell):
         time.sleep(1)
 
 
+def test_settings_notifications_page(session, shell):
+    """The Notifications page, and the shell that follows it: Do Not Disturb,
+    the hours that turn it on, how long a banner shows, and what an app may
+    do, which is asked of a notification from notify-send."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    gnome, own = "org.gnome.desktop.notifications", "org.mfruitos.desktop.notifications"
+    backup = f"{gnome}.application:/org/gnome/desktop/notifications/application/backup/"
+    log_path = OUT / "settings-notifications.log"
+    log = open(log_path, "w")
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def choose(schema, name, value):
+        done = as_person(entry, runtime, display, "gsettings", "set", schema, name, value)
+        assert done.returncode == 0, done.stderr
+
+    def send(summary):
+        """One from the app Backup; what the shell says of it."""
+        start = len(shell_log.read_text(errors="replace"))
+        number = notify(session, "--app-name=Backup", summary)
+        line = f'notifications: #{number} from "Backup"'
+        wait_in_log(shell_log, start, line)
+        return next(one for one in since(shell_log, start).splitlines() if line in one)
+
+    process = as_user(entry, runtime, ["mfruit-settings", "notifications"],
+                      {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                       "QT_LOGGING_RULES": "mfruit.settings.debug=true", **session_bus_environment(runtime)}, log)
+    first = len(shell_log.read_text(errors="replace"))
+    try:
+        assert wait_for(lambda: "mfruit.settings: showing notifications" in text(), 15), text()[-4000:]
+        # An app is listed once it has sent one, with the page open too.
+        assert "banner for 5000 ms" in send("Saved")
+        assert "'backup'" in gsetting(session, "application-children", gnome)
+        assert gsetting(session, "application-id", backup) == "'Backup'"
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-notifications-page.png")
+
+        # The keyboard starts on Do Not Disturb.
+        mark = len(shell_log.read_text(errors="replace"))
+        press(session, "-k", "space")
+        wait_in_log(shell_log, mark, "notifications: do not disturb on")
+        assert "no banner (do not disturb)" in send("Not now")
+        press(session, "-k", "space")
+        wait_in_log(shell_log, mark, "notifications: do not disturb off")
+
+        # The one to try, and it is no app's.
+        mark = len(shell_log.read_text(errors="replace"))
+        # Four on: tst_notifications.qml holds the order.
+        press(session, *["-k", "Tab"] * 4, "-k", "Return")
+        wait_in_log(shell_log, mark, 'from "Settings": "This Is a Banner" banner for 5000 ms')
+        time.sleep(0.8)
+        grim(runtime, display, OUT / "settings-notifications-try.png")
+        assert "Settings" not in gsetting(session, "application-children", gnome)
+
+        choose(own, "banner-seconds", "10")
+        assert "banner for 10000 ms" in send("For longer")
+        choose(backup, "show-banners", "false")
+        assert "no banner (the person's choice for it)" in send("Quietly")
+        choose(backup, "enable", "false")
+        assert "not shown (off)" in send("Nothing")
+
+        # Hours that have begun, whatever the time is: they turn it on, and
+        # without them it is off again.
+        now = time.localtime()
+        minutes = now.tm_hour * 60 + now.tm_min
+        mark = len(shell_log.read_text(errors="replace"))
+        choose(own, "quiet-from", str((minutes - 60) % 1440))
+        choose(own, "quiet-to", str((minutes + 60) % 1440))
+        choose(own, "quiet-hours", "true")
+        wait_in_log(shell_log, mark, "notifications: do not disturb on")
+        assert gsetting(session, "show-banners", gnome) == "false"
+        time.sleep(1)
+        grim(runtime, display, OUT / "settings-notifications-quiet.png")
+        choose(own, "quiet-hours", "false")
+        wait_in_log(shell_log, mark, "notifications: do not disturb off")
+
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+        assert not re.search(r"\.qml:\d+", since(shell_log, first)), since(shell_log, first)[-4000:]
+    finally:
+        # Every other test's desktop is as it was.
+        stop(process)
+        log.close()
+        for schema, names in ((own, ("quiet-hours", "quiet-from", "quiet-to", "banner-seconds")),
+                              (backup, ("enable", "show-banners", "application-id")),
+                              (gnome, ("show-banners", "application-children"))):
+            for name in names:
+                as_person(entry, runtime, display, "gsettings", "reset", schema, name)
+
+
 def test_rest(session, shell):
     """The screen turns off once nobody has touched anything for the time that
     Settings' Lock Screen page says, and at once with Rest in Control Centre;

@@ -1,3 +1,14 @@
+mfruitos-shell (0.52) trixie; urgency=medium
+
+  * Notifications go by what was chosen on Settings' Notifications page: how
+    long a banner shows, and for each app banners, none, or nothing at all.
+    The shell's own, such as security warnings, always show.
+  * Do Not Disturb turns on and off by itself at the hours chosen there. It
+    is kept in GNOME's settings now; what was set before is taken over.
+  * org.mfruitos.desktop.notifications: those hours, and the banners' time.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 13:50:44 +1100
+
 mfruitos-shell (0.51) trixie; urgency=medium
 
   * The mouse, the trackpad and the keyboard as chosen on Settings'

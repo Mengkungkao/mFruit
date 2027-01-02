@@ -172,7 +172,7 @@ Item {
 
         function test_largest_text_data() {
             const pages = ["wifi", "bluetooth", "general", "about", "software-update", "storage", "datetime",
-                           "accessibility", "appearance", "display", "keyboard", "lock-screen", "sound", "raspberry-pi"];
+                           "accessibility", "appearance", "display", "keyboard", "lock-screen", "notifications", "sound", "raspberry-pi"];
             const rows = [];
             for (const page of pages) {
                 rows.push({ tag: page + ", narrow", page: page, width: 400 });

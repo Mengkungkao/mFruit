@@ -53,11 +53,11 @@ def test_the_pages_are_the_ones_milestone_0_3_asks_for():
     # Prompt 06's pages, and Storage. Four of them are inside General, so
     # that the list stays short: ten rows, in three groups.
     assert [[page["id"] for page in section["pages"]] for section in PAGES["sections"]] == [
-        ["wifi", "bluetooth"], ["general", "accessibility", "appearance", "display", "keyboard", "lock-screen", "sound"],
+        ["wifi", "bluetooth"], ["general", "accessibility", "appearance", "display", "keyboard", "lock-screen", "notifications", "sound"],
         ["raspberry-pi"]]
     inside = {page["id"]: [inner["id"] for inner in page["pages"]] for page in pages() if "pages" in page}
     assert inside == {"general": ["about", "software-update", "storage", "datetime"]}
-    assert len({page["id"] for page in pages()}) == len(pages()) == 14
+    assert len({page["id"] for page in pages()}) == len(pages()) == 15
     items = {page["id"]: [item["id"] for item in page.get("items", [])] for page in pages()}
     assert items["storage"] == ["used", "apps", "files", "packages", "bin", "drives"]
     assert items["raspberry-pi"] == ["i2c", "spi", "serial", "camera", "ssh", "vnc", "boot", "autologin"]
@@ -120,13 +120,14 @@ def test_tests_run_in_the_build():
                           ("soundlogic", "tst_soundlogic"), ("sound", "tst_sound"),
                           ("displaylogic", "tst_displaylogic"), ("display", "tst_display"),
                           ("appearance", "tst_appearance"), ("accessibility", "tst_accessibility"), ("clock", "tst_clock"), ("datetime", "tst_datetime"),
-                          ("inputs", "tst_inputs"), ("system", "tst_system"), ("storagelogic", "tst_storagelogic"),
+                          ("inputs", "tst_inputs"), ("notificationchoices", "tst_notificationchoices"),
+                          ("notificationapps", "tst_notificationapps"), ("system", "tst_system"), ("storagelogic", "tst_storagelogic"),
                           ("storage", "tst_storage"), ("qml", "tst_qml")):
         assert f"add_test(NAME {name} COMMAND {program})" in CMAKE, name
         assert (SETTINGS / "tests" / f"{program}.cpp").exists(), program
     assert "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" in CMAKE
     for name in ("settings", "wifi", "bluetooth", "sound", "display", "appearance", "accessibility", "datetime", "raspberrypi",
-                 "storage", "keyboard"):
+                 "storage", "keyboard", "notifications"):
         assert (SETTINGS / "tests" / "qml" / f"tst_{name}.qml").exists(), name
     # --list prints what can be opened, and an unknown page is an error.
     assert 'PASS_REGULAR_EXPRESSION "raspberry-pi/i2c\\tI2C"' in CMAKE
@@ -226,15 +227,16 @@ def test_package_builds_settings_with_cmake():
     # Its 0.11 leaves Settings a window.
     assert session in versions and versions.index(session) <= versions.index("0.11"), session
     # The shell asks for the password, turns the screen off, applies the look, writes the time as chosen, brings the
-    # window forward, follows the main screen and, from 0.51, has labwc follow
-    # the mouse and the keyboard,
+    # window forward, follows the main screen has labwc follow the mouse
+    # and the keyboard and, from 0.52, goes by what was chosen for
+    # notifications,
     # mfruitos-desktop-theme 0.6 has the wallpapers and the themes for every
     # accent, and mfruitos-system 0.10 the clock, how the Pi starts, the
     # firmware, who may install updates, and clearing the downloaded packages.
     # mfruitos-core opens mFruit Store and the file manager for the Storage
     # page, and UDisks has the USB drives.
     assert {"mfruitos-core", "udisks2"} <= {d.strip() for d in recommends.split(",")}
-    for package, version in (("mfruitos-shell", "0.51"), ("mfruitos-desktop-theme", "0.8"),
+    for package, version in (("mfruitos-shell", "0.52"), ("mfruitos-desktop-theme", "0.8"),
                              ("mfruitos-system", "0.17")):
         assert f"{package} (>= {version})" in recommends, package
         changelog = (REPO / "packages" / package / "debian" / "changelog").read_text()

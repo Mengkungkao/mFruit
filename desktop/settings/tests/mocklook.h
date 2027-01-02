@@ -7,6 +7,7 @@
 #include "accesschoices.h"
 #include "inputchoices.h"
 #include "desktoplook.h"
+#include "notificationchoices.h"
 
 #include <QObject>
 #include <QUrl>
@@ -23,7 +24,8 @@ public:
     explicit MockLook(QObject *parent = nullptr);
 
     // As mFruit OS comes: light, orange, the gradient, no own picture, and
-    // nothing chosen for accessibility, the mouse or the keyboard.
+    // nothing chosen for accessibility, the mouse, the keyboard or the
+    // notifications, and no app that has sent one.
     Q_INVOKABLE void reset();
 
     // What the settings say, and changing them as another program would.
@@ -43,9 +45,13 @@ public:
     QString folder() const;
     // The copies Settings keeps.
     Q_INVOKABLE QStringList copies() const;
+    // A desktop file with this name, and an app that has sent a notification.
+    Q_INVOKABLE void installApp(const QString &id, const QString &name);
+    Q_INVOKABLE void addNotifyingApp(const QString &id) { m_notifications.add(id); }
 
 private:
     DesktopLook m_look;
     AccessChoices m_access;
     InputChoices m_input;
+    NotificationChoices m_notifications;
 };

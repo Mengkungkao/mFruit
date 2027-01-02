@@ -10,6 +10,7 @@
 // There is one Settings window: started again, it comes forward, at the page
 // that was asked for (OneWindow in desktop/common).
 #include "catalog.h"
+#include "iconprovider.h"
 #include "keyboardwatch.h"
 #include "logging.h"
 #include "onewindow.h"
@@ -98,6 +99,7 @@ int main(int argc, char *argv[])
     }
 
     QQmlApplicationEngine engine;
+    engine.addImageProvider(u"mfruiticon"_s, new IconProvider);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.setInitialProperties({{u"startPath"_s, start}});

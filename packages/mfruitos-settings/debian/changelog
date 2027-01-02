@@ -1,3 +1,11 @@
+mfruitos-settings (0.35) trixie; urgency=medium
+
+  * A Notifications page: Do Not Disturb, by hand or at the same hours every
+    day, how long a banner shows, with one to try, and what each app that has
+    sent a notification may do.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 13:50:44 +1100
+
 mfruitos-settings (0.34) trixie; urgency=medium
 
   * A Keyboard & Mouse page: pointer and scroll speed, natural scrolling, the

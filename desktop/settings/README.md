@@ -40,7 +40,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 - **The list**: a large title, the search field, and the pages in three
   groups, each with its icon, a glyph on a squircle of its colour: Wi-Fi and
   Bluetooth; General, Accessibility, Appearance, Display, Keyboard & Mouse,
-  Lock Screen and Sound; Raspberry Pi. Scrolled, the title moves into the bar.
+  Lock Screen, Notifications and Sound; Raspberry Pi. Scrolled, the title moves into the bar.
 - **General** is a short list of its own: About, Software Update, Storage and
   Date & Time. They open over it, with "General" to go back, beside the list
   too. From search or the command line a page in it opens at once, and back is
@@ -211,6 +211,13 @@ mfruit-settings --list             # what can be opened (no screen needed)
     desktop, with Super and Space to switch, and the login screen keeps the one
     it had: a password could not be typed otherwise.
   - Restore Defaults leaves the layout.
+- **Notifications**: Do Not Disturb, the same as Control Centre's; Turn On by
+    Itself, from one time of the day to another; Show Banners For 5 or 10
+    seconds or until closed, with one to try; and for each app that has sent a
+    notification Banners, Quietly (straight to Notification Centre) or Off.
+    Kept in GNOME's settings (`NotificationChoices`,
+    [desktop/common](../common)); the shell follows at once, and turns Do Not
+    Disturb on and off. What the shell itself warns of always shows.
 - **Lock Screen**: Turn Off the Screen, after 1 minute to 1 hour, or never.
     Kept in GNOME's settings (`RestChoices`, `desktop/common`); the shell does
     it. Passcode: Turn On, Change and Turn Off, each after the person's own
@@ -365,6 +372,8 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `qml/ChoiceSheet.qml` | A sheet with one setting's choices |
 | `qml/AccessibilityPage.qml` | Accessibility |
 | `qml/KeyboardPage.qml` | Keyboard & Mouse, with its sheet of layouts |
+| `qml/NotificationsPage.qml` | Notifications |
+| `src/notificationapps.*` | The apps that have sent a notification, with their names and icons, and one to try |
 | `qml/StepRow.qml` | A row with a slider that goes through a few values, with words at its ends |
 | `qml/LockScreenPage.qml` | Lock Screen |
 | `qml/PasscodeSheet.qml` | Choosing a passcode, typed twice |
@@ -401,6 +410,8 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `tests/tst_display.cpp` | `DisplaySettings` against `../common/tests/mockscreens.*`, a Wayland compositor of the tests' own that has only this protocol and screens that are not there, and a stand-in for systemd; and the real `kanshi` on that compositor, with what Settings kept |
 | `tests/tst_accessibility.cpp` | `AccessChoices` and `ScreenKeyboard` against GNOME's settings in memory |
 | `tests/tst_inputs.cpp` | `InputChoices` against GNOME's settings in memory, and `KeyboardLayouts` with a list of its own and the one installed |
+| `tests/tst_notificationchoices.cpp` | `NotificationChoices` against GNOME's settings in memory |
+| `tests/tst_notificationapps.cpp` | `NotificationApps` with desktop files of the test's own, and a stand-in for the shell on a private session bus |
 | `tests/tst_appearance.cpp` | `AppearanceSettings` and the copy of a picture against `tests/mocklook.*`: GNOME's settings in memory, and folders of the tests' own |
 | `tests/tst_clock.cpp` | `WallClock`: 12 and 24 hours in many regions, waking when the clock is set, and a time zone that is replaced |
 | `tests/tst_datetime.cpp` | The time zones and their search, `ClockState`, and setting the clock through the stand-in for `mfruitos-system` |

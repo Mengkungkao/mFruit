@@ -183,6 +183,21 @@
                     ]
                 },
                 {
+                    "id": "notifications",
+                    "title": "Notifications",
+                    "glyph": "bell",
+                    "tint": "red",
+                    "summary": "When it is quiet, how long a banner shows, and which apps may show one.",
+                    "keywords": ["alerts", "banners", "messages", "pop-ups"],
+                    "items": [
+                        { "id": "do-not-disturb", "title": "Do Not Disturb", "keywords": ["dnd", "quiet", "silence", "focus", "mute"] },
+                        { "id": "quiet-hours", "title": "Turn On Do Not Disturb by Itself", "keywords": ["quiet hours", "night", "schedule", "sleep", "automatic"] },
+                        { "id": "banner-time", "title": "Show Banners For", "keywords": ["seconds", "how long", "timeout", "stay"] },
+                        { "id": "try-banner", "title": "Show a Banner to Try It", "keywords": ["test"] },
+                        { "id": "apps", "title": "Notifications From Apps", "keywords": ["allow", "block", "turn off", "quietly"] }
+                    ]
+                },
+                {
                     "id": "sound",
                     "title": "Sound",
                     "glyph": "speaker",

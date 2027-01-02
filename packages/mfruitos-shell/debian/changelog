@@ -6,7 +6,14 @@ mfruitos-shell (0.50) trixie; urgency=medium
   * A security warning, for which the light of that HAT blinks red, is a
     notification that says what happened; closing it puts the light out.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 15:30:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 13:30:00 +1100
+
+mfruitos-shell (0.47) trixie; urgency=medium
+
+  * An app dragged from the home screen to the dock is in front of the dock,
+    and no longer behind it.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 13:25:00 +1100
 
 mfruitos-shell (0.46) trixie; urgency=medium
 

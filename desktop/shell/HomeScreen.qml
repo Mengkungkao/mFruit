@@ -53,6 +53,21 @@ Item {
     readonly property bool overDock: dockKey !== ""
                                      && pointer.x >= dockArea.x && pointer.x < dockArea.x + dockArea.width
                                      && pointer.y >= dockArea.y && pointer.y < dockArea.y + dockArea.height
+    // The dragged app, unless it is a folder, where its cell is, and whether
+    // its icon reaches the dock. That is over the home screen, so HomeDrag
+    // draws the app there, once it can (carriedDrawn).
+    readonly property HomeCell carriedApp: dragItem && !dragItem.folder ? dragItem : null
+    readonly property point carriedAt: carriedApp ? Qt.point(pointer.x - carriedApp.grab.x, pointer.y - carriedApp.grab.y)
+                                                  : Qt.point(0, 0)
+    readonly property bool carriedInFront: {
+        if (!carriedApp || dockArea.width <= 0)
+            return false;
+        // As HomeCell draws it: its name under the icon, a little larger.
+        const x = carriedAt.x + stepX / 2, y = carriedAt.y + Theme.space.xxs;
+        return x + stepX * 0.55 > dockArea.x && x - stepX * 0.55 < dockArea.x + dockArea.width
+               && y + stepY * 1.1 > dockArea.y && y < dockArea.y + dockArea.height;
+    }
+    property bool carriedDrawn: false
     // An app from the dock is over the home screen, and where; the slot it
     // would have on the page that shows, or -1. The icons from there on make
     // room for it.
@@ -417,7 +432,8 @@ Item {
 
                 homeX: home.cellX(Math.floor(place / HomeLayout.capacity), place % HomeLayout.capacity)
                 homeY: home.cellY(place % HomeLayout.capacity)
-                opacity: home.arriving !== "" && cell.desktopId === home.arriving ? 0 : 1
+                opacity: home.arriving !== "" && cell.desktopId === home.arriving
+                         || home.carriedApp === cell && home.carriedInFront && home.carriedDrawn ? 0 : 1
                 editing: home.editing
                 animate: home.animate
                 folderTarget: home.folderTarget === cell.key

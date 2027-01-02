@@ -63,6 +63,7 @@ and the main screen gets, over everything:
 | `StatusMenu.qml`, `StatusMenuPanel.qml` | A status bar menu's window, and the card it shows under the icon: Wi-Fi, Bluetooth, Sound or Battery |
 | `Dock.qml`, `DockFront.qml`, `DockShelf.qml`, `DockSlot.qml` | The dock: its layer-shell window on the desktop, under the apps; the one in front, over them, which shows only when brought forward; the shelf, which grows the icons under the pointer, shows the app's name, and in front comes forward and goes back; one app in it, with its dot and its bounce |
 | `DockDrag.qml` | The app that is dragged from the dock, over everything, and where it lands |
+| `HomeDrag.qml` | The app that is dragged from the home screen, in front of the dock |
 | `DockMenu.qml`, `DockMenuPanel.qml` | An app's menu, from the dock or the home screen: its window, and the card with what can be chosen |
 | `Entrance.qml` | How a screen's desktop comes in as one when the shell starts ("The first picture") |
 | `HomeScreen.qml`, `HomeCell.qml`, `HomeLabel.qml`, `FolderIcon.qml`, `FolderView.qml` | The home screen: its pages, an app or folder on a page, the name under one, a folder's icon, and an open folder |

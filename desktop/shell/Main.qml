@@ -96,6 +96,11 @@ QtObject {
                 home: perScreen.background.homeScreen
                 onStarted: shell.closeAll(null)
             }
+            // An app dragged from the home screen, in front of the dock.
+            property HomeDrag homeDrag: HomeDrag {
+                screen: perScreen.screen
+                home: perScreen.background.homeScreen
+            }
             // The menu of an app in the dock or on the home screen.
             property DockMenu dockMenu: DockMenu {
                 screen: perScreen.screen
@@ -154,6 +159,7 @@ QtObject {
                 menu.close();
                 dockMenu.close();
                 dockDrag.finish();
+                homeDrag.visible = false;
                 folder.close();
                 folder.visible = false;
                 background.visible = false;

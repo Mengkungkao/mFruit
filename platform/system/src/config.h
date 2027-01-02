@@ -32,6 +32,7 @@ typedef struct {
   char *group;          /* /etc/group */
   char *shadow;         /* /etc/shadow */
   char *passcodes;      /* /var/lib/mfruitos-passcode */
+  char *passcode_memory; /* /run/mfruitos-passcode */
   char *autologin;      /* the drop-in of getty@tty1.service that logs someone in */
   char *cmdline;        /* /boot/firmware/cmdline.txt */
   char *keyboard;       /* /etc/default/keyboard */

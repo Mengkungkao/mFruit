@@ -243,7 +243,9 @@ mfruit-settings --list             # what can be opened (no screen needed)
     Kept in GNOME's settings (`RestChoices`, `desktop/common`); the shell does
     it. Passcode: Turn On, Change and Turn Off, each after the person's own
     password, through `mfruitos-system` (0.15), which keeps it
-    (`PasscodeSettings`).
+    (`PasscodeSettings`). The page asks for the passcode or the password each
+    time it is opened, and shows nothing of these before (`LockGate`,
+    `mfruitos-system` 0.19); who has no password is not asked.
 - **Appearance**:
   - **Light and Dark**, on two small pictures of the desktop with the
     wallpaper and accent in use. It is Control Centre's Dark Mode; the list of
@@ -402,6 +404,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `src/notificationapps.*` | The apps that have sent a notification, with their names and icons, and one to try |
 | `qml/StepRow.qml` | A row with a slider that goes through a few values, with words at its ends |
 | `qml/LockScreenPage.qml` | Lock Screen |
+| `qml/LockGate.qml` | What the Lock Screen page shows before the passcode or the password |
 | `qml/StartupAppsPage.qml` | Startup Apps, with the sheet to add one |
 | `src/startupapps.*` | `StartupApps`: the files of `~/.config/autostart`, and the apps that can be added |
 | `qml/AccountHeader.qml` | Who is logged in, at the top of the list |

@@ -1,6 +1,7 @@
 #include "passwordwindow.h"
 
 #include "desktoplook.h"
+#include "personname.h"
 
 #include <QGuiApplication>
 #include <QVariantMap>
@@ -16,10 +17,7 @@ QVariantMap person()
 {
     const passwd *entry = getpwuid(getuid());
     const QString name = entry != nullptr ? QString::fromLocal8Bit(entry->pw_name) : u"You"_s;
-    QString realName = entry != nullptr ? QString::fromLocal8Bit(entry->pw_gecos).section(u',', 0, 0).trimmed()
-                                        : QString();
-    if (realName.isEmpty())
-        realName = name;
+    const QString realName = PersonName::realName(name, entry != nullptr ? QString::fromLocal8Bit(entry->pw_gecos) : QString());
     QString initials;
     const QStringList words = realName.split(u' ', Qt::SkipEmptyParts);
     for (const QString &word : {words.value(0), words.size() > 1 ? words.last() : QString()})

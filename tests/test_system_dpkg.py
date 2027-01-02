@@ -77,6 +77,8 @@ def test_files_and_dependencies():
                  "/usr/lib/udev/rules.d/60-mfruitos-screens.rules",
                  "/usr/libexec/mfruitos-light",
                  "/usr/lib/systemd/system/mfruitos-light.service",
+                 "/usr/lib/systemd/system/mfruitos-waits.service",
+                 "/usr/lib/systemd/system/mfruitos-waits.path",
                  "/usr/lib/udev/rules.d/70-mfruitos-whisplay.rules",
                  "/usr/share/dbus-1/interfaces/org.mfruitos.Light1.Warnings.xml",
                  "/usr/share/dbus-1/system.d/org.mfruitos.Light1.conf",
@@ -137,6 +139,19 @@ def test_a_screen_that_comes_back_is_looked_after(tmp_path):
         assert verified.returncode == 0, verified.stdout + verified.stderr
     # Without a screen there is nothing to do.
     result = run("env", f"MFRUITOS_SCREENS_DRM={tmp_path}", "timeout", "2", "/usr/libexec/mfruitos-screens")
+    assert result.stdout + result.stderr == ""
+
+
+def test_waits_after_wrong_passwords_end():
+    """The path unit is on, and starts the service while there is a wait."""
+    wants = Path("/etc/systemd/system/paths.target.wants")
+    assert (wants / "mfruitos-waits.path").is_symlink()
+    assert not list(Path("/etc/systemd/system").glob("*.wants/mfruitos-waits.service"))
+    for unit in ("mfruitos-waits.path", "mfruitos-waits.service"):
+        verified = run("systemd-analyze", "verify", "--man=no", f"/usr/lib/systemd/system/{unit}", check=False)
+        assert verified.returncode == 0 and "mfruitos-waits" not in verified.stderr, verified.stdout + verified.stderr
+    # Without a wait the service ends at once.
+    result = run("timeout", "5", "/usr/libexec/mfruitos-passcode", "waits")
     assert result.stdout + result.stderr == ""
 
 

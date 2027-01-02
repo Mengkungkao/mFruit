@@ -1,10 +1,21 @@
-mfruitos-shell (0.62) trixie; urgency=medium
+mfruitos-shell (0.65) trixie; urgency=medium
 
   * The apps in ~/.config/autostart open at login, one after another, once
     the desktop is there, and not again when the shell restarts.
   * A notification tells of an app that added itself there.
+  * The password window calls somebody whose name was never set by their user
+    name, and no longer Raspberry Pi OS.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 22:10:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 23:40:00 +1100
+
+mfruitos-shell (0.63) trixie; urgency=medium
+
+  * With what main has: when an app wants the saved passwords and they are
+    locked, as after a login with the passcode, the shell asks for the
+    password on a screen of its own, in place of GNOME's "Authentication
+    required" window, and fades into the app once it is right.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 22:00:00 +1100
 
 mfruitos-shell (0.61) trixie; urgency=medium
 

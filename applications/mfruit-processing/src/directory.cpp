@@ -1,5 +1,7 @@
 #include "directory.h"
 
+#include "personname.h"
+
 #include <QByteArray>
 
 #include <pwd.h>
@@ -50,7 +52,5 @@ QString Directory::nameOf(int user)
     QByteArray buffer(16384, '\0');
     if (getpwuid_r(uid_t(user), &entry, buffer.data(), size_t(buffer.size()), &found) != 0 || found == nullptr)
         return {};
-    // "Anna Smith,room,phone": the name is the first part.
-    const QString full = QString::fromUtf8(found->pw_gecos).section(u',', 0, 0).trimmed();
-    return full.isEmpty() ? QString::fromUtf8(found->pw_name) : full;
+    return PersonName::realName(QString::fromUtf8(found->pw_name), QString::fromUtf8(found->pw_gecos));
 }

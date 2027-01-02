@@ -4,6 +4,7 @@
 
 #include "polkitagent.h"
 #include "logging.h"
+#include "personname.h"
 
 #include <cstring>
 #include <pwd.h>
@@ -76,9 +77,7 @@ bool find(uint uid, PasswordRequest::Person *person)
         return false;
     person->uid = uid;
     person->name = QString::fromLocal8Bit(entry->pw_name);
-    person->realName = QString::fromLocal8Bit(entry->pw_gecos).section(u',', 0, 0).trimmed();
-    if (person->realName.isEmpty())
-        person->realName = person->name;
+    person->realName = PersonName::realName(person->name, QString::fromLocal8Bit(entry->pw_gecos));
     return true;
 }
 } // namespace

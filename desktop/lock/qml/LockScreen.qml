@@ -19,6 +19,10 @@
 // connected, or always when the person chose so on Settings' Accessibility
 // page, and with the button at the bottom left. What can be typed into, and
 // the keyboard, are the login screen's (desktop/common/qml/login).
+//
+// After four wrong ones in a row the next has to wait (TryWait, WaitPane): the
+// passcode and the password each for themselves, so that one can be used while
+// the other waits.
 import QtQuick
 import QtQuick.Templates as T
 import MFruit
@@ -39,6 +43,9 @@ FocusScope {
     // What is being checked is a passcode.
     property bool passcodeEntered: false
     readonly property bool passcode: check.passcode && !usingPassword
+    // What would be typed has to wait.
+    readonly property alias waits: tryWait
+    readonly property bool held: (passcode ? tryWait.passcode : tryWait.password) > 0
 
     // Woken: there is something to type into. reveal is how far that is there.
     property bool entering: false
@@ -86,8 +93,9 @@ FocusScope {
     // To what is typed, from wherever a finger has left it.
     function wake() {
         if (!entering) {
+            tryWait.look();
             entering = true;
-            keyboardShown = !passcode && wantsKeyboard();
+            keyboardShown = !passcode && !held && wantsKeyboard();
             typeHere();
         }
         settle();
@@ -120,7 +128,7 @@ FocusScope {
     }
 
     function submit() {
-        if (busy)
+        if (busy || held)
             return;
         passcodeEntered = false;
         check.check(field);
@@ -135,6 +143,8 @@ FocusScope {
     function typeHere() {
         if (!entering)
             atRest.forceActiveFocus();
+        else if (held)
+            waitPane.forceActiveFocus();
         else if (passcode)
             pane.forceActiveFocus();
         else
@@ -145,7 +155,15 @@ FocusScope {
         usingPassword = password;
         empty();
         // In the same movement: no second press for it.
-        keyboardShown = password && wantsKeyboard();
+        keyboardShown = password && !held && wantsKeyboard();
+        typeHere();
+    }
+
+    onHeldChanged: {
+        if (!entering)
+            return;
+        empty();
+        keyboardShown = !held && !passcode && wantsKeyboard();
         typeHere();
     }
 
@@ -165,6 +183,10 @@ FocusScope {
         target: screen.check
 
         function onRejected(wrong) {
+            tryWait.look();
+            // It says so itself.
+            if (screen.held)
+                return;
             if (screen.passcodeEntered) {
                 if (wrong && screen.check.passcode) {
                     pane.errorText = qsTr("Wrong passcode. Try again.");
@@ -199,6 +221,10 @@ FocusScope {
         hasPasscode: screen.check.passcode
         place: screen.place
         keyboardUp: screen.keyboardUp
+    }
+
+    TryWait {
+        id: tryWait
     }
 
     AccessChoices {
@@ -242,6 +268,8 @@ FocusScope {
             if (event.isAutoRepeat || screen.busy)
                 return;
             screen.wake();
+            if (screen.held)
+                return;
             if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
                 return;
             if (event.text.length !== 1 || event.text <= " " || event.text === "\x7f")
@@ -365,7 +393,7 @@ FocusScope {
             objectName: "title"
             x: Math.round((parent.width - width) / 2)
             y: places.titleY
-            visible: screen.padShown && y >= 0 && screen.height >= 400
+            visible: screen.padShown && y >= 0 && screen.height >= 400 && !screen.held
             textStyle: Theme.type.title3
             text: screen.passcode ? qsTr("Enter Passcode") : qsTr("Enter Password")
         }
@@ -382,6 +410,7 @@ FocusScope {
             padShown: screen.padShown
             room: screen.height - places.titleRoom - 2 * Theme.space.xs
             busy: screen.busy && screen.passcodeEntered
+            fadedOut: screen.held
             onSubmitted: screen.submitPasscode()
             onUsePassword: screen.usePassword(true)
         }
@@ -400,6 +429,7 @@ FocusScope {
             opening: screen.mix
             submitText: qsTr("Unlock")
             busy: screen.busy
+            fadedOut: screen.held
             onPressed: {
                 if (screen.wantsKeyboard())
                     screen.keyboardShown = true;
@@ -420,7 +450,7 @@ FocusScope {
             textStyle: Theme.type.footnote
             color: Theme.color.danger
             text: screen.errorText
-            visible: text !== "" && !screen.passcode
+            visible: text !== "" && !screen.passcode && !screen.held
         }
 
         LinkButton {
@@ -428,10 +458,26 @@ FocusScope {
             x: Math.round((parent.width - width) / 2)
             y: field.y + field.height + Theme.space.xs + Theme.space.lg
             opacity: field.filled * (places.roomForLink ? 1 : 1 - screen.keyboardUp)
-            visible: screen.check.passcode && opacity > 0
+            visible: screen.check.passcode && opacity > 0 && !screen.held
             enabled: screen.usingPassword && (places.roomForLink || !screen.keyboardShown) && !screen.busy
             text: qsTr("Use Passcode")
             onClicked: screen.usePassword(false)
+        }
+
+        // In the middle as on a tablet, or where the field is.
+        WaitPane {
+            id: waitPane
+
+            objectName: "waitPane"
+            x: Math.round((parent.width - width) / 2)
+            y: Math.round(screen.padShown ? (parent.height - height) / 2 : places.line - field.height / 2)
+            width: Math.min(implicitWidth, screen.width - 2 * Theme.space.md)
+            room: screen.padShown ? screen.height : screen.height - y
+            remaining: screen.passcode ? tryWait.passcode : tryWait.password
+            takes: screen.passcode ? tryWait.passcodeTakes : tryWait.passwordTakes
+            other: screen.passcode ? (tryWait.password > 0 ? "" : qsTr("Use Password"))
+                                   : (!screen.check.passcode || tryWait.passcode > 0 ? "" : qsTr("Use Passcode"))
+            onUseOther: screen.usePassword(screen.passcode)
         }
     }
 
@@ -456,8 +502,8 @@ FocusScope {
         height: width
         // The field keeps the focus: there is nothing else to type into.
         focusPolicy: Qt.NoFocus
-        enabled: screen.entering && !screen.passcode && !screen.busy
-        opacity: entry.opacity * field.filled * (1 - screen.keyboardUp)
+        enabled: screen.entering && !screen.passcode && !screen.held && !screen.busy
+        opacity: screen.held ? 0 : entry.opacity * field.filled * (1 - screen.keyboardUp)
         visible: opacity > 0
         text: qsTr("Keyboard")
         Accessible.name: text

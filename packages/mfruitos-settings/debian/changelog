@@ -1,9 +1,23 @@
-mfruitos-settings (0.41) trixie; urgency=medium
+mfruitos-settings (0.44) trixie; urgency=medium
 
   * Startup Apps, in General: the apps that open when a person logs in. One
     can be added, turned off and taken out.
 
- -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 21:50:00 +1100
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 23:40:00 +1100
+
+mfruitos-settings (0.43) trixie; urgency=medium
+
+  * Users, Desktop & Dock and who is logged in, and the question on the Lock
+    Screen page, in one.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 23:15:00 +1100
+
+mfruitos-settings (0.41) trixie; urgency=medium
+
+  * The Lock Screen page asks for the passcode or the password each time it is
+    opened.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 21:25:41 +1100
 
 mfruitos-settings (0.40) trixie; urgency=medium
 

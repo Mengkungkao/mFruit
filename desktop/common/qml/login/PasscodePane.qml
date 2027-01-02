@@ -59,7 +59,7 @@ FocusScope {
     }
 
     function enter(digit: string) {
-        if (busy || text.length >= digits)
+        if (busy || fadedOut || text.length >= digits)
             return;
         errorText = "";
         text += digit;

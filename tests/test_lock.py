@@ -100,3 +100,15 @@ def test_it_has_no_way_past_it():
     code = re.sub(r"//.*", "", screen)
     for word in ("Restart", "Shut Down", "Log Out", "Qt.quit", "Notification"):
         assert word not in code, word
+
+
+def test_one_place_says_what_a_person_is_called():
+    """Raspberry Pi OS's first boot writes its own name as everybody's:
+    desktop/common/personname.cpp knows, and nobody else takes the name apart."""
+    sources = [p for folder in ("desktop", "applications") for p in (REPO / folder).rglob("*.cpp")
+               if "pw_gecos" in p.read_text(errors="replace")]
+    assert len(sources) >= 5
+    for path in sources:
+        text = path.read_text()
+        assert "section(" not in text, path
+        assert "PersonName::realName(" in text or path.name in ("account.cpp", "usermodel.cpp"), path

@@ -1,3 +1,10 @@
+mfruitos-processing (0.9) trixie; urgency=medium
+
+  * Somebody whose name was never set is called by their user name, and no
+    longer Raspberry Pi OS.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 23:40:00 +1100
+
 mfruitos-processing (0.8) trixie; urgency=medium
 
   * Has both the window of 0.6 and the on-screen keyboard of 0.7.

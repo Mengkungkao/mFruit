@@ -1,3 +1,10 @@
+mfruitos-store (0.15) trixie; urgency=medium
+
+  * The password window for Pi-Apps calls somebody whose name was never set by
+    their user name, and no longer Raspberry Pi OS.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 23:40:00 +1100
+
 mfruitos-store (0.14) trixie; urgency=medium
 
   * Opens without the keyboard in the search field, and leaving an app's page

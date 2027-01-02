@@ -18,6 +18,10 @@
 // into each other as on the lock screen: the dots draw apart
 // into the field while the number buttons fade (mix).
 //
+// After four wrong ones in a row the next has to wait (TryWait, WaitPane), the
+// passcode and the password each for themselves. PAM sees to it
+// (desktop/greeter/pam/mfruitos-login); this shows how long.
+//
 // Change User, at the top left, lists who can log in, and last Other User, for
 // whom a field asks for the user name, as it does with nobody to
 // list. The last person to log in is chosen
@@ -66,6 +70,9 @@ FocusScope {
     property bool hasPasscode: false
     property bool usingPassword: false
     readonly property bool passcode: hasPasscode && !usingPassword
+    // What would be typed has to wait.
+    readonly property alias waits: tryWait
+    readonly property bool held: !busy && (passcode ? tryWait.passcode : tryWait.password) > 0
 
     // From the passcode, 0, to the password, 1. Under Reduce Motion they only
     // fade, each in its place.
@@ -120,7 +127,7 @@ FocusScope {
             greetd.respond(answer);
             return;
         }
-        if (greetd.state !== GreetdClient.Idle && greetd.state !== GreetdClient.Failed)
+        if (held || (greetd.state !== GreetdClient.Idle && greetd.state !== GreetdClient.Failed))
             return;
         if (userName === "") {
             nameInput.forceActiveFocus();
@@ -143,7 +150,9 @@ FocusScope {
 
     // Where the keys go.
     function typeHere() {
-        if (passcode)
+        if (held)
+            waitPane.forceActiveFocus();
+        else if (passcode)
             pane.forceActiveFocus();
         else
             (namesItself ? nameInput : field).forceActiveFocus();
@@ -152,7 +161,7 @@ FocusScope {
     function usePassword(password: bool) {
         usingPassword = password;
         // In the same movement: no second press for it.
-        keyboardShown = password && !keyboards.connected;
+        keyboardShown = password && !held && !keyboards.connected;
         errorText = "";
         pane.errorText = "";
         pane.clear();
@@ -190,6 +199,18 @@ FocusScope {
     function closeList() {
         choosing = false;
         typeHere();
+    }
+
+    onHeldChanged: {
+        errorText = "";
+        pane.errorText = "";
+        pane.clear();
+        field.clear();
+        if (held)
+            keyboardShown = false;
+        // The list of people keeps the keys.
+        if (!choosing)
+            typeHere();
     }
 
     Keys.onEscapePressed: {
@@ -233,6 +254,10 @@ FocusScope {
             screen.pendingAnswer = "";
             const passcode = screen.passcode;
             screen.lookForPasscode();
+            tryWait.look();
+            // It says so itself.
+            if (screen.held)
+                return;
             if (passcode && screen.hasPasscode) {
                 pane.errorText = qsTr("Wrong passcode. Try again.");
                 pane.shake();
@@ -291,6 +316,14 @@ FocusScope {
 
     UserModel {
         id: userModel
+    }
+
+    TryWait {
+        id: tryWait
+
+        // Nobody's, when the name is typed.
+        person: userModel.uidAt(screen.otherUser ? -1 : screen.currentUser)
+        folder: userModel.passcodeFolder
     }
 
     Power {
@@ -441,7 +474,7 @@ FocusScope {
         active: !screen.passcode
         opening: screen.mix
         busy: screen.busy
-        fadedOut: screen.welcoming
+        fadedOut: screen.welcoming || screen.held
         revealed: greetd.state === GreetdClient.Prompting && !greetd.promptSecret
         placeholderText: greetd.state === GreetdClient.Prompting && screen.pendingAnswer === "" && greetd.prompt !== ""
                          ? greetd.prompt.replace(/:\s*$/, "") : qsTr("Password")
@@ -462,7 +495,7 @@ FocusScope {
         textStyle: Theme.type.footnote
         color: screen.errorText !== "" || greetd.state === GreetdClient.Failed ? Theme.color.danger : Theme.color.secondaryLabel
         text: screen.errorText !== "" ? screen.errorText : greetd.message
-        visible: text !== "" && !screen.passcode
+        visible: text !== "" && !screen.passcode && !screen.held
     }
 
     LinkButton {
@@ -470,7 +503,7 @@ FocusScope {
         x: Math.round((parent.width - width) / 2)
         y: field.y + field.height + Theme.space.xs + Theme.space.lg
         opacity: screen.welcoming ? 0 : field.filled * (places.roomForLink ? 1 : 1 - screen.keyboardUp)
-        visible: screen.hasPasscode && (screen.usingPassword || screen.mix > 0)
+        visible: screen.hasPasscode && (screen.usingPassword || screen.mix > 0) && !screen.held
         enabled: screen.usingPassword && (places.roomForLink || !screen.keyboardShown) && !screen.busy
                  && greetd.state !== GreetdClient.Prompting
         text: qsTr("Use Passcode")
@@ -492,9 +525,28 @@ FocusScope {
         hint: greetd.state === GreetdClient.Failed && greetd.message !== "" ? greetd.message
               : padShown ? qsTr("Enter your passcode") : qsTr("Type your passcode")
         busy: screen.busy
-        fadedOut: screen.welcoming
+        fadedOut: screen.welcoming || screen.held
         onSubmitted: screen.submitPasscode()
         onUsePassword: screen.usePassword(true)
+    }
+
+    // Under the person's name: in the middle as on a tablet, or where the field
+    // is.
+    WaitPane {
+        id: waitPane
+
+        readonly property real under: card.y + card.height + Theme.space.md
+
+        objectName: "waitPane"
+        x: Math.round((parent.width - width) / 2)
+        y: Math.round(screen.padShown ? Math.max(under, (parent.height - height) / 2) : under)
+        width: Math.min(implicitWidth, screen.width - 2 * Theme.space.md)
+        room: parent.height - under - Theme.space.xs - (screen.narrow ? powerRow.height + screen.margin : 0)
+        remaining: screen.held ? (screen.passcode ? tryWait.passcode : tryWait.password) : 0
+        takes: screen.passcode ? tryWait.passcodeTakes : tryWait.passwordTakes
+        other: screen.passcode ? (tryWait.password > 0 ? "" : qsTr("Use Password"))
+                               : (!screen.hasPasscode || tryWait.passcode > 0 ? "" : qsTr("Use Passcode"))
+        onUseOther: screen.usePassword(screen.passcode)
     }
 
     // Where the password field or the dots were, once it is right.
@@ -688,9 +740,9 @@ FocusScope {
         height: width
         // The field keeps the focus.
         focusPolicy: Qt.TabFocus
-        enabled: !screen.welcoming && !screen.passcode
+        enabled: !screen.welcoming && !screen.passcode && !screen.held
         visible: !screen.keyboardShown && (!screen.passcode || screen.mix > 0)
-        opacity: screen.welcoming ? 0 : field.filled * (1 - screen.keyboardUp)
+        opacity: screen.welcoming || screen.held ? 0 : field.filled * (1 - screen.keyboardUp)
         text: qsTr("Keyboard")
         Accessible.name: text
         onClicked: {

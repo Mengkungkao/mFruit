@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 # The version is the package's (debian/changelog); tests/test_system.py
 # checks that they agree.
-project(mfruitos-system VERSION 0.18 LANGUAGES C)
+project(mfruitos-system VERSION 0.21 LANGUAGES C)
 
 include(GNUInstallDirs)
 find_package(PkgConfig REQUIRED)
@@ -44,6 +44,7 @@ add_library(system STATIC
     src/packages.c src/packages.h
     src/passcode.c src/passcode.h
     src/people.c src/people.h
+    src/tries.c src/tries.h
     src/settings.c src/settings.h
     src/restart.c src/restart.h
     src/authority.c src/authority.h
@@ -96,7 +97,7 @@ install(FILES org.mfruitos.System1.conf org.mfruitos.Light1.conf DESTINATION ${C
 # Read after PackageKit's own rules in /usr/share; the file says why.
 install(FILES mfruitos-packagekit.conf DESTINATION ${CMAKE_INSTALL_FULL_SYSCONFDIR}/dbus-1/system.d)
 install(FILES mfruitos-system.service mfruitos-wifi-keepalive.service mfruitos-screens.service
-    mfruitos-light.service
+    mfruitos-light.service mfruitos-waits.service mfruitos-waits.path
     DESTINATION lib/systemd/system)
 install(FILES 60-mfruitos-screens.rules 70-mfruitos-whisplay.rules DESTINATION lib/udev/rules.d)
 install(FILES org.mfruitos.system1.policy org.mfruitos.light1.policy DESTINATION ${CMAKE_INSTALL_DATADIR}/polkit-1/actions)
@@ -106,7 +107,7 @@ install(FILES org.mfruitos.system1.rules org.mfruitos.packages.rules
 option(BUILD_TESTING "Build the unit tests" ON)
 if(BUILD_TESTING)
     enable_testing()
-    foreach(name raspi settings timezone clock boot panel keyboard firmware packages passcode people restart service wifi screens light guard)
+    foreach(name raspi settings timezone clock boot panel keyboard firmware packages passcode tries people restart service wifi screens light guard)
         add_executable(test-${name} tests/test-${name}.c)
         target_link_libraries(test-${name} PRIVATE system wifi screens)
         add_test(NAME ${name} COMMAND test-${name})

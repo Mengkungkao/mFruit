@@ -5,6 +5,8 @@ it ends as the unit's Restart= says, as systemd does.
 
     python3 lockstarter.py <unit file> <seconds before it runs again>
 
+The unit's ActiveState says whether it runs, or waits to run again.
+
 It prints a line for each: "started <pid>", "ended <status>".
 """
 
@@ -27,6 +29,9 @@ XML = """
       <arg name="job" type="o" direction="out"/>
     </method>
   </interface>
+  <interface name="org.freedesktop.systemd1.Unit">
+    <property name="ActiveState" type="s" access="read"/>
+  </interface>
 </node>
 """
 
@@ -39,8 +44,10 @@ class Starter:
         self.service = service["Service"]
         self.wait = wait
         self.process = None
+        self.again = False
 
     def start(self):
+        self.again = False
         if self.process is None:
             self.process = subprocess.Popen(self.service["ExecStart"].split())
             print("started", self.process.pid, flush=True)
@@ -53,7 +60,11 @@ class Starter:
         self.process = None
         print("ended", status, flush=True)
         if status not in (0, int(self.service["RestartPreventExitStatus"])):
+            self.again = True
             GLib.timeout_add(int(self.wait * 1000), self.start)
+
+    def state(self, connection, sender, path, interface, name):
+        return GLib.Variant("s", "active" if self.process else "activating" if self.again else "inactive")
 
     def call(self, connection, sender, path, interface, method, parameters, invocation):
         name, _ = parameters.unpack()
@@ -66,10 +77,12 @@ class Starter:
 
 def main():
     starter = Starter(sys.argv[1], float(sys.argv[2]))
-    interface = Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0]
+    manager, unit = Gio.DBusNodeInfo.new_for_xml(XML).interfaces
 
     def on_bus(connection, name):
-        connection.register_object("/org/freedesktop/systemd1", interface, starter.call, None, None)
+        connection.register_object("/org/freedesktop/systemd1", manager, starter.call, None, None)
+        connection.register_object("/org/freedesktop/systemd1/unit/mfruitos_2dlock_2eservice", unit, None,
+                                   starter.state, None)
 
     Gio.bus_own_name(Gio.BusType.SESSION, NAME, Gio.BusNameOwnerFlags.NONE, on_bus,
                      lambda *_: print("ready", flush=True), lambda *_: sys.exit("no name on the bus"))

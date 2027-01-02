@@ -79,6 +79,8 @@ public:
 
     // Now, as the person asked.
     Q_INVOKABLE void now();
+    // The computer's button was pressed, which the compositor does not see.
+    Q_INVOKABLE void end();
 
     // Nobody was there: slow enough to say that they are. Asked for: soon.
     static constexpr int idleFade = 3000;

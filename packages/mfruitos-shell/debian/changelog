@@ -1,3 +1,13 @@
+mfruitos-shell (0.42) trixie; urgency=medium
+
+  * The button of the Whisplay HAT Plus: a press locks and turns the screen
+    off, and the next turns it on. Held for three seconds it dims the screen
+    and shows Log Out, Restart and Shut Down, until it is pressed again.
+  * A security warning, for which the light of that HAT blinks red, is a
+    notification that says what happened; closing it puts the light out.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 15:00:00 +1100
+
 mfruitos-shell (0.41) trixie; urgency=medium
 
   * Control Centre is new: one card, with larger buttons and wide sliders

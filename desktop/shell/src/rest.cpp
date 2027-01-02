@@ -72,6 +72,12 @@ void Rest::now()
         fade(true);
 }
 
+void Rest::end()
+{
+    if (m_state != State::Awake)
+        wake("the computer's button");
+}
+
 void Rest::fade(bool asked)
 {
     qCInfo(lcRest) << "rest: the screens fade," << (asked ? "asked for" : "nobody is there");

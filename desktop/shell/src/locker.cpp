@@ -6,6 +6,8 @@
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QDBusVariant>
+#include <QPointer>
 #include <QStandardPaths>
 
 using namespace Qt::StringLiterals;
@@ -26,17 +28,40 @@ void startLockScreen()
     });
 }
 
+// systemd has the unit's state at this path whether it is loaded or not.
+void askLockScreen(std::function<void(bool)> answer)
+{
+    QDBusMessage call = QDBusMessage::createMethodCall(
+        u"org.freedesktop.systemd1"_s, u"/org/freedesktop/systemd1/unit/mfruitos_2dlock_2eservice"_s,
+        u"org.freedesktop.DBus.Properties"_s, u"Get"_s);
+    call << u"org.freedesktop.systemd1.Unit"_s << u"ActiveState"_s;
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call));
+    QObject::connect(watcher, &QDBusPendingCallWatcher::finished, watcher, [watcher, answer] {
+        const QDBusPendingReply<QDBusVariant> reply = *watcher;
+        watcher->deleteLater();
+        if (reply.isError()) {
+            // Whoever does not know does not open anything.
+            qCWarning(lcLock) << "lock: systemd does not say whether it is locked:" << reply.error().message();
+            answer(true);
+            return;
+        }
+        const QString state = reply.value().variant().toString();
+        answer(state != u"inactive" && state != u"failed");
+    });
+}
+
 } // namespace
 
 Locker *Locker::create(QQmlEngine *, QJSEngine *)
 {
-    return new Locker(!QStandardPaths::findExecutable(u"mfruit-lock"_s).isEmpty(), startLockScreen);
+    return new Locker(!QStandardPaths::findExecutable(u"mfruit-lock"_s).isEmpty(), startLockScreen, askLockScreen);
 }
 
-Locker::Locker(bool available, Start start, QObject *parent)
+Locker::Locker(bool available, Start start, Ask ask, QObject *parent)
     : QObject(parent)
     , m_available(available)
     , m_start(std::move(start))
+    , m_ask(std::move(ask))
 {
     m_wait.setSingleShot(true);
     connect(&m_wait, &QTimer::timeout, this, [this] {
@@ -78,4 +103,18 @@ void Locker::now()
     qCDebug(lcLock) << "lock: asked for";
     if (m_available)
         m_start();
+}
+
+void Locker::look()
+{
+    if (!m_available) {
+        Q_EMIT looked(false);
+        return;
+    }
+    m_ask([self = QPointer(this)](bool locked) {
+        if (!self)
+            return;
+        qCDebug(lcLock) << "lock: it is" << (locked ? "locked" : "not locked");
+        Q_EMIT self->looked(locked);
+    });
 }

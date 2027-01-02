@@ -60,7 +60,7 @@ def test_the_pages_are_the_ones_milestone_0_3_asks_for():
     assert [page["id"] for page in pages() if page.get("hidden")] == ["users"]
     inside = {page["id"]: [inner["id"] for inner in page["pages"]] for page in pages() if "pages" in page}
     assert inside == {"general": ["about", "software-update", "storage", "startup-apps", "default-apps", "datetime"]}
-    assert len({page["id"] for page in pages()}) == len(pages()) == 18
+    assert len({page["id"] for page in pages()}) == len(pages()) == 19
     items = {page["id"]: [item["id"] for item in page.get("items", [])] for page in pages()}
     assert items["storage"] == ["used", "apps", "files", "packages", "bin", "drives"]
     assert items["raspberry-pi"] == ["i2c", "spi", "serial", "camera", "ssh", "vnc", "boot", "autologin"]

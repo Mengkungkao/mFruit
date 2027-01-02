@@ -3736,6 +3736,69 @@ def test_settings_startup_apps_page(session, shell):
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def test_settings_default_apps_page(session, shell):
+    """The Default Apps page with the keyboard: Chromium opens links, pictures
+    and PDFs at first, as mfruitos-desktop's list says; another app is chosen
+    for pictures, every app is told of it, and Chromium can be chosen again."""
+    entry, runtime, display = session
+    log_path = OUT / "settings-default-apps.log"
+    log = open(log_path, "w")
+    own = Path(entry.pw_dir) / ".config" / "mimeapps.list"
+    assert not own.exists()
+    # As the systemd user manager has it, from mfruitos-desktop.
+    lists = {"XDG_CONFIG_DIRS": "/etc/xdg:/usr/share/mfruitos/xdg", "XDG_CURRENT_DESKTOP": "mFruit:wlroots"}
+    write_as(entry, ".local/share/applications/photos.desktop",
+             "[Desktop Entry]\nType=Application\nName=Photos\nExec=/bin/true %F\nMimeType=image/png;image/jpeg;\n")
+    write_as(entry, ".local/share/applications/mimeinfo.cache",
+             "[MIME Cache]\nimage/png=photos.desktop;\nimage/jpeg=photos.desktop;\n")
+
+    def text():
+        return log_path.read_text(errors="replace")
+
+    def opens(kind):
+        done = subprocess.run(
+            ["runuser", "-u", entry.pw_name, "--", "env", f"HOME={entry.pw_dir}", "LC_ALL=C.UTF-8",
+             *(f"{k}={v}" for k, v in lists.items()), "gio", "mime", kind], capture_output=True, text=True)
+        found = re.search(r"Default application for .*: (\S+)", done.stdout)
+        return found.group(1) if found else done.stdout + done.stderr
+
+    process = None
+    try:
+        for kind in ("x-scheme-handler/https", "image/png", "application/pdf"):
+            assert opens(kind) == "chromium.desktop", opens(kind)
+        process = as_user(entry, runtime, ["mfruit-settings", "default-apps/pictures"],
+                          {"WAYLAND_DISPLAY": display, "QT_QPA_PLATFORM": "wayland", "QT_QUICK_BACKEND": "software",
+                           "QT_LOGGING_RULES": "mfruit.settings.debug=true", **lists,
+                           **session_bus_environment(runtime)}, log)
+        assert wait_for(lambda: "mfruit.settings: showing default-apps" in text(), 15), text()[-4000:]
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-default-apps.png")
+        # The keyboard is on Pictures, and the list begins at the one in use:
+        # Chromium, then Photos.
+        press(session, "-k", "Return")
+        time.sleep(1.5)
+        grim(runtime, display, OUT / "settings-default-apps-choose.png")
+        press(session, "-k", "Down", "-k", "Return")
+        assert wait_for(lambda: opens("image/png") == "photos.desktop", 5), text()[-4000:]
+        assert opens("image/jpeg") == "photos.desktop" and opens("image/gif") == "chromium.desktop"
+        assert own.stat().st_uid == entry.pw_uid
+        time.sleep(0.8)
+        grim(runtime, display, OUT / "settings-default-apps-chosen.png")
+        press(session, "-k", "Return")
+        time.sleep(1)
+        press(session, "-k", "Up", "-k", "Return")
+        assert wait_for(lambda: opens("image/png") == "chromium.desktop", 5), text()[-4000:]
+        assert process.poll() is None, text()[-4000:]
+        assert not re.search(r"qml: |\.qml:\d+", text()), text()[-4000:]
+    finally:
+        if process:
+            stop(process)
+        log.close()
+        own.unlink(missing_ok=True)
+        for name in ("photos.desktop", "mimeinfo.cache"):
+            (Path(entry.pw_dir) / ".local" / "share" / "applications" / name).unlink(missing_ok=True)
+
+
 def test_rest(session, shell):
     """The screen turns off once nobody has touched anything for the time that
     Settings' Lock Screen page says, and at once with Rest in Control Centre;

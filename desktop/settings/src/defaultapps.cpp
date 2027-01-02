@@ -71,7 +71,7 @@ QVariantMap described(const App &app)
     const QString path = NotificationApps::desktopFile(id);
     const std::unique_ptr<GDesktopAppInfo, Free> shown(
         path.isEmpty() ? nullptr : g_desktop_app_info_new_from_filename(QFile::encodeName(path).constData()));
-    if (!shown || !g_app_info_should_show(G_APP_INFO(shown.get()))
+    if (!shown || g_desktop_app_info_get_is_hidden(shown.get()) || !g_app_info_should_show(G_APP_INFO(shown.get()))
         || g_desktop_app_info_get_boolean(shown.get(), G_KEY_FILE_DESKTOP_KEY_TERMINAL))
         return {};
     gchar *icon = g_desktop_app_info_get_string(shown.get(), G_KEY_FILE_DESKTOP_KEY_ICON);

@@ -1,0 +1,30 @@
+# What opens links and files until the person chooses something else, in
+# Settings, General, Default Apps or in an app: that goes into their own
+# ~/.config/mimeapps.list, which counts over this one.
+#
+# Chromium shows pictures and PDFs, but its desktop file does not say so, and
+# so it is added for them too. Where it is not installed, the next app is
+# taken.
+[Default Applications]
+x-scheme-handler/http=chromium.desktop
+x-scheme-handler/https=chromium.desktop
+text/html=chromium.desktop
+application/xhtml+xml=chromium.desktop
+image/png=chromium.desktop
+image/jpeg=chromium.desktop
+image/gif=chromium.desktop
+image/webp=chromium.desktop
+image/avif=chromium.desktop
+image/bmp=chromium.desktop
+image/svg+xml=chromium.desktop
+application/pdf=chromium.desktop
+
+[Added Associations]
+image/png=chromium.desktop;
+image/jpeg=chromium.desktop;
+image/gif=chromium.desktop;
+image/webp=chromium.desktop;
+image/avif=chromium.desktop;
+image/bmp=chromium.desktop;
+image/svg+xml=chromium.desktop;
+application/pdf=chromium.desktop;

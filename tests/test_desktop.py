@@ -138,6 +138,7 @@ def test_it_installs_its_files():
         "thonny/mfruit_dark_mode.py usr/lib/python3/dist-packages/thonnycontrib/\n"
         "thonny/mfruit_menus.py usr/lib/python3/dist-packages/thonnycontrib/\n"
         "environment/60-mfruitos-desktop.conf usr/lib/environment.d/\n"
+        "xdg/mimeapps.list usr/share/mfruitos/xdg/\n"
         "xdg/pcmanfm/default/pcmanfm.conf usr/share/mfruitos/xdg/pcmanfm/default/\n")
 
 
@@ -166,6 +167,20 @@ def test_the_file_managers_side_pane_has_room_for_names():
     parser = configparser.ConfigParser()
     parser.read_string((PKG / "xdg" / "pcmanfm" / "default" / "pcmanfm.conf").read_text())
     assert {s: dict(parser[s]) for s in parser.sections()} == {"ui": {"splitter_pos": "220"}}
+
+
+def test_chromium_opens_pictures_and_pdfs_until_something_else_is_chosen():
+    """ImageMagick's bare window opened pictures and nothing opened PDFs.
+    Chromium shows both but does not say so in its desktop file, so it has to
+    be added as well, or Settings could not offer it again."""
+    parser = configparser.ConfigParser(delimiters="=")
+    parser.optionxform = str
+    parser.read_string((PKG / "xdg" / "mimeapps.list").read_text())
+    default, added = parser["Default Applications"], parser["Added Associations"]
+    assert {"x-scheme-handler/http", "x-scheme-handler/https", "text/html", "application/xhtml+xml",
+            "image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml", "application/pdf"} <= set(default)
+    assert set(default.values()) == {"chromium.desktop"}
+    assert dict(added) == {t: "chromium.desktop;" for t in default if t.startswith("image/") or t == "application/pdf"}
 
 
 def test_htop_is_laid_out_for_people():

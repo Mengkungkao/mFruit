@@ -99,14 +99,23 @@ Item {
         }
 
         function test_no_app_offers_the_store() {
+            if (mockDisks === null)
+                skip("needs dbus-daemon and python3-dbusmock");
+            mockDisks.reset();
             const page = start("default-apps/music");
             mouseClick(find("item-music"));
             tryCompare(page.choiceSheet, "opened", true);
             compare(offered(page).join(), "Find an App in mFruit Store");
-            // The tests have no service that opens it: that is said.
-            ignoreWarning(/could not open org.mfruitos.Store.desktop/);
             keyClick(Qt.Key_Return);
             tryCompare(page.choiceSheet, "opened", false);
+            tryVerify(() => mockDisks.calls().length === 1);
+            compare(mockDisks.calls()[0], "Launch org.mfruitos.Store.desktop ");
+            // One that does not start: that is said.
+            mockDisks.fail("LaunchUris", "org.mfruitos.Core1.Error.NoSuchApp");
+            ignoreWarning(/could not open org.mfruitos.Store.desktop/);
+            keyClick(Qt.Key_Return);
+            tryCompare(page.choiceSheet, "opened", true);
+            keyClick(Qt.Key_Return);
             tryCompare(page.messageAlert, "opened", true);
             keyClick(Qt.Key_Return);
             tryCompare(page.messageAlert, "opened", false);

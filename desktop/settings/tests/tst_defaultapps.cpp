@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -91,8 +92,10 @@ private Q_SLOTS:
               "text/plain=vi.desktop;\n"
               "video/mp4=magick.desktop;\n"
               "inode/directory=fm.desktop;\n");
-        // What the system comes with, for this desktop.
-        write(u"usr/applications/mfruit-mimeapps.list"_s,
+        // What mFruit OS comes with (mfruitos-desktop), in a folder of
+        // XDG_CONFIG_DIRS: a list there may add apps for a type, and a
+        // "mfruit-mimeapps.list" may not.
+        write(u"etc/mimeapps.list"_s,
               "[Default Applications]\n"
               "x-scheme-handler/http=web.desktop\nx-scheme-handler/https=web.desktop\ntext/html=web.desktop\n"
               "image/png=web.desktop\nimage/jpeg=web.desktop\nimage/gif=web.desktop\n"
@@ -150,6 +153,9 @@ private Q_SLOTS:
         QFile file(m_root.filePath(u"config/mimeapps.list"_s));
         QVERIFY(file.open(QIODevice::ReadOnly));
         QVERIFY(file.readAll().contains("image/png=photos.desktop"));
+        // The one before is still there to choose, though its own desktop
+        // file says nothing of pictures.
+        QCOMPARE(ids(apps, u"pictures"_s), (QStringList{u"photos.desktop"_s, u"web.desktop"_s}));
         QVERIFY(apps.choose(u"pictures"_s, u"web.desktop"_s));
         QCOMPARE(forType("image/png"), u"web.desktop"_s);
         DefaultApps again;

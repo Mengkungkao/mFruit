@@ -4,9 +4,8 @@
 //     ... sheet.show("Scale", display.choices(screen, "scale"))
 //
 // A choice has value, text, detail (small, under it, or "") and current, and
-// for an app its icon, by name. A
-// tap or Enter on one closes the sheet and emits chosen; on the one in use
-// it only closes.
+// for an app its icon, by name. A tap or Enter on one closes the sheet and
+// emits chosen; on the one in use it only closes.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit

@@ -1,3 +1,10 @@
+mfruitos-settings (0.45) trixie; urgency=medium
+
+  * Default Apps, in General: which app opens links, email, pictures, PDFs,
+    music, videos, text files and folders.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sun, 03 Jan 2027 02:25:00 +1100
+
 mfruitos-settings (0.44) trixie; urgency=medium
 
   * Startup Apps, in General: the apps that open when a person logs in. One

@@ -155,6 +155,9 @@ mfruit-settings --list             # what can be opened (no screen needed)
   - With several screens connected, **how they work together**, as pictures to
     choose from: Extend, Duplicate, or only one of them. One that cannot be
     is dimmed, with the reason: Duplicate needs a size that all of them have.
+    The pictures have the screens' own shapes, upright or lying, on the side
+    where they stand (`shapes` of `DisplayServer`); a small screen is drawn
+    larger than it is. They are all in one row, or two in each.
   - While they extend the desktop, **Arrangement** shows them where they
     stand, drawn to size: drag one to the other side, above or below, or move
     it with the arrow keys. Under it is which one is the **main screen**, where

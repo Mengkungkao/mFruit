@@ -98,9 +98,11 @@ DetailPage {
             id: arrangements
 
             focus: page.several
-            tileWidth: 128
+            // Four fit on the lying Whisplay HAT Plus.
+            tileWidth: 120
             leastColumns: 2
-            spacing: Theme.space.xl
+            evenRows: true
+            spacing: Theme.space.lg
             rowSpacing: Theme.space.lg
             // By their number, so that a tile stays when another is chosen.
             model: page.display.arrangements.length
@@ -128,6 +130,7 @@ DetailPage {
                     ScreensPicture {
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: Math.min(112, parent.width)
+                        screens: page.display.shapes
                         arrangement: arrangement.info.value.split(":")[0]
                         one: arrangement.index - 2
                     }

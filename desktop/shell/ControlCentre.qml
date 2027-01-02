@@ -140,6 +140,7 @@ ShellWindow {
         outputs: Volume.outputs
         inputs: Volume.inputs
         arrangements: Displays.arrangements
+        screenShapes: Displays.shapes
         brightnessAvailable: Brightness.available
         brightness: Brightness.brightness
         canLock: Locker.available

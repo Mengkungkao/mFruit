@@ -4,7 +4,7 @@ whisplay-speed.sh copies this to the Pi and runs it there, as the person who
 is logged in to the desktop; it changes nothing and needs no root.
 
     measure.py screen <output> <refresh rate> [<seconds>]
-    measure.py touch <name of the input device> [<seconds>]
+    measure.py touch <output> <name of the input device> [<seconds>]
 
 screen: how many pictures a second a Qt window gets through labwc, and what
 that costs, drawn by the graphics chip and then by the processor.
@@ -80,17 +80,22 @@ def sample(app, labwc):
     return now
 
 
-def screen(output, refresh, seconds):
-    labwc = process("labwc")
+def session():
+    """What a program needs to open a window on the desktop from SSH."""
     run = f"/run/user/{os.getuid()}"
     sockets = [path for path in sorted(glob.glob(f"{run}/wayland-*")) if not path.endswith(".lock")]
     if not sockets:
         sys.exit("labwc has no Wayland socket")
+    return dict(os.environ, XDG_RUNTIME_DIR=run, WAYLAND_DISPLAY=os.path.basename(sockets[0]),
+                QT_QPA_PLATFORM="wayland", QT_FORCE_STDERR_LOGGING="1", QT_MESSAGE_PATTERN="%{message}")
+
+
+def screen(output, refresh, seconds):
+    labwc = process("labwc")
     print(f"{'drawn by':<10}{'scene':<8}{'pictures/s':>11}{'of ' + str(refresh):>10}"
           f"{'slowest 1%':>12}{'app':>7}{'labwc':>7}{'Pi':>7}{'graphics':>10}{'clock':>10}", flush=True)
     for backend in ("graphics", "processor"):
-        env = dict(os.environ, XDG_RUNTIME_DIR=run, WAYLAND_DISPLAY=os.path.basename(sockets[0]),
-                   QT_QPA_PLATFORM="wayland", QT_FORCE_STDERR_LOGGING="1", QT_MESSAGE_PATTERN="%{message}")
+        env = session()
         # Without the graphics chip Qt Quick has no effects, so no blur.
         scenes = SCENES
         if backend == "processor":
@@ -137,30 +142,35 @@ def screen(output, refresh, seconds):
           "clock: the processor's average speed.")
 
 
-def touch(name, seconds):
+def touch(output, name, seconds):
     for path in glob.glob("/sys/class/input/event*/device/name"):
         if Path(path).read_text().strip() == name:
             device = "/dev/input/" + path.split("/")[4]
             break
     else:
         sys.exit(f"no input device {name}")
-    with open(device, "rb", buffering=0) as events:
-        print("Put a finger on the screen and move it in circles, without lifting it.", flush=True)
-        times = []
-        end = time.monotonic() + 30
-        while time.monotonic() < end:
-            if not select.select([events], [], [], 0.5)[0]:
-                continue
-            if not times:
-                end = time.monotonic() + seconds
-            data = events.read(EVENT.size * 64)
-            for at in range(0, len(data), EVENT.size):
-                sec, usec, kind, code, _value = EVENT.unpack_from(data, at)
-                if kind == 0 and code == 0:
-                    times.append(sec + usec / 1e6)
+    app = subprocess.Popen(["qml6", str(HERE / "Touch.qml"), "--", output], env=session(),
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    times = []
+    try:
+        with open(device, "rb", buffering=0) as events:
+            end = time.monotonic() + 45
+            while time.monotonic() < end:
+                if not select.select([events], [], [], 0.5)[0]:
+                    continue
+                if not times:
+                    end = time.monotonic() + seconds
+                data = events.read(EVENT.size * 64)
+                for at in range(0, len(data), EVENT.size):
+                    sec, usec, kind, code, _value = EVENT.unpack_from(data, at)
+                    if kind == 0 and code == 0:
+                        times.append(sec + usec / 1e6)
+    finally:
+        app.terminate()
+        app.wait()
     gaps = sorted(b - a for a, b in zip(times, times[1:]))
     if len(gaps) < 20:
-        sys.exit("too few reports: no finger moved on the screen")
+        sys.exit(f"{len(times)} reports are too few: no finger moved on the screen")
     middle = gaps[len(gaps) // 2]
     print(f"{len(times)} reports; {1 / middle:.0f} a second while the finger moves, "
           f"the slowest 1% after {1000 * gaps[int(len(gaps) * 0.99)]:.0f} ms")
@@ -170,7 +180,7 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     if args[:1] == ["screen"] and len(args) in (3, 4):
         screen(args[1], float(args[2]), int(args[3]) if len(args) == 4 else 5)
-    elif args[:1] == ["touch"] and len(args) in (2, 3):
-        touch(args[1], int(args[2]) if len(args) == 3 else 5)
+    elif args[:1] == ["touch"] and len(args) in (3, 4):
+        touch(args[1], args[2], int(args[3]) if len(args) == 4 else 5)
     else:
         sys.exit(__doc__)

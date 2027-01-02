@@ -29,7 +29,7 @@ fact() {
 
 case $what in
 screen) args="screen $(fact Display Output) $(fact Display Refresh)" ;;
-touch) args="touch '$(fact Touch Name)'" ;;
+touch) args="touch $(fact Display Output) '$(fact Touch Name)'" ;;
 *)
 	echo "$usage" >&2
 	exit 2
@@ -40,7 +40,8 @@ folder=$(pi 'mktemp -d')
 # shellcheck disable=SC2064 # the folder's name is known now
 trap "ssh -o IPQoS=none '$host' rm -r '$folder'" EXIT
 scp -q -o IPQoS=none "$top/tests/device/whisplay-speed/measure.py" \
-	"$top/tests/device/whisplay-speed/Speed.qml" "$host:$folder/"
+	"$top/tests/device/whisplay-speed/Speed.qml" \
+	"$top/tests/device/whisplay-speed/Touch.qml" "$host:$folder/"
 
 # shellcheck disable=SC2016 # expands on the Pi
 pi 'tr -d "\0" </proc/device-tree/model; echo; uname -r

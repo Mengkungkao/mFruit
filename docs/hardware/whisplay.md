@@ -55,8 +55,13 @@ earlier gave the same rates.
 
 ## The touch
 
-The four corners match the picture (see the profile). PiSugar says about 90
-reports a second. Not measured yet: that needs a finger on the screen.
+The touch controller reports a moving finger **94 times a second**, more often
+than the screen shows pictures, so every picture can follow the finger. The
+slowest reports (1 %) came 32 ms after the one before, about two pictures
+late. Measured at 13:49 the same day, with one finger drawing circles:
+266 reports. PiSugar says about 90 a second.
+
+The four corners match the picture (see the profile).
 
 ## Not measured
 
@@ -70,4 +75,5 @@ reports a second. Not measured yet: that needs a finger on the screen.
     tests/device/whisplay-speed.sh <user>@<address> touch
 
 Someone is logged in on the Pi, and the HAT's screen is on and not locked. A
-window covers it for about a minute.
+window covers it for about a minute. With `touch` it asks for a finger that moves
+in circles, and waits 45 seconds for it.

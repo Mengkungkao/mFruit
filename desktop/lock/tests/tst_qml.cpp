@@ -9,7 +9,10 @@
 #include <QtQuickTest>
 
 #include <atomic>
+#include <ctime>
 #include <memory>
+
+#include <unistd.h>
 
 Q_IMPORT_QML_PLUGIN(MFruit_LockPlugin)
 
@@ -70,6 +73,25 @@ public:
     Q_INVOKABLE void connectKeyboard(bool connected) { put(QStringLiteral("0"), connected); }
     Q_INVOKABLE void connectTouchScreen(bool connected) { put(QStringLiteral("touchscreen"), connected); }
 
+    // What mfruitos-system leaves after wrong ones, "wait" or "password-wait":
+    // so many seconds more, of so many. None with 0.
+    Q_INVOKABLE void keepWait(const QString &name, int left, int takes)
+    {
+        QFile file(m_waits.filePath(QString::number(getuid()) + QLatin1Char('.') + name));
+        if (left <= 0) {
+            file.remove();
+            return;
+        }
+        QFile start(QStringLiteral("/proc/sys/kernel/random/boot_id"));
+        start.open(QIODevice::ReadOnly);
+        timespec now = {};
+        clock_gettime(CLOCK_BOOTTIME, &now);
+        file.open(QIODevice::WriteOnly);
+        file.write(start.readAll().trimmed() + ' ' + QByteArray::number(qint64(now.tv_sec) + left) + ' '
+                   + QByteArray::number(takes) + '\n');
+    }
+    Q_INVOKABLE QString waitFolder() const { return m_waits.path(); }
+
 private:
     void put(const QString &name, bool connected)
     {
@@ -89,6 +111,7 @@ public Q_SLOTS:
 
 private:
     QTemporaryDir m_keyboards;
+    QTemporaryDir m_waits;
     Checks m_checks;
 };
 

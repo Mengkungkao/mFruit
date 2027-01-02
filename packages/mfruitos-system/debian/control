@@ -37,7 +37,8 @@ Description: mFruit OS system service: settings that need an administrator
   - restarting and shutting down;
   - clearing the packages apt has downloaded;
   - a person's passcode, six digits that open the login screen and the lock
-    screen in place of their password, and nothing else.
+    screen in place of their password, and nothing else;
+  - the waits after several wrong passcodes or passwords in a row.
  .
  Its second service, mfruitos-wifi-keepalive, sends the router one ping
  every 30 seconds while the computer is on Wi-Fi: some routers forget a

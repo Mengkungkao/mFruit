@@ -1,7 +1,8 @@
 # The passcode for saved passwords, waits after wrong tries, and erasing
 
-Asked for by the owner on 2027-01-02. **Waits for their approval: nothing of
-it is built.**
+Asked for by the owner on 2027-01-02, who approved this design the same day.
+Step 1 of the order of work below is built, with the lock on Settings' Lock
+Screen page; steps 2 and 3 are not.
 
 ## What the owner asked for
 
@@ -11,6 +12,10 @@ it is built.**
 - After ten wrong passwords, the computer erases.
 - Waits between wrong tries as Apple has them: ten minutes, one hour, two
   hours.
+- At the tenth wrong password a warning that all data will be erased (added
+  with the approval).
+- Settings > Lock Screen opens only after the passcode or the password (added
+  while step 1 was built).
 
 ## What the person sees
 
@@ -37,7 +42,42 @@ Source: Apple Platform Security, "Passcodes and passwords", read on
   measured by how long the computer has been on.
 - A right password forgets all wrong tries.
 - With erasing turned on, the last three tries each say how many are left and
-  what happens then.
+  what happens then. At the tenth a warning counts down before anything is
+  erased, and the right password stops it.
+- A wrong password counts at the login screen and the lock screen; a passcode
+  there and on Settings' Lock Screen page. What is typed in polkit's prompt, in
+  `sudo`, over SSH or for the saved passwords does not count.
+
+## How the waits work
+
+- `mfruitos-system` counts, in `/var/lib/mfruitos-passcode` beside the
+  passcode (`platform/system/src/tries.c`). Only root reads the counts. How
+  long somebody still waits is for anyone to see, so that both screens show it
+  without asking.
+- A wait is measured with the kernel's clock since the start, sleep included,
+  and its number for this start. After a restart the number is another one and
+  the wait begins again. `mfruitos-waits.service` takes a wait away when it is
+  over, so that one that was served does not come back.
+- The last wrong one is remembered as a keyed hash in `/run`, to see that it is
+  the same again. It is gone with the power.
+- The login screen's PAM file asks before it looks at a password, so nobody
+  gets past a wait with another greeter. The lock screen asks the service.
+- If the files cannot be read or written: the passcode then needs the password,
+  and a password is still checked. A full card locks nobody out.
+
+## The lock on Settings > Lock Screen
+
+- The page shows six dots, as the login screen does, and "Use Password". Its
+  settings appear after the right one. It asks again each time it is opened.
+- The passcode goes to `mfruitos-system` and counts as on the lock screen. The
+  password is asked for by polkit, in the desktop's own password window
+  (`org.mfruitos.system1.confirm`, never remembered).
+- Somebody without a password sees the page straight away: there is nothing to
+  ask for.
+- It keeps somebody at an unlocked screen from changing them in Settings. It is
+  no protection from a program that already runs as the person: the time until
+  the screen turns off is an ordinary setting of theirs. Changing the passcode
+  takes the password in `mfruitos-system` itself, whatever asks.
 
 ## Erasing
 

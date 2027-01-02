@@ -537,6 +537,12 @@ void MockBus::configureSystem(const QVariantMap &values, bool denySet)
     const QString passcodes = u"org.mfruitos.System1.Passcode"_s;
     const QString file = u"import os\npath = os.path.join(os.environ['MFRUIT_TEST_PASSCODES'], str(os.getuid()))\n"_s;
     mock(system1Path, u"AddMethod"_s, {passcodes, u"Authorize"_s, QString(), QString(), deny + u"pass"_s});
+    mock(system1Path, u"AddMethod"_s, {passcodes, u"Confirm"_s, QString(), QString(), deny + u"pass"_s});
+    // As mfruitos-system: a file beside it says that only the password does.
+    mock(system1Path, u"AddMethod"_s,
+         {passcodes, u"Check"_s, u"s"_s, u"s"_s,
+          file + u"ret = ('password' if os.path.exists(path + '.password') or not os.path.exists(path) else\n"
+                  "       'right' if open(path).read() == args[0] else 'wrong')"_s});
     mock(system1Path, u"AddMethod"_s,
          {passcodes, u"Set"_s, u"s"_s, QString(), deny + file + u"open(path, 'w').write(args[0])"_s});
     mock(system1Path, u"AddMethod"_s,
@@ -557,6 +563,30 @@ void MockBus::setPasscode(const QString &passcode)
         file.remove();
     else if (file.open(QIODevice::WriteOnly))
         file.write(passcode.toUtf8());
+}
+
+void MockBus::setPasscodeSpent(bool spent)
+{
+    QFile file(PasscodeSettings::folder + u'/' + QString::number(getuid()) + u".password"_s);
+    if (!spent)
+        file.remove();
+    else if (!file.open(QIODevice::WriteOnly))
+        qWarning("no file for the passcode");
+}
+
+void MockBus::setPasscodeWait(int left, int takes)
+{
+    QFile file(PasscodeSettings::folder + u'/' + QString::number(getuid()) + u".wait"_s);
+    if (left <= 0) {
+        file.remove();
+        return;
+    }
+    QFile start(u"/proc/sys/kernel/random/boot_id"_s);
+    timespec now = {};
+    clock_gettime(CLOCK_BOOTTIME, &now);
+    if (start.open(QIODevice::ReadOnly) && file.open(QIODevice::WriteOnly))
+        file.write(start.readAll().trimmed() + ' ' + QByteArray::number(qint64(now.tv_sec) + left) + ' '
+                   + QByteArray::number(takes) + '\n');
 }
 
 QString MockBus::passcode() const

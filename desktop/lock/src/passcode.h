@@ -9,6 +9,9 @@
 bool passcodeUsable();
 // Whether it is theirs.
 PasswordCheck::Answer askPasscode(const Secret &secret);
-// Their password was right: after wrong passcodes the count starts again.
-// mfruitos-system checks the password itself.
+// Before a password is checked: counts it, and says whether it has to wait
+// after the wrong ones before it. Without mfruitos-system nothing waits.
+bool passwordWaits(const Secret &password);
+// Their password was right: the wrong ones are forgotten, and the passcode
+// can be used again. mfruitos-system checks the password itself.
 void renewPasscode(const Secret &password);

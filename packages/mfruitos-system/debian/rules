@@ -15,8 +15,12 @@ export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 # start it. mfruitos-wifi-keepalive runs from the installation on, and
 # mfruitos-screens looks once and when a screen comes or goes. mfruitos-light
 # runs where the Whisplay HAT Plus has its light: udev starts it.
+# mfruitos-waits.path looks from the installation on, and starts
+# mfruitos-waits.service while somebody's next password or passcode waits.
 override_dh_installsystemd:
 	dh_installsystemd --no-start mfruitos-system.service
 	dh_installsystemd mfruitos-wifi-keepalive.service
 	dh_installsystemd mfruitos-screens.service
 	dh_installsystemd mfruitos-light.service
+	dh_installsystemd --no-start mfruitos-waits.service
+	dh_installsystemd mfruitos-waits.path

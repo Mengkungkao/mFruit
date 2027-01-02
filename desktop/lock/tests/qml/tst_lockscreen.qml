@@ -50,6 +50,7 @@ TestCase {
         rejected.clear();
         screen = createTemporaryObject(component, tests, { check: check });
         verify(screen);
+        screen.waits.folder = setup.waitFolder();
         waitForRendering(screen);
         return screen;
     }
@@ -75,6 +76,8 @@ TestCase {
         Theme.reduceMotion = false;
         setup.connectKeyboard(false);
         setup.connectTouchScreen(false);
+        setup.keepWait("wait", 0, 0);
+        setup.keepWait("password-wait", 0, 0);
         tests.width = 1280;
         tests.height = 800;
     }
@@ -622,5 +625,149 @@ TestCase {
             verify(order[i - 1].y + order[i - 1].height <= order[i].y, i + " " + order[i - 1] + order[i]);
         const last = order[order.length - 1];
         verify(last.y + last.height <= data.h, last);
+    }
+
+    // After wrong ones the next has to wait: nothing of it can be typed, and
+    // the password can.
+    function test_the_passcode_waits() {
+        setup.keepWait("wait", 600, 600);
+        showWith(checks.makeWithPasscode(5));
+        const pane = findChild(screen, "passcodePane");
+        const waiting = findChild(screen, "waitPane");
+        verify(screen.held && screen.passcode);
+        tryCompare(waiting, "opacity", 1);
+        tryCompare(pane, "opacity", 0);
+        let all = words(screen);
+        verify(all.includes("Locked") && all.includes("Try again in 10 minutes"), all);
+        for (const word of ["Enter Passcode", "Use Passcode", "1", "0"])
+            verify(!all.includes(word), word);
+        verify(findChild(screen, "waitRing").visible);
+        type("123456");
+        compare(pane.text, "");
+        verify(!check.checking);
+
+        mouseClick(findChild(screen, "waitOther"));
+        verify(!screen.held && !screen.passcode && screen.keyboardShown);
+        const field = findChild(screen, "passwordField");
+        tryCompare(field, "opacity", 1);
+        tryCompare(waiting, "visible", false);
+        // And back: it waits still.
+        screen.usePassword(false);
+        verify(screen.held && !screen.keyboardShown);
+        compare(findChild(screen, "waitOther").text, "Use Password");
+        keyClick(Qt.Key_Return);
+        verify(!screen.held && field.activeFocus);
+        type("secret");
+        keyClick(Qt.Key_Return);
+        accepted.wait(3000);
+    }
+
+    // The one that makes it wait says nothing else.
+    function test_a_wrong_passcode_makes_it_wait() {
+        showWith(checks.makeWithPasscode(5));
+        setup.keepWait("wait", 60, 60);
+        tap("000000");
+        rejected.wait(3000);
+        verify(screen.held);
+        const pane = findChild(screen, "passcodePane");
+        compare(pane.errorText, "");
+        compare(pane.shakeOffset, 0);
+        verify(/^Try again in (1 minute|5[0-9] seconds)$/.test(findChild(screen, "waitText").text),
+               findChild(screen, "waitText").text);
+    }
+
+    function test_a_wrong_password_makes_it_wait() {
+        show();
+        setup.keepWait("password-wait", 300, 300);
+        type("nope");
+        keyClick(Qt.Key_Return);
+        rejected.wait(3000);
+        verify(screen.held && !screen.keyboardShown);
+        compare(screen.errorText, "");
+        // There is no passcode to use instead.
+        verify(!findChild(screen, "waitOther").visible);
+        tryCompare(findChild(screen, "waitPane"), "opacity", 1);
+        verify(!words(screen).includes("Use Passcode"));
+    }
+
+    function test_the_wait_ends() {
+        setup.keepWait("password-wait", 2, 300);
+        show();
+        verify(screen.held && !screen.keyboardShown);
+        const field = findChild(screen, "passwordField");
+        type("x");
+        compare(field.text, "");
+        tryCompare(screen, "held", false, 4000);
+        // What was typed meanwhile is not there, and it can be typed at once.
+        verify(screen.keyboardShown && field.activeFocus);
+        compare(field.text, "");
+        // The last words stay while it fades.
+        verify(/^Try again in [12] seconds?$/.test(findChild(screen, "waitText").text));
+        type("secret");
+        keyClick(Qt.Key_Return);
+        accepted.wait(3000);
+    }
+
+    // The key that wakes it goes nowhere.
+    function test_woken_while_it_waits() {
+        setup.keepWait("wait", 2, 60);
+        showTime(checks.makeWithPasscode(5));
+        keyClick("1");
+        verify(screen.entering && screen.held);
+        compare(findChild(screen, "passcodePane").text, "");
+        tryCompare(screen, "held", false, 4000);
+        type("123456");
+        accepted.wait(3000);
+    }
+
+    function test_both_wait() {
+        setup.keepWait("wait", 3600, 3600);
+        setup.keepWait("password-wait", 7200, 7200);
+        showWith(checks.makeWithPasscode(5));
+        compare(findChild(screen, "waitText").text, "Try again in 1 hour");
+        verify(!findChild(screen, "waitOther").visible);
+        screen.usePassword(true);
+        compare(findChild(screen, "waitText").text, "Try again in 2 hours");
+        verify(!findChild(screen, "waitOther").visible);
+    }
+
+    function test_how_long_data() {
+        return [{ tag: "1", says: "1 second" }, { tag: "59", says: "59 seconds" }, { tag: "60", says: "1 minute" },
+                { tag: "61", says: "2 minutes" }, { tag: "600", says: "10 minutes" }, { tag: "3541", says: "1 hour" },
+                { tag: "3601", says: "1 hour 1 minute" }, { tag: "4800", says: "1 hour 20 minutes" },
+                { tag: "7200", says: "2 hours" }];
+    }
+    function test_how_long(data) {
+        show();
+        compare(findChild(screen, "waitPane").spoken(Number(data.tag)), data.says);
+    }
+
+    function test_the_wait_fits_data() {
+        return test_the_passcode_fits_data();
+    }
+    function test_the_wait_fits(data) {
+        tests.width = data.w;
+        tests.height = data.h;
+        setup.keepWait("wait", 4800, 7200);
+        showWith(checks.makeWithPasscode(5));
+        const box = item => item.mapToItem(screen, 0, 0, item.width, item.height);
+        const order = names => {
+            const boxes = names.map(name => box(findChild(screen, name)));
+            for (let i = 0; i < boxes.length; i++) {
+                verify(boxes[i].x >= 0 && boxes[i].x + boxes[i].width <= data.w, names[i] + " " + boxes[i]);
+                verify(boxes[i].y >= (i > 0 ? boxes[i - 1].y + boxes[i - 1].height : 0), names[i] + " " + boxes);
+            }
+            const last = boxes[boxes.length - 1];
+            verify(last.y + last.height <= data.h, last);
+        };
+        tryCompare(findChild(screen, "waitPane"), "opacity", 1);
+        verify(findChild(screen, "waitRing").visible);
+        order(["waitRing", "waitTitle", "waitText", "waitOther"]);
+        // At a monitor with a keyboard: under who it is, without the ring.
+        setup.connectKeyboard(true);
+        tryCompare(screen, "padShown", false);
+        tryVerify(() => !findChild(screen, "waitRing").visible);
+        wait(50);
+        order(["date", "time", "userName", "waitTitle", "waitText", "waitOther"]);
     }
 }

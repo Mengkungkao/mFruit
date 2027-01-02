@@ -1,3 +1,12 @@
+mfruitos-greeter (0.19) trixie; urgency=medium
+
+  * After several wrong passcodes or passwords in a row, shows how long until
+    the next one is taken. While the passcode waits, the password works.
+  * Nobody gets past a wait by typing the password straight away: PAM refuses
+    it too.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 21:25:41 +1100
+
 mfruitos-greeter (0.16) trixie; urgency=medium
 
   * The dots of the passcode turn into the password field, and back, and the

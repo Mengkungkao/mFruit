@@ -2,6 +2,10 @@
 // the desktop asks for the password; and the passcode, which opens the login
 // screen and the lock screen too (PasscodeSettings).
 //
+// Who has a password types it, or their passcode, each time before any of it
+// shows (LockGate): otherwise whoever finds the desktop open could keep it from
+// ever locking.
+//
 // The times are kept in GNOME's settings (RestChoices, LockChoices), and the shell
 // follows them (Rest and Locker, desktop/shell).
 pragma ComponentBehavior: Bound
@@ -15,6 +19,12 @@ DetailPage {
     required property LockChoices lock
     readonly property var times: [60, 120, 300, 600, 1800, 3600, 0]
     readonly property var delays: [0, 60, 300, 900, -1]
+
+    readonly property alias passcode: passcode
+    // They said who they are, since the page opened.
+    property bool opened: false
+
+    shut: lock.hasPassword && !opened
 
     function askToSet() {
         passcode.authorize();
@@ -30,6 +40,11 @@ DetailPage {
         id: passcode
 
         onAuthorized: passcodeSheet.show()
+        onConfirmed: {
+            page.opened = true;
+            offRow.forceActiveFocus();
+        }
+        onRejected: gate.reject()
         onFailed: message => {
             passcodeAlert.message = message;
             passcodeAlert.open();
@@ -70,8 +85,21 @@ DetailPage {
                                      current: seconds === now }));
     }
 
+    LockGate {
+        id: gate
+        objectName: "lockGate"
+
+        width: parent.width
+        room: page.flickable.height - y - 2 * Theme.space.lg
+        visible: page.shut
+        passcode: page.passcode
+        // The keyboard starts here.
+        focus: page.shut
+    }
+
     GroupedList {
         width: parent.width
+        visible: !page.shut
         footer: !page.rest.available
                 ? "The desktop\u2019s settings are not installed, so this page cannot change anything."
                 : page.rest.seconds === 0
@@ -91,8 +119,7 @@ DetailPage {
             value: page.rest.available ? page.inWords(page.rest.seconds) : ""
             accessory: enabled ? ListRow.Chevron : ListRow.None
             enabled: page.rest.available
-            // The keyboard starts here.
-            focus: true
+            focus: !page.shut
             onClicked: open()
             Keys.onReturnPressed: open()
             Keys.onEnterPressed: open()
@@ -101,6 +128,7 @@ DetailPage {
 
     GroupedList {
         width: parent.width
+        visible: !page.shut
         footer: !page.lock.available ? ""
                 : !page.lock.hasPassword
                 ? "You have no password, so the desktop is never locked: nobody could unlock it."
@@ -134,9 +162,10 @@ DetailPage {
 
     GroupedList {
         width: parent.width
-        visible: page.lock.hasPassword
+        visible: page.lock.hasPassword && !page.shut
         footer: "Six digits that open the login screen and the lock screen. Your password opens them too, and is still "
-                + "needed to install software, and after five wrong passcodes."
+                + "needed to install software, and after ten wrong passcodes. After four wrong ones in a row the next one has "
+                + "to wait."
 
         ListRow {
             id: passcodeRow
@@ -176,9 +205,9 @@ DetailPage {
             id: passcodeAlert
             objectName: "passcodeAlert"
 
-            title: "The passcode was not changed"
+            title: page.shut ? "The settings stay locked" : "The passcode was not changed"
             buttons: [{ text: "OK", role: "default" }]
-            onClicked: passcodeRow.forceActiveFocus()
+            onClicked: (page.shut ? gate : passcodeRow).forceActiveFocus()
         },
         ChoiceSheet {
             id: delaySheet

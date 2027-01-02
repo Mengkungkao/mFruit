@@ -3,7 +3,7 @@
 # links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
 # Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-settings VERSION 0.36 LANGUAGES C CXX)
+project(mfruitos-settings VERSION 0.41 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick WaylandClient)
 # The sound server's client library, for the Sound page.
@@ -74,6 +74,7 @@ set(settings_sources
     "${common_dir}/keyboarddevices.h" "${common_dir}/keyboarddevices.cpp"
     "${common_dir}/keyboards.h"
     "${common_dir}/personname.h" "${common_dir}/personname.cpp"
+    "${common_dir}/trywait.h" "${common_dir}/trywait.cpp"
     "${common_dir}/wallclock.h" "${common_dir}/wallclock.cpp"
     "${common_dir}/windowseen.h" "${common_dir}/windowseen.cpp"
     "${common_dir}/searchtext.h" "${common_dir}/searchtext.cpp"
@@ -113,7 +114,9 @@ set(settings_qml
     qml/AccessibilityPage.qml
     qml/LockScreenPage.qml
     qml/PasscodeSheet.qml
+    qml/LockGate.qml
     "${common_dir}/qml/login/PasscodePane.qml"
+    "${common_dir}/qml/login/WaitPane.qml"
     "${common_dir}/qml/login/LinkButton.qml"
     qml/AppearancePage.qml
     qml/ChoiceGrid.qml

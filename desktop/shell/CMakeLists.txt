@@ -14,6 +14,8 @@ pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse)
 pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
 # udev, for the keyboards connected.
 pkg_check_modules(UDEV REQUIRED IMPORTED_TARGET libudev)
+# Which keyboard layouts can type Latin letters.
+pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
 # ALSA, for the sound of a screen on HDMI.
 pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
 # polkit's library for authentication agents, for the password prompt.
@@ -58,11 +60,15 @@ set(shell_sources
     src/notifications.h src/notifications.cpp
     src/appearance.h src/appearance.cpp
     src/labwcfile.h src/labwcfile.cpp
+    src/inputsettings.h src/inputsettings.cpp
     src/brightness.h src/brightness.cpp
     src/keyboard.h src/keyboard.cpp
     "${common_dir}/gnomesettings.h" "${common_dir}/gnomesettings.cpp"
     "${common_dir}/desktoplook.h" "${common_dir}/desktoplook.cpp"
     "${common_dir}/accesschoices.h" "${common_dir}/accesschoices.cpp"
+    "${common_dir}/inputchoices.h" "${common_dir}/inputchoices.cpp"
+    "${common_dir}/keyboardlayouts.h" "${common_dir}/keyboardlayouts.cpp"
+    "${common_dir}/searchtext.h" "${common_dir}/searchtext.cpp"
     "${common_dir}/restchoices.h" "${common_dir}/restchoices.cpp"
     "${common_dir}/lockchoices.h" "${common_dir}/lockchoices.cpp"
     "${common_dir}/account.h" "${common_dir}/account.cpp"
@@ -132,7 +138,7 @@ target_compile_definitions(mfruitshell PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_C
     MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}")
 target_link_libraries(mfruitshell PRIVATE
     Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus Qt6::WaylandClient PkgConfig::PULSE PkgConfig::GIO
-    PkgConfig::UDEV PkgConfig::POLKIT PkgConfig::ALSA outputprotocol)
+    PkgConfig::UDEV PkgConfig::XKBCOMMON PkgConfig::POLKIT PkgConfig::ALSA outputprotocol)
 typing_rule(mfruitshell)
 
 set(module_dir "${MFRUITOS_QML_DIR}/MFruit/Shell")
@@ -160,6 +166,7 @@ install(FILES terminal-light.xresources terminal-dark.xresources
 install(PROGRAMS mfruit-shell DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(FILES systemd/mfruit-shell.service DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/systemd/user")
 install(FILES "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
+    "${common_dir}/schemas/org.mfruitos.desktop.input.gschema.xml"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/glib-2.0/schemas")
 install(FILES shell.conf DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/mfruitos")
 
@@ -173,19 +180,21 @@ if(BUILD_TESTING)
     add_custom_command(OUTPUT "${test_schemas}/gschemas.compiled"
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${test_schemas}"
         COMMAND "${CMAKE_COMMAND}" -E copy "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml"
-                "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml" "${test_schemas}"
+                "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
+                "${common_dir}/schemas/org.mfruitos.desktop.input.gschema.xml" "${test_schemas}"
         COMMAND "${COMPILE_SCHEMAS}" --strict "${test_schemas}"
         DEPENDS "${common_dir}/tests/schemas/org.mfruitos.test.gschema.xml" "${common_dir}/schemas/org.mfruitos.desktop.a11y.gschema.xml"
+                "${common_dir}/schemas/org.mfruitos.desktop.input.gschema.xml"
         VERBATIM)
     add_custom_target(test-schemas DEPENDS "${test_schemas}/gschemas.compiled")
-    foreach(name apps home notifications controls icons password screensound speakersound rest locker windows)
+    foreach(name apps home notifications controls inputsettings icons password screensound speakersound rest locker windows)
         qt_add_executable(tst_${name} tests/tst_${name}.cpp ${shell_sources})
         target_include_directories(tst_${name} PRIVATE src "${common_dir}")
         target_compile_definitions(tst_${name} PRIVATE MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}"
             TEST_SCHEMAS="${test_schemas}")
         add_dependencies(tst_${name} test-schemas)
         target_link_libraries(tst_${name} PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::DBus Qt6::Test PkgConfig::GIO
-            PkgConfig::UDEV PkgConfig::POLKIT PkgConfig::PULSE PkgConfig::ALSA)
+            PkgConfig::UDEV PkgConfig::XKBCOMMON PkgConfig::POLKIT PkgConfig::PULSE PkgConfig::ALSA)
         add_test(NAME ${name} COMMAND tst_${name})
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     endforeach()
@@ -195,7 +204,7 @@ if(BUILD_TESTING)
     target_include_directories(tst_appunits PRIVATE src "${common_dir}" "${common_dir}/tests")
     target_compile_definitions(tst_appunits PRIVATE MFRUITOS_SHELL_VERSION="${PROJECT_VERSION}")
     target_link_libraries(tst_appunits PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::DBus Qt6::Test PkgConfig::GIO
-        PkgConfig::UDEV PkgConfig::POLKIT PkgConfig::PULSE PkgConfig::ALSA)
+        PkgConfig::UDEV PkgConfig::XKBCOMMON PkgConfig::POLKIT PkgConfig::PULSE PkgConfig::ALSA)
     add_test(NAME appunits COMMAND tst_appunits)
     # The sound against a PulseAudio of the test's own; skipped without it.
     qt_add_executable(tst_volume tests/tst_volume.cpp src/logging.h src/logging.cpp ${volume_sources}

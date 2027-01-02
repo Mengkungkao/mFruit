@@ -3175,7 +3175,7 @@ def system_service(status):
     # Nothing waits for a restart from an earlier test.
     waiting = Path("/run/mfruitos-system/restart-needed")
     waiting.unlink(missing_ok=True)
-    actions = ("set-hostname", "set-timezone", "set-time", "raspberry-pi", "power", "clear-packages")
+    actions = ("set-hostname", "set-timezone", "set-time", "set-keyboard", "raspberry-pi", "power", "clear-packages")
     (folder / "polkit.json").write_text(json.dumps(
         {**ALLOWED, **{f"org.mfruitos.system1.{action}": "yes" for action in actions}}))
     # The container's root file system has no boot partition; raspi-config

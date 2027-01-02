@@ -65,6 +65,15 @@ public:
             file.remove();
     }
 
+    Q_INVOKABLE void connectTrackpad(bool connected)
+    {
+        QFile file(m_keyboards.filePath(QStringLiteral("touchpad")));
+        if (connected)
+            file.open(QIODevice::WriteOnly);
+        else
+            file.remove();
+    }
+
 public Q_SLOTS:
     void applicationAvailable()
     {

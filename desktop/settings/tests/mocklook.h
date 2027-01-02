@@ -5,6 +5,7 @@
 #pragma once
 
 #include "accesschoices.h"
+#include "inputchoices.h"
 #include "desktoplook.h"
 
 #include <QObject>
@@ -22,7 +23,7 @@ public:
     explicit MockLook(QObject *parent = nullptr);
 
     // As mFruit OS comes: light, orange, the gradient, no own picture, and
-    // nothing chosen for accessibility.
+    // nothing chosen for accessibility, the mouse or the keyboard.
     Q_INVOKABLE void reset();
 
     // What the settings say, and changing them as another program would.
@@ -46,4 +47,5 @@ public:
 private:
     DesktopLook m_look;
     AccessChoices m_access;
+    InputChoices m_input;
 };

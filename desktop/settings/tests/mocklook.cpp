@@ -92,6 +92,8 @@ void MockLook::reset()
     m_access.setReduceMotion(false);
     m_access.setZoomLens(false);
     m_access.setKeyboardAlways(false);
+    m_input.restoreDefaults();
+    m_input.setLayout({});
     m_look.setDark(false);
     m_look.setAccent(u"orange"_s);
     m_look.setWallpaper({}, {});

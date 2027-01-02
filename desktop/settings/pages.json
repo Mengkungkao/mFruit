@@ -147,6 +147,28 @@
                     ]
                 },
                 {
+                    "id": "keyboard",
+                    "title": "Keyboard & Mouse",
+                    "glyph": "keyboard",
+                    "tint": "gray",
+                    "summary": "How the mouse and the trackpad move and click, and the layout and keys of the keyboard.",
+                    "keywords": ["input", "pointer", "typing", "keys", "trackpad", "touchpad"],
+                    "items": [
+                        { "id": "pointer-speed", "title": "Pointer Speed", "keywords": ["mouse", "cursor", "tracking", "sensitivity", "faster", "slower"] },
+                        { "id": "scroll-speed", "title": "Scroll Speed", "keywords": ["mouse", "wheel", "scrolling"] },
+                        { "id": "natural-scroll", "title": "Natural Scrolling", "keywords": ["mouse", "wheel", "reverse", "direction"] },
+                        { "id": "main-button", "title": "Main Button", "keywords": ["mouse", "left-handed", "right-handed", "swap", "click"] },
+                        { "id": "double-click", "title": "Double-Click Speed", "keywords": ["mouse", "button"] },
+                        { "id": "tap-to-click", "title": "Tap to Click", "keywords": ["trackpad", "touchpad"] },
+                        { "id": "layout", "title": "Keyboard Layout", "keywords": ["language", "qwerty", "azerty", "qwertz", "dvorak", "input source"] },
+                        { "id": "key-repeat", "title": "Key Repeat", "keywords": ["held", "hold", "rate"] },
+                        { "id": "repeat-delay", "title": "Delay Until Repeat", "keywords": ["held", "hold", "key"] },
+                        { "id": "caps-lock", "title": "Caps Lock Key", "keywords": ["escape", "control", "modifier", "remap"] },
+                        { "id": "swap-control", "title": "Swap Control and Command", "keywords": ["mac", "apple", "super", "ctrl", "modifier"] },
+                        { "id": "try-keyboard", "title": "Try the Keyboard", "keywords": ["test", "type"] }
+                    ]
+                },
+                {
                     "id": "lock-screen",
                     "title": "Lock Screen",
                     "glyph": "lock",

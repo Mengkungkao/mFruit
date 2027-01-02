@@ -798,6 +798,24 @@ Item {
             shelf.revealHeight = 2;
         }
 
+        // Hidden, the one that comes up is the only dock on the home screen:
+        // an app is dragged out of it too, while that is arranged.
+        function test_hiddenIsDraggedFromTheFront() {
+            shelf.front = true;
+            shelf.mode = DockShelf.Hide;
+            mouseMove(shelf, shelf.width / 2, shelf.height - 1);
+            tryCompare(shelf, "revealed", true);
+            settle();
+            dragFrom(1, Qt.point(iconPoint(1).x, 5));
+            compare(shelf.dragKey, "birch.desktop");
+            wait(shelf.hideDelay + 200);
+            verify(shelf.shown);
+            mouseRelease(shelf, iconPoint(1).x, 5);
+            tryCompare(takenOut, "count", 1);
+            compare(takenOut.signalArguments[0][0], "birch.desktop");
+            tryCompare(shelf, "revealed", false);
+        }
+
         // Grow Under the Pointer, off: the icons keep their size, and the
         // names still show.
         function test_doesNotGrow() {

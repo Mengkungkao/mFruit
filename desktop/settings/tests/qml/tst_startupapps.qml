@@ -114,6 +114,7 @@ Item {
             mockLook.addStartupApp("chat.desktop", "Chat");
             const page = start();
             compare(find("app-chat.desktop").subtitle, "Added by the app");
+            verify(find("app-chat.desktop").iconSource.toString().includes("photo.png"));
             mouseClick(find("switch-chat.desktop"));
             tryVerify(() => !page.startup.list[0].on);
             verify(!page.removeAlert.opened);
@@ -172,7 +173,12 @@ Item {
         function test_from_search_and_general() {
             start("startup-apps/add-app");
             tryCompare(view.topPage, "highlightedItem", "add-app");
-            compare(view.navigator.path, ["general", "startup-apps/add-app"]);
+            compare(view.navigator.currentPage, "startup-apps");
+            // Back is General, which has it among its rows.
+            view.navigator.back();
+            tryCompare(view, "settled", true);
+            compare(view.navigator.currentPage, "general");
+            tryVerify(() => find("page-startup-apps").activeFocus);
         }
 
         function test_no_binding_loops_or_overlap() {

@@ -49,31 +49,31 @@ bool isTrue(const File &file, const char *key)
     return g_key_file_get_boolean(file.get(), group, key, nullptr);
 }
 
-// The app of a desktop file, null when its program is not there or it is for
-// other desktops.
-Info appOf(const File &file)
+// Whether it is an app for this desktop whose program is there.
+bool opens(const File &file)
 {
-    Info info(file ? g_desktop_app_info_new_from_keyfile(file.get()) : nullptr);
-    if (info && !g_desktop_app_info_get_show_in(info.get(), nullptr))
-        info.reset();
-    return info;
+    const Info info(file ? g_desktop_app_info_new_from_keyfile(file.get()) : nullptr);
+    return info && g_desktop_app_info_get_show_in(info.get(), nullptr);
 }
 
-// The app that is installed with this ID.
-Info installed(const QString &id)
+// The file of the app that is installed with this ID, or null.
+File installed(const QString &id)
 {
-    const File file = load(NotificationApps::desktopFile(id));
-    return file && !isTrue(file, hiddenKey) ? appOf(file) : nullptr;
+    File file = load(NotificationApps::desktopFile(id));
+    return file && !isTrue(file, hiddenKey) && opens(file) ? std::move(file) : nullptr;
 }
 
-QVariantMap described(const QString &id, const Info &app)
+QVariantMap described(const QString &id, const File &file)
 {
-    gchar *icon = g_desktop_app_info_get_string(app.get(), G_KEY_FILE_DESKTOP_KEY_ICON);
-    const QVariantMap map{{u"id"_s, id},
-                          {u"name"_s, QString::fromUtf8(g_app_info_get_name(G_APP_INFO(app.get())))},
-                          {u"icon"_s, QString::fromUtf8(icon)}};
-    g_free(icon);
-    return map;
+    const auto text = [&file](const char *key) {
+        gchar *value = g_key_file_get_locale_string(file.get(), group, key, nullptr, nullptr);
+        const QString out = QString::fromUtf8(value);
+        g_free(value);
+        return out;
+    };
+    return {{u"id"_s, id},
+            {u"name"_s, text(G_KEY_FILE_DESKTOP_KEY_NAME)},
+            {u"icon"_s, text(G_KEY_FILE_DESKTOP_KEY_ICON)}};
 }
 
 void sortByName(QVariantList &list)
@@ -123,10 +123,10 @@ void StartupApps::read()
         if (!file)
             continue;
         const bool added = isTrue(file, addedKey);
-        const Info app = added ? installed(id) : appOf(file);
-        if (!app)
+        const File app = added ? installed(id) : nullptr;
+        if (added ? !app : !opens(file))
             continue;
-        QVariantMap one = described(id, app);
+        QVariantMap one = described(id, added ? app : file);
         gchar *enabled = g_key_file_get_string(file.get(), group, enabledKey, nullptr);
         one.insert(u"on"_s, !isTrue(file, hiddenKey) && qstrcmp(enabled, "false") != 0);
         g_free(enabled);
@@ -160,10 +160,9 @@ QVariantList StartupApps::matching(const QString &text) const
             const File file = load(path);
             if (!file || isTrue(file, hiddenKey) || isTrue(file, G_KEY_FILE_DESKTOP_KEY_NO_DISPLAY))
                 continue;
-            const Info app = appOf(file);
-            if (!app)
+            if (!opens(file))
                 continue;
-            const QVariantMap one = described(id, app);
+            const QVariantMap one = described(id, file);
             if (SearchText::compact(one.value(u"name"_s).toString()).contains(wanted))
                 list << one;
         }
@@ -181,7 +180,7 @@ bool StartupApps::fail(const QString &id, const QString &why)
 
 bool StartupApps::add(const QString &id)
 {
-    const File file = isId(id) && installed(id) ? load(NotificationApps::desktopFile(id)) : nullptr;
+    const File file = isId(id) ? installed(id) : nullptr;
     if (!file)
         return fail(id, u"not an app there is"_s);
     if (!QDir().mkpath(m_folder))

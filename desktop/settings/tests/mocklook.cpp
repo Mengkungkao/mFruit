@@ -135,7 +135,8 @@ void MockLook::installApp(const QString &id, const QString &name)
 void MockLook::addStartupApp(const QString &id, const QString &name)
 {
     QDir().mkpath(startup());
-    write(startup() + id, "[Desktop Entry]\nType=Application\nName=" + name.toUtf8() + "\nExec=true --hidden\n");
+    write(startup() + id, "[Desktop Entry]\nType=Application\nName=" + name.toUtf8() + "\nIcon="
+                             + QFile::encodeName(folder()) + "/photo.png\nExec=true --hidden\n");
 }
 
 QString MockLook::startupFile(const QString &id) const

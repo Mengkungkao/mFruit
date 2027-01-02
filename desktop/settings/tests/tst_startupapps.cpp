@@ -81,8 +81,13 @@ private Q_SLOTS:
         QSignalSpy changed(&apps, &StartupApps::listChanged);
         QVERIFY(apps.add(u"pen.desktop"_s));
         QCOMPARE(changed.count(), 1);
-        QCOMPARE(apps.list(), (QVariantList{QVariantMap{{u"id"_s, u"pen.desktop"_s}, {u"name"_s, u"Pen"_s},
-                                                        {u"icon"_s, u"pen"_s}, {u"on"_s, true}, {u"added"_s, true}}}));
+        const QVariantMap expected{{u"id"_s, u"pen.desktop"_s}, {u"name"_s, u"Pen"_s}, {u"icon"_s, u"pen"_s},
+                                   {u"on"_s, true}, {u"added"_s, true}};
+        QCOMPARE(apps.list().size(), 1);
+        const QVariantMap row = apps.list().first().toMap();
+        QCOMPARE(row.keys(), expected.keys());
+        for (const QString &key : expected.keys())
+            QVERIFY2(row.value(key) == expected.value(key), qPrintable(key + u": "_s + row.value(key).toString()));
         // It is the app's own file, for other desktops too, marked as ours.
         const QString text = read(u"pen.desktop"_s);
         for (const QString &line : {u"Type=Application"_s, u"Name=Pen"_s, u"Exec=sh %F"_s, u"X-mFruit-Added=true"_s,

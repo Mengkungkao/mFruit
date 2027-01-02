@@ -2597,7 +2597,9 @@ def test_settings_searches_and_opens_pages_beside_the_list(session, shell):
         time.sleep(0.3)
         press(session, "-M", "ctrl", "-k", "f", "-m", "ctrl")
         press(session, "-k", "Escape")
-        for _ in range(8):
+        sections = json.loads((REPO / "desktop/settings/pages.json").read_text())["sections"]
+        pages = [page["id"] for section in sections for page in section["pages"]]
+        for _ in range(pages.index("sound") + 1):
             press(session, "-k", "Down")
             time.sleep(0.3)
         press(session, "-k", "Return")

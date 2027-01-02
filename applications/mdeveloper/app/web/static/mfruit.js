@@ -18,6 +18,8 @@
     upload: "M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5",
     libraries: "M4 4h4v16H4zM11 4v16M15 5l5 14",
     bottom: "M3 4h18v16H3z M3 14h18",
+    folder: "M3 7h18v13H3z M3 7V4h7l3 3 M12 11v5m-2.5-2.5h5",
+    search: "M11 4a7 7 0 1 0 0 14 7 7 0 1 0 0-14 M16 16l5 5",
     refresh: "M20 10a8 8 0 1 0-2 8m2-14v6h-6",
   };
   function icon(key) {
@@ -34,6 +36,17 @@
     return h("button", {type: "button", class: style, onclick: action, title: label},
       glyph && icon(glyph), h("span", {}, label));
   }
+  // The explorer's tools, drawn like every other icon here.
+  const drawn = {"New file": "plus", "New folder": "folder", "Refresh": "refresh", "Search in project": "search"};
+  const originalTools = sideTools;
+  sideTools = function(buttons) {
+    originalTools(buttons);
+    for (const b of $$("#side-tools button")) {
+      if (!drawn[b.title]) continue;
+      b.replaceChildren(icon(drawn[b.title]));
+      b.setAttribute("aria-label", b.title);
+    }
+  };
   function toggleAI() {
     if (S.settings["ui.layout"] === "ai-bottom") {
       const active = !document.body.classList.contains("no-bottom") && $("#bottom-tabs [data-panel=ai].active");
@@ -54,8 +67,13 @@
   }
   // The toolbar, the tab, and Monitor beside a board all open it with this.
   const originalPanel = showPanel;
+  // A small screen shows one page at a time, so it has to turn to the panel's.
+  // Claude's own builds leave the page alone: the bar above the tabs shows them.
+  const pageOf = {output: "build", serial: "serial", terminal: "terminal"};
   showPanel = function(name) {
     originalPanel(name);
+    const byClaude = name === "output" && (M.view === "ai" || S.jobs.get(S.outputJob)?.meta?.source === "ai");
+    if (isPhone() && pageOf[name] && M.view !== pageOf[name] && !byClaude) return mShow(pageOf[name]);
     if (name === "serial") offerUsbSerial();
   };
   // The board may have been plugged in since.
@@ -70,12 +88,12 @@
     offered.add(p.id);
     confirmDialog("Show this board's messages over USB?",
       "This project sends its serial messages to the board's pins, so they don't arrive over USB. " +
-      "Turn on “USB serial on boot”, then build and upload again. You can change it in Project settings.",
-      "Turn On", async () => {
+      "Turn on “USB serial on boot” and build it again? You are asked once more before it goes to the board.",
+      "Turn On and Build", async () => {
         try {
           await POST(`project/${p.id}/board`, {id: "usb_cdc_on_boot", value: "1"});
           await loadProject(p.id);
-          toast("Turned on. Build and upload again.", "ok", 6500);
+          await buildThenUpload();
         } catch (e) { fail(e); }
       });
   }
@@ -245,9 +263,7 @@
 
   // Start with a board and a suggested name. Keep the less common build
   // and USB options available without making them prerequisites for editing.
-  const originalWizard = newProjectWizard;
   newProjectWizard = async function(platform) {
-    if (isPhone()) return originalWizard(platform);
     let defaults, usbSerial;
     try {
       if (!S.boards) await loadBoards();

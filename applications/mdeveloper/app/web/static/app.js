@@ -60,7 +60,7 @@ function loadScript(src) {
 }
 
 function toast(text, tone = "", ms = 4000) {
-  const el = h("div", {class: "toast " + tone}, text);
+  const el = h("div", {class: "toast " + tone, role: tone === "err" ? "alert" : "status", title: "Dismiss", onclick: () => el.remove()}, text);
   $("#toasts").appendChild(el);
   setTimeout(() => el.remove(), ms);
 }
@@ -336,12 +336,13 @@ function onBuild(rec) {
     renderProblems(); markDiagnostics(); renderTests();
     if (!ok && S.diagnostics.some(d => d.severity === "error")) showPanel("problems");
     if (rec.action === "test" && ok && !isPhone()) showPanel("tests");
+    uploadAfterBuild(rec);
   });
   renderDashboard();
 }
 function onUpload(rec) {
   const ok = rec.state === "succeeded";
-  const what = {upload: "Flash", erase: "Erase", identify: "Chip detection"}[rec.action] || rec.action;
+  const what = {upload: "Upload", erase: "Erase", identify: "Chip detection"}[rec.action] || rec.action;
   toast(ok ? `${what} succeeded${rec.chip ? ": " + rec.chip : ""}${rec.verified ? " (verified)" : ""}` : `${what} failed: ${rec.error || ""}`, ok ? "ok" : "err", 8000);
   renderDashboard();
   if (S.view === "hardware") renderSide();
@@ -358,9 +359,12 @@ function deviceLabel(d) {
   if (["arduino", "pico", "cdc"].includes(d.kind) && d.board_names && d.board_names.length) return d.board_names[0];
   return d.name || d.port;
 }
+function plural(n, word) { return `${n} ${word}${n === 1 ? "" : "s"}`; }
 function renderDevicePick() {
+  // The only board there is the one to use, as the server takes it too.
+  if (S.devices.length === 1) S.selectedPort = S.devices[0].port;
   const d = S.devices.find((x) => x.port === S.selectedPort);
-  $("#device-pick .pick-label").textContent = d ? `${deviceLabel(d)} · ${d.short_port}` : S.devices.length ? `${S.devices.length} board(s): choose` : "No board";
+  $("#device-pick .pick-label").textContent = d ? `${deviceLabel(d)} · ${d.short_port}` : S.devices.length ? `${plural(S.devices.length, "board")}: choose` : "No board";
   $("#device-dot").className = "dot " + (d ? (d.readable ? "ok" : "err") : S.devices.length ? "warn" : "");
 }
 function renderClaudePill() {
@@ -374,14 +378,26 @@ function renderClaudePill() {
 function showMenu(anchor, items) {
   const menu = $("#menu");
   menu.innerHTML = "";
+  menu.setAttribute("role", "menu");
   for (const item of items) {
-    if (item === "-") { menu.appendChild(h("div", {class: "sep"})); continue; }
-    menu.appendChild(h("div", {class: "mi", onclick: () => { hideMenu(); item.run(); }}, item.label, item.hint ? h("small", {}, item.hint) : null));
+    if (item === "-") { menu.appendChild(h("div", {class: "sep", role: "separator"})); continue; }
+    menu.appendChild(h("div", {class: "mi", role: "menuitem", tabindex: "-1", onclick: () => { hideMenu(); item.run(); }}, item.label, item.hint ? h("small", {}, item.hint) : null));
   }
   const r = anchor.getBoundingClientRect();
-  menu.style.left = Math.min(r.left, innerWidth - 260) + "px";
-  menu.style.top = r.bottom + 4 + "px";
   menu.classList.remove("hidden");
+  menu.style.left = Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8)) + "px";
+  menu.style.top = Math.max(8, Math.min(r.bottom + 4, innerHeight - menu.offsetHeight - 8)) + "px";
+  menu.onkeydown = (e) => {
+    const rows = $$(".mi", menu); const at = rows.indexOf(document.activeElement);
+    const to = {ArrowDown: (at + 1) % rows.length, ArrowUp: (at - 1 + rows.length) % rows.length, Home: 0, End: rows.length - 1}[e.key];
+    if (to !== undefined) rows[to].focus();
+    else if (e.key === "Enter" || e.key === " ") { if (at >= 0) rows[at].click(); }
+    else if (e.key === "Escape" || e.key === "Tab") { hideMenu(); anchor.focus(); }
+    else return;
+    e.preventDefault(); e.stopPropagation();
+  };
+  // With a finger, the editor keeps the focus and the keyboard stays as it is.
+  if (!coarse()) $(".mi", menu)?.focus({preventScroll: true});
   setTimeout(() => document.addEventListener("click", hideMenu, {once: true}), 0);
 }
 function hideMenu() { $("#menu").classList.add("hidden"); }
@@ -721,8 +737,19 @@ async function runBuild(action) {
       return;
     }
   }
-  try { const job = await POST(`project/${S.project.id}/build`, {action}); S.outputJob = job.id; $("#output").textContent = ""; showPanel("output"); onJob(job); }
+  try { const job = await POST(`project/${S.project.id}/build`, {action}); S.outputJob = job.id; $("#output").textContent = ""; showPanel("output"); onJob(job); return job; }
   catch (e) { fail(e); }
+}
+// Build, and when that build is good, open the upload's own checks and question.
+let uploadAfter = null;
+async function buildThenUpload() {
+  const job = await runBuild("build");
+  uploadAfter = job ? job.id : null;
+}
+function uploadAfterBuild(rec) {
+  if (!uploadAfter || rec.job !== uploadAfter) return;
+  uploadAfter = null;
+  if (rec.state === "succeeded") flashDialog("upload");
 }
 function handleFix(fix) {
   if (!fix) return;
@@ -752,9 +779,9 @@ async function flashDialog(action = "upload") {
   }
   let plan;
   try { plan = await POST("upload/prepare", {project_id: S.project.id, port: S.selectedPort, action, speed: S.project.upload_speed || 0}); } catch (e) { fail(e); return; }
-  const title = {upload: "Flash firmware?", erase: "Erase the whole flash?", identify: "Identify the chip"}[action];
+  const title = {upload: "Upload to the board?", erase: "Erase the whole flash?", identify: "Identify the chip"}[action];
   const icon = (c) => ({ok: "✓", info: "•", warning: "⚠", error: "✗"}[c.ok ? (c.level === "info" ? "info" : "ok") : c.level]);
-  const box = h("div", {}, h("h2", {}, plan.ok ? title : "Can't " + (action === "upload" ? "flash" : action) + " yet"),
+  const box = h("div", {}, h("h2", {}, plan.ok ? title : action === "upload" ? "Not ready to upload" : "Can't " + action + " yet"),
     h("div", {class: "kv"}, h("span", {class: "k"}, "Project"), h("span", {}, plan.project), h("span", {class: "k"}, "Board"), h("span", {}, plan.board), h("span", {class: "k"}, "Port"), h("span", {}, plan.port || "—"), h("span", {class: "k"}, "Device"), h("span", {}, plan.device || "—"), action === "upload" ? h("span", {class: "k"}, "Firmware") : null, action === "upload" ? h("span", {}, plan.firmware || "—") : null),
     h("ul", {class: "checks"}, plan.checks.map((c) => h("li", {}, h("span", {class: "i-" + (c.ok ? (c.level === "info" ? "info" : "ok") : c.level)}, icon(c)), h("span", {}, c.message)))));
   const buttons = h("div", {class: "buttons"}, h("button", {class: "btn", onclick: closeModal}, "Cancel"));
@@ -776,10 +803,10 @@ async function flashDialog(action = "upload") {
       closeModal();
       try { const job = await POST("upload/start", {token: plan.token, confirmed: true}); S.outputJob = job.id; $("#output").textContent = ""; showPanel("output"); onJob(job); }
       catch (e) { fail(e); }
-    }}, {upload: "Flash firmware", erase: "Erase flash", identify: "Identify"}[action]);
+    }}, {upload: "Upload", erase: "Erase flash", identify: "Identify"}[action]);
     buttons.appendChild(go);
   } else {
-    if (plan.checks.some((c) => c.id === "firmware" && !c.ok)) buttons.appendChild(h("button", {class: "btn primary", onclick: () => { closeModal(); runBuild("build"); }}, "Build now"));
+    if (plan.checks.some((c) => c.id === "firmware" && !c.ok)) buttons.appendChild(h("button", {class: "btn primary", onclick: () => { closeModal(); buildThenUpload(); }}, "Build and Upload"));
     if (plan.checks.some((c) => ["device", "match", "port"].includes(c.id) && !c.ok)) buttons.appendChild(h("button", {class: "btn", onclick: () => { closeModal(); setView("hardware"); }}, "Hardware manager"));
   }
   box.appendChild(buttons);
@@ -793,7 +820,7 @@ function renderDashboard() {
   const st = S.state; const d = $("#dashboard"); d.innerHTML = "";
   const ai = S.ai || st.claude || {};
   d.appendChild(h("h2", {}, "Welcome to mDeveloper"));
-  d.appendChild(h("p", {class: "muted"}, "Create firmware with Claude, build it with the real toolchains, and flash it to your board."));
+  d.appendChild(h("p", {class: "muted"}, "Create firmware with Claude, build it with the real toolchains, and upload it to your board."));
   const grid = h("div", {class: "dash-grid"});
   const newCard = h("div", {class: "card"}, h("h3", {}, "New project"), h("div", {class: "shortcuts"},
     [["esp32", "ESP32", "ESP32 · S2 · S3 · C3 · C5 · C6 · H2"], ["arduino", "Arduino", "Uno · Mega · Nano · Leonardo…"], ["pico", "Raspberry Pi Pico", "RP2040"], ["stm32", "STM32", "Nucleo F401RE · F446RE · L476RG…"], ["generic", "Generic C/C++", "Makefile project"]]
@@ -825,7 +852,7 @@ function renderDashboard() {
   grid.appendChild(builds);
   const ups = h("div", {class: "card"}, h("h3", {}, "Recent uploads"));
   (st.recent_uploads || []).slice(0, 6).forEach((u) => ups.appendChild(h("div", {class: "line"}, h("span", {class: "dot " + (u.state === "succeeded" ? "ok" : "err")}), h("span", {}, `${u.project} → ${(u.port || "").split("/").pop()}`), h("span", {class: "meta"}, `${u.action} · ${fmtTime(u.time)}`))));
-  if (!(st.recent_uploads || []).length) ups.appendChild(h("p", {class: "muted"}, "No firmware flashed yet."));
+  if (!(st.recent_uploads || []).length) ups.appendChild(h("p", {class: "muted"}, "Nothing uploaded yet."));
   grid.appendChild(ups);
   const m = st.machine || {};
   grid.appendChild(h("div", {class: "card"}, h("h3", {}, "This device"), h("div", {class: "kv"},
@@ -869,7 +896,7 @@ function renderHardware(body) {
     const verify = h("input", {type: "checkbox", checked: !!S.settings["hw.verify_upload"]});
     verify.addEventListener("change", () => POST("settings", {values: {"hw.verify_upload": verify.checked}}).catch(fail));
     body.appendChild(h("div", {class: "section"}, h("h4", {}, "Upload settings"), h("div", {class: "form"}, h("span", {}, "Upload speed"), sel, h("span", {}, "Verify"), h("label", {}, verify, "after upload, where supported")),
-      h("div", {class: "row", style: "margin-top:8px;display:flex;gap:6px"}, h("button", {class: "btn primary small", onclick: () => flashDialog("upload")}, "Flash firmware…"),
+      h("div", {class: "row", style: "margin-top:8px;display:flex;gap:6px"}, h("button", {class: "btn primary small", onclick: () => flashDialog("upload")}, "Upload firmware…"),
         S.project.platform === "esp32" ? h("button", {class: "btn danger small", onclick: () => flashDialog("erase")}, "Erase flash…") : null)));
   }
   GET("devices").then((data) => {
@@ -1122,10 +1149,10 @@ async function projectSettings() {
       else input = h("select", {title: st.note || "", onchange: (e) => change(st.id, e.target.value)}, st.choices.map((c) => h("option", {value: c.value, selected: c.value === st.value}, c.label)));
       boardBox.append(h("span", {}, st.label), input);
     }
-    boardBox.append(h("span", {}, ""), h("span", {class: "muted"}, "Changes are saved at once. Build again before flashing."));
+    boardBox.append(h("span", {}, ""), h("span", {class: "muted"}, "Changes are saved at once. Build again before uploading."));
   };
   const change = async (id, value) => {
-    try { const data = await POST(`project/${p.id}/board`, {id, value}); show(data); await loadProject(p.id); toast("Saved: build before flashing", "ok"); } catch (e) { fail(e); }
+    try { const data = await POST(`project/${p.id}/board`, {id, value}); show(data); await loadProject(p.id); toast("Saved: build before uploading", "ok"); } catch (e) { fail(e); }
   };
   try { show(await GET(`project/${p.id}/board`)); } catch (e) { boardBox.innerHTML = ""; boardBox.append(h("span", {class: "err"}, e.message)); }
 }
@@ -1302,7 +1329,10 @@ function startResize(ev, what) {
 function openModal(content) { const m = $("#modal"); m.innerHTML = ""; m.appendChild(content); $("#modal-back").classList.remove("hidden"); const first = m.querySelector("input,select,textarea"); if (first) first.focus(); }
 function closeModal() { $("#modal-back").classList.add("hidden"); $("#modal").innerHTML = ""; }
 function confirmDialog(title, text, label, run) {
-  openModal(h("div", {}, h("h2", {}, title), text ? h("p", {class: "desc"}, text) : null, h("div", {class: "buttons"}, h("button", {class: "btn", onclick: closeModal}, "Cancel"), h("button", {class: "btn primary", onclick: () => { closeModal(); run(); }}, label))));
+  const go = h("button", {class: "btn primary", onclick: () => { closeModal(); run(); }}, label);
+  openModal(h("div", {}, h("h2", {}, title), text ? h("p", {class: "desc"}, text) : null, h("div", {class: "buttons"}, h("button", {class: "btn", onclick: closeModal}, "Cancel"), go)));
+  // Return answers it, as on the Mac, but never one that takes something away.
+  if (!/delete|remove|erase|discard|restore|sign out|start over/i.test(label)) go.focus();
 }
 
 // ---------------------------------------------------------------- binding

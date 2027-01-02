@@ -5,7 +5,7 @@ is always two steps:
 
 1. ``prepare(project, port)`` runs the checks and returns a plan: the
    board, the port, the firmware, every check with its result, and a
-   one-time **token**. Interfaces show this as the "Flash firmware?" screen.
+   one-time **token**. Interfaces show this as the "Upload to the board?" screen.
 2. ``start(token)``, only after the user confirmed on that screen, runs the
    checks again (the board may have been unplugged in between), pauses the
    serial monitor, uploads exactly the firmware that was built, and resumes
@@ -373,7 +373,7 @@ class UploadService:
             studio.history.add(plan.action if plan.action != "upload" else "upload", **record)
             studio.events.publish("upload", record)
 
-        title = {"upload": f"Flashing {project.name}", "erase": f"Erasing {os.path.basename(port)}",
+        title = {"upload": f"Uploading {project.name}", "erase": f"Erasing {os.path.basename(port)}",
                  "identify": f"Identifying {os.path.basename(port)}"}.get(plan.action, plan.action)
         locks = [project_lock(project.id)] if plan.action == "upload" else []
         return studio.jobs.submit(JobSpec(kind=plan.action, title=title, func=work, lane="upload",

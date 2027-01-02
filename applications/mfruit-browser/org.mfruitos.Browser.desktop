@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Browser
+GenericName=Web Browser
+Comment=Look at websites
+Exec=mfruit-browser %U
+Icon=org.mfruitos.Browser
+Terminal=false
+StartupNotify=true
+Categories=Network;WebBrowser;
+MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+Keywords=web;internet;www;website;page;online;surf;search;mfruit;webkit;

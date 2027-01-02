@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Browser speed</title>
+<!-- The page that measure.py opens in each browser: a long list of stories as
+on a news site, which it scrolls; a sheet over it with a blurred background;
+and work for the page's own code. measure.py serves it and hears of each part
+(/start/<part>, /end/<part>). -->
+<style>
+body { margin: 0; font: 16px/1.45 sans-serif; color: #141312; background: #f5f4f2; }
+header { position: sticky; top: 0; z-index: 1; padding: 12px 16px; font-weight: bold;
+         background: rgb(255 255 255 / .7); backdrop-filter: blur(16px); }
+article { margin: 16px; padding: 12px; border-radius: 16px; background: #fff; box-shadow: 0 4px 16px rgb(0 0 0 / .15); }
+article img { width: 100%; height: 160px; object-fit: cover; border-radius: 10px; }
+#sheet { position: fixed; z-index: 2; left: 8px; right: 8px; top: 8px; height: 70vh; border-radius: 24px;
+         background: rgb(255 255 255 / .6); backdrop-filter: blur(24px); transform: translateY(-110%); will-change: transform; }
+.row { display: flex; gap: 8px; padding: 4px 16px; } .row b { flex: 1; } .wide .row b { flex: 3; }
+</style>
+<header>Hills and Harbours</header>
+<main></main>
+<div id="sheet"></div>
+<script>
+const words = "the path starts behind old boat house and climbs gently for an hour from top you see both bays at once".split(" ");
+const text = (from, count) => Array.from({ length: count }, (_, i) => words[(from * 7 + i * i) % words.length]).join(" ");
+document.querySelector("main").innerHTML = Array.from({ length: 80 }, (_, i) =>
+    `<article><img src="/picture/${i}.svg" alt=""><h2>${text(i, 5)}</h2><p>${text(i + 3, 60)}</p></article>`).join("");
+
+const tell = (what, facts) => fetch("/" + what, { method: "POST", body: JSON.stringify(facts ?? {}) });
+const frame = () => new Promise(requestAnimationFrame);
+const sheet = document.getElementById("sheet");
+
+// Draws for some seconds, and says how many pictures there were.
+async function draw(name, seconds, step) {
+    step(0);
+    await frame();
+    await tell("start/" + name);
+    const times = [await frame()];
+    while (times.at(-1) - times[0] < seconds * 1000) {
+        step((times.at(-1) - times[0]) / 1000);
+        times.push(await frame());
+    }
+    const gaps = times.slice(1).map((time, i) => time - times[i]).sort((a, b) => a - b);
+    await tell("end/" + name, { frames: gaps.length, seconds: (times.at(-1) - times[0]) / 1000,
+                                slow: gaps[Math.floor(gaps.length * 0.99)] });
+}
+
+// Runs something once, and says how long it took.
+async function work(name, job) {
+    await tell("start/" + name);
+    const from = performance.now();
+    const result = job();
+    await tell("end/" + name, { took: performance.now() - from, result: result });
+}
+
+// What a page's code does: numbers, text and objects. result: that it did.
+function code() {
+    let sum = 0;
+    for (let round = 0; round < 6; ++round) {
+        const sieve = new Uint8Array(2000000);
+        for (let i = 2; i * i < sieve.length; ++i)
+            if (!sieve[i])
+                for (let j = i * i; j < sieve.length; j += i)
+                    sieve[j] = 1;
+        sum += sieve.reduce((a, b) => a + b, 0);
+        const people = Array.from({ length: 30000 }, (_, i) => ({ id: i * 7919 % 30011, name: text(i, 4) }));
+        people.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : a.id - b.id);
+        const again = JSON.parse(JSON.stringify(people));
+        const counts = new Map();
+        for (const person of again)
+            for (const word of person.name.replace(/[aeiou]/g, "-").split(" "))
+                counts.set(word, (counts.get(word) ?? 0) + 1);
+        sum += counts.size;
+    }
+    return sum;
+}
+
+// New parts of a page, measured and laid out anew.
+function layout() {
+    const box = document.createElement("div");
+    box.innerHTML = Array.from({ length: 4000 }, (_, i) => `<div class="row"><b>${text(i, 6)}</b><span>${text(i, 3)}</span></div>`).join("");
+    document.body.prepend(box);
+    let sum = 0;
+    for (let i = 0; i < 10; ++i) {
+        box.classList.toggle("wide");
+        sum += box.lastChild.offsetTop > 0 ? 1 : 0;
+    }
+    box.remove();
+    return sum;
+}
+
+function facts() {
+    const gl = document.createElement("canvas").getContext("webgl");
+    const info = gl?.getExtension("WEBGL_debug_renderer_info");
+    const video = document.createElement("video");
+    const kinds = { h264: 'video/mp4; codecs="avc1.42E01E, mp4a.40.2"', vp9: 'video/webm; codecs="vp9, opus"',
+                    av1: 'video/mp4; codecs="av01.0.05M.08"' };
+    return { width: innerWidth, height: innerHeight, ratio: devicePixelRatio,
+             graphics: gl ? String(gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)) : "none",
+             video: Object.keys(kinds).filter(kind => video.canPlayType(kinds[kind]) !== "").join(" ") || "none",
+             streams: "MediaSource" in window || "ManagedMediaSource" in window };
+}
+
+addEventListener("load", async () => {
+    await frame();
+    await frame();
+    await tell("ready");
+    // Once it is as large as it will be.
+    await new Promise(done => setTimeout(done, 1500));
+    await tell("facts", facts());
+    await draw("scroll", 4, at => scrollTo(0, at * 900));
+    scrollTo(0, 1200);
+    await draw("sheet", 3, at => { sheet.style.transform = `translateY(${-110 * Math.abs(Math.cos(at * 3))}%)`; });
+    sheet.remove();
+    await work("code", code);
+    await work("layout", layout);
+    await tell("done");
+});
+</script>
+</html>

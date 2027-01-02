@@ -1,3 +1,12 @@
+mfruitos-shell (0.63) trixie; urgency=medium
+
+  * With what main has: when an app wants the saved passwords and they are
+    locked, as after a login with the passcode, the shell asks for the
+    password on a screen of its own, in place of GNOME's "Authentication
+    required" window, and fades into the app once it is right.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 22:00:00 +1100
+
 mfruitos-shell (0.61) trixie; urgency=medium
 
   * One dock is seen at a time. Each screen's dock goes by the windows on

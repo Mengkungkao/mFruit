@@ -18,7 +18,7 @@ mkdir -p /tmp/debs
 for package in mfruitos-theme mfruitos-desktop-theme mfruitos-shell mfruitos-session \
 	mfruitos-greeter mfruitos-desktop mfruitos-core mfruitos-system mfruitos-settings \
 	mfruitos-store mfruitos-processing mfruitos-hardware mfruitos-gpio \
-	mfruitos-apps mfruitos-keyring mfruitos-lock mfruitos-mdeveloper; do
+	mfruitos-apps mfruitos-keyring mfruitos-lock mfruitos-mdeveloper mfruitos-browser; do
 	cp /src/build/out/"$package"/*.deb /tmp/debs/
 done
 # With it mFruit Store fetches Pi-Apps from the internet, which is not ours to
@@ -45,14 +45,14 @@ apt-get install -y -q --no-install-recommends /tmp/debs/*.deb
 apt-get install -y -q --no-install-recommends python3-pytest grim fontconfig \
 	libglib2.0-bin python3-gi gir1.2-gtk-3.0 python3-dbusmock python3-dbus dbus-daemon \
 	pulseaudio pulseaudio-utils wtype wlrctl libnotify-bin wlr-randr htop xterm \
-	python3-tk packagekit
+	python3-tk packagekit gnome-keyring
 # D-Bus wants a machine ID, which the image leaves to the first boot.
 dbus-uuidgen --ensure
 dpkg-query -W -f '${Package} ${Version}\n' labwc cage greetd qml-qt6 \
 	qml6-module-org-kde-layershell mfruitos-greeter mfruitos-session mfruitos-shell \
 	mfruitos-desktop-theme mfruitos-theme mfruitos-desktop mfruitos-core mfruitos-system \
 	mfruitos-settings mfruitos-store mfruitos-processing mfruitos-gpio python3-gpiozero \
-	python3-lgpio polkitd packagekit appstream mfruitos-mdeveloper \
+	python3-lgpio polkitd packagekit appstream mfruitos-mdeveloper mfruitos-browser \
 	raspi-config chromium pcmanfm
 
 cd /src

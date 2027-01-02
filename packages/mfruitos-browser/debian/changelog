@@ -1,0 +1,9 @@
+mfruitos-browser (0.1) trixie; urgency=medium
+
+  * New: Browser, a web browser of mFruit OS's own, on WebKitGTK. Like a
+    phone's on an upright small screen, with the address at the bottom; one
+    slim bar on a small screen on its side; a row of tabs and a sidebar on a
+    monitor. With bookmarks, history, downloads, tabs as cards, and the tabs
+    of the last time.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 18:20:00 +1100

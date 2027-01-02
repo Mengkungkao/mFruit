@@ -149,20 +149,28 @@ Item {
             compare(find("keyringToggle").checked, false);
         }
 
+        // How tall the letters are differs with the fonts installed: what is
+        // left out is looked at where there is clearly room, or none.
         function test_it_fits_data() {
             return [{ tag: "HAT upright", w: 480, h: 608, lock: true, message: true },
                     { tag: "HAT upright, keyboard", w: 480, h: 330, lock: true, message: true },
                     { tag: "HAT lying", w: 640, h: 448, lock: true, message: true },
-                    { tag: "HAT lying, keyboard", w: 640, h: 220, lock: false, message: true },
-                    { tag: "HAT lying at 150%, keyboard", w: 427, h: 165, lock: false, message: false },
+                    { tag: "HAT lying, keyboard", w: 640, h: 220 },
+                    { tag: "HAT lying at 150%, keyboard", w: 427, h: 165 },
+                    { tag: "no room for the lock", w: 640, h: 190, lock: false, message: true },
+                    { tag: "nor for the message", w: 640, h: 155, lock: false, message: false },
                     { tag: "monitor", w: 1920, h: 1048, lock: true, message: true }];
         }
         function test_it_fits(data) {
             panel.width = data.w;
             panel.height = data.h;
             waitForRendering(panel);
-            compare(find("keyringLock").visible, data.lock);
-            compare(find("keyringMessage").visible, data.message);
+            if (data.lock !== undefined) {
+                compare(find("keyringLock").visible, data.lock);
+                compare(find("keyringMessage").visible, data.message);
+            }
+            // The lock goes first.
+            verify(find("keyringMessage").visible || !find("keyringLock").visible);
             const cancel = find("keyringCancel");
             const field = find("keyringField");
             const title = find("keyringTitle");

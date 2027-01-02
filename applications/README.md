@@ -7,6 +7,8 @@ Apps that ship with mFruit OS.
 - [`mfruit-processing/`](mfruit-processing/README.md): Processing, which shows
   what is running and quits an app that hangs (the package
   `mfruitos-processing`).
+- [`mfruit-browser/`](mfruit-browser/README.md): Browser, a web browser for
+  the Whisplay HAT Plus and for monitors (the package `mfruitos-browser`).
 - [`mdeveloper/`](mdeveloper/README.md) brings mDeveloper to the desktop for
   programming USB boards with an editor, AI Engineer and a serial monitor
   (the package `mfruitos-mdeveloper`).

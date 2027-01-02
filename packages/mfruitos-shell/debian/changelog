@@ -1,3 +1,25 @@
+mfruitos-shell (0.59) trixie; urgency=medium
+
+  * 0.56 and 0.58 in one: what was chosen on Settings' Desktop & Dock page,
+    and the dock's apps dragged only while the home screen is arranged. With
+    the dock Hidden too, where the one that comes up is the only one.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 18:45:00 +1100
+
+mfruitos-shell (0.58) trixie; urgency=medium
+
+  * Apps in the dock are dragged only while the home screen is arranged. A
+    finger that swiped up from the bottom took them out to the home screen.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 18:35:00 +1100
+
+mfruitos-shell (0.57) trixie; urgency=medium
+
+  * 0.52 and 0.55 in one: what was chosen on Settings' Notifications and
+    Keyboard & Mouse pages, the dock's ends, and the small Power page.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 18:10:00 +1100
+
 mfruitos-shell (0.56) trixie; urgency=medium
 
   * The dock, the home screen and the windows go by what was chosen on
@@ -9,6 +31,13 @@ mfruitos-shell (0.56) trixie; urgency=medium
 
  -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 17:37:43 +1100
 
+mfruitos-shell (0.55) trixie; urgency=medium
+
+  * 0.53 and 0.54 in one: the dock's dragging, and the small Power page with
+    the pictures of the screens as they are.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 17:30:00 +1100
+
 mfruitos-shell (0.54) trixie; urgency=medium
 
   * Control Centre's Power page is small: three round buttons beside each
@@ -17,6 +46,14 @@ mfruitos-shell (0.54) trixie; urgency=medium
     is, upright or lying, on the side where it stands.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 17:00:00 +1100
+
+mfruitos-shell (0.53) trixie; urgency=medium
+
+  * An app from the home screen that is dropped at an end of the dock: the
+    dock and the home screen no longer disagree for a moment on whether it
+    is over the dock. It can be let go half an icon beyond the dock too.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 16:20:00 +1100
 
 mfruitos-shell (0.52) trixie; urgency=medium
 

@@ -7,8 +7,8 @@
 // without easing in. A tap starts an app or brings its window forward; a
 // right click, or an app held, asks for its menu (DockMenu).
 //
-// An app that is pressed and moved is dragged: along the shelf the others
-// make room, and it lands where it is let go (placed). One that is not
+// While the home screen is arranged (arranging), an app that is pressed and
+// moved is dragged: along the shelf the others make room, and it lands where it is let go (placed). One that is not
 // pinned stays past the divider, or is pinned when dropped before it. Off
 // the shelf, a pinned app leaves it (takenOut). The icon under the pointer
 // is drawn by DockDrag, over the whole screen. An app dragged here from the
@@ -74,6 +74,8 @@ Item {
     property bool away: false
     // How tall the strip along the edge is that brings the shelf forward.
     property int revealHeight: 2
+    // The home screen is being arranged: only then are apps dragged.
+    property bool arranging: false
     // An app from the home screen is over it, to be added: which, and how
     // far from the middle of the shelf.
     property bool dropTarget: false
@@ -151,6 +153,12 @@ Item {
     readonly property int hiddenOffset: shelfHeight + bottomGap + 4
     // The shelf where it is drawn.
     readonly property rect shelfRect: Qt.rect(pill.x, body.y + pill.y, pill.width, pill.height)
+    // Where an app from the home screen is over it: the shelf at rest and half
+    // an icon more at each end, which is where it is with room made for the
+    // app. Not the shelf as it is drawn: that grows for an app over it, and
+    // would change whether the app is over it.
+    readonly property rect dropRect: Qt.rect((width - restWidth - step) / 2 - padding, shelfRect.y,
+                                             restWidth + step + 2 * padding, shelfHeight)
     // What takes the pointer. Shown: the shelf, and while the pointer is on
     // it the grown icons above it too; in front also the gap under it, so
     // the pointer coming up from the edge stays on it. Not shown: the strip
@@ -375,7 +383,8 @@ Item {
     }
 
     // Takes an app off its place once it has moved a little: a tap and a
-    // press that is held are the icon's own.
+    // press that is held are the icon's own. Only while arranging: otherwise
+    // a finger that swipes up from the bottom would take one along.
     DragHandler {
         id: dragging
 
@@ -386,6 +395,7 @@ Item {
         }
 
         target: null
+        enabled: shelf.arranging
         acceptedButtons: Qt.LeftButton
         onActiveChanged: {
             if (active) {

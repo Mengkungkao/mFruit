@@ -273,12 +273,15 @@ first arrangement of the home screen back.
 
 ## Dragging apps in the dock
 
-Press an app in the dock and move it:
+Only while the home screen is arranged: hold an app or an empty place on it
+until the icons jiggle. At other times, and in the dock over the apps'
+windows, a finger that swipes up from the bottom moves nothing. Then press an
+app in the dock and move it:
 
 - **left or right**: the others slide aside, and it lands where it is let go;
 - **onto the home screen**: the icons there make room, and it lands where it
   is let go, no longer in the dock. While it runs it is in the dock too, past
-  the divider. Dropped on an app in full screen, it only leaves the dock;
+  the divider;
 - **an app that is not kept in the dock** is there while it runs, past the
   divider. Dropped before the divider it is kept there.
 

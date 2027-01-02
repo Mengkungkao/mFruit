@@ -513,12 +513,17 @@ if ask "On the home screen (Super+D), hold an app and drag it onto the dock: is 
 else
 	fail "an app dragged onto the dock was not added, or did not come back"
 fi
-if ask "On the home screen, drag the file manager in the dock to the right, past the app beside it. Do the others slide aside, and do the two swap places? Now drag it up onto the home screen: do the icons there make room, and is it where you let it go, and no longer in the dock (unless it is open)? Hold it and drag it back into the middle of the dock: is it there, between two apps? (Tap Done after that.)"; then
+if ask "On the home screen, with no icons jiggling, swipe up from the file manager in the dock. Does it stay in the dock, and does nothing start? Open an app and swipe up from the bottom edge with a finger, if you have a touch screen: does the dock come, with all its apps in place?"; then
+	pass "a swipe up from the dock takes no app along"
+else
+	fail "a swipe up from the dock moved or started an app"
+fi
+if ask "Hold an empty place on the home screen until the icons jiggle. Drag the file manager in the dock to the right, past the app beside it. Do the others slide aside, and do the two swap places? Now drag it up onto the home screen: do the icons there make room, and is it where you let it go, and no longer in the dock (unless it is open)? Hold it and drag it back into the middle of the dock: is it there, between two apps? (Tap Done after that.)"; then
 	pass "apps are dragged along, out of and into the dock"
 else
 	fail "dragging apps along, out of or into the dock did not work"
 fi
-if ask "Drag an app from the dock to the right side of the home screen and hold it there. Does the next page come, and is the app on it where you let it go? Open a folder, hold an app in it and drag it onto the dock. Does its icon stay under the pointer all the way, does the folder close, and is the app in the dock?"; then
+if ask "Hold an empty place on the home screen until the icons jiggle. Drag an app from the dock to the right side of the home screen and hold it there. Does the next page come, and is the app on it where you let it go? Open a folder, hold an app in it and drag it onto the dock. Does its icon stay under the pointer all the way, does the folder close, and is the app in the dock?"; then
 	pass "apps are dragged to another page, and from a folder into the dock"
 else
 	fail "dragging to another page, or from a folder into the dock, did not work"

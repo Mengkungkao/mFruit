@@ -75,6 +75,10 @@ ShellWindow {
         backdrop: blurred.texture
         screenPosition: Qt.point((root.dock.screenWidth - root.width) / 2, root.dock.screenHeight - root.height)
 
+        // Hidden, this is the only dock on the home screen too. Over windows
+        // nothing is dragged, whether the home screen is still arranged or not.
+        arranging: root.dock.arranging && Windows.showing === Windows.NoWindow
+
         onActivated: index => DockApps.activate(index)
         onDragStarted: root.drag?.begin(shelf)
         onDragMoved: root.drag?.follow()

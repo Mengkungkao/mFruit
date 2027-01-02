@@ -17,6 +17,7 @@ Depends: dbus-system-bus | default-dbus-system-bus,
          linux-sysctl-defaults,
          polkitd,
          raspi-config,
+         xkb-data,
          ${misc:Depends},
          ${shlibs:Depends}
 Recommends: raspi-utils
@@ -31,6 +32,7 @@ Description: mFruit OS system service: settings that need an administrator
     in automatically;
   - the clock: whether it sets itself from the network, and the time set
     by hand;
+  - the keyboard's layout, for the login screen and for who chose none;
   - which changed settings wait for a restart;
   - whether the power supply or heat slows the computer down, as Raspberry
     Pi's vcgencmd says;

@@ -1,3 +1,13 @@
+mfruitos-shell (0.47) trixie; urgency=medium
+
+  * The mouse, the trackpad and the keyboard as chosen on Settings'
+    Keyboard & Mouse page: the shell writes them into the person's own labwc
+    files and has labwc read them again. A layout without Latin letters gets
+    English (US) beside it, with Super and Space to switch.
+  * org.mfruitos.desktop.input: how far the wheel scrolls.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 13:08:53 +1100
+
 mfruitos-shell (0.46) trixie; urgency=medium
 
   * Control Centre is new: one card, with larger buttons and wide sliders

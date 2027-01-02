@@ -1,3 +1,11 @@
+mfruitos-system (0.16) trixie; urgency=medium
+
+  * keyboardLayout: the keyboard's layout in /etc/default/keyboard, for the
+    login screen and for who has chosen none (polkit action
+    org.mfruitos.system1.set-keyboard).
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 13:08:53 +1100
+
 mfruitos-system (0.15) trixie; urgency=medium
 
   * A passcode: six digits that open the login screen and the lock screen in

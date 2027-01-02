@@ -6,5 +6,6 @@
     <file>org.mfruitos.System1.Settings.xml</file>
     <file>org.mfruitos.System1.Power.xml</file>
     <file>org.mfruitos.System1.Storage.xml</file>
+    <file>org.mfruitos.System1.Passcode.xml</file>
   </gresource>
 </gresources>

@@ -20,6 +20,7 @@ Build-Depends: debhelper-compat (= 13),
                qt6-base-private-dev,
                qt6-declarative-dev,
                qt6-declarative-dev-tools,
+               qt6-svg-plugins <!nocheck>,
                qt6-wayland-dev,
                qt6-wayland-dev-tools,
                qt6-wayland-private-dev
@@ -37,21 +38,24 @@ Depends: libpam-modules,
          qml6-module-qtquick-shapes,
          qml6-module-qtquick-templates,
          qml6-module-qtquick-window,
+         qt6-svg-plugins,
          qt6-wayland,
          ${misc:Depends},
          ${shlibs:Depends}
 Recommends: gsettings-desktop-schemas,
             mfruitos-session (>= 0.15),
-            mfruitos-shell (>= 0.30)
+            mfruitos-shell (>= 0.30),
+            mfruitos-system (>= 0.15)
 Description: mFruit OS lock screen
  Locks the mFruit OS desktop until the password of the person who is logged in
- is typed. Every screen shows the time, the date and who is logged in, and
- nothing of the desktop. With no keyboard connected, pressing the password
- field brings up an on-screen keyboard.
+ is typed, or their passcode of six digits. Every screen shows the time, the
+ date and who is logged in, and nothing of the desktop. With no keyboard
+ connected, pressing the password field brings up an on-screen keyboard.
  .
  The compositor holds the lock (ext-session-lock): if the lock screen ends
- before the password was right, the screens stay locked and systemd starts it
- again. PAM checks the password. Nothing of it runs as root.
+ before it was right, the screens stay locked and systemd starts it again. PAM
+ checks the password, and mfruitos-system the passcode. Nothing of it runs as
+ root.
  .
  Super+L, Lock in Control Centre and the time chosen in Settings start it. A
  person without a password is never locked out.

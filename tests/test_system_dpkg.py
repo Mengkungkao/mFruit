@@ -62,6 +62,8 @@ def test_files_and_dependencies():
                  "/usr/share/dbus-1/interfaces/org.mfruitos.System1.Settings.xml",
                  "/usr/share/dbus-1/interfaces/org.mfruitos.System1.Power.xml",
                  "/usr/share/dbus-1/interfaces/org.mfruitos.System1.Storage.xml",
+                 "/usr/share/dbus-1/interfaces/org.mfruitos.System1.Passcode.xml",
+                 "/usr/libexec/mfruitos-passcode",
                  "/usr/share/dbus-1/system-services/org.mfruitos.System1.service",
                  "/usr/share/dbus-1/system.d/org.mfruitos.System1.conf",
                  "/etc/dbus-1/system.d/mfruitos-packagekit.conf",
@@ -317,7 +319,7 @@ def test_a_person_who_is_not_an_administrator_gets_a_password_prompt(system_bus)
     # Without an agent there is no one to ask.
     result = busctl(SETTINGS, "Set", "sv", "timezone", "s", new, user=PERSON, interactive=False, check=False)
     assert result.returncode != 0
-    assert "org.mfruitos.system1.set-timezone needs an administrator's password" in result.stderr, result.stderr
+    assert "org.mfruitos.system1.set-timezone needs a password" in result.stderr, result.stderr
 
     # With one: a prompt for an administrator's password. Their own does
     # not do.

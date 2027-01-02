@@ -224,7 +224,9 @@ Item {
 
         function test_with_the_keyboard() {
             start(1920);
-            verify(view.listPage.searchField.activeFocus);
+            // Nothing that is typed in has the keyboard yet.
+            verify(view.listPage.activeFocus);
+            verify(!view.listPage.searchField.activeFocus);
             keyClick(Qt.Key_Down);
             compare(at(), "-1 0");
             keyClick(Qt.Key_Left);

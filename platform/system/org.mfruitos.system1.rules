@@ -5,10 +5,13 @@
 // first user's sudo needs none. Anyone else, and an administrator logged in
 // from elsewhere (over SSH), is asked for an administrator's password, as
 // org.mfruitos.system1.policy says. So is everyone who clears the downloaded
-// packages: that is not a setting that can be put back.
+// packages: that is not a setting that can be put back. And so is everyone
+// who changes their passcode, for their own password: otherwise whoever finds
+// the desktop open could choose one.
 polkit.addRule(function(action, subject) {
     if (action.id.indexOf("org.mfruitos.system1.") == 0 &&
         action.id != "org.mfruitos.system1.clear-packages" &&
+        action.id != "org.mfruitos.system1.passcode" &&
         subject.local && subject.active && subject.isInGroup("sudo")) {
         return polkit.Result.YES;
     }

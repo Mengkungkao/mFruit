@@ -1,11 +1,13 @@
 cmake_minimum_required(VERSION 3.25)
 # The version is the package's (debian/changelog); tests/test_system.py
 # checks that they agree.
-project(mfruitos-system VERSION 0.14 LANGUAGES C)
+project(mfruitos-system VERSION 0.15 LANGUAGES C)
 
 include(GNUInstallDirs)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0>=2.80 gio-unix-2.0)
+# Hashes: libcrypt-dev, which every C compiler brings on Debian.
+pkg_check_modules(CRYPT REQUIRED IMPORTED_TARGET libcrypt)
 pkg_get_variable(GLIB_COMPILE_RESOURCES gio-2.0 glib_compile_resources)
 if(NOT GLIB_COMPILE_RESOURCES)
     find_program(GLIB_COMPILE_RESOURCES glib-compile-resources REQUIRED)
@@ -18,7 +20,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 # system/ in the source package). They are compiled in.
 set(DBUS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../dbus" CACHE PATH "The folder of the D-Bus interface files")
 set(INTERFACES "${DBUS_DIR}/org.mfruitos.System1.Settings.xml" "${DBUS_DIR}/org.mfruitos.System1.Power.xml"
-    "${DBUS_DIR}/org.mfruitos.System1.Storage.xml")
+    "${DBUS_DIR}/org.mfruitos.System1.Storage.xml" "${DBUS_DIR}/org.mfruitos.System1.Passcode.xml")
 add_custom_command(
     OUTPUT resources.c resources.h
     COMMAND ${GLIB_COMPILE_RESOURCES} --sourcedir=${DBUS_DIR} --c-name=system --generate-source
@@ -37,13 +39,14 @@ add_library(system STATIC
     src/panel.c src/panel.h
     src/firmware.c src/firmware.h
     src/packages.c src/packages.h
+    src/passcode.c src/passcode.h
     src/settings.c src/settings.h
     src/restart.c src/restart.h
     src/authority.c src/authority.h
     src/service.c src/service.h
     ${CMAKE_CURRENT_BINARY_DIR}/resources.c ${CMAKE_CURRENT_BINARY_DIR}/resources.h)
 target_include_directories(system PUBLIC src ${CMAKE_CURRENT_BINARY_DIR})
-target_link_libraries(system PUBLIC PkgConfig::GIO)
+target_link_libraries(system PUBLIC PkgConfig::GIO PkgConfig::CRYPT)
 target_compile_definitions(system PUBLIC G_LOG_DOMAIN="mfruitos-system"
     GLIB_VERSION_MIN_REQUIRED=GLIB_VERSION_2_80 GLIB_VERSION_MAX_ALLOWED=GLIB_VERSION_2_80)
 target_compile_options(system PUBLIC -Wall -Wextra -Wno-unused-parameter -Wshadow -Wstrict-prototypes)
@@ -51,6 +54,11 @@ target_compile_options(system PUBLIC -Wall -Wextra -Wno-unused-parameter -Wshado
 add_executable(mfruitos-system src/main.c)
 target_link_libraries(mfruitos-system PRIVATE system)
 target_compile_definitions(mfruitos-system PRIVATE SYSTEM_VERSION="${PROJECT_VERSION}")
+
+# A person's passcode, for PAM at the login screen.
+add_executable(mfruitos-passcode src/passcode_main.c)
+target_link_libraries(mfruitos-passcode PRIVATE system)
+target_compile_definitions(mfruitos-passcode PRIVATE SYSTEM_VERSION="${PROJECT_VERSION}")
 
 # The Wi-Fi connection, kept: plain C, with nothing of GLib's.
 add_library(wifi STATIC src/wifi.c src/wifi.h)
@@ -70,7 +78,7 @@ add_executable(mfruitos-screens src/screens_main.c)
 target_link_libraries(mfruitos-screens PRIVATE screens)
 target_compile_definitions(mfruitos-screens PRIVATE _GNU_SOURCE SYSTEM_VERSION="${PROJECT_VERSION}")
 
-install(TARGETS mfruitos-system mfruitos-wifi-keepalive mfruitos-screens RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR})
+install(TARGETS mfruitos-system mfruitos-passcode mfruitos-wifi-keepalive mfruitos-screens RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR})
 install(FILES ${INTERFACES} DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/interfaces)
 install(FILES org.mfruitos.System1.service DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/system-services)
 install(FILES org.mfruitos.System1.conf DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/system.d)
@@ -86,7 +94,7 @@ install(FILES org.mfruitos.system1.rules org.mfruitos.packages.rules
 option(BUILD_TESTING "Build the unit tests" ON)
 if(BUILD_TESTING)
     enable_testing()
-    foreach(name raspi settings timezone clock boot panel firmware packages restart service wifi screens)
+    foreach(name raspi settings timezone clock boot panel firmware packages passcode restart service wifi screens)
         add_executable(test-${name} tests/test-${name}.c)
         target_link_libraries(test-${name} PRIVATE system wifi screens)
         add_test(NAME ${name} COMMAND test-${name})

@@ -8,6 +8,7 @@ Window {
     required property PasswordCheck check
     required property string realName
     required property string initials
+    property url wallpaper
 
     title: "mFruit OS"
     color: "black"
@@ -18,5 +19,6 @@ Window {
         check: window.check
         realName: window.realName
         initials: window.initials
+        wallpaper: window.wallpaper
     }
 }

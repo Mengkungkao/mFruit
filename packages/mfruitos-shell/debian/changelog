@@ -9,6 +9,12 @@ mfruitos-shell (0.41) trixie; urgency=medium
 
  -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 14:00:00 +1100
 
+mfruitos-shell (0.40) trixie; urgency=medium
+
+  * Built together with the passcode of the login screen and the lock screen.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 04:31:17 +1100
+
 mfruitos-shell (0.39) trixie; urgency=medium
 
   * A window in full screen has its close, minimise and full-screen buttons
@@ -20,6 +26,13 @@ mfruitos-shell (0.39) trixie; urgency=medium
   * On a narrow screen the date and the battery's number make room.
 
  -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 22:35:00 +1100
+
+mfruitos-shell (0.38) trixie; urgency=medium
+
+  * 0.37 was built without what 0.35 brought for the windows of web apps;
+    this has both.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Fri, 01 Jan 2027 21:47:31 +1100
 
 mfruitos-shell (0.37) trixie; urgency=medium
 

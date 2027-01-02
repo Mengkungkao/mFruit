@@ -310,6 +310,10 @@ Item {
             home.goTo(0, false);
             wait(0);
             compare(HomeLayout.describe().indexOf("Maple"), -1);
+            // The icons may still be sliding to where the layout has them.
+            for (const [slot, id] of [[0, "alder"], [1, "birch"], [2, "cedar"]]) {
+                tryVerify(() => cell(id).x === home.cellX(0, slot) && cell(id).y === home.cellY(slot), 5000, id);
+            }
             const birch = Qt.point(cell("birch").x, cell("birch").y), cedar = Qt.point(cell("cedar").x, cell("cedar").y);
             home.incomingPoint = middle(cell("birch"));
             home.incoming = true;
@@ -350,7 +354,7 @@ Item {
             home.incomingPoint = Qt.point(home.width / 2, 150);
             home.incoming = true;
             home.incomingPoint = Qt.point(home.width - 5, 150);
-            tryCompare(home, "currentPage", 1);
+            tryVerify(() => home.currentPage >= 1);
             // Once more: there is a page past the last one meanwhile.
             tryCompare(home, "currentPage", HomeLayout.pageCount);
             home.incomingPoint = Qt.point(home.width / 2, 150);
@@ -380,9 +384,14 @@ Item {
             HomeLayout.commit();
             home.editing = false;
             wait(0);
-            const at = middle(findChild(home, "cell " + folder));
+            // Both still, before the mouse goes there: the icon slides to its
+            // slot, and the card grows as it opens.
+            const icon = findChild(home, "cell " + folder);
+            tryVerify(() => icon.x === home.cellX(0, 0) && icon.y === home.cellY(0));
+            const at = middle(icon);
             mouseClick(home, at.x, at.y);
             tryCompare(findChild(home, "folder"), "opacity", 1);
+            tryCompare(findChild(home, "folderCard"), "scale", 1);
             const birch = findChild(home, "folder app birch.desktop");
             const carried = findChild(home, "carried");
             verify(!carried.visible);

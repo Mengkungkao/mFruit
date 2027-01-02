@@ -6,7 +6,8 @@
   anything. By default anyone is asked for an administrator's password,
   which is kept for five minutes; org.mfruitos.system1.rules lets an
   administrator at the screen go ahead without it. A passcode takes the
-  person's own password, of an administrator too. Anyone at the screen may
+  person's own password, of an administrator too, and so do the Lock Screen
+  settings, each time. Anyone at the screen may
   restart or shut down, as systemd-logind lets them. The desktop's password
   prompt shows the messages as they are.
 -->
@@ -71,6 +72,16 @@
       <allow_any>auth_self_keep</allow_any>
       <allow_inactive>auth_self_keep</allow_inactive>
       <allow_active>auth_self_keep</allow_active>
+    </defaults>
+  </action>
+
+  <action id="org.mfruitos.system1.confirm">
+    <description>Open the Lock Screen settings</description>
+    <message>A password is needed to open the Lock Screen settings.</message>
+    <defaults>
+      <allow_any>auth_self</allow_any>
+      <allow_inactive>auth_self</allow_inactive>
+      <allow_active>auth_self</allow_active>
     </defaults>
   </action>
 

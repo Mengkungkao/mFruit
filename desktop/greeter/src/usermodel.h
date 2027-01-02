@@ -50,6 +50,8 @@ public:
     Q_INVOKABLE QString initialsAt(int row) const;
     // They have a passcode, and it was not wrong too often. Looks each time.
     Q_INVOKABLE bool passcodeAt(int row) const;
+    // Their number; 0 for nobody.
+    Q_INVOKABLE uint uidAt(int row) const;
 
 Q_SIGNALS:
     void countChanged();

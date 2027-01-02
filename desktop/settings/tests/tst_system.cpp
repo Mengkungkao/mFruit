@@ -157,6 +157,48 @@ private Q_SLOTS:
         QCOMPARE(failed.count(), 0);
     }
 
+    // What opens the Lock Screen page.
+    void whoItIs()
+    {
+        m_mock->setPasscode(u"123456"_s);
+        PasscodeSettings passcode;
+        QVERIFY(passcode.on() && passcode.usable());
+        QSignalSpy confirmed(&passcode, &PasscodeSettings::confirmed);
+        QSignalSpy rejected(&passcode, &PasscodeSettings::rejected);
+        QSignalSpy failed(&passcode, &PasscodeSettings::failed);
+        passcode.check(u"000000"_s);
+        QTRY_COMPARE(rejected.count(), 1);
+        QCOMPARE(confirmed.count(), 0);
+        QVERIFY(passcode.usable());
+        passcode.check(u"123456"_s);
+        QTRY_COMPARE(confirmed.count(), 1);
+        // Wrong too often: not even the right one.
+        m_mock->setPasscodeSpent(true);
+        passcode.check(u"123456"_s);
+        QTRY_COMPARE(rejected.count(), 2);
+        QVERIFY(passcode.on() && !passcode.usable());
+        passcode.confirm();
+        QTRY_COMPARE(confirmed.count(), 2);
+        QCOMPARE(failed.count(), 0);
+        // The prompt is put away, then the password is wrong.
+        m_mock->cancelPrompts();
+        passcode.confirm();
+        QTRY_VERIFY(!passcode.busy());
+        QCOMPARE(failed.count(), 0);
+        m_mock->configureSystem({}, true);
+        passcode.confirm();
+        QTRY_COMPARE(failed.count(), 1);
+        // Without the service nobody gets in either.
+        m_mock->removeSystem();
+        passcode.confirm();
+        QTRY_COMPARE(failed.count(), 2);
+        passcode.check(u"123456"_s);
+        QTRY_COMPARE(failed.count(), 3);
+        QCOMPARE(confirmed.count(), 2);
+        m_mock->setPasscodeSpent(false);
+        m_mock->setPasscode(QString());
+    }
+
     void passcodeRefused()
     {
         m_mock->setPasscode(QString());

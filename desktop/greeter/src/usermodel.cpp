@@ -151,6 +151,11 @@ QString UserModel::initialsAt(int row) const
     return row >= 0 && row < m_users.size() ? m_users.at(row).initials : QString();
 }
 
+uint UserModel::uidAt(int row) const
+{
+    return row >= 0 && row < m_users.size() ? m_users.at(row).uid : 0;
+}
+
 bool UserModel::passcodeAt(int row) const
 {
     if (row < 0 || row >= m_users.size())

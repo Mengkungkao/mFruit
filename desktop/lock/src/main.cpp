@@ -90,6 +90,9 @@ int main(int argc, char *argv[])
     }
 
     PasswordCheck check([user = account.name.toLocal8Bit()](const Secret &secret) {
+        // The screen sees the wait for itself (TryWait).
+        if (passwordWaits(secret))
+            return PasswordCheck::Wrong;
         const PasswordCheck::Answer answer = askPam("mfruitos-lock", user.constData(), secret);
         if (answer == PasswordCheck::Right)
             renewPasscode(secret);

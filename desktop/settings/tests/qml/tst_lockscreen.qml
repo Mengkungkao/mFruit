@@ -41,7 +41,16 @@ Item {
             return found;
         }
 
+        // The page with its settings, as after the password.
         function start(path) {
+            const page = startShut(path);
+            page.opened = true;
+            find("item-screen-off").forceActiveFocus();
+            waitForPolish(root.Window.window);
+            return page;
+        }
+
+        function startShut(path) {
             view = createTemporaryObject(settings, root, { startPath: path });
             verify(view !== null);
             tryCompare(view, "settled", true);
@@ -139,7 +148,8 @@ Item {
         // Nobody could unlock it.
         function test_without_a_password() {
             mockAccount.setPassword(false);
-            start("lock-screen");
+            // Nor is the page locked.
+            verify(!startShut("lock-screen").shut);
             const row = find("item-ask-password");
             verify(!row.enabled);
             compare(row.value, "Never");
@@ -147,9 +157,140 @@ Item {
             verify(!find("delaySheet").opened);
         }
 
+        // Nothing of the page shows before the person has said who they are.
+        function startWithGate(passcode) {
+            if (!mockBus)
+                skip("needs dbus-daemon and python3-dbusmock");
+            mockBus.configureSystem({});
+            mockBus.setPasscode(passcode);
+            mockBus.setPasscodeSpent(false);
+            mockBus.setPasscodeWait(0, 0);
+            const page = startShut("lock-screen/ask-password");
+            verify(page.shut && find("lockGate").visible);
+            for (const name of ["item-screen-off", "item-ask-password", "item-lock-now", "item-passcode"])
+                verify(!find(name).visible, name);
+            return page;
+        }
+
+        function verifyOpen(page) {
+            tryCompare(page, "shut", false);
+            verify(!find("lockGate").visible);
+            for (const name of ["item-screen-off", "item-ask-password", "item-lock-now", "item-passcode"])
+                verify(find(name).visible, name);
+            verify(find("item-screen-off").activeFocus);
+            // The setting that was asked for, once there is something to see.
+            tryCompare(page, "highlightedItem", "ask-password");
+        }
+
+        function test_the_passcode_opens_the_page() {
+            const page = startWithGate("123456");
+            const pane = find("gatePane");
+            compare(find("gateTitle").text, "Enter Your Passcode");
+            verify(!find("gatePassword").visible);
+            compare(page.highlightedItem, "");
+            tap("000000");
+            tryCompare(pane, "errorText", "Wrong passcode. Try again.");
+            verify(page.shut);
+            tap("123456");
+            verifyOpen(page);
+            compare(mockBus.systemCalls("Check").length, 2);
+            compare(mockBus.systemCalls("Confirm").length, 0);
+            // Each time anew.
+            view.navigator.open("sound");
+            tryCompare(view, "settled", true);
+            view.navigator.open("lock-screen");
+            tryCompare(view, "settled", true);
+            verify(view.topPage !== page && view.topPage.shut);
+        }
+
+        function test_typed_on_a_keyboard_it_opens_the_page() {
+            mockAccount.connectKeyboard(true);
+            const page = startWithGate("123456");
+            verify(!find("passcodePad").visible);
+            for (const digit of "123456")
+                keyClick(digit);
+            verifyOpen(page);
+            mockAccount.connectKeyboard(false);
+        }
+
+        function test_the_password_opens_the_page_data() {
+            return [{ tag: "no passcode", code: "", spent: false }, { tag: "wrong too often", code: "123456", spent: true }];
+        }
+        function test_the_password_opens_the_page(data) {
+            const page = startWithGate(data.code);
+            mockBus.setPasscodeSpent(data.spent);
+            page.passcode.refresh();
+            const row = find("gatePassword");
+            verify(row.visible && !find("gatePane").visible);
+            // Not their password, and then theirs.
+            mockBus.configureSystem({}, true);
+            row.forceActiveFocus();
+            keyClick(Qt.Key_Return);
+            tryCompare(find("passcodeAlert"), "opened", true);
+            compare(find("passcodeAlert").title, "The settings stay locked");
+            keyClick(Qt.Key_Return);
+            tryCompare(find("passcodeAlert"), "opened", false);
+            verify(page.shut);
+            mockBus.configureSystem({});
+            mouseClick(row);
+            verifyOpen(page);
+            mockBus.setPasscodeSpent(false);
+        }
+
+        function test_the_password_instead_of_the_passcode() {
+            const page = startWithGate("123456");
+            mouseClick(findChild(find("gatePane"), "usePassword"));
+            verifyOpen(page);
+            compare(mockBus.systemCalls("Check").length, 0);
+            compare(mockBus.systemCalls("Confirm").length, 1);
+        }
+
+        function test_the_page_waits_too() {
+            const page = startWithGate("123456");
+            mockBus.setPasscodeWait(300, 300);
+            tap("000000");
+            tryVerify(() => find("lockGate").held);
+            verify(!find("gatePane").visible);
+            compare(find("gatePane").errorText, "");
+            verify(/^Try again in [45] minutes$/.test(find("waitText").text), find("waitText").text);
+            for (const digit of "123456")
+                keyClick(digit);
+            verify(page.shut);
+            tryCompare(find("gateWait"), "opacity", 1);
+            mouseClick(find("waitOther"));
+            verifyOpen(page);
+            mockBus.setPasscodeWait(0, 0);
+        }
+
+        // All of it is there on the Whisplay, and large enough for a finger.
+        function test_the_gate_on_a_small_screen_data() {
+            return [{ tag: "lying", w: 640, h: 440 }, { tag: "upright", w: 480, h: 600 }];
+        }
+        function test_the_gate_on_a_small_screen(data) {
+            root.width = data.w;
+            root.height = data.h;
+            const page = startWithGate("123456");
+            verify(!find("gateTitle").visible);
+            compare(findChild(find("lockGate"), "passcodeMessage").text, "Enter your passcode");
+            for (const name of ["passcodeMessage", "passcodeDots", "passcode 1", "passcode 0", "usePassword"]) {
+                const item = findChild(find("lockGate"), name);
+                const at = item.mapToItem(view, 0, 0);
+                verify(at.x >= 0 && at.x + item.width <= data.w, name + " " + at);
+                verify(at.y >= 0 && at.y + item.height <= data.h, name + " " + at + " of " + data.h);
+            }
+            verify(find("passcode 1").width >= 44);
+            root.width = 760;
+            root.height = 800;
+        }
+
         function tap(digits) {
             for (const digit of digits)
-                mouseClick(find("passcode " + digit));
+                mouseClick(findChild(find(find("passcodeSheet").opened ? "passcodeSheet" : "lockGate"), "passcode " + digit));
+        }
+
+        // The page's gate has the same pane.
+        function inSheet(name) {
+            return findChild(find("passcodeSheet"), name);
         }
 
         function startWithPasscode(passcode) {
@@ -170,18 +311,18 @@ Item {
             // First mfruitos-system asks for the password.
             tryCompare(sheet, "opened", true);
             compare(mockBus.systemCalls("Authorize").length, 1);
-            compare(find("passcodeMessage").text, "Choose six digits");
-            verify(!find("usePassword").visible);
+            compare(inSheet("passcodeMessage").text, "Choose six digits");
+            verify(!inSheet("usePassword").visible);
             tryVerify(() => sheet.panel.y === sheet.panel.restY);
             tap("123456");
-            compare(find("passcodeMessage").text, "Enter them again");
+            compare(inSheet("passcodeMessage").text, "Enter them again");
             // Not the same: from the start.
             tap("123450");
-            compare(find("passcodeMessage").text, "They were not the same. Start again.");
+            compare(inSheet("passcodeMessage").text, "They were not the same. Start again.");
             verify(sheet.opened);
             compare(mockBus.systemCalls("Set").length, 0);
             tap("654321");
-            compare(find("passcodeMessage").text, "Enter them again");
+            compare(inSheet("passcodeMessage").text, "Enter them again");
             tap("654321");
             tryCompare(sheet, "opened", false);
             tryCompare(row, "text", "Change Passcode");
@@ -199,7 +340,7 @@ Item {
             keyClick(Qt.Key_Return);
             const sheet = find("passcodeSheet");
             tryCompare(sheet, "opened", true);
-            verify(!find("passcodePad").visible);
+            verify(!inSheet("passcodePad").visible);
             for (const digit of "222222222222")
                 keyClick(digit);
             tryCompare(sheet, "opened", false);
@@ -254,8 +395,8 @@ Item {
             const sheet = find("passcodeSheet");
             tryCompare(sheet, "opened", true);
             tryVerify(() => sheet.panel.y === sheet.panel.restY);
-            verify(find("passcode 1").width >= 44);
-            const pane = find("passcodePane");
+            verify(inSheet("passcode 1").width >= 44);
+            const pane = inSheet("passcodePane");
             const at = pane.mapToItem(sheet, 0, 0);
             verify(at.y >= 60 && at.y + pane.height <= sheet.height, at.y + " " + pane.height + " of " + sheet.height);
             keyClick(Qt.Key_Escape);

@@ -1,3 +1,16 @@
+mfruitos-system (0.19) trixie; urgency=medium
+
+  * After wrong passcodes or passwords at the login or lock screen, the next
+    one waits: 1 minute after the fourth in a row, then 5 and 10 minutes, and
+    1 and 2 hours. Turning the computer off does not shorten a wait. The same
+    wrong one again counts once, and a right one forgets them all.
+  * Ten wrong passcodes in a row, instead of five, before only the password
+    works.
+  * org.mfruitos.System1.Passcode has Confirm, which asks for the person's own
+    password, for Settings' Lock Screen page.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 21:25:41 +1100
+
 mfruitos-system (0.16) trixie; urgency=medium
 
   * The light of the Whisplay HAT Plus (mfruitos-light): green while a camera

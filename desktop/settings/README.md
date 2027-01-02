@@ -204,7 +204,9 @@ mfruit-settings --list             # what can be opened (no screen needed)
     Kept in GNOME's settings (`RestChoices`, `desktop/common`); the shell does
     it. Passcode: Turn On, Change and Turn Off, each after the person's own
     password, through `mfruitos-system` (0.15), which keeps it
-    (`PasscodeSettings`).
+    (`PasscodeSettings`). The page asks for the passcode or the password each
+    time it is opened, and shows nothing of these before (`LockGate`,
+    `mfruitos-system` 0.19); who has no password is not asked.
 - **Appearance**:
   - **Light and Dark**, on two small pictures of the desktop with the
     wallpaper and accent in use. It is Control Centre's Dark Mode; the list of
@@ -354,6 +356,7 @@ mfruit-settings --list             # what can be opened (no screen needed)
 | `qml/ChoiceSheet.qml` | A sheet with one setting's choices |
 | `qml/AccessibilityPage.qml` | Accessibility |
 | `qml/LockScreenPage.qml` | Lock Screen |
+| `qml/LockGate.qml` | What the Lock Screen page shows before the passcode or the password |
 | `qml/PasscodeSheet.qml` | Choosing a passcode, typed twice |
 | `src/passcodesettings.*` | The passcode, through `mfruitos-system` |
 | `qml/AppearancePage.qml` | Appearance: light and dark, the accent colours, the wallpapers |

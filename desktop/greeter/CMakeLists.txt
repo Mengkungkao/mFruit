@@ -2,7 +2,7 @@
 # user list, power, and the login screen), the greeter's main QML file and
 # its launchers. Needs Qt 6.8, as Debian Trixie ships it.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-greeter VERSION 0.16 LANGUAGES CXX)
+project(mfruitos-greeter VERSION 0.19 LANGUAGES CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick Network DBus)
 find_package(PkgConfig REQUIRED)
@@ -32,6 +32,7 @@ set(greeter_qml
     "${common_dir}/qml/login/PasscodePane.qml"
     "${common_dir}/qml/login/PasswordField.qml"
     "${common_dir}/qml/login/ScreenKeyboard.qml"
+    "${common_dir}/qml/login/WaitPane.qml"
 )
 # The QML files sit at the module's top, not in qml/.
 foreach(file ${greeter_qml})
@@ -51,6 +52,7 @@ qt_add_qml_module(mfruitgreeter
         "${common_dir}/keyboards.h"
         "${common_dir}/keyboarddevices.h" "${common_dir}/keyboarddevices.cpp"
         "${common_dir}/personname.h" "${common_dir}/personname.cpp"
+        "${common_dir}/trywait.h" "${common_dir}/trywait.cpp"
     QML_FILES ${greeter_qml}
     # UserModel is a QAbstractListModel, which QtQml.Models describes.
     # PanelTouch takes a window, which QtQuick describes.

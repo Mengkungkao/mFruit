@@ -46,29 +46,49 @@ PasscodeSettings::PasscodeSettings(QObject *parent)
 
 void PasscodeSettings::refresh()
 {
-    const bool on = QFileInfo::exists(folder + u'/' + QString::number(getuid()));
-    if (on == m_on)
+    const QString file = folder + u'/' + QString::number(getuid());
+    const bool on = QFileInfo::exists(file);
+    const bool usable = on && !QFileInfo::exists(file + u".password"_s);
+    if (on == m_on && usable == m_usable)
         return;
     m_on = on;
+    m_usable = usable;
     Q_EMIT changed();
 }
 
 void PasscodeSettings::authorize()
 {
-    call(method(u"Authorize"_s), [this] { Q_EMIT authorized(); });
+    call(method(u"Authorize"_s), [this](const QDBusMessage &) { Q_EMIT authorized(); });
+}
+
+void PasscodeSettings::check(const QString &passcode)
+{
+    call(method(u"Check"_s) << passcode, [this](const QDBusMessage &reply) {
+        // Otherwise "wrong"; "wait", which the page sees for itself; or
+        // "password", when it is not usable any more.
+        if (reply.arguments().value(0).toString() == u"right"_s)
+            Q_EMIT confirmed();
+        else
+            Q_EMIT rejected();
+    });
+}
+
+void PasscodeSettings::confirm()
+{
+    call(method(u"Confirm"_s), [this](const QDBusMessage &) { Q_EMIT confirmed(); });
 }
 
 void PasscodeSettings::set(const QString &passcode)
 {
-    call(method(u"Set"_s) << passcode, [] { qCDebug(lcSettings) << "passcode: set"; });
+    call(method(u"Set"_s) << passcode, [](const QDBusMessage &) { qCDebug(lcSettings) << "passcode: set"; });
 }
 
 void PasscodeSettings::remove()
 {
-    call(method(u"Remove"_s), [] { qCDebug(lcSettings) << "passcode: removed"; });
+    call(method(u"Remove"_s), [](const QDBusMessage &) { qCDebug(lcSettings) << "passcode: removed"; });
 }
 
-void PasscodeSettings::call(QDBusMessage message, std::function<void()> then)
+void PasscodeSettings::call(QDBusMessage message, std::function<void(const QDBusMessage &)> then)
 {
     if (m_busy)
         return;
@@ -81,7 +101,7 @@ void PasscodeSettings::call(QDBusMessage message, std::function<void()> then)
         setBusy(false);
         const QDBusMessage reply = watcher->reply();
         if (reply.type() == QDBusMessage::ReplyMessage) {
-            then();
+            then(reply);
         } else if (reply.errorName() != u"org.mfruitos.System1.Error.Cancelled"_s) {
             qCWarning(lcSettings).noquote() << "passcode:" << reply.errorName() << reply.errorMessage();
             Q_EMIT failed(inWords(reply));

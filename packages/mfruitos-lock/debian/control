@@ -45,7 +45,7 @@ Depends: libpam-modules,
 Recommends: gsettings-desktop-schemas,
             mfruitos-session (>= 0.15),
             mfruitos-shell (>= 0.30),
-            mfruitos-system (>= 0.15)
+            mfruitos-system (>= 0.19)
 Description: mFruit OS lock screen
  Locks the mFruit OS desktop until the password of the person who is logged in
  is typed, or their passcode of six digits. Every screen shows the time, the

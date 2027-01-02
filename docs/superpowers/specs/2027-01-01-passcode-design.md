@@ -19,8 +19,10 @@ same six digits are typed.
   for the person's password first.
 - The password stays what it was: for administration, for SSH and on a console
   the passcode does nothing.
-- After five wrong tries in a row only the password works, until it has been
-  used once. The count survives a power cut.
+- After ten wrong tries in a row (five until 2027-01-02) only the password
+  works, until it has been used once. The count survives a power cut. From the
+  fourth on, the next try waits
+  ([design](2027-01-02-wrong-tries-design.md)).
 
 ## Approaches
 

@@ -15,7 +15,9 @@
 // then the password), passcode-people (only one of two has one),
 // passcode-turns (the dots turn into the password field, and back) and
 // passcode-fits and password-fits (where things are on screens of several
-// sizes).
+// sizes). After wrong ones the next has to wait: waits (the passcode, and the
+// password logs in meanwhile), waits-begin (a wrong password is the one too
+// many), waits-people (only one of two waits) and waits-fits.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -132,6 +134,14 @@ Window {
                  error: pane.errorText, focus: pane.activeFocus || screen.passwordField.activeFocus };
     }
 
+    // What the screen says while something has to wait.
+    function waiting() {
+        const pane = find(screen, "waitPane");
+        return { held: screen.held, says: find(pane, "waitText").text, other: find(pane, "waitOther").visible ? find(pane, "waitOther").text : "",
+                 pane: screen.passcodePane.enabled, field: screen.passwordField.enabled && !screen.passwordField.fadedOut,
+                 keyboard: screen.keyboardShown, button: find(screen, "keyboardButton").enabled };
+    }
+
     // How far the dots have turned into the field, where the middle of each
     // is, and whether the on-screen keyboard comes with it.
     function turning() {
@@ -154,8 +164,9 @@ Window {
     // The size there is now, and the box of everything that shows.
     function measure() {
         const boxes = {};
-        for (const name of ["clock", "userRow", "card", "powerRow", "passcodeDots", "passcodePad", "usePassword", "passcode 1",
-                            "passwordField", "usePasscode"]) {
+        const typed = screen.held ? ["waitRing", "waitTitle", "waitText", "waitOther"]
+                                  : ["passcodeDots", "passcodePad", "usePassword", "passcode 1", "passwordField", "usePasscode"];
+        for (const name of ["clock", "userRow", "card", "powerRow"].concat(typed)) {
             const item = find(screen, name, true);
             if (item) {
                 const at = item.mapToItem(screen, 0, 0, item.width, item.height);
@@ -265,6 +276,26 @@ Window {
         ],
         "passcode-fits": fits,
         "password-fits": [{ run: () => screen.usePassword(true), until: () => screen.mix === 1 }].concat(fits),
+        waits: [
+            { run: () => { result.start = waiting(); screen.passcodePane.enter("1"); screen.submit();
+                           result.typed = screen.passcodePane.text; find(screen, "waitOther").click(); },
+              until: () => screen.mix === 1 },
+            { run: () => { result.password = waiting(); screen.keyboardShown = false; type("secret"); }, until: () => window.started },
+            { run: () => {}, until: () => true }
+        ],
+        "waits-begin": [
+            { run: () => { screen.keyboardShown = true; type("nope"); }, until: () => idle && screen.held },
+            { run: () => { result.begun = waiting(); result.error = screen.errorText; screen.passwordField.text = "secret"; screen.submit(); },
+              until: () => true },
+            { run: () => { result.state = screen.client.state; }, until: () => !screen.held },
+            { run: () => { result.after = waiting(); type("secret"); }, until: () => window.started },
+            { run: () => {}, until: () => true }
+        ],
+        "waits-people": [
+            { run: () => { result.alice = waiting(); screen.chooseUser(1); result.bob = waiting();
+                           screen.chooseUser(0); result.again = waiting(); }, until: () => true }
+        ],
+        "waits-fits": fits,
         "keyboard-name": [
             { run: () => screen.nameField.pressed(null), until: () => keyboardUp },
             { run: () => { press("a", "l", "i", "c", "e"); result.name = screen.nameField.text;

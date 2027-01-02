@@ -341,6 +341,17 @@ QtObject {
         }
     }
 
+    // The saved passwords are locked and a program wants them: over
+    // everything too, and the app fades in from under it.
+    property KeyringScreen keyringScreen: KeyringScreen {
+        screen: shell.firstScreen
+        hasScreen: shell.hasScreen
+        onOpenChanged: {
+            if (open)
+                shell.closeAll(null);
+        }
+    }
+
     // Another arrangement of the screens was chosen: whether to keep it.
     property ScreensQuestion screensQuestion: ScreensQuestion {
         screen: shell.firstScreen

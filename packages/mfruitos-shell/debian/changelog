@@ -1,3 +1,13 @@
+mfruitos-shell (0.55) trixie; urgency=medium
+
+  * When an app wants the saved passwords and they are locked, as after a
+    login with the passcode, the shell asks for the password on a screen of
+    its own, in place of GNOME's "Authentication required" window. It works
+    on the Whisplay HAT Plus, upright and lying, and on a monitor, and fades
+    into the app once the password is right.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 19:00:00 +1100
+
 mfruitos-shell (0.54) trixie; urgency=medium
 
   * Control Centre's Power page is small: three round buttons beside each

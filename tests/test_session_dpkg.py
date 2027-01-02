@@ -3998,6 +3998,58 @@ def test_settings_asks_for_an_administrators_password(session, shell, status, sy
         assert KEEPER_PASSWORD not in written and "not the password" not in written, path
 
 
+def test_saved_passwords_are_opened_by_the_shell(session, shell):
+    """gnome-keyring's login keyring is locked, as after a login with the
+    passcode, and an app wants it: the shell asks, not GNOME's own window.
+    Escape leaves it locked; a wrong password can be typed again; the right
+    one opens it, and the screen fades. The password is in no log of the
+    shell, but for Wayland's own messages to the input method (see above)."""
+    entry, runtime, display = session
+    _, shell_log = shell
+    log_path = OUT / "keyring.log"
+    log = open(log_path, "w")
+    mark = len(shell_log.read_text(errors="replace"))
+    size = lambda: len(shell_log.read_text(errors="replace"))  # noqa: E731
+
+    def wait_for_lines(lines, seconds=20):
+        assert wait_for(lambda: log_path.read_text().splitlines() == lines, seconds), (
+            log_path.read_text(), since(shell_log, mark)[-4000:])
+
+    assert wait_for(lambda: "keyring: programs ask here" in shell_log.read_text(errors="replace"), 10)
+    start = size()
+    process = as_user(entry, runtime, ["python3", "-u", str(REPO / "tests" / "askkeyring.py"), "2"],
+                      {"KEYRING_PASSWORD": "open sesame 5", **session_bus_environment(runtime)}, log)
+    try:
+        wait_in_log(shell_log, start, "keyring: screen open", 20)
+        time.sleep(1)
+        grim(runtime, display, OUT / "keyring-asked.png")
+        press(session, "-k", "Escape")
+        wait_in_log(shell_log, start, "keyring: screen closed")
+
+        # The second time.
+        assert wait_for(lambda: since(shell_log, start).count("keyring: screen open") == 2, 20), log_path.read_text()
+        wait_for_lines(["asking", "dismissed locked", "asking"])
+        time.sleep(1)
+        press(session, "not that one")
+        press(session, "-k", "Return")
+        wait_in_log(shell_log, start, "keyring: wrong, asking again", 10)
+        time.sleep(1)
+        grim(runtime, display, OUT / "keyring-wrong.png")
+        press(session, "open sesame 5")
+        press(session, "-k", "Return")
+        wait_for_lines(["asking", "dismissed locked", "asking", "unlocked open"])
+        assert wait_for(lambda: since(shell_log, start).count("keyring: screen closed") == 2, 5)
+        time.sleep(1)
+        grim(runtime, display, OUT / "keyring-open.png")
+        assert process.wait(15) == 0, log_path.read_text()
+        said = [line for line in since(shell_log, mark).splitlines() if not FIELD_TEXT.search(line)]
+        assert not any("sesame" in line or "not that one" in line for line in said)
+        assert not re.search(r"\.qml:\d+", since(shell_log, mark)), since(shell_log, mark)[-4000:]
+    finally:
+        stop(process)
+        log.close()
+
+
 PI_APPS_PASSWORD = "/opt/store-pi-apps/usr/libexec/mfruitos-store-pi-apps/mfruit-store-password"
 
 

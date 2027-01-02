@@ -92,6 +92,10 @@ public:
     // Takes an app out of a folder and puts it on a page, as move() does.
     // A folder with no app left goes. Returns the app's key.
     Q_INVOKABLE QString takeOutOfFolder(const QString &folderKey, const QString &desktopId, int page, int slot);
+    // An app from the dock, which it leaves: into a slot of a page, as move()
+    // does, out of the folder it was in before. Returns its key, or nothing
+    // for an app the home screen does not show.
+    Q_INVOKABLE QString takeFromDock(const QString &desktopId, int page, int slot);
     Q_INVOKABLE void renameFolder(const QString &folderKey, const QString &name);
     // Ends a change: drops the pages left empty and saves the layout.
     Q_INVOKABLE void commit();

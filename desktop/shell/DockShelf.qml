@@ -7,6 +7,13 @@
 // without easing in. A tap starts an app or brings its window forward; a
 // right click, or an app held, asks for its menu (DockMenu).
 //
+// An app that is pressed and moved is dragged: along the shelf the others
+// make room, and it lands where it is let go (placed). One that is not
+// pinned stays past the divider, or is pinned when dropped before it. Off
+// the shelf, a pinned app leaves it (takenOut). The icon under the pointer
+// is drawn by DockDrag, over the whole screen. An app dragged here from the
+// home screen (dropTarget) gets room in the same way.
+//
 // The dock is two of these, one over the other. The one on the desktop
 // (Dock.qml) sits under the apps' windows and always shows, where they leave
 // it room. The one in front (front, DockFront.qml) sits over the windows
@@ -62,8 +69,11 @@ Item {
     property bool held: false
     // How tall the strip along the edge is that brings the shelf forward.
     property int revealHeight: 2
-    // An app from the home screen is over it, to be added.
+    // An app from the home screen is over it, to be added: which, and how
+    // far from the middle of the shelf.
     property bool dropTarget: false
+    property string dropKey: ""
+    property real dropX: 0
     // How long the shelf stays after the pointer leaves it, and after the
     // last touch, in milliseconds.
     property int hideDelay: 600
@@ -76,6 +86,52 @@ Item {
     property bool revealed: false
     // Whether the pointer is on it.
     readonly property bool pointerOn: hover.hovered
+
+    // The app dragged from here, or "", where the pointer is and whether that
+    // is still on the shelf.
+    property string dragKey: ""
+    property string dragName: ""
+    property string dragIcon: ""
+    property point dragPoint: Qt.point(0, 0)
+    property bool overShelf: true
+    // DockDrag draws it, so its place here is empty; and the app that is on
+    // its way to its place, which stays empty until DockDrag says so.
+    property bool carried: false
+    property string landingKey: ""
+    readonly property bool moving: dragKey !== "" || dropTarget
+    readonly property int movingIndex: moving ? indexOf(dragKey !== "" ? dragKey : dropKey) : -1
+    // The pinned apps come first.
+    readonly property int pinnedCount: {
+        for (let i = 0; i < icons.count; i++) {
+            const slot = icons.itemAt(i) as DockSlot;
+            if (slot && slot.firstUnpinned)
+                return i;
+        }
+        return icons.count;
+    }
+    readonly property bool dragPinned: dragKey !== "" && movingIndex >= 0 && movingIndex < pinnedCount
+    readonly property real step: iconSize + spacing
+    // Where the moved app would be among the others, in icons from the
+    // first one's left edge.
+    readonly property real movedTo: {
+        const others = count - (movingIndex >= 0 ? 1 : 0);
+        const x = dragKey !== "" ? dragPoint.x - width / 2 : dropX;
+        return (x + ((others + 1) * step - spacing + (dividerIndex > 0 ? dividerWidth + spacing : 0)) / 2) / step;
+    }
+    // An app that is not pinned keeps its place, unless it is well before the
+    // divider. One without a desktop file cannot be pinned.
+    readonly property bool stays: dragKey !== "" && movingIndex >= pinnedCount
+                                  && (!overShelf || movedTo >= pinnedCount + 0.25 || dragKey.startsWith("appid:"))
+    // The room for it: its place among the others, or -1 for none.
+    readonly property int gapAt: !moving ? -1 : stays ? movingIndex : dragKey !== "" && !overShelf ? -1
+                                 : Math.max(0, Math.min(Math.floor(movedTo), pinnedCount - (movingIndex >= 0 && movingIndex < pinnedCount ? 1 : 0)))
+    // How many icons wider the shelf is with that.
+    readonly property int extra: moving ? (gapAt >= 0 ? 1 : 0) - (movingIndex >= 0 ? 1 : 0) : 0
+    // An empty shelf is still one icon wide.
+    property real spread: extra < 0 ? Math.max(-step, Math.min(0, iconSize - restWidth)) : extra * step
+    // The apps have changed places: everything is where it was drawn, and
+    // nothing slides.
+    property bool settling: false
 
     readonly property int padding: Math.max(6, Math.round(iconSize * 0.16))
     readonly property int spacing: Math.max(3, Math.round(iconSize * 0.1))
@@ -115,19 +171,13 @@ Item {
     // How far the icons have grown: 0 at rest, 1 with the pointer on the
     // dock. The pointer is kept from the middle of the shelf, and stays
     // where it was when it leaves, so the icons shrink back in place.
-    property real grow: hover.hovered ? 1 : 0
+    property real grow: hover.hovered && !moving && landingKey === "" ? 1 : 0
     property real pointer: 0
     // The app under the pointer, whose name shows: -1 for none.
     readonly property int hoveredIndex: {
-        if (!hover.hovered)
+        if (!hover.hovered || moving || landingKey !== "")
             return -1;
-        const x = pointer + width / 2 - row.x;
-        for (let i = 0; i < icons.count; i++) {
-            const slot = icons.itemAt(i) as DockSlot;
-            if (slot && x >= slot.x + slot.iconLeft - spacing / 2 && x < slot.x + slot.width + spacing / 2)
-                return i;
-        }
-        return -1;
+        return indexAt(pointer + width / 2);
     }
     // The first app that is not pinned, when there are pinned ones before
     // it: the divider goes before it.
@@ -148,6 +198,100 @@ Item {
     signal menuRequested(string key, rect anchor, bool touch)
     // A finger on it: the dock under the windows tells the one in front.
     signal touched
+    // An app is dragged; where to says dragPoint. Then let go: at a place
+    // among the pinned apps, or off the shelf. Last, letDown: the apps are
+    // in their new places.
+    signal dragStarted
+    signal dragMoved
+    signal placed(string key, int position)
+    signal takenOut(string key)
+    signal letDown(string key)
+
+    function indexOf(key: string): int {
+        for (let i = 0; i < icons.count; i++) {
+            const slot = icons.itemAt(i) as DockSlot;
+            if (slot && slot.key === key)
+                return i;
+        }
+        return -1;
+    }
+
+    // The app at x, in the shelf's coordinates, or -1.
+    function indexAt(x: real): int {
+        for (let i = 0; i < icons.count; i++) {
+            const slot = icons.itemAt(i) as DockSlot;
+            if (slot && x >= row.x + slot.x + slot.iconLeft - spacing / 2 && x < row.x + slot.x + slot.width + spacing / 2)
+                return i;
+        }
+        return -1;
+    }
+
+    // The middle of an app's icon at rest, in the shelf's coordinates.
+    function iconCentre(index: int): point {
+        return Qt.point(width / 2 + restCentre(index), headroom + padding + iconSize / 2);
+    }
+
+    // How far an app makes room for the one that is moved.
+    function shiftOf(index: int): real {
+        if (!moving || index === movingIndex)
+            return 0;
+        const other = index - (movingIndex >= 0 && index > movingIndex ? 1 : 0);
+        return (other + (gapAt >= 0 && other >= gapAt ? 1 : 0) - index) * step - extra * step / 2;
+    }
+
+    function startDrag(from: point, at: point) {
+        const index = from.y >= headroom - (grownSize - iconSize) ? indexAt(from.x) : -1;
+        const slot = index >= 0 ? icons.itemAt(index) as DockSlot : null;
+        if (!slot || !shown || dropTarget || landingKey !== "")
+            return;
+        dragName = slot.name;
+        dragIcon = slot.iconName;
+        dragPoint = at;
+        overShelf = true;
+        dragKey = slot.key;
+        dragStarted();
+        dragTo(at);
+    }
+
+    function dragTo(at: point) {
+        if (dragKey === "")
+            return;
+        dragPoint = at;
+        // A little beyond the shelf is still on it.
+        overShelf = at.y > headroom - iconSize / 2 && Math.abs(at.x - width / 2) < restWidth / 2 + padding + step;
+        dragMoved();
+    }
+
+    function endDrag(cancelled: bool) {
+        if (dragKey === "")
+            return;
+        const key = dragKey;
+        settling = true;
+        if (carried)
+            landingKey = key;
+        if (!cancelled && overShelf && !stays && gapAt >= 0)
+            placed(key, gapAt);
+        else if (!cancelled && !overShelf && dragPinned)
+            takenOut(key);
+        dragKey = "";
+        Qt.callLater(settle, key);
+        if (front)
+            hideAfter(hideDelay);
+    }
+
+    // The app from the home screen over it is let go here.
+    function accept(key: string) {
+        settling = true;
+        placed(key, gapAt);
+        Qt.callLater(settle, "");
+    }
+
+    function settle(key: string) {
+        row.forceLayout();
+        settling = false;
+        if (key !== "")
+            letDown(key);
+    }
 
     // Where an icon's middle is with nothing grown, from the middle of the
     // shelf. The pointer is measured against these, not against the icons
@@ -191,7 +335,7 @@ Item {
     // the pointer is on it, and goes back once it leaves.
     onModeChanged: {
         hideTimer.stop();
-        revealed = front && mode !== DockShelf.Rest && (hover.hovered || held);
+        revealed = front && mode !== DockShelf.Rest && (hover.hovered || held || dragKey !== "");
     }
     onHeldChanged: {
         if (held)
@@ -204,7 +348,7 @@ Item {
         id: hideTimer
 
         onTriggered: {
-            if (!hover.hovered && !shelf.held)
+            if (!hover.hovered && !shelf.held && shelf.dragKey === "" && shelf.landingKey === "")
                 shelf.revealed = false;
         }
     }
@@ -214,6 +358,44 @@ Item {
             duration: Theme.motion.fast
             easing.type: Theme.motion.easeOut
         }
+    }
+
+    Behavior on spread {
+        enabled: !shelf.settling
+
+        NumberAnimation {
+            duration: Theme.motion.fast
+            easing.type: Theme.motion.easeOut
+        }
+    }
+
+    // Takes an app off its place once it has moved a little: a tap and a
+    // press that is held are the icon's own.
+    DragHandler {
+        id: dragging
+
+        property bool cancelled: false
+
+        function end() {
+            shelf.endDrag(cancelled);
+        }
+
+        target: null
+        acceptedButtons: Qt.LeftButton
+        onActiveChanged: {
+            if (active) {
+                cancelled = false;
+                shelf.startDrag(centroid.pressPosition, centroid.position);
+            } else {
+                // A moment later: whether it was cancelled comes after this.
+                Qt.callLater(end);
+            }
+        }
+        onCentroidChanged: {
+            if (active)
+                shelf.dragTo(centroid.position);
+        }
+        onCanceled: cancelled = true
     }
 
     // Where the pointer counts: the input region, so a test without one
@@ -295,9 +477,9 @@ Item {
         MaterialRect {
             id: pill
 
-            x: row.x - shelf.padding
+            x: row.x - shelf.padding - shelf.spread / 2
             y: shelf.headroom
-            width: row.width + 2 * shelf.padding
+            width: row.width + 2 * shelf.padding + shelf.spread
             height: shelf.shelfHeight
             radius: Math.round(height * 0.3)
             // On the desktop the thin material; in front, over apps whose
@@ -308,7 +490,7 @@ Item {
             // At rest, an app coming or going: the shelf glides to its new
             // width with the icons. Under the pointer it follows them at once.
             Behavior on width {
-                enabled: shelf.grow === 0
+                enabled: shelf.grow === 0 && !shelf.settling && shelf.spread === 0
 
                 NumberAnimation {
                     duration: Theme.motion.fast
@@ -348,10 +530,10 @@ Item {
             // At rest, the icons slide to their new places when an app comes or
             // goes, and the row to its new middle. Not under the pointer, where
             // they move with it.
-            move: shelf.grow === 0 ? slide : null
+            move: shelf.grow === 0 && !shelf.settling ? slide : null
 
             Behavior on x {
-                enabled: shelf.grow === 0
+                enabled: shelf.grow === 0 && !shelf.settling
 
                 NumberAnimation {
                     duration: Theme.motion.fast
@@ -390,6 +572,11 @@ Item {
                     padding: shelf.padding
                     dividerWidth: shelf.dividerWidth
                     grown: shelf.scaleAt(index)
+                    shift: shelf.shiftOf(index)
+                    dividerShift: index === shelf.movingIndex && shelf.gapAt >= 0 && !shelf.stays ? shelf.step : 0
+                    lifted: shelf.carried && (key === shelf.dragKey || key === shelf.landingKey)
+                            || shelf.dropTarget && key === shelf.dropKey
+                    glides: !shelf.settling
                     onMenuRequested: touch => {
                         const left = mapToItem(shelf, iconLeft, 0).x;
                         shelf.menuRequested(key, Qt.rect(left, shelf.shelfRect.y, width - iconLeft, shelf.shelfHeight), touch);

@@ -22,7 +22,12 @@ under Raspberry Pi OS (Trixie, kernel 6.18.65), with the vendor's driver
 (`tests/device/whisplay.sh`). A Raspberry Pi 5 has not been
 tested at all: what is said about it is PiSugar's README.
 
-The button and the LED have no driver: a program uses their pins itself.
+PiSugar's overlay has no driver for the button and the LED: its demo uses their
+pins itself. mFruit OS gives them to the kernel's drivers
+([`controls.dtsi`](../../../packages/mfruitos-whisplay-drivers/controls.dtsi)),
+so no program drives a pin. What they do is in
+[platform/system](../../../platform/system/README.md#the-light-of-the-whisplay-hat)
+and [desktop/shell](../../../desktop/shell/README.md).
 
 ## What it shares with other projects on the header
 

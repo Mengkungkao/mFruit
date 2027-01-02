@@ -96,6 +96,10 @@ check "the brightness can be set" "cat /sys/class/backlight/$backlight/max_brigh
 check "the touch controller" "grep -F 'Name=\"$touch\"' /proc/bus/input/devices"
 check "the sound card" "aplay -l | grep -F '$card'"
 check "the sound card in PipeWire" "pactl list cards | grep -i -m 1 whisplay"
+check "the button" "grep -F 'Name=\"whisplay-button\"' /proc/bus/input/devices"
+check "the light" "ls -d /sys/class/leds/whisplay:red /sys/class/leds/whisplay:green /sys/class/leds/whisplay:blue"
+check "mfruitos-light runs" "systemctl is-active mfruitos-light"
+check "it has no warning of its own in the log" "! journalctl -b -u mfruitos-light -p warning --no-pager -q | grep ."
 pi 'journalctl -k -b --no-pager | grep -iE "st7701|goodix|whisplay|es8389|unknown dtparam" | tail -n 30' | tee -a "$log" || :
 
 say "== PiSugar's demo"
@@ -104,10 +108,25 @@ ask "Does the demo fill the HAT's screen, upright and with the right colours?"
 ask "Do the touch points follow your finger in all four corners?"
 ask "Do you hear the tone?"
 ask "Does the microphone's level move when you speak while it records?"
-ask "Does the LED show red, green, blue and white?"
-ask "Does it show the button pressed and released?"
 ask "Do the motion sensor's and the compass's numbers change when you turn it?"
 ask "Does Quit bring the desktop back?"
+
+say "== The button"
+echo "At the desktop, with nothing playing. The button is the HAT's own, on its side."
+ask "Press it: does the screen go dark? Press again: is the lock screen there?"
+ask "Log in again, and hold it for 3 seconds: does the screen dim, with only Log Out, Restart and Shut Down?"
+ask "Press it once more: is the desktop back, and not locked?"
+ask "Hold it again and tap beside the three buttons: is the desktop back?"
+ask "Hold it again and tap Shut Down: does it ask first, and does Cancel bring the desktop back?"
+ask "At the lock screen, hold it for 3 seconds: does nothing open?"
+
+say "== The light"
+ask "Is the light off now?"
+ask "Open Settings, Sound, and speak to the microphone's meter, or record: is it orange, and off afterwards?"
+ask "Copy a large file to a USB drive: is it steady blue, and off a few seconds after?"
+ask "With a camera connected, open it in an app: is it green? (Without a camera, answer y and say so in the notes.)"
+echo "For the next one, type five wrong passwords at the lock screen. Then log in."
+ask "Does it blink red, is there a notification that says why, and does it stop when you close that?"
 
 if grep -q '^FAIL: ' "$log"; then
 	say "Some checks failed. The session is in $log"

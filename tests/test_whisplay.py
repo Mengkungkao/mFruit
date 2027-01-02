@@ -8,6 +8,7 @@ tests/conversion/whisplay.sh's; the HAT itself is tests/device/whisplay.sh's.
 import configparser
 import hashlib
 import re
+import shutil
 import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -77,6 +78,42 @@ def test_the_overlay_and_the_profile_agree(hat):
     assert set(re.findall(r"(?:reset|ledc|irq)-gpios = <&gpio (\d+) ", display)) == {"4", "22", "13", "6"}
     assert {"4", "6", "13", "22", "27"} <= set(pins)
     assert "gpios = <27 0>" in overlay
+
+
+def test_the_button_and_the_light_have_the_pins_of_the_profile(hat, tmp_path):
+    """Built as debian/rules does; dtc reads it back."""
+    if not all(map(shutil.which, ("make", "cpp", "dtc"))):
+        pytest.skip("needs make, cpp and dtc")
+    package = tmp_path / "package"
+    shutil.copytree(PKG, package, ignore=shutil.ignore_patterns("build", "__pycache__"))
+    subprocess.run(["make", "-f", "debian/rules", "override_dh_auto_build"], cwd=package, check=True,
+                   capture_output=True)
+    source = subprocess.run(["dtc", "-q", "-I", "dtb", "-O", "dts", "build/whisplay-plus.dtbo"], cwd=package,
+                            check=True, capture_output=True, text=True).stdout
+    # PiSugar's fragments and settings are all there still.
+    assert source.count("fragment@") >= 15 and "__overrides__ {" in source
+
+    def node(name):
+        # Not the list of what refers to what, which dtc writes last.
+        found = re.findall(rf"^(\t+){name} \{{\n(.*?)^\1\}};", source.split("__local_fixups__")[0], re.M | re.S)
+        assert len(found) == 1, name
+        return found[0][1]
+
+    pins = {int(pin): use for pin, use in hat["Pins"].items()}
+    for name, high in (("led-red", False), ("led-blue", False), ("whisplay-green-pwm", False), ("button", True)):
+        # The pin, and 1 for a device that is on when the pin is low.
+        pin, low = (int(n, 16) for n in re.search(r"gpios = <0x[0-9a-f]+ (0x[0-9a-f]+) (0x[0-9a-f]+)>", node(name)).groups())
+        words = {"led-red": "LED red", "led-blue": "LED blue", "whisplay-green-pwm": "LED green", "button": "button"}
+        assert pins[pin].startswith(words[name]) and ("high when pressed" in pins[pin]) == high
+        assert low == (0 if high else 1)
+    for led in ("red", "green", "blue"):
+        assert f'label = "whisplay:{led}"' in node(f"led-{led}")
+    # An input, without the chip's own resistors.
+    [button] = [pin for pin, use in pins.items() if use.startswith("button")]
+    setting = node("whisplay-button-pins")
+    assert f"brcm,pins = <{button:#04x}>" in setting and "brcm,function = <0x00>" in setting
+    # The input device's name comes from its node's.
+    assert 'compatible = "gpio-keys"' in node("whisplay-button")
 
 
 def test_the_session_keeps_touch_on_the_hats_screen(hat):

@@ -1,3 +1,15 @@
+mfruitos-system (0.16) trixie; urgency=medium
+
+  * The light of the Whisplay HAT Plus (mfruitos-light): green while a camera
+    is in use, orange while a microphone is, steady blue while files are
+    copied to or from a USB drive or memory card, or over SSH. It blinks red
+    after five wrong passwords within ten minutes, or a login over SSH from a
+    device that had not logged in before, until the warning is put away
+    (org.mfruitos.Light1).
+  * The HAT's button may be read by whoever is at the screen, for the desktop.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 13:30:00 +1100
+
 mfruitos-system (0.15) trixie; urgency=medium
 
   * A passcode: six digits that open the login screen and the lock screen in

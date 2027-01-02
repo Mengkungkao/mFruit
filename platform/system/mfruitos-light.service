@@ -1,0 +1,42 @@
+# What the light of the Whisplay HAT Plus shows: a warning, the camera, the
+# microphone, or files that are being copied. udev starts it when the light is
+# there (70-mfruitos-whisplay.rules), so it has no [Install] section.
+#
+# It is root's, so that no app turns the light off or imitates it. Of root's
+# rights it keeps two: to see which files other programs have open and how
+# much they have copied. It writes to /sys/class/leds, which
+# ProtectKernelTunables= would take away.
+[Unit]
+Description=The light of the Whisplay HAT
+Documentation=file:///usr/share/doc/mfruitos-system/README.md
+# Installing the package starts it too, and only where there is a light.
+ConditionPathExists=/sys/class/leds/whisplay:red
+
+[Service]
+Type=dbus
+BusName=org.mfruitos.Light1
+ExecStart=/usr/libexec/mfruitos-light
+Restart=on-failure
+RestartSec=10
+# The devices that have logged in, and how far it has read the log.
+StateDirectory=mfruitos-light
+StateDirectoryMode=0700
+RuntimeDirectory=mfruitos-light
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+CapabilityBoundingSet=CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+DevicePolicy=closed
+DeviceAllow=char-video4linux rw
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictNamespaces=yes
+MemoryDenyWriteExecute=yes
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+TimerSlackNSec=100ms

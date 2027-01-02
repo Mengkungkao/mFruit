@@ -256,11 +256,12 @@ mfruit-settings --list             # what can be opened (no screen needed)
     with `NAME-dark.*`; and Your Picture, once there is one. **Choose a
     Picture…** opens a sheet with the pictures themselves (`PictureChooser`):
     those in Pictures, Downloads, Desktop, the home folder and what is plugged
-    in, the newest first, and the folders there; a tap on one chooses it. It
-    opens in Pictures, or in the first of them that has any. It fits every
-    window Settings has; the desktop's own file chooser (GTK's) is 554 pixels
-    wide at least, with its button at the far end, and a Whisplay HAT Plus
-    upright has 480.
+    in, the newest first, and the folders there. A tap on one shows it large in
+    the place of the others, and **Choose** takes it. It opens in Pictures, or
+    in the first of them that has any. It fits every window Settings has, and
+    neither the sheet nor Choose moves for a picture; the desktop's own file
+    chooser (GTK's) is 554 pixels wide at least and grows with the picture,
+    with its button at the far end, and a Whisplay HAT Plus upright has 480.
   - Settings keeps **its own copy** of a picture, in
     `~/.local/share/mfruitos/wallpapers/`: turned upright, in sRGB, no larger
     than the screens need, as a JPEG (a PNG when some of it is transparent).

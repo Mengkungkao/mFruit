@@ -117,6 +117,15 @@ Item {
             return [{ tag: "upright", width: 480, height: 608 }, { tag: "lying", width: 640, height: 448 }];
         }
 
+        // The button at the top right of a sheet.
+        function doneButton(sheet) {
+            const look = item => item.text === sheet.doneText && item.visible ? item
+                : Array.from(item.children).reduce((found, child) => found ?? look(child), null);
+            const button = look(sheet.panel);
+            verify(button !== null, "no " + sheet.doneText);
+            return button;
+        }
+
         function test_my_picture_on_a_small_screen(data) {
             const width = root.width, height = root.height;
             root.width = data.width;
@@ -134,6 +143,12 @@ Item {
             const at = picture.mapToItem(root, 0, 0);
             verify(at.x >= 0 && at.y >= 0 && at.x + picture.width <= root.width && at.y + picture.height <= root.height);
             mouseClick(picture);
+            // Large first, with Choose still in the window.
+            const choose = doneButton(page.chooser);
+            const there = choose.mapToItem(root, 0, 0);
+            verify(page.chooser.opened && there.x + choose.width <= root.width && there.y >= 0);
+            verify(!find("ownAvatar").pictured);
+            mouseClick(choose);
             tryVerify(() => !page.chooser.visible);
             tryCompare(find("ownAvatar"), "pictured", true);
             root.width = width;

@@ -1,16 +1,17 @@
 // Chooses a picture: a sheet over the whole window with the pictures
-// themselves, in the places where a person keeps them. A tap on one chooses
-// it, and there is no button to look for. It fits every window Settings has,
-// down to the smallest screen; the desktop's file chooser needs more room
-// than the HAT's screen gives it, and its button was off the edge.
+// themselves, in the places where a person keeps them. A tap on one shows it
+// large in the place of the others, and Choose, at the top right, takes it.
+// The sheet keeps its size and Choose its place, whatever the picture. It fits
+// every window Settings has, down to the smallest screen; the desktop's file
+// chooser grew with the picture, and its button was off the edge.
 //
 //     const component = Qt.createComponent("MFruit.Settings", "PictureChooser");
 //     const chooser = component.createObject(page, { nameFilters: [...], currentFolder: url });
 //     chooser.accepted.connect(() => take(chooser.selectedFile));
 //     chooser.open();
 //
-// The arrow keys go from one to the next, Enter takes one, Backspace goes to
-// the folder above and Escape leaves.
+// The arrow keys go from one to the next, Enter shows one and then takes it,
+// Backspace goes back to the others, or to the folder above, and Escape leaves.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Templates as T
@@ -27,18 +28,33 @@ Sheet {
     // For tests.
     readonly property alias folder: folder
     property bool started: false
+    // The picture that is shown large, of the folder's entries, or null.
+    property var shown: null
 
-    function take(entry) {
+    function show(entry) {
         if (entry.folder) {
             folder.folder = entry.url;
             return;
         }
-        selectedFile = entry.url;
-        accept();
+        shown = entry;
+        large.forceActiveFocus();
+    }
+
+    function goBack() {
+        if (shown === null) {
+            folder.folder = folder.up;
+            return;
+        }
+        shown = null;
+        grid.forceActiveFocus();
     }
 
     title: "Choose a Picture"
     cancelText: "Cancel"
+    doneText: "Choose"
+    doneEnabled: shown !== null && large.status !== Image.Error
+    // Before whoever opened it hears of it.
+    onAccepted: selectedFile = shown.url
     // Nearly all of it: a little of the page shows that it is still there.
     detent: 1 - Theme.space.md / Math.max(Theme.space.md, height)
     // Over the list beside the page too, as the page's own sheets are.
@@ -52,6 +68,7 @@ Sheet {
     onOpenedChanged: {
         if (!opened)
             return;
+        shown = null;
         if (started)
             folder.refresh();
         else
@@ -75,6 +92,7 @@ Sheet {
 
         width: parent.width
         height: Theme.space.touchTarget
+        visible: chooser.shown === null
         leftMargin: Theme.space.md
         rightMargin: Theme.space.md
         orientation: ListView.Horizontal
@@ -131,14 +149,15 @@ Sheet {
         }
     }
 
-    // In a folder of a place: its name, and the way back.
+    // In a folder of a place, and over a large picture: its name, and the way
+    // back.
     Item {
         id: bar
 
-        y: places.height
+        y: places.visible ? places.height : 0
         width: parent.width
-        height: visible ? Theme.space.touchTarget : 0
-        visible: folder.upName !== ""
+        height: Theme.space.touchTarget
+        visible: chooser.shown !== null || folder.upName !== ""
 
         T.AbstractButton {
             id: back
@@ -148,9 +167,9 @@ Sheet {
             width: Math.min(parent.width * 0.4, arrow.width + backName.implicitWidth + Theme.space.md)
             height: parent.height
             focusPolicy: Qt.TabFocus
-            text: folder.upName
+            text: chooser.shown !== null ? folder.name : folder.upName
             opacity: down ? 0.5 : 1
-            onClicked: folder.folder = folder.up
+            onClicked: chooser.goBack()
             Keys.onReturnPressed: click()
             Keys.onEnterPressed: click()
             Accessible.role: Accessible.Button
@@ -191,7 +210,7 @@ Sheet {
             horizontalAlignment: Text.AlignHCenter
             textStyle: Theme.type.headline
             elide: Text.ElideMiddle
-            text: folder.name
+            text: chooser.shown !== null ? chooser.shown.name : folder.name
             Accessible.role: Accessible.Heading
         }
     }
@@ -215,9 +234,12 @@ Sheet {
         }
 
         x: Theme.space.md - gap / 2
-        y: bar.y + bar.height + Theme.space.xs
+        // Where it is also while a large picture is in front: it is still at
+        // the same pictures after that.
+        y: places.height + (folder.upName !== "" ? bar.height : 0) + Theme.space.xs
         width: parent.width - 2 * x
         height: parent.height - y
+        visible: chooser.shown === null
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         bottomMargin: Theme.space.md
@@ -230,20 +252,20 @@ Sheet {
         // Not with the folder: the grid starts again with its new pictures.
         onModelChanged: rest()
 
-        Keys.onReturnPressed: takeCurrent()
-        Keys.onEnterPressed: takeCurrent()
-        Keys.onSpacePressed: takeCurrent()
+        Keys.onReturnPressed: showCurrent()
+        Keys.onEnterPressed: showCurrent()
+        Keys.onSpacePressed: showCurrent()
         Keys.onPressed: event => {
             byKeyboard = true;
             if (event.key === Qt.Key_Backspace && folder.upName !== "") {
                 event.accepted = true;
-                folder.folder = folder.up;
+                chooser.goBack();
             }
         }
 
-        function takeCurrent() {
+        function showCurrent() {
             if (currentIndex >= 0)
-                chooser.take(folder.entries[currentIndex]);
+                chooser.show(folder.entries[currentIndex]);
         }
 
         delegate: Item {
@@ -259,7 +281,7 @@ Sheet {
             Accessible.role: Accessible.Button
             Accessible.name: modelData.name
             Accessible.description: modelData.folder ? "Folder" : "Picture"
-            Accessible.onPressAction: chooser.take(cell.modelData)
+            Accessible.onPressAction: chooser.show(cell.modelData)
 
             Rectangle {
                 id: tile
@@ -327,9 +349,50 @@ Sheet {
 
                 onTapped: {
                     grid.currentIndex = cell.index;
-                    chooser.take(cell.modelData);
+                    chooser.show(cell.modelData);
                 }
             }
+        }
+    }
+
+    // The one that was tapped, all of it, as large as there is room for.
+    Image {
+        id: large
+        objectName: "largePicture"
+
+        x: Theme.space.md
+        y: bar.y + bar.height + Theme.space.xs
+        width: parent.width - 2 * x
+        height: Math.max(0, parent.height - y - Theme.space.md)
+        visible: chooser.shown !== null
+        asynchronous: true
+        autoTransform: true
+        fillMode: Image.PreserveAspectFit
+        sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
+        source: chooser.shown !== null ? chooser.shown.url : ""
+        Accessible.role: Accessible.Graphic
+        Accessible.name: chooser.shown !== null ? chooser.shown.name : ""
+        Keys.onReturnPressed: chooser.accept()
+        Keys.onEnterPressed: chooser.accept()
+        Keys.onSpacePressed: chooser.accept()
+        Keys.onPressed: event => {
+            if (event.key === Qt.Key_Backspace) {
+                event.accepted = true;
+                chooser.goBack();
+            }
+        }
+
+        Label {
+            objectName: "notAPicture"
+
+            anchors.centerIn: parent
+            width: parent.width
+            visible: large.visible && large.status === Image.Error
+            horizontalAlignment: Text.AlignHCenter
+            textStyle: Theme.type.subheadline
+            color: Theme.color.secondaryLabel
+            wrapMode: Text.Wrap
+            text: "This picture cannot be shown."
         }
     }
 

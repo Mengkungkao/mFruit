@@ -9,6 +9,8 @@ Item {
 
     // What it opens is open.
     property bool highlighted: false
+    // How far the highlight stays inside the place that can be pressed.
+    property int inset: 0
     readonly property bool hovered: area.containsMouse
     readonly property bool pressed: area.pressed
     // What it shows.
@@ -24,6 +26,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
+        anchors.margins: button.inset
         radius: height / 4
         color: button.pressed || button.highlighted ? Theme.color.fill
              : button.hovered ? Theme.color.tertiaryFill : "transparent"

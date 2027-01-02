@@ -11,7 +11,8 @@ The parts of the mFruit OS desktop that are not apps, in QML with the
   Wi-Fi with its signal (or a wired network), Bluetooth, the volume, an
   orange bolt when the power supply cannot keep up (low voltage), the
   battery if there is one, a Control Centre button, the date and time, and in
-  the corner the on-screen keyboard.
+  the corner the on-screen keyboard, whose button goes to the screen's very
+  edges. On a built-in screen, which is for fingers, the bar is taller.
   Wi-Fi, Bluetooth, Sound and Battery open small menus under their icons
   (below);
 - **the dock** along the bottom: a frosted shelf with the pinned apps,

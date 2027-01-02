@@ -129,8 +129,8 @@ Item {
     Row {
         id: icons
 
-        anchors.right: parent.right
-        anchors.rightMargin: 8
+        anchors.right: keyboardButton.visible ? keyboardButton.left : parent.right
+        anchors.rightMargin: keyboardButton.visible ? 2 : 8
         anchors.verticalCenter: parent.verticalCenter
         spacing: 2
 
@@ -374,24 +374,30 @@ Item {
                 Accessible.name: qsTr("%n new notification(s)", "", bar.unreadNotifications)
             }
         }
+    }
 
-        // In the corner, where it is found without looking: it is pressed
-        // again and again, to open the keyboard and to close it.
-        StatusButton {
-            objectName: "keyboardButton"
-            height: bar.buttonHeight
-            visible: bar.keyboardAvailable
-            highlighted: bar.keyboardVisible
-            onClicked: bar.keyboardRequested()
+    // In the corner, where it is found without aiming: it is pressed again
+    // and again, to open the keyboard and to close it. The place to press
+    // goes to the screen's very edges, and is wide enough for a finger.
+    StatusButton {
+        id: keyboardButton
 
-            Accessible.name: bar.keyboardVisible ? qsTr("Hide the on-screen keyboard")
-                                                 : qsTr("Show the on-screen keyboard")
+        objectName: "keyboardButton"
+        anchors.right: parent.right
+        width: !bar.touchTargets ? Math.max(48, Math.round(bar.height * 1.5)) : bar.narrow ? 64 : 72
+        height: bar.height
+        inset: 4
+        visible: bar.keyboardAvailable
+        highlighted: bar.keyboardVisible
+        onClicked: bar.keyboardRequested()
 
-            Glyph {
-                name: "keyboard"
-                size: bar.glyphSize
-                color: Theme.color.label
-            }
+        Accessible.name: bar.keyboardVisible ? qsTr("Hide the on-screen keyboard")
+                                             : qsTr("Show the on-screen keyboard")
+
+        Glyph {
+            name: "keyboard"
+            size: bar.touchTargets ? 26 : bar.glyphSize + 4
+            color: Theme.color.label
         }
     }
 }

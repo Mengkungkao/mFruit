@@ -1,3 +1,11 @@
+mfruitos-shell (0.42) trixie; urgency=medium
+
+  * The on-screen keyboard's button is larger and fills the corner of the
+    status bar, to the edges of the screen.
+  * On a built-in screen the status bar is taller, for a finger.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 11:58:47 +1100
+
 mfruitos-shell (0.40) trixie; urgency=medium
 
   * Built together with the passcode of the login screen and the lock screen.

@@ -4181,7 +4181,7 @@ def test_settings_users_page(session, status, system_service):
         grim(runtime, display, OUT / "settings-users.png")
 
         # From Choose a Picture… past Name to Change Password….
-        press(session, "-k", "Down", "-k", "Down")
+        press(session, "-k", "Tab", "-k", "Tab")
         time.sleep(0.5)
         change("not that one")
         grim(runtime, display, OUT / "settings-users-password.png")

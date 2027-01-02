@@ -68,6 +68,11 @@ Users::Users(QObject *parent)
     refresh();
 }
 
+QUrl Users::startFolder() const
+{
+    return OwnPicture::startFolder();
+}
+
 void Users::refresh()
 {
     const QDBusMessage message = QDBusMessage::createMethodCall(service, u"/org/mfruitos/System1"_s,

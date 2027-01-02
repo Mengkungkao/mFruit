@@ -154,12 +154,7 @@ QStringList AppearanceSettings::nameFilters() const
 
 QUrl AppearanceSettings::startFolder() const
 {
-    for (const auto location : {QStandardPaths::PicturesLocation, QStandardPaths::DownloadLocation}) {
-        const QString folder = QStandardPaths::writableLocation(location);
-        if (QFileInfo(folder).isDir())
-            return QUrl::fromLocalFile(folder);
-    }
-    return QUrl::fromLocalFile(QDir::homePath());
+    return OwnPicture::startFolder();
 }
 
 QString AppearanceSettings::ownFolder()

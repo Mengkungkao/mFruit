@@ -11,6 +11,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QSaveFile>
+#include <QStandardPaths>
 
 using namespace Qt::StringLiterals;
 
@@ -49,6 +50,16 @@ QImage read(const QString &source, int side)
 } // namespace
 
 namespace OwnPicture {
+
+QUrl startFolder()
+{
+    for (const auto location : {QStandardPaths::PicturesLocation, QStandardPaths::DownloadLocation}) {
+        const QString folder = QStandardPaths::writableLocation(location);
+        if (QFileInfo(folder).isDir())
+            return QUrl::fromLocalFile(folder);
+    }
+    return QUrl::fromLocalFile(QDir::homePath());
+}
 
 Kept keep(const QString &source, const QString &folder, int side)
 {

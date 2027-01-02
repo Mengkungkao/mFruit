@@ -50,6 +50,9 @@ And org.freedesktop.Accounts (AccountsService), for the people in
 userdel would; a password's hash goes to <folder>/hashes.json. Each call is
 appended to <folder>/accounts.jsonl; the method named in
 <folder>/accounts-refuses fails.
+As the real one, it goes on having a deleted person for a while, as many
+seconds as <folder>/accounts-slow says: what is meant for the next one of that
+number is then done to nobody.
 
 logind's ListUsers gives the user IDs in <folder>/logged-in.json.
 """
@@ -57,6 +60,7 @@ logind's ListUsers gives the user IDs in <folder>/logged-in.json.
 import json
 import shutil
 import sys
+import time
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
@@ -160,6 +164,7 @@ ACCOUNT_XML = """
       <arg name="password" type="s" direction="in"/>
       <arg name="hint" type="s" direction="in"/>
     </method>
+    <property name="UserName" type="s" access="read"/>
   </interface>
 </node>
 """
@@ -171,6 +176,8 @@ folder = Path(sys.argv[1])
 # was asked: cookie -> whether the helper said that the password was right.
 agent = None
 questions = {}
+# Deleted people AccountsService still has: number -> (name, until when).
+stale = {}
 
 
 def append(name, record):
@@ -367,6 +374,18 @@ def account_path(uid):
     return f"/org/freedesktop/Accounts/User{uid}"
 
 
+def account_name(uid):
+    """Whom AccountsService has at this number, "" for nobody."""
+    name, until = stale.get(uid, ("", 0))
+    if time.monotonic() < until:
+        return name
+    return next((p[0] for p in Etc("passwd").lines if p[2] == str(uid)), "")
+
+
+def account_property(connection, sender, path, interface, name):
+    return GLib.Variant("s", account_name(int(path.rsplit("User", 1)[1])))
+
+
 def accounts_call(connection, sender, path, interface, method, parameters, invocation):
     given = parameters.unpack()
     append("accounts.jsonl", [method, *given] if "Password" not in method else [method])
@@ -394,7 +413,12 @@ def accounts_call(connection, sender, path, interface, method, parameters, invoc
         return
     uid = given[0] if method == "DeleteUser" else int(path.rsplit("User", 1)[1])
     person = next(p for p in passwd.lines if p[2] == str(uid))
+    if method != "DeleteUser" and account_name(uid) != person[0]:
+        invocation.return_dbus_error("org.freedesktop.Accounts.Error.Failed", "running 'chpasswd' failed")
+        return
     if method == "DeleteUser":
+        slow = folder / "accounts-slow"
+        stale[uid] = (person[0], time.monotonic() + (float(slow.read_text()) if slow.exists() else 0))
         passwd.lines.remove(person)
         set_administrator(person[0], False)
         groups = Etc("group")
@@ -432,7 +456,7 @@ def main():
         if name == "org.freedesktop.Accounts":
             person = Gio.DBusNodeInfo.new_for_xml(ACCOUNT_XML).interfaces[0]
             for uid in range(1000, 1010):
-                bus.register_object(account_path(uid), person, call, None, None)
+                bus.register_object(account_path(uid), person, call, account_property, None)
         Gio.bus_own_name_on_connection(bus, name, Gio.BusNameOwnerFlags.NONE, None, lambda *a: loop.quit())
     GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, 15, lambda: loop.quit() or False)
     loop.run()

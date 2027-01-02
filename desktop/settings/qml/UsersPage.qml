@@ -22,7 +22,8 @@ DetailPage {
     function openChooser() {
         if (chooser === null) {
             const component = Qt.createComponent("MFruit.Settings", "PictureChooser");
-            chooser = component.createObject(page, { nameFilters: ["Pictures (*.jpg *.jpeg *.png *.webp *.svg)"] });
+            chooser = component.createObject(page, { nameFilters: ["Pictures (*.jpg *.jpeg *.png *.webp *.svg)"],
+                                                     currentFolder: users.startFolder });
             if (chooser === null) {
                 console.warn(component.errorString());
                 tell("The file chooser is not installed.");

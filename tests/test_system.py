@@ -1190,7 +1190,7 @@ def test_too_many_wrong_passcodes(system):
 def people(system):
     """Whoever runs the tests and ann are administrators, bob is not; the
     administrator's password is typed right."""
-    for name in ("accounts.jsonl", "accounts-refuses", "logged-in.json", "hashes.json", "gpasswd", "gpasswd-fails"):
+    for name in ("accounts.jsonl", "accounts-refuses", "accounts-slow", "logged-in.json", "hashes.json", "gpasswd", "gpasswd-fails"):
         (system.root / name).unlink(missing_ok=True)
     shutil.rmtree(system.sysroot / "home", ignore_errors=True)
     before = (system.sysroot / "etc/passwd").read_text()
@@ -1341,6 +1341,15 @@ def test_keeps_the_files_of_a_deleted_person(people):
     # For administrators only: the next person may get the same number.
     assert home.stat().st_mode & 0o777 == 0o700 and home.stat().st_uid == os.getuid()
     assert add(people, login="bob")[0] == INVALID
+
+
+def test_the_next_person_of_a_number_is_not_the_deleted_one(people):
+    """AccountsService notices a moment later who is gone, and useradd gives
+    their number to the next: deleting takes that moment."""
+    (people.root / "accounts-slow").write_text("0.8")
+    assert ask(people, "Delete", "(ub)", people.bob, True) == ("/home/bob",)
+    assert add(people) == (people.bob,)
+    assert list(json.loads((people.root / "hashes.json").read_text())) == ["cleo"]
 
 
 def test_who_cannot_be_deleted(people):

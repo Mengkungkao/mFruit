@@ -113,6 +113,11 @@ Item {
 
         function test_my_picture() {
             const page = start();
+            page.openChooser();
+            tryVerify(() => page.chooser !== null && page.chooser.visible);
+            compare(page.chooser.currentFolder, page.users.startFolder);
+            page.chooser.reject();
+            tryVerify(() => !page.chooser.visible);
             page.users.setOwnPicture(mockPeople.picture());
             tryCompare(find("ownAvatar"), "pictured", true);
             tryCompare(findChild(view.rootPage, "account"), "picture", Person.picture);

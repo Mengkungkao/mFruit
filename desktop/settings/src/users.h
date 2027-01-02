@@ -30,6 +30,8 @@ class Users : public QObject
     // mfruitos-system told who there is.
     Q_PROPERTY(bool known READ known NOTIFY changed)
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
+    // Where the file chooser begins.
+    Q_PROPERTY(QUrl startFolder READ startFolder CONSTANT)
 
 public:
     explicit Users(QObject *parent = nullptr);
@@ -38,6 +40,7 @@ public:
     bool administrator() const { return m_administrator; }
     bool known() const { return m_known; }
     bool busy() const { return m_busy; }
+    QUrl startFolder() const;
 
     Q_INVOKABLE void refresh();
 

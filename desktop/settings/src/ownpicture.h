@@ -6,8 +6,13 @@
 #include <QByteArray>
 #include <QString>
 #include <QStringList>
+#include <QUrl>
 
 namespace OwnPicture {
+
+// Where a person looks for one first: their Pictures, their Downloads or else
+// their own folder.
+QUrl startFolder();
 
 struct Kept {
     // The copy, or empty with what to tell the person.

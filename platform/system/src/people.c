@@ -342,16 +342,39 @@ system_people_check (const SystemConfig *config, guint caller, const SystemPeopl
 
 /* Changing ---------------------------------------------------------------------------- */
 
+/* Whom AccountsService has at this path: a login name, or NULL. */
+static char *
+account_name (const SystemConfig *config, const char *path)
+{
+  g_autoptr (GVariant) answer = ask (config, ACCOUNTS, path, "org.freedesktop.DBus.Properties", "Get",
+                                     g_variant_new ("(ss)", ACCOUNTS ".User", "UserName"),
+                                     G_VARIANT_TYPE ("(v)"), NULL);
+  if (answer == NULL)
+    return NULL;
+  g_autoptr (GVariant) value = NULL;
+  g_variant_get (answer, "(v)", &value);
+  return g_variant_is_of_type (value, G_VARIANT_TYPE_STRING) ? g_variant_dup_string (value, NULL) : NULL;
+}
+
 static gboolean
-account (const SystemConfig *config, guint uid, const char *method, GVariant *parameters, GError **error)
+account (const SystemConfig *config, const SystemPerson *person, const char *method, GVariant *parameters,
+         GError **error)
 {
   g_autoptr (GVariant) given = g_variant_ref_sink (parameters);
   g_autoptr (GVariant) found = ask (config, ACCOUNTS, ACCOUNTS_PATH, ACCOUNTS, "FindUserById",
-                                    g_variant_new ("(x)", (gint64) uid), G_VARIANT_TYPE ("(o)"), error);
+                                    g_variant_new ("(x)", (gint64) person->uid), G_VARIANT_TYPE ("(o)"), error);
   if (found == NULL)
     return FALSE;
   const char *path;
   g_variant_get (found, "(&o)", &path);
+  /* Somebody who was deleted a moment ago may still be there, with the same
+   * number: nothing meant for the one goes to the other. */
+  g_autofree char *name = account_name (config, path);
+  if (g_strcmp0 (name, person->name) != 0)
+    {
+      g_set_error (error, SYSTEM_ERROR, SYSTEM_ERROR_FAILED, "AccountsService does not know %s yet", person->name);
+      return FALSE;
+    }
   g_autoptr (GVariant) answer = ask (config, ACCOUNTS, path, ACCOUNTS ".User", method, given, NULL, error);
   return answer != NULL;
 }
@@ -362,6 +385,22 @@ delete_account (const SystemConfig *config, guint uid, gboolean files, GError **
   g_autoptr (GVariant) answer = ask (config, ACCOUNTS, ACCOUNTS_PATH, ACCOUNTS, "DeleteUser",
                                      g_variant_new ("(xb)", (gint64) uid, files), NULL, error);
   return answer != NULL;
+}
+
+/* AccountsService sees in /etc/passwd who is gone, half a second later. Until
+ * then the next person, who gets the same number, would not be added well. */
+static void
+wait_until_forgotten (const SystemConfig *config, const SystemPerson *person)
+{
+  g_autofree char *path = g_strdup_printf (ACCOUNTS_PATH "/User%u", person->uid);
+  for (int i = 0; i < 100; i++)
+    {
+      g_autofree char *name = account_name (config, path);
+      if (g_strcmp0 (name, person->name) != 0)
+        return;
+      g_usleep (50 * 1000);
+    }
+  g_warning ("AccountsService still has %s", person->name);
 }
 
 /* Into the groups there are, or out of those they are in. */
@@ -392,7 +431,7 @@ set_groups (const SystemConfig *config, const char *name, const char *const *wan
 }
 
 static gboolean
-set_password (const SystemConfig *config, guint uid, const char *password, GError **error)
+set_password (const SystemConfig *config, const SystemPerson *person, const char *password, GError **error)
 {
   char salt[CRYPT_GENSALT_OUTPUT_SIZE];
   /* libcrypt's best, with the kernel's random bytes. */
@@ -405,7 +444,7 @@ set_password (const SystemConfig *config, guint uid, const char *password, GErro
   g_free (data);
   if (hash == NULL)
     return failed (error, "hash the password");
-  return account (config, uid, "SetPassword", g_variant_new ("(ss)", hash, ""), error);
+  return account (config, person, "SetPassword", g_variant_new ("(ss)", hash, ""), error);
 }
 
 static gboolean
@@ -432,12 +471,14 @@ add (const SystemConfig *config, SystemPeopleChange *change, GError **error)
   change->uid = person->uid;
   if (set_groups (config, person->name, DEVICES, TRUE, error)
       && (!change->administrator || set_groups (config, person->name, ADMINISTRATION, TRUE, error))
-      && set_password (config, person->uid, change->password, error))
+      && set_password (config, person, change->password, error))
     return TRUE;
   /* Half a person is none. */
   g_autoptr (GError) stays = NULL;
   if (!delete_account (config, person->uid, TRUE, &stays))
     g_warning ("cannot take %s back: %s", person->name, stays->message);
+  else
+    wait_until_forgotten (config, person);
   return FALSE;
 }
 
@@ -472,7 +513,7 @@ set_administrator (const SystemConfig *config, const SystemPerson *person, gbool
     return TRUE;
   return (on || forget_sudo (config, person->name, error))
          && set_groups (config, person->name, ADMINISTRATION, on, error)
-         && account (config, person->uid, "SetAccountType", g_variant_new ("(i)", on ? 1 : 0), error);
+         && account (config, person, "SetAccountType", g_variant_new ("(i)", on ? 1 : 0), error);
 }
 
 /* For root, and with it for administrators: the next person may get the
@@ -518,6 +559,7 @@ delete_person (const SystemConfig *config, GPtrArray *people, const SystemPerson
       || !system_passcode_remove (config->passcodes, person->uid, error)
       || !delete_account (config, person->uid, !change->keep_files, error))
     return FALSE;
+  wait_until_forgotten (config, person);
   if (change->keep_files)
     return keep_home (config, people, person, &change->kept, error);
   change->kept = g_strdup ("");
@@ -539,11 +581,11 @@ system_people_make (const SystemConfig *config, guint caller, SystemPeopleChange
   switch (change->kind)
     {
     case SYSTEM_PEOPLE_SET_NAME:
-      return account (config, person->uid, "SetRealName", g_variant_new ("(s)", change->name), error);
+      return account (config, person, "SetRealName", g_variant_new ("(s)", change->name), error);
     case SYSTEM_PEOPLE_SET_ADMINISTRATOR:
       return set_administrator (config, person, change->administrator, error);
     case SYSTEM_PEOPLE_SET_PASSWORD:
-      return set_password (config, person->uid, change->password, error)
+      return set_password (config, person, change->password, error)
              && system_passcode_remove (config->passcodes, person->uid, error);
     case SYSTEM_PEOPLE_DELETE:
       return delete_person (config, people, person, change, error);

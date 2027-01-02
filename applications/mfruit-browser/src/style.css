@@ -1,0 +1,78 @@
+/* The desktop's look for this app; the colours come from look.c. */
+window, tabview, taboverview, taboverview .overview { background: @mf_page; }
+.page-top { background: @mf_page; }
+.bar { min-height: 54px; padding: 0 10px; }
+.side { background: @mf_page; }
+/* GTK has classes start, end, top and bottom of its own. */
+.start-page { padding: 24px 20px 130px; }
+
+button.glyph, menubutton.glyph > button {
+    min-width: 40px; min-height: 40px; padding: 0; border-radius: 12px;
+}
+menubutton.glyph { padding: 0; }
+.phone-bar button.glyph, .phone-bar menubutton.glyph > button { min-height: 44px; color: @accent_color; }
+
+/* The address. */
+entry.address {
+    min-height: 36px; border-radius: 18px; padding: 0 44px; outline-offset: -1px;
+    background: alpha(currentColor, 0.08);
+}
+entry.address > progress > trough > progress { border-bottom: 2px solid @accent_color; }
+.phone-bar entry.address { min-height: 44px; border-radius: 22px; }
+.unsafe { font-size: smaller; color: @error_color; }
+.quiet { opacity: 0.6; }
+
+/* A phone's bar, which floats over the page. */
+.phone-bar, button.site-pill {
+    background: @mf_group;
+    border: 1px solid alpha(currentColor, 0.1);
+    box-shadow: 0 2px 10px alpha(black, 0.16);
+}
+.phone-bar { margin: 10px; padding: 9px; border-radius: 28px; }
+button.site-pill {
+    margin: 12px; padding: 0 22px; min-height: 34px; min-width: 120px;
+    border-radius: 17px; font-weight: normal; font-size: smaller;
+}
+
+/* The window's round buttons, in the colours of the other windows' (labwc's
+   themerc in desktop/session). */
+.lights { margin: 0 12px 0 10px; }
+.side .lights { margin: 21px 0 16px 20px; }
+button.light {
+    min-width: 13px; min-height: 13px; padding: 0; margin: 0; border-radius: 7px;
+    background: #ff6157; box-shadow: none;
+}
+button.light.minimize { background: #f5c443; }
+button.light.maximize { background: #3ccf6a; }
+button.light:hover { filter: brightness(0.85); }
+window:backdrop button.light { background: alpha(currentColor, 0.25); }
+
+/* The sidebar. */
+.places { margin: 4px 12px 8px; }
+.places button { min-height: 38px; padding: 0 12px; border-radius: 10px; font-weight: normal; }
+.places button glyph { color: @accent_color; }
+list.place { background: none; margin: 0 12px 12px; }
+list.place > row { border-radius: 10px; }
+list.place > row.here { background: alpha(@accent_color, 0.16); }
+
+/* A website's icon: a coloured tile with its first letter. */
+.site { color: white; font-weight: bold; background: #1d6fe0; }
+.site.large { border-radius: 15px; font-size: 26px; }
+.site.small { border-radius: 8px; font-size: 14px; }
+.site.colour0 { background: #d8332a; }
+.site.colour1 { background: #1f8a3b; }
+.site.colour2 { background: #2b6be0; }
+.site.colour3 { background: #d6336c; }
+.site.colour4 { background: #b85c00; }
+.site.colour5 { background: #5a4fe0; }
+.site.colour6 { background: #137f9c; }
+.site.colour7 { background: #8d6748; }
+button.favourite { min-width: 92px; padding: 8px 0; border-radius: 16px; font-weight: normal; }
+.boxed-list { background: @mf_group; border-radius: 14px; }
+
+/* The messages at the bottom. */
+.phone toast { margin-bottom: 126px; }
+
+/* The row of tabs, and the tabs as cards. */
+tabbar tab { border-radius: 17px; }
+button.done { margin: 8px 12px; padding: 0 14px; min-height: 36px; color: @accent_color; }

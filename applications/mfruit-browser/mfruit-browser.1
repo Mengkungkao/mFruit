@@ -1,0 +1,66 @@
+.TH MFRUIT-BROWSER 1 2027-01-02 "mFruit OS" "mFruit OS"
+.SH NAME
+mfruit-browser \- look at websites
+.SH SYNOPSIS
+.B mfruit-browser
+.RI [ address " ...]"
+.SH DESCRIPTION
+.B mfruit-browser
+opens Browser, mFruit OS's own web browser, and each
+.I address
+in a tab. Without one, the tabs of the last time are there again; a page is
+loaded when its tab is shown.
+.PP
+Its window has three forms, after its size. On an upright small screen the
+address and the buttons are at the bottom, and make place while the page is
+scrolled down. On a small screen on its side there is one slim bar at the top.
+On a monitor there are a row of tabs and a sidebar too, with the open tabs,
+the bookmarks, the history and the downloads.
+.PP
+What is typed into the address bar opens as an address when it looks like one,
+and is searched for with DuckDuckGo otherwise. A name without a dot is a word;
+with a slash after it, as in
+.BR pi/ ,
+it is a computer in this network.
+.PP
+A website gets the camera, the microphone or the location only when the person
+allows it, each time. A page whose certificate is wrong is not shown.
+Passwords for websites are not kept.
+.PP
+Share has Open in Chromium, for a website that does not work here.
+.SH KEYS
+.TP
+.B Ctrl+T, Ctrl+W
+A new tab, and close this one.
+.TP
+.B Ctrl+L
+The address bar.
+.TP
+.B Ctrl+R
+Load the page again.
+.TP
+.B Alt+Left, Alt+Right
+Back and forward.
+.TP
+.B Ctrl+D
+Add a bookmark.
+.TP
+.B Ctrl+H, Ctrl+J
+The history, and the downloads.
+.TP
+.B Ctrl+Shift+O
+The tabs as cards.
+.SH OPTIONS
+.TP
+.B \-\-version
+Print the version and exit.
+.SH FILES
+.TP
+.I ~/.local/share/mfruit\-browser/
+The bookmarks, the history, the open tabs and what websites keep.
+.TP
+.I ~/.cache/mfruit\-browser/
+Copies of pages. It can be deleted.
+.SH SEE ALSO
+.BR chromium (1),
+.BR mfruit\-settings (1)

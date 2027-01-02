@@ -64,6 +64,7 @@ FocusScope {
         "software-update": softwareUpdateComponent,
         storage: storageComponent,
         "startup-apps": startupAppsComponent,
+        "default-apps": defaultAppsComponent,
         datetime: dateTimeComponent,
         accessibility: accessibilityComponent,
         appearance: appearanceComponent,
@@ -592,6 +593,15 @@ FocusScope {
         SoftwareUpdatePage {
             catalog: catalog
             updates: updates
+            onBack: navigator.back()
+        }
+    }
+
+    Component {
+        id: defaultAppsComponent
+
+        DefaultAppsPage {
+            catalog: catalog
             onBack: navigator.back()
         }
     }

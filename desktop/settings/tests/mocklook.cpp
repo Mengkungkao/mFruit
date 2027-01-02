@@ -2,6 +2,8 @@
 // a keyword.
 #include "gnomesettings.h"
 
+#include <gio/gio.h>
+
 #include "mocklook.h"
 
 #include <QDir>
@@ -80,6 +82,19 @@ void MockLook::isolate(const QString &configHome)
     // One without its dark half is not offered, nor is anything else there.
     write(drawings() + u"/half-light.svg"_s, "<svg xmlns=\"http://www.w3.org/2000/svg\"/>\n");
     write(drawings() + u"/README"_s, "Drawings.\n");
+    // What opens links and files. GIO reads them once, at its first look.
+    const QString apps = dataFolders().path() + u"/share/applications/"_s;
+    QDir().mkpath(apps);
+    for (const char *name : {"Web", "Surf", "Files"}) {
+        write(apps + QString::fromLatin1(name).toLower() + u".desktop"_s,
+              QByteArray("[Desktop Entry]\nType=Application\nName=") + name + "\nExec=true %U\n");
+    }
+    write(apps + u"mimeinfo.cache"_s, "[MIME Cache]\nx-scheme-handler/http=surf.desktop;web.desktop;\n"
+                                      "x-scheme-handler/https=surf.desktop;web.desktop;\n"
+                                      "text/html=surf.desktop;web.desktop;\nimage/png=web.desktop;\n"
+                                      "inode/directory=files.desktop;\n");
+    write(apps + u"mimeapps.list"_s, "[Default Applications]\nx-scheme-handler/http=web.desktop\n"
+                                     "x-scheme-handler/https=web.desktop\ntext/html=web.desktop\n");
 }
 
 MockLook::MockLook(QObject *parent)
@@ -123,6 +138,16 @@ void MockLook::reset()
     m_look.setWallpaper({}, {});
     QDir(own()).removeRecursively();
     QDir(startup()).removeRecursively();
+    for (const char *type : {"x-scheme-handler/http", "x-scheme-handler/https", "text/html", "image/png"})
+        g_app_info_reset_type_associations(type);
+}
+
+QString MockLook::opens(const QString &type) const
+{
+    GAppInfo *app = g_app_info_get_default_for_type(type.toUtf8().constData(), FALSE);
+    const QString id = app ? QString::fromUtf8(g_app_info_get_id(app)) : QString();
+    g_clear_object(&app);
+    return id;
 }
 
 void MockLook::installApp(const QString &id, const QString &name)

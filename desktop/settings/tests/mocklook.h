@@ -51,6 +51,9 @@ public:
     // An app that opens at login by its own doing, and what its file says.
     Q_INVOKABLE void addStartupApp(const QString &id, const QString &name);
     Q_INVOKABLE QString startupFile(const QString &id) const;
+    // Apps for the Default Apps page, there from the start: Web and Surf open
+    // links, and Web pictures too; Files opens folders. Which one opens a type.
+    Q_INVOKABLE QString opens(const QString &type) const;
     Q_INVOKABLE void addNotifyingApp(const QString &id) { m_notifications.add(id); }
 
 private:

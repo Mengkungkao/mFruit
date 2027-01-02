@@ -39,7 +39,7 @@
                     "title": "General",
                     "glyph": "gear",
                     "tint": "gray",
-                    "summary": "About this computer, its updates and storage, the apps that open at login, and the date and time.",
+                    "summary": "About this computer, its updates and storage, the apps that open at login and that open your files, and the date and time.",
                     "keywords": ["system"],
                     "pages": [
                         {
@@ -96,6 +96,24 @@
                             "items": [
                                 { "id": "apps", "title": "Open at Login", "keywords": ["turn off", "remove"] },
                                 { "id": "add-app", "title": "Add App", "keywords": ["new"] }
+                            ]
+                        },
+                        {
+                            "id": "default-apps",
+                            "title": "Default Apps",
+                            "glyph": "star",
+                            "tint": "orange",
+                            "summary": "The apps that open your links and files.",
+                            "keywords": ["open with", "file types", "mime", "standard apps"],
+                            "items": [
+                                { "id": "browser", "title": "Web Browser", "keywords": ["links", "internet", "chromium", "websites"] },
+                                { "id": "email", "title": "Email", "keywords": ["mail", "mailto"] },
+                                { "id": "pictures", "title": "Pictures", "keywords": ["photos", "images", "png", "jpeg"] },
+                                { "id": "pdf", "title": "PDFs", "keywords": ["pdf", "documents", "reader"] },
+                                { "id": "music", "title": "Music", "keywords": ["audio", "songs", "mp3", "player"] },
+                                { "id": "videos", "title": "Videos", "keywords": ["films", "movies", "mp4", "player"] },
+                                { "id": "text", "title": "Text Files", "keywords": ["editor", "notes", "txt"] },
+                                { "id": "folders", "title": "Folders", "keywords": ["file manager", "files"] }
                             ]
                         },
                         {

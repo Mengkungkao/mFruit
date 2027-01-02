@@ -59,7 +59,7 @@ def test_the_pages_are_the_ones_milestone_0_3_asks_for():
     # The account at the top of the list opens it.
     assert [page["id"] for page in pages() if page.get("hidden")] == ["users"]
     inside = {page["id"]: [inner["id"] for inner in page["pages"]] for page in pages() if "pages" in page}
-    assert inside == {"general": ["about", "software-update", "storage", "startup-apps", "datetime"]}
+    assert inside == {"general": ["about", "software-update", "storage", "startup-apps", "default-apps", "datetime"]}
     assert len({page["id"] for page in pages()}) == len(pages()) == 18
     items = {page["id"]: [item["id"] for item in page.get("items", [])] for page in pages()}
     assert items["storage"] == ["used", "apps", "files", "packages", "bin", "drives"]
@@ -124,14 +124,14 @@ def test_tests_run_in_the_build():
                           ("displaylogic", "tst_displaylogic"), ("display", "tst_display"),
                           ("appearance", "tst_appearance"), ("accessibility", "tst_accessibility"), ("clock", "tst_clock"), ("datetime", "tst_datetime"),
                           ("inputs", "tst_inputs"), ("notificationchoices", "tst_notificationchoices"),
-                          ("notificationapps", "tst_notificationapps"), ("startupapps", "tst_startupapps"), ("deskchoices", "tst_deskchoices"),
+                          ("notificationapps", "tst_notificationapps"), ("startupapps", "tst_startupapps"), ("defaultapps", "tst_defaultapps"), ("deskchoices", "tst_deskchoices"),
                           ("deskshell", "tst_deskshell"), ("system", "tst_system"), ("storagelogic", "tst_storagelogic"),
                           ("storage", "tst_storage"), ("qml", "tst_qml")):
         assert f"add_test(NAME {name} COMMAND {program})" in CMAKE, name
         assert (SETTINGS / "tests" / f"{program}.cpp").exists(), program
     assert "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" in CMAKE
     for name in ("settings", "wifi", "bluetooth", "sound", "display", "appearance", "accessibility", "datetime", "raspberrypi",
-                 "storage", "keyboard", "notifications", "desktopdock", "users", "startupapps"):
+                 "storage", "keyboard", "notifications", "desktopdock", "users", "startupapps", "defaultapps"):
         assert (SETTINGS / "tests" / "qml" / f"tst_{name}.qml").exists(), name
     # --list prints what can be opened, and an unknown page is an error.
     assert 'PASS_REGULAR_EXPRESSION "raspberry-pi/i2c\\tI2C"' in CMAKE

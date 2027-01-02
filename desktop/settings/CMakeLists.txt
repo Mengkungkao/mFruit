@@ -3,7 +3,7 @@
 # links into it, with the pages it lists (pages.json). Needs Qt 6.8, as Debian
 # Trixie ships it, and the MFruit QML module (mfruitos-theme) at run time.
 cmake_minimum_required(VERSION 3.25)
-project(mfruitos-settings VERSION 0.44 LANGUAGES C CXX)
+project(mfruitos-settings VERSION 0.45 LANGUAGES C CXX)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick WaylandClient)
 # The sound server's client library, for the Sound page.
@@ -80,6 +80,7 @@ set(settings_sources
     "${common_dir}/keyboardlayouts.h" "${common_dir}/keyboardlayouts.cpp"
     src/notificationapps.h src/notificationapps.cpp
     src/startupapps.h src/startupapps.cpp
+    src/defaultapps.h src/defaultapps.cpp
     "${common_dir}/iconprovider.h" "${common_dir}/iconprovider.cpp"
     "${common_dir}/icontile.h" "${common_dir}/icontile.cpp"
     "${common_dir}/restchoices.h" "${common_dir}/restchoices.cpp"
@@ -136,6 +137,7 @@ set(settings_qml
     qml/PasscodeSheet.qml
     qml/UsersPage.qml
     qml/StartupAppsPage.qml
+    qml/DefaultAppsPage.qml
     qml/AddUserSheet.qml
     "${common_dir}/qml/login/Avatar.qml"
     qml/LockGate.qml
@@ -335,6 +337,10 @@ if(BUILD_TESTING)
     qt_add_executable(tst_startupapps tests/tst_startupapps.cpp)
     target_link_libraries(tst_startupapps PRIVATE mfruitsettings Qt6::Test)
     add_test(NAME startupapps COMMAND tst_startupapps)
+    # The apps that open links and files, with files of the test's own.
+    qt_add_executable(tst_defaultapps tests/tst_defaultapps.cpp)
+    target_link_libraries(tst_defaultapps PRIVATE mfruitsettings PkgConfig::GIO Qt6::Test)
+    add_test(NAME defaultapps COMMAND tst_defaultapps)
     # What the person chose for the dock, the home screen and the windows.
     qt_add_executable(tst_deskchoices tests/tst_deskchoices.cpp)
     target_compile_definitions(tst_deskchoices PRIVATE TEST_SCHEMAS="${test_schemas}")

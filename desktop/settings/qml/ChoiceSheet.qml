@@ -3,7 +3,8 @@
 //     ChoiceSheet { id: sheet; onChosen: value => display.choose(screen, "scale", value) }
 //     ... sheet.show("Scale", display.choices(screen, "scale"))
 //
-// A choice has value, text, detail (small, under it, or "") and current. A
+// A choice has value, text, detail (small, under it, or "") and current, and
+// for an app its icon, by name. A
 // tap or Enter on one closes the sheet and emits chosen; on the one in use
 // it only closes.
 pragma ComponentBehavior: Bound
@@ -56,6 +57,9 @@ Sheet {
             width: ListView.view.width
             text: modelData.text
             subtitle: modelData.detail
+            iconSource: Icons.url(modelData.icon ?? "")
+            // One without a picture of its own.
+            glyph: modelData.icon !== undefined && iconSource.toString() === "" ? "grid" : ""
             accessory: ListRow.Checkmark
             checked: modelData.current
             focus: ListView.isCurrentItem

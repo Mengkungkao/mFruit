@@ -25,8 +25,6 @@ ShellWindow {
     // The dock on the desktop on this screen: its size, its apps, and the
     // pointer and fingers on it.
     required property Dock dock
-    // Carries an app that is dragged from here.
-    property DockDrag drag: null
 
     scope: "mfruit-shell-dock-front"
     title: "mfruit-shell dock front"
@@ -60,11 +58,6 @@ ShellWindow {
         screenPosition: Qt.point((root.dock.screenWidth - root.width) / 2, root.dock.screenHeight - root.height)
 
         onActivated: index => DockApps.activate(index)
-        onDragStarted: root.drag?.begin(shelf)
-        onDragMoved: root.drag?.follow()
-        onPlaced: (key, position) => DockApps.place(key, position)
-        onTakenOut: key => root.drag?.takeOut(key)
-        onLetDown: key => root.drag?.land(key)
         onMenuRequested: (key, anchor, touch) => root.dock.menuRequested(key, Qt.rect(screenPosition.x + anchor.x,
                                                                                     screenPosition.y + anchor.y,
                                                                                     anchor.width, anchor.height), touch)

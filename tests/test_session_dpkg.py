@@ -1926,8 +1926,9 @@ def test_dock_menu(session, shell, app):
 def test_dragging_in_and_out_of_the_dock(session, shell, app):
     """An app dragged from the dock onto the home screen leaves the dock for
     the place where it is let go; dragged back it is in the dock where it is
-    let go; and apps in the dock swap places. The icon that is dragged is on
-    a surface over everything, which takes no input."""
+    let go; and apps in the dock swap places. Only while the home screen is
+    arranged. The icon that is dragged is on a surface over everything, which
+    takes no input."""
     entry, runtime, display = session
     _, log_path = shell
     settings = Path(pwd.getpwnam(PERSON).pw_dir) / ".config/mfruitos/shell.conf"
@@ -1949,6 +1950,22 @@ def test_dragging_in_and_out_of_the_dock(session, shell, app):
     first = home_page(home_layouts(log_path.read_text(errors="replace"))[-1])
     try:
         with VirtualMouse(runtime / display, width, height) as mouse:
+            # Not arranged: a swipe up from the dock moves and starts nothing.
+            start = size()
+            mouse.press(*in_dock)
+            mouse.drag(*slot(0))
+            time.sleep(0.5)
+            mouse.release()
+            time.sleep(0.5)
+            log = since(log_path, start)
+            assert "dock: dragging" not in log and "from the dock" not in log and "home: saved" not in log, log
+            assert "windows: " not in log, log
+
+            # An empty place held: the home screen is arranged.
+            mouse.press(8, height // 2, hold=0.9)
+            mouse.release()
+            wait_in_log(log_path, start, "home: arranging")
+
             # Out, to the first place on the page.
             start = size()
             mouse.press(*in_dock)

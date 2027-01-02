@@ -1,3 +1,10 @@
+mfruitos-shell (0.58) trixie; urgency=medium
+
+  * Apps in the dock are dragged only while the home screen is arranged. A
+    finger that swiped up from the bottom took them out to the home screen.
+
+ -- Mengkungkao <mengkungkao@gmail.com>  Sat, 02 Jan 2027 18:35:00 +1100
+
 mfruitos-shell (0.57) trixie; urgency=medium
 
   * 0.52 and 0.55 in one: what was chosen on Settings' Notifications and

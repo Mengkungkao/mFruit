@@ -84,6 +84,7 @@ QtObject {
                 entrance: perScreen.entrance
                 visible: true
                 menuOpen: perScreen.dockMenu.dockStays
+                arranging: perScreen.background.homeScreen.editing
                 dropTarget: perScreen.background.homeScreen.overDock
                 dropKey: perScreen.background.homeScreen.dockKey
                 dropPoint: perScreen.background.homeScreen.pointer
@@ -127,7 +128,6 @@ QtObject {
             property DockFront dockFront: DockFront {
                 screen: perScreen.screen
                 dock: perScreen.dock
-                drag: perScreen.dockDrag
                 visible: true
             }
             // The home screen's folder that is open, in front of the apps.

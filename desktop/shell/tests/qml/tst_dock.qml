@@ -96,6 +96,7 @@ Item {
             shelf.mode = DockShelf.Rest;
             shelf.held = false;
             shelf.touchHold = 3000;
+            shelf.arranging = false;
             apps.clear();
             apps.append(app("Alder", false));
             apps.append(app("Birch", true));
@@ -297,6 +298,11 @@ Item {
         // Presses an app and moves to a point of the shelf, in steps, as a
         // hand does.
         function dragFrom(index, to) {
+            shelf.arranging = true;
+            pressAndMove(index, to);
+        }
+
+        function pressAndMove(index, to) {
             const p = iconPoint(index);
             mousePress(shelf, p.x, p.y);
             for (let i = 1; i <= 6; i++)
@@ -339,7 +345,43 @@ Item {
             settle();
         }
 
+        // While the home screen is not arranged the apps stay where they are:
+        // a finger that swipes up from the bottom, or a mouse that moves off
+        // an icon, drags nothing, starts nothing and opens no menu.
+        function test_staysUnlessArranging_data() {
+            return [{ tag: "up", x: 0, y: -150, front: false }, { tag: "along", x: 80, y: 0, front: false },
+                    { tag: "up, over an app", x: 0, y: -150, front: true }];
+        }
+        function test_staysUnlessArranging(data) {
+            shelf.front = data.front;
+            shelf.mode = data.front ? DockShelf.Hide : DockShelf.Rest;
+            if (data.front) {
+                mouseMove(shelf, shelf.width / 2, shelf.height - 1);
+                tryCompare(shelf, "revealed", true);
+                tryVerify(() => Math.abs(shelf.shelfRect.y - shelf.headroom) < 0.01);
+            }
+            const from = iconPoint(0);
+            const touch = touchEvent(shelf);
+            touch.press(0, shelf, from.x, from.y).commit();
+            for (let i = 1; i <= 6; i++) {
+                touch.move(0, shelf, from.x + data.x * i / 6, from.y + data.y * i / 6).commit();
+                compare(shelf.dragKey, "");
+            }
+            touch.release(0, shelf, from.x + data.x, from.y + data.y).commit();
+            pressAndMove(0, Qt.point(from.x + data.x, from.y + data.y));
+            compare(shelf.dragKey, "");
+            mouseRelease(shelf, from.x + data.x, from.y + data.y);
+            wait(50);
+            compare(letDown.count, 0);
+            compare(placed.count, 0);
+            compare(takenOut.count, 0);
+            compare(activated.count, 0);
+            compare(menuAsked.count, 0);
+            compare(order(), "Alder Birch Cedar Elm Fir");
+        }
+
         function test_dragWithAFinger() {
+            shelf.arranging = true;
             const from = iconPoint(0), to = iconPoint(1);
             const touch = touchEvent(shelf);
             touch.press(0, shelf, from.x, from.y).commit();

@@ -52,6 +52,8 @@ ShellWindow {
     property alias dropTarget: shelf.dropTarget
     property alias dropKey: shelf.dropKey
     property point dropPoint: Qt.point(0, 0)
+    // The home screen is being arranged: its apps and the dock's are dragged.
+    property alias arranging: shelf.arranging
     // Carries an app that is dragged from here.
     property DockDrag drag: null
     // Where an app from the home screen would be added, on the screen.

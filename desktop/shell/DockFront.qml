@@ -15,9 +15,10 @@
 // (Always Visible), or come up from below the edge every time, with no window
 // showing too (Hidden).
 //
-// labwc only tells the shell what windows show, not where (the
-// foreign-toplevel protocol has no geometry), so this is the same on every
-// screen.
+// labwc tells the shell what windows show and on which screen, not where on it
+// (the foreign-toplevel protocol has no geometry). Each screen's dock goes by
+// its own windows: a maximised one on another screen leaves the home screen
+// here, with its dock, as it is.
 pragma ComponentBehavior: Bound
 import QtQuick
 import MFruit
@@ -29,6 +30,10 @@ ShellWindow {
     // The dock on the desktop on this screen: its size, its apps, and the
     // pointer and fingers on it.
     required property Dock dock
+    // It is where the one on the desktop is, which is not drawn meanwhile. Not
+    // over a maximised window, which covers that one: wholly covered it gets
+    // no frames, and would come back a moment late.
+    readonly property bool replaces: shelf.inPlace && shelf.mode === DockShelf.Behind
     // Carries an app that is dragged from here.
     property DockDrag drag: null
 
@@ -61,12 +66,12 @@ ShellWindow {
         height: implicitHeight
         front: true
         mode: root.dock.withWindows === "hidden" ? DockShelf.Hide
-            : Windows.showing === Windows.Maximised && !root.dock.reserves ? DockShelf.Hide
-            : Windows.showing !== Windows.NoWindow ? DockShelf.Behind : DockShelf.Rest
+            : root.dock.showing === Windows.Maximised && !root.dock.reserves ? DockShelf.Hide
+            : root.dock.showing !== Windows.NoWindow ? DockShelf.Behind : DockShelf.Rest
         // The one on the desktop makes room for an app from the home screen.
         always: root.dock.reserves && !root.dock.dropTarget
         // With no window there is nothing at the edge to tap by mistake.
-        revealHeight: Windows.showing === Windows.NoWindow ? 12 : 2
+        revealHeight: root.dock.showing === Windows.NoWindow ? 12 : 2
         magnification: root.dock.magnification
         held: root.dock.pointerOn || root.dock.menuOpen
         model: DockApps
@@ -77,7 +82,7 @@ ShellWindow {
 
         // Hidden, this is the only dock on the home screen too. Over windows
         // nothing is dragged, whether the home screen is still arranged or not.
-        arranging: root.dock.arranging && Windows.showing === Windows.NoWindow
+        arranging: root.dock.arranging && root.dock.showing === Windows.NoWindow
 
         onActivated: index => DockApps.activate(index)
         onDragStarted: root.drag?.begin(shelf)

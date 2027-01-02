@@ -513,6 +513,11 @@ if ask "On the home screen (Super+D), hold an app and drag it onto the dock: is 
 else
 	fail "an app dragged onto the dock was not added, or did not come back"
 fi
+if ask "With a window open that is not in full screen, move the mouse onto the dock and off it, a few times. Is there only ever one dock, that looks the same before, during and after? If you have two screens: open an app in full screen on one. On the other, which shows the home screen, move the mouse to the bottom edge. Does no second dock come up there?"; then
+	pass "only one dock is seen at a time"
+else
+	fail "two docks were seen"
+fi
 if ask "On the home screen, with no icons jiggling, swipe up from the file manager in the dock. Does it stay in the dock, and does nothing start? Open an app and swipe up from the bottom edge with a finger, if you have a touch screen: does the dock come, with all its apps in place?"; then
 	pass "a swipe up from the dock takes no app along"
 else

@@ -89,6 +89,7 @@ QtObject {
                 withWindows: shell.deskChoices.withWindows
                 menuOpen: perScreen.dockMenu.dockStays
                 arranging: perScreen.background.homeScreen.editing
+                inFront: perScreen.dockFront.replaces
                 dropTarget: perScreen.background.homeScreen.overDock
                 dropKey: perScreen.background.homeScreen.dockKey
                 dropPoint: perScreen.background.homeScreen.pointer

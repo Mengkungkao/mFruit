@@ -82,7 +82,7 @@ and the main screen gets, over everything:
 | `protocols/` | `wlr-foreign-toplevel-management-unstable-v1.xml`, from [wlr-protocols](https://gitlab.freedesktop.org/wlroots/wlr-protocols), under its own licence (HPND-sell-variant) |
 | `tests/tst_apps.cpp` | The C++ test: desktop files, `Exec` lines, how windows find their app |
 | `tests/tst_home.cpp` | The C++ test of the home screen's layout (pages, folders, the saved file) and of search's matching |
-| `tests/tst_windows.cpp` | The C++ test of which window is in front on a screen, and of the apps left in full screen |
+| `tests/tst_windows.cpp` | The C++ test of which window is in front on a screen, what shows on each, and of the apps left in full screen |
 | `tests/tst_appunits.cpp` | The C++ test of which systemd units are an app's, and of ending them, with a stand-in for systemd |
 | `tests/tst_notifications.cpp` | The C++ test of the notification server: what it says it takes, banner times, replacing, closing and the reasons, actions, Do Not Disturb, pictures (off the bus: the session test sends from `notify-send`) |
 | `tests/tst_controls.cpp` | The C++ test of what Control Centre changes: Dark Mode in GSettings and labwc's `rc.xml`, the backlight it picks and the brightness it asks logind for, the switcher's order of windows; and of the on-screen keyboard: when it opens by itself, and which devices count as keyboards |
@@ -129,11 +129,15 @@ nothing: maximised apps reach the bottom of the screen. It is two surfaces
 with the same shelf in the same place. The one on the bottom layer is the
 dock on the desktop, which shows wherever windows leave it room. The one on
 the top layer, in front, shows only when the pointer or a finger brings it
-forward, and how it comes depends on what shows of the windows
-(`Windows.showing`): none, and it stays back and takes no input; windows,
+forward, and how it comes depends on what shows of the windows on that
+screen (`Windows.showingOn`): none, and it stays back and takes no input; windows,
 and it fades in in the dock's place; a maximised or full-screen one, and it
-slides up from below the edge. The window list says nothing of where
-windows are, so this is the same on every screen. A surface does not move
+slides up from below the edge. The window list says on which screens a
+window is, not where on them, so each screen has its own answer: an app in
+full screen on one leaves the home screen on the other, and its dock, alone.
+Only one dock is seen at a time: once the one in front is in place over
+windows, the one under it is not drawn until it goes, and while windows show
+the two look the same. A surface does not move
 between layers instead: one wholly under a window gets no frame callbacks,
 so Qt stops drawing it and would not send the change. Search, the
 switcher, Control Centre, Notification Centre and the status bar's menus
@@ -149,7 +153,8 @@ without the surface changing size, but only the shelf (and the grown icons,
 while the pointer is on them) takes the pointer, and with the shelf in front
 back only a strip two pixels tall along the edge under it: the rest is
 outside its input region (`InputRegion`), and taps there reach the apps
-under it. In front the shelf uses the thick material, which shows little of
+under it. In front, and on the desktop while windows show, the shelf uses the
+thick material, which shows little of
 the wallpaper's blur (it is not what is under it), and casts a small
 shadow. The banners' window is as wide as a banner and its shadow, and only
 the banners take the pointer. A fullscreen

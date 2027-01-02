@@ -87,6 +87,14 @@ Item {
     property int touchHold: 3000
     // Whether the shelf shows or is on its way.
     readonly property bool shown: front ? revealed || (always && mode !== DockShelf.Rest) : !away || dropTarget
+    // Whether it has come all the way, and the one on the desktop is not drawn
+    // meanwhile (replaced): only one dock is seen at a time.
+    readonly property bool inPlace: shown && body.opacity === 1 && body.y === 0
+    property bool replaced: false
+    // Over apps, whose colours the wallpaper's blur does not match: the thick
+    // material, mostly the theme's own colour, and a little shadow. The one on
+    // the desktop too while windows show, so that the two look the same.
+    property bool solid: front
     // Whether it is all the way out of sight.
     readonly property bool hidden: !body.visible
     // Brought forward by the pointer or a touch.
@@ -463,7 +471,7 @@ Item {
         height: shelf.height
         y: (shelf.front ? shelf.mode === DockShelf.Hide : shelf.away) && !shelf.shown && !Theme.reduceMotion ? shelf.hiddenOffset : 0
         opacity: shelf.shown ? 1 : 0
-        visible: shelf.shown || opacity > 0
+        visible: (shelf.shown || opacity > 0) && !shelf.replaced
 
         Behavior on y {
             NumberAnimation {
@@ -477,8 +485,7 @@ Item {
             }
         }
 
-        // In front, over the apps, the shelf casts a little shadow, to stand
-        // off them.
+        // Among the apps the shelf casts a little shadow, to stand off them.
         Rectangle {
             x: pill.x
             y: pill.y + 2
@@ -486,7 +493,7 @@ Item {
             height: pill.height
             radius: pill.radius
             color: Theme.color.shadow
-            visible: shelf.front
+            visible: shelf.solid
         }
 
         MaterialRect {
@@ -497,10 +504,7 @@ Item {
             width: row.width + 2 * shelf.padding + shelf.spread
             height: shelf.shelfHeight
             radius: Math.round(height * 0.3)
-            // On the desktop the thin material; in front, over apps whose
-            // colours the wallpaper's blur does not match, the thick one,
-            // mostly the theme's own colour.
-            material: shelf.front ? Theme.material.thick : Theme.material.thin
+            material: shelf.solid ? Theme.material.thick : Theme.material.thin
 
             // At rest, an app coming or going: the shelf glides to its new
             // width with the icons. Under the pointer it follows them at once.

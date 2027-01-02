@@ -1,5 +1,5 @@
 // The windows as far as they need no compositor: which is in front on a
-// screen (frontOf), and the apps left in full screen (LeftFull).
+// screen (frontOf), what shows there (showingOn), and the apps left in full screen (LeftFull).
 #include "frontwindow.h"
 #include "leftfull.h"
 
@@ -40,6 +40,29 @@ private Q_SLOTS:
         QCOMPARE(frontOf({{{1, 4}, false, {one}}, {{5, 6}, false, {one, two}}}, one), 5);
         // None seen active since the shell started: the newest.
         QCOMPARE(frontOf({{{1, 0}, false, {one}}, {{2, 0}, false, {one}}}, one), 2);
+    }
+
+    // The dock on one screen does not go by what is on the other.
+    void showingOnEachScreen()
+    {
+        const QString one = u"HDMI-A-1"_s, two = u"DSI-1"_s;
+        QCOMPARE(showingOn({}, one), ShowsNothing);
+        const OnScreen full{{1, 4}, false, {two}, true};
+        const OnScreen window{{2, 5}, false, {one}};
+        const OnScreen away{{3, 6}, true, {one}, true};
+        QCOMPARE(showingOn({full}, one), ShowsNothing);
+        QCOMPARE(showingOn({full}, two), ShowsFull);
+        QCOMPARE(showingOn({full, window, away}, one), ShowsWindows);
+        QCOMPARE(showingOn({window, full}, two), ShowsFull);
+        QCOMPARE(showingOn({away}, one), ShowsNothing);
+        // A window partly on each.
+        const OnScreen across{{4, 7}, false, {one, two}};
+        QCOMPARE(showingOn({across}, one), ShowsWindows);
+        QCOMPARE(showingOn({across}, two), ShowsWindows);
+        // Of which the screen is not known yet: it may be on any.
+        const OnScreen fresh{{5, 8}, false, {}, true};
+        QCOMPARE(showingOn({fresh}, one), ShowsFull);
+        QCOMPARE(showingOn({fresh}, two), ShowsFull);
     }
 
     void leftInFullScreen()

@@ -28,6 +28,8 @@ private:
     // As when the shell starts.
     void start(const char *time)
     {
+        // One at a time, as there is one shell.
+        m_hours.reset();
         m_now = at(time);
         m_hours = std::make_unique<QuietHours>(&m_choices, state(), nullptr, [this] { return m_now; });
     }

@@ -178,7 +178,6 @@ Item {
             mouseClick(row);
             compare(row.value, "");
             choices.doubleClick = 160;
-            mouseClick(row);
             wait(300);
             mouseClick(row);
             compare(row.value, "Too slow");

@@ -248,10 +248,13 @@ std::optional<QByteArray> LabwcFile::withDevice(const QByteArray &rcxml, const Q
     QXmlStreamReader reader(text);
     int depth = 0;
     while (!reader.atEnd()) {
-        // Where the token that comes starts.
-        const qint64 start = reader.characterOffset();
         reader.readNext();
+        if (!reader.isStartElement() && !reader.isEndElement())
+            continue;
         const qint64 end = reader.characterOffset();
+        // Where the tag starts. Not the offset before it was read: after text
+        // the reader has taken the next "<" already.
+        const qint64 start = text.lastIndexOf(u'<', end - 1);
         // "<a/>" is a start and an end, and the end takes no room.
         const bool selfClosing = end >= 2 && text.at(end - 2) == u'/';
         if (reader.isStartElement()) {
@@ -281,6 +284,9 @@ std::optional<QByteArray> LabwcFile::withDevice(const QByteArray &rcxml, const Q
                 libinputEnd = end;
                 inLibinput = false;
             } else if (depth == 1) {
+                // "<labwc_config/>" has nothing in it.
+                if (selfClosing)
+                    return withDevice(QByteArray(), category, values);
                 rootContentEnd = start;
             }
             --depth;

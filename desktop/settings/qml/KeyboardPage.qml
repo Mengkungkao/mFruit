@@ -302,7 +302,7 @@ DetailPage {
 
             enabled: page.choices.available
             text: "Swap Control and Command"
-            subtitle: "For Mac keyboards. Command is the key with the Windows or Raspberry logo on others."
+            subtitle: "For Mac keyboards, or if you are used to one."
             accessory: ListRow.Toggle
             onToggled: page.choices.swapControl = checked
 

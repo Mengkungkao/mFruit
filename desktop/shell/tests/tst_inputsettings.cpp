@@ -274,6 +274,8 @@ private Q_SLOTS:
         QVERIFY2(out->contains("<device category=\"touchpad\">\n      <tap>no</tap>\n      "
                                "<naturalScroll>yes</naturalScroll>\n    </device>"),
                  out->constData());
+        QCOMPARE(LabwcFile::withDevice("<labwc_config/>", u"touchpad"_s, {{u"tap"_s, u"no"_s}}),
+                 LabwcFile::withDevice(QByteArray(), u"touchpad"_s, {{u"tap"_s, u"no"_s}}));
         QVERIFY(!LabwcFile::withDevice("<labwc_config>", u"touchpad"_s, {{u"tap"_s, u"no"_s}}));
     }
 };
